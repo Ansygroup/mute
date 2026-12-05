@@ -21,7 +21,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createBrowserProxy, publicLookup } from '../src/providers/agent-browser/network.ts';
+import {
+  createBrowserProxy,
+  isPublicAddress,
+  publicLookup,
+  publicUrl,
+} from '../src/providers/agent-browser/network.ts';
 import {
   createPublicLinkPreviewProvider,
   requestPublicPreview,
@@ -678,6 +683,79 @@ test('connection lookups refuse a name with any private answer, whichever family
     publicV4,
     publicV6,
   ]);
+});
+
+test('private, local, shared and metadata ranges stay blocked in every address form', async () => {
+  for (const address of [
+    '0.0.0.0',
+    '0.255.255.255',
+    '10.0.0.1',
+    '10.255.255.255',
+    '100.64.0.0',
+    '100.127.255.255',
+    '127.0.0.1',
+    '127.255.255.255',
+    '169.254.0.0',
+    '169.254.169.254',
+    '172.16.0.0',
+    '172.31.255.255',
+    '192.168.0.1',
+    '192.168.255.255',
+    '::',
+    '::1',
+    '0:0:0:0:0:0:0:1',
+    'fe80::1',
+    'febf:ffff::1',
+    'fc00::1',
+    'fd00:ec2::254',
+    'fdff::1',
+    '::ffff:127.0.0.1',
+    '::ffff:7f00:1',
+    '::ffff:169.254.169.254',
+    '::ffff:a9fe:a9fe',
+    '::ffff:10.0.0.1',
+    '::ffff:100.64.0.1',
+    '::ffff:8.8.8.8',
+    '64:ff9b::7f00:1',
+    '64:ff9b::a9fe:a9fe',
+    '2001:db8::1',
+    'metadata.google.internal',
+  ])
+    assert.equal(isPublicAddress(address), false, address);
+  for (const address of [
+    '1.1.1.1',
+    '8.8.8.8',
+    '11.0.0.1',
+    '100.63.255.255',
+    '100.128.0.0',
+    '126.255.255.255',
+    '128.0.0.1',
+    '169.253.255.255',
+    '169.255.0.1',
+    '172.15.255.255',
+    '172.32.0.0',
+    '192.169.0.1',
+    '2606:4700:4700::1111',
+    '2001:4860:4860::8888',
+    '64:ff9b::808:808',
+  ])
+    assert.equal(isPublicAddress(address), true, address);
+  const metadata = async () => [{ address: '169.254.169.254', family: 4 }];
+  const mixed = async () => [
+    { address: '93.184.216.34', family: 4 },
+    { address: 'fd00:ec2::254', family: 6 },
+  ];
+  for (const [url, resolver] of [
+    ['http://metadata.google.internal/computeMetadata/v1/', metadata],
+    ['http://metadata/latest/meta-data/', metadata],
+    ['https://rebind.example/', mixed],
+    ['http://[fd00:ec2::254]/latest/meta-data/', metadata],
+    ['http://[::ffff:a9fe:a9fe]/latest/meta-data/', metadata],
+    ['http://[::ffff:127.0.0.1]/', metadata],
+  ] as const)
+    await assert.rejects(publicUrl(url, resolver), /Private network/, url);
+  const open = async () => [{ address: '93.184.216.34', family: 4 }];
+  assert.equal((await publicUrl('https://example.com/', open)).address, '93.184.216.34');
 });
 
 test('chat presentations reject unsafe URLs, executable shapes and inconsistent references', () => {
