@@ -50,6 +50,7 @@ For application changes, start with focused tests. Run broader checks only when 
 - Call out changes to approvals, the trust check, Vault, sign-in, the sandbox or owner isolation.
 - Keep keys, credentials and private content out of code, tests, logs and screenshots.
 - Update the docs in [`docs/`](docs/README.md) when setup or behaviour changes.
+- A new test changes a capability's count. Run `pnpm run check:capabilities`, which regenerates `docs/capabilities/catalog.json`, and commit the regenerated file with the test.
 
 A maintainer reviews every change. See [Pull requests](docs/src/content/docs/contribute/pull-requests.md) for review, merge and release details.
 
