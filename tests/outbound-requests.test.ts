@@ -42,6 +42,7 @@ const fixed: Record<string, string> = {
   'server/app.ts': 'type-only node:http import',
   'server/browser-live.ts': 'type-only node:http import',
   'server/integration-browser.ts': 'script that runs on our own origin',
+  'server/live-transcription.ts': 'type-only node:http import',
   'server/integration-browser-hosted.ts': 'script that runs on our own origin',
 };
 
