@@ -17,7 +17,7 @@
       "test": "schedules, cron-explain.sh, daily-briefing.sh",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 5
+      "testCount": 6
     },
     {
       "name": "Source monitoring and event waits",
