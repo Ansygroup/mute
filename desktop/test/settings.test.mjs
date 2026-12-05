@@ -153,7 +153,7 @@ function artifactDownload(overrides = {}) {
 
 async function artifactDownloads(t) {
   const directory = await mkdtemp(join(tmpdir(), 'nod-artifact-downloads-'));
-  t.after(() => rm(directory, { recursive: true, force: true }));
+  t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 10 }));
   const errors = [];
   return {
     directory,
