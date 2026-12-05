@@ -1575,6 +1575,20 @@ async function finishTurn(
 
 const interrupted = 'Interrupted.';
 
+function interruption(paused: boolean, desktop: boolean | undefined) {
+  if (!paused)
+    return {
+      reason: 'It stopped partway because Mute was closed or restarted while it was running',
+    };
+  return desktop
+    ? {
+        reason:
+          'It stopped partway because Mute was paused for more than a minute, usually because this computer went to sleep',
+        link: 'server' as const,
+      }
+    : { reason: 'It stopped partway because Mute was paused for more than a minute' };
+}
+
 const offlineCause =
   /\(transport cause: (ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ENETDOWN)\)\s*\[request phase: [^\]]*\]$/;
 const offlineHint = `Scheduled tasks run only while this computer is awake and online. To keep them running while it sleeps, [run Mute on a server](https://nod.n8n.io/docs/deploy/self-host/).`;
@@ -1829,7 +1843,7 @@ async function failTurn(
         [],
         streamId,
         undefined,
-        modelFailure && cause
+        cause
           ? await scheduleRunNotice(client, turnId, { outcome: 'failed', ...cause })
           : undefined,
       );
@@ -1850,7 +1864,10 @@ export async function startThreadWorkers(dependencies: ThreadDependencies) {
   const stranded = await pool.query("SELECT id FROM turns WHERE owner_id=$1 AND status='running'", [
     ownerId,
   ]);
-  for (const turn of stranded.rows) await failTurn(turn.id, dependencies.present);
+  for (const turn of stranded.rows)
+    await failTurn(turn.id, dependencies.present, interrupted, {
+      cause: interruption(false, dependencies.desktopRuntime),
+    });
   await sendDrain(undefined, (await activeThread()).id);
   const start = async () =>
     (drainWorker = await boss.work<{ threadId: string }>(
@@ -1905,7 +1922,10 @@ async function claimTurns(threadId: string) {
   }, pool);
 }
 
-export async function sweepExpiredTurns(present?: ThreadDependencies['present']) {
+export async function sweepExpiredTurns({
+  present,
+  desktop,
+}: { present?: ThreadDependencies['present']; desktop?: boolean } = {}) {
   await cardInteractions.expireOffers().catch(() => {});
   const { rows } = await pool.query<{ id: string }>(
     `SELECT id FROM turns
@@ -1921,7 +1941,8 @@ export async function sweepExpiredTurns(present?: ThreadDependencies['present'])
         [row.id, ownerId],
       )
       .then((res) => res.rowCount ?? 0);
-    if (expired && (await failTurn(row.id, present))) swept++;
+    const cause = interruption(running.has(row.id), desktop);
+    if (expired && (await failTurn(row.id, present, interrupted, { cause }))) swept++;
     abortTurns([row.id]);
   }
   return swept;
@@ -1946,8 +1967,13 @@ export async function reconcileQueuedTurns() {
   for (const row of rows) await sendDrain(undefined, row.thread_id);
 }
 
-export async function sweepTurns({ present }: { present?: ThreadDependencies['present'] } = {}) {
-  await sweepExpiredTurns(present).catch((error) => logFailure('turn_lease_sweep', error));
+export async function sweepTurns({
+  present,
+  desktop,
+}: { present?: ThreadDependencies['present']; desktop?: boolean } = {}) {
+  await sweepExpiredTurns({ present, desktop }).catch((error) =>
+    logFailure('turn_lease_sweep', error),
+  );
   await reconcileQueuedTurns().catch((error) => logFailure('thread_drain_failed', error));
 }
 
@@ -3287,7 +3313,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       }
       if (leaseLost) {
         outcome = 'interrupted';
-        await failTurn(turnId, dependencies.present);
+        await failTurn(turnId, dependencies.present, interrupted, {
+          cause: interruption(true, dependencies.desktopRuntime),
+        });
         return;
       }
       outcome = 'cancelled';
