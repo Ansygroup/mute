@@ -41,3 +41,55 @@ observed 429 responses and provider documentation.
 3. Keyed free tiers (groq, cerebras, gemini, openrouter) are the next
    measurement target once keys exist in the environment; the probe script
    already covers them.
+
+## Measured 2026-12-06 (keyed free tiers, real keys from the owner's vault)
+
+Run through Mute's own gateway code (`registerFreeTierGateway` with a chain built
+from `freeTierChain`), one request per provider, prompt "Reply with the single
+word: OK", 128 max tokens. Harness: `scripts/free-tier-chain-proof.ts`.
+Keys came from the environment and were never printed or logged.
+
+| Provider | Model | Status | Reply | Latency |
+|---|---|---|---|---|
+| groq | openai/gpt-oss-20b | 200 | OK | 238–253 ms |
+| gemini | gemini-2.5-flash | 200 | OK | 542–688 ms |
+| openrouter-free | baidu/ernie-5.5-flash-preview:free | 200 | OK | 574 ms |
+
+Model ids retired since the 2026-12-05 list and replaced in the chain:
+Groq `llama-3.1-8b-instant` (absent from `/models`), Gemini `gemini-2.0-flash`
+(absent), OpenRouter `meta-llama/llama-3.3-8b-instruct:free` (absent).
+`gemini-3.8-flash` answered 503 (high demand) for this key on the same day, so
+the chain uses 2.5 Flash.
+
+### Failover measured the same day
+
+Chain `[groq, gemini, openrouter-free]` with a deliberately invalid Groq key:
+
+- Request 1: Groq answered 401, the gateway moved to Gemini in the same request and returned 200 "OK" in 688 ms.
+- Request 2: Groq was out of the chain (auth cooldown, 15 minutes, `AUTH_COOLDOWN_MS`); Gemini served in 542 ms without retrying Groq.
+
+### GitHub Models: retired, not connectable
+
+GitHub retired the GitHub Models inference API on 2026-07-30; the playground,
+catalog, inference API and BYOK are gone for every customer
+(<https://docs.github.com/en/github-models>,
+<https://github.blog/changelog/2026-07-30-github-models-is-now-retired/>).
+The owner's GitHub Models token therefore cannot serve requests, and the chain
+does not include it.
+
+### Hugging Face Inference Providers: tested, not usable with the vault token
+
+The `ansyvideo` token lists the router's models (`GET /v1/models` → 200, 101
+models) but every chat completion answers 403: "This authentication method does
+not have sufficient permissions to call Inference Providers". A token with the
+Inference Providers permission would be a candidate for the slot GitHub Models
+left; it is not in the chain today.
+
+## Model ids rot faster than keys
+
+A provider that removes a model id breaks the chain even though its key is
+still valid: the request reaches the provider and comes back 404 or 400. This
+already happened to three entries on 2026-12-06 (Groq `llama-3.1-8b-instant`,
+Gemini `gemini-2.0-flash`, OpenRouter `meta-llama/llama-3.3-8b-instruct:free`).
+When the chain starts failing, review the model ids against each provider's
+live `/models` list before touching the keys.

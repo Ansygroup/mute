@@ -3,6 +3,7 @@ import test from 'node:test';
 import Fastify from 'fastify';
 import { registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import {
+  AUTH_COOLDOWN_MS,
   createRouterState,
   isFailoverStatus,
   pickProvider,
@@ -70,12 +71,27 @@ test('local providers are skipped while marked unavailable', () => {
   assert.equal(pickProvider([L], state)?.name, 'l-local');
 });
 
-test('isFailoverStatus covers network errors, 429 and 5xx only', () => {
+test('isFailoverStatus covers network errors, rejected keys, 429 and 5xx', () => {
   assert.ok(isFailoverStatus(0));
+  assert.ok(isFailoverStatus(401));
+  assert.ok(isFailoverStatus(403));
   assert.ok(isFailoverStatus(429));
   assert.ok(isFailoverStatus(502));
   assert.ok(!isFailoverStatus(400));
-  assert.ok(!isFailoverStatus(401));
+  assert.ok(!isFailoverStatus(404));
+});
+
+test('a rejected key takes the provider out of the chain for the auth window', () => {
+  process.env.B_KEY = 'secret';
+  const state = createRouterState();
+  const now = Date.now();
+  recordOutcome(state, B, { ok: false, status: 401 }, now);
+  assert.equal(pickProvider([B], state, now + 60_000), undefined, 'still out one minute later');
+  assert.equal(pickProvider([B], state, now + AUTH_COOLDOWN_MS + 1)?.name, 'b-keyed');
+  const entry = state.get('b-keyed');
+  assert.equal(entry?.lastStatus, 401);
+  assert.ok(entry?.authRejectedAt);
+  delete process.env.B_KEY;
 });
 
 test('gateway fails over from a 429 provider to the next one and caches the result', async () => {

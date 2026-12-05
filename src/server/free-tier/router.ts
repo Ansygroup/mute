@@ -22,7 +22,14 @@ export interface ProviderState {
   dayCount: number;
   cooldownUntil: number;
   unavailableUntil: number;
+  /** HTTP status of the last failed attempt, reported by the status endpoint. */
+  lastStatus?: number;
+  /** When the provider's key was last rejected (401/403). */
+  authRejectedAt?: number;
 }
+
+/** How long a provider whose key was rejected stays out of the chain. */
+export const AUTH_COOLDOWN_MS = 15 * 60_000;
 
 export type RouterState = Map<string, ProviderState>;
 
@@ -98,6 +105,16 @@ export function recordOutcome(
     entry.minuteCount++;
     entry.dayCount++;
     entry.cooldownUntil = 0;
+    entry.lastStatus = outcome.status;
+    entry.authRejectedAt = undefined;
+    return;
+  }
+  entry.lastStatus = outcome.status;
+  if (outcome.status === 401 || outcome.status === 403) {
+    // A rejected key is not retried on every request: the provider leaves the
+    // chain for a fixed window, and the request moves to the next provider.
+    entry.authRejectedAt = now;
+    entry.cooldownUntil = now + AUTH_COOLDOWN_MS;
     return;
   }
   if (outcome.status === 429) {
@@ -124,5 +141,8 @@ export function setLocalAvailable(
 
 /** True when a failed call is worth retrying on the next provider. */
 export function isFailoverStatus(status: number) {
-  return status === 0 || status === 429 || status >= 500;
+  // 0 is a network error or timeout; 401/403 a rejected or unentitled key;
+  // 429 a spent quota; 5xx a provider-side failure. A 400 stays with the caller:
+  // the request itself is wrong and the next provider would reject it too.
+  return status === 0 || status === 401 || status === 403 || status === 429 || status >= 500;
 }

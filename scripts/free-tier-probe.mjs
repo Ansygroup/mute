@@ -21,7 +21,7 @@ const providers = [
   {
     name: 'groq',
     baseUrl: 'https://api.groq.com/openai/v1',
-    model: 'llama-3.1-8b-instant',
+    model: 'openai/gpt-oss-20b',
     keyEnv: 'GROQ_API_KEY',
   },
   {
@@ -33,13 +33,13 @@ const providers = [
   {
     name: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    model: 'gemini-2.0-flash',
+    model: 'gemini-3.8-flash',
     keyEnv: 'GEMINI_API_KEY',
   },
   {
     name: 'openrouter-free',
     baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'meta-llama/llama-3.3-8b-instruct:free',
+    model: 'baidu/ernie-5.5-flash-preview:free',
     keyEnv: 'OPENROUTER_API_KEY',
   },
 ];

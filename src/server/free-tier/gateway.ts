@@ -118,7 +118,11 @@ export function registerFreeTierGateway(
           cache.set(key, { at: Date.now(), status, body: text });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
         }
-        return reply.code(status).type('application/json').send(text);
+        return reply
+          .code(status)
+          .header('x-free-tier-provider', provider.name)
+          .type('application/json')
+          .send(text);
       }
       if (!isFailoverStatus(status)) return reply.code(status).type('application/json').send(text);
     }
@@ -135,6 +139,10 @@ export function registerFreeTierGateway(
         local: provider.local === true,
         cooldownUntil: entry?.cooldownUntil
           ? new Date(entry.cooldownUntil).toISOString()
+          : undefined,
+        lastStatus: entry?.lastStatus,
+        authRejected: entry?.authRejectedAt
+          ? new Date(entry.authRejectedAt).toISOString()
           : undefined,
         usedLastMinute: entry?.minuteCount ?? 0,
         usedToday: entry?.dayCount ?? 0,
