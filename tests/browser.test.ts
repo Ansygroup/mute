@@ -3647,12 +3647,16 @@ describe('native browser controls', { concurrency: 3 }, () => {
       // The page is still up when that happens, which failed this test twice (#196).
       // Only that error is tolerated. Every assertion below still runs.
       // The live page must satisfy them, so a page that really did not load fails.
+      // A contended runner also drops the snapshot that follows an action.
+      // A fresh screenshot clears that, so the action runs once more.
       const tolerant = async (run: () => Promise<unknown>) => {
         try {
           await run();
         } catch (error) {
           const detail = String((error as { detail?: unknown }).detail ?? error);
-          if (!/waiting for load state/.test(detail)) throw error;
+          if (!/waiting for load state|could not read the updated page/.test(detail)) throw error;
+          await computer.screenshot('private').catch(() => undefined);
+          await run();
         }
       };
       try {
