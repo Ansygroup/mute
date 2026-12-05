@@ -103,5 +103,7 @@ export interface TrustView extends TrustPage {
   };
   limit: { monthlyUsd: number; reached: boolean } | null;
   taskUsd: number | null;
+  /** The current stretch of chat work against the ceiling that stops new work in it. */
+  session?: { calls: number; maxCalls: number; minutes: number; maxMinutes: number };
   preparation?: { monthlyUsd: number; spentUsd: number; reservedUsd?: number; reached: boolean };
 }

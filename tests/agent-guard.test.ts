@@ -3999,3 +3999,52 @@ test('a task hears once when its spend passes half and eighty percent of its cei
   assert.match(eighty[0] ?? '', /used \$4\.20 of its \$5 ceiling/);
   assert.ok(!/ceiling/.test(eighty[1] ?? ''), eighty[1]);
 });
+
+test('a chat stops new work at its session ceiling while replies and usage stay open', async () => {
+  const managed: string[] = [];
+  await fixture(
+    async (tools) => {
+      await call(tools, 'apps', { action: 'READ_EVENTS', args: {} });
+      await call(tools, 'apps', { action: 'READ_EVENTS', args: {} });
+      await assert.rejects(
+        call(tools, 'apps', { action: 'READ_EVENTS', args: {} }),
+        /stopped new work here/,
+      );
+      await assert.rejects(
+        call(tools, 'mute', { action: 'schedule_list', args: {} }),
+        /stopped new work here/,
+      );
+      await call(tools, 'send_message', { text: 'Synthetic ceiling reply.' });
+      await call(tools, 'mute', { action: 'usage_get', args: {} });
+    },
+    {
+      sessionCeiling: { maxCalls: 2, maxMinutes: 120, callsUsed: 0, startedAt: Date.now() },
+      integration: async () => ({}),
+      manage: async (action) => {
+        managed.push(action);
+        return {};
+      },
+    },
+  );
+  assert.deepEqual(managed, ['usage_get']);
+});
+
+test('a chat that has run its minutes stops new work too', async () => {
+  await fixture(
+    async (tools) => {
+      await assert.rejects(
+        call(tools, 'apps', { action: 'READ_EVENTS', args: {} }),
+        /working for \d+ of its 120 minutes/,
+      );
+    },
+    {
+      sessionCeiling: {
+        maxCalls: 300,
+        maxMinutes: 120,
+        callsUsed: 4,
+        startedAt: Date.now() - 121 * 60_000,
+      },
+      integration: async () => ({}),
+    },
+  );
+});

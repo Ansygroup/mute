@@ -64,6 +64,7 @@ import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
 import { announce, nextBudgetAlert, type BudgetAlert } from '../shared/budget-alerts.ts';
+import { sessionCeilingReached, sessionCeilingText } from '../shared/session-ceiling.ts';
 import { createTaskBudget } from './task-budget.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
@@ -370,6 +371,7 @@ export function createAgentRuntime(dependencies: {
     let checkInStrikes = 0;
     let checkInStopped = false;
     let announcedBudgetAlerts: BudgetAlert[] = [];
+    let sessionCalls = 0;
     const overBudget = () =>
       context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
     const countUsage = (event: AgentEvent) => {
@@ -689,6 +691,16 @@ export function createAgentRuntime(dependencies: {
           throw new Error(
             `The owner's ${dollars(context.spendingLimitReached.monthlyUsd)} monthly spending limit is reached, so only changing spending limits and replying work now.`,
           );
+        const ceiling = context.sessionCeiling;
+        if (
+          ceiling &&
+          !reportingTools.has(name) &&
+          !(name === 'mute' && limitActions.has(String((params as { action?: unknown })?.action)))
+        ) {
+          const calls = ceiling.callsUsed + sessionCalls;
+          const reached = sessionCeilingReached(ceiling, calls, Date.now());
+          if (reached) throw new Error(sessionCeilingText(ceiling, calls, Date.now(), reached));
+        }
         if (
           overBudget() &&
           !reportingTools.has(name) &&
@@ -709,6 +721,7 @@ export function createAgentRuntime(dependencies: {
               `${used} Do no more work on this task: report what you have and what is left.`,
             );
         }
+        sessionCalls += 1;
         const id = randomUUID();
         const started = performance.now();
         const eventLabel =
