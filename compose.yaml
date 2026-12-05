@@ -31,7 +31,6 @@ services:
     mem_limit: 8g
     cpus: ${NOD_BROWSER_CPUS:-6}
     shm_size: 1g
-    networks: [browser]
     volumes:
       - browser-data:/data
     tmpfs:
@@ -91,10 +90,39 @@ services:
       interval: 2s
       timeout: 3s
       retries: 10
-networks:
-  browser:
-
+  freellmapi:
+    # Optional first hop for free models. FreeLLMAPI keeps its own multi-key
+    # router with per-key quota tracking and answers OpenAI-compatible requests
+    # with model "auto". Off by default: start it with
+    # `docker compose --profile freellmapi up -d`, then set FREELLMAPI_KEY to
+    # the unified key from http://127.0.0.1:3001 -> Keys. Mute reaches it at
+    # FREELLMAPI_BASE_URL, http://freellmapi:3001/v1 from inside this compose.
+    image: ghcr.io/tashfeenahmed/freellmapi:latest
+    profiles: [freellmapi]
+    container_name: nod-freellmapi
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      FREELLMAPI_HOST_BIND: 127.0.0.1
+    ports:
+      - '127.0.0.1:3001:3001'
+    volumes:
+      - freellmapi-data:/app/server/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/api/ping').then((res)=>{if(!res.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
 volumes:
   postgres-data:
+  freellmapi-data:
   workspace-tools:
   browser-data:

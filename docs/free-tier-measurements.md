@@ -110,6 +110,48 @@ Ollama stays last on `127.0.0.1:11434` with `qwen3:0.6b` (override with
 `FREE_TIER_OLLAMA_MODEL`). The gateway probes `/models` at startup and every
 minute; while Ollama is not running the provider is skipped, not an error.
 
+## FreeLLMAPI as an optional first hop (2026-12-06)
+
+Reviewed from its code at github.com/tashfeenahmed/freeLLMAPI (MIT), then run
+locally on port 3001 with the owner's Groq, Google AI Studio and OpenRouter keys.
+It is not required: when it is down or `FREELLMAPI_KEY` is unset, the chain
+starts at Groq as before.
+
+What its code actually does:
+
+- Per-key failover. Cooldowns are stored per (platform, model, key) in
+  `rate_limit_cooldowns`, the fallback loop keeps a skip set of
+  `platform:modelId:keyId`, and a key that fails is benched across every model of
+  its platform (`server/src/lib/fallback-loop.ts`).
+- Per-key quota accounting for requests and tokens in `rate_limit_usage`
+  (platform, model_id, key_id, kind `request` or `tokens`), against the
+  rpm/rpd/tpm/tpd limits on the `models` table (`server/src/services/ratelimit.ts`).
+  Google's daily window resets at Pacific midnight; the others slide 24 hours.
+- Restart-safe counters: they are SQLite rows in `server/data/freeapi.db` and are
+  read back per request. Only in-flight leases live in memory.
+- Quotas learned from provider headers are kept per (platform, key, pool, metric)
+  in `provider_quota_state`.
+- Its model catalog is fetched from api.freellmapi.co and verified against a
+  pinned Ed25519 key. A Premium license gets the live tier every 2-3 days; a free
+  install gets the monthly snapshot.
+
+Measured here, real requests with the same vault keys:
+
+| Case                                  | Result                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Mute gateway, FreeLLMAPI first        | 200 "OK" in 15.9 s                                                                                                     |
+| Its own proxy, `model: "auto"`        | 200 "OK" in 8.3 s, served by qwen/qwen3.8-27b, after `X-Fallback-Trail: google/gemini-3.8-flash key1=empty_completion` |
+| FreeLLMAPI stopped, same Mute request | served by Groq directly in 0.33 s; its step recorded a network error and the chain moved on                            |
+
+Tradeoffs: its responses carry headers naming the platform, the model and the
+key index (`X-Fallback-Trail`, `X-Fallback-Attempts`), so it cannot be shown to
+a customer as-is; it is a second service in compose with its own SQLite volume;
+its free catalog snapshot can lag providers by up to a month; and its retry
+ladder costs seconds before an answer. In exchange it rotates several keys per
+platform and tracks rpm/rpd/tpm/tpd per key. Our chain now keeps per-key
+request and token counters of its own (next section), so that part is no longer
+a reason to run it.
+
 ## Adding a provider to the chain
 
 A provider joins the chain only after it answers a real request through the
