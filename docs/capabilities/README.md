@@ -28,6 +28,18 @@ when the page and the catalog disagree, when a spec has no row, when a row names
 not exist, or when a row marked working has no path, test or number. Regenerate the page with
 `node scripts/capability-check.mjs --write`, then run `pnpm format`.
 
+## The CI skip budget
+
+The `check` job runs the whole suite and fails when the number of skipped tests passes
+`MAX_SKIPPED` (currently 20, in `.github/workflows/check.yml`). A test that skips itself when
+docker or a database is unavailable still counts as skipped, so a new capability test that cannot
+run in CI spends the budget and can fail the build even when every test that did run passed.
+
+Write the test so it runs in CI where the mechanism allows it: `tests/sandbox.test.ts` drives the
+real workspace supervisor with a local launcher instead of docker, and that is enough to prove the
+seconds limit kills a command with exit 124. Keep docker-gated tests for what only a container can
+show. Do not raise the cap to fit a new test, and do not delete a test to make room.
+
 ## Adding a capability
 
 1. Copy the five headings below into `docs/capabilities/<name>.md`.
