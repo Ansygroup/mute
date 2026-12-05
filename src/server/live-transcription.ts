@@ -44,6 +44,22 @@ const sessionInput = z.object({ title: z.string().trim().max(200).optional() }).
 const notFound = () =>
   Object.assign(new Error('That transcription session is not running.'), { statusCode: 404 });
 
+export function liveTranscriptionEnabled(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return env.NOD_LIVE_TRANSCRIPTION === '1';
+}
+
+export function mountLiveTranscription(
+  app: FastifyInstance,
+  options: Parameters<typeof registerLiveTranscription>[1],
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (!liveTranscriptionEnabled(env)) return false;
+  registerLiveTranscription(app, options);
+  return true;
+}
+
 export function registerLiveTranscription(
   app: FastifyInstance,
   options: {
