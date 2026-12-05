@@ -81,6 +81,7 @@ import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
+import { sessionCeilingCalls, sessionCeilingMinutes } from '../shared/session-ceiling.ts';
 import { spendingLimitReached, spendingLimitText } from './ledger.ts';
 import type { ExecutionEvent } from '../shared/execution.ts';
 import { modelProviderNames, type ModelSelection, type WorkKind } from '../shared/models.ts';
@@ -326,6 +327,10 @@ export interface ThreadDependencies {
   ) => Promise<void>;
   spendingLimit?: () => Promise<{ monthlyUsd: number } | null>;
   checkIn?: (sessionId: string, turnId: string) => Promise<RuntimeContext['checkIn']>;
+  sessionStretch?: (
+    sessionId: string,
+    turnId: string,
+  ) => Promise<{ calls: number; startedAt: number }>;
   scheduleCache?: (turnId: string) => Promise<RuntimeContext['scheduleCache']>;
   skipTurn?: (sourceId: string) => Promise<boolean>;
   accountProfile?: () => Promise<RuntimeContext['account']>;
@@ -2795,6 +2800,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     await emit('started', 'Turn started.');
     const checkIn = await dependencies.checkIn?.(turn.session_id, turnId);
+    const stretch =
+      turn.source === 'user' || turn.source === 'resume'
+        ? await dependencies.sessionStretch?.(turn.session_id, turnId).catch(() => undefined)
+        : undefined;
     const speech = {
       mode: (await dependencies.audioReplies?.()) ?? defaultPreferences.speechReply,
       available: Boolean(dependencies.speech.configured),
@@ -2823,6 +2832,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       taskContext,
       tasks,
       ...(checkIn ? { checkIn } : {}),
+      ...(stretch
+        ? {
+            sessionCeiling: {
+              maxCalls: sessionCeilingCalls,
+              maxMinutes: sessionCeilingMinutes,
+              callsUsed: stretch.calls,
+              startedAt: stretch.startedAt,
+            },
+          }
+        : {}),
       ...(limit ? { spendingLimitReached: { monthlyUsd: limit.monthlyUsd } } : {}),
       currentMessageId: burst.at(-1),
       automatic:
