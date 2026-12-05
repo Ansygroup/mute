@@ -191,8 +191,7 @@ try {
     join(shots, 'recording.json'),
     JSON.stringify({ indicator, after, draftGrew: draft.length > baseline, heard, failed }, null, 2),
   );
-  // A build with no transcription provider behind the flag opens a session and fails the first
-  // chunk, so the indicator is recorded as a fact instead of failing the job.
+  // A build with no transcription provider opens a session and fails on the first chunk.
   if (!indicator)
     console.log('no recording indicator: live transcription has no provider behind it here.');
 } finally {
@@ -200,8 +199,7 @@ try {
   await sleep(1500);
 }
 
-// The second state: no auto-accepted permission, so the microphone is refused and the owner
-// sees what to do about it.
+// The second state: no auto-accepted permission, so the microphone is refused.
 const second = await open([]);
 try {
   await second.send('Page.navigate', { url });

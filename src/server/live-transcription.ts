@@ -118,8 +118,7 @@ export function registerLiveTranscription(
     }
   };
 
-  // The button reads this: with no provider behind it, a session opens and fails the first
-  // chunk, so the owner would press a button that can only fail.
+  // The button reads this. With no provider behind it, a press fails on the first chunk.
   app.get('/api/transcription/status', async () => ({
     enabled: options.speech?.transcriptionConfigured === true,
   }));
