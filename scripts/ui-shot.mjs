@@ -151,6 +151,9 @@ try {
   await first.send('Page.navigate', { url });
   await reachComposer(first.send);
   await shot(first.send, join(shots, '01-composer.png'));
+  const baseline = (
+    await evaluate(first.send, `document.querySelector('.composer')?.innerText ?? ''`)
+  ).length;
   const pressed = await evaluate(
     first.send,
     `(() => {
@@ -161,16 +164,37 @@ try {
     })()`,
   );
   if (!pressed) throw new Error('The push to talk button is not on the page.');
-  await sleep(3000);
-  await shot(first.send, join(shots, '02-recording.png'));
-  const recording = await evaluate(
+  // The indicator is the state while the session is open, so the shot lands inside the window.
+  await sleep(1200);
+  const indicator = await evaluate(
     first.send,
-    `Boolean(document.querySelector('.push-to-talk-live'))`,
+    `document.querySelector('.push-to-talk-live')?.textContent ?? ''`,
+  );
+  await shot(first.send, join(shots, '02-recording.png'));
+  await sleep(4000);
+  const after = await evaluate(
+    first.send,
+    `document.querySelector('.push-to-talk-live')?.textContent ?? ''`,
   );
   const draft = await evaluate(first.send, `document.querySelector('.composer')?.innerText ?? ''`);
-  console.log(`recording indicator: ${recording}`);
-  console.log(`draft text length: ${draft.length}`);
-  await writeFile(join(shots, 'recording.json'), JSON.stringify({ recording, draft }, null, 2));
+  const failed = await evaluate(
+    first.send,
+    `document.querySelector('.push-to-talk-error')?.textContent ?? ''`,
+  );
+  // What the words added to the draft: everything past what the composer already showed.
+  const heard = draft.slice(baseline).trim();
+  console.log(`recording indicator: ${JSON.stringify(indicator)}`);
+  console.log(`still recording after 5s: ${JSON.stringify(after)}`);
+  console.log(`draft text length: ${draft.length} (before ${baseline})`);
+  console.log(`push to talk error: ${JSON.stringify(failed)}`);
+  await writeFile(
+    join(shots, 'recording.json'),
+    JSON.stringify({ indicator, after, draftGrew: draft.length > baseline, heard, failed }, null, 2),
+  );
+  // A build with no transcription provider behind the flag opens a session and fails the first
+  // chunk, so the indicator is recorded as a fact instead of failing the job.
+  if (!indicator)
+    console.log('no recording indicator: live transcription has no provider behind it here.');
 } finally {
   first.browser.kill('SIGKILL');
   await sleep(1500);

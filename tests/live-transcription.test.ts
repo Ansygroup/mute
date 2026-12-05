@@ -39,6 +39,24 @@ async function serve(provider: LiveTranscriptionSpeech | undefined) {
   return { app, live, base: `http://127.0.0.1:${port}` };
 }
 
+describe('the status the button reads', () => {
+  test('live transcription is on only when a provider can transcribe', async () => {
+    const ready = await serve(speech(['hello']));
+    const bare = await serve(undefined);
+    try {
+      assert.deepEqual(await (await fetch(`${ready.base}/api/transcription/status`)).json(), {
+        enabled: true,
+      });
+      assert.deepEqual(await (await fetch(`${bare.base}/api/transcription/status`)).json(), {
+        enabled: false,
+      });
+    } finally {
+      await ready.app.close();
+      await bare.app.close();
+    }
+  });
+});
+
 describe('live transcription windows', () => {
   test('windows overlap by the configured amount and stop at the end', () => {
     assert.deepEqual(transcriptWindows(10_000, 4_000, 1_000), [
