@@ -80,7 +80,7 @@
       "test": "channels, channel-application, channel-delivery, channel-stream-isolation",
       "measurement": "4 test files green",
       "spec": null,
-      "testCount": 88
+      "testCount": 89
     },
     {
       "name": "Approvals and permissions",
