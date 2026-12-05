@@ -46,20 +46,12 @@ export const freeTierChain: readonly FreeProvider[] = [
     // 2026-12-06: the token authenticated and listed models, but the day's
     // neurons were already spent, so inference answered 429. Latency unmeasured.
   },
-  {
-    name: 'mistral',
-    baseUrl: 'https://api.mistral.ai/v1',
-    model: 'mistral-small-latest',
-    keyEnv: 'MISTRAL_API_KEY',
-    // Not measured yet: the vault key needs the owner's sandbox approval.
-  },
-  {
-    name: 'cerebras',
-    baseUrl: 'https://api.cerebras.ai/v1',
-    model: 'llama3.1-8b',
-    keyEnv: 'CEREBRAS_API_KEY',
-    // Not measured yet: no key in the vault.
-  },
+  // Mistral is deliberately absent: the key works (its /v1/models answers 200)
+  // but every chat completion returns 402 billing_no_api_budget_configured,
+  // "You need a subscription to access this API". Its API is paid for this
+  // account, and this project takes no paid key. Measured 2026-12-06.
+  // Cerebras is deliberately absent: its signup asks for a card, and this
+  // project takes no paid key. See docs/free-tier-measurements.md.
   {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',

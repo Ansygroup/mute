@@ -7,7 +7,7 @@
 
 import { registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import { freeTierChain } from '../src/server/free-tier/providers.ts';
-import type { FreeProvider } from '../src/server/free-tier/router.ts';
+import { describeChain, type FreeProvider } from '../src/server/free-tier/router.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string, fallback: string) => {
@@ -66,7 +66,12 @@ function makeReply() {
 }
 
 const usedBefore = () =>
-  new Map([...gateway.state.entries()].map(([name, entry]) => [name, entry.dayCount]));
+  new Map(
+    describeChain(chain, gateway.state).map((provider) => [
+      provider.name,
+      provider.keys.reduce((sum, key) => sum + key.usedToday, 0),
+    ]),
+  );
 
 const results = [];
 for (let index = 0; index < requests; index++) {
@@ -101,12 +106,11 @@ for (let index = 0; index < requests; index++) {
   });
 }
 
-const state = [...gateway.state.entries()].map(([name, entry]) => ({
-  provider: name,
-  usedLastMinute: entry.minuteCount,
-  lastStatus: entry.lastStatus ?? null,
-  cooldownUntil: entry.cooldownUntil ? new Date(entry.cooldownUntil).toISOString() : null,
-  authRejected: entry.authRejectedAt ? new Date(entry.authRejectedAt).toISOString() : null,
+const state = describeChain(chain, gateway.state).map((provider) => ({
+  provider: provider.name,
+  model: provider.model,
+  retiredUntil: provider.retiredUntil ?? null,
+  keys: provider.keys,
 }));
 
 const statusHandler = handlers['GET /v1/free-tier/status'];

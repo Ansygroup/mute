@@ -4,12 +4,17 @@ import Fastify from 'fastify';
 import { registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import {
   AUTH_COOLDOWN_MS,
+  RETIRED_MS,
   createRouterState,
   isFailoverStatus,
-  pickProvider,
+  isRetiredModel,
+  pickRoute,
+  providerKeys,
   recordOutcome,
-  setLocalAvailable,
+  recordTokens,
+  retireModel,
   type FreeProvider,
+  BILLING_COOLDOWN_MS,
 } from '../src/server/free-tier/router.ts';
 
 const A: FreeProvider = { name: 'a-keyless', baseUrl: 'http://a', model: 'a-1' };
@@ -21,7 +26,6 @@ const C: FreeProvider = {
   requestsPerMinute: 2,
   requestsPerDay: 3,
 };
-const L: FreeProvider = { name: 'l-local', baseUrl: 'http://l', model: 'l-1', local: true };
 const N: FreeProvider = {
   name: 'n-needs-two',
   baseUrl: 'http://n',
@@ -30,86 +34,115 @@ const N: FreeProvider = {
   needs: ['N_ACCOUNT'],
 };
 
-const okResponse = (name: string) =>
-  new Response(JSON.stringify({ choices: [{ message: { content: `ok from ${name}` } }] }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
+const okResponse = (name: string, body?: unknown) =>
+  new Response(
+    JSON.stringify(body ?? { choices: [{ message: { content: `ok from ${name}` } }] }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  );
 
 function gateway(chain: FreeProvider[], fetchFn: typeof fetch) {
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain, fetchFn });
+  const handle = registerFreeTierGateway(app, { chain, fetchFn, probe: false });
   return { app, handle };
 }
 
-test('pickProvider skips keyed providers without a key and cooled-down ones', () => {
-  delete process.env.B_KEY;
-  const state = createRouterState();
-  assert.equal(pickProvider([B], state), undefined, 'no key, no pick');
-  process.env.B_KEY = 'secret';
-  assert.equal(pickProvider([B], state)?.name, 'b-keyed');
-  recordOutcome(state, B, { ok: false, status: 429, retryAfterMs: 5_000 });
-  assert.equal(pickProvider([B], state), undefined, 'cooling down after 429');
+test('a key variable can hold several keys, and each gets its own id', () => {
+  process.env.B_KEY = 'first-key, second-key';
+  const keys = providerKeys(B);
+  assert.equal(keys.length, 2);
+  assert.notEqual(keys[0]!.id, keys[1]!.id);
+  assert.equal(keys[0]!.id.includes('first'), false, 'the id never carries the key');
   delete process.env.B_KEY;
 });
 
-test('a 429 pins the counters so the provider is skipped until the cooldown ends', () => {
-  const state = createRouterState();
-  const now = Date.now();
-  recordOutcome(state, C, { ok: false, status: 429, retryAfterMs: 60_000 }, now);
-  assert.equal(pickProvider([C], state, now), undefined);
-  assert.equal(pickProvider([C], state, now + 61_000)?.name, 'c-quota');
-});
-
-test('quota estimates skip a provider at its per-minute ceiling', () => {
-  const state = createRouterState();
-  const now = Date.now();
-  recordOutcome(state, C, { ok: true, status: 200 }, now);
-  recordOutcome(state, C, { ok: true, status: 200 }, now);
-  assert.equal(pickProvider([C], state, now), undefined, 'minute ceiling reached');
-  assert.equal(pickProvider([C], state, now + 61_000)?.name, 'c-quota');
-});
-
-test('local providers are skipped while marked unavailable', () => {
-  const state = createRouterState();
-  setLocalAvailable(state, L, false);
-  assert.equal(pickProvider([L], state), undefined);
-  setLocalAvailable(state, L, true);
-  assert.equal(pickProvider([L], state)?.name, 'l-local');
-});
-
-test('a provider that needs a second env var stays out until it is set', () => {
+test('a provider stays out until its extra environment variable is set', () => {
   const state = createRouterState();
   process.env.N_KEY = 'secret';
   delete process.env.N_ACCOUNT;
-  assert.equal(pickProvider([N], state), undefined, 'account id missing');
+  assert.equal(pickRoute([N], state), undefined, 'account id missing');
   process.env.N_ACCOUNT = 'account';
-  assert.equal(pickProvider([N], state)?.name, 'n-needs-two');
+  assert.equal(pickRoute([N], state)?.provider.name, 'n-needs-two');
   delete process.env.N_KEY;
   delete process.env.N_ACCOUNT;
 });
 
-test('isFailoverStatus covers network errors, rejected keys, 429 and 5xx', () => {
-  assert.ok(isFailoverStatus(0));
-  assert.ok(isFailoverStatus(401));
-  assert.ok(isFailoverStatus(403));
-  assert.ok(isFailoverStatus(429));
-  assert.ok(isFailoverStatus(502));
-  assert.ok(!isFailoverStatus(400));
-  assert.ok(!isFailoverStatus(404));
+test('one key in cooldown does not take its provider with it', () => {
+  process.env.B_KEY = 'bad-key,good-key';
+  const state = createRouterState();
+  const now = Date.now();
+  const first = pickRoute([B], state, now)!;
+  recordOutcome(state, first, { ok: false, status: 401 }, now);
+  const second = pickRoute([B], state, now + 1_000);
+  assert.ok(second, 'the other key still serves');
+  assert.notEqual(second!.key.id, first.key.id);
+  assert.equal(pickRoute([B], state, now + AUTH_COOLDOWN_MS + 1_000)?.key.id, first.key.id, 'the bad key returns after the window');
+  delete process.env.B_KEY;
 });
 
-test('a rejected key takes the provider out of the chain for the auth window', () => {
+test('a 429 is a quota cooldown, not a provider failure', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([C], state, now)!;
+  recordOutcome(state, route, { ok: false, status: 429, retryAfterMs: 5_000 }, now);
+  assert.equal(route.state.lastReason, 'quota');
+  assert.equal(pickRoute([C], state, now + 1_000), undefined, 'cooling down');
+  // The minute counter is pinned to the ceiling, so the key returns with the next minute.
+  assert.equal(pickRoute([C], state, now + 61_000)?.provider.name, 'c-quota');
+});
+
+test('a 402 means the account has no budget: fail over and cool the key for hours', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([C], state, now)!;
+  recordOutcome(state, route, { ok: false, status: 402 }, now);
+  assert.equal(route.state.lastReason, 'billing');
+  assert.ok(isFailoverStatus(402), 'the next provider gets the request');
+  assert.equal(pickRoute([C], state, now + 60 * 60_000), undefined, 'still cooling after an hour');
+  assert.equal(pickRoute([C], state, now + BILLING_COOLDOWN_MS + 1)?.provider.name, 'c-quota');
+});
+
+test('quota estimates skip a key at its per-minute ceiling', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([C], state, now)!;
+  recordOutcome(state, route, { ok: true, status: 200 }, now);
+  recordOutcome(state, route, { ok: true, status: 200 }, now);
+  assert.equal(pickRoute([C], state, now), undefined, 'minute ceiling reached');
+  assert.equal(pickRoute([C], state, now + 61_000)?.provider.name, 'c-quota');
+});
+
+test('token limits are counted from what a request used', () => {
+  const withTokens: FreeProvider = { name: 'd-tokens', baseUrl: 'http://d', model: 'd-1', tokensPerDay: 100 };
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([withTokens], state, now)!;
+  recordOutcome(state, route, { ok: true, status: 200 }, now);
+  recordTokens(state, route, 120, now);
+  assert.equal(pickRoute([withTokens], state, now), undefined, 'over the daily token allowance');
+  assert.equal(pickRoute([withTokens], state, now + 86_400_001)?.provider.name, 'd-tokens');
+});
+
+test('a model the provider no longer serves leaves the chain', () => {
   process.env.B_KEY = 'secret';
   const state = createRouterState();
   const now = Date.now();
-  recordOutcome(state, B, { ok: false, status: 401 }, now);
-  assert.equal(pickProvider([B], state, now + 60_000), undefined, 'still out one minute later');
-  assert.equal(pickProvider([B], state, now + AUTH_COOLDOWN_MS + 1)?.name, 'b-keyed');
-  const entry = state.get('b-keyed');
-  assert.equal(entry?.lastStatus, 401);
-  assert.ok(entry?.authRejectedAt);
+  const route = pickRoute([B], state, now)!;
+  recordOutcome(state, route, { ok: false, status: 404, detail: 'model_not_found' }, now);
+  assert.equal(route.state.lastReason, 'retired');
+  assert.equal(pickRoute([B], state, now + 60_000), undefined, 'out for the retirement window');
+  assert.equal(pickRoute([B], state, now + RETIRED_MS + 1)?.provider.name, 'b-keyed');
   delete process.env.B_KEY;
+});
+
+test('isRetiredModel reads the provider message, not only the status', () => {
+  assert.ok(isRetiredModel({ ok: false, status: 400, detail: '{"error":{"code":"model_not_found"}}' }));
+  assert.ok(isRetiredModel({ ok: false, status: 410, detail: 'This model has been retired' }));
+  assert.ok(!isRetiredModel({ ok: false, status: 429, detail: 'rate limit' }));
+});
+
+test('isFailoverStatus covers network errors, rejected keys, retired models, 429 and 5xx', () => {
+  for (const status of [0, 401, 403, 404, 429, 502]) assert.ok(isFailoverStatus(status), String(status));
+  for (const status of [400, 413]) assert.ok(!isFailoverStatus(status), String(status));
 });
 
 test('gateway fails over from a 429 provider to the next one and caches the result', async () => {
@@ -136,40 +169,32 @@ test('gateway fails over from a 429 provider to the next one and caches the resu
   delete process.env.B_KEY;
 });
 
-test('gateway turns a caller error into the product message without trying the next provider', async () => {
-  const calls: string[] = [];
-  const fetchFn = (async (url: string) => {
-    calls.push(url);
-    return new Response(JSON.stringify({ error: { message: 'bad request' } }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
-  }) as unknown as typeof fetch;
-  const { app, handle } = gateway([A], fetchFn);
-  const res = await app.inject({
-    method: 'POST',
-    url: '/v1/chat/completions',
-    payload: { model: 'x', messages: [] },
-  });
-  assert.equal(res.statusCode, 502);
-  assert.equal(res.json().error.code, 'model_unavailable');
-  assert.deepEqual(calls, ['http://a/chat/completions']);
-  handle.close();
-});
-
 test('gateway answers one product message when nothing can serve', async () => {
   delete process.env.B_KEY;
   const { app, handle } = gateway([B], (async () => okResponse('b')) as unknown as typeof fetch);
-  const res = await app.inject({
-    method: 'POST',
-    url: '/v1/chat/completions',
-    payload: { model: 'x', messages: [] },
-  });
+  const res = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
   assert.equal(res.statusCode, 503);
   const body = res.json();
   assert.match(body.error.message, /unavailable right now/);
   assert.equal(JSON.stringify(body).includes('b-keyed'), false, 'no provider name leaks');
   handle.close();
+});
+
+test('no response that leaves the gateway names a provider, model, status or quota', async () => {
+  process.env.B_KEY = 'secret';
+  const failing = (async () =>
+    new Response(
+      JSON.stringify({ error: { message: 'b-keyed: model b-1 over quota, 429, retry later' } }),
+      { status: 400, headers: { 'content-type': 'application/json' } },
+    )) as unknown as typeof fetch;
+  const { app, handle } = gateway([B], failing);
+  const res = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
+  const text = res.body;
+  for (const leak of ['b-keyed', 'b-1', '429', 'quota', 'retry later'])
+    assert.equal(text.includes(leak), false, `leaked: ${leak}`);
+  assert.equal(res.statusCode, 502);
+  handle.close();
+  delete process.env.B_KEY;
 });
 
 test('gateway rejects streaming with a clear error', async () => {
@@ -184,19 +209,39 @@ test('gateway rejects streaming with a clear error', async () => {
   handle.close();
 });
 
-test('status endpoint reports configuration and counters, never key values', async () => {
+test('status endpoint reports counters and key ids, never key values', async () => {
+  process.env.B_KEY = 'super-secret-value';
   const { app, handle } = gateway([A, C], (async () => okResponse('a')) as unknown as typeof fetch);
-  await app.inject({
-    method: 'POST',
-    url: '/v1/chat/completions',
-    payload: { model: 'x', messages: [] },
-  });
+  await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
   const res = await app.inject({ method: 'GET', url: '/v1/free-tier/status' });
   assert.equal(res.statusCode, 200);
   const body = res.json();
   const a = body.providers.find((p: { name: string }) => p.name === 'a-keyless');
   assert.equal(a.keyless, true);
-  assert.equal(a.usedToday, 1);
-  assert.ok(!JSON.stringify(body).includes('secret'));
+  assert.equal(a.keys[0].usedToday, 1);
+  assert.equal(JSON.stringify(body).includes('super-secret-value'), false);
+  delete process.env.B_KEY;
   handle.close();
+});
+
+test('the self-check removes a model the provider no longer serves', async () => {
+  process.env.B_KEY = 'secret';
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    return new Response(JSON.stringify({ error: { code: 'model_not_found' } }), {
+      status: 404,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, { chain: [B], fetchFn });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(calls.length >= 1, 'the self-check ran');
+  const res = await app.inject({ method: 'GET', url: '/v1/free-tier/status' });
+  assert.ok(res.json().providers[0].retiredUntil, 'the model is retired');
+  const request = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
+  assert.equal(request.statusCode, 503, 'a retired model is not tried again');
+  handle.close();
+  delete process.env.B_KEY;
 });
