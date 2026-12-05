@@ -44,3 +44,31 @@ export interface CodingCli {
   detect(signal?: AbortSignal): Promise<CodingCliImplementer[]>;
   run(input: CodingCliRun, signal?: AbortSignal): Promise<CodingCliOutcome>;
 }
+
+export interface GateResult {
+  command: string;
+  exitCode: number;
+  output: string;
+}
+
+export interface DelegateCodeResult {
+  outcome: CodingCliOutcome;
+  worktree: string;
+  gates: GateResult[];
+  passed: boolean;
+  kept: boolean;
+}
+
+export interface CodingDelegationRequest {
+  repo: string;
+  brief: string;
+  implementer: CodingCliImplementer;
+  readOnly: boolean;
+  gates?: string[];
+  timeoutMs?: number;
+}
+
+export interface CodingDelegation {
+  run(input: CodingDelegationRequest): Promise<DelegateCodeResult>;
+  land(input: { worktree: string; message: string }): Promise<{ commit: string; branch: string }>;
+}

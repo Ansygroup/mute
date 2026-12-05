@@ -4,9 +4,12 @@ Handing one bounded coding task to an installed coding CLI, then reviewing what 
 
 ## Inputs
 
-`delegateCode` takes a repository root, a brief, one implementer (`claude` or `codex`), an optional
-read-only flag, an optional list of gate commands, and an optional timeout. `landCode` takes the
-reviewed worktree, a branch name and a commit message.
+The `delegate_code` tool takes `repo` (an absolute path), a brief, one implementer (`claude` or
+`codex`), an optional `read_only` flag, up to eight gate commands, and an optional timeout in
+minutes. The `delegate_land` tool takes the reviewed worktree and a commit message.
+
+At the engine level, `delegateCode` takes the repository root, brief, implementer, read-only flag,
+gate commands and timeout; `landCode` takes the reviewed worktree, a branch name and a message.
 
 ## Outputs
 
@@ -30,10 +33,15 @@ flag, the gate results, and the worktree path. `landCode` returns the new branch
 - A commit created by the implementer is reported (`commitDetected`) and fails the review.
 - A read-only run that changes the tree is a violation.
 - A run past its limit is marked timed out and its tree is discarded.
+- `delegate_land` asks the owner first and commits nothing on that call; it commits only when the
+  runtime resumes after the owner answered.
 - `landCode` refuses when there is nothing staged, or when the branch or commit fails.
 
 ## Measurement
 
-6 tests green in `tests/delegate-code.test.ts` against a fixture CLI in a temporary repository: diff
-and untracked capture, commit detection, read-only tripwire, timeout, worktree isolation, and land on
-its own branch. The owner branch SHA is unchanged in every delegation test.
+11 tests green across `tests/delegate-code.test.ts` (6) and `tests/delegate-tools.test.ts` (5): diff
+and untracked capture, commit detection, read-only tripwire, timeout, worktree isolation, land on its
+own branch, the tool never landing on the run call, the owner being asked before a commit, a refused
+approval leaving the tree untouched, a commit that fails after approval claiming nothing, and the
+tools being absent when the runtime has no delegation. The owner branch SHA is unchanged in every
+delegation test.

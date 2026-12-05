@@ -5,6 +5,8 @@ import type {
   CodingCli,
   CodingCliImplementer,
   CodingCliOutcome,
+  DelegateCodeResult,
+  GateResult,
   ProcessRun,
 } from '../ports/coding-cli.ts';
 
@@ -21,20 +23,6 @@ export interface DelegateCodeInput {
   gates?: string[];
   timeoutMs?: number;
   signal?: AbortSignal;
-}
-
-export interface GateResult {
-  command: string;
-  exitCode: number;
-  output: string;
-}
-
-export interface DelegateCodeResult {
-  outcome: CodingCliOutcome;
-  worktree: string;
-  gates: GateResult[];
-  passed: boolean;
-  kept: boolean;
 }
 
 function shell(): [string, string[]] {

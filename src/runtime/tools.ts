@@ -952,6 +952,32 @@ export const codeGraphTool = defineTool(
   }),
 );
 
+export const delegateCodeTool = defineTool(
+  toolClassifications.delegate_code,
+  'delegate_code',
+  "Hand one bounded coding task to an installed coding CLI (Claude Code or Codex) and get back what it changed. repo is the absolute path of the owner's git repository. The brief must stand alone: the job, the constraints, the exact verification commands, and what must stay untouched. It runs in its own git worktree, never on the owner branch, and it cannot commit. Returns the touched files, the diff with untracked files included, the gate results and the worktree to review. Nothing is committed, nothing is pushed and nothing leaves this machine.",
+  Type.Object({
+    repo: Type.String({ minLength: 1, maxLength: 1024 }),
+    brief: Type.String({ minLength: 1, maxLength: 20000 }),
+    implementer: literals(['claude', 'codex']),
+    read_only: Type.Optional(Type.Boolean()),
+    gates: Type.Optional(
+      Type.Array(Type.String({ minLength: 1, maxLength: 500 }), { maxItems: 8 }),
+    ),
+    timeout_minutes: Type.Optional(Type.Integer({ minimum: 1, maximum: 120 })),
+  }),
+);
+
+export const delegateLandTool = defineTool(
+  toolClassifications.delegate_land,
+  'delegate_land',
+  "Commit a reviewed delegation worktree on its own branch, after the owner approves. The first call asks the owner and commits nothing; it returns pending. Call it again only once the owner has said yes; that call commits on a new branch and returns its commit. It never touches the owner branch and never pushes.",
+  Type.Object({
+    worktree: Type.String({ minLength: 1, maxLength: 1024 }),
+    message: Type.String({ minLength: 1, maxLength: 200 }),
+  }),
+);
+
 function bind<P extends TSchema>(
   definition: {
     classification?: ToolClassification;
@@ -1896,5 +1922,45 @@ export function nodTools(
         throw new Error('Audio generation is not available in this runtime.');
       return context.createAudio(p.text);
     }),
+    ...(context.codingDelegation
+      ? [
+          bind(delegateCodeTool, async (p) => {
+            const delegation = context.codingDelegation!;
+            const result = await delegation.run({
+              repo: p.repo,
+              brief: p.brief,
+              implementer: p.implementer,
+              readOnly: p.read_only === true,
+              gates: p.gates,
+              timeoutMs: p.timeout_minutes === undefined ? undefined : p.timeout_minutes * 60_000,
+            });
+            return {
+              implementer: result.outcome.implementer,
+              exit: result.outcome.exitCode,
+              timedOut: result.outcome.timedOut,
+              commitDetected: result.outcome.commitDetected,
+              readOnlyViolation: result.outcome.readOnlyViolation,
+              passed: result.passed,
+              touchedFiles: result.outcome.touchedFiles,
+              gates: result.gates,
+              diff: result.outcome.diff,
+              worktree: result.worktree,
+              finalMessage: result.outcome.finalMessage,
+            };
+          }),
+          bind(delegateLandTool, async (p) => {
+            const delegation = context.codingDelegation!;
+            if (!context.resumed) {
+              await pause(
+                'approval',
+                `Commit the reviewed changes in ${p.worktree} on a new branch, with the message "${p.message}"? Nothing is pushed.`,
+              );
+              return { pending: true, worktree: p.worktree, message: p.message, pushed: false };
+            }
+            const landed = await delegation.land({ worktree: p.worktree, message: p.message });
+            return { committed: landed.commit, branch: landed.branch, pushed: false };
+          }),
+        ]
+      : []),
   ];
 }

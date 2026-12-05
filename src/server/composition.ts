@@ -1,5 +1,9 @@
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
+import { runProcess } from '../providers/process.ts';
+import { codingCli } from '../providers/coding-cli/relay.ts';
+import { delegateCode, landCode } from './coding-delegation.ts';
+import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
 import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { basename, join, resolve } from 'node:path';
@@ -2488,6 +2492,26 @@ async function initializeApplication(
       accountProfile,
       connectedApps: integrations.connectedApps,
       mcpServers: discovered.servers,
+      codingDelegation: {
+        run: (input: CodingDelegationRequest) =>
+          delegateCode({
+            cli: codingCli(),
+            run: runProcess,
+            repoRoot: input.repo,
+            brief: input.brief,
+            implementer: input.implementer,
+            readOnly: input.readOnly,
+            gates: input.gates,
+            timeoutMs: input.timeoutMs,
+          }),
+        land: (input: { worktree: string; message: string }) =>
+          landCode({
+            run: runProcess,
+            worktree: input.worktree,
+            branch: `mute/delegate-${Date.now().toString(36)}`,
+            message: input.message,
+          }),
+      },
       memoryContext: memory.context,
       recall: personal.recall,
       learnedSkills: learnedSkills.index,

@@ -106,6 +106,7 @@ export interface RuntimeContext {
       canContinue?: () => boolean,
     ): Promise<boolean | unknown[]>;
   };
+  codingDelegation?: import('./coding-cli.ts').CodingDelegation;
   threadId: string;
   turnId: string;
   sessionId: string;
