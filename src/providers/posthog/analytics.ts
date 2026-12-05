@@ -2,7 +2,20 @@ import { PostHog } from 'posthog-node';
 import type { ProductAnalytics } from '../../ports/analytics.ts';
 import { posthogConfig } from '../../shared/analytics.ts';
 
-export function createPostHogAnalytics(): ProductAnalytics {
+function disabledAnalytics(): ProductAnalytics {
+  return {
+    capture() {},
+    setPersonProperties: () => Promise.resolve(false),
+    shutdown: () => Promise.resolve(),
+  };
+}
+
+export function createPostHogAnalytics(
+  config: { key: string; host: string } = posthogConfig,
+): ProductAnalytics {
+  const key = config.key.trim();
+  const host = config.host;
+  if (!key) return disabledAnalytics();
   const clients = new Map<
     AbortSignal,
     { distinctId: string; revision?: string; client: PostHog }
@@ -25,8 +38,8 @@ export function createPostHogAnalytics(): ProductAnalytics {
       )
         return;
       if (!binding) {
-        const client = new PostHog(posthogConfig.key, {
-          host: posthogConfig.host,
+        const client = new PostHog(key, {
+          host,
           disableGeoip: true,
           enableExceptionAutocapture: false,
           enableLocalEvaluation: false,
@@ -66,13 +79,13 @@ export function createPostHogAnalytics(): ProductAnalytics {
         return Promise.resolve(false);
       const operation = (async () => {
         try {
-          const response = await fetch(`${posthogConfig.host}/i/v0/e/`, {
+          const response = await fetch(`${host}/i/v0/e/`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             redirect: 'error',
             signal: AbortSignal.any([signal, AbortSignal.timeout(3_000)]),
             body: JSON.stringify({
-              api_key: posthogConfig.key,
+              api_key: key,
               event: '$set',
               distinct_id: input.distinctId,
               properties: {

@@ -13,12 +13,12 @@ This page describes the switch, the recipient, and exactly what an event may con
 
 Server and source installs send no analytics unless the deployment sets `NOD_ANALYTICS_ENABLED=true`. Unset, empty, or any other value sends nothing.
 
-| Variable                    | Effect                                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `NOD_ANALYTICS_ENABLED`     | `true` allows analytics events. Unset or any other value sends none from server and source installs.        |
-| `NOD_ANALYTICS_ENVIRONMENT` | Labels events `production` or `development`; it doesn't enable collection.                                  |
-| `NOD_ANALYTICS_ID`          | Supplies a fixed installation ID instead of the generated one. Must be a UUID.                              |
-| `NOD_FEEDBACK_ENABLED`      | Controls the separate feedback collector. `false` turns it off independently of analytics.                  |
+| Variable                    | Effect                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `NOD_ANALYTICS_ENABLED`     | `true` allows analytics events. Unset or any other value sends none from server and source installs. |
+| `NOD_ANALYTICS_ENVIRONMENT` | Labels events `production` or `development`; it doesn't enable collection.                           |
+| `NOD_ANALYTICS_ID`          | Supplies a fixed installation ID instead of the generated one. Must be a UUID.                       |
+| `NOD_FEEDBACK_ENABLED`      | Controls the separate feedback collector. `false` turns it off independently of analytics.           |
 
 Restart Mute after changing any of them.
 
@@ -26,13 +26,14 @@ The owner's **Share usage data** setting in **Settings → Privacy & data** appl
 
 ## Where events go
 
-The recipient is compiled into the build: `src/shared/posthog-host.json` holds a host and a public ingestion key, and Mute sends events to that project and nowhere else. There is no runtime setting for a different project.
+The recipient is compiled into the build: `src/shared/posthog-host.json` holds a host and an ingestion key. There is no runtime setting for a different project.
+
+This build ships with an **empty key**, so it has no analytics project at all. Earlier builds carried the n8n project key this fork inherited from the project it grew out of; it is no longer in this file, and the empty key is what replaced it. The empty key is a switch, not a warning: with no key Mute never creates the analytics provider, `NOD_ANALYTICS_ENABLED=true` on its own changes nothing, and no event is built, queued or sent.
 
 Whoever builds or deploys this repository is responsible for that file:
 
-- A deployment that wants its own analytics points the file at its own PostHog project (or another compatible endpoint) and owns what that project stores.
-- A deployment that wants nothing to leave leaves `NOD_ANALYTICS_ENABLED` unset. That is the default in `.env.example`.
-- This fork inherits the placeholder file from the project it forked, which names n8n's EU PostHog project. It is a placeholder, not a service provided to you: no one at n8n is given access to your deployment, and an operator who turns analytics on with that file unchanged is sending events to a project they don't control.
+- A deployment that wants its own analytics fills in the key for its own PostHog project (or another compatible endpoint) and owns what that project stores.
+- A deployment that wants nothing to leave leaves the key empty and `NOD_ANALYTICS_ENABLED` unset. That is the default in `.env.example`.
 
 ## What an event may contain
 
