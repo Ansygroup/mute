@@ -1,5 +1,5 @@
 {
-  "measured": "2026-12-05",
+  "measured": "2026-12-06",
   "capabilities": [
     {
       "name": "Parallel tasks",
@@ -117,6 +117,15 @@
       "measurement": "6 decisions, 4 statuses, 5 kinds; wiring: 4 tests plus 1 database test",
       "spec": "resume.md",
       "testCount": 17
+    },
+    {
+      "name": "Restart recovery",
+      "status": "working",
+      "path": "restart-resume.ts, thread.ts, auto-resume.ts",
+      "test": "restart-recovery",
+      "measurement": "7 decisions without a database and 1 database test in CI",
+      "spec": "restart-recovery.md",
+      "testCount": 8
     },
     {
       "name": "Sandboxed execution",

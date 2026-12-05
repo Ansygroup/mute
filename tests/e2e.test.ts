@@ -15,6 +15,12 @@ test(
             WHERE u.task_id=t.id AND m.role='assistant' AND m.text LIKE 'Done:%') AS result
          FROM tasks t ORDER BY t.created_at`,
       );
+    const notices = () =>
+      nod.query<{ id: string; text: string; task: string | null }>(
+        `SELECT m.id,m.text,(SELECT t.title FROM tasks t WHERE t.id=u.task_id) AS task
+         FROM messages m JOIN turns u ON u.id=m.turn_id
+         WHERE m.stream_id=concat('failure:',u.id) AND u.error='Interrupted.' ORDER BY m.created_at,m.id`,
+      );
 
     await t.test('messages sent while the chat works each start their own task', async () => {
       const first = await nod.send('hold: plan the week');
@@ -82,44 +88,32 @@ test(
       ]);
     });
 
-    await t.test(
-      'a crash interrupts work once, says nothing changed, and a reply continues it',
-      async () => {
-        await nod.send('task: hold: draft the newsletter');
-        await nod.until(
-          async () =>
-            (
-              await nod.query(
-                `SELECT 1 FROM tasks t JOIN turns u ON u.task_id=t.id
+    await t.test('a crash does not lose a clean turn: it continues by itself', async () => {
+      const before = (await notices()).length;
+      await nod.send('task: hold: draft the newsletter');
+      await nod.until(
+        async () =>
+          (
+            await nod.query(
+              `SELECT 1 FROM tasks t JOIN turns u ON u.task_id=t.id
                  WHERE t.title='hold: draft the newsletter' AND u.status='running'
                    AND NOT EXISTS (SELECT 1 FROM turns o WHERE o.id<>u.id AND o.status IN ('queued','running'))`,
-              )
-            ).length > 0,
-        );
-        await nod.crash();
-        await nod.restart();
-        await nod.settle();
-        const [interrupted] = await nod.query<{ status: string; error: string; notice: string }>(
-          `SELECT u.status,u.error,(SELECT m.text FROM messages m WHERE m.turn_id=u.id AND m.role='assistant') AS notice
-         FROM turns u JOIN tasks t ON t.id=u.task_id WHERE t.title='hold: draft the newsletter'`,
-        );
-        assert.equal(interrupted?.status, 'failed');
-        assert.equal(interrupted?.error, 'Interrupted.');
-        assert.match(interrupted?.notice ?? '', /Nothing was sent, submitted or deleted/);
-        const { messages } = await nod.state();
-        const notice = messages.find((message) => message.text === interrupted!.notice)!;
-        await nod.release('task: hold: draft the newsletter');
-        await nod.send('continue', { replyTo: notice.id });
-        await nod.settle();
-        const [task] = await nod.query<{ state: string; turns: number }>(
-          `SELECT t.state,(SELECT count(*)::int FROM turns u WHERE u.task_id=t.id) AS turns
+            )
+          ).length > 0,
+      );
+      await nod.crash();
+      await nod.restart();
+      await nod.release('task: hold: draft the newsletter');
+      await nod.settle(90);
+      const [task] = await nod.query<{ state: string; turns: number; failed: number }>(
+        `SELECT t.state,(SELECT count(*)::int FROM turns u WHERE u.task_id=t.id) AS turns,
+           (SELECT count(*)::int FROM turns u WHERE u.task_id=t.id AND u.status='failed') AS failed
          FROM tasks t WHERE t.title='hold: draft the newsletter'`,
-        );
-        assert.deepEqual(task, { state: 'done', turns: 2 });
-        assert.deepEqual(await nod.violations({ failed: 1 }), []);
-      },
-    );
-
+      );
+      assert.deepEqual(task, { state: 'done', turns: 1, failed: 0 });
+      assert.deepEqual((await notices()).slice(before), []);
+      assert.deepEqual(await nod.violations(), []);
+    });
     await t.test('a one-time schedule runs once at its time', async () => {
       const runAt = new Date(Date.now() + 2_000).toISOString();
       await nod.api('POST', '/api/schedules', {
@@ -143,7 +137,7 @@ test(
       assert.equal(runs.length, 1);
       assert.ok(Date.parse(runs[0]!.started) >= Date.parse(runAt));
       assert.match(runs[0]!.text, /remind me to stretch/);
-      assert.deepEqual(await nod.violations({ failed: 1 }), []);
+      assert.deepEqual(await nod.violations(), []);
     });
 
     await t.test(
@@ -178,7 +172,7 @@ test(
           assert.match(task(title)?.result ?? '', new RegExp(`^Answer: .*\\ntrack: ${title}\\n`));
         assert.equal(status('wait: check: CI report'), 'waiting');
         await nod.stopTask(tasks.find((task) => task.title === 'wait: check: CI report')!.id);
-        assert.deepEqual(await nod.violations({ failed: 1 }), []);
+        assert.deepEqual(await nod.violations(), []);
       },
     );
 
@@ -196,15 +190,9 @@ test(
           replies.some((reply) => reply.includes(`Answer: ${question}`)),
           question,
         );
-      assert.deepEqual(await nod.violations({ failed: 1 }), []);
+      assert.deepEqual(await nod.violations(), []);
     });
 
-    const notices = () =>
-      nod.query<{ id: string; text: string; task: string | null }>(
-        `SELECT m.id,m.text,(SELECT t.title FROM tasks t WHERE t.id=u.task_id) AS task
-         FROM messages m JOIN turns u ON u.id=m.turn_id
-         WHERE m.stream_id=concat('failure:',u.id) AND u.error='Interrupted.' ORDER BY m.created_at,m.id`,
-      );
     const working = (title: string) =>
       nod.until(
         async () =>
@@ -219,69 +207,92 @@ test(
           ).length > 0,
       );
 
-    await t.test(
-      'a crash while the chat hands work to a task leaves one notice, on the task',
-      async () => {
-        const before = (await notices()).length;
-        await nod.send('task: linger: hold: book the venue');
-        await working('linger: hold: book the venue');
-        await nod.crash();
-        await nod.restart();
-        await nod.settle();
-        const [notice, ...more] = (await notices()).slice(before);
-        assert.deepEqual(more, []);
-        assert.equal(notice?.task, 'linger: hold: book the venue');
-        assert.match(notice.text, /“linger: hold: book the venue”/);
-        await nod.release('task: linger: hold: book the venue');
-        await nod.send('continue', { replyTo: notice.id });
-        await nod.settle();
-        assert.deepEqual(await nod.violations({ failed: 3 }), []);
-      },
-    );
+    await t.test('a crash during a task keeps the task working and says nothing', async () => {
+      const before = (await notices()).length;
+      await nod.send('task: linger: hold: book the venue');
+      await working('linger: hold: book the venue');
+      await nod.crash();
+      await nod.restart();
+      await nod.release('task: linger: hold: book the venue');
+      await nod.settle(90);
+      assert.deepEqual((await notices()).slice(before), []);
+      const [task] = await nod.query<{ state: string; turns: number; failed: number }>(
+        `SELECT t.state,(SELECT count(*)::int FROM turns u WHERE u.task_id=t.id) AS turns,
+           (SELECT count(*)::int FROM turns u WHERE u.task_id=t.id AND u.status='failed') AS failed
+         FROM tasks t WHERE t.title='linger: hold: book the venue'`,
+      );
+      assert.deepEqual(task, { state: 'done', turns: 1, failed: 0 });
+      assert.deepEqual(await nod.violations(), []);
+    });
 
-    await t.test(
-      'a crash during a chat request and a task names which work each notice is about',
-      async () => {
-        const before = (await notices()).length;
-        await nod.send('task: hold: order the cake');
-        await nod.until(
-          async () =>
-            (
-              await nod.query(
-                `SELECT 1 FROM tasks t JOIN turns u ON u.task_id=t.id
+    await t.test('a crash resumes the chat turn and the task turn without a reply', async () => {
+      const before = (await notices()).length;
+      await nod.send('task: hold: order the cake');
+      await nod.until(
+        async () =>
+          (
+            await nod.query(
+              `SELECT 1 FROM tasks t JOIN turns u ON u.task_id=t.id
                WHERE t.title='hold: order the cake' AND u.status='running'
                  AND (SELECT count(*) FROM turns o WHERE o.status IN ('queued','running'))=1`,
-              )
-            ).length > 0,
-        );
-        const question = await nod.send('hold: check the weather');
-        await working('hold: order the cake');
-        await nod.crash();
-        await nod.restart();
-        await nod.settle();
-        const interrupted = (await notices()).slice(before);
-        assert.deepEqual(interrupted.map((notice) => notice.task).sort(), [
-          'hold: order the cake',
-          null,
-        ]);
-        const chat = interrupted.find((notice) => !notice.task)!;
-        const task = interrupted.find((notice) => notice.task)!;
-        assert.match(task.text, /“hold: order the cake”/);
-        assert.doesNotMatch(chat.text, /order the cake/);
-        await nod.release('task: hold: order the cake');
-        await nod.release('hold: check the weather');
-        await nod.send('continue', { replyTo: task.id });
-        await nod.send('go on', { replyTo: chat.id });
-        // Crash resume runs two turns at once; a loaded runner can exceed the 30 s default.
-        // Run 47262365089 timed out here at 30 s while the same tree passed on a re-run.
-        await nod.settle(90);
-        assert.equal(
-          (await nod.query('SELECT 1 FROM turns WHERE message_id=$1', [question.messageId])).length,
-          1,
-        );
-        assert.deepEqual(await nod.violations({ failed: 5 }), []);
-      },
-    );
+            )
+          ).length > 0,
+      );
+      const question = await nod.send('hold: check the weather');
+      await working('hold: order the cake');
+      await nod.crash();
+      await nod.restart();
+      await nod.release('task: hold: order the cake');
+      await nod.release('hold: check the weather');
+      await nod.settle(90);
+      assert.deepEqual((await notices()).slice(before), []);
+      assert.equal(
+        (await nod.query('SELECT 1 FROM turns WHERE message_id=$1', [question.messageId])).length,
+        1,
+      );
+      assert.deepEqual(await nod.violations(), []);
+    });
+
+    await t.test('a turn with a send that may have landed is not resumed and is told', async () => {
+      const before = (await notices()).length;
+      await nod.send('task: hold: send the invoice');
+      await nod.until(
+        async () =>
+          (
+            await nod.query(
+              `SELECT 1 FROM tasks t JOIN turns u ON u.task_id=t.id
+                 WHERE t.title='hold: send the invoice' AND u.status='running'
+                   AND NOT EXISTS (SELECT 1 FROM turns o WHERE o.id<>u.id AND o.status IN ('queued','running'))`,
+            )
+          ).length > 0,
+      );
+      // A send that started before the stop may already have reached the outside world.
+      // The turn must not run again on its own.
+      await nod.query(
+        `INSERT INTO pending_tool_calls(owner_id,turn_id,call_id,tool,kind,status,attempt,idempotency_key)
+         SELECT u.owner_id,u.id,'fixture-send','send_email','send','started',1,'fixture-send'
+           FROM turns u JOIN tasks t ON t.id=u.task_id
+          WHERE t.title='hold: send the invoice' AND u.status='running'`,
+      );
+      await nod.crash();
+      await nod.restart();
+      await nod.settle(90);
+      const [notice, ...more] = (await notices()).slice(before);
+      assert.deepEqual(more, []);
+      assert.equal(notice?.task, 'hold: send the invoice');
+      assert.match(notice!.text, /Nothing was sent, submitted or deleted/);
+      const [turn] = await nod.query<{ status: string; error: string }>(
+        `SELECT u.status,u.error FROM turns u JOIN tasks t ON t.id=u.task_id
+          WHERE t.title='hold: send the invoice'`,
+      );
+      assert.deepEqual(turn, { status: 'failed', error: 'Interrupted.' });
+      const [task] = await nod.query<{ id: string }>(
+        "SELECT id FROM tasks WHERE title='hold: send the invoice'",
+      );
+      await nod.stopTask(task!.id);
+      await nod.settle();
+      assert.deepEqual(await nod.violations({ failed: 1 }), []);
+    });
   },
 );
 

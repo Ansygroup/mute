@@ -21,6 +21,7 @@ import {
 } from '../shared/answer-choices.ts';
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
+import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
@@ -298,6 +299,7 @@ export interface ThreadDependencies {
     signal: AbortSignal,
   ) => Promise<string>;
   consumers?: WorkConsumers;
+  pendingCalls?: { decide: PendingCallReader };
   artifacts?: ArtifactService;
   writeArtifact?: (
     threadId: string,
@@ -1860,14 +1862,53 @@ function failAtLimit(turnId: string, monthlyUsd?: number) {
   );
 }
 
-export async function startThreadWorkers(dependencies: ThreadDependencies) {
-  const stranded = await pool.query("SELECT id FROM turns WHERE owner_id=$1 AND status='running'", [
-    ownerId,
-  ]);
+async function failStrandedTurns(dependencies: ThreadDependencies) {
+  const stranded = await pool.query<{ id: string }>(
+    "SELECT id FROM turns WHERE owner_id=$1 AND status='running'",
+    [ownerId],
+  );
   for (const turn of stranded.rows)
     await failTurn(turn.id, dependencies.present, interrupted, {
       cause: interruption(false, dependencies.desktopRuntime),
     });
+}
+
+// A restart leaves turns marked running that no process is working on.
+// A turn that started nothing outside continues by itself, once; anything else fails with the
+// Notice the owner already knows, so nothing is repeated behind their back.
+async function resumeAfterRestart(dependencies: ThreadDependencies) {
+  const store = dependencies.pendingCalls;
+  if (!store) return failStrandedTurns(dependencies);
+  const planned = await planRestarts({
+    database: pool,
+    ownerId,
+    decide: (turnId) => store.decide(turnId),
+  }).catch(async (error) => {
+    logFailure('restart_resume_plan', error);
+    await failStrandedTurns(dependencies);
+    return [];
+  });
+  for (const turn of planned) {
+    const resumed =
+      turn.decision.resume &&
+      (await requeueRestartedTurn({ database: pool, ownerId, turnId: turn.turnId }).catch(
+        () => false,
+      ));
+    if (resumed) {
+      await transaction(
+        (client) => insertEvent(client, turn.turnId, 'resume', 'Continuing after a restart.'),
+        pool,
+      ).catch((error) => logFailure('restart_resume_event', error, { turnId: turn.turnId }));
+      continue;
+    }
+    await failTurn(turn.turnId, dependencies.present, interrupted, {
+      cause: interruption(false, dependencies.desktopRuntime),
+    });
+  }
+}
+
+export async function startThreadWorkers(dependencies: ThreadDependencies) {
+  await resumeAfterRestart(dependencies);
   await sendDrain(undefined, (await activeThread()).id);
   const start = async () =>
     (drainWorker = await boss.work<{ threadId: string }>(
@@ -2853,7 +2894,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       threadId,
       turnId,
       sessionId: turn.session_id,
-      resumed: turn.source === 'resume' || Boolean(turn.parent_turn_id),
+      resumed:
+        turn.source === 'resume' ||
+        Boolean(turn.parent_turn_id) ||
+        Number(turn.restart_resumes) > 0,
       prompt: initialPrompt,
       background: turn.background,
       ...(scheduleCache ? { scheduleCache } : {}),

@@ -10,6 +10,7 @@ Each row below is a spec. Status, test and measured number for every capability,
 | --------------------------------- | ---------------------------------------------- |
 | Source monitoring and event waits | [proactivity.md](proactivity.md)               |
 | Resume after interruption         | [resume.md](resume.md)                         |
+| Restart recovery                  | [restart-recovery.md](restart-recovery.md)     |
 | Per-task limits                   | [sandbox-limits.md](sandbox-limits.md)         |
 | Container per task                | [container-per-task.md](container-per-task.md) |
 | GitHub as an integration          | [github.md](github.md)                         |
