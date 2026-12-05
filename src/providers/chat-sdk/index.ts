@@ -6,7 +6,7 @@ import { createPostgresState } from '@chat-adapter/state-pg';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import type {
-  InboundApproval,
+  TapResult,
   InboundMessage,
   InboundReaction,
   MessagingChannel,
@@ -560,34 +560,60 @@ export function createChatSdkTransport(
 
   async function acknowledgeApproval(
     callbackId: string,
-    result: Parameters<InboundApproval['acknowledge']>[0],
+    message: { chatId: number; messageId: number },
+    result: TapResult,
   ) {
     const response = await telegramRequest('answerCallbackQuery', {
       callback_query_id: callbackId,
       text: {
         recorded: 'Answer recorded.',
+        answered: 'This was already answered.',
+        expired: 'This request expired. Ask Mute again if you still want it.',
         unavailable: 'No answer was recorded for this tap.',
         retry: 'Mute is still processing this chat. Try tapping again.',
       }[result],
     }).catch(() => {
       throw new MessagingConnectionError('Telegram could not acknowledge the approval tap.');
     });
-    if (response.ok) {
-      const acknowledged = z.object({ ok: z.literal(true), result: z.literal(true) });
-      if (
-        acknowledged.safeParse(
-          await response
-            .clone()
-            .json()
-            .catch(() => undefined),
-        ).success
+    const acknowledged = z.object({ ok: z.literal(true), result: z.literal(true) });
+    if (
+      !response.ok ||
+      !acknowledged.safeParse(
+        await response
+          .clone()
+          .json()
+          .catch(() => undefined),
+      ).success
+    )
+      throw await modelServiceError(
+        response,
+        'Telegram approval acknowledgement',
+        [env.TELEGRAM_BOT_TOKEN!, env.TELEGRAM_WEBHOOK_SECRET_TOKEN!, callbackId],
+        ['description', 'error_code'],
+      );
+    if (result === 'unavailable' || result === 'retry') return;
+    const edited = await telegramRequest('editMessageReplyMarkup', {
+      chat_id: message.chatId,
+      message_id: message.messageId,
+      reply_markup: { inline_keyboard: [] },
+    }).catch(() => {
+      throw new MessagingConnectionError('Telegram could not update the approval buttons.');
+    });
+    if (edited.ok) return;
+    const failure = await edited
+      .clone()
+      .json()
+      .catch(() => undefined);
+    if (
+      /message is not modified|message to edit not found/i.test(
+        String((failure as { description?: unknown } | undefined)?.description ?? ''),
       )
-        return;
-    }
+    )
+      return;
     throw await modelServiceError(
-      response,
-      'Telegram approval acknowledgement',
-      [env.TELEGRAM_BOT_TOKEN!, env.TELEGRAM_WEBHOOK_SECRET_TOKEN!, callbackId],
+      edited,
+      'Telegram approval buttons update',
+      [env.TELEGRAM_BOT_TOKEN!, env.TELEGRAM_WEBHOOK_SECRET_TOKEN!],
       ['description', 'error_code'],
     );
   }
@@ -846,6 +872,7 @@ export function createChatSdkTransport(
             message.chat.id !== from.id
           )
             return accepted();
+          const tapped = { chatId: message.chat.id, messageId: message.message_id };
           if (data === approveData || data === declineData) {
             return {
               ...accepted(),
@@ -857,7 +884,7 @@ export function createChatSdkTransport(
                   threadId: telegram.encodeThreadId({ chatId: String(message.chat.id) }),
                   messageId: `${message.chat.id}:${message.message_id}`,
                   approved: data === approveData,
-                  acknowledge: (result) => acknowledgeApproval(id, result),
+                  acknowledge: (result) => acknowledgeApproval(id, tapped, result),
                 },
               ],
             };
@@ -878,7 +905,7 @@ export function createChatSdkTransport(
                     messageId: `${message.chat.id}:${message.message_id}`,
                     interactionId,
                     optionIndex: Number(match[2]),
-                    acknowledge: (result) => acknowledgeApproval(id, result),
+                    acknowledge: (result) => acknowledgeApproval(id, tapped, result),
                   },
                 ],
               };
