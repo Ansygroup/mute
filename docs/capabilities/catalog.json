@@ -310,11 +310,11 @@
     {
       "name": "Delegated coding",
       "status": "partial",
-      "path": "src/ports/coding-cli.ts, src/providers/coding-cli, src/server/coding-delegation.ts",
-      "test": "delegate-code",
-      "measurement": "6 tests green; the owner branch SHA is unchanged in every delegation test",
+      "path": "src/ports/coding-cli.ts, src/providers/coding-cli, src/server/coding-delegation.ts, src/runtime/tools.ts",
+      "test": "delegate-code, delegate-tools",
+      "measurement": "11 tests green; the owner branch SHA is unchanged in every delegation test",
       "spec": "delegate-code.md",
-      "testCount": 6
+      "testCount": 11
     }
   ]
 }

@@ -20,6 +20,8 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   read_source: flags({ delimited: true }),
   proactive_issue: flags({ delimited: true }),
   delegate: flags({ delimited: true }),
+  delegate_code: flags({}),
+  delegate_land: flags({}),
   ask_user: flags({}),
   react_to_message: flags({}),
   browser: flags({ network: true, delimited: true, browser: true }),
