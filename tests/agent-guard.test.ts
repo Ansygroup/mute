@@ -3973,3 +3973,29 @@ test('delegated tool failure limits do not stop the parent or carry into another
   assert.equal(children, 2);
   assert.equal(result.result.status, 'succeeded');
 });
+
+test('a task hears once when its spend passes half and eighty percent of its ceiling', async () => {
+  const body = (result: unknown) =>
+    ((result as { content?: { text?: string }[] }).content ?? [])
+      .map((part) => part.text ?? '')
+      .join('\n');
+  const heard = async (spentUsd: number) => {
+    const texts: string[] = [];
+    await fixture(
+      async (tools) => {
+        texts.push(body(await call(tools, 'apps', { action: 'READ_EVENTS', args: {} })));
+        texts.push(body(await call(tools, 'apps', { action: 'READ_EVENTS', args: {} })));
+      },
+      { checkIn: { budgetUsd: 5, spentUsd } },
+    );
+    return texts;
+  };
+  const under = await heard(1);
+  assert.ok(!under.some((entry) => /ceiling/.test(entry)), under.join('\n'));
+  const half = await heard(2.6);
+  assert.match(half[0] ?? '', /used \$2\.60 of its \$5 ceiling/);
+  assert.ok(!/ceiling/.test(half[1] ?? ''), half[1]);
+  const eighty = await heard(4.2);
+  assert.match(eighty[0] ?? '', /used \$4\.20 of its \$5 ceiling/);
+  assert.ok(!/ceiling/.test(eighty[1] ?? ''), eighty[1]);
+});
