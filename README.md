@@ -196,6 +196,21 @@ flowchart TB
 - **Keys stay out of the sandbox.** Provider keys never enter the workspace or the browser.
 - **Built with** TypeScript on Node.js 24, Fastify, React, PostgreSQL with pg-boss, the [Pi](https://github.com/earendil-works/pi) agent runtime, agent-browser, Composio, MCP, and Electron.
 
+**Free-tier model chain.** Work that can run on a free model goes through one OpenAI-compatible endpoint in the server, and a request a provider turns away moves to the next provider inside the same request. A key a provider rejects leaves the chain for 15 minutes instead of being retried on every request.
+
+| # | Provider | Model | Measured (2026-12-06, real requests) |
+| --- | --- | --- | --- |
+| 1 | Groq | `openai/gpt-oss-20b` | 0.24 s |
+| 2 | Google AI Studio | `gemini-2.5-flash` | 0.51-0.69 s |
+| 3 | OpenRouter (free models) | `baidu/ernie-5.5-flash-preview:free` | 0.57 s |
+| 4 | Cloudflare Workers AI | `@cf/ibm-granite/granite-4.0-h-micro` | not measured: the day's 10,000 free neurons were spent, answered 429 |
+| 5 | Mistral | `mistral-small-latest` | not measured: key not wired yet |
+| 6 | Cerebras | `llama3.1-8b` | not measured: no key yet |
+| 7 | Pollinations | `openai-fast` | 0.21 s p50, keyless |
+| 8 | Ollama | `qwen3:0.6b` on `127.0.0.1:11434` | local, skipped cleanly when Ollama is not running |
+
+The order is the one the project owner set, with the added providers placed after it until their own timings exist. Model ids change more often than keys: a provider that drops a model id breaks its step in the chain even while its key still works, so check each provider's live model list first. **GitHub Models is not in the chain and will not come back**: GitHub retired its inference API on 2026-07-30 ([docs](https://docs.github.com/en/github-models), [changelog](https://github.blog/changelog/2026-07-30-github-models-is-now-retired/)).
+
 <p align="center">
   <a href="docs/src/content/docs/how-it-works/architecture.mdx">Architecture</a> · <a href="docs/src/content/docs/how-it-works/agent-runtime.md">Agent runtime</a> · <a href="docs/src/content/docs/trust/security-model.md">Security model</a>
 </p>

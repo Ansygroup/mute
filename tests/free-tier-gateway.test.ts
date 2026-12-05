@@ -22,6 +22,13 @@ const C: FreeProvider = {
   requestsPerDay: 3,
 };
 const L: FreeProvider = { name: 'l-local', baseUrl: 'http://l', model: 'l-1', local: true };
+const N: FreeProvider = {
+  name: 'n-needs-two',
+  baseUrl: 'http://n',
+  model: 'n-1',
+  keyEnv: 'N_KEY',
+  needs: ['N_ACCOUNT'],
+};
 
 const okResponse = (name: string) =>
   new Response(JSON.stringify({ choices: [{ message: { content: `ok from ${name}` } }] }), {
@@ -69,6 +76,17 @@ test('local providers are skipped while marked unavailable', () => {
   assert.equal(pickProvider([L], state), undefined);
   setLocalAvailable(state, L, true);
   assert.equal(pickProvider([L], state)?.name, 'l-local');
+});
+
+test('a provider that needs a second env var stays out until it is set', () => {
+  const state = createRouterState();
+  process.env.N_KEY = 'secret';
+  delete process.env.N_ACCOUNT;
+  assert.equal(pickProvider([N], state), undefined, 'account id missing');
+  process.env.N_ACCOUNT = 'account';
+  assert.equal(pickProvider([N], state)?.name, 'n-needs-two');
+  delete process.env.N_KEY;
+  delete process.env.N_ACCOUNT;
 });
 
 test('isFailoverStatus covers network errors, rejected keys, 429 and 5xx', () => {

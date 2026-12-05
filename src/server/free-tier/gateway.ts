@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   createRouterState,
   isFailoverStatus,
+  providerConfigured,
   pickProvider,
   recordOutcome,
   setLocalAvailable,
@@ -135,7 +136,7 @@ export function registerFreeTierGateway(
         name: provider.name,
         model: provider.model,
         keyless: !provider.keyEnv,
-        configured: !provider.keyEnv || Boolean(process.env[provider.keyEnv]),
+        configured: providerConfigured(provider),
         local: provider.local === true,
         cooldownUntil: entry?.cooldownUntil
           ? new Date(entry.cooldownUntil).toISOString()

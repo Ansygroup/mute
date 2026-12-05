@@ -8,6 +8,8 @@ export interface FreeProvider {
   model: string;
   /** Environment variable holding the API key; keyless when absent. */
   keyEnv?: string;
+  /** Other environment variables the provider cannot be called without. */
+  needs?: readonly string[];
   /** Documented quota estimates (labeled, refined by observed 429s). */
   requestsPerMinute?: number;
   requestsPerDay?: number;
@@ -63,7 +65,8 @@ function stateFor(state: RouterState, name: string, now: number): ProviderState 
 
 /** True when the provider has what it needs to serve: a key when it needs one. */
 export function providerConfigured(provider: FreeProvider): boolean {
-  return !provider.keyEnv || Boolean(process.env[provider.keyEnv]);
+  if (provider.keyEnv && !process.env[provider.keyEnv]) return false;
+  return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
 }
 
 /**

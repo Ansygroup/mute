@@ -93,3 +93,19 @@ already happened to three entries on 2026-12-06 (Groq `llama-3.1-8b-instant`,
 Gemini `gemini-2.0-flash`, OpenRouter `meta-llama/llama-3.3-8b-instruct:free`).
 When the chain starts failing, review the model ids against each provider's
 live `/models` list before touching the keys.
+
+## Added providers, 2026-12-06
+
+| Provider | Model | Result | Latency |
+|---|---|---|---|
+| Cloudflare Workers AI | @cf/ibm-granite/granite-4.0-h-micro | token authenticated and listed 52 models; inference answered 429 "you have used up your daily free allocation of 10,000 neurons" | 0.10-0.13 s for the 429 |
+| Mistral | mistral-small-latest | not called: the vault key needs the owner's sandbox approval | n/a |
+| Cerebras | llama3.1-8b | not called: no key in the vault | n/a |
+
+The Cloudflare free allocation is per account per day, so the provider returns
+429 today and is expected to serve again after the daily reset. The chain
+treats that as a normal 429: it cools the provider down and moves on.
+
+Ollama stays last on `127.0.0.1:11434` with `qwen3:0.6b` (override with
+`FREE_TIER_OLLAMA_MODEL`). The gateway probes `/models` at startup and every
+minute; while Ollama is not running the provider is skipped, not an error.

@@ -36,6 +36,31 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerDay: 50,
   },
   {
+    name: 'cloudflare-workers-ai',
+    // Account id comes from the environment; without it the provider is unconfigured.
+    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? ''}/ai/v1`,
+    model: '@cf/ibm-granite/granite-4.0-h-micro',
+    keyEnv: 'CLOUDFLARE_API_TOKEN',
+    needs: ['CLOUDFLARE_ACCOUNT_ID'],
+    // Free allocation is 10,000 neurons per day per account and resets daily.
+    // 2026-12-06: the token authenticated and listed models, but the day's
+    // neurons were already spent, so inference answered 429. Latency unmeasured.
+  },
+  {
+    name: 'mistral',
+    baseUrl: 'https://api.mistral.ai/v1',
+    model: 'mistral-small-latest',
+    keyEnv: 'MISTRAL_API_KEY',
+    // Not measured yet: the vault key needs the owner's sandbox approval.
+  },
+  {
+    name: 'cerebras',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    model: 'llama3.1-8b',
+    keyEnv: 'CEREBRAS_API_KEY',
+    // Not measured yet: no key in the vault.
+  },
+  {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',
     model: 'openai-fast',
