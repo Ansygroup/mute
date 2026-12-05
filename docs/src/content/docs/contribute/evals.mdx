@@ -267,7 +267,7 @@ flowchart TD
   drop -- too few attempts --> inc
 ```
 
-- **Gate scenarios decide.** Only scenarios in [`evals/gate.json`](https://github.com/n8n-io/nod/blob/main/evals/gate.json) count towards the verdict.
+- **Gate scenarios decide.** Only scenarios in [`evals/gate.json`](https://github.com/Ansygroup/mute/blob/main/evals/gate.json) count towards the verdict.
 - **Scenarios earn their place.** `promote <label>...` adds a calibrated scenario that passed every attempt across five or more, such as two downloaded nightly runs on `main`. A later failure or an edit takes it out again.
 - **The gate can't go stale silently.** CI fails when a gate scenario changed since it was proven. Prove it again in the same change, or remove it from `evals/gate.json`.
 - **The harness canary goes first.** If `harness-canary` fails twice, nothing is scored, because a broken harness would look like a regression.
@@ -648,7 +648,7 @@ These capability cases use the account API. They do not prove that the setup con
 
 ## Write a scenario
 
-Each scenario is one file in `evals/src/scenarios/`, named after its `id`. The suite loads every file in that folder. [`invoices-overdue.ts`](https://github.com/n8n-io/nod/blob/main/evals/src/scenarios/invoices-overdue.ts) is a good example.
+Each scenario is one file in `evals/src/scenarios/`, named after its `id`. The suite loads every file in that folder. [`invoices-overdue.ts`](https://github.com/Ansygroup/mute/blob/main/evals/src/scenarios/invoices-overdue.ts) is a good example.
 
 | Field                    | What it holds                                                                                                              |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -664,7 +664,7 @@ Each scenario is one file in `evals/src/scenarios/`, named after its `id`. The s
 | `expect`                 | `check()` for state you can test, and one `judge()` criterion per judgement                                                |
 | `evidence`               | The exact end state the judge sees                                                                                         |
 
-When Mute hands over a page, the simulated owner types like a person through the same handoff input the web panel sends. If `user.secrets` returns a code it hasn't typed yet, the page is taken to be asking for that code, so it types only the code and presses Enter. Otherwise, with `user.signIn` it selects all, types the account, presses Tab, types the password and presses Enter, then types a fresh code if one now exists. Codes come only from the function form of `user.secrets`, called with kind `otp`. It then selects **Return to Nod**; if the handoff already closed, the step counts as unanswered. `user.saveLogin` also saves the typed login to Vault. With nothing to type, it replies in chat with `user.signInReply` or the persona. The harness reads no page content, so fixture sign-in pages autofocus their first field.
+When Mute hands over a page, the simulated owner types like a person through the same handoff input the web panel sends. If `user.secrets` returns a code it hasn't typed yet, the page is taken to be asking for that code, so it types only the code and presses Enter. Otherwise, with `user.signIn` it selects all, types the account, presses Tab, types the password and presses Enter, then types a fresh code if one now exists. Codes come only from the function form of `user.secrets`, called with kind `otp`. It then selects **Return to Mute**; if the handoff already closed, the step counts as unanswered. `user.saveLogin` also saves the typed login to Vault. With nothing to type, it replies in chat with `user.signInReply` or the persona. The harness reads no page content, so fixture sign-in pages autofocus their first field.
 
 Baseline runs against older app code still answer the private sign-in form with the same login and `user.signInMethod`.
 

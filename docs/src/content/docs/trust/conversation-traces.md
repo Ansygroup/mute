@@ -1,11 +1,11 @@
 ---
 title: Conversation traces
-description: What Mute sends to the Nod team when you turn on conversation traces, what it removes before sending, and how traces are pseudonymised.
+description: What Mute sends to the Mute team when you turn on conversation traces, what it removes before sending, and how traces are pseudonymised.
 sidebar:
   order: 12
 ---
 
-Conversation traces let the Nod team at n8n see how Mute handles real requests, so they can find and fix problems. They're off until you turn them on. Mute masks secret values of at least eight characters that it knows, known secret formats and personal details it recognizes before sending a trace. Short secret values and other private content can remain.
+Conversation traces let the Mute team at n8n see how Mute handles real requests, so they can find and fix problems. They're off until you turn them on. Mute masks secret values of at least eight characters that it knows, known secret formats and personal details it recognizes before sending a trace. Short secret values and other private content can remain.
 
 Mute also masks values under recognized secret field names in text assignments, object fields and name/value arrays. Examples include `GITHUB_TOKEN`, `db_password` and `authToken`. Short names such as `pwd` and `otp` need a complete name or a word boundary, as in `db_pwd` and `authOTP`. A sentence such as "Enter your password" does not mark an array as a secret field. These checks use the original names before any values are masked.
 
@@ -147,15 +147,15 @@ These steps reduce private content. Traces are pseudonymised, not anonymous. The
 
 ```mermaid
 flowchart LR
-  Mute[Mute on your computer or server<br/>scrubs each trace]:::accent -- "HTTPS, with Mute's token" --> broker["Nod Traces service (n8n)<br/>checks and forwards"]
+  Mute[Mute on your computer or server<br/>scrubs each trace]:::accent -- "HTTPS, with Mute's token" --> broker["Mute Traces service (n8n)<br/>checks and forwards"]
   broker -- write-only key --> langsmith[LangSmith, EU<br/>deleted after 14 days]
 ```
 
-1. Mute sends each scrubbed trace to n8n's **Nod Traces** service. The service refuses requests without the token in official Mute builds. It checks the trace's shape and size, files it in Mute's trace project, and keeps no copy of the request. It forwards about 600 traces per clock minute from all senders combined, a best-effort cap that limits the cost of misuse.
+1. Mute sends each scrubbed trace to n8n's **Mute Traces** service. The service refuses requests without the token in official Mute builds. It checks the trace's shape and size, files it in Mute's trace project, and keeps no copy of the request. It forwards about 600 traces per clock minute from all senders combined, a best-effort cap that limits the cost of misuse.
 2. The service writes the trace to n8n's LangSmith workspace in the EU with a tracing key that can write traces but can't read them. Mute itself never holds a LangSmith key.
 3. LangSmith deletes each trace 14 days after it arrives. People at n8n with access to that workspace can read traces until then.
 
-n8n uses traces to find and fix problems in Nod. It doesn't use them to train AI models.
+n8n uses traces to find and fix problems in Mute. It doesn't use them to train AI models.
 
 :::note[The token isn't a secret from you]
 Anyone who unpacks the desktop app can read the token it sends. The token keeps out scanners and stray requests. The real protection is the scrubbing before sending, the checks in the service and the write-only key.
@@ -172,13 +172,13 @@ The receiver accepts at most 20 input metadata keys. Contract checks send the fu
 | `NOD_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.         |
 | `NOD_TRACES_TOKEN` | The token sent as `x-nod-traces-token`. Without it, Mute sends no traces and hides the switch. |
 
-Official desktop builds take the token from the `NOD_TRACES_TOKEN` secret of the `release` environment, and only the packaging steps can read it. The service is defined in [`deployment/n8n/traces.mjs`](https://github.com/n8n-io/nod/blob/main/deployment/n8n/traces.mjs). It uses two n8n credentials: **Mute traces webhook** holds the token and **Mute LangSmith traces** holds the LangSmith tracing key. The tracing key expires after one year. Create a new **Tracing Only** key in LangSmith and update the credential before then. To change the token, update the n8n credential and the release secret together. Desktop builds made with the old token stop sending until people update.
+Official desktop builds take the token from the `NOD_TRACES_TOKEN` secret of the `release` environment, and only the packaging steps can read it. The service is defined in [`deployment/n8n/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/n8n/traces.mjs). It uses two n8n credentials: **Mute traces webhook** holds the token and **Mute LangSmith traces** holds the LangSmith tracing key. The tracing key expires after one year. Create a new **Tracing Only** key in LangSmith and update the credential before then. To change the token, update the n8n credential and the release secret together. Desktop builds made with the old token stop sending until people update.
 
-Before a desktop release with numeric `cost_usd` metadata, update the Nod Traces workflow from the same source revision. Earlier workflow validation accepts only string metadata and rejects traces with numeric cost metadata.
+Before a desktop release with numeric `cost_usd` metadata, update the Mute Traces workflow from the same source revision. Earlier workflow validation accepts only string metadata and rejects traces with numeric cost metadata.
 
 ## Where this is enforced
 
-[`src/server/traces.ts`](https://github.com/n8n-io/nod/blob/main/src/server/traces.ts) (switch, layers and pseudonymous IDs) · [`src/server/personal-data.ts`](https://github.com/n8n-io/nod/blob/main/src/server/personal-data.ts) (personal data detectors) · [`src/providers/pi/traces.ts`](https://github.com/n8n-io/nod/blob/main/src/providers/pi/traces.ts) (images and owner context) · [`src/providers/n8n/traces.ts`](https://github.com/n8n-io/nod/blob/main/src/providers/n8n/traces.ts) (sending) · [`deployment/n8n/traces.mjs`](https://github.com/n8n-io/nod/blob/main/deployment/n8n/traces.mjs) (the service)
+[`src/server/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/traces.ts) (switch, layers and pseudonymous IDs) · [`src/server/personal-data.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/personal-data.ts) (personal data detectors) · [`src/providers/pi/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/pi/traces.ts) (images and owner context) · [`src/providers/n8n/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/n8n/traces.ts) (sending) · [`deployment/n8n/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/n8n/traces.mjs) (the service)
 
 ## Related resources
 

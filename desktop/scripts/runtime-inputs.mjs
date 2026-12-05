@@ -42,7 +42,6 @@ const windowsInputs = [
   'desktop/runtime/windows-guest.py',
   'desktop/scripts/engine-dependencies.mjs',
   'desktop/scripts/prepare-windows-runtime.mjs',
-  'desktop/scripts/speech-sources.mjs',
 ];
 export const browserEntries = [
   'src/providers/container-browser/worker.ts',

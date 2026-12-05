@@ -17,8 +17,8 @@ Run the self-hosting stack on a Mac mini to keep Mute on your own hardware and r
 
 The server's Linux containers run in Docker's virtual machine. Apple silicon uses the Linux ARM64 bundle; Intel uses Linux AMD64. This is the same stack used on a Linux server. You don't need to run Mute's local desktop assistant on the Mac mini too.
 
-:::note[Desktop or server]
-The desktop app's local assistant and the self-hosting stack have separate data. Connecting the desktop app to your server does not copy its local conversation or saved accounts.
+:::note[Local or server]
+A local source install and the self-hosting stack keep separate data. Using your server from another device does not copy a local conversation or saved accounts.
 :::
 
 ## Connect from other devices
@@ -27,7 +27,7 @@ For public access, use a domain and HTTPS as described in the [server guide](/de
 
 For private access, open an [SSH tunnel](/deploy/self-host/#open-a-remote-server-without-a-domain) to the Mac, directly or over your VPN. Alternatively, run an [HTTPS reverse proxy](/deploy/self-host/#use-an-existing-proxy) reachable over the VPN and set `NOD_PUBLIC_URL` to its exact HTTPS origin. A VPN alone does not expose the stack's loopback port or provide the HTTPS required for a remote origin. Keep token authentication enabled on private networks too.
 
-The desktop app connects with the same server address and token as the web app. Mute keeps working on the Mac mini after you close the app on your other device.
+The browser on another device uses the same server address and token. Mute keeps working on the Mac mini after you close the tab.
 
 Telegram and the WhatsApp QR connection use outbound connections and can work without opening your router. Meta's WhatsApp Cloud API needs a public HTTPS webhook. See [Telegram and WhatsApp](/use/channels/).
 
@@ -42,4 +42,4 @@ After a restore, confirm access, saved settings, workspace files, and channels b
 - [Deploy and operate](/deploy/)
 - [Host your own server](/deploy/self-host/)
 - [Back up and update a server](/deploy/server-operations/)
-- [Install the desktop app](/get-started/install-desktop/)
+- [Install Mute](/get-started/install-desktop/)

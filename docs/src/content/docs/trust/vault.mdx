@@ -40,7 +40,7 @@ When a task needs a login you haven't saved, Mute opens the website's own sign-i
 <Steps>
 
 1. Sign in as you would in your own browser, including any code or method the website asks for.
-2. Select **Return to Nod**. Mute looks at the page and carries on.
+2. Select **Return to Mute**. Mute looks at the page and carries on.
 3. To let Mute sign in by itself next time, select **Save login to Vault**. Mute saves the website's address with the account and password you typed. If that account is already in Vault, Mute updates its password and keeps its name. If you typed only the password and Vault holds one login for the website, Mute updates that login. The button appears only for HTTPS websites and addresses on your computer.
 
 </Steps>
@@ -124,7 +124,7 @@ When Mute reads mail through your apps, a separate model check (a decision servi
 
 ## Signing in from Telegram or WhatsApp
 
-A chat app can't show the page, so Mute asks you to open Mute on your computer or the web. Sign in there and select **Return to Nod**, and Mute replies in the original chat. See [Telegram and WhatsApp](/use/channels/).
+A chat app can't show the page, so Mute asks you to open Mute on your computer or the web. Sign in there and select **Return to Mute**, and Mute replies in the original chat. See [Telegram and WhatsApp](/use/channels/).
 
 ## Review and change access
 
@@ -160,7 +160,7 @@ If you set the key yourself, keep a copy somewhere safe. Saved logins can't be r
 
 ## Where this is enforced
 
-[`src/server/vault-access.ts`](https://github.com/n8n-io/nod/blob/main/src/server/vault-access.ts) (permission and activity) · [`src/server/authenticator.ts`](https://github.com/n8n-io/nod/blob/main/src/server/authenticator.ts) (authenticator codes) · [`src/server/vault-use.ts`](https://github.com/n8n-io/nod/blob/main/src/server/vault-use.ts) (one use) · [`src/server/vault-crypto.ts`](https://github.com/n8n-io/nod/blob/main/src/server/vault-crypto.ts) (encryption) · [`src/providers/agent-browser`](https://github.com/n8n-io/nod/tree/main/src/providers/agent-browser) (origin checks and private entry)
+[`src/server/vault-access.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/vault-access.ts) (permission and activity) · [`src/server/authenticator.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/authenticator.ts) (authenticator codes) · [`src/server/vault-use.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/vault-use.ts) (one use) · [`src/server/vault-crypto.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/vault-crypto.ts) (encryption) · [`src/providers/agent-browser`](https://github.com/Ansygroup/mute/tree/main/src/providers/agent-browser) (origin checks and private entry)
 
 ## Related resources
 

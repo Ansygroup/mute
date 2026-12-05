@@ -117,7 +117,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
                     class="lp-btn-icon lp-os-icon windows"
                     src={windowsIcon}
                     alt=""
-                  /><span data-download-label>Choose installer</span></a
+                  /><span data-download-label>Install guide</span></a
                 >
               </div>
               <div class="lp-cta-frame">
@@ -332,7 +332,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
                         ></svg
                       >
                       <span class="nod-working-steps">
-                        <span data-at="2000" data-until="2500">Nodding along…</span>
+                        <span data-at="2000" data-until="2500">Working…</span>
                       </span>
                     </div>
                     <div class="nod-bubble" data-at="2500">
@@ -609,7 +609,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
             Mute <a href={`${base}trust/privacy/`} target="_blank" rel="noopener">stores your database, files, memory, and saved logins</a> on the computer or server that runs it.
             Model services, apps, and websites receive the data they need for your tasks. App connections stay off unless a server or
             source install sets <code>NOD_COMPOSIO_PROXY_URL</code> to a connection service you trust; there is no built-in default. Usage
-            analytics are off unless <code>NOD_ANALYTICS_ENABLED=true</code> is set; then usage data goes to the Nod team's PostHog project
+            analytics are off unless <code>NOD_ANALYTICS_ENABLED=true</code> is set; then usage data goes to the Mute team's PostHog project
             at n8n, and each owner can still turn it off in Settings. Traces, onboarding email and bug reports send nothing until their
             service URLs are configured. The desktop app checks GitHub releases for updates.
           </p>
@@ -638,7 +638,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
             Start with the <a href={base} target="_blank" rel="noopener">docs</a>, which cover setup and the <a href={`${base}deploy/troubleshooting/`} target="_blank" rel="noopener"
               >common problems</a
             >. If something goes wrong, choose <a href={`${base}use/chat/#report-a-bug`} target="_blank" rel="noopener">Report bug</a> in the chat. It goes
-            to the Nod team at n8n. You can review the diagnostic report before you send it. For questions and tips from other people using Mute, ask in the
+            to the Mute team at n8n. You can review the diagnostic report before you send it. For questions and tips from other people using Mute, ask in the
             <a href="https://community.n8n.io/c/n8n-labs/48" target="_blank" rel="noopener">n8n community forum</a>.
           </p>
         </details>
@@ -647,13 +647,13 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
       <section class="lp-hard-ones-heading">
         <div class="lp-hard-ones-frame final lp-dot-grid-bg">
           <h2>Give Mute its first job</h2>
-          <a class="lp-download-btn lp-final-cta-btn mono" href={installGuide} data-download><img class="lp-btn-icon" src={downloadIcon} alt="" />Start nodding</a>
+          <a class="lp-download-btn lp-final-cta-btn mono" href={installGuide} data-download><img class="lp-btn-icon" src={downloadIcon} alt="" />Start Mute</a>
         </div>
       </section>
       <aside class="lp-labs" id="labs" aria-labelledby="labs-heading">
         <h2 id="labs-heading">About n8n labs</h2>
         <p>
-          Nod comes from n8n labs, a small team inside n8n that tries ideas outside the core product. Most of them get shelved. Nod is out as a
+          Mute comes from n8n labs, a small team inside n8n that tries ideas outside the core product. Most of them get shelved. Mute is out as a
           research preview, and it doesn't change where n8n is headed.
         </p>
         <ul class="lp-labs-links">
@@ -702,7 +702,6 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
 
     <script>
       import { startCarousel } from '../scripts/carousel.js';
-      import { startDownload } from '../scripts/download.js';
       import { startEqualPanels } from '../scripts/equal-panels.js';
       import { startFaq } from '../scripts/faq.js';
       import { startHeroGlyph } from '../scripts/hero-glyph.js';
@@ -711,7 +710,6 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
       import { startRoadmapLine } from '../scripts/roadmap-line.js';
 
       startCarousel();
-      startDownload();
       startEqualPanels();
       startFaq();
       startRoadmapLine();

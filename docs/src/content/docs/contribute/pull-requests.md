@@ -65,11 +65,11 @@ Require **Conventional PR title** in the status checks for `main`. In the merge 
 
 ## From merge to release
 
-Merged changes reach desktop users in the next desktop release. A maintainer runs **Release desktop**, merges its version pull request, and CI publishes one GitHub release. Installed Mac and Windows apps then update on their own. Linux x64 preview users install the next Flatpak bundle. See [Desktop releases](/contribute/desktop-releases/). Self-hosted servers follow the [server update procedure](/deploy/server-operations/); merging does not update a running server.
+Merging does not update a running install. This repository publishes no desktop release, so nothing updates itself: a source install picks up a change when its owner pulls and restarts, and a self-hosted server follows the [server update procedure](/deploy/server-operations/).
 
 ## Dependency updates
 
-[Dependabot](https://github.com/n8n-io/nod/blob/main/.github/dependabot.yml) checks for updates every Monday at 06:00 Europe/Lisbon. It covers npm packages in the app, the desktop app and the docs site, GitHub Actions, Dockerfiles and Compose images.
+[Dependabot](https://github.com/Ansygroup/mute/blob/main/.github/dependabot.yml) checks for updates every Monday at 06:00 Europe/Lisbon. It covers npm packages in the app, the desktop app and the docs site, GitHub Actions, Dockerfiles and Compose images.
 
 | Rule       | What it does                                                                                                                                                                 |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -90,7 +90,7 @@ flowchart TD
 
 Major updates, pre-1.0 npm versions, npm prereleases and unclassified updates always wait for a person. So do GitHub Actions updates, because they change workflow files. A passing CI run lowers the risk of an update, but it doesn't guarantee compatibility.
 
-The [merge workflow](https://github.com/n8n-io/nod/blob/main/.github/workflows/dependabot-auto-merge.yml) never checks out pull request code. It binds the approval and merge to one signed Dependabot commit and waits up to 60 minutes for checks. If checks fail or the commit changes, the pull request stays open. After you fix or rerun CI, rerun the merge workflow if needed.
+The [merge workflow](https://github.com/Ansygroup/mute/blob/main/.github/workflows/dependabot-auto-merge.yml) never checks out pull request code. It binds the approval and merge to one signed Dependabot commit and waits up to 60 minutes for checks. If checks fail or the commit changes, the pull request stays open. After you fix or rerun CI, rerun the merge workflow if needed.
 
 GitHub doesn't trigger workflows from a merge made with `GITHUB_TOKEN`, so the workflow starts CI on `main` itself. It validates the merged source; it does not deploy the docs or update running servers. If the dispatch fails, rerun CI on `main` by hand.
 
@@ -112,5 +112,4 @@ Dependabot doesn't update Python packages installed inline in Dockerfiles, tools
 
 - [Contribute to Mute](/contribute/)
 - [Checks and tests](/contribute/checks-and-tests/)
-- [Desktop releases](/contribute/desktop-releases/)
 - [Write docs](/contribute/write-docs/)

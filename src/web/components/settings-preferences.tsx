@@ -400,32 +400,46 @@ export function GeneralPreferences({
           )}
         </section>
       )}
-      <section className="account-region account-links" aria-labelledby={`${id}-community`}>
-        <h3 id={`${id}-community`}>Community</h3>
-        <p className="field-hint">
-          Talk with other Mute users on{' '}
-          <a href={communityLinks.discord} target="_blank" rel="noreferrer">
-            Discord
-          </a>{' '}
-          or share ideas in the{' '}
-          <a href={communityLinks.forum} target="_blank" rel="noreferrer">
-            n8n Labs forum
-          </a>
-          .
-        </p>
-      </section>
-      <section className="account-region account-links" aria-labelledby={`${id}-legal`}>
-        <h3 id={`${id}-legal`}>Legal</h3>
-        <p className="field-hint">
-          <a href={legalLinks.terms} target="_blank" rel="noreferrer">
-            Terms of Use
-          </a>
-          {' · '}
-          <a href={legalLinks.privacy} target="_blank" rel="noreferrer">
-            Privacy policy
-          </a>
-        </p>
-      </section>
+      {(communityLinks.discord || communityLinks.forum) && (
+        <section className="account-region account-links" aria-labelledby={`${id}-community`}>
+          <h3 id={`${id}-community`}>Community</h3>
+          <p className="field-hint">
+            {communityLinks.discord ? (
+              <>
+                Talk with other Mute users on{' '}
+                <a href={communityLinks.discord} target="_blank" rel="noreferrer">
+                  Discord
+                </a>
+                {communityLinks.forum ? ' or share ideas in the ' : '.'}
+              </>
+            ) : null}
+            {communityLinks.forum ? (
+              <a href={communityLinks.forum} target="_blank" rel="noreferrer">
+                the forum
+              </a>
+            ) : null}
+            {communityLinks.discord && communityLinks.forum ? '.' : null}
+          </p>
+        </section>
+      )}
+      {(legalLinks.terms || legalLinks.privacy) && (
+        <section className="account-region account-links" aria-labelledby={`${id}-legal`}>
+          <h3 id={`${id}-legal`}>Legal</h3>
+          <p className="field-hint">
+            {legalLinks.terms ? (
+              <a href={legalLinks.terms} target="_blank" rel="noreferrer">
+                Terms of Use
+              </a>
+            ) : null}
+            {legalLinks.terms && legalLinks.privacy ? ' · ' : null}
+            {legalLinks.privacy ? (
+              <a href={legalLinks.privacy} target="_blank" rel="noreferrer">
+                Privacy policy
+              </a>
+            ) : null}
+          </p>
+        </section>
+      )}
       {error && <Notice>{error}</Notice>}
     </>
   );

@@ -80,8 +80,7 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
           <Bubble>
             {canSubscribe ? (
               <>
-                <strong>Stay up to date.</strong> Leave your email for updates about Nod and other
-                n8n products.
+                <strong>Stay up to date.</strong> Leave your email for updates about Mute.
               </>
             ) : (
               <>Join the Mute community on Discord or the forum.</>
@@ -137,10 +136,15 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
                 }}
               />
               <span>
-                {updatesEmailConsent.text}{' '}
-                <a href={updatesEmailConsent.privacyUrl} target="_blank" rel="noreferrer">
-                  Privacy policy
-                </a>
+                {updatesEmailConsent.text}
+                {updatesEmailConsent.privacyUrl ? (
+                  <>
+                    {' '}
+                    <a href={updatesEmailConsent.privacyUrl} target="_blank" rel="noreferrer">
+                      Privacy policy
+                    </a>
+                  </>
+                ) : null}
               </span>
             </label>
             {error && (
@@ -161,35 +165,40 @@ export function Join({ onNext, onBack, nextLabel, updatesEmail, usageShared }: S
         </div>
       )}
       {canSubscribe && (
-        <p className="ob-join-consent-note">
-          Unsubscribe via the link in every email. Unlink your email from usage data at
-          privacy@n8n.io.
-        </p>
+        <p className="ob-join-consent-note">Unsubscribe via the link in every email.</p>
       )}
-      <div className="ob-join-community" data-analytics-public>
-        <div className="ob-join-links">
-          <a
-            href={communityLinks.discord}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => captureAnalytics('onboarding_community_opened', { channel: 'discord' })}
-          >
-            <ServiceLogo slug="discord" logoUrl="/logos/discord.svg" size={18} />
-            <span>Chat with the n8n team and community on Discord</span>
-            <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
-          <a
-            href={communityLinks.forum}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => captureAnalytics('onboarding_community_opened', { channel: 'forum' })}
-          >
-            <ServiceLogo slug="n8n" logoUrl="/logos/n8n.svg" size={18} />
-            <span>Share ideas and help shape Mute on the forum</span>
-            <ArrowUpRight size={16} aria-hidden="true" />
-          </a>
+      {(communityLinks.discord || communityLinks.forum) && (
+        <div className="ob-join-community" data-analytics-public>
+          <div className="ob-join-links">
+            {communityLinks.discord ? (
+              <a
+                href={communityLinks.discord}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() =>
+                  captureAnalytics('onboarding_community_opened', { channel: 'discord' })
+                }
+              >
+                <ServiceLogo slug="discord" logoUrl="/logos/discord.svg" size={18} />
+                <span>Chat with other Mute users on Discord</span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            ) : null}
+            {communityLinks.forum ? (
+              <a
+                href={communityLinks.forum}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => captureAnalytics('onboarding_community_opened', { channel: 'forum' })}
+              >
+                <ServiceLogo slug="forum" logoUrl="/logos/forum.svg" size={18} />
+                <span>Share ideas and help shape Mute on the forum</span>
+                <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
       <Footer
         onBack={onBack}
         onNext={() => void advance()}

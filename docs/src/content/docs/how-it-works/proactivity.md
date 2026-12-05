@@ -145,7 +145,7 @@ These are design applications of research. Health intervention results don't est
 Any app you connect already works through its own read tools. For exact record versions and cheap change checks, add a reader:
 
 - An app reader goes in the integration provider's `activity` map, keyed by service, with `read`, an optional `changeToken` checked every 30 minutes outside model runs, and an optional `identity` that keeps the source through a login refresh.
-- Any other source implements the [`ObservationProvider` port](https://github.com/n8n-io/nod/blob/main/src/ports/proactivity.ts) and is registered in `ApplicationAdapters.observations` in [`composition.ts`](https://github.com/n8n-io/nod/blob/main/src/server/composition.ts).
+- Any other source implements the [`ObservationProvider` port](https://github.com/Ansygroup/mute/blob/main/src/ports/proactivity.ts) and is registered in `ApplicationAdapters.observations` in [`composition.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/composition.ts).
 
 A reader returns only the owner's records, each with an ID, a version and data, and performs only reads. The engine has no provider names or source-specific rules.
 

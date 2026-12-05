@@ -13,7 +13,7 @@ The short version: you have one thread. Every piece of work on it runs in a sess
 
 Each owner has one active row in the `threads` table, shared by web, Telegram and WhatsApp. The thread ID keys the sandbox workspace and the chat session: its persistent Pi session (the transcript) and its browser.
 
-The code lives in [`src/server/thread.ts`](https://github.com/n8n-io/nod/blob/main/src/server/thread.ts).
+The code lives in [`src/server/thread.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/thread.ts).
 
 ## Every piece of work is a turn
 
@@ -25,7 +25,7 @@ A turn is one run of the agent. Each turn is a row in the `turns` table with a `
 | `task`     | Chat dispatch or an addressed owner update                                                                                  | The saved task session                       |
 | `schedule` | A schedule firing                                                                                                           | A new session                                |
 | `event`    | A source batch or observer task                                                                                             | The observer or the task                     |
-| `resume`   | A payment approval, **Return to Nod** from the live browser, an app connection, or your reply or reaction to a confirmation | The session that asked                       |
+| `resume`   | A payment approval, **Return to Mute** from the live browser, an app connection, or your reply or reaction to a confirmation | The session that asked                       |
 
 A recurring schedule skips a firing while an earlier run is queued, running or still needs your answer. An earlier waiting turn no longer holds a firing after a later turn starts in that run's session. A schedule run can't create schedules.
 
@@ -93,7 +93,7 @@ A message from another channel stops the take. It and every message after it sta
 
 A question, an approval, a payment request or a browser handoff ends the turn as `waiting`. So does a card that asks you to pick, after the step that sent it; when another call in that step failed, Pi first gets the next step to deal with the failure. The message that asks, with any link to a payment, app connection or browser handoff, is saved in the same transaction that marks the turn `waiting`, so you never see a link before its step is open. A reply to any task message continues its saved session. This includes a question, a file or a completed result. A reply to another waiting question continues the session that asked. Unrelated messages continue the chat. A reply to a background question returns to that background session.
 
-Some steps finish outside the Pi session: a payment approval, **Return to Nod** from the live browser, a new app connection or your yes or no to a confirmation. Each of these queues a `resume` turn in the session that asked, so a background task's confirmation continues that task. A confirmed action runs once, in that resume turn. If Stop or a failure ends the resume turn before it finishes, each later turn of the session is told whether the approved action ran, may have run or did not run, until a turn of that session succeeds or waits for you. A resume turn records the turn it continues, so the trust check and approvals trace it back to the work that started it. A payment code queues its resume turn in the same transaction that records the entry.
+Some steps finish outside the Pi session: a payment approval, **Return to Mute** from the live browser, a new app connection or your yes or no to a confirmation. Each of these queues a `resume` turn in the session that asked, so a background task's confirmation continues that task. A confirmed action runs once, in that resume turn. If Stop or a failure ends the resume turn before it finishes, each later turn of the session is told whether the approved action ran, may have run or did not run, until a turn of that session succeeds or waits for you. A resume turn records the turn it continues, so the trust check and approvals trace it back to the work that started it. A payment code queues its resume turn in the same transaction that records the entry.
 
 A resume can leave the earlier turn with its `waiting` outcome. It no longer blocks a planned task check after a later turn starts in the same session. Queued turns and running turns block the check. So do questions, approvals and payment requests that still need an answer. Task checks, recurring schedules and payment forms use the same rule to identify a current waiting turn.
 

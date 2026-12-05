@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Fix common problems with a source install, the desktop app, model and app connections, channels and scheduled tasks.
+description: Fix common problems with a source install, model and app connections, channels and scheduled tasks.
 sidebar:
   order: 5
 ---
@@ -52,116 +52,6 @@ Open Mute at that exact address, and make sure a reverse proxy passes the public
 ### You lost the access link
 
 For a local source install without `NOD_AUTH_TOKEN`, Mute prints a link with `#access=` when it starts, and your browser keeps the cookie. To get a new link, delete `access-key` in your data folder (`.local/` by default) and restart. A server configured with `NOD_AUTH_TOKEN` prints its address without that link; use its configured token, or follow [Rotate access](/deploy/server-operations/#rotate-access).
-
-## Desktop app
-
-### Linux cannot start its private computer
-
-A local Linux desktop assistant requires hardware virtualization and access to `/dev/kvm`. Check that virtualization is enabled in your firmware and that your Linux account can use KVM. On distributions with a `kvm` group, your account must belong to it. Sign out and back in after a group change, then reopen Mute. Mute does not use software emulation as a fallback.
-
-If an older build reported `copy_file_range failed: invalid argument`, install the latest Mute bundle and retry. Mute now uses normal reads and writes to copy its first guest image. It verifies the complete copy before Lima can use it. An older empty disk is replaced only after Mute checks that every byte is zero and stops the computer. Disks with other data are kept.
-
-### Linux cannot save or unlock keys
-
-Start and unlock your desktop's secret store, such as GNOME Keyring or KWallet, then reopen Mute. The Flatpak uses Secret Service for saved keys and server tokens. Mute refuses plain-text storage. Keep your existing profile and secret store entries.
-
-### Linux cannot move a file to the Trash
-
-The Flatpak uses `xdg-desktop-portal` for Trash. Check that your desktop's portal service is installed and running. Headless sessions can lack it. Mute keeps the original file when Trash fails.
-
-### Linux does not find an app update
-
-On Linux, a Flatpak installed from a Nod repository updates itself once such a repository is published; none is yet. Once published, the portal checks about every 30 minutes, and **Check for Updates…** cannot force an earlier check. If Mute says your desktop does not let it update itself, allow it in your privacy settings or run `flatpak permission-reset io.n8n.Nod`; if the refusal says the release added permissions, install it with `flatpak install --user --reinstall io.n8n.Nod//stable`. A Flatpak installed from a bundle file has no repository, so download and install the next bundle with the [Linux install procedure](/get-started/install-desktop/#linux). `flatpak update` alone does not fetch a new Mute bundle. An RPM install never updates itself: Mute shows a notice, or a dialog with **Copy command**, that says to run `sudo dnf upgrade nod`, which needs a `dnf` package repository; none is published yet, so the command currently finds nothing.
-
-### macOS blocks the first launch
-
-Every release is notarized by Apple. If macOS still blocks it, open **System Settings → Privacy & Security** and select **Open Anyway**. A managed Mac may need approval from your IT team.
-
-### macOS asks for Keychain access after an update
-
-macOS can ask again after Mute is re-signed. Approve it in the macOS dialog. Never type your Mac password into the Mute chat.
-
-While the keychain unlocks, Mute keeps the startup screen and **Connect to a server** available. If it keeps waiting, check for a macOS prompt, unlock your keychain, then quit and reopen Mute.
-
-### macOS opens the old version after an update
-
-After **Restart to update**, macOS needs a minute or two to install the new app before it opens. Mute 0.8.4 and earlier cancel the update if you open them during that time. Select **Restart to update** again and wait until Mute opens by itself. If it still opens on the old version, quit Mute and run the [Terminal installer](/get-started/install-desktop/#install-mute). It keeps your profile, keys and data.
-
-### Mute could not unlock your saved server token
-
-Select **Reconnect to server** and enter the same server address and `NOD_AUTH_TOKEN`. The app checks the connection before saving the token again in your computer's secure storage. If macOS asks for Keychain access, allow it there.
-
-Your assistant, chats, files and connected accounts are on the server. Reconnecting keeps them and your separate local assistant. Do not delete your local profile or reset the server to fix this error.
-
-On macOS, unlock your Mac keychain, then quit and reopen Mute. On Windows, sign in to the same Windows account that saved the token and retry. Your saved token stays in place.
-
-### Not enough free space to install the runtime
-
-On a Mac, the message says how much free space Mute needs and how much more to free. Mute needs room for the extracted runtime plus 512 MiB. Free that space, then retry. Your conversations and settings are kept.
-
-On Windows, the message reads "Mute needs more free disk space to prepare its private computer." Allow at least 20 GB, then select **Try again**.
-
-### Setup fails or stops partway
-
-Retry first. Do not delete the profile, VM, database, or runtime cache by hand to fix it. If it still fails, [report a bug](#report-a-bug-with-a-diagnostic-report). If the chat cannot open, select **Show startup log** on the error screen. Send that log with a screenshot of the error. When a setup command fails, the message includes the last lines of its output.
-
-On Mac and Linux, Mute records new first setups and marks them complete after the computer passes its startup checks. If a recorded setup fails or is interrupted, the next attempt replaces the unfinished computer. A failed replacement reports its own error and stops the attempt. Computers that completed setup are kept. Missing configuration for an existing computer also stops setup and keeps its files.
-
-An interrupted Mac setup from an older version can lack that record. If retry still fails, keep its files and [report a bug with the startup log](#report-a-bug-with-a-diagnostic-report).
-
-The background service reports each startup step, and the startup log records each step with the time since the service started. Loading its code can take up to ten minutes on a slow or busy computer. Each later step can take two minutes. If a step takes longer, Mute stops waiting, and the log records the elapsed wait, the last health check failure, the last startup step and whether the service reported its port. An unexpected service exit has a separate log entry.
-
-On Windows, an unfinished import is replaced on the next attempt. Mute removes its registration and imports the computer into a new, empty disk folder. This avoids a location conflict with an older disk or another WSL registration. A failed setup keeps its verified download, so **Try again** does not download it again.
-
-Before another import, Mute removes a partial disk only from a generated folder named in its valid unfinished-import record. Older and unknown folders are kept.
-
-Startup repairs the private computer instead of stopping:
-
-- If the workspace or browser stops right after it starts, Mute deletes its container images and loads them again from the runtime files. It does this once per start. Your data stays.
-- If WSL no longer lists a completed computer, Mute registers its saved disk again. Your data stays.
-- If that disk is gone or WSL can't open it, Mute sets up a new computer and leaves the old disk where it was.
-- If the saved configuration is missing, damaged or invalid while WSL still lists the computer, Mute can't open it. It removes that computer, which deletes its workspace files, and sets up a new one. Conversations and settings stay in your database, unless its data had not moved out of that computer yet.
-- If WSL lists the computer but still reports it as installing or uninstalling, its disk is unfinished. Mute removes it, which deletes its workspace files, and sets up a new one.
-
-If setup needs more disk space, select a folder on another drive or free space. A different folder on the same drive still needs space for both the setup files and the private computer. Mute keeps a verified download for the next attempt.
-
-On a Mac, setup keeps runtime files that passed their checks, even if a later download fails. **Try again** checks and reuses those files. It does not remove a verified image while the private computer loads it.
-
-Database errors name the step that failed: reading its saved settings (`NOD_DATABASE_STATE_INVALID`), finding free disk space (`NOD_DATABASE_STORAGE_FULL`), creating the database (`NOD_DATABASE_SETUP_FAILED`), starting it (`NOD_DATABASE_START_FAILED`), connecting to it (`NOD_DATABASE_CONNECTION_FAILED`), or moving data out of the private computer (`NOD_DATABASE_MOVE_FAILED`). A failed move changes nothing; select **Try again** or open Mute again to retry it. Before a move, Mute checks for free disk space of about twice the data's size plus 256 MB and reports `NOD_DATABASE_STORAGE_FULL` when there isn't enough. Open **Technical details** to read the original error, its code, its stack, the last lines of the database log and available native command output. These details also appear in the startup log. Saved secrets are removed.
-
-During use, Mute waits up to 30 seconds for each query reply after it gets a database connection. The wait for a connection has a separate timeout. If the connection stops returning data, Mute closes it and reports the failure. Mute does not repeat the failed work. After the connection is restored, a new request can use a new connection. Check the result of an action before you ask Mute to do it again.
-
-**Technical details** and the startup log also show the cause of a runtime download failure, such as a connection error or a damaged archive. Downloads use the same network settings as the app window, including your system proxy. Select **Try again** after you restore the connection. If Mute can keep the saved part, an interrupted download resumes. Otherwise it starts again.
-
-Choose **Turn Off Mute** in the tray and open Mute again. If the error continues, restart Windows. Keep your app data. WSL setup errors also include the original Windows error.
-
-To start over, select **Remove all data…** in the **Mute** menu. Mute deletes your profile and private computer, then restarts and opens setup. See [Remove Mute](/get-started/install-desktop/#remove-mute) for what it keeps.
-
-On Windows, removal stops if WSL cannot list or remove the private computer. Mute keeps the profile so you can restore WSL and retry.
-
-### Windows setup says Mute needs more free disk space
-
-Setup needs room for the private computer's disk and for the files it downloads and unpacks. If your system drive is too full for the private computer during first setup, select **Choose folder** and pick a folder on another drive. Mute keeps the private computer there and tries again. The download and unpacked files still use the system drive, so if the same message returns, free space there and select **Try again**. Your profile, keys and settings stay where they are. **Remove all data…** removes the private computer from that folder too.
-
-### Windows keeps offering the same update
-
-Mute versions before 0.7.0 on Windows can't install their own updates. Quit Mute from the tray icon, then run the latest installer as described in [Update Mute](/get-started/install-desktop/#update-mute). It keeps your profile, keys and data. Don't uninstall Mute or delete its folders first.
-
-### Windows says WSL is missing
-
-Mute needs WSL 2 only for its workspace and browser. Chat, apps, memory and schedules work without it. Mute says it could not start WSL 2 when WSL is missing, when Windows has not turned on its virtual machine feature, or when WSL needs an update. The message ends with the error from Windows, in your language.
-
-When WSL is missing, Mute starts installing it once after setup. Approve the administrator request, then restart the PC. If you declined or the install failed, select **Install WSL** in Mute's notice. This installs or updates WSL and turns on the features it needs. A device policy can block WSL installation. If the Windows error says virtualization is turned off, turn it on in your PC's firmware settings first.
-
-A recognized WSL location conflict, access error, or import error keeps its specific cause. These errors do not offer **Install WSL**.
-
-### Moving data fails after a Mac VM kernel update
-
-Ubuntu kernels `7.0.0-42` and `7.0.0-43` can block signals inside containers. When Mute starts the old PostgreSQL inside the private computer to move your data, its user-switch process then waits forever, and Mute reports `NOD_DATABASE_MOVE_FAILED`.
-
-Install a Mute build with the container profile repair, then quit and reopen Mute. The repair keeps AppArmor active and preserves the database volume. It also prevents further automatic kernel changes and VM restarts. A restart alone does not repair the old profile. Do not delete the VM or database to fix this failure.
-
-If setup still fails, select **Show startup log** and [report a bug](#report-a-bug-with-a-diagnostic-report). This error alone does not show whether the database files are damaged.
 
 ## Models and apps
 
@@ -219,9 +109,7 @@ The bot was set up with a webhook elsewhere. Remove that webhook to use local po
 
 ### A scheduled task didn't run
 
-For a local desktop assistant, scheduled tasks run only while Mute is on and your computer is awake. Closing the window or pressing `Cmd+Q` keeps Mute on in the menu bar or tray, but **Turn Off Mute** stops it. **Open at login** and **Keep this computer awake when plugged in** are on after setup; keep them on in **Settings → General** if you rely on schedules. Closing a laptop's lid still puts it to sleep. After a restart or power cut, Mute starts only once you sign in to your computer, and a Mac with FileVault turned on never signs in automatically. For a remote assistant, check that the server is running; closing a desktop client does not stop its schedules.
-
-If Mute's own local service stopped responding while the computer slept, Mute checks it after waking and offers a restart; see [What runs on your computer](/deploy/desktop-app/#what-runs-on-your-computer).
+Scheduled tasks run only while Mute is running on an awake machine with an internet connection. If you run Mute on your own computer, keep the machine awake and Mute running if you rely on schedules. Closing a laptop's lid still puts it to sleep, and after a restart or power cut nothing runs until you start Mute again. On a server, check that the server is running; closing a browser tab does not stop its schedules.
 
 A run that starts while the computer has no internet connection, such as right after it wakes, fails with "Mute couldn't reach Anthropic because this computer had no internet connection", naming your model provider, with the code (such as `ENOTFOUND`) beside it. The chat shows when the run was due, which runs were skipped and when Mute tried. OpenAI-compatible, Azure OpenAI and Amazon Bedrock connections keep their usual error, because their address or Region may be wrong, and so do providers that report no network code, such as Google. Mute doesn't run it again on its own; select **Run now** once you're online, or wait for the next run. To keep schedules running while your computer sleeps, [run Mute on a server](/deploy/self-host/).
 
@@ -244,7 +132,7 @@ Ask Mute to check the result in the app or website before you try again. See [On
 
 ### Report a bug with a diagnostic report
 
-Select **Report bug** in the chat. When something in Mute itself fails, Mute also drafts a bug report in chat that you send with **Send report**, or by replying "send" in Telegram or WhatsApp. See [Report a bug](/use/chat/#report-a-bug). In the desktop app, **Report bug…** is also in the menu bar menu. The dialog names the recipient before you send: the Nod team at n8n by default, or your operator's configured collector.
+Select **Report bug** in the chat. When something in Mute itself fails, Mute also drafts a bug report in chat that you send with **Send report**, or by replying "send" in Telegram or WhatsApp. See [Report a bug](/use/chat/#report-a-bug). In the desktop app, **Report bug…** is also in the menu bar menu. The dialog names the recipient before you send: the Mute team at n8n by default, or your operator's configured collector.
 
 If the workspace crashes, use **Report bug** on the error screen before **Reload Mute** to include the captured error.
 
@@ -264,7 +152,7 @@ Select **Review** to inspect the exact attachment, or untick the checkbox to omi
 
 A new desktop draft includes a screenshot when capture is available. Private screens, embedded browsers, open dialogs, and unsent text or files prevent capture. Review, annotate, or remove the screenshot before sending. Check your feedback text and attachments for personal information. Never add API keys, passwords, or your settings file.
 
-To report a bug, use the [bug report form](https://github.com/n8n-io/nod/issues/new/choose). Report a vulnerability privately, as the [security policy](https://github.com/n8n-io/nod/blob/main/SECURITY.md) describes.
+To report a bug, use the [bug report form](https://github.com/Ansygroup/mute/issues/new/choose). Report a vulnerability privately, as the [security policy](https://github.com/Ansygroup/mute/blob/main/SECURITY.md) describes.
 
 ### Report contents and limits
 
@@ -308,6 +196,5 @@ The report setting does not enable [usage analytics or conversation traces](/tru
 ## Related resources
 
 - [Configuration reference](/deploy/configuration/)
-- [Desktop app internals](/deploy/desktop-app/)
 - [Install from source](/get-started/install-from-source/)
-- [Install the desktop app](/get-started/install-desktop/)
+- [Install Mute](/get-started/install-desktop/)

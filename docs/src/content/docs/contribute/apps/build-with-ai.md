@@ -7,9 +7,9 @@ sidebar:
 
 Use the `create-nod-app` Agent Skill with the same scaffold and checks used by human contributors.
 
-The skill lives at [`.agents/skills/create-nod-app/SKILL.md`](https://github.com/n8n-io/nod/blob/main/.agents/skills/create-nod-app/SKILL.md). It uses the open Agent Skills format.
+The skill lives at [`.agents/skills/create-nod-app/SKILL.md`](https://github.com/Ansygroup/mute/blob/main/.agents/skills/create-nod-app/SKILL.md). It uses the open Agent Skills format.
 
-## Start from the Nod repository
+## Start from the Mute repository
 
 In an agent that discovers repository Agent Skills, ask:
 

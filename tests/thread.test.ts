@@ -7714,7 +7714,7 @@ test(
         },
       );
 
-      await t.test('chat-app clear saves one visible acknowledgement in Nod', async () => {
+      await t.test('chat-app clear saves one visible acknowledgement in Mute', async () => {
         const { createChannels } = await import('../src/server/channels.ts');
         const threadId = (await thread.activeThread()).id;
         for (const provider of ['telegram', 'whatsapp']) {

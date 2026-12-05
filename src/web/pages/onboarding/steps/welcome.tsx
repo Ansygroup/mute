@@ -80,7 +80,7 @@ export function Welcome({
         </ul>
         {usageShared && (
           <p className="ob-welcome-usage">
-            Please keep usage data on so the n8n team can see where I get stuck.
+            Please keep usage data on so the operator of this deployment can see where it gets stuck.
             <br />
             <DataSharing className="ob-link" usage traces={traces?.enabled} />
           </p>
@@ -97,13 +97,19 @@ export function WelcomeNote() {
     <p className="ob-welcome-note">
       This is a preview version of Mute, based on Nod by n8n
       <br />
-      <a className="ob-link" href={legalLinks.terms} target="_blank" rel="noreferrer">
-        Terms of Use
-      </a>
-      {' · '}
-      <a className="ob-link" href={legalLinks.privacy} target="_blank" rel="noreferrer">
-        Privacy policy
-      </a>
+      {legalLinks.terms ? (
+        <>
+          <a className="ob-link" href={legalLinks.terms} target="_blank" rel="noreferrer">
+            Terms of Use
+          </a>
+          {legalLinks.privacy ? ' · ' : null}
+        </>
+      ) : null}
+      {legalLinks.privacy ? (
+        <a className="ob-link" href={legalLinks.privacy} target="_blank" rel="noreferrer">
+          Privacy policy
+        </a>
+      ) : null}
     </p>
   );
 }

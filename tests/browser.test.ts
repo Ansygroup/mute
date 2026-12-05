@@ -1777,7 +1777,7 @@ test('malformed methods and namespaces never reach a computer or filesystem path
   }
 });
 
-test('a failed workspace browser action names only Nod-authored reasons', async () => {
+test('a failed workspace browser action names only Mute-authored reasons', async () => {
   let failure: Error = new RuntimeTimeLimitError();
   const fixture = await harness({
     computer: {

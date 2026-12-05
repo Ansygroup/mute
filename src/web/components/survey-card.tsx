@@ -10,7 +10,7 @@ import { X } from './icons';
 import { Button } from './ui';
 
 function withBrand(text: string) {
-  return text.split(/\b(Nod)\b/).map((part, index) =>
+  return text.split(/\b(Mute)\b/).map((part, index) =>
     index % 2 ? (
       <span key={index} className="survey-brand">
         <BrandMark />

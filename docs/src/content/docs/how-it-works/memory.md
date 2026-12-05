@@ -23,7 +23,7 @@ Each entry has an address, `area/slug`, a text of up to 4,000 characters and an 
 | `routines`    | Recurring procedures they described |
 | `lessons`     | Corrections and what to avoid       |
 
-The code is in [`src/server/memory.ts`](https://github.com/n8n-io/nod/blob/main/src/server/memory.ts) and [`src/server/memory-tree.ts`](https://github.com/n8n-io/nod/blob/main/src/server/memory-tree.ts).
+The code is in [`src/server/memory.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/memory.ts) and [`src/server/memory-tree.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/memory-tree.ts).
 
 ## How Pi reads memory
 
@@ -168,7 +168,7 @@ Sensitive topics are health, religion, politics, sexuality, gender identity, eth
 
 ## The Memory tab and API
 
-**Settings → Memory** reads `GET /api/memory`, and **Export** downloads `GET /api/memory/export` as one Markdown file. Quotes in the view come only from the owner's own messages. The add, edit, confirm, forget and restore routes are in [`src/server/personal.ts`](https://github.com/n8n-io/nod/blob/main/src/server/personal.ts).
+**Settings → Memory** reads `GET /api/memory`, and **Export** downloads `GET /api/memory/export` as one Markdown file. Quotes in the view come only from the owner's own messages. The add, edit, confirm, forget and restore routes are in [`src/server/personal.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/personal.ts).
 
 **Import** splits a pasted answer from another assistant into notes in the page, without a model: each `- ` line, or each line when the answer has no bullets, becomes a note in the area named by the heading above it (`## About you`, `## Preferences`, `## People`, `## Routines` or `## Lessons`), or `about` otherwise. The owner removes what they don't want, and `POST /api/memory/import` saves the rest as stated notes, word for word. It skips notes already saved, lines over 4,000 characters and text that looks like a secret.
 
@@ -191,7 +191,7 @@ Learned skills are procedures Mute writes for itself after a task, as [Hermes Ag
 - **Owner edits.** Once the owner edits a skill in Settings, Pi can no longer save over it or patch it. The call is refused and tells Pi to ask the owner first.
 - **Limits.** A body holds up to 6,000 characters and a description 200. Memory keeps up to 40 skills. When it's full, the skill used least recently that the owner hasn't edited is dropped. A built-in guide's name can't be reused.
 
-The owner sees, edits and forgets learned skills under **Skills** in **Settings → Memory**, and **Export** includes them. Clearing memory clears them too. The code is in [`src/server/learned-skills.ts`](https://github.com/n8n-io/nod/blob/main/src/server/learned-skills.ts).
+The owner sees, edits and forgets learned skills under **Skills** in **Settings → Memory**, and **Export** includes them. Clearing memory clears them too. The code is in [`src/server/learned-skills.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/learned-skills.ts).
 
 :::caution[Skills come from what Mute read]
 Mute writes a skill from what it did and read, so a web page or an email can shape one. A skill is guidance, never permission. It never counts as the owner's words: the trust check does not see it, and the confirmation writer does not receive it. Saving a note still needs the owner's own messages, and forgetting a note, turning memory off or clearing it, and changes to schedules, notification rules and limits still go through the check.

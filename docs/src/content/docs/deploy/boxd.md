@@ -58,7 +58,7 @@ The address is public. Mute's server token controls access. Keep PostgreSQL, the
 
 ## What the contributor checked
 
-The [contributor's report](https://github.com/n8n-io/nod/pull/733) names Nod commit `d82e06ef` and two machines with different names. It reports:
+The [contributor's report](https://github.com/Ansygroup/mute/pull/733) names Mute commit `d82e06ef` and two machines with different names. It reports:
 
 - The source build completed and the containers were healthy.
 - Each HTTPS address opened Mute. API access without a token returned HTTP 401.

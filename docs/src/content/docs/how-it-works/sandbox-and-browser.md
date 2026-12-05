@@ -77,7 +77,7 @@ The checker is a model and can make mistakes. Mutable scripts, imports and progr
 
 ## The command supervisor
 
-Every command goes through a small supervisor inside the container, in [`src/providers/docker/command.ts`](https://github.com/n8n-io/nod/blob/main/src/providers/docker/command.ts).
+Every command goes through a small supervisor inside the container, in [`src/providers/docker/command.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/docker/command.ts).
 
 - It owns the command's session and signals every process in it, even ones that left the process group.
 - A command also ends the processes it detached, when the command itself ends, so work it left behind never outlives it. Stop ends the whole tree the same way, and escalates to `SIGKILL` for a process that ignores the first signal.
@@ -90,7 +90,7 @@ Up to 1 MiB of output reaches Pi. Pi shows the model the tail, and codemode scri
 
 For the task's command view, the runtime also saves each `bash` command. It saves the exit code when available and up to the last 16,000 characters of the redacted command output. It removes known secrets and secret-shaped text from the full output before taking the tail, and records nothing when no command redactor is set. The record sits on the call's `tool_start` and `tool_complete` or `tool_failed` rows in `turn_events`, and the owner's task and Usage routes read it. Usage lists each recorded command once and loads its output on request. The CSV export includes the command, exit code, status and saved output. These records remain in the local database until all data is removed. See [Watch Mute's commands](/use/workspace/#watch-mutes-commands).
 
-Pi writes truncated output, codemode files and images, and extracted web PDFs to the server's temp folder. The runtime moves each file into the workspace's `.nod/outputs` folder and rewrites its path before the result is recorded. See [`src/providers/pi/sandbox.ts`](https://github.com/n8n-io/nod/blob/main/src/providers/pi/sandbox.ts).
+Pi writes truncated output, codemode files and images, and extracted web PDFs to the server's temp folder. The runtime moves each file into the workspace's `.nod/outputs` folder and rewrites its path before the result is recorded. See [`src/providers/pi/sandbox.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/pi/sandbox.ts).
 
 ## Connected CLIs
 
@@ -136,7 +136,7 @@ Every browser command has a deadline: 60 seconds, or a wait's own timeout plus 3
 
 The owner's profile stays on the browser container's volume when Mute replaces the container, for example after a restart. Chromium's profile lock from the old container names a host that no longer exists. Before Chromium starts, Mute removes a lock whose `<host>-<pid>` target names another host, so the profile opens again. A lock from the current container, or one Mute can't read, stays. When the browser fails to start, Pi sees that no page opened and the reason the browser gave, with Mute's internal browser paths removed. When a browser command exceeds Mute's time limit, Pi sees that fixed reason. Any other failure outside the browser's own errors shows only the generic "The workspace browser could not complete this action. Try again." message.
 
-Known secret values (passwords, codes, card numbers and security codes) are removed from tool output and masked in screenshots; usernames and the cardholder name aren't secrets and stay visible. URL parameters that carry credentials, such as tokens and signatures, are hidden; other query parameters stay. When an action fails, Pi sees the browser's own error with known secrets removed. Pi never reads the browser profile's files. The code is in [`src/providers/agent-browser/`](https://github.com/n8n-io/nod/tree/main/src/providers/agent-browser).
+Known secret values (passwords, codes, card numbers and security codes) are removed from tool output and masked in screenshots; usernames and the cardholder name aren't secrets and stay visible. URL parameters that carry credentials, such as tokens and signatures, are hidden; other query parameters stay. When an action fails, Pi sees the browser's own error with known secrets removed. Pi never reads the browser profile's files. The code is in [`src/providers/agent-browser/`](https://github.com/Ansygroup/mute/tree/main/src/providers/agent-browser).
 
 ## Browser handoff
 
@@ -152,17 +152,17 @@ sequenceDiagram
   Browser-->>You: Live JPEG frames
   You->>Server: Clicks, typing and scrolling
   Server->>Browser: Forwarded while the chat turn waits
-  You->>Server: Return to Nod
+  You->>Server: Return to Mute
   Note over Pi: Next turn takes a fresh snapshot
 ```
 
 - Each handoff identifies its waiting turn and tab. Input reaches only that tab while its question stays pending. Other sessions keep their own tabs.
-- **Return to Nod** continues the session that asked, including a background session, without posting a message for you. Pi looks at the page to see what you did.
+- **Return to Mute** continues the session that asked, including a background session, without posting a message for you. Pi looks at the page to see what you did.
 - The panel scrolls into view once, when its first frame arrives. While it is open, the task ledger marks its task `browserHandoff`. With the full prompt, not the compact one for small context windows, the coordinator then points you to the panel instead of forwarding a message, because a task reply closes the handoff.
 - One bridge call carries frames out, newest first, and your input in. Each input is acknowledged after the browser applies it. Failures reach the view without retrying the input. Losing the connection rejects pending input and disables it until the view reconnects.
 - The panel's title shows the page's protocol, host and port, taken from the browser's current address, never from Pi. The path and query stay out.
 - Frames pause during credential entry. Passwords you type in the handoff join the known secrets.
-- Mute keeps the last account and password you typed on a page in memory only. An account pairs with a password only when you typed it on the same origin, during this handoff and before the password. When you select **Return to Nod**, Mute takes that login from the browser and keeps it in memory for 10 minutes; the reply says only that a login can be saved and for which host. Mute saves it to Vault under that origin only when you select **Save login to Vault**, and only for HTTPS or loopback origins. The saved login then follows the [website matching](/trust/vault/#website-matching) rules.
+- Mute keeps the last account and password you typed on a page in memory only. An account pairs with a password only when you typed it on the same origin, during this handoff and before the password. When you select **Return to Mute**, Mute takes that login from the browser and keeps it in memory for 10 minutes; the reply says only that a login can be saved and for which host. Mute saves it to Vault under that origin only when you select **Save login to Vault**, and only for HTTPS or loopback origins. The saved login then follows the [website matching](/trust/vault/#website-matching) rules.
 - An init script makes every passkey request fail at once and reports no passkey support, so a sign-in doesn't open a passkey prompt that the live view can't show. Mute adds it to every tab, popup and frame before the page's own scripts run.
 
 ## Live browser view

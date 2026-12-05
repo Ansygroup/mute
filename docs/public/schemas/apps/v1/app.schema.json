@@ -656,5 +656,5 @@
   ],
   "additionalProperties": false,
   "$id": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json",
-  "title": "Nod app profile v1"
+  "title": "Mute app profile v1"
 }
