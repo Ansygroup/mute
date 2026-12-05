@@ -46,7 +46,7 @@ export const snapshotAnalytics = (capture?: CaptureAnalytics) => capture?.snapsh
 export type MemoryChange = Extract<AnalyticsEvent, { event: 'memory_changed' }>['properties'];
 
 export function analyticsEnabled(env: Record<string, string | undefined>) {
-  return env.NOD_ANALYTICS_ENABLED === 'true';
+  return posthogConfig.configured && env.NOD_ANALYTICS_ENABLED === 'true';
 }
 
 export function analyticsEnvironment(

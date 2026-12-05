@@ -11,6 +11,8 @@ import { build } from 'esbuild';
 import { sourceAnalyticsVersion } from '../scripts/source-version.ts';
 import { runProcess } from '../src/providers/process.ts';
 import { createN8nOnboardingEmail } from '../src/providers/n8n/onboarding-email.ts';
+import { createPostHogAnalytics } from '../src/providers/posthog/analytics.ts';
+import { posthogConfig } from '../src/shared/analytics.ts';
 import {
   analyticsModel,
   createAnalytics,
@@ -259,7 +261,8 @@ process.exit(0);
       traces: chosen.traces,
     },
     {
-      analytics: true,
+      // This build ships without an analytics key, so opting in still sends nothing.
+      analytics: false,
       integrations: true,
       onboardingEmail: true,
       feedback: true,
@@ -267,10 +270,38 @@ process.exit(0);
       traces: true,
     },
   );
+  const optedIn = await run({ NOD_ANALYTICS_ENABLED: 'true' });
+  assert.equal(optedIn.analytics, false);
+  assert.equal(optedIn.requests, 0);
   await assert.rejects(
     run({ NOD_FEEDBACK_URL: 'https://feedback.example.test/intake' }),
     /NOD_FEEDBACK_RECEIPT_URL_PREFIX/,
   );
+});
+
+test('a build without an analytics key refuses every send', async (t) => {
+  let requests = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++;
+    return Response.json({ status: 'Ok' });
+  });
+  assert.equal(posthogConfig.key, '');
+  assert.equal(posthogConfig.configured, false);
+  const analytics = createPostHogAnalytics();
+  const signal = new AbortController().signal;
+  analytics.capture(
+    { distinctId: 'local:synthetic', event: 'chat_stopped', properties: {} },
+    signal,
+  );
+  assert.equal(
+    await analytics.setPersonProperties?.(
+      { distinctId: 'local:synthetic', properties: { onboarding_scope: 'work' } },
+      signal,
+    ),
+    false,
+  );
+  await analytics.shutdown();
+  assert.equal(requests, 0);
 });
 
 test('usage sharing captures bounded events without recording screens or reviving old consent', async () => {
@@ -634,7 +665,10 @@ test('onboarding answers and updates email update one profile only while usage s
     assert.equal(profiles[1]?.unset, undefined);
     assert.equal(profiles[1]?.properties.email, 'owner@example.test');
     assert.equal(profiles[1]?.properties.nod_updates_email_consent, true);
-    assert.equal(profiles[1]?.properties.nod_updates_email_consent_version, updatesEmailConsent.version);
+    assert.equal(
+      profiles[1]?.properties.nod_updates_email_consent_version,
+      updatesEmailConsent.version,
+    );
     assert.equal(profiles[1]?.properties.nod_updates_email_consent_text, updatesEmailConsent.text);
     assert.equal(
       profiles[1]?.properties.nod_updates_email_consent_privacy_url,
@@ -746,7 +780,7 @@ setAnalyticsClient(client);
 const ids=[randomUUID(),randomUUID(),randomUUID()];
 const owners=['synthetic-with-email','synthetic-without-email','synthetic-opted-out'];
 const analytics=await Promise.all(ids.map(installationId=>createAnalytics({
-  provider:createPostHogAnalytics(),environment:'development',dataRoot:'.',installationId,
+  provider:createPostHogAnalytics({key:'phc_synthetic_key',host:posthogConfig.host}),environment:'development',dataRoot:'.',installationId,
 })));
 const [withEmail,withoutEmail,optedOut]=analytics;
 withEmail.setUsageData(owners[0],true);

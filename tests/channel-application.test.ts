@@ -18,6 +18,8 @@ import type { MessagingAttachment } from '../src/ports/messaging.ts';
 import { createLedger } from '../src/server/ledger.ts';
 import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
 import { createPostHogAnalytics } from '../src/providers/posthog/analytics.ts';
+
+const syntheticPostHog = { key: 'phc_synthetic_key', host: posthogConfig.host };
 import { posthogConfig } from '../src/shared/analytics.ts';
 import { accessCookie } from '../src/server/access.ts';
 import { analyticsRoutes, createAnalytics } from '../src/server/analytics.ts';
@@ -455,7 +457,7 @@ test('analytics drops revoked owner queues while preserving another owner and re
   const installationId = randomUUID();
   const local = `local:${installationId}`;
   const analytics = await createAnalytics({
-    provider: createPostHogAnalytics(),
+    provider: createPostHogAnalytics(syntheticPostHog),
     environment: 'production',
     dataRoot: '.',
     installationId,
@@ -476,7 +478,7 @@ test('analytics drops revoked owner queues while preserving another owner and re
   assert.equal(received[0]?.properties.$process_person_profile, false);
 
   received.length = 0;
-  const ownerBound = createPostHogAnalytics();
+  const ownerBound = createPostHogAnalytics(syntheticPostHog);
   const signal = new AbortController().signal;
   ownerBound.capture({ distinctId: local, event: 'chat_stopped', properties: {} }, signal);
   ownerBound.capture(
@@ -505,7 +507,7 @@ test('person properties use an awaited PostHog update independent of event captu
       });
     return new Response(responseBody, { status });
   });
-  const analytics = createPostHogAnalytics();
+  const analytics = createPostHogAnalytics(syntheticPostHog);
   t.after(() => analytics.shutdown());
   assert.ok(analytics.setPersonProperties);
   const profile = {
@@ -519,7 +521,7 @@ test('person properties use an awaited PostHog update independent of event captu
   assert.equal(new Headers(requests[0]?.options.headers).get('content-type'), 'application/json');
   assert.equal(requests[0]?.options.redirect, 'error');
   assert.deepEqual(JSON.parse(String(requests[0]?.options.body)), {
-    api_key: posthogConfig.key,
+    api_key: syntheticPostHog.key,
     event: '$set',
     distinct_id: profile.distinctId,
     properties: { $set: profile.properties, $geoip_disable: true },
