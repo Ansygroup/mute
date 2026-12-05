@@ -7,6 +7,14 @@ sidebar:
 
 import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
+:::note[The model layer is internal]
+The model layer is internal. People use one assistant with one voice, and no
+screen, reply or error message names a provider or a model. Mute chooses the
+model, routes between providers and keeps their keys on the server; a provider
+failure becomes one plain message, never a provider name, a quota or a 429. A
+conversation that moves to another model keeps its context and its voice.
+:::
+
 Mute needs a model connection to think and reply. Connect one or more services in **Settings > Models**, then choose the model Mute uses.
 
 Your requests go to the service you connect. Paid providers bill you for use. To run a model on your own computer instead, see [Local models](/connect/local-models/).
