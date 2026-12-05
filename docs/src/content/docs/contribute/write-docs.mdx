@@ -176,7 +176,7 @@ Write internal links as site paths that start and end with `/`. The build adds t
 See [Approve one payment](/trust/payments/#approve-one-payment).
 ```
 
-Link to source files with full GitHub URLs, such as [`src/server/trust.ts`](https://github.com/n8n-io/nod/blob/main/src/server/trust.ts). Link at the first useful mention only.
+Link to source files with full GitHub URLs, such as [`src/server/trust.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/trust.ts). Link at the first useful mention only.
 
 ## Components
 
@@ -334,15 +334,15 @@ Use a sequence diagram when the order of messages matters.
 ```mermaid
 sequenceDiagram
   actor You
-  participant Nod
+  participant Mute
   participant Server
   participant Site as Website
-  You->>Nod: Read the report with my saved login
-  Nod->>Server: Use this account on this website
+  You->>Mute: Read the report with my saved login
+  Mute->>Server: Use this account on this website
   Server->>Server: Check task, account and website
   Server->>Site: Fill in and submit privately
-  Site-->>Nod: Page after sign-in, secrets masked
-  Nod-->>You: Here is the report
+  Site-->>Mute: Page after sign-in, secrets masked
+  Mute-->>You: Here is the report
 ```
 
 ### State diagram

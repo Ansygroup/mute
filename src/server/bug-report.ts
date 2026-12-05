@@ -92,7 +92,7 @@ const tools = [
   'manage_apps',
   'manage_personal_context',
   'memory',
-  'nod',
+  'mute',
   'pay',
   'react_to_message',
   'send_message',

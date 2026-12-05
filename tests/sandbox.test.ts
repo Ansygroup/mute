@@ -679,7 +679,7 @@ test('an uncertain command is stopped once and the workspace keeps working', asy
   }
 });
 
-test('a command Nod stops at its output limit names the limit, and a Stop stays cancelled', async () => {
+test('a command Mute stops at its output limit names the limit, and a Stop stays cancelled', async () => {
   const docker = fakeDocker(async () => ({ code: 0 }));
   try {
     const flooding = docker.session.exec('flood');
@@ -2165,7 +2165,7 @@ test('local files stay in home, skip secrets and kept-out folders, and never ove
   }
 });
 
-test('computer use refuses blocked apps, keeps browsers view-only and acts only on refs Nod showed', async () => {
+test('computer use refuses blocked apps, keeps browsers view-only and acts only on refs Mute showed', async () => {
   for (const bundle of [
     'com.apple.Terminal',
     'com.googlecode.iterm2',

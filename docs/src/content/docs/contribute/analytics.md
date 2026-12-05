@@ -12,7 +12,7 @@ Change the event schema, collectors, privacy checks, and dashboards together.
 ## Collection rules
 
 - **Honor both switches.** New owners share usage by default; existing choices remain. The deployment gate and owner's saved preference must both allow capture.
-- **Use the capture boundary.** Server events use `CaptureAnalytics` from [`src/server/analytics.ts`](https://github.com/n8n-io/nod/blob/main/src/server/analytics.ts). UI events use `captureAnalytics`, and surveys use `captureSurvey`, from [`src/web/lib/analytics.ts`](https://github.com/n8n-io/nod/blob/main/src/web/lib/analytics.ts). Don't call PostHog directly.
+- **Use the capture boundary.** Server events use `CaptureAnalytics` from [`src/server/analytics.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/analytics.ts). UI events use `captureAnalytics`, and surveys use `captureSurvey`, from [`src/web/lib/analytics.ts`](https://github.com/Ansygroup/mute/blob/main/src/web/lib/analytics.ts). Don't call PostHog directly.
 - **Exclude private content.** No conversations, tool arguments/results, names, contact details, private IDs, URLs/domains, file names/paths, purchase amounts, or raw errors. Answers the owner chooses to submit in a [survey](#surveys) are the content exception. Survey text is sent as entered, so it can contain personal details. A separately consented onboarding email is the only contact detail Mute asks for; it goes on a PostHog person profile and through an internal workflow to Customer.io, never on an event.
 - **Use bounded facts.** Prefer enums, booleans, counts, and milliseconds. Public model/app names require catalog validation; custom values become `custom`.
 - **Count the observed result.** Save/change events follow committed writes or successful responses. Record clicks and requests separately when those are the actual measurement.
@@ -30,20 +30,20 @@ The bounded task classifier is the only analytics model inference. It assigns a 
 
 ### Server events
 
-1. Add a strict member to `analyticsEvent` in [`src/server/analytics-events.ts`](https://github.com/n8n-io/nod/blob/main/src/server/analytics-events.ts).
+1. Add a strict member to `analyticsEvent` in [`src/server/analytics-events.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/analytics-events.ts).
 2. Capture after the observed operation, using `analytics.forOwner(ownerId)` supplied through `src/server/composition.ts`.
 3. For a simple successful API mutation, use the existing `analyticsRoutes` map when it fits.
 4. Let the capture boundary attach schema, environment, version, and runtime context.
 
 Server events captured within a turn carry `run_id`, `work_type`, and `owner_requested` for model, tool, service, source-read, and committed-output measurements. Resumes retain the origin's execution mode. `task_type` is a separate inferred purpose. Join these server events by analytics ID and `run_id`. UI presentation and artifact events don't carry `run_id` and can't be joined this way. Never send private turn or message IDs.
 
-For `model_used` with purpose `memory`, the ledger adds `memory_operation` only from the fixed `analyticsMemoryOperation` list in [`src/server/analytics-events.ts`](https://github.com/n8n-io/nod/blob/main/src/server/analytics-events.ts). The schema rejects this field on other purposes. Do not send a raw operation string. Keep missing operations visible in queries. This field separates recall selection from saving and other memory work without collecting private text. Compare operation, outcome, and duration together; cancellation alone does not establish a failed owner request.
+For `model_used` with purpose `memory`, the ledger adds `memory_operation` only from the fixed `analyticsMemoryOperation` list in [`src/server/analytics-events.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/analytics-events.ts). The schema rejects this field on other purposes. Do not send a raw operation string. Keep missing operations visible in queries. This field separates recall selection from saving and other memory work without collecting private text. Compare operation, outcome, and duration together; cancellation alone does not establish a failed owner request.
 
 Wrap autonomous memory maintenance, onboarding preparation, schedule ideas, and writing-style learning with `withSystemWork`. These operations carry `work_type=background`, `owner_requested=false`, and a bounded `system_activity`, without creating a run. An existing turn context takes precedence. Model usage without either context carries `work_type=unclassified`; keep it visible in cost reporting rather than guessing its origin from model purpose.
 
 ### Task classification
 
-[`src/server/task-classification.ts`](https://github.com/n8n-io/nod/blob/main/src/server/task-classification.ts) runs after execution without delaying the response. It emits `task_classified` within the original analytics run. Its strict response accepts only `task_type` from the fixed taxonomy; the event adds `classification_status` and `task_taxonomy_version=1`. Starts and completions carry the same version marker so queries can identify supported segments.
+[`src/server/task-classification.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/task-classification.ts) runs after execution without delaying the response. It emits `task_classified` within the original analytics run. Its strict response accepts only `task_type` from the fixed taxonomy; the event adds `classification_status` and `task_taxonomy_version=1`. Starts and completions carry the same version marker so queries can identify supported segments.
 
 Only the bounded original owner request, saved task brief, or schedule instruction reaches the classifier: redact known secrets, cap at 6,000 characters, and exclude assistant replies and tool history. Observer/event work, onboarding work, and cancelled, interrupted, or skipped segments produce `not_applicable`. An unusable empty request also produces `not_applicable`.
 
@@ -57,7 +57,7 @@ Cache classification results by owned origin, taxonomy version, and consent revi
 2. Use `captureAnalytics`. For asynchronous work, capture `analyticsForCurrentSession()` before starting, then use it after success.
 3. Let the sanitizer set `surface`, `route`, schema, environment, and version.
 4. For impressions, use `observeAnalyticsView` through `useAnalyticsView`. It checks viewport intersection and document visibility and deduplicates within the capture period.
-5. For a new page, add a normalized route to [`src/web/lib/analytics-privacy.ts`](https://github.com/n8n-io/nod/blob/main/src/web/lib/analytics-privacy.ts).
+5. For a new page, add a normalized route to [`src/web/lib/analytics-privacy.ts`](https://github.com/Ansygroup/mute/blob/main/src/web/lib/analytics-privacy.ts).
 
 Events fired while sharing is off are lost. Don't replay them when sharing turns on. The native setup window has its own first-open event and does not emit web UI step views. Its local setup state observations use the existing native capture boundary in `desktop/main/main.mjs`. Keep state values fixed, require the saved local sharing choice, and reject queued observations after opt-out, a path change, or closing.
 
@@ -69,13 +69,13 @@ Store one property per question: `onboarding_scope`, `onboarding_roles`, `onboar
 
 If the person update fails while sharing is still enabled, return a retryable error rather than confirming submission. When sharing is off or the person provider is unavailable, local About you memory can still be saved. Ordinary events still do not create or update profiles. They use `$process_person_profile=false`, so their event-time person properties are empty even after the profile update. Filter linked events by **current** person properties instead. In PostHog Activity, choose **Property filters → SQL expression** and use `pdi.person.properties.onboarding_scope = 'work'` for a single answer or `has(pdi.person.properties.onboarding_roles, 'freelance')` for a selected role. PostHog also supports `hasAny` and `hasAll` for multi-select searches ([array filter guide](https://posthog.com/tutorials/array-filter-breakdown)). Earlier events then reflect the profile's current answers if those answers change.
 
-Only after the owner enters an email address and ticks the consent checkbox for updates about Nod and other n8n products may Mute set its PostHog `email` person property. Store the `nod_updates_email_consent` flag, time, version, exact checkbox wording, and privacy policy link with it. Keep the wording and link in `updatesEmailConsent` in `src/shared/onboarding.ts`, which both the checkbox and saved record use. Raise the version whenever either changes.
+Only after the owner enters an email address and ticks the consent checkbox for updates about Mute and other n8n products may Mute set its PostHog `email` person property. Store the `nod_updates_email_consent` flag, time, version, exact checkbox wording, and privacy policy link with it. Keep the wording and link in `updatesEmailConsent` in `src/shared/onboarding.ts`, which both the checkbox and saved record use. Raise the version whenever either changes.
 
 Require the deployment gate, configured contact workflow, and **Share usage data** at submission time. Don't send an address when any gate is off. The address joins the existing PostHog onboarding profile under the same installation ID.
 
 The public n8n webhook cannot verify control of an email address. It upserts an unverified Customer.io Labs profile by email with the checkbox claim, receipt time, version, exact wording, privacy policy link, and only the fixed About you choices shared successfully. It stamps its own receipt time, never sends typed **Something else** text, and never changes an existing unsubscribe state.
 
-Submission sends no email. Do not send updates until a double opt-in flow confirms the address. Turning off **Share usage data** stops new sends, but a submission already in flight may still finish. Deleting an address or answers already stored in PostHog or Customer.io requires a request to the Nod team.
+Submission sends no email. Do not send updates until a double opt-in flow confirms the address. Turning off **Share usage data** stops new sends, but a submission already in flight may still finish. Deleting an address or answers already stored in PostHog or Customer.io requires a request to the Mute team.
 
 ### Outputs
 
@@ -85,7 +85,7 @@ Committed output delivery, visible presentation, artifact view, and artifact act
 
 ## Surveys
 
-Surveys are defined in PostHog and drawn by Mute's own [`SurveyCard`](https://github.com/n8n-io/nod/blob/main/src/web/components/survey-card.tsx). PostHog's automatic popup is disabled. The bundled survey extension supplies eligibility checks. Create surveys as type `api` and check that their internal targeting flag is active after launch.
+Surveys are defined in PostHog and drawn by Mute's own [`SurveyCard`](https://github.com/Ansygroup/mute/blob/main/src/web/components/survey-card.tsx). PostHog's automatic popup is disabled. The bundled survey extension supplies eligibility checks. Create surveys as type `api` and check that their internal targeting flag is active after launch.
 
 - The server enables surveys after the owner has sent messages on at least three different UTC calendar days. The count stays on the Mute installation and isn't sent to PostHog.
 - `watchAnalyticsSurvey` selects the first eligible survey whose questions have UUID IDs and supported types: ratings with scales of 3, 5, 7, or 10, or open text. A survey with an unsupported question isn't shown.

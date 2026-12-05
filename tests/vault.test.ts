@@ -906,7 +906,7 @@ test(
         );
       });
 
-      await t.test('Nod never keeps a security code', async () => {
+      await t.test('Mute never keeps a security code', async () => {
         for (const response of [
           await app.inject({
             method: 'POST',

@@ -9,9 +9,9 @@ import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
 You can chat with Mute from Telegram or WhatsApp. It's the same conversation, memory and tasks as in the Mute app.
 
-With the desktop app's local assistant, channels reply only while Mute is on, on an awake computer with an internet connection and the channel connected. Closing the window keeps Mute on. While a channel is connected and the computer is plugged in, [Keep this computer awake when plugged in](/get-started/install-desktop/#keep-your-computer-awake) stops it from sleeping when it's left idle. Turning off Mute or sleeping the computer stops live replies. Messages sent while Mute is stopped may arrive after it restarts and reconnects, but Mute does not read old WhatsApp history. If no reply appears, send the message again.
+Channels reply only while Mute's server is running, on a machine that is awake with an internet connection. Stopping Mute or sleeping the machine stops live replies. Messages sent while Mute is stopped may arrive after it restarts and reconnects, but Mute does not read old WhatsApp history. If no reply appears, send the message again.
 
-With a [self-hosted server](/deploy/self-host/), channels stay connected while the server runs. You can close the web or desktop app.
+With a [self-hosted server](/deploy/self-host/), channels stay connected while the server runs, and you can close your browser.
 
 If the desktop app runs Mute, quitting it stops Telegram and WhatsApp replies. The computer must stay awake. Reconnect cannot receive messages while Mute is stopped.
 
@@ -21,13 +21,13 @@ Mute uses your conversation language for pairing notices and private-step guidan
 
 ## Before you start
 
-|                     | Telegram                                | WhatsApp with a QR code                            |
-| ------------------- | --------------------------------------- | -------------------------------------------------- |
-| You need            | A Telegram bot, made with BotFather     | A registered WhatsApp account                      |
-| Works on a laptop   | Yes                                     | Yes                                                |
+|                      | Telegram                                | WhatsApp with a QR code                            |
+| -------------------- | --------------------------------------- | -------------------------------------------------- |
+| You need             | A Telegram bot, made with BotFather     | A registered WhatsApp account                      |
+| Works on a laptop    | Yes                                     | Yes                                                |
 | Who can message Mute | The Telegram account that pressed Start | Message yourself, and a phone you link with a code |
 | Files from Mute      | Images, documents, video and audio      | Images, documents, video and audio                 |
-| When Mute can write  | While Mute runs                          | While Mute runs and WhatsApp is connected           |
+| When Mute can write  | While Mute runs                         | While Mute runs and WhatsApp is connected          |
 
 The QR connection does not need a Meta developer account, an API token, or a public callback address. It uses Baileys, an unofficial WhatsApp client, so there's a small risk of account restrictions, and a WhatsApp update can break the connection for a while. Mute only messages you. A separate bot number keeps your own chats safe. Check the WhatsApp terms before you connect.
 
@@ -181,7 +181,7 @@ sequenceDiagram
   Mute-->>Chat: The result
 ```
 
-When Mute needs you to sign in to a website or enter a code, because no saved login or authenticator key covers it, Mute shows you the page in [Mute's browser](/use/browser/) in the Mute app, because chat apps can't show the page. Sign in there and select **Return to Nod**. Card security codes also work only in the Mute app. See [Vault](/trust/vault/) and [Payments](/trust/payments/).
+When Mute needs you to sign in to a website or enter a code, because no saved login or authenticator key covers it, Mute shows you the page in [Mute's browser](/use/browser/) in the Mute app, because chat apps can't show the page. Sign in there and select **Return to Mute**. Card security codes also work only in the Mute app. See [Vault](/trust/vault/) and [Payments](/trust/payments/).
 
 ## While Mute works
 
@@ -210,9 +210,9 @@ A Telegram webhook must include `message_reaction` in its allowed update types t
 
 These commands prepare a report without starting a task. Your selected model writes the short summary in your conversation language, and that model call counts toward usage. The export is generated directly from your saved data.
 
-| Send      | To get                                                      |
-| --------- | ----------------------------------------------------------- |
-| `/usage`  | This month's spending and app actions, with a PDF statement |
+| Send      | To get                                                       |
+| --------- | ------------------------------------------------------------ |
+| `/usage`  | This month's spending and app actions, with a PDF statement  |
 | `/memory` | A short summary of what Mute remembers, with the full export |
 
 Telegram and the WhatsApp QR connection receive the PDF and export as documents. With the WhatsApp Cloud API, open Mute to get them.

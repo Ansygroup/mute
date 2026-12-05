@@ -114,20 +114,20 @@ Only the server holds keys and decides what runs. The model, the workspace and a
 
 ## Report a vulnerability
 
-Report it privately through [GitHub private vulnerability reporting](https://github.com/n8n-io/nod/security/advisories/new), or through [n8n's Vulnerability Disclosure Program](https://n8n.io/report-a-vulnerability/). Don't open a public issue, and never include real passwords, keys or other people's data.
+Report it privately through [GitHub private vulnerability reporting](https://github.com/Ansygroup/mute/security/advisories/new), or through [n8n's Vulnerability Disclosure Program](https://n8n.io/report-a-vulnerability/). Don't open a public issue, and never include real passwords, keys or other people's data.
 
-The team aims to acknowledge your report within 3 business days and to share a first assessment within 10 business days. Confirmed issues get a GitHub security advisory. Read the full [security policy](https://github.com/n8n-io/nod/blob/main/SECURITY.md) for scope and research rules.
+The team aims to acknowledge your report within 3 business days and to share a first assessment within 10 business days. Confirmed issues get a GitHub security advisory. Read the full [security policy](https://github.com/Ansygroup/mute/blob/main/SECURITY.md) for scope and research rules.
 
 ## Where this is enforced
 
 | Area                        | Source                                                                                                                                                                                                    |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authority and confirmations | [`trust.ts`](https://github.com/n8n-io/nod/blob/main/src/server/trust.ts), [`approvals.ts`](https://github.com/n8n-io/nod/blob/main/src/server/approvals.ts)                                              |
-| Vault and one use           | [`vault-access.ts`](https://github.com/n8n-io/nod/blob/main/src/server/vault-access.ts), [`vault-use.ts`](https://github.com/n8n-io/nod/blob/main/src/server/vault-use.ts)                                |
-| Browser entry and proxy     | [`agent-browser`](https://github.com/n8n-io/nod/tree/main/src/providers/agent-browser)                                                                                                                    |
-| Client access               | [`access.ts`](https://github.com/n8n-io/nod/blob/main/src/server/access.ts), [`network.ts`](https://github.com/n8n-io/nod/blob/main/src/server/network.ts)                                                |
-| Local files                 | [`local-files.ts`](https://github.com/n8n-io/nod/blob/main/src/server/local-files.ts)                                                                                                                     |
-| File previews               | [`attachment-frame.tsx`](https://github.com/n8n-io/nod/blob/main/src/web/components/attachment-frame.tsx), [`attachment-kind.ts`](https://github.com/n8n-io/nod/blob/main/src/web/lib/attachment-kind.ts) |
+| Authority and confirmations | [`trust.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/trust.ts), [`approvals.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/approvals.ts)                                              |
+| Vault and one use           | [`vault-access.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/vault-access.ts), [`vault-use.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/vault-use.ts)                                |
+| Browser entry and proxy     | [`agent-browser`](https://github.com/Ansygroup/mute/tree/main/src/providers/agent-browser)                                                                                                                    |
+| Client access               | [`access.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/access.ts), [`network.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/network.ts)                                                |
+| Local files                 | [`local-files.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/local-files.ts)                                                                                                                     |
+| File previews               | [`attachment-frame.tsx`](https://github.com/Ansygroup/mute/blob/main/src/web/components/attachment-frame.tsx), [`attachment-kind.ts`](https://github.com/Ansygroup/mute/blob/main/src/web/lib/attachment-kind.ts) |
 
 ## Saved owner instructions
 

@@ -17,14 +17,14 @@ import './trust-tour.css';
 
 export const scenes = [
   {
-    title: 'Give Nod the task.',
-    text: 'Give Nod the task. You stay in charge.',
+    title: 'Give Mute the task.',
+    text: 'Give Mute the task. You stay in charge.',
     points: ['Your request', 'Your approvals', 'Your record of the work'],
   },
   {
     title: 'Your words. Your call.',
-    text: 'Your words guide the check. For anything outside your request, Nod asks.',
-    points: ['Your words guide the check.', 'Nod asks when the action goes beyond your request.'],
+    text: 'Your words guide the check. For anything outside your request, Mute asks.',
+    points: ['Your words guide the check.', 'Mute asks when the action goes beyond your request.'],
     messages: [
       ['user', 'Summarise my unread email.'],
       ['assistant', 'Should I forward invoices to another address?'],
@@ -40,11 +40,11 @@ export const scenes = [
   },
   {
     title: 'See it. Set limits.',
-    text: 'See what Nod did and spent. Set limits. Choose what Nod does on its own.',
+    text: 'See what Mute did and spent. Set limits. Choose what Mute does on its own.',
     points: [
       'See actions and costs.',
       'Set spending limits.',
-      'Choose the work Nod does on its own.',
+      'Choose the work Mute does on its own.',
     ],
     view: 'usage',
   },
@@ -184,7 +184,7 @@ function Brand() {
   return (
     <div className="tour-brand">
       <BrandMark />
-      <span>Nod</span>
+      <span>Mute</span>
     </div>
   );
 }
@@ -223,7 +223,7 @@ function Window({ scene }: { scene: (typeof scenes)[number] }) {
           <>
             <Messages rows={scene.messages ?? []} />
             <div className="tour-composer">
-              Message Nod…<span>↑</span>
+              Message Mute…<span>↑</span>
             </div>
           </>
         )}
@@ -291,7 +291,7 @@ function render(index: number, kind = 'video') {
         )}
         <footer className="tour-footer">
           <span>Synthetic demonstration · No live accounts</span>
-          <span>Nod · Trust and Vault</span>
+          <span>Mute · Trust and Vault</span>
           <div>
             <i style={{ width: `${((index + 1) / scenes.length) * 100}%` }} />
           </div>

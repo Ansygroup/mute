@@ -42,27 +42,27 @@ flowchart LR
 | Email and apps | "Find client emails from this week that still need a reply and draft answers." |
 | Websites       | "Download last month's invoice from billing.example.com with my saved login."  |
 | Schedules      | "Every Friday at 5 pm, send me a recap of what we finished this week."         |
-| On the go      | Message Mute on Telegram: "Did the supplier reply yet?"                         |
+| On the go      | Message Mute on Telegram: "Did the supplier reply yet?"                        |
 
 Mute is designed to check with you before it sends, posts or deletes anything you didn't ask for. The Mute server runs that check before every such action, but an AI model makes the call, so it can be wrong. Background work that Mute starts on its own only reads and drafts, unless you've told it what to do on its own. See [Trust and Vault](/trust/) for how that works.
 
 ## Where Mute runs
 
-|          | Local desktop assistant                                                                                                                              | Local source install                        | Self-hosted server                                              |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------- |
-| Best for | Using Mute on your own computer                                                                                                                       | Running from source, or changing Mute's code | Reaching one assistant from several devices                     |
-| Runs on  | Mac (Apple silicon or Intel), Windows 11, Linux x64 preview                                                                                          | macOS, Linux or Windows with Docker         | A machine with Docker Compose                                   |
-| You need | Mac: macOS 14 or later. Windows local: WSL 2 and virtualization for the workspace and browser. Linux: Flatpak and a secret store; KVM for local use. | Node.js, pnpm, Docker and Git               | [Server setup](/deploy/self-host/) and HTTPS for network access |
-| Updates  | Automatic on Mac and Windows; Linux bundle installs get the next bundle manually                                                                     | `git pull` and restart                      | [Update the server](/deploy/server-operations/)                 |
+|          | Local source install                         | Self-hosted server                                              |
+| -------- | -------------------------------------------- | --------------------------------------------------------------- |
+| Best for | Running from source, or changing Mute's code | Reaching one assistant from several devices                     |
+| Runs on  | macOS, Linux or Windows with Docker          | A machine with Docker Compose                                   |
+| You need | Node.js, pnpm, Docker and Git                | [Server setup](/deploy/self-host/) and HTTPS for network access |
+| Updates  | `git pull` and restart                       | [Update the server](/deploy/server-operations/)                 |
 
-The desktop app can also connect to a server. Its chat, files, model connections and connected apps then come from that server. Closing the client doesn't stop the assistant.
+A browser on another device can use the same server. Its chat, files, model connections and connected apps then come from that server, and closing the tab doesn't stop the assistant.
 
 Each assistant needs a [model connection](/connect/models/): a supported service's credentials, a ChatGPT plan that supports sign-in, or a model server. [Connect apps](/connect/apps/) by signing in to each app and reviewing its permissions.
 
 ## What Mute isn't
 
 - **It doesn't run models itself.** It connects to a model provider, which bills you for use, or to a [local model](/connect/local-models/) server you run.
-- **It needs a running host.** A local assistant runs only while Mute is open and your computer is awake. A server keeps working while its clients are closed.
+- **It needs a running host.** Mute runs only while its machine is on, awake and running Mute. A server keeps working after you close your browser.
 - **It belongs to one person.** Several devices can reach the same server and assistant. Separate installations don't sync their data.
 - **Network access needs setup.** Local source installs listen on loopback by default. A [self-hosted server](/deploy/self-host/) uses an access token and HTTPS.
 - **It isn't finished.** Mute is an early preview, so features and data formats can change.
@@ -71,9 +71,9 @@ Each assistant needs a [model connection](/connect/models/): a supported service
 
 <CardGrid>
   <LinkCard
-    title="Install the desktop app"
+    title="Install Mute"
     href="/get-started/install-desktop/"
-    description="Install on Mac or Windows, or use the Linux x64 Flatpak preview."
+    description="There is no desktop build to download. Run it from source, or on a server."
   />
   <LinkCard
     title="Install from source"
@@ -83,7 +83,7 @@ Each assistant needs a [model connection](/connect/models/): a supported service
   <LinkCard
     title="Host your own server"
     href="/deploy/self-host/"
-    description="Keep one assistant running for your web and desktop clients."
+    description="Keep one assistant running and reach it from any browser."
   />
   <LinkCard
     title="Trust and Vault"

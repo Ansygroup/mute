@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <sub>macOS 14+ (Apple silicon or Intel) · Windows 11 preview · <a href="docs/src/content/docs/get-started/install-desktop.mdx#linux">Linux x64 preview</a> · Free and open source · ChatGPT Plus or Pro, or an AI key</sub>
+  <sub>Runs from source with Docker on macOS, Linux or Windows · Free and open source · ChatGPT Plus or Pro, or an AI key</sub>
 </p>
 
 <p align="center">
@@ -253,7 +253,7 @@ No. Mute is a fork of Nod by [n8n](https://n8n.io), under the Apache-2.0 license
 <summary><strong>Where does my data go?</strong></summary>
 <br />
 
-Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs. App connections stay off unless a server or source install sets `NOD_COMPOSIO_PROXY_URL` to a connection service you trust; there is no built-in default. Usage analytics are off unless `NOD_ANALYTICS_ENABLED=true` is set. If you set it, usage data goes to the Nod team's PostHog project at n8n, and each owner can turn it off with **Share usage data** in **Settings → Privacy & data**. Conversation traces, onboarding email and bug reports send nothing until their service URLs are configured. The desktop app checks GitHub releases for updates.
+Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs. App connections stay off unless a server or source install sets `NOD_COMPOSIO_PROXY_URL` to a connection service you trust; there is no built-in default. Usage analytics are off unless `NOD_ANALYTICS_ENABLED=true` is set. If you set it, usage data goes to the Mute team's PostHog project at n8n, and each owner can turn it off with **Share usage data** in **Settings → Privacy & data**. Conversation traces, onboarding email and bug reports send nothing until their service URLs are configured. The desktop app checks GitHub releases for updates.
 
 </details>
 
@@ -289,7 +289,7 @@ Pick a capable model. In 240 test decisions, GPT-6.1 Sol and Claude Opus 5.5 got
   </a>
 </p>
 
-<p align="center">Install the app, connect a model and your apps, then ask for something<br />in the app, on Telegram, or on WhatsApp. Setup takes about ten minutes.</p>
+<p align="center">Run it from source, connect a model and your apps, then ask for something<br />in the app, on Telegram, or on WhatsApp. Setup takes about ten minutes.</p>
 
 <p align="center">
   <a href="docs/README.md#gh-dark-mode-only"><img src="docs/src/assets/readme/button-docs-dark.webp" alt="Read the docs" width="190" /></a>
@@ -333,7 +333,7 @@ See [Install from source](docs/src/content/docs/get-started/install-from-source.
   </a>
 </p>
 
-<p align="center">Nod is open source, from the team behind <a href="https://n8n.io">n8n</a>.<br />Read <a href="CONTRIBUTING.md">CONTRIBUTING</a> to send your first change.</p>
+<p align="center">Mute is open source under the <a href="LICENSE">Apache-2.0 license</a>.<br />Read <a href="CONTRIBUTING.md">CONTRIBUTING</a> to send your first change.</p>
 
 <p align="center"><a href="docs/src/content/docs/contribute/apps/index.md">Creating your own connectors</a><br />Use MCP, an HTTP API, or a CLI. Add an app folder, run the required tests, and submit a PR.<br />The guide includes an AI builder skill, approval requirements, and shareable app pages.<br /><a href="docs/src/content/docs/connect/community-apps.mdx">Browse custom connections</a></p>
 
@@ -342,5 +342,5 @@ See [Install from source](docs/src/content/docs/get-started/install-from-source.
 </p>
 
 <p align="center">
-  <sub>Copyright 2026 n8n GmbH · <a href="LICENSE">Apache License 2.0</a> · <a href="NOTICE">Notice</a><br />Bundled third-party assets keep their own terms: <a href="public/fonts/Geist-OFL.txt">Geist</a>, <a href="public/logos/SOURCES.md">provider logos</a>,<br />and the desktop runtime components listed in the app's licenses/COMPONENTS.md.</sub>
+  <sub><a href="LICENSE">Apache License 2.0</a> · upstream copyright notices are kept in <a href="NOTICE">NOTICE</a><br />Bundled third-party assets keep their own terms: <a href="public/fonts/Geist-OFL.txt">Geist</a>, <a href="public/logos/SOURCES.md">provider logos</a>,<br />and the desktop runtime components listed in the app's licenses/COMPONENTS.md.</sub>
 </p>

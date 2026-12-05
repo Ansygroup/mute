@@ -481,5 +481,5 @@
     }
   },
   "$id": "https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json",
-  "title": "Nod app contract fixture v1"
+  "title": "Mute app contract fixture v1"
 }

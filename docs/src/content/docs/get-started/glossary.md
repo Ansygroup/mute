@@ -26,7 +26,7 @@ This page explains the words you'll meet in these docs. Select a term to read th
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | [Workspace](/use/workspace/)     | Mute's private Linux computer, where it runs commands and keeps files. It never receives your model provider keys.              |
 | [Browser](/use/browser/)         | Mute's own web browser, separate from yours and from the workspace.                                                             |
-| [Browser handoff](/use/browser/) | When a website needs you, Mute opens a live browser view in chat. You take over, then select **Return to Nod** to hand it back. |
+| [Browser handoff](/use/browser/) | When a website needs you, Mute opens a live browser view in chat. You take over, then select **Return to Mute** to hand it back. |
 
 ## Connections
 

@@ -771,8 +771,8 @@ test('a limited task is not told to load MCP tools with tool search', async () =
     mcpServers: syntheticServers,
   } as unknown as RuntimeContext;
   const usual = ownerContext({ ...base, ...syntheticTask() });
-  assert.ok(usual.includes('nod_tool_search'));
+  assert.ok(usual.includes('mute_tool_search'));
   const limited = ownerContext({ ...base, ...syntheticTask(['read', 'mcp__records']) });
-  assert.ok(!limited.includes('nod_tool_search'));
+  assert.ok(!limited.includes('mute_tool_search'));
   assert.ok(limited.includes('This task can call only the MCP tools in its tool limit'));
 });

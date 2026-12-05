@@ -7,7 +7,7 @@ sidebar:
 
 import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
 
-Run Mute from its source code on macOS, Linux or Windows. Choose this to change Mute's code or use a source installation. The [desktop app](/get-started/install-desktop/) is quicker to install on Mac and Windows. Linux x64 also has a [Flatpak preview](/get-started/install-desktop/#linux).
+Run Mute from its source code on macOS, Linux or Windows. Choose this to change Mute's code or use a source installation. This repository publishes no desktop build, so a source install is the way to run Mute on your own computer. See [Install Mute](/get-started/install-desktop/).
 
 To run Mute on a VPS, cloud VM, or Mac mini and reach it from other devices, use [Host your own server](/deploy/self-host/).
 
@@ -48,7 +48,7 @@ pnpm start
 ## Get the code
 
 ```sh title="Terminal"
-git clone https://github.com/n8n-io/nod.git
+git clone https://github.com/Ansygroup/mute.git
 cd nod
 ```
 
@@ -107,11 +107,11 @@ This source setup listens on your computer's loopback interface. For network acc
 
 | To             | Do this                                                                                                                                                                                                 |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stop Mute       | Press Ctrl-C, then run `docker compose stop` to stop the containers.                                                                                                                                    |
-| Update Mute     | Stop it, run `git pull`, then `pnpm start`.                                                                                                                                                             |
+| Stop Mute      | Press Ctrl-C, then run `docker compose stop` to stop the containers.                                                                                                                                    |
+| Update Mute    | Stop it, run `git pull`, then `pnpm start`.                                                                                                                                                             |
 | Get a new link | Delete `access-key` in your data folder (`.local/` by default) and restart. Otherwise the key stays the same across restarts.                                                                           |
 | Find your data | `.local/` (or `NOD_DATA_ROOT`) and the Docker volumes. The Vault key is in `vault/master-key` on Linux, the macOS Keychain item `dev.nod.vault`, or your explicit `NOD_VAULT_KEY`, which Windows needs. |
-| Back up        | Stop Mute, then copy your data folder (`.local/` or `NOD_DATA_ROOT`), the Docker volumes and the Vault key.                                                                                              |
+| Back up        | Stop Mute, then copy your data folder (`.local/` or `NOD_DATA_ROOT`), the Docker volumes and the Vault key.                                                                                             |
 
 :::caution
 There's no tested restore procedure yet. Keep your Vault key with your backup, or your saved credentials can't be read.
@@ -132,7 +132,7 @@ Settings live in `.env`, and you need to restart after you change them. See [Con
 ## Related resources
 
 - [What is Mute](/get-started/what-is-nod/)
-- [Install the desktop app](/get-started/install-desktop/)
+- [Install Mute](/get-started/install-desktop/)
 - [Your first conversation](/get-started/first-conversation/)
 - [Configuration](/deploy/configuration/)
 - [Host your own server](/deploy/self-host/)

@@ -13,7 +13,7 @@ During onboarding, connect **Gmail** or **Outlook** so Mute can find emails that
 
 After model selection, the app step lists the full catalog by category. Use **Manage** to add or remove accounts. While an app signs in, its card shows **Cancel**. You can continue without connecting any tools. A count shows connected tools, excluding email. You can also connect apps later from **Apps**.
 
-Mute uses [Composio](https://composio.dev) for these connections. By default, app requests and results pass through n8n's hosted connection service and Composio. Source installs can [select a trusted connection service](/deploy/configuration/#apps-and-composio). Notion, Linear, n8n and the other [custom apps](/connect/community-apps/) connect through their own MCP servers. See [MCP servers, APIs and CLIs](/connect/mcp-api-cli/).
+Mute uses [Composio](https://composio.dev) for these connections. App requests and results pass through the connection service this build is configured with, and through Composio. Source installs can [select a trusted connection service](/deploy/configuration/#apps-and-composio). Notion, Linear, n8n and the other [custom apps](/connect/community-apps/) connect through their own MCP servers. See [MCP servers, APIs and CLIs](/connect/mcp-api-cli/).
 
 ```mermaid
 flowchart TD
@@ -28,24 +28,24 @@ flowchart TD
 
 ## How Mute protects app connections
 
-**Mute's default Composio project has Zero Data Retention (ZDR) enabled.** Composio does not save the content of covered app calls in its execution logs. For example, a covered email read does not leave a copy of the email text in those logs. It keeps a record of which tool ran, when it ran, and whether it succeeded. See [Composio Zero Data Retention](/trust/privacy/#composio-zero-data-retention) for what this covers and its limits.
+Whether the connection service or Composio keeps the content of an app call is that service's setting, not something Mute controls. Check the terms of the service your operator configured.
 
 Several controls protect each connection:
 
-| Control                                 | What it does                                                                                                                                                                                                                                                             |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **App permissions**                     | You connect each app and review the provider's permission screen. That grant sets what Composio can read or change. Some grants cover a whole mailbox.                                                                                                                   |
+| Control                                 | What it does                                                                                                                                                                                                                                                               |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **App permissions**                     | You connect each app and review the provider's permission screen. That grant sets what Composio can read or change. Some grants cover a whole mailbox.                                                                                                                     |
 | **A check before each app call**        | Mute checks reads and actions before sending them to the connection service. Reads and drafts normally run. Other actions need your words, a standing instruction, or a rule that allows them. Otherwise, Mute asks. A rule to ask first also applies to reads and drafts. |
-| **Signed requests and account checks**  | Each installation signs requests with its own private key. The connection service holds the public key. Mute checks that the account belongs to the current owner. An account ID alone grants no access.                                                                  |
-| **Credentials outside the model**       | Composio holds the access tokens that keep the app connected. These tokens do not enter Mute's prompts, workspace, or browser.                                                                                                                                            |
-| **App content cannot grant permission** | Mute marks app results as untrusted data. The trust check sees your words and the proposed action, never the app results. An email cannot authorize an action.                                                                                                            |
-| **A record you can review**             | [Usage](/use/spending/) shows app actions and the words that allowed them while the source message exists. You can [disconnect an account](#manage-connected-accounts) or revoke access in the provider's settings.                                                      |
+| **Signed requests and account checks**  | Each installation signs requests with its own private key. The connection service holds the public key. Mute checks that the account belongs to the current owner. An account ID alone grants no access.                                                                   |
+| **Credentials outside the model**       | Composio holds the access tokens that keep the app connected. These tokens do not enter Mute's prompts, workspace, or browser.                                                                                                                                             |
+| **App content cannot grant permission** | Mute marks app results as untrusted data. The trust check sees your words and the proposed action, never the app results. An email cannot authorize an action.                                                                                                             |
+| **A record you can review**             | [Usage](/use/spending/) shows app actions and the words that allowed them while the source message exists. You can [disconnect an account](#manage-connected-accounts) or revoke access in the provider's settings.                                                        |
 
 Each signed request carries the time it was signed. If your computer's clock is wrong, the connection service refuses the request. Mute then uses the time the service reports and signs that request once more.
 
 Composio documents credential encryption with AES-256-GCM and TLS for data in transit. Its [security documentation](https://docs.composio.dev/docs/security/overview) explains these controls. Its [Trust Center](https://trust.composio.dev/) provides security reports and its subprocessor list.
 
-With the default setup, app requests and results pass through n8n's connection service and Composio. Other setups use the connection service their operator selects. ZDR limits storage for covered calls. It does not reduce OAuth permissions or set retention for your model provider, destination apps, or Mute's local data. The trust check uses a model and can make mistakes. See the [Security review guide](/trust/security-review/) for the wider boundaries.
+App requests and results pass through the connection service this build configures, and through Composio. That does not reduce OAuth permissions or set retention for your model provider, destination apps, or Mute's local data. The trust check uses a model and can make mistakes. See the [Security review guide](/trust/security-review/) for the wider boundaries.
 
 The trust check protects requests made through Mute. It cannot block someone who uses a stolen app token outside Mute. The permissions you grant remain the limit of what that token can do. Review those permissions and revoke access in the provider's settings when you no longer need the connection.
 
@@ -60,7 +60,7 @@ These steps apply to apps connected through Composio, such as Gmail and Outlook.
 1. Open **Apps**, find an app and select **Connect**.
 2. Read how your data travels, then select **Continue to** and the app's name, such as **Continue to Gmail**. No remote connection starts before this step.
 3. Sign in on the app's consent screen and choose what Mute can access. The screen may show Composio, the service that connects the app, instead of Mute.
-4. Return to Nod when the app is connected.
+4. Return to Mute when the app is connected.
 
 </Steps>
 
@@ -70,7 +70,7 @@ You can also ask Mute in chat. It searches the same catalog with your saved acco
 
 Use **Ask Mute** in the **Connect another tool** card below the catalog to get help connecting a tool. It opens chat with your search included, so Mute can guide the setup. If you already have an MCP server address, use **Connect MCP** at the top of the page.
 
-For Composio apps, this page appears in the desktop app and on a self-hosted server, for every connection, reconnection and added account, including links from chat and onboarding. It names the two services between Mute and the app: n8n's connection service, or the one your server uses, and Composio. What Mute reads or sends in the app, including email messages, passes through both, and both services can read the content as it passes. With an HTTPS connection service, such as n8n's, every hop is encrypted. With n8n's service, Composio can keep a copy for up to a year. With another service, its operator sets what Composio keeps. See [data handling and retention](/trust/privacy/#composio-zero-data-retention).
+For Composio apps, this page appears in the desktop app and on a self-hosted server, for every connection, reconnection and added account, including links from chat and onboarding. It names the two services between Mute and the app: n8n's connection service, or the one your server uses, and Composio. What Mute reads or sends in the app, including email messages, passes through both, and both services can read the content as it passes. With an HTTPS connection service, every hop is encrypted. What the service keeps is set by its operator. See [your data and privacy](/trust/privacy/).
 
 The sign-in dialog closes automatically once Mute confirms the connection.
 
@@ -80,7 +80,7 @@ If sign-in fails or the link is unavailable, select **Try again** to open a fres
 
 Some browsers preview a link before showing the page. The same live sign-in link remains usable after a preview, until sign-in starts.
 
-The browser confirms which app connected. If the page stays open, select **Return to Nod**. After a failed sign-in, use the same button to check the connection and try again.
+The browser confirms which app connected. If the page stays open, select **Return to Mute**. After a failed sign-in, use the same button to check the connection and try again.
 
 Expired chat cards keep the app's name and icon, but their connection button is disabled; ask Mute for a new link. Your existing setup progress stays saved.
 

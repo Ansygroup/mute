@@ -19,7 +19,7 @@ test('tool classification: the Pi extension tools are classified', () => {
     'fetch_content',
     'get_search_content',
     'source_check',
-    'nod_tool_search',
+    'mute_tool_search',
     'codemode',
   ])
     assert.ok(toolClassifications[name], `${name} has no classification`);

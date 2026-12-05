@@ -1,7 +1,6 @@
 import { constants } from 'node:fs';
 import { cp, readFile, readlink } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { copySpeechSources } from './speech-sources.mjs';
 
 export function copyBundleSource(source, target, filter = () => true) {
   const root = resolve(source);
@@ -157,8 +156,4 @@ export async function copyEngineDependencies({
     );
     return !tuiBinary || tuiBinary[1] === `${platform}-${arch}`;
   });
-  if (
-    [...packages.keys()].some((path) => path.endsWith(`${sep}@spelling-creator${sep}spellophone`))
-  )
-    await copySpeechSources({ root, target });
 }

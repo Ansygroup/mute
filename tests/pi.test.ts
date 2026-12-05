@@ -189,14 +189,14 @@ test('models and routers complete tool discovery inside the endpoint context', a
       const calls =
         id === 'fixture-docs-small'
           ? ([
-              ['nod_tool_search', { query: 'nod', limit: 1 }],
-              ['nod', { action: 'docs_search', args: { query: 'Composio zero data retention' } }],
-              ['nod', { action: 'docs_read', args: { id: docsSection!.id } }],
-              ['nod_tool_search', { query: 'share_file', limit: 1 }],
+              ['mute_tool_search', { query: 'mute', limit: 1 }],
+              ['mute', { action: 'docs_search', args: { query: 'Composio zero data retention' } }],
+              ['mute', { action: 'docs_read', args: { id: docsSection!.id } }],
+              ['mute_tool_search', { query: 'share_file', limit: 1 }],
               ['share_file', { path: 'report.txt' }],
             ] as const)
           : ([
-              ['nod_tool_search', { query: 'skills', limit: 1 }],
+              ['mute_tool_search', { query: 'skills', limit: 1 }],
               [
                 'skills',
                 {
@@ -207,7 +207,7 @@ test('models and routers complete tool discovery inside the endpoint context', a
               ...(id === 'fixture-background'
                 ? ([['send_message', { text: 'Synthetic scheduled result.' }]] as const)
                 : ([
-                    ['nod_tool_search', { query: 'share_file', limit: 1 }],
+                    ['mute_tool_search', { query: 'share_file', limit: 1 }],
                     ['share_file', { path: 'report.txt' }],
                   ] as const)),
             ] as const);
@@ -451,7 +451,7 @@ test('models and routers complete tool discovery inside the endpoint context', a
       assert.deepEqual(
         started,
         id === 'fixture-docs-small'
-          ? ['tool_search', 'nod', 'nod', 'tool_search', 'share_file']
+          ? ['tool_search', 'mute', 'mute', 'tool_search', 'share_file']
           : id === 'fixture-background'
             ? ['tool_search', 'skills', 'send_message']
             : ['tool_search', 'skills', 'tool_search', 'share_file'],
@@ -1786,7 +1786,7 @@ test('real Pi sessions persist a sign-in handoff and resume without replaying ch
                     {
                       type: 'toolCall',
                       id: 'later-call',
-                      name: 'nod',
+                      name: 'mute',
                       arguments: {
                         action: 'schedule_create',
                         args: { title: 'This should not execute' },
@@ -2375,7 +2375,7 @@ test('Pi runs independent public web reads together through the tool guard', asy
   }
 });
 
-test('Pi sessions use native tools on the sandbox workspace plus Nod tools', async () => {
+test('Pi sessions use native tools on the sandbox workspace plus Mute tools', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'nod-pi-native-'));
   const { workspace, scripts } = recordingWorkspace();
   const ran: string[] = [];
@@ -6976,7 +6976,7 @@ test('a failed context file write stops before a model request', async (t) => {
 test('a loaded schema that exceeds the request budget returns to deferred tools', async (t) => {
   const window = 131_072;
   const { bodies, url, close } = await contextRecoveryServer(2, 1, -1, false, window, [
-    { name: 'nod_tool_search', args: { query: 'synthetic_deferred_schema', limit: 1 } },
+    { name: 'mute_tool_search', args: { query: 'synthetic_deferred_schema', limit: 1 } },
     { name: 'synthetic_deferred_schema', args: {} },
   ]);
   t.after(close);
@@ -7036,7 +7036,7 @@ test('a loaded schema that exceeds the request budget returns to deferred tools'
 
 test('loaded tools stay available across turns until they are removed', async (t) => {
   const { bodies, url, close } = await contextRecoveryServer(0, 1, -1, false, undefined, [
-    { name: 'nod_tool_search', args: { query: 'synthetic_lookup', limit: 1 } },
+    { name: 'mute_tool_search', args: { query: 'synthetic_lookup', limit: 1 } },
     { name: 'synthetic_lookup', args: {} },
   ]);
   t.after(close);
@@ -8016,7 +8016,7 @@ test('a discovered tool schema reduces the room for its next result', async (t) 
                 {
                   type: 'toolCall',
                   id: 'discover',
-                  name: 'nod_tool_search',
+                  name: 'mute_tool_search',
                   arguments: { query: 'synthetic_deferred_schema', limit: 1 },
                 },
               ]
@@ -8496,7 +8496,7 @@ test('a connected tool schema outside draft 2020-12 neither fails nor sticks to 
   const { Meta } = await import('typebox/schema');
   const draft = Compile(Meta['https://json-schema.org/draft/2020-12/schema'] as never);
   const replies: Array<Record<string, unknown>> = [
-    { type: 'tool_use', id: 'toolu_search', name: 'nod_tool_search', input: { query: 'board' } },
+    { type: 'tool_use', id: 'toolu_search', name: 'mute_tool_search', input: { query: 'board' } },
     { type: 'text', text: 'Loaded.' },
     { type: 'text', text: 'Second turn.' },
   ];

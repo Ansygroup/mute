@@ -62,6 +62,6 @@ If the video does not meet the skill's quality standard, or cannot be made or up
 
 A release that contains only fixes gets the same visual care. Its opening frame makes the improvements clear. It shows two or three concrete fixes and invites users to update. Real captures show visible corrections. Fixes without a useful screen use an animated text summary. The video must not claim new features or unsupported speed or safety improvements.
 
-See [Make the release video](/contribute/desktop-releases/#make-the-release-video) for the full preparation and review steps. The agent attaches the MP4 to the authorized release PR. This does not authorize merging or publishing the release.
+The agent attaches the MP4 to the pull request. This does not authorize merging or publishing anything.
 
 You can also ask for a video of a published release, such as `/feature-video for the v0.7.4 release`. That video uses its published highlights and tag.

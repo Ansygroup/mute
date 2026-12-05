@@ -58,7 +58,7 @@ When Mute says a result is uncertain, ask it to check: "Did the order go through
 
 ## Where this is enforced
 
-[`src/server/vault-use.ts`](https://github.com/n8n-io/nod/blob/main/src/server/vault-use.ts) (claims and states) · [`src/server/approvals.ts`](https://github.com/n8n-io/nod/blob/main/src/server/approvals.ts) (confirmed actions) · [`src/server/payments.ts`](https://github.com/n8n-io/nod/blob/main/src/server/payments.ts) (payment outcomes)
+[`src/server/vault-use.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/vault-use.ts) (claims and states) · [`src/server/approvals.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/approvals.ts) (confirmed actions) · [`src/server/payments.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/payments.ts) (payment outcomes)
 
 ## Related resources
 
