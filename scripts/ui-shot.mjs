@@ -41,6 +41,10 @@ function chrome(extra) {
       '--no-first-run',
       '--disable-dev-shm-usage',
       '--window-size=1280,900',
+      // A real recording needs something to hear: point this at a wav of speech.
+      ...(process.env.CHROME_FAKE_AUDIO
+        ? [`--use-file-for-fake-audio-capture=${process.env.CHROME_FAKE_AUDIO}`]
+        : []),
       ...extra,
       'about:blank',
     ],
@@ -171,11 +175,13 @@ try {
     `document.querySelector('.push-to-talk-live')?.textContent ?? ''`,
   );
   await shot(first.send, join(shots, '02-recording.png'));
-  await sleep(4000);
+  // A chunk is a four second window, and the words only land in the draft once it is heard.
+  await sleep(Number(process.env.SHOT_WAIT_MS ?? 4000));
   const after = await evaluate(
     first.send,
     `document.querySelector('.push-to-talk-live')?.textContent ?? ''`,
   );
+  await shot(first.send, join(shots, '04-dictated.png'));
   const draft = await evaluate(first.send, `document.querySelector('.composer')?.innerText ?? ''`);
   const failed = await evaluate(
     first.send,
@@ -189,7 +195,11 @@ try {
   console.log(`push to talk error: ${JSON.stringify(failed)}`);
   await writeFile(
     join(shots, 'recording.json'),
-    JSON.stringify({ indicator, after, draftGrew: draft.length > baseline, heard, failed }, null, 2),
+    JSON.stringify(
+      { indicator, after, draftGrew: draft.length > baseline, heard, failed, draft },
+      null,
+      2,
+    ),
   );
   // A build with no transcription provider opens a session and fails on the first chunk.
   if (!indicator)
@@ -226,7 +236,7 @@ try {
 }
 
 const files = await Promise.all(
-  ['01-composer.png', '02-recording.png', '03-permission-denied.png'].map(async (name) => {
+  ['01-composer.png', '02-recording.png', '03-permission-denied.png', '04-dictated.png'].map(async (name) => {
     const info = await readFile(join(shots, name)).catch(() => undefined);
     return { name, bytes: info?.length ?? 0 };
   }),

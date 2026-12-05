@@ -135,22 +135,33 @@ export function usePushToTalk({ onText }: { onText(text: string): void }) {
       setState('failed');
       return;
     }
-    const recorder = new MediaRecorder(stream);
     const current: Session = {
       id: created.id,
       windowMs: Math.max(500, created.windowMs),
       startedAt: Date.now(),
-      recorder,
+      recorder: new MediaRecorder(stream),
       stream,
       sent: 0,
       sending: Promise.resolve(),
       stopped: false,
     };
-    recorder.ondataavailable = (event) => {
-      current.sending = current.sending.then(() => send(current, event.data));
+    // One recorder per window. A timeslice blob after the first lacks the file header.
+    const window_ = () => {
+      const recorder = new MediaRecorder(stream);
+      current.recorder = recorder;
+      recorder.ondataavailable = (event) => {
+        current.sending = current.sending.then(() => send(current, event.data));
+      };
+      recorder.onstop = () => {
+        if (!current.stopped) window_();
+      };
+      recorder.start();
+      window.setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop();
+      }, current.windowMs);
     };
     session.current = current;
-    recorder.start(current.windowMs);
+    window_();
     setSeconds(0);
     setState('recording');
   }, [available, send, state]);
