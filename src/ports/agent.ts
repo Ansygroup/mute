@@ -1,3 +1,4 @@
+import type { SessionCeiling } from '../shared/session-ceiling.ts';
 import type { Presentation } from '../shared/presentation.ts';
 import type { AnswerChoices } from '../shared/answer-choices.ts';
 import type { ProviderUsageEvent } from './provider-usage.ts';
@@ -168,6 +169,7 @@ export interface RuntimeContext {
   memoryBrief?: MemoryBrief;
   learnedSkills?: Array<{ name: string; description: string }>;
   checkIn?: { budgetUsd: number; spentUsd: number; planUsd?: number };
+  sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
   withdrawnRequest?: 'stopped' | 'failed';
