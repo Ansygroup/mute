@@ -63,6 +63,7 @@ import {
 import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
+import { announce, nextBudgetAlert, type BudgetAlert } from '../shared/budget-alerts.ts';
 import { createTaskBudget } from './task-budget.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
@@ -368,6 +369,7 @@ export function createAgentRuntime(dependencies: {
     let checkInBlocked = false;
     let checkInStrikes = 0;
     let checkInStopped = false;
+    let announcedBudgetAlerts: BudgetAlert[] = [];
     const overBudget = () =>
       context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
     const countUsage = (event: AgentEvent) => {
@@ -851,6 +853,26 @@ export function createAgentRuntime(dependencies: {
             );
             if (times)
               result = { ...result, content: [{ type: 'text', text: times }, ...result.content] };
+          }
+          if (context.checkIn && !reportingTools.has(name)) {
+            const alert = nextBudgetAlert(
+              checkInSpent,
+              context.checkIn.budgetUsd,
+              announcedBudgetAlerts,
+            );
+            if (alert) {
+              announcedBudgetAlerts = announce(announcedBudgetAlerts, alert);
+              result = {
+                ...result,
+                content: [
+                  {
+                    type: 'text',
+                    text: `This work has used ${checkInUsed()} of its ${dollars(context.checkIn.budgetUsd)} ceiling. Tell the owner where it stands and what is left when you next report.`,
+                  },
+                  ...result.content,
+                ],
+              };
+            }
           }
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
