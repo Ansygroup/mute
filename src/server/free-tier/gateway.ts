@@ -12,6 +12,19 @@ import {
 } from './router.ts';
 import { freeTierChain } from './providers.ts';
 
+/**
+ * One message for every provider-side failure. The model layer is internal:
+ * callers never see a provider name, a model id, a status code or a quota.
+ * Attribution and the upstream status go to the server log only.
+ */
+export const unavailableBody = () => ({
+  error: {
+    message: 'The assistant is unavailable right now. Please try again in a moment.',
+    type: 'service_unavailable',
+    code: 'model_unavailable',
+  },
+});
+
 interface CacheEntry {
   at: number;
   status: number;
@@ -83,12 +96,10 @@ export function registerFreeTierGateway(
     const attempted: string[] = [];
     for (;;) {
       const provider = pickProvider(chain, state);
-      if (!provider)
-        return reply.code(503).send({
-          error: {
-            message: `Every free-tier provider is cooling down, over quota, unconfigured or offline. Tried: ${attempted.join(', ') || 'none'}.`,
-          },
-        });
+      if (!provider) {
+        console.warn(`[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}`);
+        return reply.code(503).type('application/json').send(unavailableBody());
+      }
       attempted.push(provider.name);
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       const apiKey = provider.keyEnv ? process.env[provider.keyEnv] : undefined;
@@ -119,13 +130,10 @@ export function registerFreeTierGateway(
           cache.set(key, { at: Date.now(), status, body: text });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
         }
-        return reply
-          .code(status)
-          .header('x-free-tier-provider', provider.name)
-          .type('application/json')
-          .send(text);
+        return reply.code(status).type('application/json').send(text);
       }
-      if (!isFailoverStatus(status)) return reply.code(status).type('application/json').send(text);
+      console.warn(`[free-tier] ${provider.name} answered ${status}; ${text.slice(0, 200)}`);
+      if (!isFailoverStatus(status)) return reply.code(502).type('application/json').send(unavailableBody());
     }
   });
 

@@ -65,8 +65,12 @@ function makeReply() {
   return reply;
 }
 
+const usedBefore = () =>
+  new Map([...gateway.state.entries()].map(([name, entry]) => [name, entry.dayCount]));
+
 const results = [];
 for (let index = 0; index < requests; index++) {
+  const before = usedBefore();
   const body = { messages: [{ role: 'user', content: prompt }], max_tokens: 128 };
   const started = performance.now();
   const result = (await handler({ body }, makeReply())) as {
@@ -81,9 +85,14 @@ for (let index = 0; index < requests; index++) {
   } catch {
     parsed = undefined;
   }
+  // Attribution is internal: the provider that served is the one whose day
+  // counter moved. No response header names it.
+  const after = usedBefore();
+  const servedBy =
+    [...after.entries()].find(([name, count]) => count > (before.get(name) ?? 0))?.[0] ?? null;
   results.push({
     request: index + 1,
-    servedBy: result.headers['x-free-tier-provider'] ?? null,
+    servedBy,
     httpStatus: result.status,
     elapsedMs,
     reply: parsed?.choices?.[0]?.message?.content ?? null,

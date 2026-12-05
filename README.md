@@ -194,6 +194,7 @@ flowchart TB
 - **Policy lives in the server, not the prompt.** The trust check, Vault, payments, and spending limits run in the server.
 - **Untrusted by default.** App, web, and browser results reach the model marked as data, not instructions.
 - **Keys stay out of the sandbox.** Provider keys never enter the workspace or the browser.
+- **The model layer is internal.** You talk to one assistant, not to a list of providers or models. Mute picks the model, routes between providers and holds the keys. A provider failure reaches you as one plain message, never a provider name, a model id, a quota or a 429. When the model behind a conversation changes, the context carries over and the answers keep the same voice. This is a product rule, not a preference: no screen, reply or error a customer sees names the model behind it.
 - **Built with** TypeScript on Node.js 24, Fastify, React, PostgreSQL with pg-boss, the [Pi](https://github.com/earendil-works/pi) agent runtime, agent-browser, Composio, MCP, and Electron.
 
 **Free-tier model chain.** Work that can run on a free model goes through one OpenAI-compatible endpoint in the server, and a request a provider turns away moves to the next provider inside the same request. A key a provider rejects leaves the chain for 15 minutes instead of being retried on every request.

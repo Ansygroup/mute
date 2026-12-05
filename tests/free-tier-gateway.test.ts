@@ -136,7 +136,7 @@ test('gateway fails over from a 429 provider to the next one and caches the resu
   delete process.env.B_KEY;
 });
 
-test('gateway passes through a 400 without trying the next provider', async () => {
+test('gateway turns a caller error into the product message without trying the next provider', async () => {
   const calls: string[] = [];
   const fetchFn = (async (url: string) => {
     calls.push(url);
@@ -151,12 +151,13 @@ test('gateway passes through a 400 without trying the next provider', async () =
     url: '/v1/chat/completions',
     payload: { model: 'x', messages: [] },
   });
-  assert.equal(res.statusCode, 400);
+  assert.equal(res.statusCode, 502);
+  assert.equal(res.json().error.code, 'model_unavailable');
   assert.deepEqual(calls, ['http://a/chat/completions']);
   handle.close();
 });
 
-test('gateway returns 503 naming what it tried when nothing can serve', async () => {
+test('gateway answers one product message when nothing can serve', async () => {
   delete process.env.B_KEY;
   const { app, handle } = gateway([B], (async () => okResponse('b')) as unknown as typeof fetch);
   const res = await app.inject({
@@ -165,7 +166,9 @@ test('gateway returns 503 naming what it tried when nothing can serve', async ()
     payload: { model: 'x', messages: [] },
   });
   assert.equal(res.statusCode, 503);
-  assert.match(res.body, /unconfigured or offline/);
+  const body = res.json();
+  assert.match(body.error.message, /unavailable right now/);
+  assert.equal(JSON.stringify(body).includes('b-keyed'), false, 'no provider name leaks');
   handle.close();
 });
 
