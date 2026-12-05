@@ -118,6 +118,8 @@ export function registerLiveTranscription(
     }
   };
 
+  app.get('/api/transcription/status', async () => ({ enabled: true }));
+
   app.post('/api/transcription/sessions', async (request, reply) => {
     speech();
     evict();

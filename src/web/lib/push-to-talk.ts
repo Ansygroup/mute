@@ -1,0 +1,39 @@
+export interface PushToTalkWindow {
+  startMs: number;
+  endMs: number;
+}
+
+/** The slice of the recording one chunk covers. Windows follow the server's own window length. */
+export function pushToTalkWindow(
+  recordingMs: number,
+  windowMs: number,
+  sent: number,
+): PushToTalkWindow {
+  const startMs = Math.max(0, sent) * windowMs;
+  const endMs = Math.min(Math.max(recordingMs, 0), startMs + windowMs);
+  return { startMs, endMs };
+}
+
+/** Transcript text joins the draft; it never replaces what the owner already wrote. */
+export function appendTranscript(current: string, heard: string): string {
+  const text = heard.trim();
+  if (!text) return current;
+  const base = current.trimEnd();
+  return base ? `${base} ${text}` : text;
+}
+
+export const pushToTalkBlocked =
+  'Microphone access is blocked, so push to talk cannot record. Allow the microphone for this site in your browser settings, then press it again.';
+
+export const pushToTalkUnavailable =
+  'Push to talk needs a microphone this browser can open. Check that one is connected, then press it again.';
+
+export const pushToTalkFailed = 'Push to talk stopped: the recording could not be sent.';
+
+/** Why a microphone attempt failed, as the owner should read it. */
+export function pushToTalkError(error: unknown): string {
+  const name = (error as { name?: string } | undefined)?.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError') return pushToTalkBlocked;
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return pushToTalkUnavailable;
+  return pushToTalkFailed;
+}
