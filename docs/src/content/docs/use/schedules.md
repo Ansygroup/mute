@@ -48,7 +48,7 @@ These checks are background work, like memory upkeep: they work from your first 
 
 ## Run a schedule now
 
-Open **Scheduled** and select **Run now**, the play button on a schedule's row. The row opens so you can follow the run. The new result opens when it is available. A run that failed in chat offers **Run now** too. If you changed the schedule after that run failed, Mute refuses and asks you to review it first.
+Open **Scheduled** and select **Run now**, the play button on a schedule's row. The row opens so you can follow the run. The new result opens when it is available. A run that failed in chat, or stopped partway, offers **Run now** too. If you changed the schedule after that run failed, Mute refuses and asks you to review it first.
 
 The extra run uses the saved instruction and does its work now, even when the instruction names another day or time. The usual approval checks still apply, and the time named in the instruction never makes them ask. It does not change the next scheduled time or resume a paused schedule. You can also run a completed one-time schedule again.
 
@@ -129,7 +129,7 @@ Scheduled tasks run only while Mute is running on an awake machine with an inter
 
 If a run comes due while the assistant is stopped, it runs once when Mute is running again. If a run starts more than 10 minutes late, its instructions include the due time and start time. If later runs of a recurring schedule were skipped, the instructions also include that count. Counts of 100 or more are shown as "100 or more".
 
-You see the same in chat. The first message of a late run, or of a run after skipped ones, starts with a run track: when the run was due, the runs Mute skipped while it was off or the computer was asleep, and when it ran. A recurring schedule also skips its timed runs while automatic requests to its model are paused after failed requests; those show on the track of its next run, with that reason. A run that fails at the model shows the track with why it failed, a **Run now** button and, when the model request found no network, the error code. In the desktop app's local assistant, that failure also links to [running Mute on a server](/deploy/self-host/) so schedules keep running while the computer sleeps. The track is written by Mute, not by the model.
+You see the same in chat. The first message of a late run, or of a run after skipped ones, starts with a run track: when the run was due, the runs Mute skipped while it was off or the computer was asleep, and when it ran. A recurring schedule also skips its timed runs while automatic requests to its model are paused after failed requests; those show on the track of its next run, with that reason. A run that fails at the model shows the track with why it failed, a **Run now** button and, when the model request found no network, the error code. In the desktop app's local assistant, that failure also links to [running Mute on a server](/deploy/self-host/) so schedules keep running while the computer sleeps. A run that stops partway shows the same track with **Run now** and says why: Mute was paused for more than a minute, usually because the computer went to sleep, or Mute was closed or restarted while the run was working. In the desktop app's local assistant, a run paused by sleep links there too. The track is written by Mute, not by the model.
 
 ## Related resources
 

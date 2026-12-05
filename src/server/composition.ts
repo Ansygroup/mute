@@ -1456,7 +1456,7 @@ async function initializeApplication(
     },
     sweep: async () => {
       await sweepArtifacts();
-      await sweepTurns();
+      await sweepTurns({ desktop: desktopMode });
       await tasks.wakeDue().catch((error) => logFailure('task_wake', error));
     },
     due: () => proactivity.due(),
