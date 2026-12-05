@@ -1,10 +1,11 @@
 import type { Pool } from 'pg';
 import { keyState, type FailureReason, type RouterState } from './router.ts';
 
-// Persistence for the free-tier router: quota counters per (provider, model,
-// key) and the cooldowns that follow from them, so a restart does not hand a
-// spent key a fresh allowance. The in-memory router state stays authoritative
-// for routing; this store hydrates it at boot and writes through afterwards.
+// Persistence for the free-tier router. Quota counters are kept per provider,
+// Model and key, with the cooldowns that follow from them, so a restart does
+// Not hand a spent key a fresh allowance. The in-memory router state stays
+// Authoritative for routing; this store hydrates it at boot and writes through
+// Afterwards.
 
 export interface AttemptEvent {
   provider: string;
@@ -102,15 +103,21 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
           [new Date(now - 60_000).toISOString(), new Date(now - RETENTION_MS).toISOString()],
         );
         for (const row of windows.rows) {
-          const entry = keyState(state, { name: row.provider, model: row.model, baseUrl: '' }, { id: row.key_id }, now);
+          const entry = keyState(
+            state,
+            { name: row.provider, model: row.model, baseUrl: '' },
+            { id: row.key_id },
+            now,
+          );
           const used = Number(row.used);
           const tokens = Number(row.tokens);
           if (row.window === 'minute') {
             if (row.kind === 'request') entry.minuteCount += used;
             else entry.tokenMinuteCount += tokens;
+          } else if (row.kind === 'request') {
+            entry.dayCount += used;
           } else {
-            if (row.kind === 'request') entry.dayCount += used;
-            else entry.tokenDayCount += tokens;
+            entry.tokenDayCount += tokens;
           }
         }
         const held = await pool.query<{
@@ -132,7 +139,12 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
             state.retired.set(`${row.provider}|${row.model}`, until);
             continue;
           }
-          const entry = keyState(state, { name: row.provider, model: row.model, baseUrl: '' }, { id: row.key_id }, now);
+          const entry = keyState(
+            state,
+            { name: row.provider, model: row.model, baseUrl: '' },
+            { id: row.key_id },
+            now,
+          );
           entry.cooldownUntil = Math.max(entry.cooldownUntil, until);
           entry.lastReason = (row.reason as FailureReason | null) ?? 'server';
         }
@@ -163,14 +175,22 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
                VALUES ($1, $2, $3, 'cooldown', $4, $5)
                ON CONFLICT (provider, model, key_id, kind)
                DO UPDATE SET until = EXCLUDED.until, reason = EXCLUDED.reason`,
-              [event.provider, event.model, event.keyId, new Date(event.cooldownUntil).toISOString(), event.reason ?? null],
+              [
+                event.provider,
+                event.model,
+                event.keyId,
+                new Date(event.cooldownUntil).toISOString(),
+                event.reason ?? null,
+              ],
             );
           if (event.at - lastPrune > 60_000) {
             lastPrune = event.at;
             await pool.query(`DELETE FROM free_tier_usage WHERE at < $1`, [
               new Date(event.at - RETENTION_MS).toISOString(),
             ]);
-            await pool.query(`DELETE FROM free_tier_state WHERE until < $1`, [new Date(event.at).toISOString()]);
+            await pool.query(`DELETE FROM free_tier_state WHERE until < $1`, [
+              new Date(event.at).toISOString(),
+            ]);
           }
         } catch (error) {
           console.warn(`[free-tier] could not save quota state: ${(error as Error).message}`);

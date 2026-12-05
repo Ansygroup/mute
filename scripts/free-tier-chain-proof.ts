@@ -1,7 +1,7 @@
 // Proves the free-tier fallback chain through Mute's own gateway code.
-// Registers the real /v1/chat/completions handler with a chain built from
-// freeTierChain, makes real upstream requests, and reports which provider
-// served each one, the status, the timing and the reply.
+// Registers the real /v1/chat/completions handler with a chain built from the
+// Free-tier providers, makes real upstream requests, and reports which
+// Provider served each one, the status, the timing and the reply.
 // API keys come from the environment; the gateway never logs them.
 // Usage: tsx scripts/free-tier-chain-proof.ts [--requests N] [--providers a,b] [--prompt text]
 
@@ -16,9 +16,7 @@ const flag = (name: string, fallback: string) => {
 };
 
 const requests = Number(flag('requests', '1'));
-const only = flag('providers', '')
-  .split(',')
-  .filter(Boolean);
+const only = flag('providers', '').split(',').filter(Boolean);
 const prompt = flag('prompt', 'Reply with the single word: OK');
 
 const chain: readonly FreeProvider[] = only.length
@@ -91,7 +89,7 @@ for (let index = 0; index < requests; index++) {
     parsed = undefined;
   }
   // Attribution is internal: the provider that served is the one whose day
-  // counter moved. No response header names it.
+  // Counter moved. No response header names it.
   const after = usedBefore();
   const servedBy =
     [...after.entries()].find(([name, count]) => count > (before.get(name) ?? 0))?.[0] ?? null;
@@ -102,7 +100,9 @@ for (let index = 0; index < requests; index++) {
     elapsedMs,
     reply: parsed?.choices?.[0]?.message?.content ?? null,
     error:
-      result.status >= 300 ? String(parsed?.error?.message ?? result.body).slice(0, 300) : undefined,
+      result.status >= 300
+        ? String(parsed?.error?.message ?? result.body).slice(0, 300)
+        : undefined,
   });
 }
 

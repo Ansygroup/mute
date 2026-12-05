@@ -35,10 +35,10 @@ const N: FreeProvider = {
 };
 
 const okResponse = (name: string, body?: unknown) =>
-  new Response(
-    JSON.stringify(body ?? { choices: [{ message: { content: `ok from ${name}` } }] }),
-    { status: 200, headers: { 'content-type': 'application/json' } },
-  );
+  new Response(JSON.stringify(body ?? { choices: [{ message: { content: `ok from ${name}` } }] }), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  });
 
 function gateway(chain: FreeProvider[], fetchFn: typeof fetch) {
   const app = Fastify();
@@ -75,7 +75,11 @@ test('one key in cooldown does not take its provider with it', () => {
   const second = pickRoute([B], state, now + 1_000);
   assert.ok(second, 'the other key still serves');
   assert.notEqual(second!.key.id, first.key.id);
-  assert.equal(pickRoute([B], state, now + AUTH_COOLDOWN_MS + 1_000)?.key.id, first.key.id, 'the bad key returns after the window');
+  assert.equal(
+    pickRoute([B], state, now + AUTH_COOLDOWN_MS + 1_000)?.key.id,
+    first.key.id,
+    'the bad key returns after the window',
+  );
   delete process.env.B_KEY;
 });
 
@@ -112,7 +116,12 @@ test('quota estimates skip a key at its per-minute ceiling', () => {
 });
 
 test('token limits are counted from what a request used', () => {
-  const withTokens: FreeProvider = { name: 'd-tokens', baseUrl: 'http://d', model: 'd-1', tokensPerDay: 100 };
+  const withTokens: FreeProvider = {
+    name: 'd-tokens',
+    baseUrl: 'http://d',
+    model: 'd-1',
+    tokensPerDay: 100,
+  };
   const state = createRouterState();
   const now = Date.now();
   const route = pickRoute([withTokens], state, now)!;
@@ -135,13 +144,16 @@ test('a model the provider no longer serves leaves the chain', () => {
 });
 
 test('isRetiredModel reads the provider message, not only the status', () => {
-  assert.ok(isRetiredModel({ ok: false, status: 400, detail: '{"error":{"code":"model_not_found"}}' }));
+  assert.ok(
+    isRetiredModel({ ok: false, status: 400, detail: '{"error":{"code":"model_not_found"}}' }),
+  );
   assert.ok(isRetiredModel({ ok: false, status: 410, detail: 'This model has been retired' }));
   assert.ok(!isRetiredModel({ ok: false, status: 429, detail: 'rate limit' }));
 });
 
 test('isFailoverStatus covers network errors, rejected keys, retired models, 429 and 5xx', () => {
-  for (const status of [0, 401, 403, 404, 429, 502]) assert.ok(isFailoverStatus(status), String(status));
+  for (const status of [0, 401, 403, 404, 429, 502])
+    assert.ok(isFailoverStatus(status), String(status));
   for (const status of [400, 413]) assert.ok(!isFailoverStatus(status), String(status));
 });
 
@@ -172,7 +184,11 @@ test('gateway fails over from a 429 provider to the next one and caches the resu
 test('gateway answers one product message when nothing can serve', async () => {
   delete process.env.B_KEY;
   const { app, handle } = gateway([B], (async () => okResponse('b')) as unknown as typeof fetch);
-  const res = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'x', messages: [] },
+  });
   assert.equal(res.statusCode, 503);
   const body = res.json();
   assert.match(body.error.message, /unavailable right now/);
@@ -188,7 +204,11 @@ test('no response that leaves the gateway names a provider, model, status or quo
       { status: 400, headers: { 'content-type': 'application/json' } },
     )) as unknown as typeof fetch;
   const { app, handle } = gateway([B], failing);
-  const res = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'x', messages: [] },
+  });
   const text = res.body;
   for (const leak of ['b-keyed', 'b-1', '429', 'quota', 'retry later'])
     assert.equal(text.includes(leak), false, `leaked: ${leak}`);
@@ -212,7 +232,11 @@ test('gateway rejects streaming with a clear error', async () => {
 test('status endpoint reports counters and key ids, never key values', async () => {
   process.env.B_KEY = 'super-secret-value';
   const { app, handle } = gateway([A, C], (async () => okResponse('a')) as unknown as typeof fetch);
-  await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
+  await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'x', messages: [] },
+  });
   const res = await app.inject({ method: 'GET', url: '/v1/free-tier/status' });
   assert.equal(res.statusCode, 200);
   const body = res.json();
@@ -240,7 +264,11 @@ test('the self-check removes a model the provider no longer serves', async () =>
   assert.ok(calls.length >= 1, 'the self-check ran');
   const res = await app.inject({ method: 'GET', url: '/v1/free-tier/status' });
   assert.ok(res.json().providers[0].retiredUntil, 'the model is retired');
-  const request = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: { model: 'x', messages: [] } });
+  const request = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'x', messages: [] },
+  });
   assert.equal(request.statusCode, 503, 'a retired model is not tried again');
   handle.close();
   delete process.env.B_KEY;

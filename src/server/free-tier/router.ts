@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 
 // Routing core for the free-tier gateway.
 // Ordered provider chain with per-key quota counters, per-key cooldowns and
-// retired models. Keys are read from environment variables by name only; their
-// values never leave this module through an export.
+// Retired models. Keys are read from environment variables by name only, and
+// Their values never leave this module through an export.
 
 export interface FreeProvider {
   name: string;
@@ -98,10 +98,18 @@ export function providerKeys(provider: FreeProvider): ProviderKey[] {
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean)
-    .map((secret) => ({ id: createHash('sha256').update(secret).digest('hex').slice(0, 8), secret }));
+    .map((secret) => ({
+      id: createHash('sha256').update(secret).digest('hex').slice(0, 8),
+      secret,
+    }));
 }
 
-export function keyState(state: RouterState, provider: FreeProvider, key: ProviderKey, now: number): KeyState {
+export function keyState(
+  state: RouterState,
+  provider: FreeProvider,
+  key: ProviderKey,
+  now: number,
+): KeyState {
   const id = stateKey(provider, key);
   let entry = state.keys.get(id);
   if (!entry) {
@@ -152,7 +160,11 @@ function keyAvailable(provider: FreeProvider, entry: KeyState, now: number): boo
  * quota estimates, then the first of that provider's keys that is available.
  * A key in cooldown never takes its provider's other keys with it.
  */
-export function pickRoute(chain: readonly FreeProvider[], state: RouterState, now = Date.now()): Route | undefined {
+export function pickRoute(
+  chain: readonly FreeProvider[],
+  state: RouterState,
+  now = Date.now(),
+): Route | undefined {
   for (const provider of chain) {
     if (!providerConfigured(provider)) continue;
     if (isRetired(state, provider, now)) continue;
@@ -166,8 +178,14 @@ export function pickRoute(chain: readonly FreeProvider[], state: RouterState, no
 }
 
 /** True when the provider has a key that is not in cooldown, ignoring quota. */
-export function hasUsableKey(provider: FreeProvider, state: RouterState, now = Date.now()): boolean {
-  return providerKeys(provider).some((key) => keyState(state, provider, key, now).cooldownUntil <= now);
+export function hasUsableKey(
+  provider: FreeProvider,
+  state: RouterState,
+  now = Date.now(),
+): boolean {
+  return providerKeys(provider).some(
+    (key) => keyState(state, provider, key, now).cooldownUntil <= now,
+  );
 }
 
 export interface Outcome {
@@ -179,7 +197,8 @@ export interface Outcome {
   detail?: string;
 }
 
-const RETIRED_MODEL = /model_not_found|model not found|no such model|does not exist|end_of_life|end of life|decommissioned|has been retired|deprecated model/i;
+const RETIRED_MODEL =
+  /model_not_found|model not found|no such model|does not exist|end_of_life|end of life|decommissioned|has been retired|deprecated model/i;
 
 /** True when a failure means the model id itself is gone, not that the call failed. */
 export function isRetiredModel(outcome: Outcome): boolean {
@@ -187,7 +206,12 @@ export function isRetiredModel(outcome: Outcome): boolean {
   return RETIRED_MODEL.test(outcome.detail ?? '');
 }
 
-export function retireModel(state: RouterState, provider: FreeProvider, now = Date.now(), ms = RETIRED_MS) {
+export function retireModel(
+  state: RouterState,
+  provider: FreeProvider,
+  now = Date.now(),
+  ms = RETIRED_MS,
+) {
   state.retired.set(retiredKey(provider), now + ms);
 }
 
@@ -196,7 +220,12 @@ export function retireModel(state: RouterState, provider: FreeProvider, now = Da
  * A 429 is a quota event, not a failure: the key cools down for the window the
  * provider names and the rest of its provider stays usable.
  */
-export function recordOutcome(state: RouterState, route: Route, outcome: Outcome, now = Date.now()) {
+export function recordOutcome(
+  state: RouterState,
+  route: Route,
+  outcome: Outcome,
+  now = Date.now(),
+) {
   const entry = keyState(state, route.provider, route.key, now);
   if (outcome.ok) {
     entry.minuteCount++;
@@ -241,7 +270,12 @@ export function recordTokens(state: RouterState, route: Route, tokens: number, n
 }
 
 /** Mark a local provider reachable or not until the next probe. */
-export function setLocalAvailable(state: RouterState, provider: FreeProvider, available: boolean, now = Date.now()) {
+export function setLocalAvailable(
+  state: RouterState,
+  provider: FreeProvider,
+  available: boolean,
+  now = Date.now(),
+) {
   for (const key of providerKeys(provider)) {
     const entry = keyState(state, provider, key, now);
     entry.cooldownUntil = available ? 0 : now + 5 * 60_000;
@@ -250,12 +284,20 @@ export function setLocalAvailable(state: RouterState, provider: FreeProvider, av
 
 /** True when a failed call is worth retrying on the next key or provider. */
 export function isFailoverStatus(status: number) {
-  // 0 is a network error or timeout; 401/403 a rejected or unentitled key;
-  // 402 an account with no API budget; 404 a model the provider no longer
-  // serves; 429 a spent quota; 5xx a provider-side failure. A 400 stays with
-  // the caller: the request itself is wrong and the next provider would reject
-  // it too.
-  return status === 0 || status === 401 || status === 402 || status === 403 || status === 404 || status === 429 || status >= 500;
+  // A status of 0 is a network error or timeout, and 401 or 403 a rejected key.
+  // A 402 is an account with no API budget, a 404 a model the provider dropped.
+  // A 429 is a spent quota, and a 5xx a provider-side failure. A 400 stays with
+  // The caller, because the request itself is wrong and the next provider would
+  // Reject it too.
+  return (
+    status === 0 ||
+    status === 401 ||
+    status === 402 ||
+    status === 403 ||
+    status === 404 ||
+    status === 429 ||
+    status >= 500
+  );
 }
 
 export interface KeyReport {
@@ -293,12 +335,14 @@ export function describeChain(
       configured: providerConfigured(provider),
       keyless: !provider.keyEnv,
       local: provider.local === true,
-      retiredUntil: retiredUntil && retiredUntil > now ? new Date(retiredUntil).toISOString() : undefined,
+      retiredUntil:
+        retiredUntil && retiredUntil > now ? new Date(retiredUntil).toISOString() : undefined,
       keys: providerKeys(provider).map((key) => {
         const entry = keyState(state, provider, key, now);
         return {
           keyId: key.id,
-          cooldownUntil: entry.cooldownUntil > now ? new Date(entry.cooldownUntil).toISOString() : undefined,
+          cooldownUntil:
+            entry.cooldownUntil > now ? new Date(entry.cooldownUntil).toISOString() : undefined,
           lastStatus: entry.lastStatus,
           lastReason: entry.lastReason,
           usedLastMinute: entry.minuteCount,

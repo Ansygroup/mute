@@ -90,7 +90,9 @@ export function registerFreeTierGateway(
   const probeProvider = async (provider: FreeProvider) => {
     if (provider.local) {
       try {
-        const response = await fetchFn(`${provider.baseUrl}/models`, { signal: AbortSignal.timeout(2_000) });
+        const response = await fetchFn(`${provider.baseUrl}/models`, {
+          signal: AbortSignal.timeout(2_000),
+        });
         setLocalAvailable(state, provider, response.ok);
       } catch {
         setLocalAvailable(state, provider, false);
@@ -224,8 +226,11 @@ export function registerFreeTierGateway(
         }
         return reply.code(status).type('application/json').send(text);
       }
-      console.warn(`[free-tier] ${route.provider.name} key ${route.key.id} answered ${status}: ${text.slice(0, 200)}`);
-      if (!isFailoverStatus(status)) return reply.code(502).type('application/json').send(unavailableBody());
+      console.warn(
+        `[free-tier] ${route.provider.name} key ${route.key.id} answered ${status}: ${text.slice(0, 200)}`,
+      );
+      if (!isFailoverStatus(status))
+        return reply.code(502).type('application/json').send(unavailableBody());
     }
   });
 

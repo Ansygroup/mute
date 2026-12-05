@@ -3,7 +3,7 @@ import type { FreeProvider } from './router.ts';
 // The free-tier provider chain, in the order the project owner asked for:
 // Groq, Google AI Studio (Gemini), then OpenRouter's free models.
 // Quota numbers are documented estimates (labeled in docs/free-tier-measurements.md);
-// the router learns the real ceilings from observed 429 responses at runtime.
+// The router learns the real ceilings from observed 429 responses at runtime.
 // Keys are read from the named environment variables only.
 // Model ids were checked against each provider's live /models list on 2026-12-06.
 // GitHub Models is not in the chain: GitHub retired its inference API on
@@ -23,8 +23,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     model: 'gemini-2.5-flash',
     keyEnv: 'GEMINI_API_KEY',
-    // Free tier is per-project and per-model; 3.8 Flash answered 503 for this key
-    // on 2026-12-06, so the chain uses 2.5 Flash, which answered 200.
+    // Free tier is per-project and per-model.
+    // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
+    // Uses 2.5 Flash, which answered 200.
   },
   {
     name: 'openrouter-free',
@@ -43,15 +44,15 @@ export const freeTierChain: readonly FreeProvider[] = [
     keyEnv: 'CLOUDFLARE_API_TOKEN',
     needs: ['CLOUDFLARE_ACCOUNT_ID'],
     // Free allocation is 10,000 neurons per day per account and resets daily.
-    // 2026-12-06: the token authenticated and listed models, but the day's
-    // neurons were already spent, so inference answered 429. Latency unmeasured.
+    // On 2026-12-06 the token authenticated and listed models, but the day's
+    // Neurons were already spent, so inference answered 429. Latency unmeasured.
   },
   // Mistral is deliberately absent: the key works (its /v1/models answers 200)
-  // but every chat completion returns 402 billing_no_api_budget_configured,
+  // But every chat completion returns 402 billing_no_api_budget_configured,
   // "You need a subscription to access this API". Its API is paid for this
-  // account, and this project takes no paid key. Measured 2026-12-06.
+  // Account, and this project takes no paid key. Measured 2026-12-06.
   // Cerebras is deliberately absent: its signup asks for a card, and this
-  // project takes no paid key. See docs/free-tier-measurements.md.
+  // Project takes no paid key. See docs/free-tier-measurements.md.
   {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',

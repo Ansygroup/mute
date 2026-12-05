@@ -15,10 +15,10 @@ observed 429 responses and provider documentation.
 
 ## Measured 2026-12-05 (10 probes per provider, from a shared-IP host)
 
-| Provider | Model | Keyless | Success | 429s | Latency p50 / p95 | Notes |
-|---|---|---|---|---|---|---|
-| opencode-zen | mimo-v2.6-flash-free | yes | 0/10 | 10/10 | n/a | `FreeUsageLimitError` on every call, `retry-after: 85210` (~23.7 h). Shared-IP quota fully exhausted: keyless opencode-zen is unusable from shared egress. |
-| pollinations | openai-fast (anonymous tier) | yes | 10/10 | 0/10 | 211 ms / 637 ms | No rate-limit headers returned. Anonymous tier exposes exactly one model (`GET /models`). |
+| Provider     | Model                        | Keyless | Success | 429s  | Latency p50 / p95 | Notes                                                                                                                                                      |
+| ------------ | ---------------------------- | ------- | ------- | ----- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| opencode-zen | mimo-v2.6-flash-free         | yes     | 0/10    | 10/10 | n/a               | `FreeUsageLimitError` on every call, `retry-after: 85210` (~23.7 h). Shared-IP quota fully exhausted: keyless opencode-zen is unusable from shared egress. |
+| pollinations | openai-fast (anonymous tier) | yes     | 10/10   | 0/10  | 211 ms / 637 ms   | No rate-limit headers returned. Anonymous tier exposes exactly one model (`GET /models`).                                                                  |
 
 ## Documented (unverified)
 
@@ -49,11 +49,11 @@ from `freeTierChain`), one request per provider, prompt "Reply with the single
 word: OK", 128 max tokens. Harness: `scripts/free-tier-chain-proof.ts`.
 Keys came from the environment and were never printed or logged.
 
-| Provider | Model | Status | Reply | Latency |
-|---|---|---|---|---|
-| groq | openai/gpt-oss-20b | 200 | OK | 238–253 ms |
-| gemini | gemini-2.5-flash | 200 | OK | 542–688 ms |
-| openrouter-free | baidu/ernie-5.5-flash-preview:free | 200 | OK | 574 ms |
+| Provider        | Model                              | Status | Reply | Latency    |
+| --------------- | ---------------------------------- | ------ | ----- | ---------- |
+| groq            | openai/gpt-oss-20b                 | 200    | OK    | 238–253 ms |
+| gemini          | gemini-2.5-flash                   | 200    | OK    | 542–688 ms |
+| openrouter-free | baidu/ernie-5.5-flash-preview:free | 200    | OK    | 574 ms     |
 
 Model ids retired since the 2026-12-05 list and replaced in the chain:
 Groq `llama-3.1-8b-instant` (absent from `/models`), Gemini `gemini-2.0-flash`
@@ -96,11 +96,11 @@ live `/models` list before touching the keys.
 
 ## Added providers, 2026-12-06
 
-| Provider | Model | Result | Latency |
-|---|---|---|---|
+| Provider              | Model                               | Result                                                                                                                           | Latency                 |
+| --------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | Cloudflare Workers AI | @cf/ibm-granite/granite-4.0-h-micro | token authenticated and listed 52 models; inference answered 429 "you have used up your daily free allocation of 10,000 neurons" | 0.10-0.13 s for the 429 |
-| Mistral | mistral-small-latest | not called: the vault key needs the owner's sandbox approval | n/a |
-| Cerebras | llama3.1-8b | not called: no key in the vault | n/a |
+| Mistral               | mistral-small-latest                | not called: the vault key needs the owner's sandbox approval                                                                     | n/a                     |
+| Cerebras              | llama3.1-8b                         | not called: no key in the vault                                                                                                  | n/a                     |
 
 The Cloudflare free allocation is per account per day, so the provider returns
 429 today and is expected to serve again after the daily reset. The chain
@@ -120,7 +120,7 @@ minute; while Ollama is not running the provider is skipped, not an error.
   (297 ms, 246 ms) while the bad one sat in a 15-minute auth cooldown.
 - **The counters survive a restart.** `src/server/free-tier/state-store.ts`
   writes every attempt to `free_tier_usage (provider, model, key_id, kind,
-  tokens, at)` and every cooldown or retired model to `free_tier_state`, then
+tokens, at)` and every cooldown or retired model to `free_tier_state`, then
   hydrates the router from those rows at boot. Without a database it falls back
   to memory only.
 - **Self-check at startup.** The gateway sends one tiny request per chain step
