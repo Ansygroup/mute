@@ -3642,8 +3642,21 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const computer = worker.client(directory, { timeoutMs: 30_000 });
       assert.ok(computer.cardDestinations);
       assert.ok(computer.fillCard);
+      // The browser binary caps a navigation's load wait at 25 s.
+      // A cold, contended runner can miss that cap before the page reports load.
+      // The page is still up when that happens, which failed this test twice (#196).
+      // Only that error is tolerated. Every assertion below still runs.
+      // The live page must satisfy them, so a page that really did not load fails.
+      const tolerant = async (run: () => Promise<unknown>) => {
+        try {
+          await run();
+        } catch (error) {
+          const detail = String((error as { detail?: unknown }).detail ?? error);
+          if (!/waiting for load state/.test(detail)) throw error;
+        }
+      };
       try {
-        await computer.act('private', { action: 'open', url: origin });
+        await tolerant(() => computer.act('private', { action: 'open', url: origin }));
         const secret = 'Synthetic private value';
         const input = {
           threadId: 'private',
@@ -3659,7 +3672,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
             'document.querySelector("#password").addEventListener("input", e => localStorage.setItem("copied", btoa(e.target.value)))',
         });
         await assert.rejects(computer.injectCredentials(input), /script ran/);
-        await computer.act('private', { action: 'reload' });
+        await tolerant(() => computer.act('private', { action: 'reload' }));
         await computer.injectCredentials(input);
         const seen = (await computer.act('private', { action: 'snapshot' })).text;
         assert.equal(seen.includes(secret), false);
@@ -3670,7 +3683,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           }),
           /scripts are paused/,
         );
-        await computer.act('private', { action: 'reload' });
+        await tolerant(() => computer.act('private', { action: 'reload' }));
         assert.equal(
           (
             await computer.act('private', {
@@ -3685,7 +3698,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
         assert.ok(ref);
         await assert.rejects(computer.injectCredentials({ ...input, passwordSelector: `@${ref}` }));
         assert.deepEqual(hits, []);
-        await computer.act('private', { action: 'open', url: `${origin}/card` });
+        await tolerant(() => computer.act('private', { action: 'open', url: `${origin}/card` }));
         const fields = { number: '#number', expiry: '#expiry', securityCode: '#cvc' };
         const bound = await computer.cardDestinations('private', fields);
         await computer.fillCard({
@@ -3712,7 +3725,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           }),
           /scripts are paused/,
         );
-        await computer.act('private', { action: 'open', url: `${origin}/shadow` });
+        await tolerant(() => computer.act('private', { action: 'open', url: `${origin}/shadow` }));
         const shadowPage = (await computer.act('private', { action: 'snapshot' })).text;
         const shadowRef = (name: string) => {
           const ref = new RegExp(`"${name}"[^\\n]*ref=(e\\d+)`).exec(shadowPage)?.[1];
@@ -3778,7 +3791,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           report?.styles,
           Array.from({ length: 3 }, () => ['1', 'opacity', '', '']),
         );
-        await computer.act('private', { action: 'open', url: origin });
+        await tolerant(() => computer.act('private', { action: 'open', url: origin }));
         const pixels = await computer.act('private', {
           action: 'evaluate',
           script: `(async () => { const image = new Image(); image.src = '/image'; await image.decode(); const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height; const context = canvas.getContext('2d'); context.drawImage(image, 0, 0); const pixels = context.getImageData(0, 0, image.width, image.height).data; let red = 0, blue = 0; for (let index = 0; index < pixels.length; index += 4) { if (pixels[index] === 255 && pixels[index + 1] === 0 && pixels[index + 2] === 0) red++; if (pixels[index] === 0 && pixels[index + 1] === 0 && pixels[index + 2] === 255) blue++; } return { red, blue }; })()`,
