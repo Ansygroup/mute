@@ -1640,3 +1640,38 @@ button.task-chip:is(:hover, :focus-visible) {
     animation: none;
   }
 }
+
+.push-to-talk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.push-to-talk-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary, #666);
+  white-space: nowrap;
+}
+.push-to-talk-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d92d20;
+  animation: push-to-talk-pulse 1.2s ease-in-out infinite;
+}
+.push-to-talk-error {
+  font-size: 12px;
+  color: #d92d20;
+  max-width: 320px;
+}
+@keyframes push-to-talk-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}

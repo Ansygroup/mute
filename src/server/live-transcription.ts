@@ -118,6 +118,11 @@ export function registerLiveTranscription(
     }
   };
 
+  // The button reads this. With no provider behind it, a press fails on the first chunk.
+  app.get('/api/transcription/status', async () => ({
+    enabled: options.speech?.transcriptionConfigured === true,
+  }));
+
   app.post('/api/transcription/sessions', async (request, reply) => {
     speech();
     evict();

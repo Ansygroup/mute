@@ -49,6 +49,8 @@ import { useArtifactDrawer } from './artifact-context';
 import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
+import { PushToTalk } from './push-to-talk';
+import { appendTranscript } from '../lib/push-to-talk';
 import { MessageQuote } from './message';
 
 interface DraftAttachment {
@@ -1111,6 +1113,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             />
           </div>
           <div className="composer-right">
+            <PushToTalk
+              enabled={active && ready && !hasRecording}
+              onText={(heard) => {
+                if (!editor || editor.isDestroyed) return;
+                const next = appendTranscript(composerMarkdown(editor.state.doc), heard);
+                editor.commands.setContent(parseComposerMarkdown(next), { emitUpdate: true });
+                focus();
+              }}
+            />
             {!hasRecording && (
               <Button
                 type="button"
