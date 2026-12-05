@@ -1,0 +1,214 @@
+/**
+ * Drives the running app in headless Chrome and captures the push to talk button in its two
+ * states. Chrome runs with a fake microphone and auto-accepted media permission, so the
+ * recording state is real UI state with no hardware and no dialog.
+ *
+ * Usage: node scripts/ui-shot.mjs --url http://127.0.0.1:4310/ --out /tmp/shots
+ */
+import { spawn } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+const args = new Map();
+for (let index = 2; index < process.argv.length; index += 2)
+  args.set(process.argv[index].replace(/^--/, ''), process.argv[index + 1]);
+
+const url = args.get('url') ?? 'http://127.0.0.1:4310/';
+const out = args.get('out') ?? 'shots';
+const port = Number(args.get('port') ?? 9222);
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+async function waitFor(check, label, timeoutMs = 120_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    const value = await check();
+    if (value) return value;
+    await sleep(1000);
+  }
+  throw new Error(`Timed out waiting for ${label}.`);
+}
+
+function chrome(extra) {
+  const child = spawn(
+    process.env.CHROME_BIN ?? 'google-chrome',
+    [
+      '--headless=new',
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=/tmp/chrome-${Math.random().toString(36).slice(2)}`,
+      '--no-sandbox',
+      '--disable-gpu',
+      '--no-first-run',
+      '--disable-dev-shm-usage',
+      '--window-size=1280,900',
+      ...extra,
+      'about:blank',
+    ],
+    { stdio: 'ignore' },
+  );
+  return child;
+}
+
+async function target() {
+  const list = await waitFor(async () => {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+      const pages = await response.json();
+      return pages.find((page) => page.type === 'page');
+    } catch {
+      return undefined;
+    }
+  }, 'the browser to open its debugging port');
+  return list.webSocketDebuggerUrl;
+}
+
+function session(socket) {
+  let next = 1;
+  const waiting = new Map();
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(event.data);
+    const pending = waiting.get(message.id);
+    if (!pending) return;
+    waiting.delete(message.id);
+    if (message.error) pending.reject(new Error(message.error.message));
+    else pending.resolve(message.result);
+  });
+  return (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = next++;
+      waiting.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+}
+
+async function open(extra) {
+  const browser = chrome(extra);
+  const ws = await target();
+  const socket = new WebSocket(ws);
+  await new Promise((done, fail) => {
+    socket.addEventListener('open', done, { once: true });
+    socket.addEventListener('error', fail, { once: true });
+  });
+  const send = session(socket);
+  await send('Page.enable');
+  await send('Runtime.enable');
+  return { browser, socket, send };
+}
+
+async function evaluate(send, expression) {
+  const result = await send('Runtime.evaluate', {
+    expression,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+  return result.result.value;
+}
+
+async function shot(send, path) {
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  await writeFile(path, Buffer.from(data, 'base64'));
+  console.log(`wrote ${path}`);
+}
+
+/** Onboarding stands between a fresh install and the composer; clear it if it is there. */
+async function reachComposer(send) {
+  const composer = () => evaluate(send, `Boolean(document.querySelector('.composer-tools'))`);
+  const until = Date.now() + 180_000;
+  while (Date.now() < until) {
+    if (await composer()) return;
+    const moved = await evaluate(
+      send,
+      `(() => {
+        const field = document.querySelector('input[type="text"], input:not([type]), textarea');
+        if (field && !field.value) {
+          field.focus();
+          field.value = 'Screenshot';
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        const labels = ['Continue','Next','Skip','Get started','Start','Done','Finish','Later','Not now','Save'];
+        const nodes = [...document.querySelectorAll('button,[role="button"],a')];
+        const hit = nodes.find((node) => labels.includes((node.textContent ?? '').trim()));
+        if (!hit) return false;
+        hit.click();
+        return true;
+      })()`,
+    );
+    await sleep(moved ? 1200 : 1500);
+  }
+  throw new Error('The composer never appeared; the page is not past onboarding.');
+}
+
+const onboarding = (send) =>
+  evaluate(send, `Boolean(document.querySelector('form, [data-onboarding], .onboarding'))`);
+
+const shots = join(out);
+await mkdir(shots, { recursive: true });
+
+// The first state: a session recording, the dot and the seconds visible.
+const first = await open(['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
+try {
+  await first.send('Page.navigate', { url });
+  await reachComposer(first.send);
+  await shot(first.send, join(shots, '01-composer.png'));
+  const pressed = await evaluate(
+    first.send,
+    `(() => {
+      const button = document.querySelector('[aria-label="Push to talk"]');
+      if (!button) return false;
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      return true;
+    })()`,
+  );
+  if (!pressed) throw new Error('The push to talk button is not on the page.');
+  await sleep(3000);
+  await shot(first.send, join(shots, '02-recording.png'));
+  const recording = await evaluate(
+    first.send,
+    `Boolean(document.querySelector('.push-to-talk-live'))`,
+  );
+  const draft = await evaluate(first.send, `document.querySelector('.composer')?.innerText ?? ''`);
+  console.log(`recording indicator: ${recording}`);
+  console.log(`draft text length: ${draft.length}`);
+  await writeFile(join(shots, 'recording.json'), JSON.stringify({ recording, draft }, null, 2));
+} finally {
+  first.browser.kill('SIGKILL');
+  await sleep(1500);
+}
+
+// The second state: no auto-accepted permission, so the microphone is refused and the owner
+// sees what to do about it.
+const second = await open([]);
+try {
+  await second.send('Page.navigate', { url });
+  await reachComposer(second.send);
+  await evaluate(
+    second.send,
+    `(() => {
+      const button = document.querySelector('[aria-label="Push to talk"]');
+      if (!button) return false;
+      button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      return true;
+    })()`,
+  );
+  await sleep(2500);
+  await shot(second.send, join(shots, '03-permission-denied.png'));
+  const told = await evaluate(
+    second.send,
+    `document.querySelector('.push-to-talk-error')?.textContent ?? ''`,
+  );
+  console.log(`permission message: ${told}`);
+  await writeFile(join(shots, 'permission.json'), JSON.stringify({ told }, null, 2));
+} finally {
+  second.browser.kill('SIGKILL');
+}
+
+const files = await Promise.all(
+  ['01-composer.png', '02-recording.png', '03-permission-denied.png'].map(async (name) => {
+    const info = await readFile(join(shots, name)).catch(() => undefined);
+    return { name, bytes: info?.length ?? 0 };
+  }),
+);
+console.log(JSON.stringify({ files }, null, 2));
+if (files.some((file) => file.bytes < 1000))
+  throw new Error('A screenshot is missing or empty; the job fails so the pull request shows it.');
