@@ -123,8 +123,8 @@ const walk = (node) => {
     Object.values(node).forEach(walk);
   }
 };
-walk(await tools.nod({ action: 'schedule_list', args: {} }));
-for (const id of ids) await tools.nod({ action: 'schedule_pause', args: { id } });`,
+walk(await tools.mute({ action: 'schedule_list', args: {} }));
+for (const id of ids) await tools.mute({ action: 'schedule_pause', args: { id } });`,
           },
         },
       };

@@ -22,7 +22,7 @@ const kinds: ReadonlyMap<string, StepKind> = new Map<string, StepKind>([
   ['computer', 'write'],
   ['manage_apps', 'write'],
   ['memory', 'write'],
-  ['nod', 'write'],
+  ['mute', 'write'],
   ['task', 'write'],
   ['create_audio', 'write'],
   ['send_message', 'send'],

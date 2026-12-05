@@ -746,7 +746,7 @@ export function createPiAgent(options: {
       ).filter((tool) => !allowTool || allowTool(tool.name));
       const compactTools = [
         ...sandboxTools.map((tool) => tool.name),
-        ...(allowTool ? [] : ['nod_tool_search']),
+        ...(allowTool ? [] : ['mute_tool_search']),
         ...['apps', 'send_message'].filter((name) =>
           input.tools.some((tool) => tool.name === name),
         ),
@@ -804,7 +804,7 @@ export function createPiAgent(options: {
                 namespace: tool.deferred
                   ? { name: tool.deferred.namespace, description: tool.deferred.description }
                   : {
-                      name: 'nod',
+                      name: 'mute',
                       description: 'Mute tools for apps, browsers, files, memory and tasks.',
                     },
               }
@@ -874,7 +874,7 @@ export function createPiAgent(options: {
                     registerTool: (tool) =>
                       pi.registerTool({
                         ...tool,
-                        name: 'nod_tool_search',
+                        name: 'mute_tool_search',
                         prepareLoadout: ({ declared }) => ({
                           hiddenDeclarations: declared
                             .filter(
@@ -882,7 +882,7 @@ export function createPiAgent(options: {
                             )
                             .map((entry) => entry.name),
                         }),
-                        description: tool.description.replaceAll('tool_search', 'nod_tool_search'),
+                        description: tool.description.replaceAll('tool_search', 'mute_tool_search'),
                         execute: async (id, params, signal, update, context) => {
                           if (budget.compact) pi.setActiveTools(compactTools);
                           const result = await tool.execute(
@@ -1037,7 +1037,7 @@ export function createPiAgent(options: {
             warnedUnclassified.add(name);
             console.error(JSON.stringify({ event: 'unclassified_extension_tool', tool: name }));
           }
-          if (allowTool && !allowTool(name === 'nod_tool_search' ? 'tool_search' : name)) {
+          if (allowTool && !allowTool(name === 'mute_tool_search' ? 'tool_search' : name)) {
             extension.tools.delete(name);
             continue;
           }
@@ -1048,7 +1048,7 @@ export function createPiAgent(options: {
               ...registered.definition,
               ...(!allowTool &&
               (!input.restricted || budget.compact) &&
-              !['nod_tool_search', 'codemode'].includes(name)
+              !['mute_tool_search', 'codemode'].includes(name)
                 ? { exposure: 'deferred' as const, namespace: { name: web ? 'web' : 'workspace' } }
                 : {}),
               ...(web
@@ -1071,7 +1071,7 @@ export function createPiAgent(options: {
                     }
                   : params;
                 const result = await input.runTool(
-                  name === 'nod_tool_search' ? 'tool_search' : name,
+                  name === 'mute_tool_search' ? 'tool_search' : name,
                   args,
                   () =>
                     boundedOutput(
@@ -1143,7 +1143,7 @@ export function createPiAgent(options: {
         guidelines.push(
           'Use nod_browser for browser calls. In older procedures, browser means this tool.',
         );
-      if (deferred) guidelines.push('Use nod_tool_search to load deferred tools.');
+      if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
       const systemPrompt = guidelines.length
         ? `${input.systemPrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
         : input.systemPrompt;
@@ -1209,7 +1209,7 @@ export function createPiAgent(options: {
         budget.compaction,
         session.systemPrompt,
         session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
-        ['nod_tool_search', 'send_message', 'apps'],
+        ['mute_tool_search', 'send_message', 'apps'],
       );
       if (contextBudget.dropped.length) session.setActiveToolsByName(contextBudget.kept);
       if (disposed) {

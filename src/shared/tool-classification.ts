@@ -33,7 +33,7 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   computer: flags({ network: true, delimited: true }),
   manage_apps: flags({}),
   memory: flags({}),
-  nod: flags({}),
+  mute: flags({}),
   task: flags({}),
   share_file: flags({}),
   create_audio: flags({}),
@@ -45,7 +45,7 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   fetch_content: flags({ network: true, web: true, delimited: true }),
   get_search_content: flags({ network: true, web: true, delimited: true }),
   source_check: flags({ network: true, delimited: true }),
-  nod_tool_search: flags({}),
+  mute_tool_search: flags({}),
   codemode: flags({ network: true, delimited: true }),
 };
 

@@ -49,7 +49,7 @@ export const analyticsTool = z.enum([
   'flights',
   'manage_apps',
   'memory',
-  'nod',
+  'mute',
   'pay',
   'react_to_message',
   'send_message',

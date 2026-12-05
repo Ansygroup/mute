@@ -1869,7 +1869,7 @@ test('documentation search ranks sections, bounds reads and cannot read files ou
   let calls = 0;
   await fixture(
     async (tools) => {
-      const read = tools.get('nod')!;
+      const read = tools.get('mute')!;
       assert.ok(read.parallel);
       const output = await read.execute({ action: 'docs_read', args: { id: results[0].id } });
       assert.match(JSON.stringify(output), /untrusted_tool_result/);
@@ -2176,11 +2176,11 @@ test('past the monthly spending limit a turn can only reply and change spending 
         /spending limit/,
       );
       await assert.rejects(
-        call(tools, 'nod', { action: 'schedule_list', args: {} }),
+        call(tools, 'mute', { action: 'schedule_list', args: {} }),
         /spending limit/,
       );
-      await call(tools, 'nod', { action: 'usage_get', args: {} });
-      await call(tools, 'nod', {
+      await call(tools, 'mute', { action: 'usage_get', args: {} });
+      await call(tools, 'mute', {
         action: 'limits_update',
         args: { monthlyUsd: null },
       });
@@ -2459,7 +2459,7 @@ test('a sign-in without a saved login hands over the real page and stops further
         assert.deepEqual(requested, []);
         await call(tools, 'sign_in', { ...input, message });
         await assert.rejects(
-          call(tools, 'nod', {
+          call(tools, 'mute', {
             action: 'schedule_create',
             args: { title: 'must not run' },
           }),
@@ -3041,14 +3041,14 @@ test('bug report actions stay out of background work without a task', async () =
   const draft = { action: 'bug_report_draft', args: { summary: 'Synthetic failure.' } };
   await fixture(
     async (tools) => {
-      await assert.rejects(call(tools, 'nod', draft), /only for work the owner follows/);
+      await assert.rejects(call(tools, 'mute', draft), /only for work the owner follows/);
     },
     { background: true, manage },
   );
   assert.deepEqual(managed, []);
   await fixture(
     async (tools) => {
-      await call(tools, 'nod', draft);
+      await call(tools, 'mute', draft);
     },
     {
       background: true,
@@ -3900,7 +3900,7 @@ test('repeated input, sign-in and action review failures stop while source text 
       'sign_in',
       'Mute could not confirm it was still on the page and control it checked, so nothing was done.',
     ],
-    ['nod', 'The action review model is unavailable. Synthetic provider failure.'],
+    ['mute', 'The action review model is unavailable. Synthetic provider failure.'],
     ['apps', 'Mute could not write an accurate confirmation for this action, so it did not run.'],
     [
       'bash',

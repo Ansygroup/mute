@@ -224,7 +224,7 @@ test(
       return id;
     };
     const personal = (action: string, args: Record<string, unknown>, rejected = false): Step => ({
-      tool: /^(memory_|history_search|notification_preferences_)/.test(action) ? 'memory' : 'nod',
+      tool: /^(memory_|history_search|notification_preferences_)/.test(action) ? 'memory' : 'mute',
       args: { action, args },
       rejected,
     });

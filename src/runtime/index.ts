@@ -140,7 +140,7 @@ const parentTools = new Set([
   'task',
 ]);
 const parallelTools = new Set([
-  'nod',
+  'mute',
   'flights',
   'delegate',
   'share_file',
@@ -155,7 +155,7 @@ const orderedTools = new Set([
   'files',
   'computer',
   'memory',
-  'nod',
+  'mute',
   'skills',
   'read_source',
   'proactive_issue',
@@ -682,7 +682,7 @@ export function createAgentRuntime(dependencies: {
         if (
           context.spendingLimitReached &&
           !reportingTools.has(name) &&
-          !(name === 'nod' && limitActions.has(String((params as { action?: unknown })?.action)))
+          !(name === 'mute' && limitActions.has(String((params as { action?: unknown })?.action)))
         )
           throw new Error(
             `The owner's ${dollars(context.spendingLimitReached.monthlyUsd)} monthly spending limit is reached, so only changing spending limits and replying work now.`,

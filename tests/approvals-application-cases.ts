@@ -588,7 +588,7 @@ export const approvalCases = inParts(
                       : (plan.tool ??
                         (/^(memory_|history_search|notification_preferences_)/.test(plan.action)
                           ? 'memory'
-                          : 'nod'));
+                          : 'mute'));
                   const pending = activePlan.run(instruction, () =>
                     options.tools
                       .find((tool) => tool.name === name)!
@@ -1305,9 +1305,9 @@ export const approvalCases = inParts(
             sequential: true,
             chatOnly: true,
             calls: [
-              { tool: 'nod', action: 'model_select', args: { args: before! } },
+              { tool: 'mute', action: 'model_select', args: { args: before! } },
               {
-                tool: 'nod',
+                tool: 'mute',
                 action: 'model_select',
                 args: { args: { scope: 'background', use: 'light' } },
               },
@@ -2430,7 +2430,7 @@ export const approvalCases = inParts(
           );
           const log = JSON.stringify(
             results.get(
-              await propose('usage_get', { from: '2000-01-01', to: '2099-12-31' }, 'nod'),
+              await propose('usage_get', { from: '2000-01-01', to: '2099-12-31' }, 'mute'),
             ),
           );
           assert.match(log, /untrusted_tool_result source=\\"usage\\"/);
