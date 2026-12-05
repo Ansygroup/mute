@@ -58,6 +58,7 @@ import { BrowserActionError, type BrowserViewFrame, type Computer } from '../por
 import { browserErrorMessage } from '../shared/browser-errors.ts';
 import { browserHandoffInputs } from '../shared/browser-handoff.ts';
 import { liveBrowserEnabled, registerBrowserLive } from './browser-live.ts';
+import { registerLiveTranscription } from './live-transcription.ts';
 import { registerBrowserNeko } from './browser-neko.ts';
 import type {
   Activity,
@@ -414,6 +415,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
   });
   await app.register(multipart, { limits: { fileSize: fileBytes, files: 1, fields: 5 } });
   const audioMessages = registerAudioMessages(app, dependencies);
+  registerLiveTranscription(app, { speech: dependencies.speech });
   app.get('/api/health', async () => {
     await pool.query('SELECT 1');
     return { ok: true };
