@@ -240,6 +240,29 @@ Server(('::', 8080), Handler).serve_forever()
     },
   );
 
+test('the browser container shares no network with the database or the workspace', async () => {
+  const members = (service: { networks?: unknown; network_mode?: unknown }): string[] | null => {
+    if (service.network_mode) return null;
+    if (Array.isArray(service.networks)) return service.networks as string[];
+    if (service.networks) return Object.keys(service.networks);
+    return ['default'];
+  };
+  for (const file of ['../compose.yaml', '../deployment/self-host/compose.yaml']) {
+    const source = parse(await readFile(new URL(file, import.meta.url), 'utf8'));
+    const browser = members(source.services.browser);
+    assert.ok(browser?.length, `${file}: the browser declares no network`);
+    assert.ok(!browser.includes('default'), `${file}: the browser joins the default network`);
+    for (const [name, service] of Object.entries<{ networks?: unknown; network_mode?: unknown }>(
+      source.services,
+    )) {
+      if (name === 'browser') continue;
+      const theirs = members(service) ?? [];
+      const shared: string[] = browser.filter((network) => theirs.includes(network));
+      assert.deepEqual(shared, [], `${file}: ${name} shares ${shared.join(', ')} with the browser`);
+    }
+  }
+});
+
 test('local startup protects data through its private root and preserves workspace mount traversal', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'nod-local-directories-'));
   const root = join(parent, 'data');

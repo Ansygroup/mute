@@ -31,6 +31,7 @@ services:
     mem_limit: 8g
     cpus: ${NOD_BROWSER_CPUS:-6}
     shm_size: 1g
+    networks: [browser]
     volumes:
       - browser-data:/data
     tmpfs:
@@ -90,6 +91,9 @@ services:
       interval: 2s
       timeout: 3s
       retries: 10
+networks:
+  browser:
+
 volumes:
   postgres-data:
   workspace-tools:

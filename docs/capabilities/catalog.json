@@ -125,7 +125,7 @@
       "test": "sandbox, sandbox-run",
       "measurement": "cold start ~3.5ms, RSS ~1.9MB, image 0MB",
       "spec": null,
-      "testCount": 41
+      "testCount": 42
     },
     {
       "name": "Free-tier router",
