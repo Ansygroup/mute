@@ -911,7 +911,6 @@ test(
             const initial = await transport.pairing!();
             assert.ok(initial.pairingId);
             assert.equal(sockets[0].config.logger?.level, 'silent');
-            assert.equal(sockets[0].config.maxMsgRetryCount, 0);
             assert.equal(sockets[0].config.shouldSyncHistoryMessage?.({}), false);
             sockets[0].events.emit('connection.update', { qr: 'synthetic-qr' });
             assert.equal((await transport.pairing!()).qr, 'synthetic-qr');
@@ -923,6 +922,8 @@ test(
             assert.equal((await transport.pairing!()).state, 'connecting');
             sockets[0].events.emit('connection.update', { connection: 'open' });
             assert.equal((await transport.pairing!()).qr, undefined);
+            const linkedAt = (await transport.pairing!()).linkedAt;
+            assert.ok(linkedAt && Date.parse(linkedAt) <= Date.now());
             assert.equal(await transport.cancelPairing!(initial.pairingId!), false);
             assert.equal(await transport.cancelPairing!(initial.pairingId!, true), false);
             await sockets[0].config.auth.keys.set({
@@ -991,6 +992,11 @@ test(
               requestId: 'history-request',
               messages: [envelope('history')],
             });
+            sockets[0].events.emit('messages.upsert', {
+              type: 'notify',
+              requestId: 'placeholder-resend',
+              messages: [envelope('resent-after-decrypt-failure')],
+            });
             await transport.poll!(
               async (message) => {
                 collected.push(message);
@@ -1003,8 +1009,23 @@ test(
             assert.deepEqual(
               collected.map((message) => message.messageId),
               mode === 'other-phone'
-                ? ['owner', 'image', 'quoted', 'lid', 'unmapped-lid', 'ahead-of-local-clock']
-                : ['owner', 'image', 'quoted', 'lid', 'ahead-of-local-clock'],
+                ? [
+                    'owner',
+                    'image',
+                    'quoted',
+                    'lid',
+                    'unmapped-lid',
+                    'ahead-of-local-clock',
+                    'resent-after-decrypt-failure',
+                  ]
+                : [
+                    'owner',
+                    'image',
+                    'quoted',
+                    'lid',
+                    'ahead-of-local-clock',
+                    'resent-after-decrypt-failure',
+                  ],
             );
             if (mode === 'other-phone') assert.equal(collected[4].threadId, '77777777@lid');
             assert.deepEqual(
@@ -1130,7 +1151,11 @@ test(
               messageId: 'owner',
               status: 'Synthetic live work',
             });
-            assert.deepEqual(presence, [['composing', jid]]);
+            assert.deepEqual(
+              presence.filter(([state]) => state === 'composing'),
+              mode === 'own-number' ? [] : [['composing', jid]],
+            );
+            const beforeReply = presence.length;
             if (mode === 'own-number') {
               await assert.rejects(
                 transport.post({
@@ -1152,6 +1177,11 @@ test(
               replyToText: 'Fixture task question',
               attachments: [audioFile('reply.ogg', 'audio/ogg', oggOpus(1))],
             });
+            for (let tick = 0; tick < 3; tick++)
+              await new Promise((resolve) => setImmediate(resolve));
+            const afterReply = presence.slice(beforeReply).map(([state]) => state);
+            assert.ok(afterReply.includes('unavailable'));
+            assert.equal(afterReply.includes('paused'), mode !== 'own-number');
             assert.equal(sent[0].content.text, '*Task complete*');
             assert.equal(sent[1].content.ptt, true);
             assert.equal(sent[1].content.mimetype, 'audio/ogg; codecs=opus');
@@ -1396,6 +1426,8 @@ test(
             );
             const uncertainId = sent.at(-1)!.id;
             failSend = false;
+            const linkedAtBefore = (await transport.pairing!()).linkedAt;
+            assert.ok(linkedAtBefore);
             await transport.close();
             await assert.rejects(
               Promise.resolve(
@@ -1410,6 +1442,7 @@ test(
               Buffer.from([1, 2, 3]),
             );
             resumed.events.emit('connection.update', { connection: 'open' });
+            assert.equal((await transport.pairing!()).linkedAt, linkedAtBefore);
             const beforeEcho = collected.length;
             resumed.events.emit('messages.upsert', {
               type: 'notify',
@@ -1626,7 +1659,7 @@ test('Telegram voice, contact and location replies still send when the message t
   ]);
 });
 
-test('WhatsApp keeps a linked device that cannot connect for five minutes', async (t) => {
+test('WhatsApp keeps a linked device through outages and stops after repeated 405s', async (t) => {
   type Factory = NonNullable<Parameters<typeof createWhatsAppLinkedTransport>[0]['createSocket']>;
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const settle = async () => {
@@ -1659,6 +1692,13 @@ test('WhatsApp keeps a linked device that cannot connect for five minutes', asyn
   };
 
   const unscanned = await start(new Map());
+  unscanned.events.emit('connection.update', { qr: 'first-code' });
+  assert.equal((await unscanned.transport.pairing!()).rescan, undefined);
+  unscanned.events.emit('creds.update', { advSecretKey: 'rotated-secret' });
+  unscanned.events.emit('connection.update', { qr: 'second-code' });
+  const rescan = await unscanned.transport.pairing!();
+  assert.equal(rescan.qr, 'second-code');
+  assert.equal(rescan.rescan, true);
   await fiveMinutes();
   assert.equal((await unscanned.transport.pairing!()).state, 'expired');
 
@@ -1681,6 +1721,18 @@ test('WhatsApp keeps a linked device that cannot connect for five minutes', asyn
   });
   await fiveMinutes();
   assert.notEqual((await restarted.transport.pairing!()).state, 'expired');
+  assert.match(saved.get('creds') ?? '', /12025550102/);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    restarted.events.emit('connection.update', {
+      connection: 'close',
+      lastDisconnect: { error: { output: { statusCode: 405 } } },
+    });
+    await fiveMinutes();
+  }
+  const refused = await restarted.transport.pairing!();
+  assert.equal(refused.state, 'failed');
+  assert.match(refused.error ?? '', /\(405\)\. Update Mute/);
   assert.match(saved.get('creds') ?? '', /12025550102/);
 });
 
