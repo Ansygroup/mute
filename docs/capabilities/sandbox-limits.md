@@ -30,7 +30,10 @@ and 60 minutes (`src/runtime/task-budget.ts`).
   `apps`, `computer`, `flights`, `web_search`, `fetch_content`, `get_search_content`,
   `source_check` and `codemode` reach the network.
 - With `NOD_SANDBOX_PATHS` set, the workspace is mounted read-only and only the listed folders are
-  bound back writable. Unset means the whole workspace stays writable.
+  bound back writable. Unset means the whole workspace stays writable. This narrowing is built and
+  tested, but as of today no runtime caller sets a task's paths, so it is inactive: every task's
+  folder stays fully writable in its container. That is recorded as an open gap until a caller opts
+  in.
 - A path outside the workspace, or one containing `..`, is refused before the command starts.
 - `NOD_SANDBOX_SECONDS` wraps the command in `timeout -k 5`, so the limit is enforced by the
   sandbox and not only by the caller.
