@@ -22,6 +22,10 @@ To stop the stack without deleting data:
 docker compose stop
 ```
 
+## Restarting after a failure
+
+The server container runs under a supervisor, `scripts/supervise.mjs`, which is the image's command. It starts the server again when the process exits, and it stops and starts it again when the server stops answering `/api/health` three times in a row, after it has had two minutes to start. It makes at most five restarts in ten minutes. Past that it exits, and Docker's restart policy brings the container back with the server still failing, so a broken start cannot loop quietly. `docker compose logs server` shows each restart and why it happened.
+
 Start it again with `docker compose up -d --wait`. Don't use `docker compose down --volumes` or delete the installation's volumes unless you intend to remove its data.
 
 ## Back up
@@ -41,10 +45,10 @@ The command stops the server, browser, and workspace while it copies data. It re
 | `.env`                   | Server access token, Vault key, database password, and your environment settings.             |
 | `postgres.dump`          | A logical PostgreSQL backup of conversations, settings, schedules, and encrypted credentials. |
 | `server-data.tar.gz`     | Server state, transcripts, and local profile data.                                            |
-| `workspace-data.tar.gz`  | Files created in Mute's workspace.                                                             |
+| `workspace-data.tar.gz`  | Files created in Mute's workspace.                                                            |
 | `workspace-tools.tar.gz` | Installed workspace tools and their files.                                                    |
 | `browser-data.tar.gz`    | Browser profiles and saved browser state.                                                     |
-| `source-commit`          | The bundle or source checkout revision to restore before starting Mute.                        |
+| `source-commit`          | The bundle or source checkout revision to restore before starting Mute.                       |
 | `complete`               | The marker required by the restore command.                                                   |
 
 The destination must not exist. The command creates private files and refuses a custom `DATABASE_URL`. For an external database, coordinate its backup with copies of the four data volumes while Mute is stopped.
