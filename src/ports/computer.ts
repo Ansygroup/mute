@@ -203,6 +203,8 @@ export interface WorkspaceExecOptions {
   timeoutMs?: number;
   onData?(chunk: Buffer): void;
   notices?: boolean;
+  /** Kill the command after this many seconds inside the container, via `timeout -k 5`. */
+  sandboxSeconds?: number;
 }
 export type CliSource = { npm: string } | { pypi: string } | { url: string; sha256?: string };
 export interface ConnectedCli {

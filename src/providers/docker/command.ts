@@ -110,6 +110,11 @@ try:
   system='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
   base={'HOME':home,'XDG_CONFIG_HOME':home+'/.config','LANG':'C.UTF-8'}
   steps=[([sys.executable,'-I','-c',${JSON.stringify(cliInstallProgram)},prefix,json.dumps(cli)],{**base,'PATH':system},install),([prefix+'/bin/'+cli['command'],*r['args']],{**base,'PATH':prefix+'/bin:'+system,**env},timeout)]
+ sb=r.get('sandboxSeconds')
+ if sb is not None:
+  if not isinstance(sb,int) or isinstance(sb,bool) or sb<1: raise ValueError()
+  a,e,t=steps[-1]
+  steps[-1]=(['/usr/bin/timeout','-k','5',str(sb)]+a,e,t)
 except Exception:
  if home: shutil.rmtree(home,ignore_errors=True)
  print(json.dumps({'type':'error'}),flush=True)
@@ -320,9 +325,15 @@ export async function runWorkspaceCommand(options: {
   spawn?: WorkspaceCommandLauncher;
   drainTimeoutMs?: number;
   workdir?: string;
+  sandboxSeconds?: number;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
   if (!isWorkspaceContainerName(options.container))
     throw new Error('WORKSPACE_CONTAINER must identify a Mute workspace.');
+  if (
+    options.sandboxSeconds !== undefined &&
+    (!Number.isSafeInteger(options.sandboxSeconds) || options.sandboxSeconds < 1)
+  )
+    throw new Error('The sandbox seconds limit must be a positive whole number of seconds.');
   const id = threadIdentity(options.threadId);
   const launch = (workdir: string) => () =>
     (options.spawn ?? spawn)(
@@ -380,6 +391,7 @@ function runSupervisedCommand(options: {
   onData?(chunk: Buffer): void;
   drainTimeoutMs?: number;
   transportGraceMs?: number;
+  sandboxSeconds?: number;
   launch(): CommandProcess;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
   options.signal?.throwIfAborted();
@@ -395,6 +407,7 @@ function runSupervisedCommand(options: {
       environment: options.environment ?? {},
       timeoutMs,
       maxBytes,
+      ...(options.sandboxSeconds !== undefined && { sandboxSeconds: options.sandboxSeconds }),
       ...(options.cli && { cli: options.cli, installTimeoutMs: cliInstallTimeoutMs }),
     }) + '\n';
   if (Buffer.byteLength(request) > 1024 * 1024)

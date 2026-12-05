@@ -125,7 +125,7 @@
       "test": "sandbox, sandbox-run",
       "measurement": "cold start ~3.5ms, RSS ~1.9MB, image 0MB",
       "spec": null,
-      "testCount": 42
+      "testCount": 44
     },
     {
       "name": "Free-tier router",
@@ -152,7 +152,7 @@
       "test": "container-per-task",
       "measurement": "27 tests without docker, 7 with; each docker run prints its cold start, budget 2 s",
       "spec": "container-per-task.md",
-      "testCount": 38
+      "testCount": 40
     },
     {
       "name": "Per-task tool allowlist",

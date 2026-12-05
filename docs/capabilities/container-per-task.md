@@ -47,7 +47,10 @@ not the path the main agent runs on, and `NOD_TASK_CONTAINERS=off` keeps the old
    container is never widened.
 3. The limits also travel as container environment, so the bubblewrap path and anything reading them
    agree with the launch: `-e NOD_SANDBOX_NETWORK=1|0`, `-e NOD_SANDBOX_PATHS=<folders>` when the
-   task declares paths, and `-e NOD_SANDBOX_SECONDS=<seconds>` when it declares a limit.
+   task declares paths, and `-e NOD_SANDBOX_SECONDS=<seconds>` when it declares a limit. A declared
+   seconds limit is also enforced inside the container, not only carried: the workspace supervisor
+   wraps the command in `timeout -k 5 <seconds>`, so the cap holds even when the caller's own
+   timeout is wider.
 4. The root filesystem is read-only (`--read-only`), capabilities are dropped (`--cap-drop ALL`),
    `no-new-privileges` is set, and `/tmp` and `/run` are tmpfs. Only these paths are writable: the
    task's own folder (`/workspace/<thread>/tasks/<task>/`), the thread's `shared` folder, and the
@@ -106,9 +109,11 @@ Before: 0 tests. The isolation this capability promises was tested nowhere, beca
 nothing to test: the runtime never started a container, it exec'd into the one `compose.yaml`
 started, and the two modules from the first cut of this work had no importer.
 
-After: 27 tests in `tests/container-per-task.test.ts` and `tests/container-per-task-wiring.test.ts`
+After: 29 tests in `tests/container-per-task.test.ts` and `tests/container-per-task-wiring.test.ts`
 that need no docker, and 7 in `tests/container-per-task-docker.test.ts` that need it and skip unless
-`MUTE_DOCKER_TESTS=1` is set. Four of the 27 hold the wiring by name: the runtime asks for a task
+`MUTE_DOCKER_TESTS=1` is set. The seconds enforcement itself is covered without docker: a test in
+`tests/sandbox.test.ts` runs a `sleep 20` through the real supervisor with a one-second limit and
+expects exit 124. Four of the 27 hold the wiring by name: the runtime asks for a task
 workspace with the task's id and limits, the runtime ends that workspace whether the turn succeeds or
 fails, the task-container adapters build containers and start the boot sweep, and
 `NOD_TASK_CONTAINERS=off` builds nothing and starts no sweep. The adapter tests use a fake docker run;
