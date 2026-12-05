@@ -64,7 +64,11 @@ import type { ReplyDelivery, Turn } from './turn.ts';
 import type { ExecutionScope, WorkspaceCommandRecord } from '../shared/execution.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
 import { announce, nextBudgetAlert, type BudgetAlert } from '../shared/budget-alerts.ts';
-import { sessionCeilingReached, sessionCeilingText } from '../shared/session-ceiling.ts';
+import {
+  sessionCeilingNotice,
+  sessionCeilingReached,
+  sessionCeilingText,
+} from '../shared/session-ceiling.ts';
 import { createTaskBudget } from './task-budget.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
@@ -372,6 +376,7 @@ export function createAgentRuntime(dependencies: {
     let checkInStopped = false;
     let announcedBudgetAlerts: BudgetAlert[] = [];
     let sessionCalls = 0;
+    let ceilingStopped = false;
     const overBudget = () =>
       context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
     const countUsage = (event: AgentEvent) => {
@@ -699,7 +704,16 @@ export function createAgentRuntime(dependencies: {
         ) {
           const calls = ceiling.callsUsed + sessionCalls;
           const reached = sessionCeilingReached(ceiling, calls, Date.now());
-          if (reached) throw new Error(sessionCeilingText(ceiling, calls, Date.now(), reached));
+          if (reached) {
+            const text = sessionCeilingText(ceiling, calls, Date.now(), reached);
+            if (!ceilingStopped) {
+              ceilingStopped = true;
+              await context.emit('limit_stopped', text);
+              if (ceiling.kind === 'run')
+                await deliverReply(sessionCeilingNotice(ceiling, calls, Date.now(), reached));
+            }
+            throw new Error(text);
+          }
         }
         if (
           overBudget() &&

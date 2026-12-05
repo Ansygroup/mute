@@ -2,8 +2,14 @@
 export const sessionCeilingCalls = 300;
 /** The longest one stretch of chat work may run before Mute stops it. */
 export const sessionCeilingMinutes = 120;
+/** The most tool calls a scheduled, event or background run may make. */
+export const runCeilingCalls = 200;
+/** The longest a scheduled, event or background run may run. */
+export const runCeilingMinutes = 60;
 
 export interface SessionCeiling {
+  /** `chat` is the owner's own conversation; `run` is work nobody is waiting on turn by turn. */
+  readonly kind?: 'chat' | 'run';
   readonly maxCalls: number;
   readonly maxMinutes: number;
   /** Tool calls this stretch had made before the current turn started. */
@@ -39,9 +45,26 @@ export function sessionCeilingText(
   now: number,
   limit: SessionCeilingLimit,
 ): string {
+  const what = ceiling.kind === 'run' ? 'run' : 'chat';
   const used =
     limit === 'calls'
       ? `has used ${calls} of its ${ceiling.maxCalls} tool calls`
       : `has been working for ${sessionCeilingMinutesUsed(ceiling, now)} of its ${ceiling.maxMinutes} minutes`;
-  return `This chat ${used} in one stretch of work, so Mute stopped new work here. Do no more work on it: reply with where it stands and what is left, and let the owner decide whether to keep going. Replying, mute usage_get and mute limits_update still work.`;
+  if (ceiling.kind === 'run')
+    return `This ${what} ${used}, so Mute stopped new work in it. Do no more work: report what you finished and what is left.`;
+  return `This ${what} ${used} in one stretch of work, so Mute stopped new work here. Do no more work on it: reply with where it stands and what is left, and let the owner decide whether to keep going. Replying, mute usage_get and mute limits_update still work.`;
+}
+
+/** The one message the owner gets when a run nobody is watching is stopped. */
+export function sessionCeilingNotice(
+  ceiling: SessionCeiling,
+  calls: number,
+  now: number,
+  limit: SessionCeilingLimit,
+): string {
+  const used =
+    limit === 'calls'
+      ? `${calls} of its ${ceiling.maxCalls} tool calls`
+      : `${sessionCeilingMinutesUsed(ceiling, now)} of its ${ceiling.maxMinutes} minutes`;
+  return `I stopped a run here: it used ${used}, which is this run's limit. Nothing more will run in it.`;
 }

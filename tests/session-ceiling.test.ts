@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  runCeilingCalls,
+  runCeilingMinutes,
   sessionCeilingCalls,
   sessionCeilingMinutes,
+  sessionCeilingNotice,
   sessionCeilingReached,
   sessionCeilingText,
 } from '../src/shared/session-ceiling.ts';
@@ -39,4 +42,34 @@ test('the message names what was used and keeps replying open', () => {
 test('the shipped ceilings are the approved ones', () => {
   assert.equal(sessionCeilingCalls, 300);
   assert.equal(sessionCeilingMinutes, 120);
+});
+
+test('a run is stopped by its own numbers, not the chat numbers', () => {
+  const run = {
+    kind: 'run' as const,
+    maxCalls: runCeilingCalls,
+    maxMinutes: runCeilingMinutes,
+    callsUsed: 0,
+    startedAt: 1_000_000,
+  };
+  assert.equal(sessionCeilingReached(run, 199, run.startedAt), undefined);
+  assert.equal(sessionCeilingReached(run, 200, run.startedAt), 'calls');
+  assert.equal(sessionCeilingReached(run, 5, run.startedAt + 60 * minute), 'minutes');
+  assert.equal(runCeilingCalls, 200);
+  assert.equal(runCeilingMinutes, 60);
+});
+
+test('a run says what it used and the owner gets one notice', () => {
+  const run = {
+    kind: 'run' as const,
+    maxCalls: 200,
+    maxMinutes: 60,
+    callsUsed: 0,
+    startedAt: 1_000_000,
+  };
+  const text = sessionCeilingText(run, 200, run.startedAt, 'calls');
+  assert.match(text, /This run has used 200 of its 200 tool calls/);
+  assert.match(text, /report what you finished and what is left/);
+  const notice = sessionCeilingNotice(run, 200, run.startedAt, 'calls');
+  assert.match(notice, /I stopped a run here: it used 200 of its 200 tool calls/);
 });

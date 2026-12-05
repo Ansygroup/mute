@@ -81,7 +81,12 @@ import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
-import { sessionCeilingCalls, sessionCeilingMinutes } from '../shared/session-ceiling.ts';
+import {
+  runCeilingCalls,
+  runCeilingMinutes,
+  sessionCeilingCalls,
+  sessionCeilingMinutes,
+} from '../shared/session-ceiling.ts';
 import { spendingLimitReached, spendingLimitText } from './ledger.ts';
 import type { ExecutionEvent } from '../shared/execution.ts';
 import { modelProviderNames, type ModelSelection, type WorkKind } from '../shared/models.ts';
@@ -2801,9 +2806,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     await emit('started', 'Turn started.');
     const checkIn = await dependencies.checkIn?.(turn.session_id, turnId);
     const stretch =
-      turn.source === 'user' || turn.source === 'resume'
+      turn.source === 'user' || turn.source === 'resume' || turn.source === 'schedule'
         ? await dependencies.sessionStretch?.(turn.session_id, turnId).catch(() => undefined)
         : undefined;
+    const ceilingKind: 'chat' | 'run' | undefined =
+      turn.source === 'schedule' || turn.source === 'event' ? 'run' : 'chat';
     const speech = {
       mode: (await dependencies.audioReplies?.()) ?? defaultPreferences.speechReply,
       available: Boolean(dependencies.speech.configured),
@@ -2835,8 +2842,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       ...(stretch
         ? {
             sessionCeiling: {
-              maxCalls: sessionCeilingCalls,
-              maxMinutes: sessionCeilingMinutes,
+              kind: ceilingKind,
+              maxCalls: ceilingKind === 'run' ? runCeilingCalls : sessionCeilingCalls,
+              maxMinutes: ceilingKind === 'run' ? runCeilingMinutes : sessionCeilingMinutes,
               callsUsed: stretch.calls,
               startedAt: stretch.startedAt,
             },

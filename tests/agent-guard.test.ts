@@ -4048,3 +4048,40 @@ test('a chat that has run its minutes stops new work too', async () => {
     },
   );
 });
+
+test('a run that hits its ceiling logs the reason and tells the owner once', async () => {
+  const events: string[] = [];
+  const { replies } = await fixture(
+    async (tools) => {
+      await call(tools, 'apps', { action: 'READ_EVENTS', args: {} });
+      await call(tools, 'apps', { action: 'READ_EVENTS', args: {} });
+      await assert.rejects(
+        call(tools, 'apps', { action: 'READ_EVENTS', args: {} }),
+        /This run has used 2 of its 2 tool calls/,
+      );
+      await assert.rejects(
+        call(tools, 'apps', { action: 'READ_EVENTS', args: {} }),
+        /This run has used 2 of its 2 tool calls/,
+      );
+    },
+    {
+      sessionCeiling: {
+        kind: 'run',
+        maxCalls: 2,
+        maxMinutes: 60,
+        callsUsed: 0,
+        startedAt: Date.now(),
+      },
+      integration: async () => ({}),
+      emit: async (type) => {
+        events.push(type);
+      },
+    },
+  );
+  assert.deepEqual(
+    events.filter((type) => type === 'limit_stopped'),
+    ['limit_stopped'],
+  );
+  assert.equal(replies.length, 1);
+  assert.match(replies[0] ?? '', /I stopped a run here: it used 2 of its 2 tool calls/);
+});
