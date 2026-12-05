@@ -147,6 +147,10 @@ Mute saves the WhatsApp device keys encrypted in its database. The keys stay on 
 
 After a restart or network loss, Mute uses the saved link to connect again. The link stays saved however long WhatsApp can't be reached; only a sign-out from your phone, **Disconnect** or **Start again** removes it. Replies that have not started sending wait while WhatsApp is disconnected. A send with an unclear result is not repeated automatically. This prevents duplicate messages; check Mute if a reply does not arrive.
 
+Mute checks WhatsApp's current web version each time it connects. If WhatsApp turns down Mute's version (error 405) three times in a row, Mute stops trying and shows **Connection failed**: update Mute, then select **Reconnect**. If Mute couldn't reach `web.whatsapp.com` to check the version, the message says so; check the internet connection or firewall. The saved link stays.
+
+Mute tells WhatsApp it's idle after each reply and when it connects, so it doesn't keep your account marked as online.
+
 Each connected channel shows when your last message from it reached Mute, or that none has yet. If you write and that line doesn't change, Mute isn't receiving your messages: check that you write from the linked account or chat. Mute can read the same line when you ask whether a chat app works.
 
 If messages stop, open **Channels** and select **Reconnect** for Telegram or WhatsApp. Mute restarts message delivery with the saved settings. It keeps your paired Telegram account and saved WhatsApp device keys. A saved Telegram webhook is registered again. Telegram polling errors show the service's status and reason on this page.
@@ -190,7 +194,7 @@ When Mute needs you to sign in to a website or enter a code, because no saved lo
 While Mute works on something you asked for in this chat, including a task it started for you, you see **typing…**.
 
 - **Telegram** adds a quoted progress section when a task's first message or chat's opening message arrives as one short text message. Named steps use your conversation language. Without a named step, a running labeled tool appears as **Using Gmail**, **Using Slack**, or **Using local files**. The same fallback applies to other apps, websites, and MCP servers. Known tools without a label, such as code and commands, appear by their kind of work, such as **Running code**. A web search appears as **Searching** and its first query, or **Searching the web** without one, and a page read as **Reading** and its site. These fallbacks, and the note shown while Mute retries a failed model request, are in English. The section updates quietly in place and disappears when work stops. The answer arrives separately. You can keep typing and sending messages, or reply to the first message to correct the task. Long or split messages, attachments, visual cards, files and private sign-in or payment links keep typing status only.
-- **WhatsApp** shows **typing…** while connected. The Meta Cloud API also marks your latest message as read and stops typing after its 24-hour reply window closes. The QR connection has no reply window.
+- **WhatsApp** shows **typing…** while connected, except in **Message yourself**, where WhatsApp doesn't show it. The Meta Cloud API also marks your latest message as read and stops typing after its 24-hour reply window closes. The QR connection has no reply window.
 - **A message you send while Mute works** gets a 👀 reaction in both apps until Mute reads it, so you know it's queued. Mute leaves its own reaction to that message alone.
 
 Typing stays on through slow steps without extra messages. Work Mute starts on its own, such as a reply your notification rule asks for, shows no typing.
