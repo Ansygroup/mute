@@ -110,6 +110,27 @@ Ollama stays last on `127.0.0.1:11434` with `qwen3:0.6b` (override with
 `FREE_TIER_OLLAMA_MODEL`). The gateway probes `/models` at startup and every
 minute; while Ollama is not running the provider is skipped, not an error.
 
+## Adding a provider to the chain
+
+A provider joins the chain only after it answers a real request through the
+gateway, not because its documentation promises a free tier. In order:
+
+1. Measure it with `scripts/free-tier-chain-proof.ts --providers <name>` and put
+   the real latency and status in the table above. A provider that has not
+   answered is written down as unmeasured, never as fast.
+2. Give it a place in the order by measured speed, and keep it out of the chain
+   while its key is unverified. Keys come from environment variables only.
+3. Let the startup self-check pass for it. The self-check is the gate, not a
+   formality: a step whose model the provider no longer serves is dropped from
+   the chain for 24 hours automatically, logged and persisted in
+   `free_tier_state`, so a dead model id cannot sit in the chain answering 404.
+4. Re-run the self-check after any provider model-list change. Model ids rot
+   faster than keys.
+
+A provider whose free tier turns out to need a subscription (Mistral, measured
+402 `billing_no_api_budget_configured`) or a card at signup (Cerebras) stays out
+of the chain and is recorded here with the measurement that decided it.
+
 ## Router behaviour added 2026-12-06 (taken from FreeLLMAPI's ideas)
 
 - **Counters and cooldowns are per (provider, model, key).** `keyEnv` may hold
