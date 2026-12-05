@@ -22,6 +22,7 @@ import type {
   TrustView,
 } from '../shared/trust.ts';
 import { trustStepPage as stepPage } from '../shared/trust.ts';
+import { sessionCeilingCalls, sessionCeilingMinutes } from '../shared/session-ceiling.ts';
 import { becauseOf, type TrustBasis } from './trust-basis.ts';
 import { workKindSql, workOriginSql } from './turn-chain.ts';
 import { recordedAction, toolTitle } from './action-presentation.ts';
@@ -34,6 +35,15 @@ import { analyticsMemoryOperation } from './analytics-events.ts';
 import { captureSettingChanges, type SettingActor } from './analytics-settings.ts';
 
 export const spendingLimitReached = 'This month’s spending limit is reached.';
+
+function sessionView(stretch: { calls: number; startedAt: number }) {
+  return {
+    calls: stretch.calls,
+    maxCalls: sessionCeilingCalls,
+    minutes: Math.max(0, Math.floor((Date.now() - stretch.startedAt) / 60_000)),
+    maxMinutes: sessionCeilingMinutes,
+  };
+}
 export const spendingLimitText = (monthlyUsd: number) =>
   `This month’s $${Number.isInteger(monthlyUsd) ? monthlyUsd : monthlyUsd.toFixed(2)} spending limit is reached.`;
 const defaultTaskUsd = 5;
@@ -849,6 +859,49 @@ export function createLedger({
       : { budgetUsd: taskUsd, spentUsd, ...(planUsd > 0 ? { planUsd } : {}) };
   }
 
+  /**
+   * The tool calls and start time of the stretch of work the owner's last message began in this
+   * session. A new message from the owner starts a new stretch, so the ceiling never blocks a
+   * reply and never runs from the beginning of a long conversation.
+   */
+  async function sessionStretch(
+    sessionId: string,
+    turnId?: string,
+  ): Promise<{ calls: number; startedAt: number }> {
+    const { rows } = await pool.query(
+      `WITH anchor AS (
+         SELECT id,created_at FROM turns
+          WHERE owner_id=$1 AND ($3::text IS NULL OR id::text=$3)
+          ORDER BY created_at DESC,id DESC LIMIT 1),
+       boundary AS (
+         SELECT t.created_at FROM turns t,anchor a
+          WHERE t.owner_id=$1 AND t.session_id=$2 AND t.source IN ('user','task','resume')
+            AND (t.created_at,t.id)<=(a.created_at,a.id)
+          ORDER BY t.created_at DESC,t.id DESC LIMIT 1),
+       start AS (
+         SELECT COALESCE((SELECT created_at FROM boundary),(SELECT created_at FROM anchor),now()) AS at)
+       SELECT (SELECT at FROM start) AS "startedAt",
+         (SELECT count(*) FROM turn_events e JOIN turns u ON u.id=e.turn_id
+           WHERE u.owner_id=$1 AND u.session_id=$2 AND e.type='tool_complete'
+             AND e.created_at>=(SELECT at FROM start))::int AS calls`,
+      [ownerId, sessionId, turnId ?? null],
+    );
+    return {
+      calls: Number(rows[0]?.calls ?? 0),
+      startedAt: new Date(rows[0]?.startedAt ?? Date.now()).getTime(),
+    };
+  }
+
+  /** The newest session's current stretch, for what usage_get shows. */
+  async function currentStretch() {
+    const { rows } = await pool.query(
+      'SELECT session_id FROM turns WHERE owner_id=$1 AND session_id IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 1',
+      [ownerId],
+    );
+    const sessionId = rows[0]?.session_id as string | undefined;
+    return sessionId ? sessionStretch(sessionId) : { calls: 0, startedAt: Date.now() };
+  }
+
   async function attributeMediaUsage(client: PoolClient, ids: string[], turnId: string) {
     if (!ids.length) return;
     await client.query(
@@ -1374,6 +1427,7 @@ export function createLedger({
         outside: [...outside].map(([kind, costUsd]) => ({ kind, costUsd })),
       },
       ...current,
+      session: sessionView(await currentStretch()),
       preparation: await preparationLimit(),
       ...page,
     };
@@ -1518,6 +1572,7 @@ export function createLedger({
     limitReached,
     reachedLimit,
     checkIn,
+    sessionStretch,
     limits,
     setLimits,
     onboard,

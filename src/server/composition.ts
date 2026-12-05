@@ -2486,6 +2486,7 @@ async function initializeApplication(
       },
       spendingLimit: ledger.reachedLimit,
       checkIn: ledger.checkIn,
+      sessionStretch: ledger.sessionStretch,
       scheduleCache: personal.scheduleCache,
       skipTurn: async (sourceId) =>
         sourceId.startsWith('proactivity:') && !(await proactivity.canRun()),
