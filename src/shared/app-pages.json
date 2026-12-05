@@ -3,6 +3,7 @@
   "/tasks": "Scheduled",
   "/apps": "Apps",
   "/channels": "Channels",
+  "/transcribe": "Transcribe",
   "/usage": "Usage",
   "/vault": "Vault",
   "/settings": "Settings",

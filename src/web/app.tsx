@@ -43,6 +43,7 @@ import { ComputerNotice } from './components/computer-notice';
 import { DesktopUpdateToast } from './components/desktop-update-toast';
 import { SidebarToggle } from './components/sidebar-toggle';
 import { CommandPalette, type PaletteAction } from './components/command-palette';
+import { LiveTranscription } from './components/live-transcription';
 import { FeedbackDialog } from './components/feedback-lazy';
 import { createFeedbackCapture } from './lib/feedback-capture';
 import {
@@ -316,6 +317,7 @@ function Workspace({
               <Apps key={session.user!.id} configuration={state?.configuration} onAsk={askInChat} />
             )}
             {path === '/channels' && <Channels />}
+            {path === '/transcribe' && <LiveTranscription />}
             {path === '/templates' && <Templates onDraft={draftInChat} />}
             {path === '/tasks' && (
               <Scheduled onAsk={askInChat} activity={connected ? state?.activity : undefined} />

@@ -4,6 +4,7 @@ import {
   FileText,
   Gauge,
   MessageCircle,
+  Mic,
   Send,
   Vault,
 } from '../components/icons';
@@ -16,6 +17,7 @@ export const sidebarItems = [
   { path: '/usage', label: 'Usage', key: '5', icon: Gauge },
   { path: '/vault', label: 'Vault', key: '6', icon: Vault },
   { path: '/templates', label: 'Templates', key: '7', icon: FileText },
+  { path: '/transcribe', label: 'Transcribe', key: '8', icon: Mic },
 ] as const;
 
 const redirectedPaths: Record<string, string> = { '/features': '/' };
