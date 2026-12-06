@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "translator bench: arabic into english on the chat model",
+      "type": "shell",
+      "command": "node scripts/translator-bench.mjs --only-ar nvidia/nemotron-3-ultra-550b-a55b:free",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "BENCH_OUT": "${workspaceFolder}/.bench-chat.json"
+        }
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    }
+  ]
+}
