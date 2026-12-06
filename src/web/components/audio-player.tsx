@@ -23,6 +23,8 @@ export function AudioPlayer(props: AudioPlayerProps) {
 }
 
 function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
+  const [streamed, setStreamed] = useState(Boolean(item.streamUrl));
+  const source = streamed && item.streamUrl ? item.streamUrl : item.url;
   const container = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const frame = useRef(0);
@@ -55,6 +57,9 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
   }, []);
   useEffect(() => {
     if (!visible || failed) return;
+    // A streamed reply has no file to read, and reading it would stall the
+    // Player until the last sentence had been made anyway.
+    if (streamed && item.streamUrl) return;
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
     void loadAudioWaveform(item.url, item.size, 0, signal)
@@ -65,7 +70,7 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [visible, item.url, item.size, failed]);
+  }, [visible, item.url, item.size, failed, streamed, item.streamUrl]);
   useEffect(() => {
     if (duration > 0) onDuration?.(duration);
   }, [duration, onDuration]);
@@ -114,7 +119,7 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
     >
       <audio
         ref={audio}
-        src={visible ? item.url : undefined}
+        src={visible ? source : undefined}
         preload="metadata"
         onDurationChange={(event) => {
           const value = event.currentTarget.duration;
@@ -139,6 +144,12 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
         onTimeUpdate={(event) => setCurrent(event.currentTarget.currentTime)}
         onError={() => {
           stopFollowing();
+          // A browser that cannot read a clip of unknown length still plays the
+          // Stored file, which is the same voice.
+          if (streamed && item.streamUrl) {
+            setStreamed(false);
+            return;
+          }
           setFailed(true);
         }}
       />

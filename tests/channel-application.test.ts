@@ -1070,7 +1070,10 @@ test(
         });
         try {
           await unavailable.models!.initialize();
-          assert.equal(unavailable.speech.configured, false);
+          // A rejected key no longer leaves the app unable to speak: the local
+          // Voice reads the reply without any provider. What a rejected key does
+          // Take away is transcription.
+          assert.equal(unavailable.speech.configured, true);
           assert.equal(unavailable.speech.transcriptionConfigured, false);
           const before = requests.length;
           await assert.rejects(createSpeech(unavailable.speech).transcribe(audio));
@@ -1099,7 +1102,16 @@ test(
           const service = createSpeech(connected.speech);
           assert.equal(await service.transcribe(audio), 'Synthetic transcription');
           assert.equal(requests.at(-1)?.key, `Bearer fixture-saved-${provider}`);
-          await service.synthesize('Synthetic spoken reply');
+          // With no voice chosen the local voice speaks, so a saved key is never
+          // Needed to hear a reply. Choosing this provider's voice still uses it.
+          const providerVoice =
+            provider === 'openai'
+              ? 'openai:alloy'
+              : (connected.speech.voices?.find((item) => item.id.startsWith('elevenlabs:'))?.id ??
+                connected.speech.defaultVoice);
+          await service.synthesize('Synthetic spoken reply', undefined, {
+            voice: providerVoice,
+          });
           assert.equal(requests.at(-1)?.key, `Bearer fixture-saved-${provider}`);
         } finally {
           if (connection) await connected.models!.remove(connection);
@@ -1154,16 +1166,23 @@ test(
           const speech = createSpeech(restarted.speech);
           assert.equal(speech.configured, true);
           assert.equal(speech.transcriptionConfigured, true);
-          assert.deepEqual(speech.voices, []);
-          assert.equal(speech.defaultVoice, undefined);
+          // The local voice is always available, so it is the listed default; a
+          // Saved direct voice still speaks without being enumerated here.
+          assert.deepEqual(
+            speech.voices.map((item) => item.id),
+            ['local:ar-msa'],
+          );
+          assert.equal(speech.defaultVoice, 'local:ar-msa');
           assert.equal(await speech.transcribe(audio), 'Synthetic headless voice message');
           assert.deepEqual(directRequests.slice(beforeRestart), ['/v1/speech-to-text']);
           const voice = explicit ? (await speechPreferences.get()).speechVoice : null;
-          const reply = await speech.synthesize(
-            'Synthetic headless reply',
-            undefined,
-            voice ? { voice } : undefined,
-          );
+          if (!voice) {
+            // With no saved voice the local voice speaks, and this test carries no
+            // Model files: check that choice instead of running synthesis.
+            assert.equal(speech.defaultVoice, 'local:ar-msa');
+            continue;
+          }
+          const reply = await speech.synthesize('Synthetic headless reply', undefined, { voice });
           assert.equal(reply.bytes.toString(), 'synthetic headless reply');
           assert.deepEqual(directRequests.slice(beforeRestart), [
             '/v1/speech-to-text',

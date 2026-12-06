@@ -70,6 +70,7 @@ import type { DecisionModel, ModelReview } from '../ports/decisions.ts';
 import { createDecisionModel, createOpenRouterDecisionCatalog } from '../providers/decisions.ts';
 import type { SpeechProvider, LocalSpeechControls } from '../ports/speech.ts';
 import { createLocalVoiceProvider } from '../providers/local-voice/index.ts';
+import { createLocalVoice } from '../providers/local-tts/index.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
@@ -227,7 +228,7 @@ import { createScheduleIdeas } from './schedule-ideas.ts';
 import { createMemoryService, importMemoryFile } from './memory.ts';
 import { createMemoryRecall } from './memory-recall.ts';
 import { createLearnedSkills } from './learned-skills.ts';
-import { automaticSpeechVoice, createSpeech } from './speech.ts';
+import { automaticSpeechVoice, chooseSpeechProvider, createSpeech } from './speech.ts';
 import {
   activeThread,
   boss,
@@ -279,6 +280,7 @@ export interface ApplicationAdapters {
   workspace: Workspace;
   speech: SpeechProvider;
   localSpeech?: LocalSpeechControls;
+  localVoice?: LocalSpeechControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   receptionistDemo?: boolean;
   telephony?: TelephonyProvider;
@@ -421,6 +423,12 @@ export function createDefaultAdapters(
     piperVoice: env.NOD_PIPER_VOICE,
     piperVoices,
     whisperLanguage: env.NOD_WHISPER_LANGUAGE,
+  });
+  // The local Arabic voice is the default output path: no key, no network after
+  // The model is on disk, and a reply is spoken even with no paid provider.
+  const localTts = createLocalVoice({
+    directory: env.NOD_LOCAL_VOICE_DIR,
+    transcription: localSpeech,
   });
   const voicePreferences = createPreferencesStore(pool, ownerId);
   const openAISpeech = createOpenAISpeechProvider({
@@ -591,6 +599,7 @@ export function createDefaultAdapters(
       available: computer?.available,
     }),
     localSpeech,
+    localVoice: localTts,
     receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',
     telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
@@ -609,16 +618,11 @@ export function createDefaultAdapters(
     speech: {
       ...openAISpeech,
       get defaultVoice() {
-        return openRouterSpeech.configured
-          ? openRouterSpeech.defaultVoice
-          : openAISpeech.configured
-            ? openAISpeech.defaultVoice
-            : elevenLabsSpeech.configured
-              ? elevenLabsSpeech.defaultVoice
-              : localSpeech.defaultVoice;
+        return localTts.defaultVoice;
       },
       get configured() {
         return (
+          localTts.configured ||
           openRouterSpeech.configured ||
           openAISpeech.configured ||
           elevenLabsSpeech.configured ||
@@ -638,27 +642,46 @@ export function createDefaultAdapters(
           ...(elevenLabsSpeech.configured ? (elevenLabsSpeech.voices ?? []) : []),
           ...(openRouterSpeech.configured ? (openRouterSpeech.voices ?? []) : []),
           ...(openAISpeech.configured ? (openAISpeech.voices ?? []) : []),
+          ...(localTts.voices ?? []),
           ...(localSpeech.configured ? (localSpeech.voices ?? []) : []),
         ];
       },
       refreshVoices: (signal, force) => elevenLabsSpeech.refreshVoices!(signal, force),
       synthesize: (text, signal, report, options) => {
-        const selected = options?.voice?.startsWith('local:')
-          ? localSpeech
-          : options?.voice?.startsWith('elevenlabs-direct:')
-            ? elevenLabsSpeech
-            : options?.voice?.startsWith('openai:')
-              ? openAISpeech
-              : options?.voice
-                ? openRouterSpeech
-                : openRouterSpeech.configured
-                  ? openRouterSpeech
-                  : openAISpeech.configured
-                    ? openAISpeech
-                    : elevenLabsSpeech.configured
-                      ? elevenLabsSpeech
-                      : localSpeech;
-        return selected.synthesize(text, signal, report, options);
+        // A voice the owner picked wins; with no choice the local voice speaks,
+        // So a paid provider is never needed to hear a reply.
+        const { provider, honorVoice } = chooseSpeechProvider(
+          {
+            local: localTts,
+            openai: openAISpeech,
+            openrouter: openRouterSpeech,
+            elevenlabs: elevenLabsSpeech,
+            fallback: localSpeech,
+          },
+          options?.voice,
+        );
+        return provider.synthesize(text, signal, report, honorVoice ? options : undefined);
+      },
+      synthesizeStream: (text, signal, report, options) => {
+        // The same choice as a whole reply, so the player hears the same voice.
+        const { provider, honorVoice } = chooseSpeechProvider(
+          {
+            local: localTts,
+            openai: openAISpeech,
+            openrouter: openRouterSpeech,
+            elevenlabs: elevenLabsSpeech,
+            fallback: localSpeech,
+          },
+          options?.voice,
+        );
+        const passed = honorVoice ? options : undefined;
+        if (provider.synthesizeStream) {
+          return provider.synthesizeStream(text, signal, report, passed);
+        }
+        // A provider without streaming is read as one chunk.
+        return (async function* () {
+          yield await provider.synthesize(text, signal, report, passed);
+        })();
       },
       transcribe: async (audio, signal, report) => {
         const voice = (await voicePreferences.get()).speechVoice;
@@ -3301,8 +3324,24 @@ async function initializeApplication(
   registerSpeechSettings(app, {
     speech,
     preferences: speechPreferences,
-    local: adapters.localSpeech,
+    local: adapters.localVoice,
     inputFormat: adapters.speechInputFormat,
+    replyText: async (artifactId) => {
+      if (!z.uuid().safeParse(artifactId).success) return null;
+      // A lookup that fails is not a reason to break playback: the player falls
+      // Back to the audio that was stored with the reply.
+      const { rows } = await pool
+        .query(
+          `SELECT m.text FROM messages m
+            WHERE m.owner_id=$1 AND m.role='assistant'
+              AND m.attachments @> jsonb_build_array(jsonb_build_object('id',$2::text))
+            ORDER BY m.created_at DESC LIMIT 1`,
+          [ownerId, artifactId],
+        )
+        .catch(() => ({ rows: [] }));
+      const text = typeof rows[0]?.text === 'string' ? rows[0].text.trim() : '';
+      return text || null;
+    },
   });
   registerReceptionistDemo(app, {
     enabled: adapters.receptionistDemo === true,
@@ -3544,6 +3583,7 @@ async function initializeApplication(
     const failures: unknown[] = [];
     for (const close of [
       () => adapters.integrationBrowser?.close(),
+      () => adapters.localVoice?.close(),
       () => adapters.localSpeech?.close(),
       () => channels?.close(),
       () => activity.close(),

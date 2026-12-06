@@ -36,6 +36,8 @@ const fixed: Record<string, string> = {
   'providers/google-flights.ts': 'fixed Google host, query built from validated search fields',
   'providers/otlp/telemetry.ts': 'operator-configured collector endpoint',
   'providers/posthog/analytics.ts': 'operator-configured analytics host',
+  'providers/local-tts/models.ts':
+    'fixed huggingface.co host, revision pinned by commit, bytes checked against a recorded sha256',
   'providers/pi/index.ts': 'model provider calls, browser addresses go through the guard',
   'providers/pi/memory-curator.ts': 'model provider fetch passed through unchanged',
   'providers/pi/models.ts': 'local loopback server for models',

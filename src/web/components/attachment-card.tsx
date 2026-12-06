@@ -221,10 +221,16 @@ function DocumentCard({
   );
 }
 
-function messageFiles(attachments: Artifact[]) {
+function messageFiles(attachments: Artifact[], streamAudio = false) {
   const owned = [...new Map(attachments.map((artifact) => [artifact.id, artifact])).values()]
     .filter((artifact) => ownedArtifactUrl(artifact.url))
-    .map((artifact): ImagePreview => ({ ...artifact, downloadUrl: artifact.url }));
+    .map((artifact): ImagePreview => ({
+      ...artifact,
+      downloadUrl: artifact.url,
+      ...(streamAudio && attachmentKind(artifact.mimeType ?? '', artifact.name) === 'audio'
+        ? { streamUrl: `/api/speech/reply/${artifact.id}` }
+        : {}),
+    }));
   const animated = owned.some(
     (item) =>
       item.source === 'sticker' &&
@@ -275,13 +281,16 @@ export function conversationFiles(
 export function MessageAttachments({
   attachments,
   loadDocument = loadPreviewPdf,
+  spokenReply = false,
 }: {
   attachments: Artifact[];
   loadDocument?: LoadPdf;
+  /** True for an assistant reply, whose audio can be made while it plays. */
+  spokenReply?: boolean;
 }) {
   const drawer = useArtifactDrawer();
   const container = useRef<HTMLDivElement>(null);
-  const { visual, rest } = messageFiles(attachments);
+  const { visual, rest } = messageFiles(attachments, spokenReply);
   const exposure = JSON.stringify(
     [...visual.slice(0, 4), ...rest].map((item) => [item.id, item.mimeType, item.name]),
   );
