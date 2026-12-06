@@ -3,7 +3,6 @@
 // Made throws away the head start the sentence-by-sentence voice buys.
 
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import test from 'node:test';
 import Fastify from 'fastify';
 import { createLocalVoice } from '../src/providers/local-tts/index.ts';
@@ -13,10 +12,8 @@ import type { SpeechService } from '../src/server/speech.ts';
 const directory = process.env.LOCAL_VOICE_DIR ?? '/tmp/voicemodels';
 
 test('the preview route starts sending audio before the clip is finished', async (t) => {
-  if (!existsSync(`${directory}/speech.onnx`)) {
-    t.skip('the voice models are not on this machine');
-    return;
-  }
+  // The model downloads and verifies on first use, the same path an install
+  // Takes, so this check runs on a fresh machine instead of skipping there.
   const voice = createLocalVoice({ directory });
   const speech = {
     configured: true,
@@ -72,10 +69,6 @@ test('the preview route starts sending audio before the clip is finished', async
 });
 
 test('a spoken reply is made while it plays', async (t) => {
-  if (!existsSync(`${directory}/speech.onnx`)) {
-    t.skip('the voice models are not on this machine');
-    return;
-  }
   const voice = createLocalVoice({ directory });
   const speech = {
     configured: true,
