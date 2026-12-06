@@ -147,14 +147,14 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     source: 'tmpfs',
     target: '/tmp',
     readOnly: false,
-    options: 'size=536870912',
+    options: 'tmpfs-size=536870912',
   });
   mounts.push({
     kind: 'tmpfs',
     source: 'tmpfs',
     target: '/run',
     readOnly: false,
-    options: 'size=16777216',
+    options: 'tmpfs-size=16777216',
   });
 
   const key = limitsKey(input.limits);
