@@ -37,6 +37,7 @@ import {
 import { openDevtools } from './devtools.ts';
 import { pacedFrames, screencastSocket } from './live-pacing.ts';
 import { watchBrowser } from './browser-watch.ts';
+import { canRebindAfter, tabGone } from './tab-recovery.ts';
 import {
   createScreenStore,
   daemonDeadline,
@@ -466,6 +467,63 @@ export function createAgentBrowserComputer(options: {
     state.seenTabs.clear();
   }
 
+  /*
+   * Counted so a rebind rate that climbs stops reading as flake: above roughly
+   * one in a hundred actions the tab is dying for a reason worth finding.
+   */
+  let tabActions = 0;
+  let tabRebinds = 0;
+
+  function noteTabRebind(state: BrowserState, action: string, reason: string) {
+    tabRebinds += 1;
+    try {
+      console.warn(
+        JSON.stringify({
+          event: 'browser_tab_rebound',
+          session: browserSessionId(state.id),
+          action,
+          reason,
+          rebinds: tabRebinds,
+          actions: tabActions,
+        }),
+      );
+    } catch {}
+  }
+
+  async function rebindTab(
+    state: BrowserState,
+    socket: string,
+    lastUrl: string | undefined,
+    action: string,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const listed = await requestDaemon(socket, { action: 'tab_list' }, signal).catch(
+      () => undefined,
+    );
+    const tabs = Array.isArray((listed as { tabs?: unknown } | undefined)?.tabs)
+      ? ((listed as { tabs: { tabId: string; targetId?: string; url?: string }[] }).tabs ?? [])
+      : [];
+    const same = lastUrl ? tabs.find((tab) => tab.url === lastUrl) : undefined;
+    const pick = same ?? tabs[0];
+    if (pick) {
+      await requestDaemon(socket, { action: 'tab_switch', tabId: pick.tabId }, signal);
+      state.targetId = pick.targetId ?? pick.tabId;
+      noteTabRebind(state, action, same ? 'switched_same_url' : 'switched_other_tab');
+      return true;
+    }
+    /*
+     * No tab to switch to and no url to reopen: say so instead of running the
+     * next action against a blank page.
+     */
+    if (!lastUrl) {
+      noteTabRebind(state, action, 'no_url');
+      return false;
+    }
+    await requestDaemon(socket, { action: 'open', url: lastUrl }, signal);
+    noteTabRebind(state, action, 'opened_last_url');
+    return true;
+  }
+
   async function followTabs(state: BrowserState, signal?: AbortSignal) {
     if (!state.socket || !state.root || !owner.watch?.open()) return;
     const tabs = owner.watch.tabs(state.root);
@@ -739,9 +797,27 @@ export function createAgentBrowserComputer(options: {
     if (state.socket && !['tab_switch', 'tab_close', 'close'].includes(action))
       await followTabs(state, options.signal);
     if (state.socket) {
-      const result = await drainInterruptedCommand(state, action, () =>
-        requestDaemon(state.socket!, request, options.signal, options.timeoutMs, options.maxBytes),
-      );
+      const socket = state.socket;
+      tabActions += 1;
+      const send = () =>
+        requestDaemon(socket, request, options.signal, options.timeoutMs, options.maxBytes);
+      let result: Record<string, unknown>;
+      try {
+        result = await drainInterruptedCommand(state, action, send);
+      } catch (error) {
+        const gone = tabGone(error);
+        if (!gone) throw error;
+        /*
+         * A rebind is worth one retry for a read, and never for a click or a
+         * fill: that may already have reached the page before the tab died.
+         */
+        if (!canRebindAfter(action, error)) {
+          noteTabRebind(state, action, 'refused_write');
+          throw error;
+        }
+        if (!(await rebindTab(state, socket, gone.lastUrl, action, options.signal))) throw error;
+        result = await drainInterruptedCommand(state, action, send);
+      }
       if (action === 'close') {
         const started = Date.now();
         while (await stat(state.socket!).catch(() => null)) {

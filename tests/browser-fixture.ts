@@ -82,7 +82,12 @@ export function createBrowserFixture(options: Options, preferRealSocket = false)
       return run(executable, args, input);
     },
     daemonCommand: async (path, command, signal, timeoutMs) => {
-      await onDaemonCommand?.(structuredClone(command));
+      const injected = await onDaemonCommand?.(structuredClone(command));
+      /*
+       * A callback that returns an error makes the daemon answer with it, which
+       * is how a test reproduces a tab that died under a live session.
+       */
+      if (injected instanceof Error) throw injected;
       const session = [...sessions].find(([id]) => path === resolve(socketDir, `${id}.sock`))?.[1];
       if (!session) return existingDaemonCommand(path, command, signal, timeoutMs);
       if (command.action === 'tab_list') {
@@ -114,6 +119,8 @@ export function createBrowserFixture(options: Options, preferRealSocket = false)
           ],
         };
       }
+      // Rebinding after a dead tab switches to a tab the fixture already has.
+      if (command.action === 'tab_switch') return {};
       const args =
         command.action === 'navigate'
           ? ['open', String(command.url)]
