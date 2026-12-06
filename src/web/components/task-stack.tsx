@@ -390,10 +390,14 @@ export function TaskChip({
   task,
   running,
   answerId,
+  alternative,
+  onUseAlternative,
 }: {
   task: Task;
   running: boolean;
   answerId?: string;
+  alternative?: string;
+  onUseAlternative?(): void;
 }) {
   const inStack = started(task) || task.status === 'needs_you' || running;
   const state =
@@ -439,10 +443,19 @@ export function TaskChip({
       )}
     </>
   );
+  const useAlternative =
+    task.status === 'failed' && alternative && onUseAlternative
+      ? { label: alternative, run: onUseAlternative }
+      : undefined;
   if (!action)
     return (
       <div className="task-chip" data-status={state}>
         {content}
+        {useAlternative && (
+          <button type="button" className="task-chip-use" onClick={() => useAlternative.run()}>
+            Use {useAlternative.label}
+          </button>
+        )}
       </div>
     );
   return (

@@ -787,8 +787,27 @@ export function createDefaultAdapters(
 
 const devTools = developmentMode && !desktopMode;
 
-function alternativeModel(models: ApplicationAdapters['models']) {
+export function alternativeModel(models: ApplicationAdapters['models']) {
   const view = models?.view();
+  for (const backup of view?.backups ?? []) {
+    if (
+      backup.connectionId === view?.selection?.connectionId &&
+      backup.modelId === view?.selection?.modelId
+    ) {
+      continue;
+    }
+    const connection = view?.connections.find((item) => item.id === backup.connectionId);
+    if (!connection || connection.status !== 'connected') continue;
+    const choice = connection.models.find((item) => item.id === backup.modelId);
+    if (!choice) continue;
+    if (models?.issue({ connectionId: connection.id, modelId: choice.id })) continue;
+    return {
+      connectionId: connection.id,
+      modelId: choice.id,
+      effort: defaultEffort(choice),
+      label: `${modelProviderNames[connection.provider]} · ${choice.name}`,
+    };
+  }
   const other = view?.connections.find(
     (item) =>
       item.id !== view.selection?.connectionId &&

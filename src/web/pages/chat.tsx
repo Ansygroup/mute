@@ -852,6 +852,14 @@ export function Chat({
         task={task}
         running={live.some((item) => item.taskId === task.id)}
         answerId={answer?.id}
+        alternative={
+          task.status === 'failed' ? state.configuration.modelAlternative?.label : undefined
+        }
+        onUseAlternative={
+          task.status === 'failed' && state.configuration.modelAlternative
+            ? () => void recover(state.configuration.modelAlternative)
+            : undefined
+        }
       />
     );
   };
