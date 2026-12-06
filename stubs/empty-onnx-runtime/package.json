@@ -1,0 +1,8 @@
+{
+  "name": "@mute/empty-onnx-runtime",
+  "version": "1.0.0",
+  "description": "A local stand-in for the native ONNX runtime that @huggingface/transformers asks for. Nothing imports this on purpose.",
+  "private": true,
+  "type": "module",
+  "exports": "./index.js"
+}

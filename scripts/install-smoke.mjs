@@ -22,13 +22,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { NATIVE_RUNTIME_VERSION } from './onnx-runtime.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const models = process.argv[2] ?? process.env.LOCAL_VOICE_DIR ?? '/tmp/voicemodels';
-const version = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).dependencies[
-  'onnxruntime-node'
-];
-if (!version) throw new Error('onnxruntime-node is not a dependency.');
+const version = NATIVE_RUNTIME_VERSION;
 
 const work = mkdtempSync(path.join(tmpdir(), 'mute-install-smoke-'));
 try {

@@ -9,7 +9,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { InferenceSession } from 'onnxruntime-node';
+import { onnxRuntime, type OnnxSession } from './runtime.ts';
 import { splitPhrases } from './arabic.ts';
 import { createDiacritizer, type Diacritizer } from './diacritize.ts';
 import { ensureModels, modelDirectory } from './models.ts';
@@ -128,7 +128,7 @@ export async function loadEngine(
 ): Promise<LocalVoiceEngine> {
   const directory = options.directory ?? modelDirectory();
   const paths = await ensureModels(directory, options.onProgress);
-  const ort = await import('onnxruntime-node');
+  const ort = await onnxRuntime();
   const meta = JSON.parse(
     await readFile(paths.get('speech.json') ?? join(directory, 'speech.json'), 'utf8'),
   ) as SpeechModelMeta;
@@ -137,10 +137,8 @@ export async function loadEngine(
   const diacritizerConfig = JSON.parse(
     await readFile(paths.get('diacritizer.json') ?? join(directory, 'diacritizer.json'), 'utf8'),
   ) as { sym2id: Record<string, number> };
-  const speech: InferenceSession = await ort.InferenceSession.create(paths.get('speech.onnx')!);
-  const tagger: InferenceSession = await ort.InferenceSession.create(
-    paths.get('diacritizer.onnx')!,
-  );
+  const speech: OnnxSession = await ort.InferenceSession.create(paths.get('speech.onnx')!);
+  const tagger: OnnxSession = await ort.InferenceSession.create(paths.get('diacritizer.onnx')!);
   const diacritizer: Diacritizer = createDiacritizer({
     session: tagger,
     config: diacritizerConfig,
@@ -218,8 +216,8 @@ export async function loadEngine(
     stream,
     synthesize,
     async close() {
-      await speech.release();
-      await tagger.release();
+      await speech.release?.();
+      await tagger.release?.();
     },
   };
 }
