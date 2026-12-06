@@ -4,6 +4,8 @@ import {
   completionProblem,
   defaultOutput,
   layoutShape,
+  messageBody,
+  messageProblem,
   outputProblems,
   repeatsShape,
   sourceConditionProblem,
@@ -116,4 +118,47 @@ test('every rule reports together, so one answer can be held to all four', () =>
   });
   assert.equal(problems.length, 3);
   assert.equal(outputProblems({ next: prose }).length, 0);
+});
+
+test('rule 4: details without a request are refused, and go through when asked for', () => {
+  assert.match(
+    messageProblem({ text: 'All three merged.', details: ['#242 3ffdbfd9'] }) ?? '',
+    /details only when they were asked for/,
+  );
+  assert.equal(
+    messageProblem({ text: 'All three merged.', details: ['#242 3ffdbfd9'], detailsAsked: true }),
+    undefined,
+  );
+  assert.equal(messageBody('All three merged.', ['#242 3ffdbfd9'], false), 'All three merged.');
+  assert.equal(
+    messageBody('All three merged.', ['#242 3ffdbfd9'], true),
+    'All three merged.\n\n#242 3ffdbfd9',
+  );
+});
+
+test('rule 3: a stated condition with no source read behind it is refused', () => {
+  assert.match(
+    messageProblem({ text: "Piper's licence is MIT, so we can ship it." }) ?? '',
+    /read from that source/,
+  );
+  assert.equal(
+    messageProblem({
+      text: "Piper's licence is MIT, so we can ship it.",
+      conditions: [
+        {
+          url: 'https://github.com/rhasspy/piper',
+          condition: 'MIT, from the LICENSE file at the repository root',
+          readAt: '2026-12-06T00:00:00Z',
+        },
+      ],
+    }),
+    undefined,
+  );
+  assert.match(
+    messageProblem({
+      text: 'The plan costs what the page says.',
+      conditions: [{ url: 'https://example.test', condition: '', readAt: '2026-12-06T00:00:00Z' }],
+    }) ?? '',
+    /empty/,
+  );
 });

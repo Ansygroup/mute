@@ -21,6 +21,7 @@ import {
 import { appPagePath } from '../shared/app-links.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
+import { messageBody, messageProblem } from '../shared/output-rules.ts';
 import { Value } from '@sinclair/typebox/value';
 import {
   appConfirmation,
@@ -494,6 +495,20 @@ export const toolDefinitions = {
       presentation: Type.Optional(presentation),
       replyToMessageId: Type.Optional(Type.String({ pattern: '^[0-9a-fA-F-]{36}$' })),
       intent: Type.Optional(literals(['update', 'final', 'handoff'])),
+      details: Type.Optional(
+        Type.Array(Type.String({ minLength: 1, maxLength: 1000 }), { maxItems: 8 }),
+      ),
+      detailsAsked: Type.Optional(Type.Boolean()),
+      conditions: Type.Optional(
+        Type.Array(
+          Type.Object({
+            url: Type.String({ minLength: 1, maxLength: 2048 }),
+            condition: Type.String({ minLength: 1, maxLength: 600 }),
+            readAt: Type.String({ minLength: 1, maxLength: 40 }),
+          }),
+          { maxItems: 6 },
+        ),
+      ),
     }),
     true,
   ),
@@ -1616,6 +1631,14 @@ export function nodTools(
               });
       if (!p.text.trim() && !visual)
         throw new MessageRejectedError('empty_message', 'A text answer or visual is required.');
+      const rules = messageProblem({
+        text: p.text,
+        conditions: p.conditions,
+        details: p.details,
+        detailsAsked: p.detailsAsked,
+      });
+      if (rules) throw new MessageRejectedError('message_rules', rules);
+      const body = messageBody(p.text, p.details, p.detailsAsked);
       const pick = visual && presentationPick(visual);
       if (pick && p.intent === 'final')
         throw new MessageRejectedError(
@@ -1624,9 +1647,9 @@ export function nodTools(
         );
       const delivery =
         p.intent === 'handoff'
-          ? await turn.reply(p.text, undefined, p.replyToMessageId, visual, true)
+          ? await turn.reply(body, undefined, p.replyToMessageId, visual, true)
           : await turn.reply(
-              p.text,
+              body,
               undefined,
               p.replyToMessageId,
               visual,

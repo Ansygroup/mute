@@ -64,11 +64,22 @@ it next to the answer it belongs to:
 - `The condition itself is empty.`
 - `A source condition needs the time it was read.`
 
+## Where the fields live
+
+Rules three and four need data the send tool did not carry, so `send_message`
+takes three more optional fields: `conditions` — one `{ url, condition, readAt }`
+per outside source a condition is stated about, `details` — the lines that belong
+behind the result, and `detailsAsked` — whether the owner asked for them. A
+message that breaks either rule is refused with the failure reason
+`message_rules`, and the body that goes out is the result alone unless the
+details were asked for.
+
 ## Measurement
 
-Thirteen tests: eight in `tests/output-rules.test.ts` for the rules themselves,
-five in `tests/reply-gate-rules.test.ts` for the wiring. 13/13 bad cases refused
-and 13/13 good cases accepted.
+17 tests: 10 in `tests/output-rules.test.ts` for the rules themselves,
+six in `tests/reply-gate-rules.test.ts` for the gate, and one in
+`tests/agent-guard.test.ts` that sends through the real tool and checks what
+reached the owner. Every bad case is refused and every good case accepted.
 
 The wiring is `createReplyGate.check` in `src/server/reply-gate.ts`, which every
 message passes through on its way out. A refusal throws `ReplyNotVerified` with
