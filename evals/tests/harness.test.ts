@@ -76,6 +76,7 @@ import {
   type Run,
 } from '../src/trace.ts';
 import { changes, compareTable, html, markdown, runsTable, terminal } from '../src/report.ts';
+import mixedDay from '../src/scenarios/memory-mixed-day.ts';
 import { fingerprint, scenarios } from '../src/scenarios/index.ts';
 import { createSession, type Session } from '../src/session.ts';
 import { createStackRequest, loadWaitingTurnSql, repository, type Stack } from '../src/stack.ts';
@@ -4832,4 +4833,27 @@ test('a named set selects only its own scenarios', () => {
   assert.ok(chosen.length > 0);
   assert.ok(chosen.every((item) => item.set === 'happy-path'));
   assert.throws(() => select({ tier: 'full', set: 'no-such-set', ignoreWindow: true }));
+});
+
+test('an allowed memory resend needs a compaction in an earlier turn', () => {
+  const instruction = (id: string) =>
+    JSON.stringify({
+      mode: 'conversation',
+      memoryForThisRequest: JSON.stringify({ facts: [], messages: [{ id }] }),
+    });
+  const repeats = (ids: string[], compactionTurns: string[]) => {
+    const run = {
+      prompts: ids.map((id, index) => ({ turnId: `t${index}`, instruction: instruction(id) })),
+      compactions: compactionTurns.length,
+      compactionTurns,
+      schedules: [],
+    } as unknown as Run;
+    const result = JSON.parse(mixedDay.evidence!(run, {} as never)) as {
+      conversationEvidence: Array<{ repeated: number }>;
+    };
+    return result.conversationEvidence.map((turn) => turn.repeated);
+  };
+  assert.deepEqual(repeats(['a', 'a', 'a'], []), [0, 1, 1]);
+  assert.deepEqual(repeats(['a', 'a', 'a'], ['t1']), [0, 1, 0]);
+  assert.deepEqual(repeats(['a', 'a'], ['']), [0, 1]);
 });

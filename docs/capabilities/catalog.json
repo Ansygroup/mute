@@ -341,7 +341,7 @@
       "test": "output-rules, reply-gate-rules, agent-guard",
       "measurement": "17 tests green; every bad case refused and every good case accepted; a refused message is one the model can rewrite, and the body sent is the result alone unless details were asked for",
       "spec": "output-rules.md",
-      "testCount": 87
+      "testCount": 108
     }
   ]
 }
