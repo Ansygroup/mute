@@ -7,7 +7,7 @@
 // Runtime this app already ships instead of a second copy of it, and its
 // Attribution is recorded in desktop/licenses/speech.md.
 
-import type { InferenceSession } from 'onnxruntime-node';
+import type { OnnxSession } from './runtime.ts';
 
 // Label 0 is a non-letter, 1 is a letter with no haraka, then the harakat and
 // Their shadda and tanwin combinations, in the order the model was trained on.
@@ -65,7 +65,7 @@ export interface Diacritizer {
 }
 
 export interface DiacritizerOptions {
-  session: InferenceSession;
+  session: OnnxSession;
   config: { sym2id: Record<string, number> };
   /** The runtime's Tensor constructor, passed in so this module loads no native code. */
   Tensor: new (type: 'int64', data: BigInt64Array, dims: number[]) => unknown;
