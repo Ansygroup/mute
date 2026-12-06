@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test, { describe } from 'node:test';
 import { createTranslator } from '../src/server/translator.ts';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
+  createVoiceLogFile,
   failureCode,
   withSpeechTiming,
   withTranslateTiming,
@@ -222,5 +227,68 @@ describe('engine choice', () => {
     assert.equal(engineFor('en', 'ar'), 'local');
     assert.equal(engineFor('ar', 'ar'), 'local');
     assert.equal(engineFor('auto', 'en'), 'model');
+  });
+});
+
+describe('the file sink', () => {
+  test('appends a line per translation to voice-timing.jsonl, with no words in it', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'voice-timing-'));
+    try {
+      const log = createVoiceLogFile(join(directory, 'logs'));
+      const translator = withTranslateTiming(
+        createTranslator({ local: line('محلي'), chat: line('chat', 'chat-model') }),
+        log,
+      );
+
+      await translator.translate({ text: 'الجلسة اتأجلت للخميس', from: 'ar', to: 'en' });
+      await translator.translate({ text: 'The meeting moved', from: 'en', to: 'ar' });
+
+      const written = await readFile(join(directory, 'logs', 'voice-timing.jsonl'), 'utf8');
+      const rows = written.trim().split('\n');
+      assert.equal(rows.length, 2);
+      const first = JSON.parse(rows[0]);
+      assert.equal(first.event, 'translate');
+      assert.equal(first.engine, 'model');
+      assert.equal(typeof first.translate_ms, 'number');
+      assert.ok(!written.includes('الجلسة'), 'the file must not carry the spoken text');
+      assert.ok(!written.includes('The meeting'), 'the file must not carry the spoken text');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('rolls over once at the limit and starts a fresh file', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'voice-timing-'));
+    try {
+      const log = createVoiceLogFile(join(directory, 'logs'), 120);
+      log({ event: 'tts', provider: 'local-tts', tts_ms: 10, ok: true });
+      log({ event: 'tts', provider: 'local-tts', tts_ms: 20, ok: true });
+      log({ event: 'tts', provider: 'local-tts', tts_ms: 30, ok: true });
+
+      const live = await readFile(join(directory, 'logs', 'voice-timing.jsonl'), 'utf8');
+      const rolled = await readFile(join(directory, 'logs', 'voice-timing.jsonl.1'), 'utf8');
+      assert.ok(live.trim().split('\n').length >= 1);
+      assert.ok(rolled.trim().split('\n').length >= 1);
+      assert.ok(!existsSync(join(directory, 'logs', 'voice-timing.jsonl.2')), 'one old copy only');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test('a write that cannot land never stops the translation', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'voice-timing-'));
+    try {
+      const blocked = join(directory, 'not-a-directory');
+      await writeFile(blocked, 'x');
+      const log = createVoiceLogFile(blocked);
+      const translator = withTranslateTiming(
+        createTranslator({ local: line('محلي'), chat: line('chat') }),
+        log,
+      );
+      const result = await translator.translate({ text: 'x', from: 'en', to: 'ar' });
+      assert.equal(result.text, 'محلي');
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 });

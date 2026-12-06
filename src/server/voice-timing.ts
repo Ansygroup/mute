@@ -6,6 +6,8 @@
  * carries times, the engine and the voice, and never the words.
  */
 
+import { appendFileSync, existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { errorCode } from '../shared/error-code.ts';
 import type { SpeechProvider } from '../ports/speech.ts';
 import { engineFor, type TranslationEngine, type Translator } from '../ports/translator.ts';
@@ -102,7 +104,7 @@ export function withTranslateTiming(
  */
 export function withSpeechTiming(
   provider: SpeechProvider,
-  log: VoiceLog = logToStdout,
+  log: VoiceLog = defaultVoiceLog(),
 ): SpeechProvider {
   const timed: SpeechProvider = {
     ...provider,
@@ -156,4 +158,39 @@ export function withSpeechTiming(
     };
   }
   return timed;
+}
+
+/** One old file is kept: when the live file reaches this size it becomes `...jsonl.1`. */
+export const ROTATE_BYTES = 5 * 1024 * 1024;
+
+/**
+ * The sink that makes the numbers readable later: one JSON line per translation and per
+ * piece of speech, appended to `voice-timing.jsonl`. It creates its directory, rolls the
+ * file over once at five megabytes, and never throws: a failed write must not stop a turn.
+ */
+export function createVoiceLogFile(directory: string, limit: number = ROTATE_BYTES): VoiceLog {
+  const file = join(directory, 'voice-timing.jsonl');
+  let size = -1;
+  return (line) => {
+    try {
+      mkdirSync(directory, { recursive: true });
+      if (size < 0) size = existsSync(file) ? statSync(file).size : 0;
+      const encoded = `${JSON.stringify(line)}\n`;
+      const bytes = Buffer.byteLength(encoded);
+      if (size + bytes > limit) {
+        renameSync(file, `${file}.1`);
+        size = 0;
+      }
+      appendFileSync(file, encoded);
+      size += bytes;
+    } catch {
+      // Timing is worth less than the conversation: a failed write is dropped, not thrown.
+    }
+  };
+}
+
+/** Where the lines go: the data directory when the app has one, otherwise stdout. */
+export function defaultVoiceLog(): VoiceLog {
+  const root = process.env.NOD_DATA_ROOT;
+  return root ? createVoiceLogFile(join(root, 'logs')) : logToStdout;
 }
