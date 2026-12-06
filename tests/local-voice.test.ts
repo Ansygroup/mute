@@ -25,6 +25,22 @@ function wavBytes(samples: number[], rate = 16000) {
   return bytes;
 }
 
+/** One second of a tone loud enough to sit above the silence gate. */
+function speechWav(seconds = 1, rate = 16000) {
+  const samples = Array.from({ length: Math.round(rate * seconds) }, (_, index) =>
+    Math.round(9800 * Math.sin((2 * Math.PI * 220 * index) / rate)),
+  );
+  return wavBytes(samples, rate);
+}
+
+/** One second of near-silence. */
+function silentWav(seconds = 1, rate = 16000) {
+  const samples = Array.from({ length: Math.round(rate * seconds) }, (_, index) =>
+    index % 2 === 0 ? 12 : -12,
+  );
+  return wavBytes(samples, rate);
+}
+
 test('local voice provider transcribes and synthesizes via configured binaries', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -54,8 +70,14 @@ test('local voice provider transcribes and synthesizes via configured binaries',
   const audio = await provider.synthesize('hello');
   assert.equal(audio.mimeType, 'audio/wav');
   assert.ok(audio.bytes.length > 44);
-  const text = await provider.transcribe!({ bytes: wavBytes([0, 8000, -8000, 0]), mimeType: 'audio/wav', name: 'a.wav' });
+  // A real note is a second of speech above the silence gate, not four samples.
+  const text = await provider.transcribe!({ bytes: speechWav(), mimeType: 'audio/wav', name: 'a.wav' });
   assert.equal(text, 'hello world');
+  // Silence is refused before the recognizer is asked to invent a line.
+  await assert.rejects(
+    provider.transcribe!({ bytes: silentWav(), mimeType: 'audio/wav', name: 'b.wav' }),
+    { message: /No speech was heard/ },
+  );
 });
 
 test('local voice provider reports unconfigured without binaries', async () => {
