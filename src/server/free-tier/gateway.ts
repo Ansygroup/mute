@@ -26,7 +26,7 @@ export const unavailableBody = () => ({
   error: {
     message: 'The assistant is unavailable right now. Please try again in a moment.',
     type: 'service_unavailable',
-    code: 'model_unavailable',
+    code: 'unavailable',
   },
 });
 
@@ -42,8 +42,18 @@ const PROBE_TIMEOUT_MS = 20_000;
 
 export interface FreeTierGateway {
   state: RouterState;
+  /** Run the health check now instead of waiting for the next scheduled one. */
+  probe(): Promise<void>;
   close(): void;
 }
+
+/** Health checks run on this cadence for every model in the chain. */
+export const PROBE_INTERVAL_MS = 15 * 60_000;
+
+/** Owner-side only: the app's access check guards everything under /api. */
+export const STATUS_PATH = '/api/free-tier/status';
+
+const PROBE_HISTORY_MS = 24 * 60 * 60_000;
 
 function tokensFrom(text: string): number {
   try {
@@ -63,6 +73,58 @@ function tokensFrom(text: string): number {
  * installs stay localhost). Provider keys come from environment variables
  * and are forwarded upstream without ever being logged or stored.
  */
+/**
+ * The answer a customer sees, with the model layer taken out of it.
+ * Rebuilt from a whitelist so no upstream field can name a provider or a model:
+ * The id is ours, the model is the alias the caller asked for, and the rest is
+ * The assistant's own output and the token counts.
+ */
+export function sanitizeAnswer(text: string, alias: unknown): string {
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return text;
+  }
+  const usage = parsed.usage as Record<string, unknown> | undefined;
+  const choices = Array.isArray(parsed.choices)
+    ? (parsed.choices as Record<string, unknown>[])
+    : [];
+  const answer: Record<string, unknown> = {
+    id: `mute-${createHash('sha256').update(text).digest('hex').slice(0, 24)}`,
+    object: 'chat.completion',
+    created: typeof parsed.created === 'number' ? parsed.created : Math.floor(Date.now() / 1000),
+    model: typeof alias === 'string' && alias ? alias : 'mute',
+    // Only the assistant's own output: upstream extras such as a provider's
+    // Thought signature name the provider and never reach a caller.
+    choices: choices.map((choice) => {
+      const message = (choice.message ?? {}) as Record<string, unknown>;
+      const kept: Record<string, unknown> = {
+        role: typeof message.role === 'string' ? message.role : 'assistant',
+        content: message.content ?? '',
+      };
+      if (message.tool_calls) kept.tool_calls = message.tool_calls;
+      if (message.function_call) kept.function_call = message.function_call;
+      return {
+        index: choice.index ?? 0,
+        message: kept,
+        finish_reason: choice.finish_reason ?? null,
+      };
+    }),
+  };
+  // Usage is rebuilt field by field: providers add their own timings and
+  // Reasoning counters that fingerprint the upstream model.
+  if (usage) {
+    const kept: Record<string, number> = {};
+    for (const field of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
+      const value = usage[field];
+      if (typeof value === 'number') kept[field] = value;
+    }
+    answer.usage = kept;
+  }
+  return JSON.stringify(answer);
+}
+
 export function registerFreeTierGateway(
   app: FastifyInstance,
   options: {
@@ -89,20 +151,34 @@ export function registerFreeTierGateway(
   /** One tiny request per chain step: a model the provider no longer serves leaves the chain. */
   const probeProvider = async (provider: FreeProvider) => {
     if (provider.local) {
+      let status = 0;
+      const localStarted = performance.now();
       try {
         const response = await fetchFn(`${provider.baseUrl}/models`, {
           signal: AbortSignal.timeout(2_000),
         });
+        status = response.status;
         setLocalAvailable(state, provider, response.ok);
       } catch {
         setLocalAvailable(state, provider, false);
       }
+      const ok = status >= 200 && status < 300;
+      store.probe({
+        provider: provider.name,
+        model: provider.model,
+        ok,
+        status,
+        reason: ok ? undefined : 'not-running',
+        latencyMs: Math.round(performance.now() - localStarted),
+        at: Date.now(),
+      });
       return;
     }
     const route = pickRoute([provider], state);
     if (!route) return;
     let status = 0;
     let text = '';
+    const started = performance.now();
     try {
       const response = await fetchFn(`${provider.baseUrl}/chat/completions`, {
         method: 'POST',
@@ -121,6 +197,15 @@ export function registerFreeTierGateway(
     }
     const ok = status >= 200 && status < 300;
     recordOutcome(state, route, { ok, status, detail: text });
+    store.probe({
+      provider: provider.name,
+      model: provider.model,
+      ok,
+      status,
+      reason: ok ? undefined : (route.state.lastReason ?? 'unknown'),
+      latencyMs: Math.round(performance.now() - started),
+      at: Date.now(),
+    });
     if (ok) {
       console.info(`[free-tier] self-check ${provider.name} ${provider.model}: ok`);
       return;
@@ -146,6 +231,10 @@ export function registerFreeTierGateway(
       await probeProvider(provider);
     }
   };
+
+  const scheduled =
+    options.probe !== false ? setInterval(() => void probeChain(), PROBE_INTERVAL_MS) : undefined;
+  scheduled?.unref?.();
 
   if (options.probe !== false)
     void (async () => {
@@ -220,11 +309,12 @@ export function registerFreeTierGateway(
         at,
       });
       if (ok) {
+        const answer = sanitizeAnswer(text, body.model);
         if (cacheOn) {
-          cache.set(key, { at, status, body: text });
+          cache.set(key, { at, status, body: answer });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
         }
-        return reply.code(status).type('application/json').send(text);
+        return reply.code(status).type('application/json').send(answer);
       }
       console.warn(
         `[free-tier] ${route.provider.name} key ${route.key.id} answered ${status}: ${text.slice(0, 200)}`,
@@ -234,7 +324,63 @@ export function registerFreeTierGateway(
     }
   });
 
-  app.get('/v1/free-tier/status', async () => ({ providers: describeChain(chain, state) }));
+  // Owner-side only. Everything under /api is behind the access key the app
+  // Installs, so a customer or an anonymous request never reaches this payload,
+  // Which does name providers and models.
+  app.get(STATUS_PATH, async () => {
+    const history = await store.probes(Date.now() - PROBE_HISTORY_MS, 100);
+    const now = Date.now();
+    const lastByProvider = new Map<string, (typeof history)[number]>();
+    for (const probe of history)
+      if (!lastByProvider.has(probe.provider)) lastByProvider.set(probe.provider, probe);
+    const rows = describeChain(chain, state, now).map((provider) => {
+      const last = lastByProvider.get(provider.name);
+      // Every row says what it can do right now, so a provider that cannot
+      // Answer never reads as if it were in the chain.
+      const health = !provider.configured
+        ? 'unconfigured'
+        : provider.retiredUntil
+          ? 'retired'
+          : !last
+            ? 'unchecked'
+            : last.ok
+              ? 'healthy'
+              : 'unreachable';
+      return {
+        ...provider,
+        health,
+        lastCheckedAt: last ? new Date(last.at).toISOString() : undefined,
+        lastLatencyMs: last?.latencyMs ?? undefined,
+        lastProbeStatus: last?.status ?? undefined,
+        lastProbeReason: last?.reason ?? undefined,
+      };
+    });
+    return {
+      providers: rows,
+      counts: rows.reduce<Record<string, number>>((totals, row) => {
+        totals[row.health] = (totals[row.health] ?? 0) + 1;
+        return totals;
+      }, {}),
+      lastProbe: history[0]?.at ? new Date(history[0].at).toISOString() : null,
+      probeIntervalMs: PROBE_INTERVAL_MS,
+      history: history.map((probe) => ({
+        provider: probe.provider,
+        model: probe.model,
+        ok: probe.ok,
+        status: probe.status,
+        reason: probe.reason ?? null,
+        latencyMs: probe.latencyMs ?? null,
+        checkedAt: new Date(probe.at).toISOString(),
+      })),
+    };
+  });
 
-  return { state, close: () => clearInterval(interval) };
+  return {
+    state,
+    probe: probeChain,
+    close: () => {
+      clearInterval(interval);
+      clearInterval(scheduled);
+    },
+  };
 }

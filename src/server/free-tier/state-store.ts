@@ -27,18 +27,42 @@ export interface RetireEvent {
   reason: string;
 }
 
+/** One health check of one model: what the provider answered, and when. */
+export interface ProbeEvent {
+  provider: string;
+  model: string;
+  ok: boolean;
+  status: number;
+  reason?: string;
+  /** How long the check itself took, in milliseconds. */
+  latencyMs?: number;
+  at: number;
+}
+
 export interface FreeTierStore {
   hydrate(state: RouterState, now?: number): Promise<void>;
   attempt(event: AttemptEvent): void;
   retire(event: RetireEvent): void;
+  /** Record one scheduled health check so the chain's history survives a restart. */
+  probe(event: ProbeEvent): void;
+  /** Health checks newer than `sinceMs`, newest first. */
+  probes(sinceMs: number, limit?: number): Promise<ProbeEvent[]>;
 }
 
 /** No persistence: the router state is all there is. Used when no database is wired. */
 export function createMemoryStore(): FreeTierStore {
+  const probes: ProbeEvent[] = [];
   return {
     async hydrate() {},
     attempt() {},
     retire() {},
+    probe(event) {
+      probes.unshift(event);
+      if (probes.length > 500) probes.length = 500;
+    },
+    async probes(sinceMs, limit = 50) {
+      return probes.filter((probe) => probe.at >= sinceMs).slice(0, limit);
+    },
   };
 }
 
@@ -63,6 +87,21 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS free_tier_usage_lookup
           ON free_tier_usage (provider, model, key_id, kind, at)
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS free_tier_probe (
+          provider text NOT NULL,
+          model text NOT NULL,
+          ok boolean NOT NULL,
+          status integer NOT NULL,
+          reason text,
+          latency_ms integer,
+          checked_at timestamptz NOT NULL
+        )
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS free_tier_probe_lookup
+          ON free_tier_probe (checked_at)
       `);
       await pool.query(`
         CREATE TABLE IF NOT EXISTS free_tier_state (
@@ -196,6 +235,67 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
           console.warn(`[free-tier] could not save quota state: ${(error as Error).message}`);
         }
       })();
+    },
+
+    probe(event) {
+      void (async () => {
+        try {
+          await ensure();
+          await pool.query(
+            `INSERT INTO free_tier_probe
+               (provider, model, ok, status, reason, latency_ms, checked_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+              event.provider,
+              event.model,
+              event.ok,
+              event.status,
+              event.reason ?? null,
+              event.latencyMs ?? null,
+              new Date(event.at).toISOString(),
+            ],
+          );
+          await pool.query(`DELETE FROM free_tier_probe WHERE checked_at < $1`, [
+            new Date(event.at - 7 * RETENTION_MS).toISOString(),
+          ]);
+        } catch (error) {
+          console.warn(`[free-tier] could not save a health check: ${(error as Error).message}`);
+        }
+      })();
+    },
+
+    async probes(sinceMs, limit = 50) {
+      try {
+        await ensure();
+        const rows = await pool.query<{
+          provider: string;
+          model: string;
+          ok: boolean;
+          status: number;
+          reason: string | null;
+          latency_ms: number | null;
+          checked_at: string;
+        }>(
+          `SELECT provider, model, ok, status, reason, latency_ms, checked_at
+             FROM free_tier_probe
+            WHERE checked_at >= $1
+            ORDER BY checked_at DESC
+            LIMIT $2`,
+          [new Date(sinceMs).toISOString(), limit],
+        );
+        return rows.rows.map((row) => ({
+          provider: row.provider,
+          model: row.model,
+          ok: row.ok,
+          status: row.status,
+          reason: row.reason ?? undefined,
+          latencyMs: row.latency_ms ?? undefined,
+          at: new Date(row.checked_at).getTime(),
+        }));
+      } catch (error) {
+        console.warn(`[free-tier] could not read health checks: ${(error as Error).message}`);
+        return [];
+      }
     },
 
     retire(event) {
