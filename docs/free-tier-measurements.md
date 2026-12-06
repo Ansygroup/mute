@@ -198,6 +198,7 @@ tokens, at)` and every cooldown or retired model to `free_tier_state`, then
 - **Cerebras is deferred, not wired**: its signup asks for a card, and this
   project takes no paid key.
 
+
 ## Measured end to end on main (2026-12-06, 02:00 EET)
 
 Driven through `registerFreeTierGateway` and the real `/v1/chat/completions`
@@ -220,3 +221,46 @@ startup: the self-check skips them before any request. Ollama is probed and
 skipped while it is not running. The numbers to watch when this is re-measured
 are the self-check total and the normal p50; the failover cost should stay
 close to one rejected round trip.
+
+## Model health, measured 2026-12-06
+
+A model can disappear without its key changing: the provider retires the id, or
+the project closes. Mute checks for that on its own and keeps answering.
+
+- **A probe runs every 15 minutes** (`PROBE_INTERVAL_MS` in
+  `src/server/free-tier/gateway.ts`) over every configured model in the chain,
+  plus once at startup. Each result is stored as a row in `free_tier_probe`
+  (provider, model, ok, status, reason, latency_ms, checked_at) and kept for seven days.
+- **A removed model leaves the chain for 24 hours**: a 404, `model_not_found`,
+  `end_of_life`, `decommissioned` or "has been retired" answer retires that
+  model, logs it, and persists the retirement in `free_tier_state`.
+- **The customer sees nothing.** The request falls through to the next model and
+  the answer is rebuilt from a whitelist (`sanitizeAnswer`), so no provider
+  name, model id, upstream id, fingerprint or provider extra reaches a caller.
+  With every model gone the caller gets one product sentence and the detail goes
+  to the log.
+- **Every row says what it can do.** Each provider in
+  `GET /api/free-tier/status` carries `health` (healthy, retired, unconfigured,
+  unreachable or unchecked), the time it was last checked, and the latency of
+  that check, plus a count per state. A provider with no key reads as
+  unconfigured instead of reading as if it were in the chain.
+- **Latency is stored on the probe** (`latency_ms` in `free_tier_probe`), so the
+  number that decides the order of the chain survives a restart.
+- **The history is readable** at `GET /api/free-tier/status`, which names
+  providers, models, last probe time and the recent probe rows. That path sits
+  behind the app's access key: an anonymous request or a wrong token gets 401,
+  and the route is not reachable under `/v1`, where customers are.
+  `scripts/free-tier-status-auth-proof.ts` runs those three requests.
+
+Measured with real keys on the merged chain (2026-12-06, 02:15 EET), with the
+first provider's model removed mid-run:
+
+| Step                                  | Result                                                          |
+| ------------------------------------- | --------------------------------------------------------------- |
+| Answer before the removal             | 200, served by groq, 194 ms                                     |
+| Scheduled probe of the whole chain    | 724 ms                                                          |
+| Provider after the removal            | groq retired until the next day, history row `groq 404 retired` |
+| Answer after the removal              | 200, served by gemini, 512 ms                                   |
+| Health after the removal              | groq retired 1 ms, gemini healthy 491 ms, pollinations healthy 232 ms, ollama unreachable 1 ms, openrouter and cloudflare unconfigured |
+| Provider or model name in that answer | none                                                            |
+

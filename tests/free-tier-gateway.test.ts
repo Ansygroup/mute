@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import Fastify from 'fastify';
-import { registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
+import {
+  PROBE_INTERVAL_MS,
+  STATUS_PATH,
+  registerFreeTierGateway,
+  sanitizeAnswer,
+} from '../src/server/free-tier/gateway.ts';
+import { registerLocalAccess } from '../src/server/access.ts';
 import {
   AUTH_COOLDOWN_MS,
   RETIRED_MS,
@@ -237,7 +243,7 @@ test('status endpoint reports counters and key ids, never key values', async () 
     url: '/v1/chat/completions',
     payload: { model: 'x', messages: [] },
   });
-  const res = await app.inject({ method: 'GET', url: '/v1/free-tier/status' });
+  const res = await app.inject({ method: 'GET', url: STATUS_PATH });
   assert.equal(res.statusCode, 200);
   const body = res.json();
   const a = body.providers.find((p: { name: string }) => p.name === 'a-keyless');
@@ -245,6 +251,110 @@ test('status endpoint reports counters and key ids, never key values', async () 
   assert.equal(a.keys[0].usedToday, 1);
   assert.equal(JSON.stringify(body).includes('super-secret-value'), false);
   delete process.env.B_KEY;
+  handle.close();
+});
+
+test('the answer a customer sees carries no provider or model name', () => {
+  const upstream = JSON.stringify({
+    id: 'chatcmpl-from-groq',
+    object: 'chat.completion',
+    model: 'openai/gpt-oss-20b',
+    system_fingerprint: 'fp_groq',
+    provider: 'Groq',
+    choices: [
+      {
+        index: 0,
+        finish_reason: 'stop',
+        message: {
+          role: 'assistant',
+          content: 'OK',
+          extra_content: { google: { thought_signature: 'abc' } },
+        },
+      },
+    ],
+    usage: { total_tokens: 7 },
+  });
+  const clean = sanitizeAnswer(upstream, 'mute');
+  for (const name of ['groq', 'openai/', 'gpt-oss', 'google', 'system_fingerprint', 'provider'])
+    assert.equal(clean.toLowerCase().includes(name), false, `${name} must not reach a caller`);
+  const parsed = JSON.parse(clean);
+  assert.equal(parsed.model, 'mute');
+  assert.equal(parsed.choices[0].message.content, 'OK');
+  assert.equal(parsed.usage.total_tokens, 7);
+});
+
+test('a scheduled probe drops a removed model and the request still answers', async () => {
+  process.env.B_KEY = 'secret';
+  let gone = false;
+  const fetchFn = (async (url: string) => {
+    if (gone && url.startsWith('http://b'))
+      return new Response(JSON.stringify({ error: { code: 'model_not_found' } }), {
+        status: 404,
+        headers: { 'content-type': 'application/json' },
+      });
+    return okResponse(url.startsWith('http://b') ? 'b' : 'a');
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, { chain: [B, A], fetchFn });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const before = await app.inject({ method: 'GET', url: STATUS_PATH });
+  assert.equal(
+    before.json().history.filter((row: { ok: boolean }) => row.ok).length >= 1,
+    true,
+    'the first probe is recorded',
+  );
+
+  // The provider removes the model between probes.
+  gone = true;
+  await handle.probe();
+  const after = await app.inject({ method: 'GET', url: STATUS_PATH });
+  const body = after.json();
+  const b = body.providers.find((p: { name: string }) => p.name === 'b-keyed');
+  assert.ok(b.retiredUntil, 'the removed model is out of the chain');
+  const failure = body.history.find(
+    (row: { provider: string; ok: boolean }) => row.provider === 'b-keyed' && !row.ok,
+  );
+  assert.equal(failure.status, 404);
+  assert.ok(failure.checkedAt, 'the probe is recorded with its time');
+  assert.equal(body.probeIntervalMs, PROBE_INTERVAL_MS);
+
+  const request = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'x', messages: [] },
+  });
+  assert.equal(request.statusCode, 200, 'the customer still gets an answer');
+  assert.equal(request.json().choices[0].message.content, 'ok from a');
+  assert.equal(JSON.stringify(request.json()).includes('b-keyed'), false, 'no provider name leaks');
+  handle.close();
+  delete process.env.B_KEY;
+});
+
+test('the status payload is refused without the owner access key', async () => {
+  const key = 'k'.repeat(43);
+  const app = Fastify();
+  registerLocalAccess(app, 4331, { key, bearer: true });
+  const handle = registerFreeTierGateway(app, {
+    chain: [A],
+    fetchFn: (async () => okResponse('a')) as unknown as typeof fetch,
+    probe: false,
+  });
+  const host = { host: 'localhost:4331' };
+  const anonymous = await app.inject({ method: 'GET', url: STATUS_PATH, headers: host });
+  assert.equal(anonymous.statusCode, 401, 'an anonymous request never sees provider names');
+  const wrong = await app.inject({
+    method: 'GET',
+    url: STATUS_PATH,
+    headers: { ...host, authorization: `Bearer ${'z'.repeat(43)}` },
+  });
+  assert.equal(wrong.statusCode, 401);
+  const owner = await app.inject({
+    method: 'GET',
+    url: STATUS_PATH,
+    headers: { ...host, authorization: `Bearer ${key}` },
+  });
+  assert.equal(owner.statusCode, 200);
+  assert.equal(owner.json().providers[0].name, 'a-keyless');
   handle.close();
 });
 
@@ -262,7 +372,7 @@ test('the self-check removes a model the provider no longer serves', async () =>
   const handle = registerFreeTierGateway(app, { chain: [B], fetchFn });
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(calls.length >= 1, 'the self-check ran');
-  const res = await app.inject({ method: 'GET', url: '/v1/free-tier/status' });
+  const res = await app.inject({ method: 'GET', url: STATUS_PATH });
   assert.ok(res.json().providers[0].retiredUntil, 'the model is retired');
   const request = await app.inject({
     method: 'POST',

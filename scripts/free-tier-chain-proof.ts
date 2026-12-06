@@ -5,7 +5,7 @@
 // API keys come from the environment; the gateway never logs them.
 // Usage: tsx scripts/free-tier-chain-proof.ts [--requests N] [--providers a,b] [--prompt text]
 
-import { registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
+import { STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import { freeTierChain } from '../src/server/free-tier/providers.ts';
 import { describeChain, type FreeProvider } from '../src/server/free-tier/router.ts';
 
@@ -113,7 +113,7 @@ const state = describeChain(chain, gateway.state).map((provider) => ({
   keys: provider.keys,
 }));
 
-const statusHandler = handlers['GET /v1/free-tier/status'];
+const statusHandler = handlers[`GET ${STATUS_PATH}`];
 const status = statusHandler ? await statusHandler({}, {}) : undefined;
 
 gateway.close();
