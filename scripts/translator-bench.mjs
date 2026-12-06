@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// Measure the translator mode's provider cost before choosing one.
-//
-// Twenty lines, ten Arabic and ten English, taken from real written conversations
-// (typed, not recorded; names and links removed). Each line is translated into the
-// other language by every model named on the command line, and the script prints the
-// wall time per line plus a summary. It prints no key and stores none.
+/**
+ * Measure the translator mode's provider cost before choosing one.
+ *
+ * Twenty lines: ten Arabic written here to stand in for the owner's speech, and ten
+ * English lines in a client's voice. Nothing recorded, and none of the owner's own words,
+ * so the sample can leave the machine. Each line is translated into the other language by
+ * every model named on the command line, and the script prints the wall time per line
+ * plus a summary. It prints no key and stores none.
+ */
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const key = process.env.OPENROUTER_API_KEY;
@@ -19,7 +22,9 @@ if (!models.length) {
   console.error('translator-bench: name at least one model');
   process.exit(1);
 }
-const sample = JSON.parse(readFileSync(new URL('./translator-bench.sample.json', import.meta.url), 'utf8'));
+const sample = JSON.parse(
+  readFileSync(new URL('./translator-bench.sample.json', import.meta.url), 'utf8'),
+);
 
 function instruction(to) {
   return [
@@ -53,7 +58,13 @@ async function once(model, item) {
   });
   const body = await response.json();
   const ms = Date.now() - started;
-  if (!response.ok) return { id: item.id, to, ms, error: `${response.status} ${body?.error?.message ?? ''}`.slice(0, 200) };
+  if (!response.ok)
+    return {
+      id: item.id,
+      to,
+      ms,
+      error: `${response.status} ${body?.error?.message ?? ''}`.slice(0, 200),
+    };
   const message = body?.choices?.[0]?.message?.content ?? '';
   return { id: item.id, to, ms, text: String(message).trim() };
 }
@@ -83,5 +94,6 @@ for (const model of models) {
   if (ok.length) console.log(`ms ${JSON.stringify(summary(ok.map((row) => row.ms)))}`);
   if (process.env.BENCH_OUT) writeFileSync(process.env.BENCH_OUT, JSON.stringify(rows, null, 1));
   const failed = rows.filter((row) => row.error);
-  if (failed.length) console.log(`failed ${failed.map((row) => `${row.id}:${row.error}`).join(' | ')}`);
+  if (failed.length)
+    console.log(`failed ${failed.map((row) => `${row.id}:${row.error}`).join(' | ')}`);
 }
