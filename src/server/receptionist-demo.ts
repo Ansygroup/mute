@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { ModelReview } from '../ports/decisions.ts';
 import { SpeechProviderError, type GeneratedAudio } from '../ports/speech.ts';
+import { SpeechSetupError, TranscriptionLengthError } from './speech.ts';
 import {
   businessFactsSchema,
   receptionistGreeting,
@@ -9,6 +10,10 @@ import {
   type BusinessFacts,
   type ReceptionistReply,
 } from './receptionist.ts';
+
+// What a visitor reads when audio is unavailable. No provider, command or settings page.
+const unavailableInput = 'Voice input is not available right now. Type your question instead.';
+const unavailableOutput = 'Voice answers are not available right now.';
 
 export const sampleBusinessFacts: BusinessFacts = businessFactsSchema.parse({
   name: 'Sample Harbor Dental',
@@ -58,6 +63,8 @@ export function registerReceptionistDemo(
 ) {
   const facts = options.facts ?? sampleBusinessFacts;
   const { speech, review } = options;
+  if (!options.enabled)
+    console.warn('receptionist demo is off; set NOD_RECEPTIONIST_DEMO=on to enable it');
   const view = (): ReceptionistDemoView =>
     options.enabled
       ? {
@@ -75,7 +82,8 @@ export function registerReceptionistDemo(
     while (spoken.size > 50) spoken.delete(spoken.values().next().value!);
     return { text: reply.text, handoff: Boolean(reply.handoff) };
   };
-  const off = { error: 'The receptionist demo is off. Set NOD_RECEPTIONIST_DEMO=on to try it.' };
+  // A visitor sees plain words. The switch that turns the demo on stays in the server log.
+  const off = { error: 'The receptionist demo is off.' };
 
   app.get('/api/receptionist-demo', async (_request, reply) => {
     reply.header('Cache-Control', 'no-store');
@@ -103,10 +111,7 @@ export function registerReceptionistDemo(
 
   app.post('/api/receptionist-demo/listen', async (request, reply) => {
     if (!options.enabled) return reply.code(404).send(off);
-    if (!speech?.transcriptionConfigured)
-      return reply
-        .code(409)
-        .send({ error: 'Voice input is not set up. Choose free voices in Settings, Voice.' });
+    if (!speech?.transcriptionConfigured) return reply.code(409).send({ error: unavailableInput });
     const file = await request.file();
     if (!file || file.fieldname !== 'file' || !file.mimetype.startsWith('audio/'))
       return reply.code(400).send({ error: 'Choose an audio recording.' });
@@ -126,8 +131,16 @@ export function registerReceptionistDemo(
         ...replyView(await receptionistReply(facts, question, review, controller.signal)),
       };
     } catch (error) {
-      if (error instanceof SpeechProviderError)
-        return reply.code(400).send({ error: error.message });
+      if (error instanceof TranscriptionLengthError)
+        return reply
+          .code(400)
+          .send({ error: 'That recording is too long. Record a shorter question.' });
+      if (error instanceof SpeechSetupError || error instanceof SpeechProviderError) {
+        console.warn('receptionist demo transcription failed:', error.message);
+        return reply
+          .code(error instanceof SpeechSetupError ? 409 : 503)
+          .send({ error: unavailableInput });
+      }
       throw error;
     } finally {
       reply.raw.off('close', stop);
@@ -136,10 +149,7 @@ export function registerReceptionistDemo(
 
   app.post('/api/receptionist-demo/speak', async (request, reply) => {
     if (!options.enabled) return reply.code(404).send(off);
-    if (!speech?.configured)
-      return reply
-        .code(409)
-        .send({ error: 'Voice output is not set up. Choose free voices in Settings, Voice.' });
+    if (!speech?.configured) return reply.code(409).send({ error: unavailableOutput });
     const { text } = z
       .object({ text: z.string().trim().min(1).max(600) })
       .strict()
@@ -153,8 +163,10 @@ export function registerReceptionistDemo(
       const audio = await speech.synthesize(text, controller.signal);
       return reply.header('Cache-Control', 'no-store').type(audio.mimeType).send(audio.bytes);
     } catch (error) {
-      if (error instanceof SpeechProviderError)
-        return reply.code(400).send({ error: error.message });
+      if (error instanceof SpeechProviderError) {
+        console.warn('receptionist demo speech failed:', error.message);
+        return reply.code(503).send({ error: unavailableOutput });
+      }
       throw error;
     } finally {
       reply.raw.off('close', stop);
