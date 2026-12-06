@@ -33,8 +33,11 @@ type Reply = { stdout?: string; stderr?: string; code?: number };
 
 function fakeSpawn(reply: (args: string[]) => Reply = () => ({})) {
   const calls: string[][] = [];
+  const stdins: string[] = [];
   const spawn = (command: string, args: string[]) => {
     calls.push([command, ...args]);
+    const index = calls.length - 1;
+    stdins[index] = '';
     const child = new EventEmitter() as EventEmitter & Record<string, unknown>;
     const stdin = new PassThrough();
     const stdout = new PassThrough();
@@ -45,7 +48,8 @@ function fakeSpawn(reply: (args: string[]) => Reply = () => ({})) {
     child.kill = () => {};
     const answer = reply(args);
     let sent = false;
-    stdin.on('data', () => {
+    stdin.on('data', (chunk) => {
+      stdins[index] += chunk;
       if (sent) return;
       sent = true;
       if (answer.stderr) stderr.write(answer.stderr);
@@ -54,7 +58,7 @@ function fakeSpawn(reply: (args: string[]) => Reply = () => ({})) {
     });
     return child;
   };
-  return { calls, spawn };
+  return { calls, stdins, spawn };
 }
 
 const exited = () => ({
@@ -139,6 +143,45 @@ test('container per task wiring: a task exec lands in its own container, not the
   assert.ok(args.includes(fake.plan.name));
   assert.ok(!args.includes('nod-workspace'));
   assert.equal(args[args.indexOf('--workdir') + 1], '/workspace/thread-1/tasks/task-1');
+});
+
+test('container per task wiring: a declared seconds limit travels with the exec request', async () => {
+  const spawn = fakeSpawn(exited);
+  const fake = fakeContainers();
+  const workspace = createDockerWorkspace({
+    container: 'nod-workspace',
+    workspaceRoot: root,
+    containers: fake.containers,
+    taskDefaults: defaults,
+    spawn: spawn.spawn as never,
+  });
+  const session = workspace.open({
+    threadId: 'thread-1',
+    workspacePath,
+    signal: new AbortController().signal,
+    task: { id: 'task-1', limits: taskLimits([], { seconds: 7 }) },
+  });
+  const result = await session.exec('true');
+  assert.equal(result.exitCode, 0);
+  const request = JSON.parse(spawn.stdins.at(-1)?.split('\n')[0] ?? '{}');
+  assert.equal(request.sandboxSeconds, 7);
+});
+
+test('container per task wiring: the shared container sends no sandbox seconds', async () => {
+  const spawn = fakeSpawn(exited);
+  const workspace = createDockerWorkspace({
+    container: 'nod-workspace',
+    workspaceRoot: root,
+    spawn: spawn.spawn as never,
+  });
+  const session = workspace.open({
+    threadId: 'thread-1',
+    workspacePath,
+    signal: new AbortController().signal,
+  });
+  await session.exec('true');
+  const request = JSON.parse(spawn.stdins.at(-1)?.split('\n')[0] ?? '{}');
+  assert.ok(!('sandboxSeconds' in request));
 });
 
 test('container per task wiring: a container that is gone is created again and the exec retried', async () => {

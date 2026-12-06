@@ -290,12 +290,20 @@ export function createDockerWorkspace(options: {
             (async () => {
               await ensure();
               try {
-                return await session.exec(script, { ...settings, signal });
+                return await session.exec(script, {
+                  ...settings,
+                  signal,
+                  sandboxSeconds: task.limits.seconds,
+                });
               } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
                 if (!/no such container/i.test(message)) throw error;
                 await ensure(true);
-                return session.exec(script, { ...settings, signal });
+                return session.exec(script, {
+                  ...settings,
+                  signal,
+                  sandboxSeconds: task.limits.seconds,
+                });
               }
             })(),
           );
@@ -324,6 +332,7 @@ type CommandInput = {
   session?: boolean;
   container?: string;
   workdir?: string;
+  sandboxSeconds?: number;
 };
 type CommandResult = { stdout: Buffer; stderr: Buffer; exitCode: number };
 
@@ -520,7 +529,15 @@ export function createCommandWorkspace(options: {
         available,
         async exec(
           script,
-          { input: stdin, environment, signal, timeoutMs = 600_000, onData, notices } = {},
+          {
+            input: stdin,
+            environment,
+            signal,
+            timeoutMs = 600_000,
+            onData,
+            notices,
+            sandboxSeconds,
+          } = {},
         ) {
           const result = await command(
             id,
@@ -539,6 +556,7 @@ export function createCommandWorkspace(options: {
               timeoutMs: Math.max(1000, timeoutMs),
               onData: onData ?? (() => {}),
               session: notices,
+              sandboxSeconds,
               ...target,
             },
           );

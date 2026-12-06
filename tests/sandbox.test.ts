@@ -240,6 +240,34 @@ Server(('::', 8080), Handler).serve_forever()
     },
   );
 
+test('a sandbox seconds limit kills the command through the supervisor', async () => {
+  const { run, close } = await local();
+  try {
+    const started = Date.now();
+    const result = await run(['sh', '-c', 'sleep 20; echo LATE'], {
+      sandboxSeconds: 1,
+      timeoutMs: 60_000,
+    });
+    assert.equal(result.exitCode, 124);
+    assert.ok(!result.stdout.toString('utf8').includes('LATE'));
+    assert.ok(Date.now() - started < 15_000, 'the seconds limit took too long to kill the command');
+  } finally {
+    await close();
+  }
+});
+
+test('a bad sandbox seconds value is refused before the command starts', async () => {
+  const { run, close } = await local();
+  try {
+    await assert.rejects(
+      run(['true'], { sandboxSeconds: 0 }),
+      /sandbox seconds limit must be a positive whole number/,
+    );
+  } finally {
+    await close();
+  }
+});
+
 test('the browser container shares no network with the database or the workspace', async () => {
   const members = (service: { networks?: unknown; network_mode?: unknown }): string[] | null => {
     if (service.network_mode) return null;
