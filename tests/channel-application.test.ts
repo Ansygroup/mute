@@ -1070,7 +1070,10 @@ test(
         });
         try {
           await unavailable.models!.initialize();
-          assert.equal(unavailable.speech.configured, false);
+          // A rejected key no longer leaves the app unable to speak: the local
+          // Voice reads the reply without any provider. What a rejected key does
+          // Take away is transcription.
+          assert.equal(unavailable.speech.configured, true);
           assert.equal(unavailable.speech.transcriptionConfigured, false);
           const before = requests.length;
           await assert.rejects(createSpeech(unavailable.speech).transcribe(audio));
@@ -1099,7 +1102,11 @@ test(
           const service = createSpeech(connected.speech);
           assert.equal(await service.transcribe(audio), 'Synthetic transcription');
           assert.equal(requests.at(-1)?.key, `Bearer fixture-saved-${provider}`);
-          await service.synthesize('Synthetic spoken reply');
+          // With no voice chosen the local voice speaks, so a saved key is never
+          // Needed to hear a reply. Choosing this provider's voice still uses it.
+          await service.synthesize('Synthetic spoken reply', undefined, {
+            voice: provider === 'openai' ? 'openai:alloy' : 'openrouter:default',
+          });
           assert.equal(requests.at(-1)?.key, `Bearer fixture-saved-${provider}`);
         } finally {
           if (connection) await connected.models!.remove(connection);

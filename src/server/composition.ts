@@ -280,6 +280,7 @@ export interface ApplicationAdapters {
   workspace: Workspace;
   speech: SpeechProvider;
   localSpeech?: LocalSpeechControls;
+  localVoice?: LocalSpeechControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   receptionistDemo?: boolean;
   telephony?: TelephonyProvider;
@@ -597,7 +598,8 @@ export function createDefaultAdapters(
       ready: computer?.ready,
       available: computer?.available,
     }),
-    localSpeech: localTts,
+    localSpeech,
+    localVoice: localTts,
     receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',
     telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
@@ -3324,7 +3326,7 @@ async function initializeApplication(
   registerSpeechSettings(app, {
     speech,
     preferences: speechPreferences,
-    local: adapters.localSpeech,
+    local: adapters.localVoice,
     inputFormat: adapters.speechInputFormat,
     replyText: async (artifactId) => {
       if (!z.uuid().safeParse(artifactId).success) return null;
@@ -3583,6 +3585,7 @@ async function initializeApplication(
     const failures: unknown[] = [];
     for (const close of [
       () => adapters.integrationBrowser?.close(),
+      () => adapters.localVoice?.close(),
       () => adapters.localSpeech?.close(),
       () => channels?.close(),
       () => activity.close(),
