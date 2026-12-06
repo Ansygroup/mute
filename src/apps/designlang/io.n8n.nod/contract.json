@@ -1,0 +1,40 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json",
+  "source": "https://designlang.app/docs/cli-reference",
+  "type": "cli",
+  "argv": ["https://law-cinematic.pages.dev/", "--json", "--system-chrome"],
+  "format": "json",
+  "timeoutSeconds": 120,
+  "annotations": {
+    "readOnlyHint": true
+  },
+  "output": {
+    "meta": {
+      "url": "https://law-cinematic.pages.dev/",
+      "title": "Synthetic page title",
+      "status": 200,
+      "timestamp": "2026-12-05T01:32:36.867Z",
+      "elementCount": 230,
+      "pagesAnalyzed": 1
+    },
+    "colors": {
+      "primary": {
+        "hex": "#c08a4e",
+        "rgb": {
+          "r": 192,
+          "g": 138,
+          "b": 78,
+          "a": 1
+        },
+        "hsl": {
+          "h": 31,
+          "s": 47,
+          "l": 53
+        },
+        "count": 22,
+        "confidence": 1
+      }
+    }
+  },
+  "credentials": "none"
+}

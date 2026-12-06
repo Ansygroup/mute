@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "github",
+  "version": "0.1.0",
+  "description": "Read repositories, issues and pull requests from GitHub's hosted MCP server.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Ansygroup",
+    "url": "https://github.com/Ansygroup/ansy-nod"
+  },
+  "extensions": {
+    "io.n8n.nod": {
+      "app": "./io.n8n.nod/app.json"
+    }
+  },
+  "homepage": "https://github.com/github/github-mcp-server"
+}

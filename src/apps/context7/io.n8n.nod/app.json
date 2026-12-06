@@ -1,0 +1,28 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json",
+  "displayName": "Context7",
+  "prompts": [
+    "Find the Context7 docs for Next.js and summarize how routing works.",
+    "Look up the current React hooks documentation and show an example.",
+    "Which libraries does Context7 have for PDF parsing?"
+  ],
+  "requirements": [
+    "Public library docs work without a key; a free Context7 API key raises the rate limits.",
+    "Only public library documentation is available through this connection."
+  ],
+  "limitations": [
+    "Private repositories need a paid Context7 plan and are not covered by this app.",
+    "This app reads documentation only; it does not change the connected libraries or your Context7 account."
+  ],
+  "connection": {
+    "type": "mcp",
+    "server": "context7",
+    "authentication": [
+      "bearer"
+    ]
+  },
+  "icon": "./io.n8n.nod/icon.svg",
+  "categories": [
+    "Developer tools"
+  ]
+}

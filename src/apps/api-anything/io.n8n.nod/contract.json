@@ -1,0 +1,17 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json",
+  "type": "cli",
+  "source": "https://github.com/goodnight000/api-anything/blob/main/docs/REFERENCE.md",
+  "argv": ["sites"],
+  "format": "json",
+  "timeoutSeconds": 60,
+  "annotations": { "readOnlyHint": true },
+  "output": [
+    {
+      "name": "synthetic-site",
+      "source": "bundled",
+      "operations": 2,
+      "description": "Synthetic public site entry"
+    }
+  ]
+}

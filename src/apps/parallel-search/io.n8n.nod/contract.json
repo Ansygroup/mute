@@ -1,0 +1,46 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json",
+  "source": "https://parallel.ai/articles/add-free-web-search-to-coding-agent",
+  "output": {
+    "results": [
+      {
+        "url": "https://www.example.org/sample-page",
+        "title": "Sample page",
+        "excerpts": [
+          "Synthetic excerpt"
+        ]
+      }
+    ]
+  },
+  "type": "mcp",
+  "tool": {
+    "name": "web_search",
+    "description": "Search the public web for an objective and return ranked URLs with excerpts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "objective": {
+          "type": "string"
+        },
+        "search_queries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "objective"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  "input": {
+    "objective": "synthetic objective",
+    "search_queries": [
+      "synthetic query"
+    ]
+  }
+}

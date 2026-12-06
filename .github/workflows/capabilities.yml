@@ -1,0 +1,23 @@
+name: capabilities
+
+# The capability catalogue lives under docs/, so the main check workflow skips docs-only
+# pull requests. This job is cheap (no install, no test suite) and runs on every pull
+# request and on main, so a spec without a row, a row without a test, or a published page
+# that drifted from catalog.json still fails the build.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/capability-check.mjs

@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { taskContainerPlan, type TaskContainerLimits } from '../src/shared/container-per-task.ts';
+import { taskLimits } from '../src/shared/task-limits.ts';
+import {
+  createTaskContainers,
+  endTask,
+  sweepTaskContainers,
+} from '../src/providers/docker/task-containers.ts';
+
+const enabled = process.env.MUTE_DOCKER_TESTS === '1';
+const skip = !enabled && 'set MUTE_DOCKER_TESTS=1 to run the docker cases';
+const image = process.env.NOD_WORKSPACE_IMAGE ?? 'nod-local-workspace';
+const networkName = process.env.NOD_WORKSPACE_NETWORK ?? 'nod-local_default';
+
+function docker(args: string[]) {
+  const result = spawnSync('docker', args, { encoding: 'utf8' });
+  return { stdout: result.stdout ?? '', stderr: result.stderr ?? '', exitCode: result.status ?? 1 };
+}
+
+function root() {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'container-per-task-'));
+  mkdirSync(join(workspaceRoot, 'thread-1', 'tasks', 'task-1', 'drafts'), { recursive: true });
+  mkdirSync(join(workspaceRoot, 'thread-1', 'shared'), { recursive: true });
+  writeFileSync(join(workspaceRoot, 'thread-1', 'note.txt'), 'thread');
+  return workspaceRoot;
+}
+
+const containers = (workspaceRoot: string) =>
+  createTaskContainers({
+    run: async (args) => docker(args),
+    image,
+    workspaceRoot,
+    toolsVolume: process.env.NOD_WORKSPACE_TOOLS_VOLUME ?? 'nod-local_workspace-tools',
+    networkName,
+  });
+
+function inside(name: string, workdir: string, script: string) {
+  return docker(['exec', '--user', 'node', '--workdir', workdir, name, '/bin/sh', '-c', script]);
+}
+
+async function withTask(
+  limits: TaskContainerLimits,
+  body: (name: string, workdir: string) => Promise<void>,
+) {
+  const workspaceRoot = root();
+  const tasks = containers(workspaceRoot);
+  const started = await tasks.ensure({ threadId: 'thread-1', taskId: 'task-1', limits });
+  try {
+    await body(started.plan.name, started.plan.workdir);
+  } finally {
+    await tasks.remove(started.plan.name);
+  }
+}
+
+test('container per task (docker): a quiet task has no network at all', { skip }, async () => {
+  await withTask(taskLimits([]), async (name, workdir) => {
+    const connect = inside(
+      name,
+      workdir,
+      'timeout 5 sh -c "echo > /dev/tcp/1.1.1.1/443" || echo NET-BLOCKED',
+    );
+    assert.match(connect.stdout, /NET-BLOCKED/);
+    const resolve = inside(name, workdir, 'getent hosts example.com || echo DNS-BLOCKED');
+    assert.match(resolve.stdout, /DNS-BLOCKED/);
+  });
+});
+
+test('container per task (docker): a browsing task reaches the network', { skip }, async () => {
+  await withTask(taskLimits(['browser']), async (name, workdir) => {
+    const resolve = inside(name, workdir, 'getent hosts example.com && echo DNS-OK');
+    assert.match(resolve.stdout, /DNS-OK/);
+  });
+});
+
+test(
+  'container per task (docker): the task folder is the only writable workspace path',
+  { skip },
+  async () => {
+    await withTask(taskLimits([]), async (name, workdir) => {
+      assert.match(
+        inside(name, workdir, 'echo hi > drafts/ok.txt && echo TASK-OK').stdout,
+        /TASK-OK/,
+      );
+      assert.doesNotMatch(inside(name, workdir, 'echo no > /etc/mute.txt').stdout, /no/);
+      assert.notEqual(inside(name, workdir, 'echo no > /etc/mute.txt').exitCode, 0);
+      assert.notEqual(inside(name, workdir, 'echo no > /workspace/thread-1/note.txt').exitCode, 0);
+      assert.match(
+        inside(name, workdir, 'echo hi > /workspace/thread-1/shared/ok.txt && echo SHARED-OK')
+          .stdout,
+        /SHARED-OK/,
+      );
+    });
+  },
+);
+
+test(
+  'container per task (docker): a paths limit keeps the rest of the task folder read-only',
+  { skip },
+  async () => {
+    await withTask(taskLimits(['files'], { paths: ['drafts'] }), async (name, workdir) => {
+      assert.match(inside(name, workdir, 'echo hi > drafts/ok.txt && echo OK').stdout, /OK/);
+      assert.notEqual(inside(name, workdir, 'echo no > outputs.txt').exitCode, 0);
+    });
+  },
+);
+
+test(
+  'container per task (docker): ending a task stops an in-flight exec and removes the container',
+  { skip },
+  async () => {
+    const workspaceRoot = root();
+    const tasks = containers(workspaceRoot);
+    const started = await tasks.ensure({
+      threadId: 'thread-1',
+      taskId: 'task-1',
+      limits: taskLimits([]),
+    });
+    const exec = spawn('docker', [
+      'exec',
+      '--user',
+      'node',
+      '--workdir',
+      started.plan.workdir,
+      started.plan.name,
+      '/bin/sh',
+      '-c',
+      'sleep 300',
+    ]);
+    const ended = new Promise<void>((resolve) => exec.on('close', () => resolve()));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const outcome = await endTask({
+      abort: () => {
+        exec.kill('SIGTERM');
+      },
+      settled: ended,
+      remove: () => tasks.remove(started.plan.name),
+      drainMs: 10_000,
+    });
+    assert.ok(['drained', 'forced'].includes(outcome));
+    assert.doesNotMatch(
+      docker(['ps', '-a', '--format', '{{.Names}}']).stdout,
+      new RegExp(started.plan.name),
+    );
+  },
+);
+
+test('container per task (docker): a cold start stays inside its budget', { skip }, async (t) => {
+  const workspaceRoot = root();
+  const tasks = containers(workspaceRoot);
+  const plan = taskContainerPlan({
+    threadId: 'thread-1',
+    taskId: 'task-1',
+    limits: taskLimits([]),
+    workspaceRoot,
+    image,
+    toolsVolume: process.env.NOD_WORKSPACE_TOOLS_VOLUME ?? 'nod-local_workspace-tools',
+    networkName,
+    now: Date.now(),
+  });
+  const budgetMs = 5000;
+  const started = Date.now();
+  await tasks.ensure({ threadId: 'thread-1', taskId: 'task-1', limits: taskLimits([]) });
+  inside(plan.name, plan.workdir, 'true');
+  const coldStartMs = Date.now() - started;
+  await tasks.remove(plan.name);
+  t.diagnostic(`cold start ${coldStartMs} ms, budget ${budgetMs} ms`);
+  assert.ok(
+    coldStartMs < budgetMs,
+    `cold start took ${coldStartMs} ms, past the ${budgetMs} ms budget`,
+  );
+});
+
+test(
+  'container per task (docker): the sweep clears containers left by a crash',
+  { skip },
+  async () => {
+    const workspaceRoot = root();
+    const tasks = containers(workspaceRoot);
+    const started = await tasks.ensure({
+      threadId: 'thread-1',
+      taskId: 'task-1',
+      limits: taskLimits([]),
+    });
+    const removed = await sweepTaskContainers({
+      run: async (args) => docker(args),
+      maxAgeMs: 0,
+      now: () => Date.now() + 1000,
+    });
+    assert.ok(removed.includes(started.plan.name));
+    assert.doesNotMatch(
+      docker(['ps', '-a', '--format', '{{.Names}}']).stdout,
+      new RegExp(started.plan.name),
+    );
+  },
+);

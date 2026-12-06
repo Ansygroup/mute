@@ -1,0 +1,132 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # A docs-only change cannot break the build; it should not take a runner slot.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+# A new push to the same branch makes the previous run pointless: cancel it.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Every test file boots its own server, so running them all at once on a shared
+  # runner made a different 25-30 s wait time out on each run. Run one file at a
+  # time and widen every harness wait by 3x on CI.
+  CI_TIMEOUT_MULT: '3'
+
+jobs:
+  # Types and lint are the two fastest, most common failures. They get their own job so
+  # a broken type is reported in minutes instead of after the full database suite.
+  fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run lint
+
+  check:
+    needs: fast
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nod
+          POSTGRES_PASSWORD: nod_ci
+          POSTGRES_DB: nod_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nod -d nod_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Local voice runtime
+        run: node scripts/local-voice-runtime.mjs
+      - name: Tests with database
+        env:
+          TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
+          MAX_SKIPPED: '20'
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap tests/*.test.ts
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
+          skipped=$(sed -n 's/^# skipped //p' test-results.tap)
+          if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
+      - name: Eval harness tests
+        # These ran nowhere: `tests/*.test.ts` does not cover evals/, so a break there
+        # reached main unseen. They need no database and no Docker.
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=eval-results.tap evals/tests/*.test.ts
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' eval-results.tap
+
+      - name: Shell tests
+        env:
+          JOBS: '2'
+        run: bash scripts/test-parallel.sh
+      - run: node scripts/perf-report.mjs --runs 1
+
+  compose:
+    # A type or lint error fails `fast` in about a minute; booting the whole
+    # stack to discover the same error costs a second runner slot and a second
+    # red check on the same cause.
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Mute with docker compose
+        run: |
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; exit 1; }
+          docker compose ps
+          ui=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/)
+          api=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/api/health)
+          echo "UI $ui, /api/health without access key $api"
+          test "$ui" = 200
+          test "$api" = 401
+      - name: Logs on failure
+        if: failure()
+        run: |
+          sed -E 's/#access=[^[:space:]]+/#access=REMOVED/g' mute.log || true
+          docker compose logs --no-color | tail -n 200 || true
+      - name: Stop and remove
+        if: always()
+        run: docker compose down -v

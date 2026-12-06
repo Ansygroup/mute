@@ -1,0 +1,38 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json",
+  "source": "https://context7.com/docs",
+  "output": {
+    "libraries": [
+      {
+        "id": "/synthetic/library",
+        "name": "Sample library",
+        "description": "Synthetic docs entry"
+      }
+    ]
+  },
+  "type": "mcp",
+  "tool": {
+    "name": "resolve-library-id",
+    "description": "Search for libraries and resolve them to Context7-compatible library IDs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "libraryName": {
+          "type": "string"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "libraryName"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  "input": {
+    "libraryName": "synthetic library"
+  }
+}

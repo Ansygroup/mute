@@ -1,0 +1,23 @@
+# neko runs Chromium on a virtual display and streams it over WebRTC, so a viewer can watch the
+# same browser Mute drives and take control of it. It is opt-in: start it with
+#   docker compose -f deployment/neko/compose.yaml up -d
+# then point Mute at it with MUTE_NEKO_URL=http://127.0.0.1:8080 and restart Mute. Without that
+# variable Mute keeps its own frame stream and never hands out a neko room.
+#
+# The takeover gate lives in Mute (src/server/browser-neko.ts), not here: neko will let anyone who
+# reaches the room drive it, so the room URL must not be published anywhere except through
+# GET /api/browser/neko, which refuses while a credential entry is open.
+services:
+  neko:
+    image: 'ghcr.io/m1k1o/neko/chromium:latest'
+    restart: unless-stopped
+    shm_size: 2gb
+    ports:
+      - '127.0.0.1:8080:8080'
+      - '127.0.0.1:52000-52100:52000-52100/udp'
+    environment:
+      NEKO_DESKTOP_SCREEN: '1920x1080@30'
+      NEKO_MEMBER_MULTIUSER_USER_PASSWORD: ${MUTE_NEKO_USER_PASSWORD:?set MUTE_NEKO_USER_PASSWORD}
+      NEKO_MEMBER_MULTIUSER_ADMIN_PASSWORD: ${MUTE_NEKO_ADMIN_PASSWORD:?set MUTE_NEKO_ADMIN_PASSWORD}
+      NEKO_WEBRTC_EPR: 52000-52100
+      NEKO_WEBRTC_ICELITE: 1

@@ -1,0 +1,8 @@
+{
+  "$schema": "../../src/server/agent-plugins/plugin.schema.json",
+  "name": "nod-light",
+  "version": "0.1.0",
+  "description": "Light-ops helpers for running Nod on small machines.",
+  "license": "Apache-2.0",
+  "keywords": ["light", "ops"]
+}

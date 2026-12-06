@@ -1,0 +1,40 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json",
+  "source": "https://github.com/github/github-mcp-server",
+  "type": "mcp",
+  "tool": {
+    "name": "get_file_contents",
+    "description": "Read a file's contents from a repository.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "owner": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": ["owner", "repo", "path"]
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  "input": {
+    "owner": "synthetic-owner",
+    "repo": "synthetic-repo",
+    "path": "README.md"
+  },
+  "output": {
+    "content": [
+      {
+        "type": "text",
+        "text": "Synthetic file contents"
+      }
+    ]
+  }
+}

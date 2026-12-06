@@ -1,0 +1,117 @@
+---
+title: Your first conversation
+description: Get through Mute's onboarding, start your first task and learn what happens when Mute needs you.
+sidebar:
+  order: 4
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This page walks you through Mute's onboarding, your first tasks and what to do when Mute needs you.
+
+## Onboarding at a glance
+
+Mute opens onboarding the first time you set up an assistant. After the welcome screen, Mute starts preparing its private computer in the background while you optionally connect email, tell it a bit about yourself, choose an AI provider if none is set up yet, decide whether to share conversation traces where they're available, and optionally leave an email address for updates. If you connected email, Mute reads a small sample of it in the meantime to suggest first ideas in chat.
+
+For a local desktop assistant, you connect accounts while Mute prepares its computer. When you connect to a server, setup and saved connections belong to that server. A server that already completed onboarding opens your existing chat.
+
+```mermaid
+flowchart TD
+  start[Welcome] --> about[About you<br/>or skip]:::muted
+  about --> model[Connect a model<br/>if needed]:::accent
+  model --> privacy[Help improve Mute<br/>if relevant]:::muted
+  privacy --> chat([Why Mute and<br/>first ideas in chat]):::go
+```
+
+## Go through onboarding
+
+<Steps>
+
+1. **Choose your assistant.** The welcome screen shows what sets Mute apart, including that Mute checks your connected apps in the background with your model, so those checks count as model usage. When **Share usage data** is on, it also asks you to keep usage data on; select **How Mute uses your data** to see what it includes. Select **Get started**. In the desktop app, select **Connect to a server** instead to use an existing assistant. The desktop app starts preparing its private computer as soon as the welcome screen opens, and the web app as soon as you continue. If the desktop app isn't ready to save your choices yet, it shows a loading screen with the current setup stage. Onboarding opens as soon as it can save them, while the workspace and browser continue preparing in the background.
+
+2. **Connect email (optional).** Select **Connect via Composio** next to **Gmail** or **Outlook**, then sign in and review the permissions, or select **Continue without email** to move to the next setup step. You can connect email later from **Apps**. Google or Microsoft asks you to allow [Composio](/connect/apps/), the service Mute uses to connect apps, as the note under the buttons says. Setup continues after the connection is confirmed. Once you've also answered or skipped the About you questions, Mute starts reading a small sample of recent email in the background to learn what you work on and suggest first ideas. From that sample it keeps only the names of apps that send you notifications, never the email itself. Failed sign-in does not erase your earlier progress. If you go **Back**, **Manage** opens the same account manager as Apps.
+
+3. **Tell Mute about yourself (optional).** Mute asks where you'd like its help, what you do, how big your company is, and what you'd like to take off your plate. You can choose more than one role and more than one task, or choose **Something else** to type your own. Outside **Mostly personal life**, if you run a business, freelance, or work at an agency, Mute also asks whether the help is for you, your clients, or both. **Mostly personal life** still asks what you do but skips that question and the company-size question. **Not now** skips a question, and the pen next to an answer lets you change it. If memory is on, Mute saves your answers as one note in [Memory](/use/memory/) and uses them for your first ideas in chat. Anything you type that looks like a password, key, or card number is left out. When **Share usage data** is on, Mute says before the first question that your answers reach the Mute team as usage data. It saves the fixed choices on the analytics ID's profile and never includes what you type in **Something else**; see [Analytics](/deploy/analytics/). If Mute cannot confirm analytics received the choices, select **Continue without retrying** to move on, or **Retry sharing** to try again. The first attempt may already have reached analytics.
+
+4. **Connect a model (only if none is set up).** Choose a provider, or select **More providers** to search all supported services. The **OpenAI** row notes that you can sign in with a ChatGPT Plus or Pro plan at no extra cost. See [Connect a model](/connect/models/) for required credentials and cloud settings. Mute skips this step when the selected model is available and has no known connection issue. This also applies to models configured through server environment variables.
+
+   To use an [OpenAI-compatible model server](/connect/local-models/), choose **Your own server** and enter an address reachable from Mute's server. Choose a model if prompted, then select **Continue**. Mute checks the model in the background. You can finish setup while it runs. Chat shows the result if the connection needs attention.
+
+   If the selected model's last request failed, setup tells you. Select **Details** to read the service's reason. Model status updates when Mute reports a change or you return to its window. If a failure is reported before you reach the model step, Mute includes that step when you continue. You stay on your current screen. You can choose another model or provider. Mute keeps the model step visible when you return to setup with a known failure. You can still continue with the selected model, unless the service rejected its key or sign-in with HTTP 401; then setup asks you to add the connection again. A saved connection does not prove that a request will succeed.
+
+   While setting up a provider, **Back** returns to the provider list. From that list, **Back** returns to About you.
+
+5. **Help improve Mute.** Mute asks whether you'll share conversation traces, and says that it shares basic usage data, which is on by default. Select **Share traces** or **Not now**; either one saves your choice and continues, and traces stay off unless you share them. To see what each one includes and what's never shared, select **How Mute uses your data**. You can change both later in **Settings → Privacy & data**; see [What leaves the machine](/trust/privacy/#what-leaves-the-machine). Where traces aren't available, this step only says that usage data is shared and offers **Continue**. Mute skips this step when traces aren't available and usage data isn't shared.
+
+</Steps>
+
+Setup finishes after the last step in the web app or a desktop client connected to a server. For a local assistant, Mute also turns on **Open at login** so it's ready when you sign in to your computer. You can turn it off in **Settings → General**. If its computer is still preparing, Mute shows a loading screen and opens chat when ready. Finishing setup always opens chat, even while first ideas are still being prepared. A startup failure offers **Try again** without clearing your connections. If workspace preparation fails, Mute shows the error returned by the service. Select **Details** for its HTTP status, when available. Retrying clears that error while Mute checks readiness again. If setup needs a model connection, Mute sends you back to that step.
+
+You can add more later from **Apps** and **Channels** in the sidebar. See [Connect apps](/connect/apps/) and [Channels](/use/channels/).
+
+To revisit setup in your browser, open `/onboarding?replay=1` on your Mute address. This returns to Welcome while keeping saved connections and settings.
+
+Finishing setup opens chat rather than following links received during setup, including the Apps return link from sign-in.
+
+## Start your first task
+
+Mute opens the conversation with a short hello. Once you've sent a message, Mute doesn't post the hello or idea cards, even when you replay onboarding. Ask for a task directly, choose an idea, or say hello in your language. There is no required interview. What you share follows the normal chat memory settings.
+
+When you greet Mute, test the chat, or ask what it can do, it offers one small task you can start now. It uses your stated goals, current work, and available tools. It explains the result and why it helps, then asks one easy question. When it needs no more information, reply choices let you start or get another idea. For example, it can check recent email and return links to messages that need your reply. A clear yes to that offer starts the work. Mute checks the result and delivers it before it offers recurring work, unless you asked for a schedule.
+
+If you upload a file without text, Mute uses the instructions you already gave. It asks one specific question when your intent is unclear. Say **continue** to resume unfinished work. Mute checks the context or history before it asks which task you mean.
+
+After the first chat introduction, choose **Enable notifications** to hear from Mute while you’re away, or **Not now** to dismiss the offer. Mute does not enable notifications just because you open chat. In the web app, your browser asks for permission after you select Enable. Your browser and system settings control delivery. You can change the choice in **Settings → Notifications**. Enabling alerts does not authorize app monitoring or scheduled work.
+
+Mute then shows idea cards. The first three are one to do once and two that repeat. When your connected tools, such as email, have useful recent activity, they're based on a small sample of it; otherwise they're general suggestions. Mute's message above them says where it looked. The cards after them add common ideas, such as a morning brief on your day or a Friday recap. A picked idea might be an upcoming meeting to prepare for, a conversation waiting on you, or a recurring report. Meeting suggestions use the current time and, when known, your time zone to avoid preparation for events that have already started, ended, or been cancelled. It uses only available read operations and respects your rules. Preparing suggestions never sends messages, changes your accounts, or starts ongoing work. Mute checks the exact account again before each read and before it shows the cards. The short summary it writes from the sample is used only for these cards and never saved to memory.
+
+If a tool can't be read or has nothing useful to surface, Mute suggests work without claiming it found something. You can ignore the cards and type any request.
+
+Under the cards, Mute says you can ask it for more ideas. If you get notification email from apps you haven't connected, such as Slack, GitHub or Linear, it names up to three of them. It keeps only the app names, never the email. Connecting those apps helps it find more. You can ask for ideas without connecting another app. Mute uses your stated goals, work already in the conversation, or a small recent sample from a relevant connected app. It recommends a task and names the result you would get. You can also ask for more choices or a detailed overview.
+
+New connections are optional. If an app is empty or cannot be read, Mute says what it could not check and suggests work with text, files or public sources instead. It names any input it needs. Asking for ideas does not start a task, save drafts, create a schedule or connect an app. Choose a specific offer to start it. Mute then does the work and delivers the result through the normal approval and private sign-in checks.
+
+The whole card is the button. A card that works in one of your tools shows that tool's logo under its title, and a card that repeats shows **Repeats**. Select a card to send its title to Mute as your message. The card shows **On it…** while its turn or saved task works. It shows **Waiting for you** when that work needs your attention. **Waiting** means a saved task waits for someone or something else. **Done** or **Set up** means its saved tasks are complete. **Request sent** means the chat turn ended without a saved task. Read the delivered result to check what Mute completed.
+
+Mute keeps the saved tasks started from these cards available with recent tasks, so a card can still show completion when you return to the first conversation later.
+
+You can get useful work without connected apps. For example, paste three supplier quotes and ask Mute to compare their prices and delivery times. Include your deadline and ask for a recommendation. Check the delivered comparison in chat. A starting card or an acknowledgement is not the result.
+
+Use **Report bug** in chat to report a problem. The same dialog takes ideas and other feedback. New setup does not open a feedback hint over your first result.
+
+:::note[A card isn't your permission]
+The card's words are Mute's, not yours. They can't on their own approve sending something to other people or deleting data, now or in a schedule the card set up.
+:::
+
+## Write a good first request
+
+- **Say what done looks like:** "Compare these three suppliers and put the price and delivery time in a table."
+- **Name the account or site:** "Download last month's invoice from billing.example.com with my saved login."
+- **Say whether to send or draft:** "Draft a reply to the Northstar quote. Don't send it."
+- **Ask for a schedule in plain words:** "Every Monday at 9 am, send me a summary of new client email."
+
+You can keep writing while Mute works. Mute reads new messages before its next step.
+
+## When Mute needs you
+
+| Mute needs                   | What you see                                                       | What you do                               |
+| ---------------------------- | ------------------------------------------------------------------ | ----------------------------------------- |
+| A choice or a missing detail | A question in the chat                                             | Reply in the chat                         |
+| Your OK for an action        | "Reply yes to go ahead, no to skip it, or tell me what to change." | Reply **yes** or **no**                   |
+| A sign-in or code            | The website's own page in a live browser view in chat              | Sign in, then select **Return to Mute**   |
+| A card security code         | A private **Approve payment** form                                 | Enter it in the form, not the chat        |
+| You to use a website         | A live browser view in chat                                        | Take over, then select **Return to Mute** |
+
+A password you type on the page, and what you type in a private form, go to the website, not to the model. Mute never asks for a password, code, card number or API key in the chat. See [Approvals and the trust check](/trust/approvals/) and [Vault](/trust/vault/).
+
+## Stop Mute
+
+To stop Mute, select **Stop**, the square button next to the send button. It shows while Mute is working. Mute stops the current work and cancels anything still queued. Stopping can't undo an action that already started, such as an email that's already on its way.
+
+## Related resources
+
+- [What is Mute](/get-started/what-is-nod/)
+- [Key concepts](/get-started/glossary/)
+- [Chat with Mute](/use/chat/)
+- [Connect a model](/connect/models/)
+- [Trust and Vault](/trust/)

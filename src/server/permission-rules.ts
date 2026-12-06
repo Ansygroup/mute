@@ -1,0 +1,166 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { pool } from './db.ts';
+import { ownerId } from './config.ts';
+import { moneyGate } from './gates.ts';
+import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
+
+export interface ActivePermissionRule {
+  id: string;
+  effect: PermissionRuleEffect;
+  action: string;
+  qualifier: string;
+  note: string;
+}
+
+// Actions a standing "allow" rule can never cover: rule changes, notification settings, spending limits and money always need a fresh decision.
+export const allowExcludedActions = Object.freeze([
+  'NOD_bug_report_send',
+  'NOD_notification_preferences_update',
+  'NOD_limits_update',
+  'NOD_pay',
+  'NOD_payment',
+  'NOD_checkout',
+  'NOD_purchase',
+  'NOD_vault_payment',
+  'NOD_voice_call',
+]);
+
+const excluded = new Set<string>(allowExcludedActions);
+
+/** Stable, case-folded serialization so qualifier matching does not depend on key order. */
+export function canonicalArgs(args: Record<string, unknown>): string {
+  const sort = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(sort);
+    if (value && typeof value === 'object')
+      return Object.fromEntries(
+        Object.entries(value as Record<string, unknown>)
+          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+          .map(([key, entry]) => [key, sort(entry)]),
+      );
+    return value;
+  };
+  return JSON.stringify(sort(args)).toLowerCase();
+}
+
+export function ruleBasisQuote(rule: Pick<ActivePermissionRule, 'action' | 'qualifier' | 'note'>) {
+  return (
+    rule.note.trim() ||
+    `Standing permission rule: ${rule.action}${rule.qualifier ? ` when "${rule.qualifier}"` : ''}`
+  );
+}
+
+/**
+ * Deterministic standing-permission match. An "ask" match always wins and
+ * makes the owner get asked. An "allow" match covers only its exact action
+ * and qualifier scope, never an excluded action, and never anything the money
+ * gate flags.
+ */
+export function matchPermissionRule(
+  rules: readonly ActivePermissionRule[],
+  action: string,
+  args: Record<string, unknown>,
+): ActivePermissionRule | undefined {
+  const haystack = canonicalArgs(args);
+  const matches = rules.filter(
+    (rule) =>
+      (rule.action === 'any' || rule.action === action) &&
+      (!rule.qualifier || haystack.includes(rule.qualifier.toLowerCase())),
+  );
+  const ask = matches.find((rule) => rule.effect === 'ask');
+  if (ask) return ask;
+  if (excluded.has(action) || moneyGate(action, args)) return undefined;
+  return matches.find((rule) => rule.effect === 'allow');
+}
+
+export async function activePermissionRules(): Promise<ActivePermissionRule[]> {
+  const { rows } = await pool.query<ActivePermissionRule>(
+    `SELECT id,effect,action,qualifier,note FROM permission_rules
+     WHERE owner_id=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())
+     ORDER BY created_at`,
+    [ownerId],
+  );
+  return rows;
+}
+
+interface RuleRow {
+  id: string;
+  effect: PermissionRuleEffect;
+  action: string;
+  qualifier: string;
+  note: string;
+  created_at: Date;
+  expires_at: Date | null;
+  use_count: number;
+  last_used_at: Date | null;
+}
+
+const toRule = (row: RuleRow): PermissionRule => ({
+  id: row.id,
+  effect: row.effect,
+  action: row.action,
+  qualifier: row.qualifier,
+  note: row.note,
+  createdAt: row.created_at.toISOString(),
+  expiresAt: row.expires_at?.toISOString() ?? null,
+  useCount: row.use_count,
+  lastUsedAt: row.last_used_at?.toISOString() ?? null,
+});
+
+const ruleColumns = 'id,effect,action,qualifier,note,created_at,expires_at,use_count,last_used_at';
+
+export async function listPermissionRules(): Promise<PermissionRule[]> {
+  const { rows } = await pool.query<RuleRow>(
+    `SELECT ${ruleColumns} FROM permission_rules WHERE owner_id=$1 AND revoked_at IS NULL ORDER BY created_at`,
+    [ownerId],
+  );
+  return rows.map(toRule);
+}
+
+export const createRuleSchema = z.object({
+  effect: z.enum(['allow', 'ask']),
+  action: z.string().trim().min(1).max(200),
+  qualifier: z.string().trim().max(500).optional().default(''),
+  note: z.string().trim().max(500).optional().default(''),
+  expiresAt: z.string().trim().max(60).optional().nullable(),
+});
+
+export async function createPermissionRule(input: unknown): Promise<PermissionRule> {
+  const parsed = createRuleSchema.parse(input ?? {});
+  const expiresAt = parsed.expiresAt ? new Date(parsed.expiresAt) : null;
+  if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()))
+    throw Object.assign(new Error('The expiry must be a future date and time.'), {
+      statusCode: 400,
+    });
+  const { rows } = await pool.query<RuleRow>(
+    `INSERT INTO permission_rules(owner_id,effect,action,qualifier,note,expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${ruleColumns}`,
+    [ownerId, parsed.effect, parsed.action, parsed.qualifier, parsed.note, expiresAt],
+  );
+  return toRule(rows[0]!);
+}
+
+export async function revokePermissionRule(id: string): Promise<boolean> {
+  const { rowCount } = await pool.query(
+    'UPDATE permission_rules SET revoked_at=now() WHERE id=$1 AND owner_id=$2 AND revoked_at IS NULL',
+    [id, ownerId],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
+export async function recordPermissionRuleUse(id: string): Promise<void> {
+  await pool.query(
+    'UPDATE permission_rules SET use_count=use_count+1,last_used_at=now() WHERE id=$1 AND owner_id=$2',
+    [id, ownerId],
+  );
+}
+
+export function registerPermissionRuleRoutes(app: FastifyInstance) {
+  app.get('/api/rules', async () => ({ rules: await listPermissionRules() }));
+  app.post('/api/rules', async (request) => createPermissionRule(request.body));
+  app.post<{ Params: { id: string } }>('/api/rules/:id/revoke', async (request, reply) => {
+    if (!(await revokePermissionRule(request.params.id)))
+      return reply.code(404).send({ error: 'No active rule with this id.' });
+    return { revoked: true };
+  });
+}

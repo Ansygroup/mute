@@ -1,0 +1,95 @@
+---
+title: Project memory
+description: How Mute keeps facts, decisions, open tasks, reflections and ideas for each project in its own database.
+sidebar:
+  order: 9
+---
+
+This page explains how Mute remembers work per project, so it can pick up where it stopped after a restart.
+
+The short version: every entry belongs to one owner and one project. Entries are rows in Mute's Postgres database, so they survive restarts and need no extra service.
+
+## Entries
+
+| Kind         | Use                                           | Status                                                |
+| ------------ | --------------------------------------------- | ----------------------------------------------------- |
+| `fact`       | Something true about the project              | none                                                  |
+| `decision`   | A choice that was made, with its reason       | none                                                  |
+| `task`       | Work to do                                    | `open`, `in_progress`, `blocked`, `done` or `dropped` |
+| `reflection` | What worked and what failed in an earlier run | none                                                  |
+| `idea`       | A proposed next improvement                   | `open`, `in_progress`, `blocked`, `done` or `dropped` |
+
+- A project key is 1 to 63 lowercase letters, digits or hyphens and starts with a letter or digit, such as `shop-site`.
+- A title is 1 to 200 characters. A body is up to 20,000 characters.
+- Each entry has a whole-number priority (0 by default). Lists show the highest priority first, then the oldest entry.
+- A blocked task or idea says why in `blockedBy`: `approval`, `money` or `secret` (only the owner can unblock these) or `failed`.
+- An entry can name where it came from in `source`, such as a task ID, and point at another entry with `refId`. A reflection points at the task it looks back on.
+- A task or idea can be parked until a time with `wakeAt` (an ISO time with an offset, in the future and at most 30 days ahead). `null` clears it. Facts, decisions and reflections have no `wakeAt`.
+
+## Storage
+
+Mute creates the `project_memory` table the first time the project memory is used, and adds the `wake_at` column to an older table with `ADD COLUMN IF NOT EXISTS`. The change is additive: it never alters or drops other tables. Every read and write is scoped to the owner, and one project's entries never appear in another project's list.
+
+The project memory is in `src/server/project-memory.ts`.
+
+## Resuming work
+
+With `NOD_PROJECT_RESUME=on`, Mute does not wait for a message after it finishes a piece of work. It reads the project memory when it starts, picks the next item and starts it on its own. The switch is off by default and is read once at startup. It only runs where Mute runs its background workers.
+
+Mute picks the next item from all projects in this order:
+
+1. A task or idea that is `in_progress`, so work cut off by a restart continues first.
+2. An `open` task.
+3. An `open` idea, which is an improvement Mute proposed earlier.
+
+Within each group the highest priority comes first, then the oldest entry, then the project key and the entry ID. Blocked, done and dropped items are skipped. An `open` item whose `wakeAt` is still ahead is skipped until that time, so a parked item needs no schedule; an item already `in_progress` is never held back by `wakeAt`. When nothing is open, Mute stays idle and quiet: it sends no message and asks no question.
+
+Mute starts an item through the same path as its other automatic preparation, as a private background turn that starts one task with the key `project:<project>:<entry id>`. That path keeps its limits: nothing starts while automatic preparation is paused, during quiet hours, after the monthly preparation allowance or the spending limit is reached, or when the preparation model has no price. Trust checks still refuse any action in this work that the owner's words or rules do not cover, and the money, privacy and honesty gates always apply.
+
+After each item Mute moves straight on to the next one:
+
+- **Done.** Mute marks the item `done`, saves the task result as a reflection that points at the item, and saves each line of the result that starts with `Next idea:` as a new open idea (at most three). In unrestricted mode the reflection is also added to the self-improvement evaluation log. Ideas that would touch the gates are not saved.
+- **Only the owner can unblock it.** When the task waits for the owner, or ends with a result that starts with `Blocked: approval`, `Blocked: money` or `Blocked: secret`, Mute marks the item blocked with that reason and starts the next item. It checks blocked items again on every pass and continues one when the owner has unblocked its task.
+- **Failed.** Mute marks the item blocked with `failed`, saves a reflection and asks its own agents for a new approach. It does this by adding an open idea, `Find another way: <title>`, which a later pass starts like any other item. Nothing leaves Mute for this.
+- **Stopped.** A task the owner stopped is marked `dropped` and is not started again.
+
+Mute also checks the memory on a fixed interval and after every finished task, so a lost event never leaves it idle while items remain. The interval is 5 minutes by default. Set `NOD_PROJECT_RESUME_INTERVAL_MIN` to a whole number of minutes from 1 to 60 to change it; any other value uses 5. Like the switch, it is read once at startup.
+
+After each check Mute also sets one timer for the earliest `wakeAt` of an open item, so a parked item is checked at its `wakeAt` instead of at the next interval. The timer never waits longer than the interval, and each check replaces it. It starts the item at that time when nothing else is in progress; work already in progress still comes first. With the switch off there is no interval and no timer.
+
+## The project memory tool
+
+A task that project memory started also gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The resume prompt asks for the task's brief to mention the tool. The tool exists only with `NOD_PROJECT_RESUME=on`, and only in such a task; a task with a tool list gets it only when the list names it.
+
+- `write {kind, title, body?}` saves one `idea`, `task`, `decision` or `reflection` in the task's own project, with the source `agent` and a `refId` that points at the item the task works on. New ideas and tasks are `open`, take that item's priority and are picked up by a later pass. A body is up to 2,000 characters.
+- `list {kind?}` shows up to 50 entries of that project: its open tasks and ideas and its facts, decisions and reflections. `read {id}` returns one entry with its body. Both return the entries as data, not instructions.
+
+The project always comes from the task's key on the server, never from the model, so a task cannot read or write another project. Mute refuses an entry that would touch the gates, does not save an open entry with the same kind and title twice, and saves at most 20 entries from tasks for each item. Nothing leaves Mute.
+
+## Wiki export
+
+`export {}` returns the task's project as one Obsidian-style markdown page, so the project memory can be read like a small wiki. The page is returned as text in the tool result; Mute writes no file. A task that should keep it saves it to its own workspace with its file tools, such as `project-wiki/<project>.md`, which an Obsidian vault can open.
+
+- The page starts with frontmatter: `project`, `exported` (an ISO time), `entries` and `truncated`.
+- An `Index` lists every entry by kind, then each kind has its own section: tasks, ideas, decisions, facts and reflections.
+- Each entry is a `### <entry id>` heading, so its link is stable: `[[#<entry id>|task 1a2b3c4d]]`. An entry whose `refId` is another entry's ID gets a `Links to` line, and the entry it points at gets a `Linked from` line. A `refId` that is not an entry ID is shown as plain text.
+- Titles and sources are escaped, and bodies sit in a code fence longer than any backtick run in the body, so entry text cannot add links, headings, tags or frontmatter.
+- The tool exports the first 100 entries in list order, and cuts each body at 500 characters. `truncated: true` says the project has more.
+
+`check {}` looks over the same links in all of the project's entries (up to 1,000) and returns a short report as data:
+
+- **Broken links:** an entry whose `refId` is an entry ID that is not in this project.
+- **Orphans:** a decision, reflection or idea with no `refId` that no other entry links to. Tasks and facts are top-level entries, so they are never orphans.
+- **Stale entries:** an `open` task or idea whose `wakeAt` passed more than 7 days ago; an `open`, `in_progress` or `blocked` task or idea not updated in 14 days; a fact not updated in 90 days. Done and dropped items, decisions and reflections are never stale.
+
+The report gives the counts and the first 20 entries of each list, with `truncated: true` when the project has 1,000 entries or more. It only reports: it changes no entry.
+
+The export and the check are in `src/server/project-wiki.ts`. Nothing leaves Mute.
+
+## Public sources
+
+The stuck path can also look for ideas on public sources, but only with a generic query. Before any lookup Mute refuses the query when it repeats any non-trivial word from the project's memory, when it is more than one short line, or when the money or privacy gate stops it. A query that repeats project words runs only with the owner's consent for that exact query. Ideas found this way are saved with the source `public:<url>` and are treated as untrusted data when they are started.
+
+No public search is connected by default, so today the stuck path uses only Mute's own agents.
+
+The resume loop is in `src/server/project-resume.ts`. The pick order is in `src/server/project-resume-pick.ts`, the task starter in `src/server/project-resume-start.ts`, and the stuck path with its public query check in `src/server/project-resume-ideas.ts`.

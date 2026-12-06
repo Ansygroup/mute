@@ -1,0 +1,66 @@
+.templates-page .page-heading {
+  margin-block-end: 8px;
+}
+.templates-note {
+  margin-block: 0 24px;
+  color: var(--muted-foreground);
+  font-size: var(--text-control);
+  line-height: 1.5;
+}
+.template-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.template-list > li {
+  display: flex;
+  min-width: 0;
+}
+.template-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--dialog-radius);
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+.template-card:hover {
+  background: var(--hover);
+}
+.template-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.template-project {
+  color: var(--muted-foreground);
+  font-size: var(--text-control);
+  line-height: 1.5;
+}
+.template-title {
+  font-size: var(--text-body);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.template-summary {
+  color: var(--muted-foreground);
+  font-size: var(--text-control);
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .template-card {
+    transition: none;
+  }
+}

@@ -1,0 +1,36 @@
+---
+title: Saving-mode evals
+description: How a cost saving is judged against the same tasks in normal mode, and why no result is claimed yet.
+sidebar:
+  order: 4
+---
+
+Cost work has one rule: a saving counts only if the success rate does not drop. This page defines the comparison that decides it. **No result is claimed yet.** Nothing here has been measured.
+
+## What is compared
+
+The same task set runs twice, once in normal mode and once in saving mode, with the same model and the same fixtures. Each task is scored from what actually changed, the way the capability evals score, not from what the run said it did.
+
+| Measure         | What it answers                                                       |
+| --------------- | --------------------------------------------------------------------- |
+| Cost per task   | What the task cost in each mode, in the same currency and price table |
+| Tokens per task | Input and output tokens, split into cached and uncached input         |
+| Success rate    | The share of tasks that passed their own check, in each mode          |
+
+The three are reported together. A cheaper run that fails more is a worse run, and a run that succeeds while spending more needs its own reason.
+
+## How the comparison is read
+
+Tasks are paired: each task has a normal result and a saving result, so the comparison is per task and not between two averages of different tasks.
+
+- A saving is accepted when cost and tokens fall and the success rate stays inside the noise of the sample.
+- A saving is rejected when the success rate falls outside that noise, whatever the cost says.
+- A mixed result, cheaper on some tasks and worse on others, is reported task by task. It is not averaged into a single verdict.
+
+The noise of the sample is stated before the run, from the number of tasks and the expected spread, so the verdict is not chosen after seeing the numbers.
+
+## Status
+
+Not measured. This page exists so the rule is fixed before any number is produced, and so a later result can be read against a definition that did not move.
+
+Related: [Capability evals](/contribute/evals/) for how a single attempt runs and scores.

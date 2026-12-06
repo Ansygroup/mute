@@ -1,0 +1,314 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import type { Agent } from '../ports/agent.ts';
+import type { Computer } from '../ports/computer.ts';
+import { lockSetup } from './locks.ts';
+import { transaction } from './transaction.ts';
+
+export const laneNames = ['browser', 'live_call', 'model'] as const;
+export type LaneName = (typeof laneNames)[number];
+export type LaneCaps = Record<LaneName, number>;
+export const laneChannel = 'nod_lanes';
+
+export type LaneLease = {
+  lane: LaneName;
+  slot: number;
+  release: () => Promise<void>;
+};
+
+type LaneOptions = {
+  caps?: LaneCaps;
+  leaseMs?: number;
+  pollMs?: number;
+};
+
+function laneCap(value: string | undefined, fallback: number, name: string) {
+  if (value === undefined || value.trim() === '') return fallback;
+  const cap = Number(value);
+  if (!Number.isSafeInteger(cap) || cap < 1)
+    throw new Error(`${name} must be a positive whole number.`);
+  return cap;
+}
+
+export function laneCaps(env: Record<string, string | undefined> = process.env): LaneCaps {
+  return {
+    browser: laneCap(env.NOD_LANE_BROWSER_SLOTS, 2, 'NOD_LANE_BROWSER_SLOTS'),
+    live_call: laneCap(env.NOD_LANE_LIVE_CALLS, 1, 'NOD_LANE_LIVE_CALLS'),
+    model: laneCap(env.NOD_LANE_MODEL_CONCURRENCY, 4, 'NOD_LANE_MODEL_CONCURRENCY'),
+  };
+}
+
+export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = {}) {
+  const caps = options.caps ?? laneCaps();
+  const leaseMs = options.leaseMs ?? 60_000;
+  const pollMs = options.pollMs ?? 2000;
+  const waiters = new Map<LaneName, Set<() => void>>();
+  const renewals = new Set<ReturnType<typeof setInterval>>();
+  let listener: Promise<PoolClient | undefined> | undefined;
+  let initialized: Promise<unknown> | undefined;
+  let disposed = false;
+
+  async function ready() {
+    initialized ??= transaction(async (client) => {
+      await lockSetup(client, 'lanes');
+      await client.query(
+        `CREATE TABLE IF NOT EXISTS lane_slots (
+          owner_id text NOT NULL, lane text NOT NULL, slot integer NOT NULL,
+          lease_id uuid, holder text, expires_at timestamptz,
+          PRIMARY KEY (owner_id, lane, slot)
+        )`,
+      );
+      await client.query(
+        `INSERT INTO lane_slots(owner_id, lane, slot)
+         SELECT $1, caps.lane, s.slot
+         FROM (VALUES ('browser', $2::int), ('live_call', $3::int), ('model', $4::int)) AS caps(lane, cap),
+           generate_series(0, caps.cap - 1) AS s(slot)
+         ON CONFLICT DO NOTHING`,
+        [ownerId, caps.browser, caps.live_call, caps.model],
+      );
+    }, pool).catch((error: unknown) => {
+      initialized = undefined;
+      throw error;
+    });
+    await initialized;
+  }
+
+  function wake(lane: LaneName) {
+    const waiting = waiters.get(lane);
+    if (!waiting) return;
+    waiters.delete(lane);
+    for (const resume of waiting) resume();
+  }
+
+  function onNotification(message: { channel: string; payload?: string }) {
+    if (message.channel !== laneChannel) return;
+    const lane = laneNames.find((name) => name === message.payload);
+    if (lane) wake(lane);
+  }
+
+  async function listen() {
+    listener ??= pool.connect().then(
+      async (client) => {
+        client.on('error', () => {
+          listener = undefined;
+          client.release(true);
+        });
+        client.on('notification', onNotification);
+        await client.query(`LISTEN ${laneChannel}`);
+        return client;
+      },
+      () => {
+        listener = undefined;
+        return undefined;
+      },
+    );
+    await listener;
+  }
+
+  async function release(leaseId: string, timer: ReturnType<typeof setInterval>) {
+    clearInterval(timer);
+    renewals.delete(timer);
+    await pool.query(
+      `WITH released AS (
+         UPDATE lane_slots SET lease_id = NULL, holder = NULL, expires_at = NULL
+         WHERE owner_id = $1 AND lease_id = $2 RETURNING lane
+       )
+       SELECT pg_notify($3, lane) FROM released`,
+      [ownerId, leaseId, laneChannel],
+    );
+  }
+
+  async function tryAcquire(lane: LaneName, holder: string): Promise<LaneLease | undefined> {
+    if (disposed) throw new Error('The lanes service is closed.');
+    await ready();
+    const leaseId = randomUUID();
+    const result = await pool.query<{ slot: number }>(
+      `UPDATE lane_slots SET lease_id = $4, holder = $5,
+         expires_at = now() + $6::int * interval '1 millisecond'
+       WHERE owner_id = $1 AND lane = $2 AND slot = (
+         SELECT slot FROM lane_slots
+         WHERE owner_id = $1 AND lane = $2 AND slot < $3
+           AND (lease_id IS NULL OR expires_at <= now())
+         ORDER BY slot LIMIT 1
+         FOR UPDATE SKIP LOCKED
+       )
+       RETURNING slot`,
+      [ownerId, lane, caps[lane], leaseId, holder, leaseMs],
+    );
+    const row = result.rows[0];
+    if (!row) return undefined;
+    const timer = setInterval(
+      () => {
+        pool
+          .query(
+            `UPDATE lane_slots SET expires_at = now() + $3::int * interval '1 millisecond'
+             WHERE owner_id = $1 AND lease_id = $2`,
+            [ownerId, leaseId, leaseMs],
+          )
+          .catch(() => {});
+      },
+      Math.max(50, Math.floor(leaseMs / 3)),
+    );
+    timer.unref();
+    renewals.add(timer);
+    let released: Promise<void> | undefined;
+    function releaseOnce() {
+      released ??= release(leaseId, timer);
+      return released;
+    }
+    return { lane, slot: row.slot, release: releaseOnce };
+  }
+
+  function pause(lane: LaneName, ms: number, signal?: AbortSignal) {
+    return new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timeout);
+        signal?.removeEventListener('abort', aborted);
+        waiters.get(lane)?.delete(done);
+      };
+      const done = () => {
+        cleanup();
+        resolve();
+      };
+      const aborted = () => {
+        cleanup();
+        reject(signal?.reason);
+      };
+      const timeout = setTimeout(done, ms);
+      signal?.addEventListener('abort', aborted, { once: true });
+      const waiting = waiters.get(lane) ?? new Set<() => void>();
+      waiting.add(done);
+      waiters.set(lane, waiting);
+    });
+  }
+
+  async function acquire(lane: LaneName, holder: string, signal?: AbortSignal) {
+    if (disposed) throw new Error('The lanes service is closed.');
+    await listen();
+    for (;;) {
+      signal?.throwIfAborted();
+      const lease = await tryAcquire(lane, holder);
+      if (lease) {
+        if (!signal?.aborted) return lease;
+        await lease.release();
+        signal.throwIfAborted();
+      }
+      await pause(lane, pollMs, signal);
+    }
+  }
+
+  async function withLane<T>(
+    lane: LaneName,
+    holder: string,
+    signal: AbortSignal | undefined,
+    work: () => Promise<T>,
+  ) {
+    const lease = await acquire(lane, holder, signal);
+    try {
+      return await work();
+    } finally {
+      await lease.release();
+    }
+  }
+
+  async function held(lane: LaneName) {
+    await ready();
+    const result = await pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM lane_slots
+       WHERE owner_id = $1 AND lane = $2 AND slot < $3
+         AND lease_id IS NOT NULL AND expires_at > now()`,
+      [ownerId, lane, caps[lane]],
+    );
+    return result.rows[0]?.count ?? 0;
+  }
+
+  async function dispose() {
+    disposed = true;
+    for (const timer of renewals) clearInterval(timer);
+    renewals.clear();
+    for (const lane of laneNames) wake(lane);
+    const client = await listener;
+    listener = undefined;
+    client?.release(true);
+  }
+
+  return { caps, ready, tryAcquire, acquire, withLane, held, dispose };
+}
+
+export type Lanes = Pick<ReturnType<typeof createLanes>, 'acquire' | 'tryAcquire'>;
+
+const heldLanes = new AsyncLocalStorage<ReadonlySet<LaneName>>();
+
+async function inLane<T>(
+  lanes: Lanes,
+  lane: LaneName,
+  holder: string,
+  signal: AbortSignal | undefined,
+  work: () => Promise<T>,
+) {
+  const held = heldLanes.getStore();
+  if (held?.has(lane)) return work();
+  const lease = await lanes.acquire(lane, holder, signal);
+  try {
+    return await heldLanes.run(new Set([...(held ?? []), lane]), work);
+  } finally {
+    await lease.release().catch(() => {});
+  }
+}
+
+export function laneComputer(base: Computer, lanes: Lanes): Computer {
+  return {
+    ...base,
+    act: (threadId, input, signal) =>
+      inLane(lanes, 'browser', threadId, signal, () => base.act(threadId, input, signal)),
+    download: (threadId, input, signal) =>
+      inLane(lanes, 'browser', threadId, signal, () => base.download(threadId, input, signal)),
+    upload: (threadId, input, signal) =>
+      inLane(lanes, 'browser', threadId, signal, () => base.upload(threadId, input, signal)),
+  };
+}
+
+export function laneAgent(base: Agent, lanes: Lanes): Agent {
+  return {
+    ...base,
+    open: async (options) => {
+      const opened = await base.open(options);
+      const waiting = new Set<AbortController>();
+      const stop = () => {
+        for (const controller of waiting)
+          controller.abort(new DOMException('The model request was stopped.', 'AbortError'));
+      };
+      return {
+        ...opened,
+        abort() {
+          stop();
+          return opened.abort();
+        },
+        dispose() {
+          stop();
+          return opened.dispose();
+        },
+        async prompt(...args) {
+          const controller = new AbortController();
+          waiting.add(controller);
+          try {
+            await inLane(lanes, 'model', options.turnId, controller.signal, () =>
+              opened.prompt(...args),
+            );
+          } finally {
+            waiting.delete(controller);
+          }
+        },
+      };
+    },
+  };
+}
+
+export function liveCallLane(lanes: Lanes, holder = 'voice-call') {
+  return async (signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    const lease = await lanes.tryAcquire('live_call', holder);
+    return lease?.release;
+  };
+}

@@ -1,0 +1,135 @@
+name: nod-local
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nod
+      POSTGRES_PASSWORD: ${NOD_POSTGRES_PASSWORD:?Run pnpm start from the repository root to set up and start Nod.}
+      POSTGRES_DB: nod
+    ports:
+      - '127.0.0.1:54329:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U nod']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  browser:
+    build:
+      context: .
+      dockerfile: Dockerfile.browser
+    container_name: nod-browser
+    hostname: nod-browser
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    pids_limit: 4096
+    mem_limit: 8g
+    cpus: ${NOD_BROWSER_CPUS:-6}
+    shm_size: 1g
+    networks: [browser]
+    volumes:
+      - browser-data:/data
+    tmpfs:
+      - /tmp:size=1g
+      - /home/node:uid=1000,gid=1000,mode=700,size=256m
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'const s=require("node:net").connect("/data/control.sock");s.on("connect",()=>{s.end();process.exit(0)});s.on("error",()=>process.exit(1))',
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  workspace:
+    build:
+      context: .
+      dockerfile: Dockerfile.workspace
+    image: nod-local-workspace
+    container_name: nod-workspace
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 4096
+    mem_limit: 8g
+    cpus: ${NOD_WORKSPACE_CPUS:-4}
+    volumes:
+      - ${NOD_DATA_ROOT:-./.local}/workspaces:/workspace
+      - workspace-tools:/home/node
+    network_mode: service:workspace-network
+    depends_on:
+      workspace-network:
+        condition: service_healthy
+        restart: true
+    command: ['sleep', 'infinity']
+  workspace-network:
+    image: nod-local-workspace
+    restart: unless-stopped
+    pull_policy: never
+    dns: [1.1.1.1, 8.8.8.8]
+    user: root
+    init: true
+    entrypoint: /usr/local/bin/nod-workspace-network
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m
+    pids_limit: 32
+    mem_limit: 64m
+    healthcheck:
+      test: ['CMD', 'test', '-f', '/tmp/network-ready']
+      interval: 2s
+      timeout: 3s
+      retries: 10
+  freellmapi:
+    # Optional first hop for free models. FreeLLMAPI keeps its own multi-key
+    # router with per-key quota tracking and answers OpenAI-compatible requests
+    # with model "auto". Off by default: start it with
+    # `docker compose --profile freellmapi up -d`, then set FREELLMAPI_KEY to
+    # the unified key from http://127.0.0.1:3001 -> Keys. Mute reaches it at
+    # FREELLMAPI_BASE_URL, http://freellmapi:3001/v1 from inside this compose.
+    image: ghcr.io/tashfeenahmed/freellmapi:latest
+    profiles: [freellmapi]
+    container_name: nod-freellmapi
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      FREELLMAPI_HOST_BIND: 127.0.0.1
+    ports:
+      - '127.0.0.1:3001:3001'
+    # Its own network: the browser must not share a network with anything else.
+    networks: [freellmapi]
+    volumes:
+      - freellmapi-data:/app/server/data
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3001/api/ping').then((res)=>{if(!res.ok)process.exit(1)}).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+networks:
+  browser:
+  freellmapi:
+
+volumes:
+  postgres-data:
+  freellmapi-data:
+  workspace-tools:
+  browser-data:

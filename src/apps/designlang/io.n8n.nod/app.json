@@ -1,0 +1,28 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json",
+  "displayName": "Design Language",
+  "icon": "./io.n8n.nod/icon.svg",
+  "categories": ["Design", "Developer tools"],
+  "connection": {
+    "type": "cli",
+    "command": "designlang",
+    "source": { "npm": "designlang@13.4.1" },
+    "authentication": ["env"],
+    "environment": {}
+  },
+  "prompts": [
+    "Read the design tokens of https://law-cinematic.pages.dev/ and give me its primary colour and type scale.",
+    "Compare the design language of our law and dental demos and tell me what differs.",
+    "Read this page's tokens and write the shadcn theme it would use."
+  ],
+  "requirements": [
+    "No account and no key. The pinned designlang 13.4.1 runs locally and reads the page in a headless browser.",
+    "The page must be public: a page behind a sign-in cannot be read."
+  ],
+  "limitations": [
+    "Read-only: it reads a page and returns tokens. It writes nothing to the page and contacts no host except the one you give it.",
+    "The extraction is a proposal to review, not a build gate: on one of our own three sites it picked the lighter of two declared greens.",
+    "A page whose design is set in canvas, images or shadow DOM can return few or no tokens.",
+    "The first run downloads nothing extra only when a system Chrome exists; without one the CLI asks for its Chromium build."
+  ]
+}

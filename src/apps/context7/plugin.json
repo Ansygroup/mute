@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "context7",
+  "version": "0.1.0",
+  "description": "Up-to-date library documentation and code examples from Context7.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Ansygroup",
+    "url": "https://github.com/Ansygroup/ansy-nod"
+  },
+  "extensions": {
+    "io.n8n.nod": {
+      "app": "./io.n8n.nod/app.json"
+    }
+  },
+  "homepage": "https://context7.com"
+}

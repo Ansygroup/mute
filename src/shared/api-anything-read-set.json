@@ -1,0 +1,811 @@
+{
+  "package": "api-anything",
+  "version": "0.5.0",
+  "sites": {
+    "airbnb": {
+      "www.airbnb.com": {
+        "get": ["getListing"],
+        "post": ["search"]
+      }
+    },
+    "aldi": {
+      "www.aldi.co.uk": {
+        "get": ["applianceDetails"],
+        "post": []
+      }
+    },
+    "aljazeera": {
+      "www.aljazeera.com": {
+        "get": ["getSection"],
+        "post": []
+      }
+    },
+    "allrecipes": {
+      "www.allrecipes.com": {
+        "get": ["getNutrition", "getRecipe", "getReviews", "searchRecipes"],
+        "post": []
+      }
+    },
+    "amazon": {
+      "www.amazon.com": {
+        "get": ["search"],
+        "post": []
+      }
+    },
+    "apple": {
+      "www.apple.com": {
+        "get": [
+          "getRetailStoreDetails",
+          "getTechSpecs",
+          "listProductFamilies",
+          "listUSRetailStores"
+        ],
+        "post": []
+      }
+    },
+    "appstore": {
+      "apps.apple.com": {
+        "get": ["getApp", "getDeveloperApps", "getReviews", "search"],
+        "post": []
+      }
+    },
+    "archive": {
+      "archive.org": {
+        "get": ["searchItems"],
+        "post": []
+      },
+      "web.archive.org": {
+        "get": ["waybackSummary"],
+        "post": []
+      }
+    },
+    "arxiv": {
+      "arxiv.org": {
+        "get": ["getPaper", "listNew", "listRecent", "searchPapers"],
+        "post": []
+      }
+    },
+    "ashby": {
+      "jobs.ashbyhq.com": {
+        "get": [],
+        "post": ["getJob", "listJobs"]
+      }
+    },
+    "auchan": {
+      "www.auchan.fr": {
+        "get": ["getProductDetails"],
+        "post": []
+      }
+    },
+    "bbc": {
+      "www.bbc.com": {
+        "get": ["getArticle", "getNewsSection", "getSection"],
+        "post": []
+      }
+    },
+    "bbcgoodfood": {
+      "www.bbcgoodfood.com": {
+        "get": ["getRecipe", "search"],
+        "post": []
+      }
+    },
+    "bing": {
+      "www.bing.com": {
+        "get": ["search"],
+        "post": []
+      }
+    },
+    "bluesky": {
+      "public.api.bsky.app": {
+        "get": ["getPosts", "getProfile", "getThread"],
+        "post": []
+      }
+    },
+    "booking": {
+      "www.booking.com": {
+        "get": ["getHotel", "getRooms", "searchHotels"],
+        "post": []
+      }
+    },
+    "chownow": {
+      "order.chownow.com": {
+        "get": ["getPublicMenu"],
+        "post": []
+      }
+    },
+    "clinicaltrials": {
+      "clinicaltrials.gov": {
+        "get": ["getStudy", "searchStudies"],
+        "post": []
+      }
+    },
+    "cnn": {
+      "lite.cnn.com": {
+        "get": ["getArticle", "topStories"],
+        "post": []
+      }
+    },
+    "commons": {
+      "commons.wikimedia.org": {
+        "get": ["getFile", "listCategory", "searchMedia"],
+        "post": []
+      }
+    },
+    "costco": {
+      "www.costco.com": {
+        "get": ["getProduct"],
+        "post": []
+      }
+    },
+    "coursera": {
+      "www.coursera.org": {
+        "get": ["getCourse", "getSpecializationCourses", "search"],
+        "post": []
+      }
+    },
+    "courtlistener": {
+      "www.courtlistener.com": {
+        "get": ["searchOpinions"],
+        "post": []
+      }
+    },
+    "craigslist": {
+      "www.craigslist.org": {
+        "get": ["getListing", "search", "searchArea"],
+        "post": []
+      }
+    },
+    "crates": {
+      "crates.io": {
+        "get": [
+          "getCrate",
+          "getDependencies",
+          "getOwners",
+          "getReverseDependencies",
+          "getVersions",
+          "listCategories",
+          "listKeyword",
+          "searchCrates"
+        ],
+        "post": []
+      }
+    },
+    "disneyplus": {
+      "www.disneyplus.com": {
+        "get": ["getTitle", "listFeaturedTitles", "listRelatedTitles"],
+        "post": []
+      }
+    },
+    "dockerhub": {
+      "hub.docker.com": {
+        "get": ["getRepository", "listTags"],
+        "post": []
+      }
+    },
+    "docsrs": {
+      "docs.rs": {
+        "get": ["getCrateInfo", "getCrateRoot", "getItem"],
+        "post": []
+      }
+    },
+    "dominos-au": {
+      "www.dominos.com.au": {
+        "get": ["findStores"],
+        "post": []
+      },
+      "olo-graph.dominos.com.au": {
+        "get": [],
+        "post": ["findDeliveryStore", "getMenu"]
+      }
+    },
+    "duckduckgo": {
+      "html.duckduckgo.com": {
+        "get": ["search"],
+        "post": []
+      },
+      "duckduckgo.com": {
+        "get": ["suggest"],
+        "post": []
+      }
+    },
+    "ecb": {
+      "www.ecb.europa.eu": {
+        "get": ["getCurrencyHistory", "getRates"],
+        "post": []
+      }
+    },
+    "edx": {
+      "www.edx.org": {
+        "get": ["getCourse", "getProgramCourses", "listCourses"],
+        "post": []
+      }
+    },
+    "espn": {
+      "www.espn.com": {
+        "get": ["getGame", "scoreboard", "standings", "teamRoster"],
+        "post": []
+      }
+    },
+    "eventbrite": {
+      "www.eventbrite.com": {
+        "get": ["getEvent", "listFeaturedEvents"],
+        "post": []
+      }
+    },
+    "fandango": {
+      "www.fandango.com": {
+        "get": ["getMovie", "searchMovies"],
+        "post": []
+      }
+    },
+    "federalregister": {
+      "www.federalregister.gov": {
+        "get": ["agencyDocuments", "getDocument", "search"],
+        "post": []
+      }
+    },
+    "flashscore": {
+      "www.flashscore.com": {
+        "get": ["listFootballCompetitionPairs", "resolveFootballPairMetadata"],
+        "post": []
+      }
+    },
+    "flixbus": {
+      "www.flixbus.com": {
+        "get": ["getRouteGuide", "listStops"],
+        "post": []
+      }
+    },
+    "github": {
+      "github.com": {
+        "get": [
+          "getFile",
+          "getIssue",
+          "getLanguages",
+          "getRepo",
+          "getUser",
+          "listDirectory",
+          "listIssues",
+          "listPullRequests",
+          "listReleases",
+          "searchRepos",
+          "trendingDevelopers",
+          "trendingRepos"
+        ],
+        "post": []
+      }
+    },
+    "goodreads": {
+      "www.goodreads.com": {
+        "get": ["authorBooks", "getAuthor", "getBook", "getWorkId", "searchBooks"],
+        "post": []
+      },
+      "kxbwmqov6jgg3daaamb744ycu4.appsync-api.us-east-1.amazonaws.com": {
+        "get": [],
+        "post": ["getReviews"]
+      }
+    },
+    "google-flights": {
+      "www.google.com": {
+        "get": ["search", "top"],
+        "post": ["priceCalendar"]
+      }
+    },
+    "google-maps": {
+      "www.google.com": {
+        "get": ["searchPlaces"],
+        "post": []
+      }
+    },
+    "google-play": {
+      "play.google.com": {
+        "get": ["getApp", "getReviews", "listCategoryApps", "listDeveloperApps", "search"],
+        "post": []
+      }
+    },
+    "greenhouse": {
+      "job-boards.greenhouse.io": {
+        "get": ["getJob", "listJobs"],
+        "post": []
+      }
+    },
+    "guardian": {
+      "www.theguardian.com": {
+        "get": ["getArticle", "getFront", "getTag"],
+        "post": []
+      }
+    },
+    "gumtree": {
+      "www.gumtree.com": {
+        "get": ["getListingMetadata"],
+        "post": []
+      }
+    },
+    "habr": {
+      "habr.com": {
+        "get": ["getArticle"],
+        "post": []
+      }
+    },
+    "hacker-news": {
+      "news.ycombinator.com": {
+        "get": ["frontPage", "getComments", "getItem", "getUser", "listStories"],
+        "post": []
+      },
+      "uj5wyc0l7x-dsn.algolia.net": {
+        "get": [],
+        "post": ["search", "searchByDate"]
+      }
+    },
+    "hays": {
+      "www.hays.co.uk": {
+        "get": ["getJob"],
+        "post": []
+      }
+    },
+    "healthline": {
+      "www.healthline.com": {
+        "get": ["getNewsMetadata"],
+        "post": []
+      }
+    },
+    "hh": {
+      "hh.ru": {
+        "get": ["getVacancy", "searchVacancies"],
+        "post": []
+      }
+    },
+    "huggingface": {
+      "huggingface.co": {
+        "get": [
+          "getDataset",
+          "getModel",
+          "getModelFiles",
+          "getSpace",
+          "searchDatasets",
+          "searchModels",
+          "searchSpaces"
+        ],
+        "post": []
+      }
+    },
+    "ietf": {
+      "datatracker.ietf.org": {
+        "get": ["getDraft", "getRfc", "searchDocuments"],
+        "post": []
+      }
+    },
+    "ikea": {
+      "www.ikea.com": {
+        "get": ["getProduct", "getStoreDetails", "listCategoryProducts", "listStores"],
+        "post": []
+      }
+    },
+    "imdb": {
+      "v3.sg.media-imdb.com": {
+        "get": ["search"],
+        "post": []
+      }
+    },
+    "instacart": {
+      "www.instacart.com": {
+        "get": ["getProduct", "listPantryCategoryProducts", "listStores"],
+        "post": []
+      }
+    },
+    "instagram": {
+      "www.instagram.com": {
+        "get": ["getPosts", "getProfile"],
+        "post": []
+      }
+    },
+    "jet2holidays": {
+      "www.jet2holidays.com": {
+        "get": ["getDestination"],
+        "post": []
+      }
+    },
+    "justwatch": {
+      "www.justwatch.com": {
+        "get": ["listOffers"],
+        "post": []
+      }
+    },
+    "khan-academy": {
+      "www.khanacademy.org": {
+        "get": ["getCourse", "listUnits"],
+        "post": []
+      }
+    },
+    "lever": {
+      "api.lever.co": {
+        "get": ["getJob", "listJobs"],
+        "post": []
+      }
+    },
+    "linkedin": {
+      "www.linkedin.com": {
+        "get": ["getCompany", "getMe", "getProfile", "searchCompanies", "searchPeople"],
+        "post": []
+      }
+    },
+    "mastodon": {
+      "mastodon.social": {
+        "get": [
+          "getAccount",
+          "getReplies",
+          "getStatus",
+          "getStatuses",
+          "tagTimeline",
+          "trendingStatuses",
+          "trendingTags"
+        ],
+        "post": []
+      }
+    },
+    "mcdonalds": {
+      "www.mcdonalds.com": {
+        "get": ["getProduct", "listCategoryProducts"],
+        "post": []
+      }
+    },
+    "mdn": {
+      "developer.mozilla.org": {
+        "get": ["getDoc", "searchDocs"],
+        "post": []
+      },
+      "bcd.developer.mozilla.org": {
+        "get": ["getCompat"],
+        "post": []
+      }
+    },
+    "meetup": {
+      "www.meetup.com": {
+        "get": ["eventSchedule", "listGroupEvents"],
+        "post": []
+      }
+    },
+    "megabus": {
+      "us.megabus.com": {
+        "get": ["getRouteGuide"],
+        "post": []
+      }
+    },
+    "metacritic": {
+      "www.metacritic.com": {
+        "get": ["browse", "getCriticReviews", "getGame", "getMovie", "getTv", "search"],
+        "post": []
+      }
+    },
+    "musicbrainz": {
+      "musicbrainz.org": {
+        "get": [
+          "getArtist",
+          "getArtistReleaseGroups",
+          "getRelease",
+          "getReleaseTracks",
+          "searchArtists",
+          "searchRecordings",
+          "searchReleases"
+        ],
+        "post": []
+      }
+    },
+    "nasa-images": {
+      "images-api.nasa.gov": {
+        "get": ["getAssets", "search"],
+        "post": []
+      }
+    },
+    "nasdaq": {
+      "api.nasdaq.com": {
+        "get": ["getStockInfo"],
+        "post": []
+      }
+    },
+    "netflix": {
+      "www.netflix.com": {
+        "get": ["getDisplayedEpisodeGuide", "getTitle", "listRelatedTitles"],
+        "post": []
+      }
+    },
+    "nike": {
+      "www.nike.com": {
+        "get": ["getProduct", "getSizeGuide", "listColorways", "listProducts", "searchProducts"],
+        "post": []
+      }
+    },
+    "npr": {
+      "text.npr.org": {
+        "get": ["getSection", "getStory", "topStories"],
+        "post": []
+      }
+    },
+    "openfoodfacts": {
+      "world.openfoodfacts.org": {
+        "get": ["getProduct"],
+        "post": []
+      }
+    },
+    "openlibrary": {
+      "openlibrary.org": {
+        "get": [
+          "getAuthor",
+          "getAuthorWorks",
+          "getByIsbn",
+          "getEditions",
+          "getSubject",
+          "getWork",
+          "searchBooks"
+        ],
+        "post": []
+      }
+    },
+    "openstreetmap": {
+      "nominatim.openstreetmap.org": {
+        "get": ["reverseGeocode"],
+        "post": []
+      },
+      "routing.openstreetmap.de": {
+        "get": ["getBikeRoute", "getCarRoute", "getFootRoute"],
+        "post": []
+      }
+    },
+    "pinterest": {
+      "www.pinterest.com": {
+        "get": ["searchSuggestions"],
+        "post": []
+      }
+    },
+    "pkggodev": {
+      "pkg.go.dev": {
+        "get": ["getIndex", "getPackage", "searchPackages"],
+        "post": []
+      }
+    },
+    "pypi": {
+      "pypi.org": {
+        "get": ["getFiles", "getProject", "getReleases"],
+        "post": []
+      }
+    },
+    "pythondocs": {
+      "docs.python.org": {
+        "get": ["getModule", "getPage", "listModules"],
+        "post": []
+      }
+    },
+    "reddit": {
+      "www.reddit.com": {
+        "get": ["hot", "listPosts", "search"],
+        "post": []
+      }
+    },
+    "rfceditor": {
+      "www.rfc-editor.org": {
+        "get": ["getRfcText"],
+        "post": []
+      }
+    },
+    "rightmove": {
+      "los.rightmove.co.uk": {
+        "get": ["locations"],
+        "post": []
+      }
+    },
+    "rottentomatoes": {
+      "www.rottentomatoes.com": {
+        "get": ["browseMovies", "getMovie", "getMovieScores", "getTvSeries", "searchMovies"],
+        "post": []
+      }
+    },
+    "smartrecruiters": {
+      "careers.smartrecruiters.com": {
+        "get": ["listJobs"],
+        "post": []
+      },
+      "jobs.smartrecruiters.com": {
+        "get": ["getJob"],
+        "post": []
+      }
+    },
+    "spotify": {
+      "open.spotify.com": {
+        "get": ["getAlbum", "getArtist", "getEpisode", "getPlaylist", "getTrack"],
+        "post": []
+      }
+    },
+    "steam": {
+      "store.steampowered.com": {
+        "get": ["getApp", "getReviewSummary", "getReviews", "listStore", "search"],
+        "post": []
+      }
+    },
+    "substack": {
+      "substack.com": {
+        "get": ["searchPublications"],
+        "post": []
+      }
+    },
+    "ticketmaster": {
+      "www.ticketmaster.com": {
+        "get": ["searchEvents"],
+        "post": []
+      }
+    },
+    "tiktok": {
+      "www.tiktok.com": {
+        "get": ["getProfile", "getVideo"],
+        "post": []
+      }
+    },
+    "timeanddate": {
+      "www.timeanddate.com": {
+        "get": ["getHolidays", "getTime"],
+        "post": []
+      }
+    },
+    "tmdb": {
+      "www.themoviedb.org": {
+        "get": ["search"],
+        "post": []
+      }
+    },
+    "toscrape": {
+      "books.toscrape.com": {
+        "get": ["getBook", "listCategoryBooks"],
+        "post": []
+      },
+      "quotes.toscrape.com": {
+        "get": ["getAuthor", "quotesByTag"],
+        "post": []
+      }
+    },
+    "tradingview": {
+      "www.tradingview.com": {
+        "get": ["getInstrument", "listSectorInstruments"],
+        "post": []
+      }
+    },
+    "trip": {
+      "www.trip.com": {
+        "get": ["listHotels"],
+        "post": []
+      }
+    },
+    "ulta": {
+      "www.ulta.com": {
+        "get": ["getProduct", "listBrandProducts", "listCategoryProducts"],
+        "post": []
+      }
+    },
+    "uniqlo": {
+      "www.uniqlo.com": {
+        "get": ["getProduct"],
+        "post": []
+      }
+    },
+    "usgs-earthquakes": {
+      "earthquake.usgs.gov": {
+        "get": ["getEvent", "recent", "search"],
+        "post": []
+      }
+    },
+    "vinted": {
+      "www.vinted.com": {
+        "get": ["getItemMetadata"],
+        "post": []
+      }
+    },
+    "waitrose": {
+      "www.waitrose.com": {
+        "get": ["getProduct", "listProducts"],
+        "post": []
+      }
+    },
+    "weathergov": {
+      "forecast.weather.gov": {
+        "get": ["getCurrent", "getForecast", "getHourly"],
+        "post": []
+      }
+    },
+    "wikidata": {
+      "www.wikidata.org": {
+        "get": ["getEntity", "getLabels", "searchEntities"],
+        "post": []
+      }
+    },
+    "wikipedia": {
+      "en.wikipedia.org": {
+        "get": [
+          "getArticleText",
+          "getCategories",
+          "getLanguages",
+          "getLinks",
+          "getMainPage",
+          "getRevisions",
+          "getSections",
+          "getSummary",
+          "searchArticles",
+          "searchText"
+        ],
+        "post": []
+      }
+    },
+    "wikiquote": {
+      "en.wikiquote.org": {
+        "get": ["getQuotes", "quoteOfTheDay", "searchPages"],
+        "post": []
+      }
+    },
+    "wikivoyage": {
+      "en.wikivoyage.org": {
+        "get": ["getSections", "getSummary", "searchDestinations"],
+        "post": []
+      }
+    },
+    "wiktionary": {
+      "en.wiktionary.org": {
+        "get": ["define", "getPronunciation", "searchWords"],
+        "post": []
+      }
+    },
+    "workable": {
+      "apply.workable.com": {
+        "get": ["getJob"],
+        "post": []
+      }
+    },
+    "workday": {
+      "workday.wd5.myworkdayjobs.com": {
+        "get": ["getJob"],
+        "post": []
+      }
+    },
+    "x": {
+      "x.com": {
+        "get": ["getProfile", "getTweet"],
+        "post": []
+      },
+      "api.x.com": {
+        "get": ["getUser"],
+        "post": []
+      }
+    },
+    "yahoo-finance": {
+      "finance.yahoo.com": {
+        "get": ["getHistory", "getQuote"],
+        "post": []
+      }
+    },
+    "yandex": {
+      "yandex.ru": {
+        "get": ["getWeather", "hourlyForecast"],
+        "post": []
+      }
+    },
+    "youtube": {
+      "www.youtube.com": {
+        "get": [
+          "getChannel",
+          "getPlaylist",
+          "getVideo",
+          "listChannelVideos",
+          "listPlaylistVideos",
+          "search"
+        ],
+        "post": []
+      },
+      "suggestqueries-clients6.youtube.com": {
+        "get": ["suggest"],
+        "post": []
+      }
+    },
+    "zalando": {
+      "www.zalando.co.uk": {
+        "get": ["getProduct"],
+        "post": []
+      }
+    }
+  }
+}

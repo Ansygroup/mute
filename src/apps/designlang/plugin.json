@@ -1,0 +1,19 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "designlang",
+  "version": "0.1.0",
+  "description": "Read a live page's design system as tokens with the MIT-licensed designlang CLI, pinned to 13.4.1.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Ansygroup",
+    "url": "https://github.com/Ansygroup/ansy-nod"
+  },
+  "extensions": {
+    "io.n8n.nod": {
+      "app": "./io.n8n.nod/app.json"
+    }
+  },
+  "homepage": "https://designlang.app",
+  "repository": "https://github.com/Manavarya09/design-extract",
+  "keywords": ["design", "tokens", "read-only", "third-party-mit"]
+}

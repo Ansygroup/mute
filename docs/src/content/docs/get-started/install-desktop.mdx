@@ -1,0 +1,97 @@
+---
+title: Install Mute
+description: How to get Mute running from this repository, from source on your own computer or hosted on a server.
+sidebar:
+  order: 2
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Mute is a fork of Nod. This repository publishes no desktop builds: there is no Mac DMG, no Windows installer and no Flatpak bundle to download, and no release assets to check. Nothing here installs itself or updates itself.
+
+Two paths work today.
+
+| To                                           | Follow                                                   |
+| -------------------------------------------- | -------------------------------------------------------- |
+| Run Mute on your own computer                | [Install from source](/get-started/install-from-source/) |
+| Keep Mute running on a machine that stays on | [Host your own server](/deploy/self-host/)               |
+
+Either way you need Node.js 24.21.0 or newer, pnpm 10.34.5 through Corepack, Git, Docker with Compose v2 and the Buildx plugin, and a [model connection](/connect/models/).
+
+## Install Mute
+
+<Steps>
+
+1. Clone the repository and start Mute. The first run builds the web app, pulls the containers and takes a while.
+
+   ```sh title="Terminal"
+   git clone https://github.com/Ansygroup/mute.git
+   cd mute
+   corepack enable
+   pnpm start
+   ```
+
+2. When the server is ready it prints a link such as `http://localhost:4310/#access=…`. Open it once. Your browser keeps the access cookie, so `http://localhost:4310` works from then on.
+
+3. Follow onboarding to connect a model and try a first task. See [Your first conversation](/get-started/first-conversation/).
+
+</Steps>
+
+`pnpm start` starts four containers, PostgreSQL, the workspace, the workspace's firewall and the browser, then serves the web app on your computer's loopback interface. Requirements, the Vault key setup and the day-to-day commands are on [Install from source](/get-started/install-from-source/).
+
+## Linux
+
+No Flatpak bundle is published for this repository. The Flatpak app id `io.n8n.Mute`, the `nod` package name and the release files belong to the Nod project, so installing them gives you upstream Nod, not this fork. On Linux, use [Install from source](/get-started/install-from-source/), which runs the same way on any distribution that has Docker. A local model, if you use one, needs hardware virtualization and access to `/dev/kvm` for the workspace container.
+
+## Keep Mute running
+
+Mute is a server you start yourself. While `pnpm start` runs, chat, channels, schedules and background checks run. Stop it with Ctrl-C and `docker compose stop`, and nothing runs until you start it again.
+
+For scheduled tasks and connected channels that need to answer while your own computer is off or asleep, run Mute on a machine that stays on: [Host your own server](/deploy/self-host/).
+
+## Keep your computer awake
+
+If you run Mute on a laptop, a scheduled task only runs while the machine is awake and Mute is running. Closing the lid, sleeping, or shutting down stops everything until you start it again. To keep schedules reliable, either leave the machine awake and plugged in, or move Mute to a server.
+
+## Update Mute
+
+Stop Mute, pull the new code, and start it again. `pnpm start` reinstalls dependencies when they changed and rebuilds the web app.
+
+```sh title="Terminal"
+git pull
+pnpm start
+```
+
+There is no in-app updater, because there is no installed app to update.
+
+## Where your data lives
+
+Your data folder is `.local/` in the repository, or `NOD_DATA_ROOT` if you set it. The database and the containers' data also live in Docker volumes. Saved keys are encrypted with the Vault key: the macOS Keychain item `dev.nod.vault`, the file `NOD_DATA_ROOT/vault/master-key` on Linux, or the `NOD_VAULT_KEY` value you set in `.env` on Windows.
+
+Keep the Vault key with your backup. Saved credentials cannot be read without it. See [Configuration](/deploy/configuration/#vault).
+
+:::caution
+There is no tested restore procedure yet. Back up the data folder, the Docker volumes and the Vault key together.
+:::
+
+## Remove Mute
+
+Stop Mute, then delete the data folder, the Docker volumes and the Vault key. Removing the clone alone leaves the volumes behind.
+
+## Troubleshooting
+
+| Problem                       | Try this                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `pnpm start` stops early      | Check that Docker is running and that `docker compose version` works.                                         |
+| Mute is slow                  | Give the Docker VM more CPUs and memory, then start again so the container limits recalculate.                |
+| The access link does not work | Delete `access-key` in your data folder and restart to get a new link.                                        |
+| Saved keys stop working       | The Vault key changed or is missing. Restore the original key; encrypted data cannot be recovered without it. |
+| A scheduled task did not run  | Check that the machine was awake and Mute was running.                                                        |
+
+## Related resources
+
+- [What is Mute](/get-started/what-is-nod/)
+- [Your first conversation](/get-started/first-conversation/)
+- [Install from source](/get-started/install-from-source/)
+- [Host your own server](/deploy/self-host/)
+- [Configuration](/deploy/configuration/)

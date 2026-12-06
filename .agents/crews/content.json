@@ -1,0 +1,8 @@
+{
+  "name": "content",
+  "roles": [
+    { "role": "Researcher", "goal": "Gather key points and sources for the topic", "instruction": "Summarize the top 5 points about the topic with a source for each, in English, no filler." },
+    { "role": "Writer", "goal": "Write a clear draft from the points", "instruction": "Write a simple English draft from the given points, with a title and short paragraphs." },
+    { "role": "Reviewer", "goal": "Review and improve the draft", "instruction": "Review the draft: fix errors, remove filler, and make sure every point has a source. Output the final version only." }
+  ]
+}

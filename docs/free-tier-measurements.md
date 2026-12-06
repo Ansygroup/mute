@@ -1,0 +1,264 @@
+# Free-tier provider measurements
+
+Method and results for the free-LLM router (step 5 of the free-tier plan).
+Every number below is either **measured** (with date, tool and sample size) or
+**documented** (from the provider's own pages, unverified). Nothing here is a
+commitment; free tiers change without notice.
+
+## Method
+
+`scripts/free-tier-probe.mjs` sends N identical tiny chat completions to each
+provider and records HTTP status, latency, error type and rate-limit headers.
+Keys come from environment variables only and are never printed or logged.
+Quotas are never probed to exhaustion on purpose; exhaustion numbers come from
+observed 429 responses and provider documentation.
+
+## Measured 2026-12-05 (10 probes per provider, from a shared-IP host)
+
+| Provider     | Model                        | Keyless | Success | 429s  | Latency p50 / p95 | Notes                                                                                                                                                      |
+| ------------ | ---------------------------- | ------- | ------- | ----- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| opencode-zen | mimo-v2.6-flash-free         | yes     | 0/10    | 10/10 | n/a               | `FreeUsageLimitError` on every call, `retry-after: 85210` (~23.7 h). Shared-IP quota fully exhausted: keyless opencode-zen is unusable from shared egress. |
+| pollinations | openai-fast (anonymous tier) | yes     | 10/10   | 0/10  | 211 ms / 637 ms   | No rate-limit headers returned. Anonymous tier exposes exactly one model (`GET /models`).                                                                  |
+
+## Documented (unverified)
+
+- pollinations anonymous tier: rate-limited per IP (documented as roughly one
+  request every few seconds); anonymous tier serves one chat model.
+- groq, cerebras, Google Gemini, OpenRouter `:free`: all require a free API
+  key; per-key daily/minute quotas are published by each provider. Not
+  measured here (no keys in this environment).
+- Ollama local fallback: latency depends on the user's hardware and model
+  size; must be measured on target hardware, not assumed.
+
+## Conclusions for the router
+
+1. No single keyless provider is reliable alone: opencode-zen failed 100% from
+   a shared IP while pollinations succeeded 100% in the same window. Failover
+   across providers is mandatory.
+2. Shared-IP quotas make any keyless provider's availability
+   install-dependent; the router must treat 429 + `retry-after` as a normal
+   state and move on.
+3. Keyed free tiers (groq, cerebras, gemini, openrouter) are the next
+   measurement target once keys exist in the environment; the probe script
+   already covers them.
+
+## Measured 2026-12-06 (keyed free tiers, real keys from the owner's vault)
+
+Run through Mute's own gateway code (`registerFreeTierGateway` with a chain built
+from `freeTierChain`), one request per provider, prompt "Reply with the single
+word: OK", 128 max tokens. Harness: `scripts/free-tier-chain-proof.ts`.
+Keys came from the environment and were never printed or logged.
+
+| Provider        | Model                              | Status | Reply | Latency    |
+| --------------- | ---------------------------------- | ------ | ----- | ---------- |
+| groq            | openai/gpt-oss-20b                 | 200    | OK    | 238–253 ms |
+| gemini          | gemini-2.5-flash                   | 200    | OK    | 542–688 ms |
+| openrouter-free | baidu/ernie-5.5-flash-preview:free | 200    | OK    | 574 ms     |
+
+Model ids retired since the 2026-12-05 list and replaced in the chain:
+Groq `llama-3.1-8b-instant` (absent from `/models`), Gemini `gemini-2.0-flash`
+(absent), OpenRouter `meta-llama/llama-3.3-8b-instruct:free` (absent).
+`gemini-3.8-flash` answered 503 (high demand) for this key on the same day, so
+the chain uses 2.5 Flash.
+
+### Failover measured the same day
+
+Chain `[groq, gemini, openrouter-free]` with a deliberately invalid Groq key:
+
+- Request 1: Groq answered 401, the gateway moved to Gemini in the same request and returned 200 "OK" in 688 ms.
+- Request 2: Groq was out of the chain (auth cooldown, 15 minutes, `AUTH_COOLDOWN_MS`); Gemini served in 542 ms without retrying Groq.
+
+### GitHub Models: retired, not connectable
+
+GitHub retired the GitHub Models inference API on 2026-07-30; the playground,
+catalog, inference API and BYOK are gone for every customer
+(<https://docs.github.com/en/github-models>,
+<https://github.blog/changelog/2026-07-30-github-models-is-now-retired/>).
+The owner's GitHub Models token therefore cannot serve requests, and the chain
+does not include it.
+
+### Hugging Face Inference Providers: tested, not usable with the vault token
+
+The `ansyvideo` token lists the router's models (`GET /v1/models` → 200, 101
+models) but every chat completion answers 403: "This authentication method does
+not have sufficient permissions to call Inference Providers". A token with the
+Inference Providers permission would be a candidate for the slot GitHub Models
+left; it is not in the chain today.
+
+## Model ids rot faster than keys
+
+A provider that removes a model id breaks the chain even though its key is
+still valid: the request reaches the provider and comes back 404 or 400. This
+already happened to three entries on 2026-12-06 (Groq `llama-3.1-8b-instant`,
+Gemini `gemini-2.0-flash`, OpenRouter `meta-llama/llama-3.3-8b-instruct:free`).
+When the chain starts failing, review the model ids against each provider's
+live `/models` list before touching the keys.
+
+## Added providers, 2026-12-06
+
+| Provider              | Model                               | Result                                                                                                                           | Latency                 |
+| --------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Cloudflare Workers AI | @cf/ibm-granite/granite-4.0-h-micro | token authenticated and listed 52 models; inference answered 429 "you have used up your daily free allocation of 10,000 neurons" | 0.10-0.13 s for the 429 |
+| Mistral               | mistral-small-latest                | not called: the vault key needs the owner's sandbox approval                                                                     | n/a                     |
+| Cerebras              | llama3.1-8b                         | not called: no key in the vault                                                                                                  | n/a                     |
+
+The Cloudflare free allocation is per account per day, so the provider returns
+429 today and is expected to serve again after the daily reset. The chain
+treats that as a normal 429: it cools the provider down and moves on.
+
+Ollama stays last on `127.0.0.1:11434` with `qwen3:0.6b` (override with
+`FREE_TIER_OLLAMA_MODEL`). The gateway probes `/models` at startup and every
+minute; while Ollama is not running the provider is skipped, not an error.
+
+## FreeLLMAPI as an optional first hop (2026-12-06)
+
+Reviewed from its code at github.com/tashfeenahmed/freeLLMAPI (MIT), then run
+locally on port 3001 with the owner's Groq, Google AI Studio and OpenRouter keys.
+It is not required: when it is down or `FREELLMAPI_KEY` is unset, the chain
+starts at Groq as before.
+
+What its code actually does:
+
+- Per-key failover. Cooldowns are stored per (platform, model, key) in
+  `rate_limit_cooldowns`, the fallback loop keeps a skip set of
+  `platform:modelId:keyId`, and a key that fails is benched across every model of
+  its platform (`server/src/lib/fallback-loop.ts`).
+- Per-key quota accounting for requests and tokens in `rate_limit_usage`
+  (platform, model_id, key_id, kind `request` or `tokens`), against the
+  rpm/rpd/tpm/tpd limits on the `models` table (`server/src/services/ratelimit.ts`).
+  Google's daily window resets at Pacific midnight; the others slide 24 hours.
+- Restart-safe counters: they are SQLite rows in `server/data/freeapi.db` and are
+  read back per request. Only in-flight leases live in memory.
+- Quotas learned from provider headers are kept per (platform, key, pool, metric)
+  in `provider_quota_state`.
+- Its model catalog is fetched from api.freellmapi.co and verified against a
+  pinned Ed25519 key. A Premium license gets the live tier every 2-3 days; a free
+  install gets the monthly snapshot.
+
+Measured here, real requests with the same vault keys:
+
+| Case                                  | Result                                                                                                                 |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Mute gateway, FreeLLMAPI first        | 200 "OK" in 15.9 s                                                                                                     |
+| Its own proxy, `model: "auto"`        | 200 "OK" in 8.3 s, served by qwen/qwen3.8-27b, after `X-Fallback-Trail: google/gemini-3.8-flash key1=empty_completion` |
+| FreeLLMAPI stopped, same Mute request | served by Groq directly in 0.33 s; its step recorded a network error and the chain moved on                            |
+
+Tradeoffs: its responses carry headers naming the platform, the model and the
+key index (`X-Fallback-Trail`, `X-Fallback-Attempts`), so it cannot be shown to
+a customer as-is; it is a second service in compose with its own SQLite volume;
+its free catalog snapshot can lag providers by up to a month; and its retry
+ladder costs seconds before an answer. In exchange it rotates several keys per
+platform and tracks rpm/rpd/tpm/tpd per key. Our chain now keeps per-key
+request and token counters of its own (next section), so that part is no longer
+a reason to run it.
+
+## Adding a provider to the chain
+
+A provider joins the chain only after it answers a real request through the
+gateway, not because its documentation promises a free tier. In order:
+
+1. Measure it with `scripts/free-tier-chain-proof.ts --providers <name>` and put
+   the real latency and status in the table above. A provider that has not
+   answered is written down as unmeasured, never as fast.
+2. Give it a place in the order by measured speed, and keep it out of the chain
+   while its key is unverified. Keys come from environment variables only.
+3. Let the startup self-check pass for it. The self-check is the gate, not a
+   formality: a step whose model the provider no longer serves is dropped from
+   the chain for 24 hours automatically, logged and persisted in
+   `free_tier_state`, so a dead model id cannot sit in the chain answering 404.
+4. Re-run the self-check after any provider model-list change. Model ids rot
+   faster than keys.
+
+A provider whose free tier turns out to need a subscription (Mistral, measured
+402 `billing_no_api_budget_configured`) or a card at signup (Cerebras) stays out
+of the chain and is recorded here with the measurement that decided it.
+
+## Router behaviour added 2026-12-06 (taken from FreeLLMAPI's ideas)
+
+- **Counters and cooldowns are per (provider, model, key).** `keyEnv` may hold
+  several keys separated by commas; each gets a stable id (first 8 hex of its
+  SHA-256) and its own counters for requests and tokens, plus its own cooldown.
+  One rejected key no longer takes its provider out of the chain: measured with
+  a bad Groq key first in the list, the good key served both requests
+  (297 ms, 246 ms) while the bad one sat in a 15-minute auth cooldown.
+- **The counters survive a restart.** `src/server/free-tier/state-store.ts`
+  writes every attempt to `free_tier_usage (provider, model, key_id, kind,
+tokens, at)` and every cooldown or retired model to `free_tier_state`, then
+  hydrates the router from those rows at boot. Without a database it falls back
+  to memory only.
+- **Self-check at startup.** The gateway sends one tiny request per chain step
+  before serving. A 404, `model_not_found`, `end_of_life`, `decommissioned` or
+  a "retired" message takes that model out of the chain for 24 hours, logs it
+  and persists it. No external catalog is consulted.
+- **A spent daily quota is a cooldown, not a failure.** A 429 cools the key for
+  the window the provider names (`retry-after`) or one minute, records the
+  reason as `quota`, and leaves the rest of the chain usable. Cloudflare
+  Workers AI is the live example: its 10,000 free neurons per day were spent,
+  so it answered 429 and is expected back after the daily reset.
+- **Cerebras is deferred, not wired**: its signup asks for a card, and this
+  project takes no paid key.
+
+## Measured end to end on main (2026-12-06, 02:00 EET)
+
+Driven through `registerFreeTierGateway` and the real `/v1/chat/completions`
+handler on `ef74c4d`, not by calling providers with curl.
+
+| What                                          | Result                                                   |
+| --------------------------------------------- | -------------------------------------------------------- |
+| Startup self-check, total                     | 857 ms                                                   |
+| groq step                                     | 168 ms                                                   |
+| gemini step                                   | 628 ms (its own step about 460 ms)                       |
+| pollinations step                             | 857 ms (its own step about 230 ms)                       |
+| Normal request, 6 real requests, groq serving | p50 164 ms, 102-226 ms, all 200 "OK"                     |
+| First request after boot                      | 216 ms                                                   |
+| Failover request, rejected groq key first     | 502-570 ms, p50 530 ms, served by gemini                 |
+| gemini alone at the same moment               | p50 529.5 ms (499-647 ms)                                |
+| Cost of the failed first hop                  | about 75 ms; a rejected groq key answers 401 in 74-82 ms |
+
+Unconfigured providers (freellmapi, openrouter, cloudflare) cost no time at
+startup: the self-check skips them before any request. Ollama is probed and
+skipped while it is not running. The numbers to watch when this is re-measured
+are the self-check total and the normal p50; the failover cost should stay
+close to one rejected round trip.
+
+## Model health, measured 2026-12-06
+
+A model can disappear without its key changing: the provider retires the id, or
+the project closes. Mute checks for that on its own and keeps answering.
+
+- **A probe runs every 15 minutes** (`PROBE_INTERVAL_MS` in
+  `src/server/free-tier/gateway.ts`) over every configured model in the chain,
+  plus once at startup. Each result is stored as a row in `free_tier_probe`
+  (provider, model, ok, status, reason, latency_ms, checked_at) and kept for seven days.
+- **A removed model leaves the chain for 24 hours**: a 404, `model_not_found`,
+  `end_of_life`, `decommissioned` or "has been retired" answer retires that
+  model, logs it, and persists the retirement in `free_tier_state`.
+- **The customer sees nothing.** The request falls through to the next model and
+  the answer is rebuilt from a whitelist (`sanitizeAnswer`), so no provider
+  name, model id, upstream id, fingerprint or provider extra reaches a caller.
+  With every model gone the caller gets one product sentence and the detail goes
+  to the log.
+- **Every row says what it can do.** Each provider in
+  `GET /api/free-tier/status` carries `health` (healthy, retired, unconfigured,
+  unreachable or unchecked), the time it was last checked, and the latency of
+  that check, plus a count per state. A provider with no key reads as
+  unconfigured instead of reading as if it were in the chain.
+- **Latency is stored on the probe** (`latency_ms` in `free_tier_probe`), so the
+  number that decides the order of the chain survives a restart.
+- **The history is readable** at `GET /api/free-tier/status`, which names
+  providers, models, last probe time and the recent probe rows. That path sits
+  behind the app's access key: an anonymous request or a wrong token gets 401,
+  and the route is not reachable under `/v1`, where customers are.
+  `scripts/free-tier-status-auth-proof.ts` runs those three requests.
+
+Measured with real keys on the merged chain (2026-12-06, 02:15 EET), with the
+first provider's model removed mid-run:
+
+| Step                                  | Result                                                                                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Answer before the removal             | 200, served by groq, 194 ms                                                                                                            |
+| Scheduled probe of the whole chain    | 724 ms                                                                                                                                 |
+| Provider after the removal            | groq retired until the next day, history row `groq 404 retired`                                                                        |
+| Answer after the removal              | 200, served by gemini, 512 ms                                                                                                          |
+| Health after the removal              | groq retired 1 ms, gemini healthy 491 ms, pollinations healthy 232 ms, ollama unreachable 1 ms, openrouter and cloudflare unconfigured |
+| Provider or model name in that answer | none                                                                                                                                   |

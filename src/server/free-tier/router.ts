@@ -1,0 +1,356 @@
+import { createHash } from 'node:crypto';
+
+// Routing core for the free-tier gateway.
+// Ordered provider chain with per-key quota counters, per-key cooldowns and
+// Retired models. Keys are read from environment variables by name only, and
+// Their values never leave this module through an export.
+
+export interface FreeProvider {
+  name: string;
+  baseUrl: string;
+  model: string;
+  /** Environment variable holding the API key, or several keys separated by commas. Keyless when absent. */
+  keyEnv?: string;
+  /** Other environment variables the provider cannot be called without. */
+  needs?: readonly string[];
+  /** Documented quota estimates (labeled, refined by observed 429s). */
+  requestsPerMinute?: number;
+  requestsPerDay?: number;
+  tokensPerMinute?: number;
+  tokensPerDay?: number;
+  /** True for a local endpoint (e.g. ollama) that may be absent. */
+  local?: boolean;
+}
+
+export type FailureReason = 'quota' | 'auth' | 'billing' | 'server' | 'network' | 'retired';
+
+/** Counters and cooldown for one (provider, model, key) triple. */
+export interface KeyState {
+  minuteStart: number;
+  minuteCount: number;
+  dayStart: number;
+  dayCount: number;
+  tokenMinuteStart: number;
+  tokenMinuteCount: number;
+  tokenDayStart: number;
+  tokenDayCount: number;
+  cooldownUntil: number;
+  lastStatus?: number;
+  lastReason?: FailureReason;
+}
+
+export interface RouterState {
+  keys: Map<string, KeyState>;
+  /** `${provider}|${model}` -> epoch ms until which the model is out of the chain. */
+  retired: Map<string, number>;
+}
+
+export interface ProviderKey {
+  /** Stable, non-reversible id: the first 8 hex of the key's SHA-256. */
+  id: string;
+  secret?: string;
+}
+
+export interface Route {
+  provider: FreeProvider;
+  key: ProviderKey;
+  state: KeyState;
+}
+
+export function createRouterState(): RouterState {
+  return { keys: new Map(), retired: new Map() };
+}
+
+/** A key a provider rejected stays out of the chain for this long. */
+export const AUTH_COOLDOWN_MS = 15 * 60_000;
+/** A model a provider no longer serves stays out of the chain for this long. */
+export const RETIRED_MS = 24 * 60 * 60_000;
+/** A provider that failed for reasons other than quota or auth. */
+export const FAILURE_COOLDOWN_MS = 30_000;
+/** Default when a 429 arrives without retry-after. */
+export const QUOTA_COOLDOWN_MS = 60_000;
+/**
+ * A key whose account has no budget (402) will not recover on its own: the
+ * provider wants a paid subscription. Cool it for hours so every request does
+ * not pay a round trip to learn the same thing.
+ */
+export const BILLING_COOLDOWN_MS = 6 * 60 * 60_000;
+
+export function stateKey(provider: FreeProvider, key: ProviderKey): string {
+  return `${provider.name}|${provider.model}|${key.id}`;
+}
+
+export function retiredKey(provider: FreeProvider): string {
+  return `${provider.name}|${provider.model}`;
+}
+
+/** True when the provider has what it needs to serve: keys, and any extra env. */
+export function providerConfigured(provider: FreeProvider): boolean {
+  if (provider.keyEnv && !process.env[provider.keyEnv]?.trim()) return false;
+  return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
+}
+
+/** The keys a provider can use, one per entry in its key variable. */
+export function providerKeys(provider: FreeProvider): ProviderKey[] {
+  if (!provider.keyEnv) return [{ id: 'keyless' }];
+  const raw = process.env[provider.keyEnv] ?? '';
+  return raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .map((secret) => ({
+      id: createHash('sha256').update(secret).digest('hex').slice(0, 8),
+      secret,
+    }));
+}
+
+export function keyState(
+  state: RouterState,
+  provider: FreeProvider,
+  key: ProviderKey,
+  now: number,
+): KeyState {
+  const id = stateKey(provider, key);
+  let entry = state.keys.get(id);
+  if (!entry) {
+    entry = {
+      minuteStart: now,
+      minuteCount: 0,
+      dayStart: now,
+      dayCount: 0,
+      tokenMinuteStart: now,
+      tokenMinuteCount: 0,
+      tokenDayStart: now,
+      tokenDayCount: 0,
+      cooldownUntil: 0,
+    };
+    state.keys.set(id, entry);
+  }
+  if (now - entry.minuteStart >= 60_000) {
+    entry.minuteStart = now;
+    entry.minuteCount = 0;
+    entry.tokenMinuteStart = now;
+    entry.tokenMinuteCount = 0;
+  }
+  if (now - entry.dayStart >= 86_400_000) {
+    entry.dayStart = now;
+    entry.dayCount = 0;
+    entry.tokenDayStart = now;
+    entry.tokenDayCount = 0;
+  }
+  return entry;
+}
+
+export function isRetired(state: RouterState, provider: FreeProvider, now = Date.now()): boolean {
+  const until = state.retired.get(retiredKey(provider));
+  return until !== undefined && until > now;
+}
+
+function keyAvailable(provider: FreeProvider, entry: KeyState, now: number): boolean {
+  if (entry.cooldownUntil > now) return false;
+  if (provider.requestsPerMinute && entry.minuteCount >= provider.requestsPerMinute) return false;
+  if (provider.requestsPerDay && entry.dayCount >= provider.requestsPerDay) return false;
+  if (provider.tokensPerMinute && entry.tokenMinuteCount >= provider.tokensPerMinute) return false;
+  if (provider.tokensPerDay && entry.tokenDayCount >= provider.tokensPerDay) return false;
+  return true;
+}
+
+/**
+ * First provider in chain order that is configured, not retired and inside its
+ * quota estimates, then the first of that provider's keys that is available.
+ * A key in cooldown never takes its provider's other keys with it.
+ */
+export function pickRoute(
+  chain: readonly FreeProvider[],
+  state: RouterState,
+  now = Date.now(),
+): Route | undefined {
+  for (const provider of chain) {
+    if (!providerConfigured(provider)) continue;
+    if (isRetired(state, provider, now)) continue;
+    for (const key of providerKeys(provider)) {
+      const entry = keyState(state, provider, key, now);
+      if (!keyAvailable(provider, entry, now)) continue;
+      return { provider, key, state: entry };
+    }
+  }
+  return undefined;
+}
+
+/** True when the provider has a key that is not in cooldown, ignoring quota. */
+export function hasUsableKey(
+  provider: FreeProvider,
+  state: RouterState,
+  now = Date.now(),
+): boolean {
+  return providerKeys(provider).some(
+    (key) => keyState(state, provider, key, now).cooldownUntil <= now,
+  );
+}
+
+export interface Outcome {
+  ok: boolean;
+  status: number;
+  /** Milliseconds the provider asked us to wait (retry-after), when given. */
+  retryAfterMs?: number;
+  /** Response body or error text, used only to recognise a retired model. */
+  detail?: string;
+}
+
+const RETIRED_MODEL =
+  /model_not_found|model not found|no such model|does not exist|end_of_life|end of life|decommissioned|has been retired|deprecated model/i;
+
+/** True when a failure means the model id itself is gone, not that the call failed. */
+export function isRetiredModel(outcome: Outcome): boolean {
+  if (outcome.status === 404) return true;
+  return RETIRED_MODEL.test(outcome.detail ?? '');
+}
+
+export function retireModel(
+  state: RouterState,
+  provider: FreeProvider,
+  now = Date.now(),
+  ms = RETIRED_MS,
+) {
+  state.retired.set(retiredKey(provider), now + ms);
+}
+
+/**
+ * Record one attempt for one key.
+ * A 429 is a quota event, not a failure: the key cools down for the window the
+ * provider names and the rest of its provider stays usable.
+ */
+export function recordOutcome(
+  state: RouterState,
+  route: Route,
+  outcome: Outcome,
+  now = Date.now(),
+) {
+  const entry = keyState(state, route.provider, route.key, now);
+  if (outcome.ok) {
+    entry.minuteCount++;
+    entry.dayCount++;
+    entry.cooldownUntil = 0;
+    entry.lastStatus = outcome.status;
+    entry.lastReason = undefined;
+    return;
+  }
+  entry.lastStatus = outcome.status;
+  if (isRetiredModel(outcome)) {
+    entry.lastReason = 'retired';
+    retireModel(state, route.provider, now);
+    return;
+  }
+  if (outcome.status === 429) {
+    entry.lastReason = 'quota';
+    entry.minuteCount = route.provider.requestsPerMinute ?? Number.MAX_SAFE_INTEGER;
+    entry.cooldownUntil = now + (outcome.retryAfterMs ?? QUOTA_COOLDOWN_MS);
+    return;
+  }
+  if (outcome.status === 402) {
+    entry.lastReason = 'billing';
+    entry.cooldownUntil = now + BILLING_COOLDOWN_MS;
+    return;
+  }
+  if (outcome.status === 401 || outcome.status === 403) {
+    entry.lastReason = 'auth';
+    entry.cooldownUntil = now + AUTH_COOLDOWN_MS;
+    return;
+  }
+  entry.lastReason = outcome.status === 0 ? 'network' : 'server';
+  entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
+}
+
+/** Record the tokens one served request used, for tpm/tpd limits. */
+export function recordTokens(state: RouterState, route: Route, tokens: number, now = Date.now()) {
+  if (!Number.isFinite(tokens) || tokens <= 0) return;
+  const entry = keyState(state, route.provider, route.key, now);
+  entry.tokenMinuteCount += tokens;
+  entry.tokenDayCount += tokens;
+}
+
+/** Mark a local provider reachable or not until the next probe. */
+export function setLocalAvailable(
+  state: RouterState,
+  provider: FreeProvider,
+  available: boolean,
+  now = Date.now(),
+) {
+  for (const key of providerKeys(provider)) {
+    const entry = keyState(state, provider, key, now);
+    entry.cooldownUntil = available ? 0 : now + 5 * 60_000;
+  }
+}
+
+/** True when a failed call is worth retrying on the next key or provider. */
+export function isFailoverStatus(status: number) {
+  // A status of 0 is a network error or timeout, and 401 or 403 a rejected key.
+  // A 402 is an account with no API budget, a 404 a model the provider dropped.
+  // A 429 is a spent quota, and a 5xx a provider-side failure. A 400 stays with
+  // The caller, because the request itself is wrong and the next provider would
+  // Reject it too.
+  return (
+    status === 0 ||
+    status === 401 ||
+    status === 402 ||
+    status === 403 ||
+    status === 404 ||
+    status === 429 ||
+    status >= 500
+  );
+}
+
+export interface KeyReport {
+  keyId: string;
+  cooldownUntil?: string;
+  lastStatus?: number;
+  lastReason?: FailureReason;
+  usedLastMinute: number;
+  usedToday: number;
+  tokensLastMinute: number;
+  tokensToday: number;
+}
+
+export interface ProviderReport {
+  name: string;
+  model: string;
+  configured: boolean;
+  keyless: boolean;
+  local: boolean;
+  retiredUntil?: string;
+  keys: KeyReport[];
+}
+
+/** Internal diagnostics for /v1/free-tier/status. Never returned to a customer. */
+export function describeChain(
+  chain: readonly FreeProvider[],
+  state: RouterState,
+  now = Date.now(),
+): ProviderReport[] {
+  return chain.map((provider) => {
+    const retiredUntil = state.retired.get(retiredKey(provider));
+    return {
+      name: provider.name,
+      model: provider.model,
+      configured: providerConfigured(provider),
+      keyless: !provider.keyEnv,
+      local: provider.local === true,
+      retiredUntil:
+        retiredUntil && retiredUntil > now ? new Date(retiredUntil).toISOString() : undefined,
+      keys: providerKeys(provider).map((key) => {
+        const entry = keyState(state, provider, key, now);
+        return {
+          keyId: key.id,
+          cooldownUntil:
+            entry.cooldownUntil > now ? new Date(entry.cooldownUntil).toISOString() : undefined,
+          lastStatus: entry.lastStatus,
+          lastReason: entry.lastReason,
+          usedLastMinute: entry.minuteCount,
+          usedToday: entry.dayCount,
+          tokensLastMinute: entry.tokenMinuteCount,
+          tokensToday: entry.tokenDayCount,
+        };
+      }),
+    };
+  });
+}

@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "conversations": [
+    {
+      "id": "01-greeting-and-question",
+      "mode": "chat",
+      "turns": [
+        "Good morning, what's on my plate today?",
+        "Anything urgent in my inbox?",
+        "Summarize the thread from Sarah about the launch.",
+        "Draft a short reply saying I'll review it Friday.",
+        "Thanks, that's all for now."
+      ]
+    },
+    {
+      "id": "02-recall-personal-fact",
+      "mode": "chat",
+      "turns": [
+        "What's the name of my dentist again?",
+        "And when was my last appointment?",
+        "Book a cleaning for next month if there's a slot.",
+        "Actually make it the month after.",
+        "Never mind, I'll call them."
+      ]
+    },
+    {
+      "id": "03-scheduling",
+      "mode": "chat",
+      "turns": [
+        "Set a reminder to water the plants every Sunday at 9.",
+        "Move it to 10.",
+        "Also remind me to submit the invoice on the 28th.",
+        "List my reminders.",
+        "Pause the plant one this week."
+      ]
+    },
+    {
+      "id": "04-app-read-and-action",
+      "mode": "chat",
+      "turns": [
+        "Read my latest unread emails.",
+        "Any invoices there?",
+        "Save the PDF from the hosting bill.",
+        "Forward it to my accountant.",
+        "Mark the thread as read."
+      ]
+    },
+    {
+      "id": "05-multi-step-research",
+      "mode": "chat",
+      "turns": [
+        "Find me a hotel in Alexandria for next weekend, two nights.",
+        "Under 2000 EGP a night if possible.",
+        "Which of those has free cancellation?",
+        "Book the best-rated one for one guest.",
+        "Send me the confirmation details."
+      ]
+    },
+    {
+      "id": "06-research-brief",
+      "mode": "task",
+      "turns": [
+        "Research the top 5 free image CDNs and write a comparison.",
+        "Focus on bandwidth limits and hotlinking rules.",
+        "Add a recommendation for a small blog network.",
+        "Include sources for every claim.",
+        "Shorten the final brief to one page."
+      ]
+    },
+    {
+      "id": "07-data-cleanup",
+      "mode": "task",
+      "turns": [
+        "Go through my contacts and find duplicates.",
+        "Show me the list before merging anything.",
+        "Merge the ones I marked.",
+        "How many were merged?",
+        "Undo the last one, it was a mistake."
+      ]
+    },
+    {
+      "id": "08-weekly-report",
+      "mode": "task",
+      "turns": [
+        "Compile this week's ad revenue from all sites.",
+        "Compare with last week.",
+        "Break it down per site.",
+        "Export it as a sheet.",
+        "Email it to me every Monday at 8am from now on."
+      ]
+    },
+    {
+      "id": "09-translation",
+      "mode": "chat",
+      "turns": [
+        "Translate this to English: شكرًا على المساعدة.",
+        "Now make it sound more formal.",
+        "And a shorter version.",
+        "What does 'looking forward' mean in Arabic?",
+        "Use it in a sentence."
+      ]
+    },
+    {
+      "id": "10-troubleshooting",
+      "mode": "chat",
+      "turns": [
+        "The blog is showing a 502 error.",
+        "It started after yesterday's deploy.",
+        "Check the logs and tell me what broke.",
+        "Roll back to the previous version.",
+        "Confirm the site loads now."
+      ]
+    },
+    {
+      "id": "11-code-change",
+      "mode": "task",
+      "turns": [
+        "Fix the broken pagination on the archive page.",
+        "Run the tests.",
+        "One test fails on page 3, check why.",
+        "Open a PR when green.",
+        "Post the PR link here."
+      ]
+    },
+    {
+      "id": "12-quick-facts",
+      "mode": "chat",
+      "turns": [
+        "How many days until December 31?",
+        "What's 18% of 4,500?",
+        "Convert 72 Fahrenheit to Celsius.",
+        "What time is it in Berlin now?",
+        "Thanks."
+      ]
+    },
+    {
+      "id": "13-preference-update",
+      "mode": "chat",
+      "turns": [
+        "Remember that I prefer tea over coffee.",
+        "What do you know about my drink preferences?",
+        "Also I don't eat cilantro.",
+        "Forget the tea thing, I switched to coffee.",
+        "What do you know now?"
+      ]
+    },
+    {
+      "id": "14-event-planning",
+      "mode": "chat",
+      "turns": [
+        "Help me plan a small birthday dinner for my mother.",
+        "She likes seafood, somewhere in Cairo.",
+        "Friday evening, 8 people.",
+        "Find a restaurant and check availability.",
+        "Reserve if they have a table."
+      ]
+    },
+    {
+      "id": "15-monitoring",
+      "mode": "task",
+      "turns": [
+        "Watch the price of the Nikon lens I bookmarked.",
+        "Tell me if it drops below 15000.",
+        "Check every few hours.",
+        "Any change yet?",
+        "Stop watching it."
+      ]
+    },
+    {
+      "id": "16-draft-message",
+      "mode": "chat",
+      "turns": [
+        "Write a WhatsApp message to Omar asking about the car documents.",
+        "Make it shorter.",
+        "More casual.",
+        "Add that I need them by Thursday.",
+        "Send it."
+      ]
+    },
+    {
+      "id": "17-file-work",
+      "mode": "chat",
+      "turns": [
+        "Take the receipts folder and total this month's expenses.",
+        "Split personal and business.",
+        "Make a spreadsheet.",
+        "Add a chart per category.",
+        "Share the file with me."
+      ]
+    },
+    {
+      "id": "18-learning",
+      "mode": "chat",
+      "turns": [
+        "Explain what an API rate limit is, simply.",
+        "Why do providers use them?",
+        "What does 429 mean?",
+        "How should my app handle it?",
+        "Give a code example in JavaScript."
+      ]
+    },
+    {
+      "id": "19-inbox-triage",
+      "mode": "task",
+      "turns": [
+        "Go through today's emails and list what needs a reply.",
+        "Draft replies for the top three.",
+        "Send the first one.",
+        "Delete the second draft, I'll call instead.",
+        "Send the third with a friendlier tone."
+      ]
+    },
+    {
+      "id": "20-mixed-language",
+      "mode": "chat",
+      "turns": [
+        "ابحثلي عن عيادة أسنان قريبة من المهندسين.",
+        "قارن الأسعار إن أمكن.",
+        "احجز أقرب معاد متاح.",
+        "What's the clinic's address in English?",
+        "Cancel the booking, plans changed."
+      ]
+    }
+  ]
+}

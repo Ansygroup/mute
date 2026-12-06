@@ -1,0 +1,18 @@
+Nod
+Copyright 2026 n8n GmbH
+
+This product includes software developed at n8n GmbH (https://n8n.io/).
+
+Agent Plugins 1.0.0 JSON Schemas
+Source: https://github.com/agentplugins/agent-plugins-spec
+Schemas in src/server/agent-plugins/ are distributed under Apache-2.0.
+
+unslop design skill, by Damir Sokolovsky (@heydamir)
+Source: https://github.com/heydamir/unslop
+src/runtime/skills/unslop/SKILL.md is a condensed adaptation, distributed under CC BY 4.0.
+
+
+MODIFIED VERSION: modified fork of n8n-io/nod (Apache-2.0, Copyright n8n GmbH). The GPL-3.0 local-speech folder was removed. Changes by Ansygroup.
+
+API Anything app: src/apps/api-anything installs api-anything (https://github.com/goodnight000/api-anything),
+MIT License, Copyright (c) 2026 Tianjun Zheng. See src/apps/api-anything/THIRD_PARTY.md.

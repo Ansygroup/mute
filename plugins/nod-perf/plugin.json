@@ -1,0 +1,8 @@
+{
+  "$schema": "../../src/server/agent-plugins/plugin.schema.json",
+  "name": "nod-perf",
+  "version": "0.1.0",
+  "description": "Performance helpers for keeping Nod fast and light: startup benchmark, dependency audit and lazy-load check.",
+  "license": "Apache-2.0",
+  "keywords": ["perf", "light", "benchmark"]
+}

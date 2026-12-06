@@ -1,0 +1,7 @@
+{
+  "version": "0.10.3",
+  "previousTag": "nod-v0.10.2",
+  "source": "144cde2bd99a124f12e5121f43ac05331dd6769a",
+  "highlights": "## Fixed in this release\n\n- **Chat on Windows:** fixes a database issue in 0.10.1 and 0.10.2 that could stop chat messages on Windows with an unexpected error. Nod updates itself; afterwards, send your message again.",
+  "video": null
+}

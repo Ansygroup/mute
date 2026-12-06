@@ -1,0 +1,77 @@
+.screen-live {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--dialog-radius);
+  background: var(--surface);
+  aspect-ratio: 16 / 10;
+}
+.screen-live[data-started] {
+  aspect-ratio: auto;
+}
+.screen-live canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.live-cursor,
+.live-mark {
+  position: absolute;
+  pointer-events: none;
+}
+.live-cursor {
+  color: var(--foreground);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+  transform: translate(-2px, -1px);
+}
+.live-mark {
+  transform: translate(-50%, -50%);
+}
+.live-ripple {
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  animation: live-ripple 600ms ease-out forwards;
+}
+.live-scroll,
+.live-typing,
+.live-key {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: var(--text-control);
+  white-space: nowrap;
+  animation: live-fade 900ms ease-out forwards;
+}
+.live-typing,
+.live-key {
+  transform: translate(-50%, 18px);
+}
+@keyframes live-ripple {
+  from {
+    opacity: 0.9;
+    scale: 0.3;
+  }
+  to {
+    opacity: 0;
+    scale: 1.4;
+  }
+}
+@keyframes live-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-scroll,
+  .live-typing,
+  .live-key {
+    animation: none;
+  }
+}

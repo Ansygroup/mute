@@ -1,0 +1,230 @@
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  SpeechProviderError,
+  type GeneratedAudio,
+  type LocalSpeechControls,
+  type TranscriptionOptions,
+  type SpeechProvider,
+  type SpeechSynthesisOptions,
+} from '../../ports/speech.ts';
+import type { ProviderUsageEvent } from '../../ports/provider-usage.ts';
+import { decodeLocalAudio } from '../pi/audio-decode.ts';
+import { mergeTranscriptText } from '../../shared/live-transcription.ts';
+import { speechChunks, trimSilence } from '../../shared/voice-audio.ts';
+import { collapseRepetition } from './repetition.ts';
+
+function run(
+  command: string,
+  args: string[],
+  input: Uint8Array | undefined,
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const chunks: Buffer[] = [];
+    const errors: Buffer[] = [];
+    const finish = (error: Error | null, out?: Buffer) => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onAbort);
+      if (error) reject(error);
+      else resolve(out!);
+    };
+    const onAbort = () => {
+      child.kill('SIGKILL');
+      finish(new DOMException('The operation was cancelled.', 'AbortError'));
+    };
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      finish(new SpeechProviderError(`${command} took too long. Try a shorter input.`));
+    }, timeoutMs);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) return onAbort();
+    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
+    child.once('error', (error) =>
+      finish(new SpeechProviderError(`${command} failed: ${error.message}`)),
+    );
+    child.once('close', (code) => {
+      if (code === 0) return finish(null, Buffer.concat(chunks));
+      const detail =
+        Buffer.concat(errors).toString('utf8').trim().split('\n').pop() ?? `exit ${code}`;
+      finish(new SpeechProviderError(`${command} failed: ${detail}`));
+    });
+    if (input) child.stdin.write(input);
+    child.stdin.end();
+  });
+}
+
+const sampleRate = 16_000;
+
+export function createLocalVoiceProvider(options: {
+  whisperBin?: string;
+  whisperModel?: string;
+  piperBin?: string;
+  piperVoice?: string;
+  piperVoices?: Record<string, { model: string; name: string; language: string }>;
+  whisperLanguage?: string;
+  timeoutMs?: number;
+}): SpeechProvider & LocalSpeechControls {
+  const timeoutMs = options.timeoutMs ?? 120_000;
+  const voiceMap: Record<string, { model: string; name: string; language: string }> =
+    options.piperVoices ??
+    (options.piperVoice
+      ? { piper: { model: options.piperVoice, name: 'Piper', language: '' } }
+      : {});
+  const whisperReady = () =>
+    Boolean(
+      options.whisperBin &&
+      options.whisperModel &&
+      existsSync(options.whisperBin) &&
+      existsSync(options.whisperModel),
+    );
+  const piperReady = () =>
+    Boolean(
+      options.piperBin &&
+      existsSync(options.piperBin) &&
+      Object.values(voiceMap).some((voice) => existsSync(voice.model)),
+    );
+  const availableVoices = () =>
+    Object.entries(voiceMap)
+      .filter(([, voice]) => existsSync(voice.model))
+      .map(([id, voice]) => ({
+        id: `local:${id}`,
+        name: voice.name,
+        description: voice.language || 'Local voice',
+        engine: 'Local' as const,
+        language: voice.language || undefined,
+        source: 'local' as const,
+      }));
+
+  return {
+    id: 'local',
+    get configured() {
+      return piperReady();
+    },
+    get transcriptionConfigured() {
+      return whisperReady();
+    },
+    get voices() {
+      return availableVoices();
+    },
+    get defaultVoice() {
+      return availableVoices()[0]?.id;
+    },
+    async synthesize(
+      text: string,
+      signal?: AbortSignal,
+      _report?: (usage: ProviderUsageEvent) => void,
+      _options?: SpeechSynthesisOptions,
+    ): Promise<GeneratedAudio> {
+      if (!piperReady())
+        throw new SpeechProviderError(
+          'Local speech is not set up. Set NOD_PIPER_BIN and NOD_PIPER_VOICE to a piper binary and voice model.',
+        );
+      const wanted = _options?.voice?.startsWith('local:') ? _options.voice.slice(6) : undefined;
+      const voice = (wanted && voiceMap[wanted]) || Object.values(voiceMap)[0];
+      if (!voice || !existsSync(voice.model))
+        throw new SpeechProviderError('That local voice is not installed.');
+      const root = await mkdtemp(join(tmpdir(), 'nod-piper-'));
+      try {
+        const out = join(root, 'speech.wav');
+        await run(
+          options.piperBin!,
+          ['--model', voice.model, '--output_file', out],
+          new TextEncoder().encode(text),
+          signal,
+          timeoutMs,
+        );
+        const bytes = await readFile(out);
+        if (!bytes.length) throw new SpeechProviderError('The local voice produced no audio.');
+        return { bytes, mimeType: 'audio/wav', fileName: 'speech.wav' };
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    async transcribe(
+      audio: { bytes: Uint8Array; mimeType: string; name: string },
+      signal?: AbortSignal,
+      _report?: (usage: ProviderUsageEvent) => void,
+      request?: TranscriptionOptions,
+    ): Promise<string> {
+      if (!whisperReady())
+        throw new SpeechProviderError(
+          'Local transcription is not set up. Set NOD_WHISPER_CPP_BIN and NOD_WHISPER_MODEL to a whisper.cpp binary and model.',
+        );
+      const samples = await decodeLocalAudio(audio.bytes, audio.mimeType);
+      const trimmed = trimSilence(samples, sampleRate);
+      if (!trimmed.heard) throw new SpeechProviderError('No speech was heard in that audio.');
+      const language = request?.language ?? options.whisperLanguage;
+      let counter = 0;
+      const root = await mkdtemp(join(tmpdir(), 'nod-whisper-'));
+      try {
+        const read = async (chunk: Float32Array): Promise<string> => {
+          const wav = join(root, `chunk-${counter}.wav`);
+          counter += 1;
+          const bytes = new Uint8Array(44 + chunk.length * 2);
+          const view = new DataView(bytes.buffer);
+          bytes.set(Buffer.from('RIFF'), 0);
+          view.setUint32(4, bytes.length - 8, true);
+          bytes.set(Buffer.from('WAVEfmt '), 8);
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true);
+          view.setUint16(22, 1, true);
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate * 2, true);
+          view.setUint16(32, 2, true);
+          view.setUint16(34, 16, true);
+          bytes.set(Buffer.from('data'), 36);
+          view.setUint32(40, chunk.length * 2, true);
+          for (let index = 0; index < chunk.length; index++)
+            view.setInt16(
+              44 + index * 2,
+              Math.max(-32768, Math.min(32767, Math.round(chunk[index]! * 32768))),
+              true,
+            );
+          await writeFile(wav, bytes);
+          const args = [
+            '--model',
+            options.whisperModel!,
+            '--file',
+            wav,
+            '--no-timestamps',
+            '--output-txt',
+            '--output-file',
+            join(root, `out-${counter - 1}`),
+          ];
+          if (language) args.push('--language', language);
+          await run(options.whisperBin!, args, undefined, signal, timeoutMs);
+          return collapseRepetition(
+            (await readFile(join(root, `out-${counter - 1}.txt`), 'utf8')).trim(),
+          );
+        };
+        let text = '';
+        for (const chunk of speechChunks(trimmed.samples, { sampleRate })) {
+          signal?.throwIfAborted();
+          const heard = await read(chunk);
+          if (!heard) continue;
+          text = [text, mergeTranscriptText(text, heard)].filter(Boolean).join(' ');
+        }
+        if (!text) throw new SpeechProviderError('No speech was heard in that audio.');
+        return text;
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    prepare: () => Promise.resolve(),
+    prepareTranscription: () => Promise.resolve(),
+    status() {
+      return { state: piperReady() ? ('ready' as const) : ('not_downloaded' as const) };
+    },
+    transcriptionStatus() {
+      return { state: whisperReady() ? ('ready' as const) : ('not_downloaded' as const) };
+    },
+    close: () => Promise.resolve(),
+  };
+}

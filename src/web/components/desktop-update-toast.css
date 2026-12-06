@@ -1,0 +1,76 @@
+.desktop-toasts {
+  --toast-top: calc(var(--page-top) + var(--shell-heading-height) + 16px);
+  position: fixed;
+  z-index: 40;
+  top: var(--toast-top);
+  right: 24px;
+  display: grid;
+  gap: 12px;
+  justify-items: end;
+  max-height: calc(100dvh - var(--toast-top) - 16px);
+  overflow-y: auto;
+}
+:root[data-desktop='true'] .desktop-toasts {
+  --toast-top: calc(
+    var(--desktop-titlebar-height) + var(--page-top) + var(--shell-heading-height) + 16px
+  );
+}
+.desktop-toasts:empty {
+  display: none;
+}
+.desktop-update-toast {
+  display: flex;
+  gap: 12px;
+  width: min(360px, calc(100vw - 32px));
+
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface-overlay);
+  color: var(--foreground);
+  box-shadow: var(--shadow-menu);
+  font-size: var(--text-control);
+}
+.desktop-update-toast-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  color: var(--accent);
+}
+.desktop-update-toast-content {
+  min-width: 0;
+}
+.desktop-update-toast-content strong {
+  display: block;
+  font-weight: 600;
+}
+.desktop-update-toast-content p {
+  margin: 4px 0 0;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+}
+.desktop-update-toast-content p[role='alert'] {
+  color: var(--error);
+  max-height: 30dvh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.desktop-update-toast-content a {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+.desktop-update-toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  .desktop-toasts {
+    right: 16px;
+  }
+}

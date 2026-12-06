@@ -1,0 +1,347 @@
+{
+  "measured": "2026-12-06",
+  "capabilities": [
+    {
+      "name": "Parallel tasks",
+      "status": "working",
+      "path": "src/server/tasks.ts, lanes.ts, task-handoff.ts",
+      "test": "task-tools, task-classification, task-tier, crew-run.sh",
+      "measurement": "4 test files green",
+      "spec": null,
+      "testCount": 24
+    },
+    {
+      "name": "Scheduling and reminders",
+      "status": "working",
+      "path": "src/server/schedules.ts",
+      "test": "schedules, cron-explain.sh, daily-briefing.sh",
+      "measurement": "3 test files green",
+      "spec": null,
+      "testCount": 6
+    },
+    {
+      "name": "Source monitoring and event waits",
+      "status": "partial",
+      "path": "src/server/observation-sources.ts, proactivity.ts",
+      "test": "proactivity-contract, proactivity-gate, proactivity-database",
+      "measurement": "28 tests without a database (13 contract, 15 gate) and 1 database test that runs in CI (check.yml sets TEST_DATABASE_URL) and is skipped locally; counted from a local run on base 50621572",
+      "spec": "proactivity.md",
+      "testCount": 29
+    },
+    {
+      "name": "Persistent memory",
+      "status": "working",
+      "path": "src/server/memory*.ts, project-memory.ts",
+      "test": "memory-application, memory-note.sh, project-memory",
+      "measurement": "3 test files green",
+      "spec": null,
+      "testCount": 42
+    },
+    {
+      "name": "Browser",
+      "status": "working",
+      "path": "src/providers/agent-browser, container-browser, runtime/browser-run.ts, server/browser-neko.ts, deployment/neko",
+      "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
+      "measurement": "5 test files green",
+      "spec": null,
+      "testCount": 102
+    },
+    {
+      "name": "Web search",
+      "status": "working",
+      "path": "src/providers/public-web",
+      "test": "web-budget.sh",
+      "measurement": "1 shell test (web-budget.test.sh) covers the daily cap",
+      "spec": null,
+      "testCount": 0
+    },
+    {
+      "name": "File read and write",
+      "status": "working",
+      "path": "src/server/local-files.ts, integration-files.ts, artifacts.ts",
+      "test": "downloads, download-delivery, doc-search.sh",
+      "measurement": "3 test files green",
+      "spec": null,
+      "testCount": 11
+    },
+    {
+      "name": "Integrations",
+      "status": "partial",
+      "path": "src/server/integrations.ts, providers/composio, src/apps/*",
+      "test": "integrations, github-app",
+      "measurement": "Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app carries a read contract that check-apps exercises",
+      "spec": null,
+      "testCount": 112
+    },
+    {
+      "name": "Messaging channels",
+      "status": "working",
+      "path": "src/server/channels.ts, channel-*.ts",
+      "test": "channels, channel-application, channel-delivery, channel-stream-isolation",
+      "measurement": "4 test files green",
+      "spec": null,
+      "testCount": 89
+    },
+    {
+      "name": "Approvals and permissions",
+      "status": "working",
+      "path": "src/server/approvals.ts, permission-rules.ts, gates.ts",
+      "test": "approvals (4), permission-rules",
+      "measurement": "5 test files green",
+      "spec": null,
+      "testCount": 46
+    },
+    {
+      "name": "Spend limits",
+      "status": "working",
+      "path": "src/server/payments.ts, usage-report.ts, runtime/task-budget.ts",
+      "test": "budget-alerts, task-budget, cost-baseline",
+      "measurement": "3 test files green",
+      "spec": null,
+      "testCount": 18
+    },
+    {
+      "name": "Reports",
+      "status": "working",
+      "path": "src/server/usage-report.ts, analytics*.ts",
+      "test": "perf-report.sh, failure-report",
+      "measurement": "2 test files green",
+      "spec": null,
+      "testCount": 6
+    },
+    {
+      "name": "Resume after interruption",
+      "status": "working",
+      "path": "src/server/project-resume*.ts, src/shared/pending-call.ts, call-kind.ts, src/runtime/index.ts",
+      "test": "resume-call, resume-plan, resume-wiring",
+      "measurement": "6 decisions, 4 statuses, 5 kinds; wiring: 4 tests plus 1 database test",
+      "spec": "resume.md",
+      "testCount": 17
+    },
+    {
+      "name": "Restart recovery",
+      "status": "working",
+      "path": "restart-resume.ts, thread.ts, auto-resume.ts",
+      "test": "restart-recovery",
+      "measurement": "7 decisions without a database and 1 database test in CI",
+      "spec": "restart-recovery.md",
+      "testCount": 8
+    },
+    {
+      "name": "Supervision",
+      "status": "working",
+      "path": "scripts/supervise.mjs, scripts/start.mjs, deployment/self-host/Dockerfile",
+      "test": "supervision",
+      "measurement": "3 tests with real child processes",
+      "spec": "supervision.md",
+      "testCount": 3
+    },
+    {
+      "name": "Sandboxed execution",
+      "status": "working",
+      "path": "src/server/sandbox",
+      "test": "sandbox, sandbox-run",
+      "measurement": "cold start ~3.5ms, RSS ~1.9MB, image 0MB",
+      "spec": null,
+      "testCount": 44
+    },
+    {
+      "name": "Free-tier router",
+      "status": "working",
+      "path": "src/server/free-tier",
+      "test": "free-tier-gateway",
+      "measurement": "3 modules; failover measured per probe, 1 test file",
+      "spec": null,
+      "testCount": 20
+    },
+    {
+      "name": "Per-task limits",
+      "status": "partial",
+      "path": "src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh, src/runtime/index.ts",
+      "test": "sandbox-limits",
+      "measurement": "7 tests over real bwrap; the container keeps its own network and mounts",
+      "spec": "sandbox-limits.md",
+      "testCount": 7
+    },
+    {
+      "name": "Container per task",
+      "status": "partial",
+      "path": "src/shared/container-per-task.ts, src/providers/docker/task-containers.ts",
+      "test": "container-per-task",
+      "measurement": "27 tests without docker, 7 with; each docker run prints its cold start, budget 2 s",
+      "spec": "container-per-task.md",
+      "testCount": 40
+    },
+    {
+      "name": "Per-task tool allowlist",
+      "status": "partial",
+      "path": "src/runtime/tools.ts",
+      "test": "task-tools",
+      "measurement": "the allowlist filters the registered tools; no spec of its own yet",
+      "spec": null,
+      "testCount": 17
+    },
+    {
+      "name": "GitHub as an integration",
+      "status": "working",
+      "path": "src/apps/github, src/server/integrations.ts",
+      "test": "github-app",
+      "measurement": "8 bundled apps, 1 endpoint, 1 read contract, 2 tests",
+      "spec": "github.md",
+      "testCount": 2
+    },
+    {
+      "name": "Media buyer",
+      "status": "working",
+      "path": "src/shared/media-buyer.ts, ad-placements.ts",
+      "test": "media-buyer",
+      "measurement": "5 tests: a $300 / 10-day plan, 6 refusals, 6 variants, 12 placements; Meta, TikTok and X unquoted",
+      "spec": "media-buyer.md",
+      "testCount": 5
+    },
+    {
+      "name": "Film studio",
+      "status": "partial",
+      "path": "src/shared/film-studio.ts",
+      "test": "film-studio",
+      "measurement": "7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals; plan only, nothing renders and no provider is called",
+      "spec": "film-studio.md",
+      "testCount": 7
+    },
+    {
+      "name": "Design language",
+      "status": "working",
+      "path": "src/apps/designlang",
+      "test": "designlang-app",
+      "measurement": "3 runs on our own sites: 91, 125 and 128 tokens, median 2,776 ms, primary colour exact on 2 of 3",
+      "spec": "designlang.md",
+      "testCount": 2
+    },
+    {
+      "name": "Operations and ops research",
+      "status": "partial",
+      "path": "src/shared/ops.ts",
+      "test": "ops",
+      "measurement": "rollup, alerts, backup, cost allocation, forecast, 6 tests; no probe and no send yet",
+      "spec": "ops.md",
+      "testCount": 6
+    },
+    {
+      "name": "Payments",
+      "status": "working",
+      "path": "src/server/payments.ts, vault-use.ts, transaction.ts",
+      "test": "vault-chat-code, vault",
+      "measurement": "50 payment assertions in vault.test.ts and 9 in vault-chat-code.test.ts; card entry goes through the vault",
+      "spec": null,
+      "testCount": 24
+    },
+    {
+      "name": "Vault and secrets",
+      "status": "working",
+      "path": "src/server/vault.ts, vault-access.ts, vault-use.ts, vault-crypto.ts",
+      "test": "vault",
+      "measurement": "22 tests in vault.test.ts",
+      "spec": null,
+      "testCount": 24
+    },
+    {
+      "name": "Authenticator codes",
+      "status": "working",
+      "path": "src/server/authenticator.ts",
+      "test": "vault",
+      "measurement": "23 references in vault.test.ts; no dedicated test file yet",
+      "spec": null,
+      "testCount": 24
+    },
+    {
+      "name": "Voice calls",
+      "status": "partial",
+      "path": "src/server/voice-call.ts, calls.ts, gates.ts",
+      "test": "voice-agent, lanes",
+      "measurement": "15 tests in voice-agent.test.ts and 4 in lanes.test.ts, 14 and 4 pass locally and 1 is database-gated; one test places a call end to end on the loopback line (approval, policy, single use, dial, hangup, log); no test reaches a real telephony provider",
+      "spec": null,
+      "testCount": 30
+    },
+    {
+      "name": "Speech and voice notes",
+      "status": "partial",
+      "path": "src/server/speech.ts, speech-settings.ts, providers/elevenlabs, local-voice",
+      "test": "local-voice, voice-agent",
+      "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
+      "spec": null,
+      "testCount": 29
+    },
+    {
+      "name": "Flight search",
+      "status": "partial",
+      "path": "src/providers/google-flights.ts",
+      "test": "outbound-inventory",
+      "measurement": "outbound-inventory.test.ts has 2 tests, and google-flights.ts appears in it only as a path label, so no test exercises the search; search only, no booking",
+      "spec": null,
+      "testCount": 2
+    },
+    {
+      "name": "Trust and permissions",
+      "status": "working",
+      "path": "src/server/trust.ts, trust-facts.ts, permission-rules.ts, approvals.ts",
+      "test": "approvals, accounts",
+      "measurement": "87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts",
+      "spec": null,
+      "testCount": 152
+    },
+    {
+      "name": "Learned skills",
+      "status": "partial",
+      "path": "src/server/learned-skills.ts, procedure-curator.ts, skill-outcomes.ts",
+      "test": "learned-skills-outcomes",
+      "measurement": "Turn outcome scoring had 0 tests (inline in composition.ts), now 4 without a database: 7 failure classes, stale after 2 failed turns, overlay scored with its turn. Save, overlay, history and staleness are also covered by 3 tests in memory-application.test.ts. Still open: no test runs a real model turn that reads a saved skill",
+      "spec": null,
+      "testCount": 4
+    },
+    {
+      "name": "Self-improvement",
+      "status": "partial",
+      "path": "src/server/self-improvement.ts, self-review.ts",
+      "test": "unrestricted",
+      "measurement": "unrestricted.test.ts has 11 tests: 2 cover scheduling the self-review turn and its daily cap and run locally, 1 covers task admission against a database and runs in CI only; no test calls evaluate, propose or save in self-improvement.ts",
+      "spec": null,
+      "testCount": 11
+    },
+    {
+      "name": "Logo design skill",
+      "status": "working",
+      "path": "skills/logo-design",
+      "test": "logo-design",
+      "measurement": "1 skill, 13 references, 7 scripts and 2 templates checked, 0 images shipped, every script compiles",
+      "spec": "logo-design.md",
+      "testCount": 5
+    },
+    {
+      "name": "Wordmark outlines",
+      "status": "working",
+      "path": "src/shared/wordmark.ts",
+      "test": "wordmark",
+      "measurement": "6 tests green; one 92 KB WOFF2 read once, no font inside the SVG",
+      "spec": "wordmark.md",
+      "testCount": 6
+    },
+    {
+      "name": "Delegated coding",
+      "status": "partial",
+      "path": "src/ports/coding-cli.ts, src/providers/coding-cli, src/server/coding-delegation.ts, src/runtime/tools.ts",
+      "test": "delegate-code, delegate-tools",
+      "measurement": "11 tests green; the owner branch SHA is unchanged in every delegation test",
+      "spec": "delegate-code.md",
+      "testCount": 11
+    },
+    {
+      "name": "Output rules",
+      "status": "working",
+      "path": "src/shared/output-rules.ts, src/server/reply-gate.ts, src/runtime/tools.ts",
+      "test": "output-rules, reply-gate-rules, agent-guard",
+      "measurement": "17 tests green; every bad case refused and every good case accepted; a refused message is one the model can rewrite, and the body sent is the result alone unless details were asked for",
+      "spec": "output-rules.md",
+      "testCount": 108
+    }
+  ]
+}
