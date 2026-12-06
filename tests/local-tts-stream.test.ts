@@ -1,6 +1,6 @@
 // What a player actually sees: the first sound over the HTTP route, not the
-// provider's own timing. A reply that is only playable once the whole clip is
-// made throws away the head start the sentence-by-sentence voice buys.
+// Provider's own timing. A reply that is only playable once the whole clip is
+// Made throws away the head start the sentence-by-sentence voice buys.
 
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -60,7 +60,7 @@ test('the preview route starts sending audio before the clip is finished', async
   }
   const totalMs = Math.round(performance.now() - started);
   // The header and the first sentence are out while the second is still being
-  // synthesized, so the player starts on a clip that is not finished yet.
+  // Synthesized, so the player starts on a clip that is not finished yet.
   assert.ok(
     firstByteMs < totalMs,
     `the first byte (${firstByteMs} ms) should arrive before the end (${totalMs} ms)`,

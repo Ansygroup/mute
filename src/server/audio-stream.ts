@@ -1,9 +1,9 @@
 // Send speech to a player while the rest is still being made.
 //
 // The voice produces one sentence at a time, and each sentence arrives as a
-// complete WAV file. A player that waits for the last sentence spends the whole
-// synthesis time looking at nothing, so the sentences are written into one WAV
-// as they arrive: the header goes out first, then each sentence's samples.
+// Complete WAV file. A player that waits for the last sentence spends the whole
+// Synthesis time looking at nothing, so the sentences are written into one WAV
+// As they arrive: the header goes out first, then each sentence's samples.
 
 export interface AudioChunk {
   bytes: Buffer;
