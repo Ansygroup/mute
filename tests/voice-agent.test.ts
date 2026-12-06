@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import Fastify from 'fastify';
+import multipart from '@fastify/multipart';
 import pg from 'pg';
 import { createLoopbackTelephony } from '../src/providers/telephony/loopback.ts';
 import { outboundCallDecision } from '../src/server/calls.ts';
@@ -11,6 +12,7 @@ import { createServerVoiceCalls, voiceCallsEnabled } from '../src/server/voice-c
 import { callDisclosureLine } from '../src/server/gates.ts';
 import { businessFactsSchema, receptionistReply } from '../src/server/receptionist.ts';
 import { registerReceptionistDemo } from '../src/server/receptionist-demo.ts';
+import { SpeechProviderError } from '../src/ports/speech.ts';
 
 const facts = businessFactsSchema.parse({
   name: 'Sample Harbor Dental',
@@ -521,4 +523,89 @@ test('receptionist demo speaks only replies it gave', async () => {
   });
   assert.equal(played.statusCode, 200);
   assert.deepEqual(spoken, [answer.text]);
+});
+
+test('receptionist demo answers a visitor in plain words when audio fails', async () => {
+  const app = Fastify();
+  await app.register(multipart);
+  registerReceptionistDemo(app, {
+    enabled: true,
+    review: answering({ topic: 'unknown', answer: null, factKeys: [] }),
+    facts,
+    speech: {
+      configured: true,
+      transcriptionConfigured: true,
+      transcribe: async () => {
+        throw new SpeechProviderError(
+          'whisper-cli failed: OpenAI returned 401 unauthorized for gpt-4o-transcribe',
+        );
+      },
+      synthesize: async () => {
+        throw new SpeechProviderError(
+          'elevenlabs failed: 429 too many requests for eleven_multilingual_v2',
+        );
+      },
+    },
+  });
+  const boundary = 'fixture-boundary';
+  const payload = Buffer.from(
+    [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="question.webm"',
+      'Content-Type: audio/webm',
+      '',
+      'fixture-audio',
+      `--${boundary}--`,
+      '',
+    ].join('\r\n'),
+  );
+  const listened = await app.inject({
+    method: 'POST',
+    url: '/api/receptionist-demo/listen',
+    headers: { 'content-type': `multipart/form-data; boundary=${boundary}` },
+    payload,
+  });
+  assert.equal(listened.statusCode, 503);
+  assert.equal(
+    listened.json().error,
+    'Voice input is not available right now. Type your question instead.',
+  );
+  const asked = await app.inject({
+    method: 'POST',
+    url: '/api/receptionist-demo/ask',
+    payload: { text: 'Are you open on Sunday?' },
+  });
+  const failed = await app.inject({
+    method: 'POST',
+    url: '/api/receptionist-demo/speak',
+    payload: { text: asked.json().text },
+  });
+  assert.equal(failed.statusCode, 503);
+  assert.equal(failed.json().error, 'Voice answers are not available right now.');
+  for (const body of [listened.body, failed.body])
+    for (const leak of [
+      'whisper',
+      'OpenAI',
+      'elevenlabs',
+      'gpt-4o',
+      'eleven_multilingual',
+      'Settings',
+    ])
+      assert.ok(!body.includes(leak), `${leak} reached a visitor: ${body}`);
+});
+
+test('the demo switch and its environment name stay off the visitor surface', async () => {
+  const app = Fastify();
+  registerReceptionistDemo(app, {
+    enabled: false,
+    review: answering({ topic: 'unknown', answer: null, factKeys: [] }),
+    facts,
+  });
+  const asked = await app.inject({
+    method: 'POST',
+    url: '/api/receptionist-demo/ask',
+    payload: { text: 'Hello' },
+  });
+  assert.equal(asked.statusCode, 404);
+  assert.equal(asked.json().error, 'The receptionist demo is off.');
 });

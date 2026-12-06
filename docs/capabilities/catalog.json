@@ -242,7 +242,7 @@
       "test": "voice-agent, lanes",
       "measurement": "15 tests in voice-agent.test.ts and 4 in lanes.test.ts, 14 and 4 pass locally and 1 is database-gated; one test places a call end to end on the loopback line (approval, policy, single use, dial, hangup, log); no test reaches a real telephony provider",
       "spec": null,
-      "testCount": 28
+      "testCount": 30
     },
     {
       "name": "Speech and voice notes",
@@ -251,7 +251,7 @@
       "test": "local-voice, voice-agent",
       "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
       "spec": null,
-      "testCount": 17
+      "testCount": 19
     },
     {
       "name": "Flight search",
