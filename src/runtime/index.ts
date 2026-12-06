@@ -198,6 +198,15 @@ const confirmationNotice = 'The confirmation question is in chat. Wait for the r
 const reportingTools = new Set(['ask_user', 'send_message', 'share_file']);
 const reportingTaskActions = new Set(['finish', 'list', 'stop', 'update']);
 const limitActions = new Set(['usage_get', 'limits_update']);
+const handedOffTools = new Set([
+  ...reportingTools,
+  'create_audio',
+  'memory',
+  'nod',
+  'react_to_message',
+  'skills',
+  'task',
+]);
 const dollars = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 export function webTarget(name: string, params: unknown, redact: (text: string) => string) {
   const input = (params ?? {}) as Record<string, unknown>;
@@ -436,7 +445,11 @@ export function createAgentRuntime(dependencies: {
     let waitingReplyTo: string | undefined;
     let answered = false;
     let lastNote = '';
+    let finalText = '';
     let reported = false;
+    let taskRecorded = false;
+    let scheduleObserved = false;
+    let languageChecked = false;
     let finalDelivered = false;
     let requestRevision = 0;
     let taskStartRevision: number | undefined;
@@ -713,6 +726,32 @@ export function createAgentRuntime(dependencies: {
             `This task may use only these tools: ${allowedTools.join(', ')}. The ${label} tool is not on that list, so it was not run.`,
           );
         if (
+          context.taskContext &&
+          context.currentLanguage &&
+          !languageChecked &&
+          name === 'send_message' &&
+          (params as { intent?: unknown } | null)?.intent === 'final'
+        ) {
+          languageChecked = true;
+          const latest = await context.currentLanguage().catch(() => undefined);
+          if (latest?.owner && latest.owner.at > (context.conversationLanguage?.owner?.at ?? '')) {
+            context.conversationLanguage = latest;
+            throw new Error(
+              `Not sent: the owner wrote again after this task started (${latest.owner.at}): ${JSON.stringify(latest.owner.text)}. Write this message in the language of that latest message unless it is too short to tell, then call send_message again.`,
+            );
+          }
+        }
+        if (
+          coordinator &&
+          !nested &&
+          taskStartRevision === revision &&
+          !owed.length &&
+          !handedOffTools.has(name)
+        )
+          throw new Error(
+            'Not run: this request is already handed to a task, which does this work. Do not repeat it in chat. Start a task for any other request, or end the turn.',
+          );
+        if (
           context.spendingLimitReached &&
           !reportingTools.has(name) &&
           !(name === 'mute' && limitActions.has(String((params as { action?: unknown })?.action)))
@@ -829,6 +868,7 @@ export function createAgentRuntime(dependencies: {
             const delivery = output as ReplyDelivery;
             if (delivery.delivered && revision === requestRevision) finalDelivered = true;
           }
+          if (name === 'task' || name === 'share_file') taskRecorded = true;
           if (
             name === 'send_message' ||
             name === 'create_audio' ||
@@ -1283,6 +1323,7 @@ export function createAgentRuntime(dependencies: {
           manage: async (action: string, args: Record<string, unknown>) => {
             const result = await context.manage(action, args, admissions.getStore()?.admit);
             signal.throwIfAborted();
+            if (action === 'schedule_record_observation') scheduleObserved = true;
             if (action === 'memory_forget' || action === 'memory_control')
               context.memoryBrief = undefined;
             return result;
@@ -1799,6 +1840,7 @@ export function createAgentRuntime(dependencies: {
             modelError = undefined;
             modelIncomplete = undefined;
             if (context.taskContext) taskResult = event.text;
+            finalText = event.text;
             answered ||= Boolean(event.text.trim());
           }
           if (stopped || !speaks) return;
@@ -1930,6 +1972,34 @@ export function createAgentRuntime(dependencies: {
         waitingFor = 'question';
         waitingMessage = paused();
         waitingReplyTo = undefined;
+      }
+      if (
+        context.taskContext &&
+        !context.automatic &&
+        status === 'succeeded' &&
+        !stopped &&
+        !reported &&
+        !taskRecorded &&
+        !scheduleObserved &&
+        !lastNote &&
+        !finalText.trim()
+      ) {
+        try {
+          await session!.prompt(
+            instruct(
+              'You ended this task without sending anything, so the owner has no result. Call send_message {intent:"final"} now with the result of the task, or with what blocked it and the closest next step. Use ask_user only when blocked on a necessary question.',
+            ),
+            [],
+            undefined,
+          );
+          await pendingReplies;
+          signal.throwIfAborted();
+        } catch (error) {
+          if (stopped || signal.aborted) throw error;
+          modelError = undefined;
+          modelIncomplete = undefined;
+          contextExhausted = false;
+        }
       }
       if (!context.proactivity && status === 'succeeded' && !answered && !reported && lastNote)
         await deliverReply(lastNote);
