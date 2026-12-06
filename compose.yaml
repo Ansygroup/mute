@@ -31,6 +31,7 @@ services:
     mem_limit: 8g
     cpus: ${NOD_BROWSER_CPUS:-6}
     shm_size: 1g
+    networks: [browser]
     volumes:
       - browser-data:/data
     tmpfs:
@@ -107,6 +108,8 @@ services:
       FREELLMAPI_HOST_BIND: 127.0.0.1
     ports:
       - '127.0.0.1:3001:3001'
+    # Its own network: the browser must not share a network with anything else.
+    networks: [freellmapi]
     volumes:
       - freellmapi-data:/app/server/data
     healthcheck:
@@ -121,6 +124,10 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+networks:
+  browser:
+  freellmapi:
+
 volumes:
   postgres-data:
   freellmapi-data:
