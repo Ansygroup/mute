@@ -84,6 +84,10 @@ jobs:
       - run: node scripts/perf-report.mjs --runs 1
 
   compose:
+    # A type or lint error fails `fast` in about a minute; booting the whole
+    # stack to discover the same error costs a second runner slot and a second
+    # red check on the same cause.
+    needs: fast
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
