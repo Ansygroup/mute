@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/Ansygroup/mute/discussions
     about: Ask for help, share what you built or suggest an improvement
   - name: Security vulnerability
-    url: https://github.com/n8n-io/nod/security/advisories/new
+    url: https://github.com/Ansygroup/mute/security/advisories/new
     about: Report privately. Never open a public issue for a vulnerability.
