@@ -84,6 +84,42 @@ export async function automaticSpeechVoice(
 }
 
 export function createSpeech(provider: SpeechProvider) {
+  async function synthesize(
+    input: string,
+    signal?: AbortSignal,
+    options?: SpeechSynthesisOptions,
+  ): Promise<GeneratedAudio> {
+    available(signal);
+    const text = z.string().trim().min(1).max(4096).parse(input);
+    try {
+      const result = await cancellable(
+        provider.synthesize(text, signal, undefined, options),
+        signal,
+      );
+      signal?.throwIfAborted();
+      if (
+        !Buffer.isBuffer(result.bytes) ||
+        !result.bytes.length ||
+        result.bytes.length > 50 * 1024 * 1024 ||
+        !/^audio\/(mpeg|wav|webm|ogg|mp4)$/.test(result.mimeType) ||
+        !/^[\w.-]{1,100}$/.test(result.fileName)
+      ) {
+        throw new Error('Invalid audio response.');
+      }
+      return result;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (
+        error instanceof SpeechProviderError ||
+        (error instanceof Error && error.message === spendingLimitReached)
+      )
+        throw error;
+      throw new SpeechProviderError(
+        'Audio could not be generated. Try again or choose another voice.',
+      );
+    }
+  }
+
   function available(signal?: AbortSignal, transcribing = false) {
     signal?.throwIfAborted();
     if (
@@ -93,6 +129,41 @@ export function createSpeech(provider: SpeechProvider) {
     )
       throw new SpeechSetupError();
   }
+  // Speech is streamed one sentence at a time when the provider can do it, so a
+  // Player can start on the first sentence. Everything a caller can see goes
+  // Through the same checks as the single-file path: no provider name, no model
+  // Name, no upstream status.
+  async function* synthesizeStream(
+    input: string,
+    signal?: AbortSignal,
+    options?: SpeechSynthesisOptions,
+  ): AsyncGenerator<GeneratedAudio> {
+    available(signal);
+    const text = z.string().trim().min(1).max(4096).parse(input);
+    if (!provider.synthesizeStream) {
+      yield await synthesize(text, signal, options);
+      return;
+    }
+    try {
+      for await (const chunk of provider.synthesizeStream(text, signal, undefined, options)) {
+        signal?.throwIfAborted();
+        if (!chunk.bytes?.length || chunk.mimeType !== 'audio/wav')
+          throw new Error('Invalid audio chunk.');
+        yield { bytes: chunk.bytes, mimeType: chunk.mimeType, fileName: chunk.fileName };
+      }
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (
+        error instanceof SpeechProviderError ||
+        (error instanceof Error && error.message === spendingLimitReached)
+      )
+        throw error;
+      throw new SpeechProviderError(
+        'Audio could not be generated. Try again or choose another voice.',
+      );
+    }
+  }
+
   return {
     get configured() {
       return provider.configured;
@@ -146,41 +217,8 @@ export function createSpeech(provider: SpeechProvider) {
         );
       }
     },
-    async synthesize(
-      input: string,
-      signal?: AbortSignal,
-      options?: SpeechSynthesisOptions,
-    ): Promise<GeneratedAudio> {
-      available(signal);
-      const text = z.string().trim().min(1).max(4096).parse(input);
-      try {
-        const result = await cancellable(
-          provider.synthesize(text, signal, undefined, options),
-          signal,
-        );
-        signal?.throwIfAborted();
-        if (
-          !Buffer.isBuffer(result.bytes) ||
-          !result.bytes.length ||
-          result.bytes.length > 50 * 1024 * 1024 ||
-          !/^audio\/(mpeg|wav|webm|ogg|mp4)$/.test(result.mimeType) ||
-          !/^[\w.-]{1,100}$/.test(result.fileName)
-        ) {
-          throw new Error('Invalid audio response.');
-        }
-        return result;
-      } catch (error) {
-        signal?.throwIfAborted();
-        if (
-          error instanceof SpeechProviderError ||
-          (error instanceof Error && error.message === spendingLimitReached)
-        )
-          throw error;
-        throw new SpeechProviderError(
-          'Audio could not be generated. Try again or choose another voice.',
-        );
-      }
-    },
+    synthesize,
+    synthesizeStream,
   };
 }
 export type SpeechService = ReturnType<typeof createSpeech>;
