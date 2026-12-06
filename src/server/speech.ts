@@ -15,6 +15,39 @@ export class TranscriptionLengthError extends SpeechProviderError {
     super('This voice message is too long. Record a shorter message.');
   }
 }
+/**
+ * Which provider speaks a reply. A voice the owner saved wins only while the
+ * Service behind it is still set up; otherwise the free local voice speaks
+ * Rather than the reply failing with "Audio could not be generated".
+ */
+export interface SpeechChoices {
+  local: SpeechProvider;
+  openai: SpeechProvider;
+  openrouter: SpeechProvider;
+  elevenlabs: SpeechProvider;
+  /** The last resort: a configured provider that does not stream. */
+  fallback?: SpeechProvider;
+}
+
+export function chooseSpeechProvider(
+  choices: SpeechChoices,
+  voice?: string,
+): { provider: SpeechProvider; honorVoice: boolean } {
+  const asked = voice?.startsWith('local:')
+    ? choices.local
+    : voice?.startsWith('elevenlabs-direct:')
+      ? choices.elevenlabs
+      : voice?.startsWith('openai:')
+        ? choices.openai
+        : voice
+          ? choices.openrouter
+          : undefined;
+  if (asked?.configured === true) return { provider: asked, honorVoice: true };
+  const provider = [choices.local, choices.openrouter, choices.openai, choices.elevenlabs]
+    .find((candidate) => candidate.configured === true) ?? choices.fallback ?? choices.local;
+  return { provider, honorVoice: provider === asked };
+}
+
 export class SpeechSetupError extends SpeechProviderError {
   constructor() {
     super(
