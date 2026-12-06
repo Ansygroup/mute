@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { SpeechService } from './speech.ts';
 import { SpeechProviderError, type LocalSpeechControls } from '../ports/speech.ts';
 import type { createPreferencesStore } from './preferences.ts';
+import { writeSpeechStream } from './audio-stream.ts';
 
 const previews: Record<string, string> = {
   en: 'Hello, I’m nod. Here’s how I sound. What would you like to work on?',
@@ -118,10 +119,32 @@ export function registerSpeechSettings(
     reply.raw.once('close', stop);
     try {
       const language = (chosen.language ?? locale ?? 'en').toLowerCase().split('-')[0];
-      const audio = await speech.synthesize(previews[language] ?? previews.en, controller.signal, {
-        voice: chosen.id,
+      // Written sentence by sentence, so the preview starts playing while the
+      // rest of the sentence is still being made.
+      reply.hijack();
+      reply.raw.writeHead(200, {
+        'Cache-Control': 'no-store',
+        'Content-Type': 'audio/wav',
+        'X-Accel-Buffering': 'no',
       });
-      return reply.header('Cache-Control', 'no-store').type(audio.mimeType).send(audio.bytes);
+      const out = reply.raw;
+      try {
+        await writeSpeechStream(
+          speech.synthesizeStream(previews[language] ?? previews.en, controller.signal, {
+            voice: chosen.id,
+          }),
+          (bytes) =>
+            new Promise<void>((resolve) => {
+              if (out.write(bytes)) resolve();
+              else out.once('drain', resolve);
+            }),
+        );
+        out.end();
+      } catch (error) {
+        controller.signal.throwIfAborted();
+        out.destroy(error as Error);
+      }
+      return reply;
     } finally {
       reply.raw.off('close', stop);
       if (preview === controller) preview = undefined;
