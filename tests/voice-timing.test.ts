@@ -5,6 +5,8 @@ import {
   failureCode,
   withSpeechTiming,
   withTranslateTiming,
+  type SpeechLogLine,
+  type TranslateLogLine,
   type VoiceLogLine,
 } from '../src/server/voice-timing.ts';
 import type { SpeechProvider } from '../src/ports/speech.ts';
@@ -13,6 +15,18 @@ import { engineFor } from '../src/ports/translator.ts';
 const line =
   (text: string, model = 'stub-model') =>
   async () => ({ text, model });
+
+/** The line as a translation, so the fields only a translation carries can be read. */
+function translation(entry: VoiceLogLine): TranslateLogLine {
+  assert.equal(entry.event, 'translate');
+  return entry as TranslateLogLine;
+}
+
+/** The line as speech, so the fields only speech carries can be read. */
+function speech(entry: VoiceLogLine): SpeechLogLine {
+  assert.equal(entry.event, 'tts');
+  return entry as SpeechLogLine;
+}
 
 describe('the translator picks the engine by direction', () => {
   test('arabic speech goes to the chat model, english speech to the local one', async () => {
@@ -116,7 +130,7 @@ describe('the timing line', () => {
     assert.equal(lines.length, 1);
     assert.equal(lines[0].ok, false);
     assert.equal(lines[0].error_code, '429');
-    assert.equal(lines[0].engine, 'model');
+    assert.equal(translation(lines[0]).engine, 'model');
   });
 });
 
@@ -170,7 +184,8 @@ describe('speech timing', () => {
     assert.equal(chunks.length, 2);
     assert.equal(lines.length, 2);
     assert.ok(lines.every((entry) => entry.event === 'tts' && entry.ok));
-    assert.ok(lines[0].tts_ms >= 15 && lines[1].tts_ms >= 15);
+    const spoken = lines.map(speech);
+    assert.ok(spoken[0].tts_ms >= 15 && spoken[1].tts_ms >= 15);
   });
 
   test('a failed synthesis is logged with its code', async () => {
