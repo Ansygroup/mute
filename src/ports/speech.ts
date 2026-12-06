@@ -8,6 +8,11 @@ export interface SpeechSynthesisOptions {
   voice?: string;
 }
 
+export interface TranscriptionOptions {
+  /** The language to read the audio in, when the provider can be told. */
+  language?: string;
+}
+
 export interface GeneratedAudio {
   bytes: Buffer;
   mimeType: string;
@@ -51,6 +56,7 @@ export interface SpeechProvider {
     },
     signal?: AbortSignal,
     report?: (usage: ProviderUsageEvent) => void,
+    options?: TranscriptionOptions,
   ): Promise<string>;
 }
 import type { ProviderUsageEvent } from './provider-usage.ts';
