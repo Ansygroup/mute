@@ -11,3 +11,21 @@ Renaming any of them breaks an existing `.env`, an existing data folder, or an i
 ## Desktop releases and signing
 
 There is no published desktop build, and no signing identity of this project's own. The release guide in `docs/src/content/docs/contribute/desktop-releases.mdx` describes the upstream release process; none of it runs for this repository yet.
+
+## The installer scripts download upstream releases
+
+`deployment/n8n/install.sh` and `deployment/n8n/install.ps1` fetch
+`https://github.com/n8n-io/nod/releases`, so anyone running them installs the
+upstream build rather than this one. They stay as they are until this
+repository publishes its own releases: pointing them at `Ansygroup/mute` now
+would make both scripts fail for everyone instead of installing the wrong
+build. Moving them is part of the first release, not before it.
+
+A link change alone cannot work: `install.sh` pins n8n's signing certificate
+(`certificate='82e4c9de…1e2d'`, checked against the app and against
+`signing.certificateSha256` in the release manifest), and `install.ps1` matches
+the download URL against a regular expression containing `n8n-io/nod` and
+requires `signing.mode` to be `artifact-signing`. Both also carry an
+`internal.users.n8n.cloud` webhook as the update source. The scripts need a
+published release, a signing identity of this project's own and an updated
+pinned certificate before any of those strings can change.
