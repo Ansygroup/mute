@@ -198,7 +198,6 @@ tokens, at)` and every cooldown or retired model to `free_tier_state`, then
 - **Cerebras is deferred, not wired**: its signup asks for a card, and this
   project takes no paid key.
 
-
 ## Measured end to end on main (2026-12-06, 02:00 EET)
 
 Driven through `registerFreeTierGateway` and the real `/v1/chat/completions`
@@ -255,12 +254,11 @@ the project closes. Mute checks for that on its own and keeps answering.
 Measured with real keys on the merged chain (2026-12-06, 02:15 EET), with the
 first provider's model removed mid-run:
 
-| Step                                  | Result                                                          |
-| ------------------------------------- | --------------------------------------------------------------- |
-| Answer before the removal             | 200, served by groq, 194 ms                                     |
-| Scheduled probe of the whole chain    | 724 ms                                                          |
-| Provider after the removal            | groq retired until the next day, history row `groq 404 retired` |
-| Answer after the removal              | 200, served by gemini, 512 ms                                   |
+| Step                                  | Result                                                                                                                                 |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Answer before the removal             | 200, served by groq, 194 ms                                                                                                            |
+| Scheduled probe of the whole chain    | 724 ms                                                                                                                                 |
+| Provider after the removal            | groq retired until the next day, history row `groq 404 retired`                                                                        |
+| Answer after the removal              | 200, served by gemini, 512 ms                                                                                                          |
 | Health after the removal              | groq retired 1 ms, gemini healthy 491 ms, pollinations healthy 232 ms, ollama unreachable 1 ms, openrouter and cloudflare unconfigured |
-| Provider or model name in that answer | none                                                            |
-
+| Provider or model name in that answer | none                                                                                                                                   |
