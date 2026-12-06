@@ -111,7 +111,7 @@ test('models and routers complete tool discovery inside the endpoint context', a
   for (const { provider, id, window, limit } of [
     { provider: 'compatible', id: 'fixture-small', window: 8192, limit: 8192 },
     { provider: 'compatible', id: 'fixture-memory-small', window: 8192, limit: 8192 },
-    { provider: 'compatible', id: 'fixture-docs-small', window: 8192, limit: 8192 },
+    { provider: 'compatible', id: 'fixture-docs-small', window: 10_240, limit: 10_240 },
     { provider: 'openrouter', id: 'openrouter/free', window: 200_000, limit: 8192 },
     { provider: 'openrouter', id: 'openrouter/auto', window: 2_000_000, limit: 8192 },
     { provider: 'compatible', id: 'fixture-medium', window: 16_384, limit: 16_384 },
@@ -119,7 +119,7 @@ test('models and routers complete tool discovery inside the endpoint context', a
     { provider: 'compatible', id: 'fixture-resumed', window: 8192, limit: 8192 },
     { provider: 'compatible', id: 'fixture-vision', window: 10_240, limit: 10_240 },
     { provider: 'compatible', id: 'fixture-vision-resumed', window: 10_240, limit: 10_240 },
-    { provider: 'compatible', id: 'fixture-mcp', window: 8192, limit: 8192 },
+    { provider: 'compatible', id: 'fixture-mcp', window: 10_240, limit: 10_240 },
     { provider: 'compatible', id: 'fixture-mcp-large', window: 131_072, limit: 131_072 },
     { provider: 'compatible', id: 'fixture-followup', window: 8192, limit: 8192 },
     { provider: 'compatible', id: 'fixture-background', window: 8192, limit: 8192 },
