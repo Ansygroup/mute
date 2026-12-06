@@ -123,12 +123,6 @@ export function registerSpeechSettings(
       const language = (chosen.language ?? locale ?? 'en').toLowerCase().split('-')[0];
       // Written sentence by sentence, so the preview starts playing while the
       // Rest of the sentence is still being made.
-      reply.hijack();
-      reply.raw.writeHead(200, {
-        'Cache-Control': 'no-store',
-        'Content-Type': 'audio/wav',
-        'X-Accel-Buffering': 'no',
-      });
       const out = reply.raw;
       try {
         await writeSpeechStream(
@@ -140,7 +134,19 @@ export function registerSpeechSettings(
               if (out.write(bytes)) resolve();
               else out.once('drain', resolve);
             }),
+          (mimeType) => {
+            reply.hijack();
+            out.writeHead(200, {
+              'Cache-Control': 'no-store',
+              'Content-Type': mimeType,
+              'X-Accel-Buffering': 'no',
+            });
+          },
         );
+        if (!out.headersSent) {
+          reply.header('Cache-Control', 'no-store');
+          return reply.code(204).send();
+        }
         out.end();
       } catch (error) {
         controller.signal.throwIfAborted();
@@ -166,12 +172,6 @@ export function registerSpeechSettings(
       const controller = new AbortController();
       preview = controller;
       reply.raw.once('close', () => controller.abort());
-      reply.hijack();
-      reply.raw.writeHead(200, {
-        'Cache-Control': 'private, no-store',
-        'Content-Type': 'audio/wav',
-        'X-Accel-Buffering': 'no',
-      });
       const out = reply.raw;
       try {
         await writeSpeechStream(
@@ -181,7 +181,19 @@ export function registerSpeechSettings(
               if (out.write(bytes)) resolve();
               else out.once('drain', resolve);
             }),
+          (mimeType) => {
+            reply.hijack();
+            out.writeHead(200, {
+              'Cache-Control': 'private, no-store',
+              'Content-Type': mimeType,
+              'X-Accel-Buffering': 'no',
+            });
+          },
         );
+        if (!out.headersSent) {
+          reply.header('Cache-Control', 'no-store');
+          return reply.code(204).send();
+        }
         out.end();
       } catch (error) {
         if (!controller.signal.aborted) out.destroy(error as Error);

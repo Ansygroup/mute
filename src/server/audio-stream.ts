@@ -33,17 +33,31 @@ function openEndedHeader(first: Buffer, samplesAtOffset: number): Buffer {
   return header;
 }
 
-/** Write the chunks as one open-ended WAV, starting with the first sentence. */
+/**
+ * Write the chunks as one open-ended WAV, starting with the first sentence.
+ * A provider that sends one finished file (an mp3, say) is passed through as it
+ * Is: only a WAV made of sentences can be joined without decoding it first.
+ */
 export async function writeSpeechStream(
   chunks: AsyncIterable<AudioChunk>,
   write: (bytes: Buffer) => Promise<void> | void,
+  open?: (mimeType: string) => Promise<void> | void,
 ): Promise<void> {
   let opened = false;
+  let headerWritten = false;
   for await (const chunk of chunks) {
-    const offset = samplesAt(chunk.bytes);
     if (!opened) {
-      await write(openEndedHeader(chunk.bytes, offset));
       opened = true;
+      await open?.(chunk.mimeType);
+      if (chunk.mimeType !== 'audio/wav') {
+        await write(chunk.bytes);
+        return;
+      }
+    }
+    const offset = samplesAt(chunk.bytes);
+    if (offset === 0 || !headerWritten) {
+      await write(openEndedHeader(chunk.bytes, offset));
+      headerWritten = true;
     }
     const samples = chunk.bytes.subarray(offset);
     if (samples.length) await write(samples);
