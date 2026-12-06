@@ -3328,13 +3328,17 @@ async function initializeApplication(
     inputFormat: adapters.speechInputFormat,
     replyText: async (artifactId) => {
       if (!z.uuid().safeParse(artifactId).success) return null;
-      const { rows } = await pool.query(
-        `SELECT m.text FROM messages m
-          WHERE m.owner_id=$1 AND m.role='assistant'
-            AND m.attachments @> jsonb_build_array(jsonb_build_object('id',$2::text))
-          ORDER BY m.created_at DESC LIMIT 1`,
-        [ownerId, artifactId],
-      );
+      // A lookup that fails is not a reason to break playback: the player falls
+      // Back to the audio that was stored with the reply.
+      const { rows } = await pool
+        .query(
+          `SELECT m.text FROM messages m
+            WHERE m.owner_id=$1 AND m.role='assistant'
+              AND m.attachments @> jsonb_build_array(jsonb_build_object('id',$2::text))
+            ORDER BY m.created_at DESC LIMIT 1`,
+          [ownerId, artifactId],
+        )
+        .catch(() => ({ rows: [] }));
       const text = typeof rows[0]?.text === 'string' ? rows[0].text.trim() : '';
       return text || null;
     },
