@@ -333,6 +333,15 @@
       "measurement": "11 tests green; the owner branch SHA is unchanged in every delegation test",
       "spec": "delegate-code.md",
       "testCount": 11
+    },
+    {
+      "name": "Output rules",
+      "status": "working",
+      "path": "src/shared/output-rules.ts, src/server/reply-gate.ts",
+      "test": "output-rules, reply-gate-rules",
+      "measurement": "14 tests green; 14/14 bad cases refused and 14/14 good cases accepted; a refused message is one the model can rewrite",
+      "spec": "output-rules.md",
+      "testCount": 14
     }
   ]
 }
