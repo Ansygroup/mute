@@ -4,7 +4,7 @@
 // No key, no network at run time beyond the model downloads the job does first.
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { pipeline } from '../.bench/node_modules/@huggingface/transformers/dist/transformers.mjs';
+import { pipeline } from '@huggingface/transformers';
 
 const sample = JSON.parse(readFileSync(new URL('./translator-bench.sample.json', import.meta.url), 'utf8'));
 const voices = {

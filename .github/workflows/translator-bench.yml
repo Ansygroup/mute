@@ -22,8 +22,8 @@ jobs:
         run: |
           set -e
           pip install --quiet piper-tts
-          mkdir -p .bench /tmp/voices && cd .bench
-          npm init -y > /dev/null && npm install --silent @huggingface/transformers
+          mkdir -p /tmp/voices
+          npm install --no-save --silent @huggingface/transformers
           base=https://huggingface.co/rhasspy/piper-voices/resolve/main
           curl -sSL -o /tmp/voices/en.onnx "$base/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
           curl -sSL -o /tmp/voices/en.onnx.json "$base/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
