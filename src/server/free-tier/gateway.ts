@@ -26,7 +26,7 @@ export const unavailableBody = () => ({
   error: {
     message: 'The assistant is unavailable right now. Please try again in a moment.',
     type: 'service_unavailable',
-    code: 'model_unavailable',
+    code: 'unavailable',
   },
 });
 
