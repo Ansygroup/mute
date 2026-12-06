@@ -27,6 +27,8 @@ export function registerSpeechSettings(
     preferences: ReturnType<typeof createPreferencesStore>;
     local?: LocalSpeechControls;
     inputFormat?: (voice: string | null) => 'wav' | undefined;
+    /** The words of a reply that was spoken, looked up by the audio it produced. */
+    replyText?: (artifactId: string) => Promise<string | null>;
   },
 ) {
   const { speech, preferences } = options;
@@ -150,6 +152,45 @@ export function registerSpeechSettings(
       if (preview === controller) preview = undefined;
     }
   });
+
+  // A spoken reply, made while it is played. The stored audio stays the
+  // Fallback for a player that cannot read a clip of unknown length.
+  app.get<{ Params: { artifactId: string } }>(
+    '/api/speech/reply/:artifactId',
+    async (request, reply) => {
+      const lookup = options.replyText;
+      if (!lookup) return reply.code(404).send({ error: 'There is no voice for this reply.' });
+      const text = (await lookup(request.params.artifactId))?.trim();
+      if (!text) return reply.code(404).send({ error: 'There is no voice for this reply.' });
+      if (preview) return reply.code(409).send({ error: 'A voice is already playing.' });
+      const controller = new AbortController();
+      preview = controller;
+      reply.raw.once('close', () => controller.abort());
+      reply.hijack();
+      reply.raw.writeHead(200, {
+        'Cache-Control': 'private, no-store',
+        'Content-Type': 'audio/wav',
+        'X-Accel-Buffering': 'no',
+      });
+      const out = reply.raw;
+      try {
+        await writeSpeechStream(
+          speech.synthesizeStream(text, controller.signal),
+          (bytes) =>
+            new Promise<void>((resolve) => {
+              if (out.write(bytes)) resolve();
+              else out.once('drain', resolve);
+            }),
+        );
+        out.end();
+      } catch (error) {
+        if (!controller.signal.aborted) out.destroy(error as Error);
+      } finally {
+        if (preview === controller) preview = undefined;
+      }
+      return reply;
+    },
+  );
   app.addHook('preClose', async () => {
     preview?.abort();
     for (const controller of preparations) controller.abort();

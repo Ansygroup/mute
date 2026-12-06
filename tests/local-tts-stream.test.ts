@@ -70,3 +70,57 @@ test('the preview route starts sending audio before the clip is finished', async
     `preview route: first audio ${firstByteMs} ms, whole clip ${totalMs} ms, ${bytes} bytes`,
   );
 });
+
+test('a spoken reply is made while it plays', async (t) => {
+  if (!existsSync(`${directory}/speech.onnx`)) {
+    t.skip('the voice models are not on this machine');
+    return;
+  }
+  const voice = createLocalVoice({ directory });
+  const speech = {
+    configured: true,
+    transcriptionConfigured: false,
+    voices: voice.voices,
+    defaultVoice: voice.defaultVoice,
+    refreshVoices: async () => {},
+    synthesize: (text: string, signal?: AbortSignal) => voice.synthesize(text, signal),
+    synthesizeStream: (text: string, signal?: AbortSignal) => voice.synthesizeStream(text, signal),
+  } as unknown as SpeechService;
+  const app = Fastify({ logger: false });
+  registerSpeechSettings(app, {
+    speech,
+    preferences: { get: async () => ({ speechVoice: voice.defaultVoice }) } as never,
+    local: voice,
+    replyText: async (artifactId) =>
+      artifactId === 'spoken'
+        ? 'تم إرسال التقرير إلى الفريق. وسأجهز لك ملخصًا قصيرًا عن الاجتماع.'
+        : null,
+  });
+  t.after(() => app.close());
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  await voice.prepare();
+  const address = app.server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const missing = await fetch(`${base}/api/speech/reply/unknown`);
+  assert.equal(missing.status, 404);
+  const started = performance.now();
+  const response = await fetch(`${base}/api/speech/reply/spoken`);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'audio/wav');
+  const reader = response.body!.getReader();
+  const first = await reader.read();
+  const firstByteMs = Math.round(performance.now() - started);
+  assert.equal(Buffer.from(first.value!).toString('latin1', 0, 4), 'RIFF');
+  let bytes = first.value?.length ?? 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value?.length ?? 0;
+  }
+  const totalMs = Math.round(performance.now() - started);
+  assert.ok(firstByteMs < totalMs, `first byte ${firstByteMs} ms of ${totalMs} ms`);
+  console.log(
+    `reply route: first audio ${firstByteMs} ms, whole reply ${totalMs} ms, ${bytes} bytes`,
+  );
+});

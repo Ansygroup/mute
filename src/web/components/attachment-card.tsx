@@ -224,7 +224,13 @@ function DocumentCard({
 function messageFiles(attachments: Artifact[]) {
   const owned = [...new Map(attachments.map((artifact) => [artifact.id, artifact])).values()]
     .filter((artifact) => ownedArtifactUrl(artifact.url))
-    .map((artifact): ImagePreview => ({ ...artifact, downloadUrl: artifact.url }));
+    .map((artifact): ImagePreview => ({
+      ...artifact,
+      downloadUrl: artifact.url,
+      ...(attachmentKind(artifact.mimeType ?? '', artifact.name) === 'audio'
+        ? { streamUrl: `/api/speech/reply/${artifact.id}` }
+        : {}),
+    }));
   const animated = owned.some(
     (item) =>
       item.source === 'sticker' &&
