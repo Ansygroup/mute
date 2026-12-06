@@ -1578,6 +1578,21 @@ button.task-chip:is(:hover, :focus-visible) {
   white-space: nowrap;
   font-weight: 500;
 }
+.task-chip-use {
+  flex: none;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.task-chip-use:is(:hover, :focus-visible) {
+  border-color: var(--muted-foreground);
+  box-shadow: var(--shadow-menu);
+}
 .task-chip-action {
   display: inline-flex;
   flex: none;
