@@ -335,18 +335,36 @@ test('partial delivery continues across browser and app reads in chat and saved 
     const delivered: string[] = [];
     const first = 'The public plan costs EUR 12 per seat. The account price is not checked yet.';
     const final = 'Your account price is EUR 10 per seat, so keep your current plan.';
+    const pricingCondition = {
+      url: 'https://example.com/pricing',
+      condition: 'The public plan is EUR 12 per seat',
+      readAt: '2026-12-06T00:00:00Z',
+    };
+    const accountCondition = {
+      url: 'https://example.com/account/plan',
+      condition: 'The account plan is EUR 10 per seat',
+      readAt: '2026-12-06T00:00:00Z',
+    };
     let reads = 0;
     const { result, aborted } = await fixture(
       async (tools, _emit, options) => {
         await call(tools, 'browser', { action: 'open', url: 'https://example.com/pricing' });
-        await call(tools, 'send_message', { text: first, intent: 'update' });
+        await call(tools, 'send_message', {
+          text: first,
+          conditions: [pricingCondition],
+          intent: 'update',
+        });
         assert.deepEqual(delivered, [first]);
         assert.equal(options.shouldStop(), false);
         await call(tools, 'apps', {
           action: 'READ_PLAN',
           args: { plan_id: 'synthetic-plan' },
         });
-        await call(tools, 'send_message', { text: final, intent: 'final' });
+        await call(tools, 'send_message', {
+          text: final,
+          conditions: [accountCondition],
+          intent: 'final',
+        });
         assert.equal(options.shouldStop(), true);
       },
       {
@@ -544,6 +562,11 @@ test('a card still invalid after one correction is dropped so its text reaches t
 
 test('a dropped draft card keeps its message in the text, after an error that named every problem', async () => {
   const delivered: Array<{ text: string; presentation?: Presentation }> = [];
+  const quoteCondition = {
+    url: 'https://synthetic.example/proposal',
+    condition: 'The synthetic price covers three screens',
+    readAt: '2026-12-06T00:00:00Z',
+  };
   const draft = {
     version: 1,
     type: 'draft',
@@ -558,6 +581,7 @@ test('a dropped draft card keeps its message in the text, after an error that na
       const first = await call(tools, 'send_message', {
         text: 'Saved. Not sent.',
         presentation: draft,
+        conditions: [quoteCondition],
         intent: 'final',
       }).catch((error: unknown) => error);
       assert.ok(first instanceof Error);
@@ -567,6 +591,7 @@ test('a dropped draft card keeps its message in the text, after an error that na
       await call(tools, 'send_message', {
         text: 'Saved. Not sent.',
         presentation: { ...draft, status: 'draft' },
+        conditions: [quoteCondition],
         intent: 'final',
       });
     },
@@ -4178,4 +4203,45 @@ test('a run that hits its ceiling logs the reason and tells the owner once', asy
   );
   assert.equal(replies.length, 1);
   assert.match(replies[0] ?? '', /I stopped a run here: it used 2 of its 2 tool calls/);
+});
+
+test('a stated source condition or unrequested details never reach the owner', async () => {
+  const { replies } = await fixture(async (tools) => {
+    await assert.rejects(
+      call(tools, 'send_message', {
+        text: "Piper's licence is MIT, so we can ship it.",
+        intent: 'update',
+      }),
+      /read from that source/,
+    );
+    await assert.rejects(
+      call(tools, 'send_message', {
+        text: 'The answer is one line.',
+        details: ['#242 3ffdbfd9'],
+        intent: 'update',
+      }),
+      /details only when they were asked for/,
+    );
+    await call(tools, 'send_message', {
+      text: 'The public page states the licence.',
+      conditions: [
+        {
+          url: 'https://example.test/licence',
+          condition: 'MIT, from the LICENSE file at the repository root',
+          readAt: '2026-12-06T00:00:00Z',
+        },
+      ],
+      intent: 'update',
+    });
+    await call(tools, 'send_message', {
+      text: 'The answer is one line.',
+      details: ['#242 3ffdbfd9'],
+      detailsAsked: true,
+      intent: 'update',
+    });
+  });
+  assert.deepEqual(replies, [
+    'The public page states the licence.',
+    'The answer is one line.\n\n#242 3ffdbfd9',
+  ]);
 });

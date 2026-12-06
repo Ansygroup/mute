@@ -337,11 +337,11 @@
     {
       "name": "Output rules",
       "status": "working",
-      "path": "src/shared/output-rules.ts, src/server/reply-gate.ts",
-      "test": "output-rules, reply-gate-rules",
-      "measurement": "14 tests green; 14/14 bad cases refused and 14/14 good cases accepted; a refused message is one the model can rewrite",
+      "path": "src/shared/output-rules.ts, src/server/reply-gate.ts, src/runtime/tools.ts",
+      "test": "output-rules, reply-gate-rules, agent-guard",
+      "measurement": "17 tests green; every bad case refused and every good case accepted; a refused message is one the model can rewrite, and the body sent is the result alone unless details were asked for",
       "spec": "output-rules.md",
-      "testCount": 14
+      "testCount": 87
     }
   ]
 }

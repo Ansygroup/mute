@@ -467,6 +467,7 @@ export const messageFailures = [
   'invalid_arguments',
   'empty_message',
   'pick_with_final',
+  'message_rules',
   'delivery',
 ] as const;
 export type MessageFailure = (typeof messageFailures)[number];
