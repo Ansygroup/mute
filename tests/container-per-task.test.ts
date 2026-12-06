@@ -104,6 +104,16 @@ test('container per task: only the task folder is writable in the workspace', ()
   );
 });
 
+test('container per task: tmpfs mounts use tmpfs-size, the option docker accepts', () => {
+  const planned = build('thread-1', 'task-1', taskLimits([]));
+  for (const target of ['/tmp', '/run']) {
+    const found = planned.argv.filter((arg) => arg.startsWith('type=tmpfs,target=' + target + ','));
+    assert.equal(found.length, 1, target);
+    assert.match(found[0], /tmpfs-size=[0-9]+/);
+    assert.doesNotMatch(found[0], /,size=/);
+  }
+});
+
 test('container per task: a paths limit leaves the task folder read-only and binds back the listed folders', () => {
   const planned = build(
     'thread-1',
