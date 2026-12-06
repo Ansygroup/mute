@@ -228,7 +228,7 @@ import { createScheduleIdeas } from './schedule-ideas.ts';
 import { createMemoryService, importMemoryFile } from './memory.ts';
 import { createMemoryRecall } from './memory-recall.ts';
 import { createLearnedSkills } from './learned-skills.ts';
-import { automaticSpeechVoice, createSpeech } from './speech.ts';
+import { automaticSpeechVoice, chooseSpeechProvider, createSpeech } from './speech.ts';
 import {
   activeThread,
   boss,
@@ -650,39 +650,37 @@ export function createDefaultAdapters(
       synthesize: (text, signal, report, options) => {
         // A voice the owner picked wins; with no choice the local voice speaks,
         // So a paid provider is never needed to hear a reply.
-        const selected = options?.voice?.startsWith('local:')
-          ? localTts
-          : options?.voice?.startsWith('elevenlabs-direct:')
-            ? elevenLabsSpeech
-            : options?.voice?.startsWith('openai:')
-              ? openAISpeech
-              : options?.voice
-                ? openRouterSpeech
-                : localTts.configured
-                  ? localTts
-                  : openRouterSpeech.configured
-                    ? openRouterSpeech
-                    : openAISpeech.configured
-                      ? openAISpeech
-                      : elevenLabsSpeech.configured
-                        ? elevenLabsSpeech
-                        : localSpeech;
-        return selected.synthesize(text, signal, report, options);
+        const { provider, honorVoice } = chooseSpeechProvider(
+          {
+            local: localTts,
+            openai: openAISpeech,
+            openrouter: openRouterSpeech,
+            elevenlabs: elevenLabsSpeech,
+            fallback: localSpeech,
+          },
+          options?.voice,
+        );
+        return provider.synthesize(text, signal, report, honorVoice ? options : undefined);
       },
       synthesizeStream: (text, signal, report, options) => {
-        const wanted = options?.voice;
-        const chosen =
-          !wanted || wanted.startsWith('local:')
-            ? localTts
-            : wanted.startsWith('elevenlabs-direct:')
-              ? elevenLabsSpeech
-              : wanted.startsWith('openai:')
-                ? openAISpeech
-                : openRouterSpeech;
-        if (chosen.synthesizeStream) return chosen.synthesizeStream(text, signal, report, options);
+        // The same choice as a whole reply, so the player hears the same voice.
+        const { provider, honorVoice } = chooseSpeechProvider(
+          {
+            local: localTts,
+            openai: openAISpeech,
+            openrouter: openRouterSpeech,
+            elevenlabs: elevenLabsSpeech,
+            fallback: localSpeech,
+          },
+          options?.voice,
+        );
+        const passed = honorVoice ? options : undefined;
+        if (provider.synthesizeStream) {
+          return provider.synthesizeStream(text, signal, report, passed);
+        }
         // A provider without streaming is read as one chunk.
         return (async function* () {
-          yield await chosen.synthesize(text, signal, report, options);
+          yield await provider.synthesize(text, signal, report, passed);
         })();
       },
       transcribe: async (audio, signal, report) => {
