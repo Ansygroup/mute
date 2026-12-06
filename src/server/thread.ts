@@ -102,8 +102,61 @@ const cardInteractions = createCardInteractions(pool, ownerId);
 const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
 const turnMaxWallClockMs = 30 * 60_000;
-const maxReadOnlyRetries = 1;
-const readOnlyRetryDelayMs = 2_000;
+// A transient model failure is retried a few times, with a growing delay between attempts.
+const readOnlyRetryDelaysMs = [2_000, 6_000, 15_000];
+const maxReadOnlyRetries = readOnlyRetryDelaysMs.length;
+
+// The delay before attempt `attempt` runs again, in milliseconds.
+export function transientRetryDelayMs(attempt: number) {
+  const index = Math.min(Math.max(Math.trunc(attempt), 0), readOnlyRetryDelaysMs.length - 1);
+  return readOnlyRetryDelaysMs[index]!;
+}
+
+// Failures a provider can recover from on its own, and failures it cannot.
+// Retried: 408, 429 and 5xx, and the rate_limited, timeout and unavailable kinds.
+// Shown at once: authentication, permission, invalid_request, unknown and quota_exhausted.
+// Also shown at once: tools_unsupported, context_too_large, output_limit, invalid_tool_calls.
+// Repeating those only makes the owner wait for the same answer.
+const transientFailureStatuses = new Set([408, 429, 500, 502, 503, 504]);
+const transientFailureKinds = new Set<ModelFailure['kind']>([
+  'rate_limited',
+  'timeout',
+  'unavailable',
+]);
+
+export function transientProviderFailure(error: unknown) {
+  if (!(error instanceof ModelRequestError)) return false;
+  const status = Number(error.failure?.status);
+  const kind = error.failure?.kind;
+  return (
+    (Number.isFinite(status) && transientFailureStatuses.has(status)) ||
+    (kind !== undefined && transientFailureKinds.has(kind))
+  );
+}
+
+// Whether a failed turn runs again instead of showing the owner a failure.
+// Only a transient fault is repeated, and only with nothing written and no task started.
+// One owner message and attempts left are required too.
+// The caller still checks the database for an outside action, an approval or a task.
+export function retriesTransientFailure(input: {
+  failure: string | undefined;
+  replyCommitted: boolean;
+  taskStarted: boolean;
+  ownerMessageCount: number;
+  error: unknown;
+  attempt: number;
+}) {
+  return (
+    (input.failure === 'offline' ||
+      (input.failure === 'model' && transientProviderFailure(input.error))) &&
+    !input.replyCommitted &&
+    !input.taskStarted &&
+    input.ownerMessageCount <= 1 &&
+    !(input.error instanceof ContextLimitError) &&
+    !(input.error instanceof OutputLimitError) &&
+    input.attempt < maxReadOnlyRetries
+  );
+}
 const rasterTypes = new Set([
   'image/png',
   'image/jpeg',
@@ -3411,14 +3464,14 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           waiting: pool.waitingCount,
         },
       });
-      const retryableReadOnly =
-        (failure === 'offline' || failure === 'model') &&
-        !replyCommitted &&
-        !taskStarted &&
-        ownerMessageIds.length <= 1 &&
-        !(error instanceof ContextLimitError) &&
-        !(error instanceof OutputLimitError) &&
-        Number(turn.retry_count ?? 0) < maxReadOnlyRetries;
+      const retryableReadOnly = retriesTransientFailure({
+        failure,
+        replyCommitted,
+        taskStarted,
+        ownerMessageCount: ownerMessageIds.length,
+        error,
+        attempt: Number(turn.retry_count ?? 0),
+      });
       if (retryableReadOnly) {
         const requeued = await transaction(async (client) => {
           if ((await lockThread(client)).id !== threadId) return false;
@@ -3436,7 +3489,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             [turnId, ownerId, threadId, fenceToken ?? null],
           );
           if (!safe.rowCount) return false;
-          const retryAt = new Date(Date.now() + readOnlyRetryDelayMs);
+          const retryAt = new Date(
+            Date.now() + transientRetryDelayMs(Number(turn.retry_count ?? 0)),
+          );
           await client.query(
             `UPDATE turns SET status='queued',retry_count=retry_count+1,started_at=NULL,
              lease_expires_at=NULL,fence_token=fence_token+1,start_after=$3
