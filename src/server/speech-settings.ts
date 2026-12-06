@@ -120,7 +120,7 @@ export function registerSpeechSettings(
     try {
       const language = (chosen.language ?? locale ?? 'en').toLowerCase().split('-')[0];
       // Written sentence by sentence, so the preview starts playing while the
-      // rest of the sentence is still being made.
+      // Rest of the sentence is still being made.
       reply.hijack();
       reply.raw.writeHead(200, {
         'Cache-Control': 'no-store',
