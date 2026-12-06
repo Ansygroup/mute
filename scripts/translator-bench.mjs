@@ -5,14 +5,16 @@
 // (typed, not recorded; names and links removed). Each line is translated into the
 // other language by every model named on the command line, and the script prints the
 // wall time per line plus a summary. It prints no key and stores none.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const key = process.env.OPENROUTER_API_KEY;
 if (!key) {
   console.error('translator-bench: OPENROUTER_API_KEY is not set');
   process.exit(1);
 }
-const models = process.argv.slice(2);
+const args = process.argv.slice(2);
+const only = args.includes('--only-ar') ? 'ar' : '';
+const models = args.filter((a) => !a.startsWith('--'));
 if (!models.length) {
   console.error('translator-bench: name at least one model');
   process.exit(1);
@@ -71,7 +73,7 @@ function summary(values) {
 
 for (const model of models) {
   const rows = [];
-  for (const item of sample) {
+  for (const item of sample.filter((row) => !only || row.from === only)) {
     const row = await once(model, item);
     rows.push(row);
     console.log(`${model} ${row.id} ${row.ms}ms ${row.error ? `ERROR ${row.error}` : row.text}`);
@@ -79,6 +81,7 @@ for (const model of models) {
   const ok = rows.filter((row) => !row.error);
   console.log(`\n== ${model}: ${ok.length}/${rows.length} answered`);
   if (ok.length) console.log(`ms ${JSON.stringify(summary(ok.map((row) => row.ms)))}`);
+  if (process.env.BENCH_OUT) writeFileSync(process.env.BENCH_OUT, JSON.stringify(rows, null, 1));
   const failed = rows.filter((row) => row.error);
   if (failed.length) console.log(`failed ${failed.map((row) => `${row.id}:${row.error}`).join(' | ')}`);
 }
