@@ -185,7 +185,7 @@ export function currentNotes(changelog, version) {
 
 export function releaseNotes(root, version, previousTag, source, date, allowEmpty = false) {
   const commits = releaseCommits(root, previousTag, source, allowEmpty);
-  const repository = `https://github.com/${process.env.GITHUB_REPOSITORY || 'n8n-io/nod'}`;
+  const repository = `https://github.com/${process.env.GITHUB_REPOSITORY || 'Ansygroup/mute'}`;
   const groups = new Map(
     [
       'Breaking changes',
