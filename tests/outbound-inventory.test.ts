@@ -20,6 +20,8 @@ const reviewed: Record<string, string> = {
   'src/providers/attribution.ts': 'adds headers; the caller names a fixed provider address',
   'src/providers/local-tts/models.ts':
     'fixed huggingface.co address, revision pinned by commit, bytes checked against a recorded sha256',
+  'src/providers/local-translate/models.ts':
+    'fixed huggingface.co address, revision pinned by commit, bytes checked against a recorded sha256',
   'src/providers/decisions.ts': 'fixed OpenRouter address, redirects refused',
   'src/providers/google-flights.ts': 'Google Flights address built by the provider',
   'src/providers/otlp/telemetry.ts': 'collector address the owner configured',
