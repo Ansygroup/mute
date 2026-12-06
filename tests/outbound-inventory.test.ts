@@ -18,6 +18,8 @@ const reviewed: Record<string, string> = {
     'fetch runs inside the page for a same-origin URL; the browser sends it through the guarded proxy',
   'src/providers/agent-browser/index.ts': 'WebSocket to 127.0.0.1',
   'src/providers/attribution.ts': 'adds headers; the caller names a fixed provider address',
+  'src/providers/local-tts/models.ts':
+    'fixed huggingface.co address, revision pinned by commit, bytes checked against a recorded sha256',
   'src/providers/decisions.ts': 'fixed OpenRouter address, redirects refused',
   'src/providers/google-flights.ts': 'Google Flights address built by the provider',
   'src/providers/otlp/telemetry.ts': 'collector address the owner configured',
