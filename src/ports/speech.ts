@@ -13,6 +13,16 @@ export interface GeneratedAudio {
   mimeType: string;
   fileName: string;
 }
+/**
+ * One piece of spoken audio. A streaming provider yields one per sentence, so a
+ * player can start on the first while the rest is still being made.
+ */
+export interface SpeechStreamChunk {
+  bytes: Buffer;
+  mimeType: string;
+  fileName: string;
+}
+
 export interface SpeechProvider {
   id: string;
   configured: boolean;
@@ -26,6 +36,13 @@ export interface SpeechProvider {
     report?: (usage: ProviderUsageEvent) => void,
     options?: SpeechSynthesisOptions,
   ): Promise<GeneratedAudio>;
+  /** Optional: the same text as `synthesize`, produced one sentence at a time. */
+  synthesizeStream?(
+    text: string,
+    signal?: AbortSignal,
+    report?: (usage: ProviderUsageEvent) => void,
+    options?: SpeechSynthesisOptions,
+  ): AsyncIterable<SpeechStreamChunk>;
   transcribe?(
     audio: {
       bytes: Uint8Array;
