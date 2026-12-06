@@ -2278,6 +2278,59 @@ test(
         },
       );
 
+      await t.test(
+        'a transient model failure requeues the turn and the retry answers once',
+        async () => {
+          const prompt = 'retry-transient-fixture';
+          modelErrors.set(
+            prompt,
+            Object.assign(
+              new ModelRequestError('Synthetic: the provider has no room for the call.'),
+              { failure: { kind: 'rate_limited', status: 429 } },
+            ),
+          );
+          const { turnId } = await thread.submitUserMessage(prompt, [], { channel: 'web' });
+          const retryCount = async () =>
+            Number(
+              (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [turnId])).rows[0]
+                ?.retry_count ?? 0,
+            );
+          await waitFor(async () => (await retryCount()) === 1);
+          modelErrors.delete(prompt);
+          const requeued = (
+            await db.pool.query('SELECT status,finished_at FROM turns WHERE id=$1', [turnId])
+          ).rows[0];
+          assert.equal(
+            requeued.status,
+            'queued',
+            'the turn waits for the retry instead of failing',
+          );
+          assert.equal(requeued.finished_at, null);
+          const retries = (
+            await db.pool.query(
+              "SELECT e.summary,e.created_at,t.start_after FROM turn_events e JOIN turns t ON t.id=e.turn_id WHERE e.turn_id=$1 AND e.type='retry' ORDER BY e.created_at",
+              [turnId],
+            )
+          ).rows;
+          assert.equal(retries.length, 1);
+          assert.match(String(retries[0].summary), /Retrying after transient failure/);
+          const delay = Date.parse(retries[0].start_after) - Date.parse(retries[0].created_at);
+          assert.ok(
+            Math.abs(delay - 2_000) < 300,
+            `the first retry waits about 2 s, got ${delay} ms`,
+          );
+          await waitFor(settled(turnId), 60_000);
+          assert.equal(await turnStatus(turnId), 'succeeded');
+          assert.equal(await retryCount(), 1, 'the second attempt answered without a third');
+          const replies = (
+            await db.pool.query("SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'", [
+              turnId,
+            ])
+          ).rows;
+          assert.equal(replies.length, 1, 'the owner gets one reply, not one per attempt');
+        },
+      );
+
       await t.test('web paste keeps model text separate from display Markdown', async () => {
         const text = [
           '  [',
@@ -3309,8 +3362,9 @@ test(
             owner_requested: boolean,
             result: string,
             outcome = 'succeeded',
+            timeout = 15_000,
           ) => {
-            await waitFor(settled(id));
+            await waitFor(settled(id), timeout);
             await waitFor(() =>
               analyticsEvents.some(
                 (event) =>
@@ -3411,7 +3465,8 @@ test(
             );
             try {
               const failed = await thread.submitUserMessage(prompt);
-              await completed(failed.turnId, 'immediate', true, 'failed', 'failed');
+              // The rate_limited case is retried three times before it fails: 2 + 6 + 15 s.
+              await completed(failed.turnId, 'immediate', true, 'failed', 'failed', 45_000);
               const event = analyticsEvents.find(
                 (event) =>
                   event.event === 'turn_completed' &&
@@ -12106,7 +12161,10 @@ test(
                     );
                     return id;
                   }, db.pool);
-              await waitFor(settled(turnId));
+              // Every case here is a network fault, which is retried three times before it fails.
+              // That is 2 + 6 + 15 s, and this subtest runs six such cases.
+              // Hence the longer wait.
+              await waitFor(settled(turnId), 45_000);
               const streamId = `${item.provider ? 'model' : 'offline'}-failure:${turnId}`;
               await waitFor(async () =>
                 Boolean(
