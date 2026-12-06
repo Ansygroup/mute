@@ -197,3 +197,26 @@ tokens, at)` and every cooldown or retired model to `free_tier_state`, then
   so it answered 429 and is expected back after the daily reset.
 - **Cerebras is deferred, not wired**: its signup asks for a card, and this
   project takes no paid key.
+
+## Measured end to end on main (2026-12-06, 02:00 EET)
+
+Driven through `registerFreeTierGateway` and the real `/v1/chat/completions`
+handler on `ef74c4d`, not by calling providers with curl.
+
+| What                                          | Result                                                   |
+| --------------------------------------------- | -------------------------------------------------------- |
+| Startup self-check, total                     | 857 ms                                                   |
+| groq step                                     | 168 ms                                                   |
+| gemini step                                   | 628 ms (its own step about 460 ms)                       |
+| pollinations step                             | 857 ms (its own step about 230 ms)                       |
+| Normal request, 6 real requests, groq serving | p50 164 ms, 102-226 ms, all 200 "OK"                     |
+| First request after boot                      | 216 ms                                                   |
+| Failover request, rejected groq key first     | 502-570 ms, p50 530 ms, served by gemini                 |
+| gemini alone at the same moment               | p50 529.5 ms (499-647 ms)                                |
+| Cost of the failed first hop                  | about 75 ms; a rejected groq key answers 401 in 74-82 ms |
+
+Unconfigured providers (freellmapi, openrouter, cloudflare) cost no time at
+startup: the self-check skips them before any request. Ollama is probed and
+skipped while it is not running. The numbers to watch when this is re-measured
+are the self-check total and the normal p50; the failover cost should stay
+close to one rejected round trip.
