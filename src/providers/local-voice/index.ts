@@ -12,6 +12,7 @@ import {
 } from '../../ports/speech.ts';
 import type { ProviderUsageEvent } from '../../ports/provider-usage.ts';
 import { decodeLocalAudio } from '../pi/audio-decode.ts';
+import { collapseRepetition } from './repetition.ts';
 
 function run(
   command: string,
@@ -42,10 +43,13 @@ function run(
     if (signal?.aborted) return onAbort();
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.once('error', (error) => finish(new SpeechProviderError(`${command} failed: ${error.message}`)));
+    child.once('error', (error) =>
+      finish(new SpeechProviderError(`${command} failed: ${error.message}`)),
+    );
     child.once('close', (code) => {
       if (code === 0) return finish(null, Buffer.concat(chunks));
-      const detail = Buffer.concat(errors).toString('utf8').trim().split('\n').pop() ?? `exit ${code}`;
+      const detail =
+        Buffer.concat(errors).toString('utf8').trim().split('\n').pop() ?? `exit ${code}`;
       finish(new SpeechProviderError(`${command} failed: ${detail}`));
     });
     if (input) child.stdin.write(input);
@@ -71,15 +75,15 @@ export function createLocalVoiceProvider(options: {
   const whisperReady = () =>
     Boolean(
       options.whisperBin &&
-        options.whisperModel &&
-        existsSync(options.whisperBin) &&
-        existsSync(options.whisperModel),
+      options.whisperModel &&
+      existsSync(options.whisperBin) &&
+      existsSync(options.whisperModel),
     );
   const piperReady = () =>
     Boolean(
       options.piperBin &&
-        existsSync(options.piperBin) &&
-        Object.values(voiceMap).some((voice) => existsSync(voice.model)),
+      existsSync(options.piperBin) &&
+      Object.values(voiceMap).some((voice) => existsSync(voice.model)),
     );
   const availableVoices = () =>
     Object.entries(voiceMap)
@@ -183,7 +187,7 @@ export function createLocalVoiceProvider(options: {
         ];
         if (options.whisperLanguage) args.push('--language', options.whisperLanguage);
         await run(options.whisperBin!, args, undefined, signal, timeoutMs);
-        const text = (await readFile(join(root, 'out.txt'), 'utf8')).trim();
+        const text = collapseRepetition((await readFile(join(root, 'out.txt'), 'utf8')).trim());
         if (!text) throw new SpeechProviderError('No speech was heard in that audio.');
         return text;
       } finally {
