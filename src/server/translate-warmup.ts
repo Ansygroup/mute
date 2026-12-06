@@ -8,10 +8,9 @@
  */
 
 import { logFailure } from './failure-log.ts';
-import { warmUpLocalTranslation } from '../providers/local-translate/index.ts';
 
 export function startTranslateWarmup(
-  warm: () => Promise<void> = warmUpLocalTranslation,
+  warm: () => Promise<void>,
   log: (event: string, error: unknown) => void = logFailure,
 ): void {
   void warm().catch((error: unknown) => log('translate_warmup_failed', error));

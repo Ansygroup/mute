@@ -36,6 +36,25 @@ export interface TranslationResult {
   ms: number;
 }
 
+/** What one engine answered: the line and the model that produced it. */
+export interface TranslationEngineResult {
+  text: string;
+  /** The model that produced it, for the log line. */
+  model: string;
+}
+
+export type TranslationEngineRun = (
+  request: TranslationRequest,
+  signal?: AbortSignal,
+) => Promise<TranslationEngineResult>;
+
+export interface TranslationEngines {
+  /** The model that runs on this machine. */
+  local: TranslationEngineRun;
+  /** The model that runs the conversation, which is the one that reads colloquial Arabic. */
+  chat: TranslationEngineRun;
+}
+
 export interface Translator {
   translate(request: TranslationRequest, signal?: AbortSignal): Promise<TranslationResult>;
 }
@@ -43,10 +62,9 @@ export interface Translator {
 /**
  * Which engine answers for a direction.
  *
- * Measured on twenty written lines: the local model averaged 258 ms and read English
- * into Arabic well, while its Arabic into English was wrong or garbled on eight of ten
- * lines because it is trained on formal Arabic and the owner speaks colloquial. So
- * Arabic speech takes the chat model and everything else takes the local one.
+ * The local model reads English into Arabic well and mangles colloquial Arabic, because
+ * it is trained on formal Arabic and the owner speaks colloquial. So Arabic speech takes
+ * the chat model and everything else takes the local one.
  */
 export function engineFor(from: string, to: string): TranslationEngine {
   const source = from.toLowerCase();

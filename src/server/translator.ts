@@ -8,29 +8,17 @@
 
 import {
   engineFor,
+  type TranslationEngines,
   type TranslationRequest,
   type TranslationResult,
   type Translator,
 } from '../ports/translator.ts';
 
-export interface TranslationEngineResult {
-  /** The translated line. */
-  text: string;
-  /** The model that produced it, for the log line. */
-  model: string;
-}
-
-export type TranslationEngineRun = (
-  request: TranslationRequest,
-  signal?: AbortSignal,
-) => Promise<TranslationEngineResult>;
-
-export interface TranslationEngines {
-  /** The model that runs on this machine. */
-  local: TranslationEngineRun;
-  /** The model that runs the conversation, which is the one that reads colloquial Arabic. */
-  chat: TranslationEngineRun;
-}
+export type {
+  TranslationEngineResult,
+  TranslationEngineRun,
+  TranslationEngines,
+} from '../ports/translator.ts';
 
 export function createTranslator(engines: TranslationEngines): Translator {
   return {

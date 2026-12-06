@@ -3,7 +3,6 @@ import { authToken, dataRoot, desktopMode, host, port, publicOrigin, webRoot } f
 import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
-import { startTranslateWarmup } from './translate-warmup.ts';
 
 let stopping = false;
 let closeApplication: (() => Promise<void>) | undefined;
@@ -131,7 +130,6 @@ await app.listen({
   port,
   host,
 });
-startTranslateWarmup();
 const address = app.server?.address();
 const listeningPort = address && typeof address === 'object' ? address.port : port;
 if (desktopMode)

@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
+import { warmUpLocalTranslation } from '../providers/local-translate/index.ts';
+import { startTranslateWarmup } from './translate-warmup.ts';
 import { codingCli } from '../providers/coding-cli/relay.ts';
 import { delegateCode, landCode } from './coding-delegation.ts';
 import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
@@ -3595,6 +3597,7 @@ async function initializeApplication(
   }
   app.addHook('onReady', async () => {
     void discovered.servers().catch((error) => logFailure('mcp_tool_list_preload', error));
+    startTranslateWarmup(warmUpLocalTranslation);
     return activity.start();
   });
   app.addHook('onClose', async () => {

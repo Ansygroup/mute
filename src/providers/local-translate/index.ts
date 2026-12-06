@@ -7,8 +7,7 @@
  * load, so warming up is what makes the first real sentence cheap.
  */
 
-import type { TranslationRequest } from '../../ports/translator.ts';
-import type { TranslationEngineRun } from '../../server/translator.ts';
+import type { TranslationEngineRun, TranslationRequest } from '../../ports/translator.ts';
 import { loadEngine, type LocalTranslationEngine, type LocalTranslationOptions } from './engine.ts';
 
 export const LOCAL_TRANSLATION_MODEL = 'Xenova/opus-mt-en-ar';
