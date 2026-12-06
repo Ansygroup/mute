@@ -3326,6 +3326,18 @@ async function initializeApplication(
     preferences: speechPreferences,
     local: adapters.localSpeech,
     inputFormat: adapters.speechInputFormat,
+    replyText: async (artifactId) => {
+      if (!z.uuid().safeParse(artifactId).success) return null;
+      const { rows } = await pool.query(
+        `SELECT m.text FROM messages m
+          WHERE m.owner_id=$1 AND m.role='assistant'
+            AND m.attachments @> jsonb_build_array(jsonb_build_object('id',$2::text))
+          ORDER BY m.created_at DESC LIMIT 1`,
+        [ownerId, artifactId],
+      );
+      const text = typeof rows[0]?.text === 'string' ? rows[0].text.trim() : '';
+      return text || null;
+    },
   });
   registerReceptionistDemo(app, {
     enabled: adapters.receptionistDemo === true,

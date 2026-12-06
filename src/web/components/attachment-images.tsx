@@ -19,6 +19,8 @@ export interface ImagePreview {
   size: number;
   mimeType?: string;
   downloadUrl?: string;
+  /** A voice that is made while it plays, for a reply that was spoken. */
+  streamUrl?: string;
   source?: Artifact['source'];
   presentation?: Presentation;
 }
