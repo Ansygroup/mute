@@ -269,7 +269,7 @@
       "test": "local-voice, voice-agent",
       "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
       "spec": null,
-      "testCount": 19
+      "testCount": 26
     },
     {
       "name": "Flight search",
