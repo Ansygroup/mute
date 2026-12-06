@@ -8970,7 +8970,7 @@ test('full 32k Pi sessions distinguish context exhaustion from output truncation
   );
 });
 
-test('the live line shows a model retry and the text before a tool call while the call streams', async (t) => {
+test('the live line shows the text before a tool call and keeps a model retry out of it', async (t) => {
   const { createServer } = await import('node:http');
   const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
   const directory = await mkdtemp(join(tmpdir(), 'nod-pi-live-line-'));
@@ -9093,7 +9093,11 @@ test('the live line shows a model retry and the text before a tool call while th
   assert.equal(scripts.filter((script) => script.includes('fixture-read-notes')).length, 1);
   assert.equal(requests, 4);
   assert.equal(exposedTools.has('set_status'), false);
-  assert.ok(emitted.find(([type]) => type === 'retry')?.[1].includes(definition.choice.name));
+  // A retry is internal work: it goes to the server log, never to the owner's live line.
+  assert.equal(
+    emitted.find(([type]) => type === 'retry'),
+    undefined,
+  );
 });
 
 test('a chat answer posts as soon as its call is written, before the rest of the step streams', async (t) => {

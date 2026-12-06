@@ -1720,20 +1720,15 @@ export function createAgentRuntime(dependencies: {
             );
             void pendingReplies.catch(() => {});
           }
-          if (event.type === 'retry' && !stopped) {
-            const retry = `${event.model} failed, trying again (${event.attempt} of ${event.attempts})`;
-            pendingReplies = pendingReplies.then(() =>
-              context.emit('retry', retry, { execution }).catch(() => {}),
+          // A retry or a backup model is internal work. The owner sees the answer and nothing else.
+          // The detail goes to the server log only.
+          if (event.type === 'retry' && !stopped)
+            console.warn(
+              `model retry: ${event.model} (attempt ${event.attempt} of ${event.attempts})`,
             );
-            void pendingReplies.catch(() => {});
-          }
           if (event.type === 'fallback' && event.to !== fallbackNoted) {
             fallbackNoted = event.to;
-            const note = `${event.from} failed, so this used ${event.to}.`;
-            pendingReplies = pendingReplies.then(() =>
-              context.emit('retry', note, { execution }).catch(() => {}),
-            );
-            void pendingReplies.catch(() => {});
+            console.warn(`model fallback: ${event.from} -> ${event.to}`);
           }
           if (event.type === 'message_start') {
             completeStream();
