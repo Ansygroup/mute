@@ -13,6 +13,8 @@ import {
 } from '../../ports/speech.ts';
 import type { ProviderUsageEvent } from '../../ports/provider-usage.ts';
 import { decodeLocalAudio } from '../pi/audio-decode.ts';
+import { mergeTranscriptText } from '../../shared/live-transcription.ts';
+import { speechChunks, trimSilence } from '../../shared/voice-audio.ts';
 import { collapseRepetition } from './repetition.ts';
 
 function run(
@@ -57,6 +59,8 @@ function run(
     child.stdin.end();
   });
 }
+
+const sampleRate = 16_000;
 
 export function createLocalVoiceProvider(options: {
   whisperBin?: string;
@@ -154,44 +158,59 @@ export function createLocalVoiceProvider(options: {
           'Local transcription is not set up. Set NOD_WHISPER_CPP_BIN and NOD_WHISPER_MODEL to a whisper.cpp binary and model.',
         );
       const samples = await decodeLocalAudio(audio.bytes, audio.mimeType);
+      const trimmed = trimSilence(samples, sampleRate);
+      if (!trimmed.heard) throw new SpeechProviderError('No speech was heard in that audio.');
+      const language = request?.language ?? options.whisperLanguage;
+      let counter = 0;
       const root = await mkdtemp(join(tmpdir(), 'nod-whisper-'));
       try {
-        const wav = join(root, 'input.wav');
-        const bytes = new Uint8Array(44 + samples.length * 2);
-        const view = new DataView(bytes.buffer);
-        bytes.set(Buffer.from('RIFF'), 0);
-        view.setUint32(4, bytes.length - 8, true);
-        bytes.set(Buffer.from('WAVEfmt '), 8);
-        view.setUint32(16, 16, true);
-        view.setUint16(20, 1, true);
-        view.setUint16(22, 1, true);
-        view.setUint32(24, 16000, true);
-        view.setUint32(28, 32000, true);
-        view.setUint16(32, 2, true);
-        view.setUint16(34, 16, true);
-        bytes.set(Buffer.from('data'), 36);
-        view.setUint32(40, samples.length * 2, true);
-        for (let index = 0; index < samples.length; index++)
-          view.setInt16(
-            44 + index * 2,
-            Math.max(-32768, Math.min(32767, Math.round(samples[index] * 32768))),
-            true,
+        const read = async (chunk: Float32Array): Promise<string> => {
+          const wav = join(root, `chunk-${counter}.wav`);
+          counter += 1;
+          const bytes = new Uint8Array(44 + chunk.length * 2);
+          const view = new DataView(bytes.buffer);
+          bytes.set(Buffer.from('RIFF'), 0);
+          view.setUint32(4, bytes.length - 8, true);
+          bytes.set(Buffer.from('WAVEfmt '), 8);
+          view.setUint32(16, 16, true);
+          view.setUint16(20, 1, true);
+          view.setUint16(22, 1, true);
+          view.setUint32(24, sampleRate, true);
+          view.setUint32(28, sampleRate * 2, true);
+          view.setUint16(32, 2, true);
+          view.setUint16(34, 16, true);
+          bytes.set(Buffer.from('data'), 36);
+          view.setUint32(40, chunk.length * 2, true);
+          for (let index = 0; index < chunk.length; index++)
+            view.setInt16(
+              44 + index * 2,
+              Math.max(-32768, Math.min(32767, Math.round(chunk[index]! * 32768))),
+              true,
+            );
+          await writeFile(wav, bytes);
+          const args = [
+            '--model',
+            options.whisperModel!,
+            '--file',
+            wav,
+            '--no-timestamps',
+            '--output-txt',
+            '--output-file',
+            join(root, `out-${counter - 1}`),
+          ];
+          if (language) args.push('--language', language);
+          await run(options.whisperBin!, args, undefined, signal, timeoutMs);
+          return collapseRepetition(
+            (await readFile(join(root, `out-${counter - 1}.txt`), 'utf8')).trim(),
           );
-        await writeFile(wav, bytes);
-        const args = [
-          '--model',
-          options.whisperModel!,
-          '--file',
-          wav,
-          '--no-timestamps',
-          '--output-txt',
-          '--output-file',
-          join(root, 'out'),
-        ];
-        const language = request?.language ?? options.whisperLanguage;
-        if (language) args.push('--language', language);
-        await run(options.whisperBin!, args, undefined, signal, timeoutMs);
-        const text = collapseRepetition((await readFile(join(root, 'out.txt'), 'utf8')).trim());
+        };
+        let text = '';
+        for (const chunk of speechChunks(trimmed.samples, { sampleRate })) {
+          signal?.throwIfAborted();
+          const heard = await read(chunk);
+          if (!heard) continue;
+          text = [text, mergeTranscriptText(text, heard)].filter(Boolean).join(' ');
+        }
         if (!text) throw new SpeechProviderError('No speech was heard in that audio.');
         return text;
       } finally {
