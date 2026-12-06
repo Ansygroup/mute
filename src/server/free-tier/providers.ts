@@ -10,6 +10,15 @@ import type { FreeProvider } from './router.ts';
 // 2026-07-30, so no key can serve requests there.
 export const freeTierChain: readonly FreeProvider[] = [
   {
+    name: 'freellmapi',
+    // Optional sidecar: FreeLLMAPI runs its own multi-key router and answers
+    // OpenAI-compatible requests with model "auto". When the service is down or
+    // FREELLMAPI_KEY is unset, the chain moves straight to the providers below.
+    baseUrl: process.env.FREELLMAPI_BASE_URL ?? 'http://127.0.0.1:3001/v1',
+    model: 'auto',
+    keyEnv: 'FREELLMAPI_KEY',
+  },
+  {
     name: 'groq',
     baseUrl: 'https://api.groq.com/openai/v1',
     model: 'openai/gpt-oss-20b',
