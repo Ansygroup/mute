@@ -89,7 +89,7 @@
       "test": "approvals (4), permission-rules",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 43
+      "testCount": 46
     },
     {
       "name": "Spend limits",
@@ -287,7 +287,7 @@
       "test": "approvals, accounts",
       "measurement": "87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts",
       "spec": null,
-      "testCount": 149
+      "testCount": 152
     },
     {
       "name": "Learned skills",
