@@ -1068,6 +1068,7 @@ export function MessageBubble({
                 ))}
               {message.role === 'assistant' && message.attachments.length > 0 && (
                 <MessageAttachments
+                  spokenReply
                   attachments={message.attachments.filter(
                     (attachment) =>
                       !message.presentation ||
