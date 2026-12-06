@@ -21,6 +21,7 @@ Each row below is a spec. Status, test and measured number for every capability,
 | Operations and ops research       | [ops.md](ops.md)                               |
 | Logo design skill                 | [logo-design.md](logo-design.md)               |
 | Wordmark outlines                 | [wordmark.md](wordmark.md)                     |
+| Output rules                      | [output-rules.md](output-rules.md)             |
 
 ## The published page
 
