@@ -6,7 +6,7 @@ Nod keeps saved logins, model keys and connected accounts, and it acts on your b
 
 Do not open a public issue, discussion or pull request for a vulnerability.
 
-Report it privately through [GitHub private vulnerability reporting](https://github.com/n8n-io/nod/security/advisories/new). Only Nod's maintainers and you can see the report. You can also use [n8n's Vulnerability Disclosure Program](https://n8n.io/report-a-vulnerability/); mention Nod in the report.
+Report it privately through [GitHub private vulnerability reporting](https://github.com/Ansygroup/mute/security/advisories/new). Only Nod's maintainers and you can see the report. You can also use [n8n's Vulnerability Disclosure Program](https://n8n.io/report-a-vulnerability/); mention Nod in the report.
 
 Please include:
 
