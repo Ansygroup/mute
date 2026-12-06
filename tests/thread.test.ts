@@ -2331,6 +2331,47 @@ test(
         },
       );
 
+      await t.test(
+        'a message that arrives while another waits to retry still answers in order, once each',
+        async () => {
+          const failing = 'queue-order-retry-fixture';
+          const next = 'queue-order-next-fixture';
+          modelErrors.set(
+            failing,
+            Object.assign(
+              new ModelRequestError('Synthetic: the provider has no room for the call.'),
+              { failure: { kind: 'rate_limited', status: 429 } },
+            ),
+          );
+          const first = await thread.submitUserMessage(failing, [], { channel: 'web' });
+          const retryCount = async () =>
+            Number(
+              (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [first.turnId]))
+                .rows[0]?.retry_count ?? 0,
+            );
+          // Wait until the first message is waiting to retry, then send the second one.
+          await waitFor(async () => (await retryCount()) === 1);
+          const second = await thread.submitUserMessage(next, [], { channel: 'web' });
+          modelErrors.delete(failing);
+          await waitFor(settled(first.turnId), 60_000);
+          await waitFor(settled(second.turnId), 60_000);
+          assert.equal(await turnStatus(first.turnId), 'succeeded');
+          assert.equal(await turnStatus(second.turnId), 'succeeded');
+          assert.equal(await retryCount(), 1, 'the first message was retried, not dropped');
+          const replies = (
+            await db.pool.query(
+              "SELECT turn_id FROM messages WHERE role='assistant' AND turn_id = ANY($1::uuid[]) ORDER BY created_at,id",
+              [[first.turnId, second.turnId]],
+            )
+          ).rows as Array<{ turn_id: string }>;
+          assert.deepEqual(
+            replies.map((row) => row.turn_id),
+            [first.turnId, second.turnId],
+            'each message answers once, and the earlier one answers first',
+          );
+        },
+      );
+
       await t.test('web paste keeps model text separate from display Markdown', async () => {
         const text = [
           '  [',
