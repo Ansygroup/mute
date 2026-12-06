@@ -77,6 +77,13 @@ jobs:
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
           skipped=$(sed -n 's/^# skipped //p' test-results.tap)
           if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
+      - name: Eval harness tests
+        # These ran nowhere: `tests/*.test.ts` does not cover evals/, so a break there
+        # reached main unseen. They need no database and no Docker.
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=eval-results.tap evals/tests/*.test.ts
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' eval-results.tap
+
       - name: Shell tests
         env:
           JOBS: '2'
