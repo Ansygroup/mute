@@ -7,6 +7,8 @@ pre-commit:
       run: gitleaks git --pre-commit --staged --redact --no-banner --verbose
       skip:
         - run: '! command -v gitleaks'
+- name: capabilities
+  run: node scripts/capability-check.mjs --write && git add docs/capabilities/catalog.json docs/public/capabilities/index.html
 
 pre-push:
   parallel: true
