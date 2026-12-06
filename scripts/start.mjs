@@ -11,6 +11,7 @@ import {
   withLocalDatabase,
 } from './local-database.ts';
 import { sourceAnalyticsVersion } from './source-version.ts';
+import { healthFromEnvironment, supervise } from './supervise.mjs';
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const production = process.argv.includes('--production');
@@ -39,7 +40,7 @@ try {
   const dockerCpus = Number(stdout.trim());
   if (!Number.isInteger(dockerCpus) || dockerCpus < 1)
     throw new Error('Docker did not report a usable CPU count.');
-  const environment = await withLocalDatabase(process.cwd(), async (database) => {
+  const { environment, settings } = await withLocalDatabase(process.cwd(), async (database) => {
     const settings = parseEnv(await readFile('.env', 'utf8'));
     const cpuLimit = (name, fallback) => {
       const requested = Number(process.env[name] ?? settings[name] ?? fallback);
@@ -69,19 +70,19 @@ try {
       ['compose', 'up', '-d', '--build', '--wait', '--remove-orphans'],
       environment,
     );
-    return environment;
+    return { environment, settings };
   });
   console.log('\nNod is starting. Open the link it prints when it is ready.\n');
-  const child = launch(
-    'pnpm',
-    ['exec', 'tsx', ...(production ? [] : ['watch']), 'src/server/index.ts'],
-    {
-      stdio: 'inherit',
-      env: { ...environment, NODE_ENV: production ? 'production' : 'development' },
-    },
-  );
-  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
-  child.on('exit', (code) => process.exit(code || 0));
+  const supervisor = supervise({
+    command: 'pnpm',
+    args: ['exec', 'tsx', ...(production ? [] : ['watch']), 'src/server/index.ts'],
+    env: { ...environment, NODE_ENV: production ? 'production' : 'development' },
+    health: healthFromEnvironment({ ...settings, ...environment }),
+    log: (line) => console.log(line),
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => void supervisor.stop());
+  const outcome = await supervisor.done;
+  process.exit(outcome.reason === 'stopped' ? 0 : 1);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
