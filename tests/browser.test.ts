@@ -3659,15 +3659,43 @@ describe('native browser controls', { concurrency: 3 }, () => {
       // The live page must satisfy them, so a page that really did not load fails.
       // A contended runner also drops the snapshot that follows an action.
       // A fresh screenshot clears that, so the action runs once more.
-      const tolerant = async (run: () => Promise<unknown>) => {
+      // Each attempt is measured against this bound, well under the binary's 25 s cap.
+      // The page reports load in about 4 s here. A stuck runner past it fails with both measured durations printed.
+      const attemptBoundMs = 12_000;
+      const timed = async (run: () => Promise<unknown>) => {
+        const started = Date.now();
         try {
           await run();
+          return { ms: Date.now() - started, detail: '' };
         } catch (error) {
-          const detail = String((error as { detail?: unknown }).detail ?? error);
-          if (!/waiting for load state|could not read the updated page/.test(detail)) throw error;
-          await computer.screenshot('private').catch(() => undefined);
-          await run();
+          return {
+            ms: Date.now() - started,
+            detail: String((error as { detail?: unknown }).detail ?? error),
+          };
         }
+      };
+      const tolerant = async (run: () => Promise<unknown>) => {
+        const first = await timed(run);
+        if (!first.detail) {
+          if (first.ms > attemptBoundMs)
+            throw new Error(
+              `The private-entry page reported load after ${first.ms} ms, past this test's ${attemptBoundMs} ms bound.`,
+            );
+          return;
+        }
+        if (!/waiting for load state|could not read the updated page/.test(first.detail))
+          throw new Error(first.detail);
+        await computer.screenshot('private').catch(() => undefined);
+        const second = await timed(run);
+        if (!second.detail) {
+          if (first.ms <= attemptBoundMs || second.ms <= attemptBoundMs) return;
+          throw new Error(
+            `The private-entry page reported load only after ${first.ms} ms and then ${second.ms} ms, both past this test's ${attemptBoundMs} ms bound: ${first.detail}`,
+          );
+        }
+        throw new Error(
+          `The private-entry page did not load: attempt 1 took ${first.ms} ms, attempt 2 took ${second.ms} ms (bound ${attemptBoundMs} ms): ${second.detail}`,
+        );
       };
       try {
         await tolerant(() => computer.act('private', { action: 'open', url: origin }));
