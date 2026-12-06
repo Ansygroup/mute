@@ -49,7 +49,11 @@ export async function writeSpeechStream(
     if (!opened) {
       opened = true;
       await open?.(chunk.mimeType);
-      if (chunk.mimeType !== 'audio/wav') {
+      const isWav =
+        chunk.bytes.length > 12 &&
+        chunk.bytes.toString('latin1', 0, 4) === 'RIFF' &&
+        chunk.bytes.toString('latin1', 8, 12) === 'WAVE';
+      if (chunk.mimeType !== 'audio/wav' || !isWav) {
         await write(chunk.bytes);
         return;
       }
