@@ -155,7 +155,7 @@
       <table>
         <caption>
           Measured
-          <!-- measured:start -->2026-12-05<!-- measured:end -->. Tests run in CI; sandbox numbers
+          <!-- measured:start -->2026-12-06<!-- measured:end -->. Tests run in CI; sandbox numbers
           from the bwrap runner.
         </caption>
         <thead>
@@ -280,6 +280,13 @@
             </td>
             <td><code>resume-call, resume-plan, resume-wiring</code></td>
             <td>6 decisions, 4 statuses, 5 kinds; wiring: 4 tests plus 1 database test</td>
+          </tr>
+          <tr>
+            <td class="cap">Restart recovery</td>
+            <td><span class="pill ok">working</span></td>
+            <td><code>restart-resume.ts, thread.ts, auto-resume.ts</code></td>
+            <td><code>restart-recovery</code></td>
+            <td>7 decisions without a database and 1 database test in CI</td>
           </tr>
           <tr>
             <td class="cap">Sandboxed execution</td>
@@ -491,8 +498,8 @@
             <td><span class="pill half">partial</span></td>
             <td>
               <code
-                >src/ports/coding-cli.ts, src/providers/coding-cli,
-                src/server/coding-delegation.ts, src/runtime/tools.ts</code
+                >src/ports/coding-cli.ts, src/providers/coding-cli, src/server/coding-delegation.ts,
+                src/runtime/tools.ts</code
               >
             </td>
             <td><code>delegate-code, delegate-tools</code></td>

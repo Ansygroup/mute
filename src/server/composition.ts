@@ -2360,6 +2360,7 @@ async function initializeApplication(
     await procedureCurator.start();
     startThreadConsumers = startThreadWorkers.bind(undefined, {
       present: communication.present,
+      pendingCalls,
       taskChecks: tasks.resumeDue,
       analytics: captureAnalytics,
       currentModel: () => adapters.model,
