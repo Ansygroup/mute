@@ -1,11 +1,13 @@
-// Translation for the live translator mode.
-//
-// One direction at a time: the owner speaks and the client hears the other language,
-// or the client speaks and the owner hears Arabic. The engine follows the direction,
-// because the two directions measured very differently: a local translation model reads
-// English well and mangles colloquial Arabic, so Arabic speech goes through the model
-// that runs the conversation instead. Each path reports its own wall time so the timing
-// log can say where the delay went.
+/**
+ * Translation for the live translator mode.
+ *
+ * One direction at a time: the owner speaks and the client hears the other language,
+ * or the client speaks and the owner hears Arabic. The engine follows the direction,
+ * because the two directions measured very differently. A local translation model reads
+ * English well and mangles colloquial Arabic, so Arabic speech goes through the model
+ * that runs the conversation instead. Each path reports its own wall time, so the timing
+ * log can say where the delay went.
+ */
 
 export type TranslationEngine = 'local' | 'model';
 
@@ -47,5 +49,8 @@ export interface Translator {
  * Arabic speech takes the chat model and everything else takes the local one.
  */
 export function engineFor(from: string, to: string): TranslationEngine {
-  return from.toLowerCase().startsWith('ar') && !to.toLowerCase().startsWith('ar') ? 'model' : 'local';
+  const source = from.toLowerCase();
+  // With no language given, the source is still unknown, so take the engine that reads both.
+  if (source === 'auto') return 'model';
+  return source.startsWith('ar') && !to.toLowerCase().startsWith('ar') ? 'model' : 'local';
 }
