@@ -1,20 +1,37 @@
-# Temporary: measures the translator mode's providers before one is chosen.
-# Manual only, no other trigger, no deploy, no artifact. Removed before the prototype merges.
+# Temporary: measures the offline translator path (local translation model + local voice)
+# on the twenty written lines in the sample. Runs on a push that touches the bench files,
+# reads no secret, deploys nothing, and is removed once the numbers are in.
 name: translator-bench
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/translator-bench*'
+      - '.github/workflows/translator-bench.yml'
 permissions:
   contents: read
 jobs:
-  bench:
+  local:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Prepare the models
+        run: |
+          set -e
+          pip install --quiet piper-tts
+          mkdir -p .bench /tmp/voices && cd .bench
+          npm init -y > /dev/null && npm install --silent @huggingface/transformers
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main
+          curl -sSL -o /tmp/voices/en.onnx "$base/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+          curl -sSL -o /tmp/voices/en.onnx.json "$base/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
+          curl -sSL -o /tmp/voices/ar.onnx "$base/ar/ar_JO/kareem/medium/ar_JO-kareem-medium.onnx"
+          curl -sSL -o /tmp/voices/ar.onnx.json "$base/ar/ar_JO/kareem/medium/ar_JO-kareem-medium.onnx.json"
+          ls -l /tmp/voices
       - name: Measure
         env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: node scripts/translator-bench.mjs nvidia/nemotron-3-ultra-550b-a55b:free nvidia/nemotron-3.5-lightning:free
+          PIPER_EN_MODEL: /tmp/voices/en.onnx
+          PIPER_AR_MODEL: /tmp/voices/ar.onnx
+        run: node scripts/translator-bench-local.mjs
