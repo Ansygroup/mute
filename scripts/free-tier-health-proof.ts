@@ -89,7 +89,7 @@ const ask = async () => {
     {
       body: {
         messages: [{ role: 'user', content: 'Reply with the single word: OK' }],
-        max_tokens: 16,
+        max_tokens: 64,
       },
     },
     makeReply(),
@@ -105,8 +105,17 @@ const ask = async () => {
   };
 };
 
+type StatusRow = ReturnType<typeof describeChain>[number] & {
+  health: string;
+  lastCheckedAt?: string;
+  lastLatencyMs?: number;
+  lastProbeStatus?: number;
+  lastProbeReason?: string;
+};
+
 type StatusBody = {
-  providers: ReturnType<typeof describeChain>;
+  providers: StatusRow[];
+  counts: Record<string, number>;
   lastProbe: string | null;
   probeIntervalMs: number;
   history: {
@@ -115,6 +124,7 @@ type StatusBody = {
     ok: boolean;
     status: number;
     reason: string | null;
+    latencyMs: number | null;
     checkedAt: string;
   }[];
 };
@@ -126,6 +136,9 @@ const shape = (providers: StatusBody['providers']) =>
   providers.map((provider) => ({
     provider: provider.name,
     model: provider.model,
+    health: provider.health,
+    lastCheckedAt: provider.lastCheckedAt ?? null,
+    lastLatencyMs: provider.lastLatencyMs ?? null,
     retiredUntil: provider.retiredUntil ?? null,
     keys: provider.keys.map((key) => ({
       status: key.lastStatus ?? null,
@@ -135,6 +148,7 @@ const shape = (providers: StatusBody['providers']) =>
 
 const before = {
   chain: shape(first.providers),
+  counts: first.counts,
   lastProbe: first.lastProbe,
   probeIntervalMs: first.probeIntervalMs,
   history: first.history,
@@ -173,6 +187,7 @@ console.log(
       answerBefore,
       simulated: simulate,
       probeMs,
+      countsAfter: after.counts,
       chainAfter: shape(after.providers),
       historyAfter: after.history.slice(0, 6),
       answerAfter,

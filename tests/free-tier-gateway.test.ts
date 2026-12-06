@@ -272,7 +272,14 @@ test('the answer a customer sees carries no provider or model name', () => {
         },
       },
     ],
-    usage: { total_tokens: 7 },
+    usage: {
+      total_tokens: 7,
+      queue_time: 0.05,
+      prompt_time: 0.004,
+      completion_time: 0.018,
+      total_time: 0.022,
+      completion_tokens_details: { reasoning_tokens: 14 },
+    },
   });
   const clean = sanitizeAnswer(upstream, 'mute');
   for (const name of ['groq', 'openai/', 'gpt-oss', 'google', 'system_fingerprint', 'provider'])
@@ -281,6 +288,11 @@ test('the answer a customer sees carries no provider or model name', () => {
   assert.equal(parsed.model, 'mute');
   assert.equal(parsed.choices[0].message.content, 'OK');
   assert.equal(parsed.usage.total_tokens, 7);
+  assert.deepEqual(
+    Object.keys(parsed.usage).sort(),
+    ['total_tokens'],
+    'usage carries no upstream timings',
+  );
 });
 
 test('a scheduled probe drops a removed model and the request still answers', async () => {
@@ -380,6 +392,35 @@ test('the self-check removes a model the provider no longer serves', async () =>
     payload: { model: 'x', messages: [] },
   });
   assert.equal(request.statusCode, 503, 'a retired model is not tried again');
+  handle.close();
+  delete process.env.B_KEY;
+});
+
+test('every status row states its health and its last latency', async () => {
+  process.env.B_KEY = 'secret';
+  delete process.env.N_KEY;
+  const fetchFn = (async (url: string) => {
+    if (url.startsWith('http://b'))
+      return new Response(JSON.stringify({ error: { message: 'boom' } }), { status: 500 });
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, { chain: [A, B, N], fetchFn });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const body = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
+  const row = (name: string) =>
+    body.providers.find((provider: { name: string }) => provider.name === name);
+  assert.equal(row('a-keyless').health, 'healthy');
+  assert.equal(row('b-keyed').health, 'unreachable');
+  assert.equal(row('n-needs-two').health, 'unconfigured', 'a missing key is not "in the chain"');
+  for (const name of ['a-keyless', 'b-keyed'])
+    assert.equal(typeof row(name).lastLatencyMs, 'number', `${name} reports its probe latency`);
+  assert.ok(row('a-keyless').lastCheckedAt, 'each probed row carries its check time');
+  assert.equal(row('n-needs-two').lastLatencyMs, undefined, 'an unconfigured row has no probe');
+  assert.equal(body.counts.healthy, 1);
+  assert.equal(body.counts.unreachable, 1);
+  assert.equal(body.counts.unconfigured, 1);
+  assert.equal(JSON.stringify(body).includes('a-1'), true, 'the owner sees which model is in use');
   handle.close();
   delete process.env.B_KEY;
 });

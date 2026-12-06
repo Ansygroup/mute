@@ -112,7 +112,16 @@ export function sanitizeAnswer(text: string, alias: unknown): string {
       };
     }),
   };
-  if (usage) answer.usage = usage;
+  // Usage is rebuilt field by field: providers add their own timings and
+  // Reasoning counters that fingerprint the upstream model.
+  if (usage) {
+    const kept: Record<string, number> = {};
+    for (const field of ['prompt_tokens', 'completion_tokens', 'total_tokens']) {
+      const value = usage[field];
+      if (typeof value === 'number') kept[field] = value;
+    }
+    answer.usage = kept;
+  }
   return JSON.stringify(answer);
 }
 
@@ -143,6 +152,7 @@ export function registerFreeTierGateway(
   const probeProvider = async (provider: FreeProvider) => {
     if (provider.local) {
       let status = 0;
+      const localStarted = performance.now();
       try {
         const response = await fetchFn(`${provider.baseUrl}/models`, {
           signal: AbortSignal.timeout(2_000),
@@ -159,6 +169,7 @@ export function registerFreeTierGateway(
         ok,
         status,
         reason: ok ? undefined : 'not-running',
+        latencyMs: Math.round(performance.now() - localStarted),
         at: Date.now(),
       });
       return;
@@ -167,6 +178,7 @@ export function registerFreeTierGateway(
     if (!route) return;
     let status = 0;
     let text = '';
+    const started = performance.now();
     try {
       const response = await fetchFn(`${provider.baseUrl}/chat/completions`, {
         method: 'POST',
@@ -191,6 +203,7 @@ export function registerFreeTierGateway(
       ok,
       status,
       reason: ok ? undefined : (route.state.lastReason ?? 'unknown'),
+      latencyMs: Math.round(performance.now() - started),
       at: Date.now(),
     });
     if (ok) {
@@ -316,8 +329,38 @@ export function registerFreeTierGateway(
   // Which does name providers and models.
   app.get(STATUS_PATH, async () => {
     const history = await store.probes(Date.now() - PROBE_HISTORY_MS, 100);
+    const now = Date.now();
+    const lastByProvider = new Map<string, (typeof history)[number]>();
+    for (const probe of history)
+      if (!lastByProvider.has(probe.provider)) lastByProvider.set(probe.provider, probe);
+    const rows = describeChain(chain, state, now).map((provider) => {
+      const last = lastByProvider.get(provider.name);
+      // Every row says what it can do right now, so a provider that cannot
+      // Answer never reads as if it were in the chain.
+      const health = !provider.configured
+        ? 'unconfigured'
+        : provider.retiredUntil
+          ? 'retired'
+          : !last
+            ? 'unchecked'
+            : last.ok
+              ? 'healthy'
+              : 'unreachable';
+      return {
+        ...provider,
+        health,
+        lastCheckedAt: last ? new Date(last.at).toISOString() : undefined,
+        lastLatencyMs: last?.latencyMs ?? undefined,
+        lastProbeStatus: last?.status ?? undefined,
+        lastProbeReason: last?.reason ?? undefined,
+      };
+    });
     return {
-      providers: describeChain(chain, state),
+      providers: rows,
+      counts: rows.reduce<Record<string, number>>((totals, row) => {
+        totals[row.health] = (totals[row.health] ?? 0) + 1;
+        return totals;
+      }, {}),
       lastProbe: history[0]?.at ? new Date(history[0].at).toISOString() : null,
       probeIntervalMs: PROBE_INTERVAL_MS,
       history: history.map((probe) => ({
@@ -326,6 +369,7 @@ export function registerFreeTierGateway(
         ok: probe.ok,
         status: probe.status,
         reason: probe.reason ?? null,
+        latencyMs: probe.latencyMs ?? null,
         checkedAt: new Date(probe.at).toISOString(),
       })),
     };

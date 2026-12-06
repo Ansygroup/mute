@@ -34,6 +34,8 @@ export interface ProbeEvent {
   ok: boolean;
   status: number;
   reason?: string;
+  /** How long the check itself took, in milliseconds. */
+  latencyMs?: number;
   at: number;
 }
 
@@ -93,6 +95,7 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
           ok boolean NOT NULL,
           status integer NOT NULL,
           reason text,
+          latency_ms integer,
           checked_at timestamptz NOT NULL
         )
       `);
@@ -239,14 +242,16 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
         try {
           await ensure();
           await pool.query(
-            `INSERT INTO free_tier_probe (provider, model, ok, status, reason, checked_at)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
+            `INSERT INTO free_tier_probe
+               (provider, model, ok, status, reason, latency_ms, checked_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
             [
               event.provider,
               event.model,
               event.ok,
               event.status,
               event.reason ?? null,
+              event.latencyMs ?? null,
               new Date(event.at).toISOString(),
             ],
           );
@@ -268,9 +273,10 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
           ok: boolean;
           status: number;
           reason: string | null;
+          latency_ms: number | null;
           checked_at: string;
         }>(
-          `SELECT provider, model, ok, status, reason, checked_at
+          `SELECT provider, model, ok, status, reason, latency_ms, checked_at
              FROM free_tier_probe
             WHERE checked_at >= $1
             ORDER BY checked_at DESC
@@ -283,6 +289,7 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
           ok: row.ok,
           status: row.status,
           reason: row.reason ?? undefined,
+          latencyMs: row.latency_ms ?? undefined,
           at: new Date(row.checked_at).getTime(),
         }));
       } catch (error) {
