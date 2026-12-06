@@ -36,6 +36,7 @@
     "eval:capability": "tsx evals/src/cli.ts",
     "typecheck": "bun check --no-script",
     "generate:app-schemas": "tsx scripts/app-schemas.ts",
+    "smoke:install": "node scripts/install-smoke.mjs",
     "perf": "node scripts/perf-report.mjs",
     "test:shell": "bash scripts/test-parallel.sh"
   },
