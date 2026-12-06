@@ -1,0 +1,20 @@
+# Temporary: measures the translator mode's providers before one is chosen.
+# Manual only, no other trigger, no deploy, no artifact. Removed before the prototype merges.
+name: translator-bench
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Measure
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: node scripts/translator-bench.mjs nvidia/nemotron-3-ultra-550b-a55b:free nvidia/nemotron-3.5-lightning:free
