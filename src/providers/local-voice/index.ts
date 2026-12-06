@@ -7,6 +7,7 @@ import {
   SpeechProviderError,
   type GeneratedAudio,
   type LocalSpeechControls,
+  type TranscriptionOptions,
   type SpeechProvider,
   type SpeechSynthesisOptions,
 } from '../../ports/speech.ts';
@@ -145,6 +146,8 @@ export function createLocalVoiceProvider(options: {
     async transcribe(
       audio: { bytes: Uint8Array; mimeType: string; name: string },
       signal?: AbortSignal,
+      _report?: (usage: ProviderUsageEvent) => void,
+      request?: TranscriptionOptions,
     ): Promise<string> {
       if (!whisperReady())
         throw new SpeechProviderError(
@@ -185,7 +188,8 @@ export function createLocalVoiceProvider(options: {
           '--output-file',
           join(root, 'out'),
         ];
-        if (options.whisperLanguage) args.push('--language', options.whisperLanguage);
+        const language = request?.language ?? options.whisperLanguage;
+        if (language) args.push('--language', language);
         await run(options.whisperBin!, args, undefined, signal, timeoutMs);
         const text = collapseRepetition((await readFile(join(root, 'out.txt'), 'utf8')).trim());
         if (!text) throw new SpeechProviderError('No speech was heard in that audio.');

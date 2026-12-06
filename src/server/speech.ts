@@ -9,6 +9,7 @@ import type { ProviderUsageEvent } from '../ports/provider-usage.ts';
 import type { ModelReview } from '../ports/decisions.ts';
 import { spendingLimitReached } from './ledger.ts';
 import { appPages } from '../shared/app-links.ts';
+import { needsArabicRetry } from '../shared/voice-language.ts';
 
 export class TranscriptionLengthError extends SpeechProviderError {
   constructor() {
@@ -230,10 +231,25 @@ export function createSpeech(provider: SpeechProvider) {
       )
         throw new Error('The voice message cannot be transcribed.');
       try {
-        const text = z
+        let text = z
           .string()
           .trim()
           .parse(await cancellable(provider.transcribe(audio, signal, report), signal));
+        // A transcript in another script is a language detection failure.
+        // Read the same audio again with the language pinned.
+        // Keep the pinned reading when it produced anything at all.
+        if (needsArabicRetry(text)) {
+          const pinned = z
+            .string()
+            .trim()
+            .parse(
+              await cancellable(
+                provider.transcribe(audio, signal, report, { language: 'ar' }),
+                signal,
+              ),
+            );
+          if (pinned) text = pinned;
+        }
         if (!text)
           throw new SpeechProviderError(
             'No speech was detected. Check your microphone and record again.',
