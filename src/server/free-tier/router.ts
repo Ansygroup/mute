@@ -18,6 +18,12 @@ export interface FreeProvider {
   requestsPerDay?: number;
   tokensPerMinute?: number;
   tokensPerDay?: number;
+  /**
+   * Characters of request body the provider accepts at all, when it publishes
+   * one. Pollinations' free Classic API states 16,000, counting messages and
+   * tools, in its own 413 body.
+   */
+  requestChars?: number;
   /** True for a local endpoint (e.g. ollama) that may be absent. */
   local?: boolean;
   /** True when the provider's terms allow it to train on what is sent to it. */
@@ -183,6 +189,31 @@ export interface PickOptions {
    * full order, and nothing infers it from message text.
    */
   ownerContent?: boolean;
+}
+
+/**
+ * Whether this request can fit this provider at all, before it is sent. The
+ * router already stops a provider whose minute is spent; this stops one whose
+ * ceiling the request alone is bigger than, which no amount of waiting fixes
+ * and which the provider answers with a 413. Returns the reason it does not
+ * fit, or undefined when it fits or the provider publishes no limit.
+ */
+export function requestFit(
+  provider: FreeProvider,
+  size: { tokens: number; chars: number },
+): string | undefined {
+  if (provider.requestChars && size.chars > provider.requestChars)
+    return `request is ${size.chars} characters, ${provider.name} takes ${provider.requestChars}`;
+  if (provider.tokensPerMinute && size.tokens > provider.tokensPerMinute)
+    return `request is about ${size.tokens} tokens, ${provider.name} allows ${provider.tokensPerMinute} per minute`;
+  if (provider.tokensPerDay && size.tokens > provider.tokensPerDay)
+    return `request is about ${size.tokens} tokens, ${provider.name} allows ${provider.tokensPerDay} per day`;
+  return undefined;
+}
+
+/** The request size the fit is measured against: characters as sent, tokens at four characters each. */
+export function requestSize(raw: string) {
+  return { chars: raw.length, tokens: Math.ceil(raw.length / 4) };
 }
 
 export function pickRoute(

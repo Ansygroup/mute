@@ -7,6 +7,8 @@ import {
   isFailoverStatus,
   isRetiredModel,
   pickRoute,
+  requestFit,
+  requestSize,
   providerConfigured,
   recordOutcome,
   recordTokens,
@@ -310,13 +312,26 @@ export function registerFreeTierGateway(
       }
     }
 
+    // A request bigger than a provider's own ceiling is never sent to it: the
+    // Provider answers 413 and the turn loses its answer. The fit is checked
+    // Here, before the call, against the size of the body as it will be sent.
+    const size = requestSize(raw);
+    const tooBig = chain
+      .map((provider) => [provider.name, requestFit(provider, size)] as const)
+      .filter(([, reason]) => reason);
+    if (tooBig.length)
+      console.warn(
+        `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
+      );
+    const fitting = chain.filter((provider) => !requestFit(provider, size));
+
     const attempted: string[] = [];
     for (;;) {
       const ownerContent =
         typeof body.has_owner_content === 'boolean'
           ? body.has_owner_content
           : (options.ownerContent ?? true);
-      const route = pickRoute(chain, state, Date.now(), {
+      const route = pickRoute(fitting, state, Date.now(), {
         allowOptIn: options.allowOptIn,
         ownerContent,
       });

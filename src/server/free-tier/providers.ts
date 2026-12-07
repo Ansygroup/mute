@@ -56,6 +56,12 @@ export const freeTierChain: readonly FreeProvider[] = [
     // No training: OpenRouter's provider table lists Groq as zero retention and
     // "Does not train" (read 2026-12-07), so it serves the default route.
     requestsPerDay: 1_000,
+    // Groq's own free-tier table for openai/gpt-oss-20b: 30 RPM, 1K RPD,
+    // 8K TPM, 200K TPD (console.groq.com/docs/rate-limits, read 2026-12-07).
+    // An organization can be configured lower: the 413 of 2026-12-07 said
+    // "Limit 7000, Requested 11015" for qwen/qwen3.8-27b on one account.
+    tokensPerMinute: 8_000,
+    tokensPerDay: 200_000,
   },
   // OpenRouter is deliberately absent: its free slug `baidu/ernie-5.5-flash-preview:free`
   // Is gone from the catalog (GET /api/v1/models on 2026-12-07 lists only the paid
@@ -97,6 +103,10 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: 'openai-fast',
     // Documented anonymous-tier estimate, unverified.
     requestsPerMinute: 20,
+    // From the provider's own 413 of 2026-12-07: "Prompt too long for the free
+    // Classic API: 16,000 characters max (about 4,000 tokens), counting
+    // Messages and tools counted together."
+    requestChars: 16_000,
     // Keyless, anonymous tier; measured 2026-12-05: 10/10 OK, p50 211 ms.
     // Kept after the keyed providers so a missing or spent key still has a route.
   },
