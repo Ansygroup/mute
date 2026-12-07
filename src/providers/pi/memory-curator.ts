@@ -322,9 +322,12 @@ export function createPiMemoryCurator(options: {
         capturePiModelCall(options.traces, call, { source: 'curator', task });
         return reply;
       };
+      // A provider that answers 502, 503 or 429 is refusing, not stalling. Measured on
+      // 2026-12-07. Repeating that call bought three 20-second waits and a failed write.
+      // One attempt, one warning line, and the turn fallback moves on.
       const retryOptions = {
-        enabled: options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded,
-        maxRetries: 2,
+        enabled: false,
+        maxRetries: 0,
         baseDelayMs: 250,
       };
       let reply = await retryAssistantCall(() => complete(), retryOptions, signal);
@@ -356,6 +359,14 @@ export function createPiMemoryCurator(options: {
                 : task === 'check'
                   ? 'The selected model is unavailable.'
                   : 'The memory model is unavailable.';
+        if (reply.stopReason === 'error')
+          console.warn(
+            `[memory] ${options.provider} ${model.id} refused the ${task} call: ${(
+              reply.errorMessage ?? 'no reason'
+            )
+              .trim()
+              .slice(0, 200)}`,
+          );
         const retryNote = retriedAfterLength
           ? ' Retried at lightest reasoning effort after stopping at the token limit.'
           : '';
