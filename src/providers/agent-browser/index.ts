@@ -37,7 +37,7 @@ import {
 import { openDevtools } from './devtools.ts';
 import { pacedFrames, screencastSocket } from './live-pacing.ts';
 import { watchBrowser } from './browser-watch.ts';
-import { canRebindAfter, tabGone } from './tab-recovery.ts';
+import { rebindAllowed, tabGone } from './tab-recovery.ts';
 import {
   createScreenStore,
   daemonDeadline,
@@ -808,10 +808,11 @@ export function createAgentBrowserComputer(options: {
         const gone = tabGone(error);
         if (!gone) throw error;
         /*
-         * A rebind is worth one retry for a read, and never for a click or a
-         * fill: that may already have reached the page before the tab died.
+         * A rebind is worth one retry for a read or a navigation, and never for a
+         * click or a fill: that may already have reached the page before the tab
+         * died.
          */
-        if (!canRebindAfter(action, error)) {
+        if (!rebindAllowed(action)) {
           noteTabRebind(state, action, 'refused_write');
           throw error;
         }

@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { DaemonCommandError } from '../src/providers/agent-browser/screens.ts';
-import { canRebindAfter, tabGone } from '../src/providers/agent-browser/tab-recovery.ts';
+import {
+  rebindAllowed,
+  replacedTab,
+  tabGone,
+} from '../src/providers/agent-browser/tab-recovery.ts';
 import { createBrowserFixture } from './browser-fixture.ts';
 import { stagedLoginBrowser } from './login-fixture.ts';
 
@@ -26,12 +30,11 @@ test('other daemon errors are not read as a dead tab', () => {
   assert.equal(tabGone(new Error('tab_gone')), undefined);
 });
 
-test('only reads are retried after a rebind', () => {
-  const error = gone('https://1.1.1.1/login');
-  for (const action of ['snapshot', 'evaluate', 'wait', 'tab_list'])
-    assert.equal(canRebindAfter(action, error), true, action);
-  for (const action of ['click', 'fill', 'type', 'press', 'select', 'open', 'navigate'])
-    assert.equal(canRebindAfter(action, error), false, action);
+test('reads and a navigation are retried after a rebind, other writes are not', () => {
+  for (const action of ['snapshot', 'evaluate', 'wait', 'tab_list', 'navigate'])
+    assert.equal(rebindAllowed(action), true, action);
+  for (const action of ['click', 'fill', 'type', 'press', 'select', 'open', 'tab_close'])
+    assert.equal(rebindAllowed(action), false, action);
 });
 
 test('a snapshot that meets a dead tab rebinds once and comes back', async () => {
@@ -60,6 +63,40 @@ test('a snapshot that meets a dead tab rebinds once and comes back', async () =>
     assert.deepEqual(actions.slice(first, first + 3), ['snapshot', 'tab_list', 'tab_switch']);
     // One rebind and one retry: a loop would switch again on the next failure.
     assert.equal(actions[first + 3], 'snapshot');
+    assert.equal(actions.filter((action) => action === 'tab_switch').length, 1);
+  } finally {
+    await computer.dispose();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a navigation that meets a dead tab rebinds and opens the last url', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-tab-navigate-'));
+  const fixture = stagedLoginBrowser();
+  const commands: Array<Record<string, unknown>> = [];
+  let died = false;
+  const computer = createBrowserFixture({
+    dataRoot: directory,
+    run: fixture.run,
+    onDaemonCommand: (command) => {
+      commands.push(command);
+      // The next page loses its tab, the way a contended runner does.
+      if (command.action === 'navigate' && command.url === 'https://1.1.1.1/other' && !died) {
+        died = true;
+        return gone('https://1.1.1.1/other');
+      }
+      return undefined;
+    },
+  });
+  try {
+    await computer.act('navigated', { action: 'open', url: 'https://1.1.1.1/login' });
+    commands.length = 0;
+    await computer.act('navigated', { action: 'open', url: 'https://1.1.1.1/other' });
+    const actions = commands.map((command) => command.action);
+    const first = actions.indexOf('navigate');
+    assert.deepEqual(actions.slice(first, first + 3), ['navigate', 'tab_list', 'tab_switch']);
+    // One rebind and one retry of the same navigation, under the same bound.
+    assert.equal(actions[first + 3], 'navigate');
     assert.equal(actions.filter((action) => action === 'tab_switch').length, 1);
   } finally {
     await computer.dispose();
