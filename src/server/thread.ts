@@ -3468,6 +3468,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
       logFailure('turn_failed', error, {
+        message: redactSecretText(error instanceof Error ? error.message : String(error)),
         threadId,
         turnId,
         sessionId: turn.session_id,
