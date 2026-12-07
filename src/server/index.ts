@@ -6,7 +6,8 @@ import { createComputerReadiness } from './computer-readiness.ts';
 import { instrumentFetch } from './request-log.ts';
 
 // Request size is a product property on the free tier, which rejects a request over
-// A fixed character budget. The breakdown is therefore on in development by default.
+// A fixed character budget. Sizes and failures are measured and logged in every mode; this
+// Switch only turns on the full per-request breakdown, which is for reading one request.
 instrumentFetch(
   (process.env.NOD_REQUEST_LOG ?? (process.env.NODE_ENV === 'production' ? 'off' : 'on')) === 'on',
 );
