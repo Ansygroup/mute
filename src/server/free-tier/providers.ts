@@ -30,6 +30,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     baseUrl: process.env.FREELLMAPI_BASE_URL ?? 'http://127.0.0.1:3001/v1',
     model: 'auto',
     keyEnv: 'FREELLMAPI_KEY',
+    // Opt-in: the sidecar forwards to providers this project does not name, so the
+    // Owner cannot know who receives a request that goes through it.
+    optIn: true,
   },
   {
     name: 'gemini',
@@ -100,7 +103,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Documented anonymous-tier estimate, unverified.
     requestsPerMinute: 20,
     // Keyless, anonymous tier; measured 2026-12-05: 10/10 OK, p50 211 ms.
-    // Kept after the keyed providers so a missing or spent key still has a route.
+    // Opt-in: a keyless provider is a third party the owner never chose, so it
+    // Serves only when the owner turns it on, never by default.
+    optIn: true,
   },
   {
     name: 'ollama',

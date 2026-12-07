@@ -101,3 +101,18 @@ test('an opt-in provider is skipped when it is the only one left', () => {
   );
   delete process.env.OPENROUTER_API_KEY;
 });
+
+test('a keyless third party never serves by default', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  const keyless = freeTierChain.filter((provider) => !provider.keyEnv && !provider.local);
+  assert.ok(keyless.length > 0, 'the chain still lists the keyless tiers');
+  for (const provider of keyless)
+    assert.equal(provider.optIn, true, `${provider.name} must be opt-in`);
+  const route = pickRoute(freeTierChain, createRouterState());
+  assert.notEqual(route?.provider.name, 'pollinations');
+  assert.equal(
+    pickRoute(freeTierChain, createRouterState(), Date.now(), { allowOptIn: true })?.provider.name,
+    'pollinations',
+    'an explicit opt-in still reaches it',
+  );
+});
