@@ -5,3 +5,5 @@
 3. Never say something was done when it was not.
 4. Free before paid.
 5. No quality promises we are not sure of.
+
+6. Reproduce on the real component before calling something a product bug. If the evidence comes from a stand-in, write "unconfirmed" on the same line.
