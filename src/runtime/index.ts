@@ -874,8 +874,8 @@ export function createAgentRuntime(dependencies: {
           error?: string;
           failure?: MessageFailure;
         }) => {
-          // Every tool call ends here, including tools the provider runs itself, so this is
-          // where usage is counted: the name and two sizes, never the arguments or result.
+          // Every tool call ends here, including tools the provider runs itself, so usage is
+          // Counted at this point: the name and two sizes, never the arguments or result.
           dependencies.toolUsage?.record(context.turnId, {
             name,
             argumentCharacters: JSON.stringify(params ?? null).length,
