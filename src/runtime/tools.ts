@@ -1650,7 +1650,7 @@ export function nodTools(
         if (completion) throw new MessageRejectedError('message_rules', completion);
       }
       const correction = requiredCorrection(turn.claims?.() ?? [], produced ?? []);
-      if (!carriesCorrection(p.text, correction))
+      if (correction && !carriesCorrection(p.text, correction))
         throw new MessageRejectedError('message_rules', correction);
       const body = messageBody(p.text, p.details, p.detailsAsked);
       const pick = visual && presentationPick(visual);
