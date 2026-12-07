@@ -126,6 +126,13 @@ export async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS model_call_traces_turn ON model_call_traces(turn_id,created_at);
     CREATE INDEX IF NOT EXISTS model_call_traces_age ON model_call_traces(created_at);
+    CREATE TABLE IF NOT EXISTS tool_usage (
+      id uuid PRIMARY KEY, owner_id text NOT NULL, turn_id uuid NOT NULL REFERENCES turns(id) ON DELETE CASCADE,
+      name text NOT NULL, arguments_chars integer NOT NULL, result_chars integer NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS tool_usage_age ON tool_usage(created_at);
+    CREATE INDEX IF NOT EXISTS tool_usage_name ON tool_usage(owner_id,name,created_at);
     CREATE TABLE IF NOT EXISTS messages (
       id uuid PRIMARY KEY, owner_id text NOT NULL, role text NOT NULL, text text NOT NULL,
       display_text text,

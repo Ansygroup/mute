@@ -7,7 +7,7 @@ sidebar:
 
 The skill library is a set of task guides that the model loads only when a task needs them. The prompt stays small, and the model still gets detailed advice for common work. Mute also writes [learned skills](/how-it-works/memory/#learned-skills) for itself after a task; they live in memory, not in this library.
 
-The short version: the system prompt lists guide names. The model reads a full guide with the `skills` tool when it needs that procedure.
+The short version: the system prompt carries the four core guide names. The model gets every other guide name from `skills list`, and reads a full guide with `skills read` when it needs that procedure.
 
 ## Progressive disclosure
 
@@ -15,14 +15,17 @@ Mute follows the [Agent Skills integration guide](https://agentskills.io/client-
 
 ```mermaid
 flowchart LR
-  start([Session starts]):::muted --> catalog[Guide names<br/>in prompt]
-  catalog -- task matches --> guide[skills read<br/>SKILL.md]:::accent
+  start([Session starts]):::muted --> core[Four core guide names<br/>in prompt]
+  start --> catalog[Other guide names<br/>skills list]
+  core -- task matches --> guide[skills read<br/>SKILL.md]:::accent
+  catalog -- task matches --> guide
   guide -- condition applies --> ref[skills read<br/>a reference]
 ```
 
 | Level     | What it holds                             | When the model gets it                         |
 | --------- | ----------------------------------------- | ---------------------------------------------- |
-| Catalog   | Names of available task guides            | In the system prompt, from the start           |
+| Core      | The four core guide names                 | In the system prompt, from the start           |
+| Catalog   | Every other guide's name and description  | When it calls `skills` with `action: "list"`   |
 | Guide     | The body of `SKILL.md`                    | When it calls `skills` with `action: "read"`   |
 | Reference | A file in the guide's `references` folder | Only when the guide says its condition applies |
 
@@ -37,12 +40,17 @@ The library combines task guides in [`src/runtime/skills`](https://github.com/An
 | `events-and-leisure`      | `business-finance`      | `calendar`               |
 | `family-admin`            | `customer-support`      | `data-and-spreadsheets`  |
 | `food-and-groceries`      | `ecommerce-operations`  | `documents-and-forms`    |
+| `food-ordering`           | `esign-fields`          |                          |
 | `health-admin`            | `hiring-and-career`     | `files-and-knowledge`    |
 | `home-services`           | `project-operations`    | `inbox`                  |
+|                           |                         | `outbound-messages`      |
 | `learning-and-study`      | `sales-and-crm`         | `research`               |
 | `personal-finance`        | `software-and-websites` | `writing-and-content`    |
 | `privacy-and-accounts`    | `n8n`                   | `visual-replies`         |
+| `restaurant-booking`      |                         |                          |
+| `rideshare`               |                         |                          |
 | `shopping`                | `nod`                   |                          |
+| `spoken-replies`          |                         |                          |
 | `subscriptions-and-bills` |                         |                          |
 | `travel`                  |                         |                          |
 
