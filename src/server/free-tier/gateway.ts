@@ -39,6 +39,12 @@ interface CacheEntry {
 const CACHE_TTL_MS = 10 * 60_000;
 const CACHE_MAX = 200;
 const PROBE_TIMEOUT_MS = 20_000;
+/**
+ * How long one provider attempt may take before the chain moves to the next one.
+ * The owner's measure is a reply in seconds: a provider that hangs must cost the
+ * Caller seconds, not a minute, and the next message must not pay for it again.
+ */
+export const ATTEMPT_TIMEOUT_MS = 8_000;
 
 export interface FreeTierGateway {
   state: RouterState;
@@ -164,10 +170,13 @@ export function registerFreeTierGateway(
     allowOptIn?: boolean;
     /** What a request without its own marker counts as. Owner content by default. */
     ownerContent?: boolean;
+    /** Ceiling for one provider attempt, in milliseconds. */
+    attemptTimeoutMs?: number;
   } = {},
 ): FreeTierGateway {
   const chain = options.chain ?? freeTierChain;
   const fetchFn = options.fetchFn ?? fetch;
+  const attemptTimeoutMs = options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
   const store = options.store ?? createMemoryStore();
   const state = createRouterState();
   const cache = new Map<string, CacheEntry>();
@@ -317,6 +326,7 @@ export function registerFreeTierGateway(
       }
       attempted.push(route.provider.name);
       let status = 0;
+      let timedOut = false;
       let text = '';
       let retryAfterMs: number | undefined;
       try {
@@ -324,7 +334,7 @@ export function registerFreeTierGateway(
           method: 'POST',
           headers: authHeaders(route.key.secret),
           body: JSON.stringify({ ...body, model: route.provider.model }),
-          signal: AbortSignal.timeout(60_000),
+          signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         status = upstream.status;
         text = await upstream.text();
@@ -332,13 +342,15 @@ export function registerFreeTierGateway(
         retryAfterMs = retryAfter
           ? Number(retryAfter) * 1000 || Math.max(0, Date.parse(retryAfter) - Date.now())
           : undefined;
-      } catch {
+      } catch (error) {
         status = 0;
+        timedOut =
+          error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       }
       const ok = status >= 200 && status < 300;
       const tokens = ok ? tokensFrom(text) : 0;
       const at = Date.now();
-      recordOutcome(state, route, { ok, status, retryAfterMs, detail: text }, at);
+      recordOutcome(state, route, { ok, status, retryAfterMs, detail: text, timedOut }, at);
       recordTokens(state, route, tokens, at);
       store.attempt({
         provider: route.provider.name,

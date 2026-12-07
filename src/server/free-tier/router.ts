@@ -75,6 +75,11 @@ export const AUTH_COOLDOWN_MS = 15 * 60_000;
 export const RETIRED_MS = 24 * 60 * 60_000;
 /** A provider that failed for reasons other than quota or auth. */
 export const FAILURE_COOLDOWN_MS = 30_000;
+/**
+ * A provider that accepted the connection and then hung. The attempt cost the
+ * Caller the whole ceiling, so the next message must not pay it again.
+ */
+export const TIMEOUT_COOLDOWN_MS = 60_000;
 /** Default when a 429 arrives without retry-after. */
 export const QUOTA_COOLDOWN_MS = 60_000;
 /**
@@ -218,6 +223,8 @@ export interface Outcome {
   retryAfterMs?: number;
   /** Response body or error text, used only to recognise a retired model. */
   detail?: string;
+  /** True when the attempt was abandoned at the ceiling instead of answering. */
+  timedOut?: boolean;
 }
 
 const RETIRED_MODEL =
@@ -278,6 +285,11 @@ export function recordOutcome(
   if (outcome.status === 401 || outcome.status === 403) {
     entry.lastReason = 'auth';
     entry.cooldownUntil = now + AUTH_COOLDOWN_MS;
+    return;
+  }
+  if (outcome.timedOut) {
+    entry.lastReason = 'network';
+    entry.cooldownUntil = now + TIMEOUT_COOLDOWN_MS;
     return;
   }
   entry.lastReason = outcome.status === 0 ? 'network' : 'server';
