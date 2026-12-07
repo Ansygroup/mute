@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { describeRequest, instrumentFetch } from '../src/server/request-log.ts';
+import {
+  REQUEST_SIZE_LIMIT,
+  describeRequest,
+  instrumentFetch,
+  requestTallies,
+} from '../src/server/request-log.ts';
 
 const body = JSON.stringify({
   messages: [
@@ -8,7 +13,10 @@ const body = JSON.stringify({
     { role: 'user', content: 'List the files.' },
   ],
   tools: [
-    { type: 'function', function: { name: 'send_message', description: 'y'.repeat(200), parameters: {} } },
+    {
+      type: 'function',
+      function: { name: 'send_message', description: 'y'.repeat(200), parameters: {} },
+    },
     { type: 'function', function: { name: 'task', description: 'z'.repeat(50), parameters: {} } },
   ],
 });
@@ -16,7 +24,10 @@ const body = JSON.stringify({
 test('a request breakdown names the parts that decide whether the budget fits', () => {
   const lines = describeRequest('https://example.test/v1/chat/completions', body);
   assert.equal(lines.length, 4);
-  assert.equal(lines[0], `[body] https://example.test/v1/chat/completions ${body.length} characters`);
+  assert.equal(
+    lines[0],
+    `[body] https://example.test/v1/chat/completions ${body.length} characters`,
+  );
   const parts = lines[1]!.match(/total=(\d+) messages=(\d+) tools=(\d+) count=(\d+)/)!;
   assert.equal(Number(parts[1]), body.length);
   assert.equal(Number(parts[4]), 2);
@@ -55,4 +66,46 @@ test('nothing is logged when the instrument is off', async () => {
   await globalThis.fetch('https://example.test/v1', { method: 'POST', body }).catch(() => {});
   assert.deepEqual(logged, []);
   restore();
+});
+
+test('an oversized body is logged once per size and counted every time', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('ok')) as typeof globalThis.fetch;
+  const big = JSON.stringify({
+    messages: [{ role: 'user', content: 'x'.repeat(REQUEST_SIZE_LIMIT + 40) }],
+  });
+  const logged: string[] = [];
+  requestTallies.clear();
+  const restore = instrumentFetch(false, (line) => logged.push(line));
+  await globalThis.fetch('https://big.example.test/v1', { method: 'POST', body: big });
+  const first = logged.length;
+  await globalThis.fetch('https://big.example.test/v1', { method: 'POST', body: big });
+  assert.equal(logged.length, first, 'the same size is logged once');
+  assert.equal(first, 4);
+  assert.equal(requestTallies.get('big.example.test')?.overLimit, 2);
+  assert.equal(requestTallies.get('big.example.test')?.requests, 2);
+  restore();
+  globalThis.fetch = original;
+});
+
+test('a failed request is counted and logged with its status', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response('too large', { status: 413 })) as typeof globalThis.fetch;
+  const logged: string[] = [];
+  requestTallies.clear();
+  const restore = instrumentFetch(false, (line) => logged.push(line));
+  await globalThis.fetch('https://groq.example.test/v1/chat/completions', {
+    method: 'POST',
+    body: '{}',
+  });
+  assert.deepEqual(logged, ['[request] groq.example.test failed 413 at 2 characters']);
+  assert.deepEqual(requestTallies.get('groq.example.test'), {
+    requests: 1,
+    overLimit: 0,
+    failed: 1,
+    rejected: 1,
+  });
+  restore();
+  globalThis.fetch = original;
 });

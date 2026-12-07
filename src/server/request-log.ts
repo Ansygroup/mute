@@ -8,6 +8,43 @@
  */
 export type RequestPart = { role: string; characters: number; head: string };
 
+/** The size a request body may not pass without the server log naming it. */
+export const REQUEST_SIZE_LIMIT = 15_500;
+
+/** What one provider's requests came to, counted without writing a log line each. */
+export type RequestTally = {
+  requests: number;
+  overLimit: number;
+  failed: number;
+  rejected: number;
+};
+
+/**
+ * Per-provider request counts, so "how many requests were rejected for size" is a number to
+ * Read rather than a search through logs. Kept in memory: the point is the shape of the last
+ * Process lifetime, not history.
+ */
+export const requestTallies = new Map<string, RequestTally>();
+
+function tallyFor(provider: string): RequestTally {
+  const found = requestTallies.get(provider);
+  if (found) return found;
+  const created: RequestTally = { requests: 0, overLimit: 0, failed: 0, rejected: 0 };
+  requestTallies.set(provider, created);
+  return created;
+}
+
+function providerOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+// One line per distinct size: a request that keeps growing says so once per new size.
+const oversizeLogged = new Set<number>();
+
 export function describeRequest(url: string, body: string): string[] {
   const lines = [`[body] ${url} ${body.length} characters`];
   let parsed: {
@@ -27,7 +64,12 @@ export function describeRequest(url: string, body: string): string[] {
   lines.push(
     `[parts] total=${body.length} messages=${JSON.stringify(messages).length} tools=${JSON.stringify(tools).length} count=${tools.length}`,
   );
-  lines.push(`[tools] ${sizes.slice(0, 8).map(([name, size]) => `${name}:${size}`).join(' ')}`);
+  lines.push(
+    `[tools] ${sizes
+      .slice(0, 8)
+      .map(([name, size]) => `${name}:${size}`)
+      .join(' ')}`,
+  );
   const parts: RequestPart[] = messages.map((message, index) => {
     const text = JSON.stringify(message);
     return {
@@ -47,20 +89,38 @@ export function describeRequest(url: string, body: string): string[] {
 }
 
 /**
- * Logs one breakdown per outgoing request. Off unless asked for: the server enables it
- * in development, and `NOD_REQUEST_LOG=on|off` decides anywhere else.
+ * Measures every outgoing request and logs only what needs a person: a body over the budget
+ * Once per new size, and any request that came back not ok. The breakdown itself stays behind
+ * `enabled`, because it is for reading a single request, not for a running server.
  */
 export function instrumentFetch(
   enabled: boolean,
   log: (line: string) => void = (line) => console.log(line),
 ): () => void {
   const original = globalThis.fetch;
-  if (!enabled) return () => {};
-  globalThis.fetch = ((input: unknown, init?: { body?: unknown }) => {
+  globalThis.fetch = (async (input: unknown, init?: { body?: unknown }) => {
+    const url = String(input);
     const body = init?.body;
-    if (typeof body === 'string')
-      for (const line of describeRequest(String(input), body)) log(line);
-    return original(input as never, init as never);
+    const provider = providerOf(url);
+    const tally = tallyFor(provider);
+    tally.requests += 1;
+    const size = typeof body === 'string' ? body.length : 0;
+    if (typeof body === 'string' && size > REQUEST_SIZE_LIMIT) {
+      tally.overLimit += 1;
+      if (!oversizeLogged.has(size)) {
+        oversizeLogged.add(size);
+        for (const line of describeRequest(url, body)) log(line);
+      }
+    }
+    if (enabled && typeof body === 'string')
+      for (const line of describeRequest(url, body)) log(line);
+    const response = await original(input as never, init as never);
+    if (!response.ok) {
+      tally.failed += 1;
+      if (response.status === 413) tally.rejected += 1;
+      log(`[request] ${provider} failed ${response.status} at ${size} characters`);
+    }
+    return response;
   }) as typeof globalThis.fetch;
   return () => {
     globalThis.fetch = original;
