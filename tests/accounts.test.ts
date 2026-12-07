@@ -4799,11 +4799,10 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     };
     const google = await f.create('fixture-google-default', backend);
     await google.addKey('google', 'fixture-google-key');
-    assert.equal(google.view().selection?.modelId, 'gemini-4-carbon');
-    assert.equal(google.view().selection?.effort, 'medium');
-    const chosen = google.view().selection!;
-    await google.addKey('mistral', 'fixture-mistral-key');
-    assert.deepEqual(google.view().selection, chosen);
+    // Google's free tier trains on what it receives, so it is never the default.
+    // The owner enables it explicitly, with the warning shown before he does.
+    assert.equal(google.view().selection, null);
+    assert.equal(google.configured, false);
     const freeGoogle = await f.create('fixture-google-free-choice', {
       ...backend,
       catalog: async () =>
@@ -4821,6 +4820,8 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     });
     assert.equal(freeGoogle.configured, true);
     assert.equal((await freeGoogle.resolve()).definition.choice.id, 'gemini-3.8-flash');
+    await freeGoogle.addKey('mistral', 'fixture-mistral-key');
+    assert.equal(freeGoogle.view().selection?.modelId, 'gemini-3.8-flash');
     const bedrock = await f.create('fixture-bedrock-default', backend);
     await bedrock.addKey('amazon-bedrock', 'fixture-bedrock-key', { region: 'eu-west-1' });
     assert.equal(bedrock.view().selection, null);

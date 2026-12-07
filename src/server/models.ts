@@ -1518,7 +1518,7 @@ export function createModelService(options: {
         ...(selectionIssue ? { selectionIssue } : {}),
         routes,
         backups,
-        trainingAck,
+        ...(trainingAck.length ? { trainingAck } : {}),
         light: lightModel(),
         ...(unpriced ? { unpricedPreparationModel: unpriced } : {}),
       };
