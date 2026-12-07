@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { requestMemoryBudget } from '../src/runtime/prompt.ts';
 import test, { describe } from 'node:test';
 import type { Pool } from 'pg';
 import { Compile } from 'typebox/compile';
@@ -4621,7 +4622,8 @@ describe('memory evidence resend through the runtime', () => {
 
   test('the omitted count survives the final budget when the block is nearly full', async (t) => {
     const { turn } = await harness(t);
-    const budget = 32_000;
+    // The cap is the runtime's own number, so this test cannot drift from it.
+    const budget = requestMemoryBudget;
     const wide = (id: string): Message => ({ ...message(id), text: 'x'.repeat(500) });
     const name = (index: number) => `m${String(index).padStart(3, '0')}`;
     const shortLength = (items: Message[]) =>

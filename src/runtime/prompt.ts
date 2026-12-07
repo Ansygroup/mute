@@ -89,7 +89,7 @@ export function compactMemory(brief: MemoryBrief) {
  * character request, 81% of it fixed, so the cap moved to 2,500. Facts are ordered by relevance,
  * so the cap keeps the most relevant ones and drops the tail.
  */
-const requestMemoryBudget = 2_500;
+export const requestMemoryBudget = 2_500;
 const sentMemoryLimit = 256;
 const alreadyInConversationReserve = 64;
 
