@@ -37,11 +37,14 @@ The library combines task guides in [`src/runtime/skills`](https://github.com/An
 | `events-and-leisure`      | `business-finance`      | `calendar`               |
 | `family-admin`            | `customer-support`      | `data-and-spreadsheets`  |
 | `food-and-groceries`      | `ecommerce-operations`  | `documents-and-forms`    |
+| `food-ordering`           |                         |                          |
 | `health-admin`            | `hiring-and-career`     | `files-and-knowledge`    |
 | `home-services`           | `project-operations`    | `inbox`                  |
 | `learning-and-study`      | `sales-and-crm`         | `research`               |
 | `personal-finance`        | `software-and-websites` | `writing-and-content`    |
 | `privacy-and-accounts`    | `n8n`                   | `visual-replies`         |
+| `restaurant-booking`      |                         |                          |
+| `rideshare`               |                         |                          |
 | `shopping`                | `nod`                   |                          |
 | `subscriptions-and-bills` |                         |                          |
 | `travel`                  |                         |                          |
