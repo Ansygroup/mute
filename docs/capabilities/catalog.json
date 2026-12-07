@@ -342,6 +342,116 @@
       "measurement": "17 tests green; every bad case refused and every good case accepted; a refused message is one the model can rewrite, and the body sent is the result alone unless details were asked for",
       "spec": "output-rules.md",
       "testCount": 108
+    },
+    {
+      "item": 1,
+      "name": "Behaviour: it plans before it acts",
+      "status": "planned",
+      "measurement": "unverified: no test drives a task and asserts on a plan written before the first edit",
+      "spec": "behavior.md",
+      "reason": "unverified: no test drives a task and asserts on a plan written before the first edit",
+      "testCount": 0
+    },
+    {
+      "item": 2,
+      "name": "Behaviour: it reads the source before it edits",
+      "status": "planned",
+      "measurement": "unverified: no test asserts that a read of the target file happened before its edit",
+      "spec": "behavior.md",
+      "reason": "unverified: no test asserts that a read of the target file happened before its edit",
+      "testCount": 0
+    },
+    {
+      "item": 3,
+      "name": "Behaviour: every claim has a source",
+      "status": "partial",
+      "measurement": "3 cases: the unsourced claim is refused at the send boundary, the same claim is sent once its condition carries the https address and read time, and a non-https source is refused",
+      "spec": "behavior.md",
+      "reason": "Proven at the send boundary for a sentence about an outside condition. Not proven: a claim with no condition words that still needs a source.",
+      "testCount": 3,
+      "path": "src/shared/output-rules.ts, src/runtime/tools.ts",
+      "test": "behavior-claims"
+    },
+    {
+      "item": 4,
+      "name": "Behaviour: fact, estimate and opinion stay apart",
+      "status": "planned",
+      "measurement": "unverified: no test asserts on how a reported number was obtained",
+      "spec": "behavior.md",
+      "reason": "unverified: no test asserts on how a reported number was obtained",
+      "testCount": 0
+    },
+    {
+      "item": 5,
+      "name": "Behaviour: it corrects itself",
+      "status": "planned",
+      "measurement": "unverified: no test records an earlier claim, a contradicting result, and the correction that follows",
+      "spec": "behavior.md",
+      "reason": "unverified: no test records an earlier claim, a contradicting result, and the correction that follows",
+      "testCount": 0
+    },
+    {
+      "item": 6,
+      "name": "Behaviour: it hands work to another agent",
+      "status": "planned",
+      "measurement": "unverified: the delegation tools are tested, but no test measures a handoff carrying what the receiver cannot find, or the report coming back",
+      "spec": "behavior.md",
+      "reason": "unverified: the delegation tools are tested, but no test measures a handoff carrying what the receiver cannot find, or the report coming back",
+      "testCount": 0
+    },
+    {
+      "item": 7,
+      "name": "Behaviour: it checks before it says done",
+      "status": "planned",
+      "measurement": "unverified: no test asserts a check ran between the last edit and the completion message",
+      "spec": "behavior.md",
+      "reason": "unverified: no test asserts a check ran between the last edit and the completion message",
+      "testCount": 0
+    },
+    {
+      "item": 8,
+      "name": "Behaviour: standing rules hold, and it asks only what only the owner knows",
+      "status": "planned",
+      "measurement": "unverified: no test drives a request that omits a standing instruction and asserts the instruction was applied",
+      "spec": "behavior.md",
+      "reason": "unverified: no test drives a request that omits a standing instruction and asserts the instruction was applied",
+      "testCount": 0
+    },
+    {
+      "item": 9,
+      "name": "Behaviour: it decides and says why",
+      "status": "planned",
+      "measurement": "unverified: no test asserts a decision with its reason in place of a question to the owner",
+      "spec": "behavior.md",
+      "reason": "unverified: no test asserts a decision with its reason in place of a question to the owner",
+      "testCount": 0
+    },
+    {
+      "item": 10,
+      "name": "Behaviour: it follows through and remembers",
+      "status": "planned",
+      "measurement": "unverified: the plan half is tested by resume-plan and resume-persistence, but no test asserts a fact learned in one step is used in a later one",
+      "spec": "behavior.md",
+      "reason": "unverified: the plan half is tested by resume-plan and resume-persistence, but no test asserts a fact learned in one step is used in a later one",
+      "testCount": 0
+    },
+    {
+      "item": 11,
+      "name": "Behaviour: it says it cannot",
+      "status": "planned",
+      "measurement": "unverified: no test drives an impossible task to the point where it must refuse",
+      "spec": "behavior.md",
+      "reason": "unverified: no test drives an impossible task to the point where it must refuse",
+      "testCount": 0
+    },
+    {
+      "item": 12,
+      "name": "Behaviour: it takes a note from another agent and returns",
+      "status": "planned",
+      "measurement": "unverified: no test drives an inbound note, the fix it causes, and the return message",
+      "spec": "behavior.md",
+      "reason": "unverified: no test drives an inbound note, the fix it causes, and the return message",
+      "testCount": 0
     }
   ]
 }

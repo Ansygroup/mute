@@ -435,6 +435,90 @@
             <td><code>output-rules, reply-gate-rules, agent-guard</code></td>
             <td>17 tests green; every bad case refused and every good case accepted; a refused message is one the model can rewrite, and the body sent is the result alone unless details were asked for</td>
           </tr>
+          <tr>
+            <td class="cap">Behaviour: it plans before it acts</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test drives a task and asserts on a plan written before the first edit</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it reads the source before it edits</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test asserts that a read of the target file happened before its edit</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: every claim has a source</td>
+            <td><span class="pill half">partial</span></td>
+            <td><code>src/shared/output-rules.ts, src/runtime/tools.ts</code></td>
+            <td><code>behavior-claims</code></td>
+            <td>3 cases: the unsourced claim is refused at the send boundary, the same claim is sent once its condition carries the https address and read time, and a non-https source is refused</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: fact, estimate and opinion stay apart</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test asserts on how a reported number was obtained</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it corrects itself</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test records an earlier claim, a contradicting result, and the correction that follows</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it hands work to another agent</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: the delegation tools are tested, but no test measures a handoff carrying what the receiver cannot find, or the report coming back</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it checks before it says done</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test asserts a check ran between the last edit and the completion message</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: standing rules hold, and it asks only what only the owner knows</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test drives a request that omits a standing instruction and asserts the instruction was applied</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it decides and says why</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test asserts a decision with its reason in place of a question to the owner</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it follows through and remembers</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: the plan half is tested by resume-plan and resume-persistence, but no test asserts a fact learned in one step is used in a later one</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it says it cannot</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test drives an impossible task to the point where it must refuse</td>
+          </tr>
+          <tr>
+            <td class="cap">Behaviour: it takes a note from another agent and returns</td>
+            <td><span class="pill plan">planned</span></td>
+            <td>—</td>
+            <td>—</td>
+            <td>unverified: no test drives an inbound note, the fix it causes, and the return message</td>
+          </tr>
           <!-- catalog:end -->
         </tbody>
       </table>

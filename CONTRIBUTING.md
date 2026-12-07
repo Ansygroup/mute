@@ -30,6 +30,16 @@ pnpm --dir docs build
 
 See [Write docs](docs/src/content/docs/contribute/write-docs.mdx) for the house style and page guidance.
 
+## Before you push a test
+
+The capability catalog counts tests, it never takes a typed number. Adding a test to a file the
+catalog names leaves `docs/capabilities/catalog.json` stale, and the `check` job fails on it. Before
+you push, run `node scripts/capability-check.mjs --write` and commit what it writes:
+
+```sh
+node scripts/capability-check.mjs --write && pnpm format
+```
+
 ## Set up and check
 
 For application changes, follow [Install from source](docs/src/content/docs/get-started/install-from-source.mdx), then run Nod with automatic reload:
