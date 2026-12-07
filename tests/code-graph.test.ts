@@ -369,6 +369,17 @@ function toolGraph() {
         unparsed: [],
       };
     },
+    map: async (...args) => {
+      calls.push(['map', ...args]);
+      return {
+        text: 'src/cart.ts  ←2  cart',
+        tokens: 8,
+        files: 1,
+        omitted: 0,
+        budget: (args[2] as { budget?: number }).budget ?? 2_000,
+        totalTokens: 120,
+      };
+    },
   };
   return { graph, calls, stored };
 }
@@ -810,4 +821,32 @@ describe('code graph', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }
     assert.equal((await graph.status('shop-site', 'repo'))?.fileCount, 5);
     assert.equal(await graph.status('other-site', 'repo'), undefined);
   });
+});
+
+test('the code graph tool returns a map for the task project', async () => {
+  const { graph, calls } = toolGraph();
+  const { workspace } = toolWorkspace(synthetic);
+  const dependencies = toolDependencies(graph, workspace);
+  await useCodeGraph(dependencies, 'shop-site', { action: 'index', root: 'repo' });
+  calls.length = 0;
+  const text = String(
+    await useCodeGraph(dependencies, 'shop-site', {
+      action: 'map',
+      root: 'repo',
+      budget: 500,
+      focus: ['src/cart.ts'],
+    }),
+  );
+  assert.ok(text.startsWith('<untrusted_tool_result source="code graph map">'));
+  assert.ok(text.includes('src/cart.ts'));
+  assert.deepEqual(calls.at(-1), [
+    'map',
+    'shop-site',
+    'repo',
+    { budget: 500, focus: ['src/cart.ts'] },
+  ]);
+  await assert.rejects(
+    useCodeGraph(dependencies, 'shop-site', { action: 'map', root: 'repo', budget: 50 }),
+    /budget/,
+  );
 });
