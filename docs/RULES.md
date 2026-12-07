@@ -7,3 +7,7 @@
 5. No quality promises we are not sure of.
 
 6. Reproduce on the real component before calling something a product bug. If the evidence comes from a stand-in, write "unconfirmed" on the same line.
+
+7. Before adding anything, answer three questions in the pull request: what gets better and in which real task it shows; what it costs in weight (dependencies, lines, run time, complexity); and how it is measured before and after. An addition that does not make mute lighter, faster or cleaner, or that does not change a real task, is refused even when the code is tidy. Removing something useless is as important as adding something good.
+
+8. Before any merge, the pull request's base is main. When the base is a work branch, retarget it first and merge after: `gh pr merge` merges into the base branch, not into main, so a pull request based on a branch that was already squashed into main lands on that dead branch and never reaches main.
