@@ -7425,7 +7425,7 @@ test('a failed context file write stops before a model request', async (t) => {
   assert.ok(!events.some((event) => event.type === 'final'));
 });
 
-test('a loaded schema that exceeds the request budget returns to deferred tools', async (t) => {
+test('a loaded schema larger than the request budget never enters the request', async (t) => {
   const window = 131_072;
   const { bodies, url, close } = await contextRecoveryServer(2, 1, -1, false, window, [
     { name: 'mute_tool_search', args: { query: 'synthetic_deferred_schema', limit: 1 } },
@@ -7477,13 +7477,24 @@ test('a loaded schema that exceeds the request budget returns to deferred tools'
   );
   assert.ok(!events.some((event) => event.type === 'error'));
   assert.equal(bodies.length, 3);
-  const files = await readdir(join(workspace.path, '.nod/outputs').replace(prefix, root));
-  const sources = await Promise.all(
-    files.map((file) =>
-      readFile(join(workspace.path, '.nod/outputs', file).replace(prefix, root), 'utf8'),
-    ),
+  // A declared tool carries one line now, so the 600,000-character schema is neither carried in a request nor spilled to a file: it is simply not there.
+  assert.ok(
+    bodies.every((body) => !JSON.stringify(body).includes('x'.repeat(10_000))),
+    'the full schema must not enter any request',
   );
-  assert.ok(sources.some((source) => source.includes(description)));
+  assert.ok(
+    bodies.some((body) => JSON.stringify(body).includes('Synthetic description.')),
+    'the first sentence must still reach the model',
+  );
+  const outputs = join(workspace.path, '.nod/outputs').replace(prefix, root);
+  const files = await readdir(outputs).catch(() => [] as string[]);
+  const sources = await Promise.all(
+    files.map((file) => readFile(join(outputs, file), 'utf8').catch(() => '')),
+  );
+  assert.ok(
+    !sources.some((source) => source.includes('x'.repeat(10_000))),
+    'the full schema must not be spilled to a file either',
+  );
 });
 
 test('loaded tools stay available across turns until they are removed', async (t) => {
