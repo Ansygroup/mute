@@ -45,7 +45,7 @@ function score(section: Section, wanted: Set<string>): number {
   let hits = 0;
   for (const word of wanted) if (body.includes(word)) hits += 1;
   // A rule heading lifts a section the request already touches, and never pulls in
-  // a section the request has nothing to do with.
+  // A section the request has nothing to do with.
   return hits > 0 && ruleHeading.test(section.heading) ? hits + 4 : hits;
 }
 
