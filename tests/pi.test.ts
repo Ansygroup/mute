@@ -3557,7 +3557,8 @@ test('a reply quotes only the owner message it names, never a guessed one', asyn
             text: 'The synthetic café is next door.',
             replyToMessageId: steeredId,
           });
-          await send.execute({ text: 'Both are booked for the synthetic trip.' });
+          // Not a booking claim: send_message refuses one with no recorded result.
+          await send.execute({ text: 'Both are ready for the synthetic trip.' });
         },
       }),
       dispose() {},
@@ -3584,7 +3585,7 @@ test('a reply quotes only the owner message it names, never a guessed one', asyn
   assert.deepEqual(posted, [
     ['The synthetic flight leaves at nine.', undefined],
     ['The synthetic café is next door.', steeredId],
-    ['Both are booked for the synthetic trip.', undefined],
+    ['Both are ready for the synthetic trip.', undefined],
   ]);
 });
 
