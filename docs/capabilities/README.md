@@ -22,6 +22,7 @@ Each row below is a spec. Status, test and measured number for every capability,
 | Logo design skill                 | [logo-design.md](logo-design.md)               |
 | Wordmark outlines                 | [wordmark.md](wordmark.md)                     |
 | Output rules                      | [output-rules.md](output-rules.md)             |
+| Behaviour                         | [behavior.md](behavior.md)                     |
 
 ## The published page
 
