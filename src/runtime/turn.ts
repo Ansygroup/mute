@@ -4,6 +4,7 @@ import type { RuntimeContext } from '../ports/agent.ts';
 import type { Computer } from '../ports/computer.ts';
 import type { ExecutionScope } from '../shared/execution.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
+import type { Claim } from '../shared/corrections.ts';
 
 export interface ReplyDelivery {
   delivered: boolean;
@@ -35,6 +36,8 @@ export interface Turn {
    * something is finished is held to this list, so "done" needs a result behind it.
    */
   evidence?(): OutputEvidence[];
+  /* Claims this thread already made, so a superseded one cannot be repeated without a correction. */
+  claims?(): Claim[];
   visited(browserId: string, url: string): void;
   delegate?(title: string, instruction: string): Promise<string>;
 }

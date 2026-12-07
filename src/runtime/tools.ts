@@ -22,6 +22,7 @@ import { appPagePath } from '../shared/app-links.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
+import { carriesCorrection, requiredCorrection } from '../shared/corrections.ts';
 import { Value } from '@sinclair/typebox/value';
 import {
   appConfirmation,
@@ -1648,6 +1649,9 @@ export function nodTools(
         const completion = completionProblem({ claim: p.text, evidence: produced });
         if (completion) throw new MessageRejectedError('message_rules', completion);
       }
+      const correction = requiredCorrection(turn.claims?.() ?? [], produced ?? []);
+      if (!carriesCorrection(p.text, correction))
+        throw new MessageRejectedError('message_rules', correction);
       const body = messageBody(p.text, p.details, p.detailsAsked);
       const pick = visual && presentationPick(visual);
       if (pick && p.intent === 'final')
