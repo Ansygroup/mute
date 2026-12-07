@@ -619,7 +619,6 @@ async function showIntent(
   if (!line) return;
   await current((client) => recordIntent(client, turn.id, line, steers));
   working();
-  ack({ ownerId: turn.owner_id, threadId: turn.thread_id, turnId: turn.id });
 }
 
 async function assertReplyTarget(
@@ -1177,6 +1176,7 @@ export async function submitUserMessage(
     );
     if (live) await sendDrain(client, thread.id, startAfter ?? undefined);
     markInserted();
+    ack({ ownerId, threadId: thread.id, turnId });
     return { threadId: thread.id, turnId, messageId };
   };
   let result: SubmitUserMessageResult;
