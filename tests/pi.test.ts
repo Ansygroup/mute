@@ -6847,7 +6847,7 @@ async function contextRecoveryServer(
   toolCalls = 0,
   callsPerStep = 1,
   overflowStep = 0,
-  summaryOverflow: boolean | 'output-limit' = false,
+  summaryOverflow: boolean | 'output-limit' | 'rate-limit' = false,
   maximumContext?: number,
   actions?: Array<{ name: string; args: Record<string, unknown> }>,
   measuredUsage = false,
@@ -6873,6 +6873,13 @@ async function contextRecoveryServer(
       bodies.push(body);
       const summarizing = summary(body);
       const step = summarizing ? 0 : ++agentRequests;
+      if (summarizing && summaryOverflow === 'rate-limit') {
+        response.writeHead(429, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify({ error: { message: '429 rate limit reached: synthetic fixture.' } }),
+        );
+        return;
+      }
       if (
         step === overflowStep ||
         (summarizing && summaryOverflow === true) ||
@@ -7135,6 +7142,54 @@ test('Pi recovers a text companion overflow under an audio model selection', asy
         event.usage.model === 'fixture-text' &&
         event.usage.status === 'succeeded',
     ),
+  );
+});
+
+test('a summarisation that fails with a rate limit still answers the owner', async (t) => {
+  const { url, close } = await contextRecoveryServer(0, 1, 1, 'rate-limit');
+  t.after(close);
+  const access = smallContextAccess('compatible', 'fixture-text', 8192);
+  access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
+  access.definition.spec = { ...access.definition.spec, baseUrl: url };
+  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-summary-rate-limit-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events: AgentEvent[] = [];
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line: string) => {
+    logged.push(String(line));
+  };
+  t.after(() => {
+    console.error = original;
+  });
+  const agent = createPiAgent({
+    provider: 'compatible',
+    sessionRoot: directory,
+    resolve: async () => access,
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    restricted: true,
+    systemPrompt: 'Synthetic fixture instructions.',
+    workspace: recordingWorkspace().workspace,
+    tools: [],
+    runTool: async (_name, _params, run) => run(),
+    shouldStop: () => false,
+    onEvent: (event) => events.push(event),
+  });
+  t.after(() => session.dispose());
+  await session.prompt('Answer the synthetic typed request.', []);
+  assert.deepEqual(
+    events.flatMap((event) => (event.type === 'final' ? [event.text] : [])),
+    ['Synthetic answer'],
+    JSON.stringify(events.flatMap((event) => (event.type === 'error' ? [event.message] : []))),
+  );
+  assert.ok(
+    logged.some(
+      (line) => line.includes('"event":"compaction_fallback"') && line.includes('rate_limit'),
+    ),
+    logged.join('\n'),
   );
 });
 
