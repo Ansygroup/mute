@@ -69,6 +69,7 @@ function smallContextAccess(
   provider: 'compatible' | 'openrouter',
   id: string,
   window: number,
+  endpoint?: string,
 ): import('../src/ports/models.ts').ModelAccess {
   return {
     provider,
@@ -92,7 +93,8 @@ function smallContextAccess(
         provider,
         api: 'openai-completions',
         baseUrl:
-          provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'http://127.0.0.1:1/v1',
+          endpoint ??
+          (provider === 'openrouter' ? 'https://openrouter.ai/api/v1' : 'http://127.0.0.1:1/v1'),
         reasoning: false,
         input: id.startsWith('fixture-vision') ? ['text', 'image'] : ['text'],
         contextWindow: window,
@@ -887,6 +889,73 @@ test('an oversized result keeps an inline preview while the workspace is unavail
   assert.ok(saved.preview.startsWith('synthetic result line'));
   assert.ok(saved.tail.endsWith('synthetic last line'));
   assert.match(saved.message, /unavailable/);
+});
+
+test('a free-tier endpoint takes the compact card schema and a similar paid endpoint keeps the full one', async (t) => {
+  const { workspace } = await hostSandbox(t);
+  const { toolDefinitions } = await import('../src/runtime/tools.ts');
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  const { isFreeTierBaseUrl } = await import('../src/shared/free-tier.ts');
+  const keyless = freeTierChain.filter((provider) =>
+    /^(https:\/\/text\.pollinations\.ai|http:\/\/127\.0\.0\.1)/.test(provider.baseUrl),
+  );
+  assert.ok(keyless.length >= 2);
+  for (const provider of keyless)
+    assert.ok(isFreeTierBaseUrl(provider.baseUrl), `${provider.name} is a keyless endpoint`);
+  // Keyed providers in the same chain must never be treated as free endpoints.
+  for (const keyed of [
+    'https://api.groq.com/openai/v1',
+    'https://openrouter.ai/api/v1',
+    'https://generativelanguage.googleapis.com/v1beta/openai',
+  ])
+    assert.equal(isFreeTierBaseUrl(keyed), false, keyed);
+  assert.equal(isFreeTierBaseUrl(undefined), false);
+  assert.equal(isFreeTierBaseUrl('not a url'), false);
+  // A large window leaves the endpoint as the only thing that can compact the schema, so oneOf means full.
+  for (const [endpoint, fullSchema] of [
+    ['https://text.pollinations.ai/openai', false],
+    ['https://text.pollinations.ai/openai/', false],
+    ['https://text.pollinations.ai/openai-pro', true],
+    ['https://text.pollinations.ai/openai/v1', true],
+    ['https://paid.example/openai', true],
+    ['http://127.0.0.1:11434/v1/', false],
+  ] as const) {
+    const directory = await mkdtemp(join(tmpdir(), 'mute-free-tier-card-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    let captured: Parameters<typeof createAgentSession>[0];
+    const agent = createPiAgent({
+      provider: 'compatible',
+      resolve: async () => smallContextAccess('compatible', 'fixture-free-tier', 131_072, endpoint),
+      sessionRoot: directory,
+      createSession: async (options) => {
+        captured = options;
+        return createAgentSession(options);
+      },
+    });
+    t.after(() => agent.dispose());
+    const session = await agent.open({
+      ...fakeExecution(randomUUID()),
+      systemPrompt: 'Synthetic fixture',
+      workspace,
+      runTool: async (_name, _params, run) => run(),
+      tools: [
+        {
+          name: 'send_message',
+          description: toolDefinitions.send_message.description,
+          parameters: toolDefinitions.send_message.parameters,
+          eager: true,
+          execute: async () => ({ content: [] }),
+        },
+      ],
+      shouldStop: () => false,
+      onEvent: () => {},
+    });
+    t.after(() => session.dispose());
+    const send = captured!.customTools!.find((tool) => tool.name === 'send_message')!;
+    const presentation = (send.parameters as { properties: { presentation: { oneOf?: unknown } } })
+      .properties.presentation;
+    assert.equal(Array.isArray(presentation.oneOf), fullSchema, endpoint);
+  }
 });
 
 test('send_message shows the card schema only to models that need it and leaves card checks to Mute', async (t) => {
