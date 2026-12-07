@@ -136,6 +136,27 @@ export function describeModelFailure(text: string): ModelFailureSummary | undefi
   };
 }
 
+/**
+ * A provider refusing this request because of its own allowance: a spent quota
+ * (429), a tokens-per-minute ceiling, or a payload the free tier will not take.
+ * The next provider in the chain has a different allowance, so this is the
+ * chain's cue to move. Waiting and retrying the same model cannot lift it.
+ */
+export function isQuotaRefusal(text: string) {
+  if (!text.trim()) return false;
+  const normalized = text.replace(/["']/g, '').replace(/\\n/g, ' ');
+  if (/\bHTTP\s*429\b/.test(normalized)) return true;
+  if (/\b(?:code|status)\b\W{0,4}(?:429|413)\b/i.test(normalized)) return true;
+  if (/\bRESOURCE_EXHAUSTED\b|\bPAYLOAD_TOO_LARGE\b|\binsufficient_quota\b/i.test(normalized))
+    return true;
+  if (/\brequest too large\b/i.test(normalized)) return true;
+  if (/\bprompt too long\b/i.test(normalized)) return true;
+  if (/\btokens per minute\b|\b(?:I?TPM)\b/.test(normalized)) return true;
+  return /\b(?:rate[_-]?limit(?:ed)?|too many requests|quota (?:exceeded|exhausted))\b/i.test(
+    normalized,
+  );
+}
+
 export function modelQuotaFailure(text: string) {
   const normalized = text.replace(/["']/g, '').replace(/\\n/g, ' ');
   if (/\bprepayment credits are depleted\b/i.test(normalized))

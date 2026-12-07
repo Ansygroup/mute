@@ -14,6 +14,7 @@ import { estimateTokens } from '@earendil-works/pi-coding-agent';
 import type { ModelAccess } from '../../ports/models.ts';
 import type { createPiModelRuntime } from './models.ts';
 import { hasNativeAudio, readsNativeAudio } from './audio.ts';
+import { isQuotaRefusal } from '../../shared/model-quota.ts';
 import { modelContext } from './context.ts';
 
 type Connection = Awaited<ReturnType<typeof createPiModelRuntime>>;
@@ -58,6 +59,25 @@ function failedRequest(
     errorMessage: error instanceof Error ? error.message : String(error),
     timestamp: Date.now(),
   };
+}
+
+/**
+ * Whether the chain should try the next candidate instead of ending the turn.
+ * A quota refusal always moves: the provider's allowance is what ran out, so a
+ * retry on the same model can only fail the same way, and the owner would get
+ * no reply at all. Everything else keeps the retry budget it had.
+ */
+export function shouldMoveToNext(input: {
+  failedBeforeAnswer: boolean;
+  notPrimary: boolean;
+  contextOverflow: boolean;
+  quotaRefusal: boolean;
+  retryable: boolean;
+  retrying: boolean;
+}) {
+  if (!input.failedBeforeAnswer) return false;
+  if (!input.notPrimary && input.contextOverflow) return false;
+  return input.quotaRefusal || !input.retryable || !input.retrying;
 }
 
 export function failedBeforeAnswer(message: AssistantMessage, phase: string | undefined) {
@@ -154,9 +174,17 @@ export function createTurnFallback(options: {
   }
 
   const movesOn = (message: AssistantMessage, index: number, connection: Connection) =>
-    failedBeforeAnswer(message, connection.requestFacts?.(message)?.requestPhase) &&
-    (index > 0 || !isContextOverflow(message, connection.model.contextWindow ?? 0)) &&
-    (!isRetryableAssistantError(message) || !options.retrying());
+    shouldMoveToNext({
+      failedBeforeAnswer: failedBeforeAnswer(
+        message,
+        connection.requestFacts?.(message)?.requestPhase,
+      ),
+      notPrimary: index > 0,
+      contextOverflow: isContextOverflow(message, connection.model.contextWindow ?? 0),
+      quotaRefusal: isQuotaRefusal(message.errorMessage ?? ''),
+      retryable: isRetryableAssistantError(message),
+      retrying: options.retrying(),
+    });
 
   return {
     stream(target: Model<Api>, context: Context, streamOptions?: SimpleStreamOptions) {
