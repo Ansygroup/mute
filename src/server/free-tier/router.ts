@@ -171,6 +171,13 @@ function keyAvailable(provider: FreeProvider, entry: KeyState, now: number): boo
 export interface PickOptions {
   /** Include providers marked `optIn`. Off by default: they may train on content. */
   allowOptIn?: boolean;
+  /**
+   * Whether the request carries the owner's project code, files or content. Safe by
+   * default: a call that says nothing counts as owner content, so a missed detection
+   * narrows the route instead of leaking. Only an explicit `false` widens it to the
+   * full order, and nothing infers it from message text.
+   */
+  ownerContent?: boolean;
 }
 
 export function pickRoute(
@@ -181,6 +188,7 @@ export function pickRoute(
 ): Route | undefined {
   for (const provider of chain) {
     if (provider.optIn && options.allowOptIn !== true) continue;
+    if (options.ownerContent !== false && (provider.trainsOnPrompts || !provider.keyEnv)) continue;
     if (!providerConfigured(provider)) continue;
     if (isRetired(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {

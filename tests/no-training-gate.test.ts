@@ -77,7 +77,10 @@ test('the default route never picks a provider that may train on content', async
   assert.equal(route.provider.trainsOnPrompts, undefined, `picked ${route.provider.name}`);
   assert.equal(route.provider.name, 'groq', 'the first no-training keyed provider serves');
 
-  const opted = pickRoute(freeTierChain, createRouterState(), Date.now(), { allowOptIn: true });
+  const opted = pickRoute(freeTierChain, createRouterState(), Date.now(), {
+    allowOptIn: true,
+    ownerContent: false,
+  });
   assert.equal(opted?.provider.name, 'gemini', 'an explicit opt-in still reaches Gemini');
   delete process.env.GEMINI_API_KEY;
   delete process.env.GROQ_API_KEY;
@@ -96,8 +99,28 @@ test('an opt-in provider is skipped when it is the only one left', () => {
   process.env.OPENROUTER_API_KEY = 'openrouter-key';
   assert.equal(pickRoute([optIn], createRouterState()), undefined);
   assert.equal(
-    pickRoute([optIn], createRouterState(), Date.now(), { allowOptIn: true })?.provider.name,
+    pickRoute([optIn], createRouterState(), Date.now(), { allowOptIn: true, ownerContent: false })
+      ?.provider.name,
     'trains',
   );
   delete process.env.OPENROUTER_API_KEY;
+});
+
+test('a message that reads a file with no marker still picks a keyed, no-training provider', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  process.env.GEMINI_API_KEY = 'gemini-key';
+  process.env.GROQ_API_KEY = 'groq-key';
+  const messages = [
+    { role: 'user', content: [{ type: 'text', text: 'read src/app.ts' }] },
+    { role: 'toolResult', toolName: 'read', content: [{ type: 'text', text: 'export {}' }] },
+  ];
+  assert.equal(hasFileContent(messages), true, 'a file read counts as owner content');
+  const route = pickRoute(freeTierChain, createRouterState());
+  assert.equal(
+    route?.provider.name,
+    'groq',
+    'the default route stays on a keyed, no-training provider',
+  );
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.GROQ_API_KEY;
 });
