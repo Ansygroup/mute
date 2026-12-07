@@ -1,3 +1,4 @@
+import { createReplyGate } from './reply-gate.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
@@ -1058,6 +1059,7 @@ async function initializeApplication(
   const analyzeImages =
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
   const runtime = createAgentRuntime({
+    replyGate: () => createReplyGate(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
     withExecution: ledger.withExecution,
