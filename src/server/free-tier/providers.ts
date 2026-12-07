@@ -75,7 +75,7 @@ export const freeTierChain: readonly FreeProvider[] = [
   // Allocation is spent by image generation before any text request arrives.
   // Measured 2026-12-07 over the previous 24 hours: 96 requests to
   // `@cf/black-forest-labs/flux-1-schnell` used 21.72k of the 21.73k neurons
-  // spent against a 10,000-per-day limit, while all text use together was 12.49
+  // Spent against a 10,000-per-day limit, while all text use together was 12.49
   // Neurons (`@cf/meta/llama-3.1-8b-instruct-fast`, 2 requests). The text model
   // This entry named, `@cf/ibm-granite/granite-4.0-h-micro`, answered 429 on both
   // Requests it received. Cloudflare is an image provider on this account, not a
@@ -95,11 +95,11 @@ export const freeTierChain: readonly FreeProvider[] = [
   // Project takes no paid key. See docs/free-tier-measurements.md.
   // Regolo is deliberately absent: what it calls free is a 30-day trial, once per
   // Subscriber, then pay-as-you-go (regolo.ai/pricing and /faq, read 2026-12-07),
-  // and no key exists for this account, so the entry could never serve a request
-  // and would only cost a failed hop. Its endpoint answers GET /v1/models 200 and
+  // And no key exists for this account, so the entry could never serve a request
+  // And would only cost a failed hop. Its endpoint answers GET /v1/models 200 and
   // POST without a key 401 (measured 2026-12-07). It comes back as one entry
-  // behind REGOLO_API_KEY if a trial key ever exists, and its base URL is already
-  // in `freeTierBaseUrls` (src/shared/free-tier.ts).
+  // Behind REGOLO_API_KEY if a trial key ever exists, and its base URL is already
+  // In `freeTierBaseUrls` (src/shared/free-tier.ts).
   {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',
