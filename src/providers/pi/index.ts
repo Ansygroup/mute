@@ -187,7 +187,7 @@ function validPatterns(value: unknown): unknown {
 // The tool search instead of dropping it. The budget is a size of the request, and
 // Not a multiple of the model's context window: at 128k the old threshold was 256,000
 // Characters, so nothing was ever hidden and every schema travelled in full.
-export const declarationBudget = 4_000;
+export const declarationBudget = 6_000;
 
 export function hiddenDeclarations(declared: readonly { name: string }[]) {
   const sizes = declared.map((entry) => ({
