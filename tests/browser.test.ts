@@ -3657,74 +3657,11 @@ describe('native browser controls', { concurrency: 3 }, () => {
       // The page is still up when that happens, which failed this test twice (#196).
       // Only that error is tolerated. Every assertion below still runs.
       // The live page must satisfy them, so a page that really did not load fails.
-      // A contended runner also drops the snapshot that follows an action.
-      // A fresh screenshot clears that, so the action runs once more.
-      // Each attempt is measured against this bound, well under the binary's 25 s cap.
-      // The page reports load in about 4 s here. A stuck runner past it fails with both measured durations printed.
-      const attemptBoundMs = 12_000;
-      const timed = async (run: () => Promise<unknown>) => {
-        const started = Date.now();
-        try {
-          await run();
-          return { ms: Date.now() - started, detail: '' };
-        } catch (error) {
-          return {
-            ms: Date.now() - started,
-            detail: String((error as { detail?: unknown }).detail ?? error),
-          };
-        }
-      };
-      // The bound tab can die under the browser. Every action then says tab_gone until
-      // Something binds one, and reopening the page is that something.
-      // A rebind is not a longer wait: it gets one more attempt under the same bound.
-      const tabDied = /tab_gone|bound tab is gone/;
-      const retryable = /waiting for load state|could not read the updated page/;
-      const tolerant = async (run: () => Promise<unknown>) => {
-        const attempts: { ms: number; detail?: string }[] = [];
-        const attempt = async () => {
-          const result = await timed(run);
-          attempts.push(result);
-          return result;
-        };
-        const first = await attempt();
-        if (!first.detail) {
-          if (first.ms > attemptBoundMs)
-            throw new Error(
-              `The private-entry page reported load after ${first.ms} ms, past this test's ${attemptBoundMs} ms bound.`,
-            );
-          return;
-        }
-        if (!retryable.test(first.detail) && !tabDied.test(first.detail))
-          throw new Error(first.detail);
-        await computer.screenshot('private').catch(() => undefined);
-        const second = await attempt();
-        if (!second.detail) {
-          if (first.ms <= attemptBoundMs || second.ms <= attemptBoundMs) return;
-          throw new Error(
-            `The private-entry page reported load only after ${first.ms} ms and then ${second.ms} ms, both past this test's ${attemptBoundMs} ms bound: ${first.detail}`,
-          );
-        }
-        if (tabDied.test(second.detail)) {
-          // A tab that dies is a signal about the provider, so the rebind says so out loud
-          // Instead of quietly turning a red run green.
-          console.error(
-            'private-entry test: tab_gone on attempt 2, reopening the page for attempt 3. ' +
-              'A dead bound tab is a provider signal, not noise.',
-          );
-          await computer.screenshot('private').catch(() => undefined);
-          const third = await attempt();
-          if (!third.detail && third.ms <= attemptBoundMs) return;
-        }
-        const took = attempts
-          .map((one, index) => `attempt ${index + 1} took ${one.ms} ms`)
-          .join(', ');
-        const last = attempts.at(-1);
-        throw new Error(
-          `The private-entry page did not load: ${took} (bound ${attemptBoundMs} ms): ${last?.detail ?? `reported load past the ${attemptBoundMs} ms bound`}`,
-        );
-      };
+      // Every action below is one call with no retry.
+      // A retry machine here measured the browser binary's 25 s cap instead of this code.
+      // The fault-to-decision mapping is tested against a fake daemon in browser-tab-recovery.
       try {
-        await tolerant(() => computer.act('private', { action: 'open', url: origin }));
+        await computer.act('private', { action: 'open', url: origin });
         const secret = 'Synthetic private value';
         const input = {
           threadId: 'private',
@@ -3740,7 +3677,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
             'document.querySelector("#password").addEventListener("input", e => localStorage.setItem("copied", btoa(e.target.value)))',
         });
         await assert.rejects(computer.injectCredentials(input), /script ran/);
-        await tolerant(() => computer.act('private', { action: 'reload' }));
+        await computer.act('private', { action: 'reload' });
         await computer.injectCredentials(input);
         const seen = (await computer.act('private', { action: 'snapshot' })).text;
         assert.equal(seen.includes(secret), false);
@@ -3751,7 +3688,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           }),
           /scripts are paused/,
         );
-        await tolerant(() => computer.act('private', { action: 'reload' }));
+        await computer.act('private', { action: 'reload' });
         assert.equal(
           (
             await computer.act('private', {
@@ -3766,7 +3703,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
         assert.ok(ref);
         await assert.rejects(computer.injectCredentials({ ...input, passwordSelector: `@${ref}` }));
         assert.deepEqual(hits, []);
-        await tolerant(() => computer.act('private', { action: 'open', url: `${origin}/card` }));
+        await computer.act('private', { action: 'open', url: `${origin}/card` });
         const fields = { number: '#number', expiry: '#expiry', securityCode: '#cvc' };
         const bound = await computer.cardDestinations('private', fields);
         await computer.fillCard({
@@ -3793,7 +3730,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           }),
           /scripts are paused/,
         );
-        await tolerant(() => computer.act('private', { action: 'open', url: `${origin}/shadow` }));
+        await computer.act('private', { action: 'open', url: `${origin}/shadow` });
         const shadowPage = (await computer.act('private', { action: 'snapshot' })).text;
         const shadowRef = (name: string) => {
           const ref = new RegExp(`"${name}"[^\\n]*ref=(e\\d+)`).exec(shadowPage)?.[1];
@@ -3859,7 +3796,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           report?.styles,
           Array.from({ length: 3 }, () => ['1', 'opacity', '', '']),
         );
-        await tolerant(() => computer.act('private', { action: 'open', url: origin }));
+        await computer.act('private', { action: 'open', url: origin });
         const pixels = await computer.act('private', {
           action: 'evaluate',
           script: `(async () => { const image = new Image(); image.src = '/image'; await image.decode(); const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height; const context = canvas.getContext('2d'); context.drawImage(image, 0, 0); const pixels = context.getImageData(0, 0, image.width, image.height).data; let red = 0, blue = 0; for (let index = 0; index < pixels.length; index += 4) { if (pixels[index] === 255 && pixels[index + 1] === 0 && pixels[index + 2] === 0) red++; if (pixels[index] === 0 && pixels[index + 1] === 0 && pixels[index + 2] === 255) blue++; } return { red, blue }; })()`,
