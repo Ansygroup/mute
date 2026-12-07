@@ -1021,18 +1021,28 @@ export function createPiAgent(options: {
               } catch (error) {
                 if (signal.aborted) return { cancel: true };
                 const message = error instanceof Error ? error.message : String(error);
-                if (
-                  tokenRateLimit.test(message) ||
-                  (!isContextOverflow({
-                    stopReason: 'error',
-                    errorMessage: message,
-                    provider: selected.provider,
-                  } as AssistantMessage) &&
-                    compaction?.requests.at(-1)?.stopReason !== 'length')
-                ) {
-                  compaction!.error = `Compaction failed: ${message}`;
-                  return { cancel: true };
-                }
+                // A failed summarisation must not cost the owner their reply: fall back to the
+                // saved transcript with the owner's current request instead of cancelling.
+                const reason =
+                  tokenRateLimit.test(message) || /\b(?:429|502|503)\b/.test(message)
+                    ? 'rate_limit'
+                  : isContextOverflow({
+                        stopReason: 'error',
+                        errorMessage: message,
+                        provider: selected.provider,
+                      } as AssistantMessage) ||
+                      compaction?.requests.at(-1)?.stopReason === 'length'
+                    ? 'length'
+                    : 'other';
+                console.error(
+                  JSON.stringify({
+                    event: 'compaction_fallback',
+                    reason,
+                    message: message.slice(0, 300),
+                  }),
+                );
+                compactionFallback = reason;
+                compaction!.error = `Compaction failed: ${message}`;
                 const saved = await output.save(
                   [
                     {
@@ -1373,6 +1383,7 @@ export function createPiAgent(options: {
       let contextExhausted = false;
       let compaction:
         { id: string; started: number; error?: string; requests: AssistantMessage[] } | undefined;
+      let compactionFallback: string | undefined;
       const auxiliarySeen = new Set(manager.getEntries().map((entry) => entry.id));
       const usagePricing = (usage: { provider: string; model: string } | undefined) => {
         const target =
@@ -1396,7 +1407,7 @@ export function createPiAgent(options: {
           settings.applyOverrides({ compaction: budget.compaction });
           const target = readsNativeAudio(model) ? (connection?.textModel ?? model) : model;
           const error = compaction?.error ?? event.errorMessage;
-          if (error && event.reason === 'overflow' && (compaction || !contextExhausted))
+          if (error && !compactionFallback && event.reason === 'overflow' && (compaction || !contextExhausted))
             input.onEvent({
               type: 'error',
               message: `${target.provider} / ${target.id}: ${error}`,
