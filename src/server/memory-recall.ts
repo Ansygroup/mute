@@ -92,8 +92,8 @@ export function createMemoryRecall(options: {
         return bounded;
       });
     // Recall searches saved notes, so with no notes and no earlier conversation there is
-    // nothing to search: a first-time owner would otherwise pay three model calls to be
-    // told that memory cannot help.
+    // Nothing to search: a first-time owner would otherwise pay three model calls to be
+    // Told that memory cannot help.
     if (!notes.length && !context.relatedConversation?.length) return;
     const planDeadline = AbortSignal.timeout(1_000);
     const parsed = planSchema.safeParse(
