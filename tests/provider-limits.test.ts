@@ -11,4 +11,9 @@ describe('provider token ceilings', () => {
     assert.equal(providerTokenCeiling('groq', 'openai/gpt-oss-120b'), undefined);
     assert.equal(providerTokenCeiling('google', 'gemini-2.5-flash'), undefined);
   });
+
+  test('a provider-wide ceiling applies to every model that provider serves', () => {
+    assert.equal(providerTokenCeiling('pollinations', 'openai'), 4_000);
+    assert.equal(providerTokenCeiling('pollinations', 'openai-fast'), 4_000);
+  });
 });
