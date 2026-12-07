@@ -58,7 +58,7 @@ import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './anal
 import type { SettingActor } from './analytics-settings.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
-import { freeTierChain } from './free-tier/providers.ts';
+import { silentFallbackModels } from './free-tier/fallback.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
 import { afterCommit } from './transaction.ts';
 
@@ -94,15 +94,6 @@ const modelRates = z.object({
   ...rates,
   tiers: z.array(z.object({ ...rates, inputTokensAbove: z.number().nonnegative() })).optional(),
 });
-
-/** Free-tier model id per connection provider, skipping any tier that trains on prompts. */
-const freeTierModels = new Map<string, string>(
-  freeTierChain.flatMap((provider) => {
-    if (provider.trainsOnPrompts) return [];
-    const names = provider.name === 'gemini' ? ['google', 'google-vertex'] : [provider.name];
-    return names.map((name) => [name, provider.model] as const);
-  }),
-);
 
 function modelPricing(model: ModelDefinition): ModelChoice['pricing'] {
   if (model.spec.provider === 'compatible') return undefined;
@@ -664,12 +655,14 @@ export function createModelService(options: {
    * prompts, so only a provider whose free tier the project already ships is eligible,
    * and only with the model that tier documents.
    */
+  const fallbackModels = silentFallbackModels();
+
   function implicitBackups(primary: ModelAccess) {
     const seen = new Set([`${primary.connectionId}:${primary.definition.choice.id}`]);
     const found: Array<{ row: ModelRecord; definition: ModelDefinition }> = [];
     for (const row of rows) {
       if (row.id === primary.connectionId || row.status !== 'connected') continue;
-      const tier = freeTierModels.get(row.provider);
+      const tier = fallbackModels.get(row.provider);
       if (!tier) continue;
       const definition = row.models.find(
         (model) => model.choice.id === tier && !model.choice.audio,
