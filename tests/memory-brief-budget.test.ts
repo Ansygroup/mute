@@ -22,7 +22,7 @@ const message = (n: number) =>
     shortened: false,
   }) as unknown as Brief['messages'][number];
 
-const brief = (facts: number, messages: number): Brief =>
+const brief = (): Brief =>
   ({ mode: 'recall', facts: [], messages: [], searches: [] }) as unknown as Brief;
 
 test('the budget is 8,000 characters', () => {
