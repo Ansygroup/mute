@@ -963,8 +963,7 @@ export function Chat({
       ?.text?.trim() ||
     '';
   const language: ReceiptLanguage = /[\u0600-\u06FF]/.test(lastUserText) ? 'ar' : 'en';
-  // Connection state comes from the last turn, not from a stored error: once a turn
-  // succeeds the notice goes away, even if the chosen model is still refusing.
+  // Connection state comes from the last turn, not from a stored error.
   const lastReply = [...allMessages].reverse().find((message) => message.role === 'assistant');
   const lastTurnFailed = Boolean(lastReply?.streamId?.startsWith('model-failure:'));
   const connectionIssue = lastTurnFailed ? state.configuration.modelIssue : undefined;
