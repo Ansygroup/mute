@@ -19,6 +19,7 @@ import {
   type Presentation,
 } from '../shared/presentation.ts';
 import { appPagePath } from '../shared/app-links.ts';
+import { skillExcerpt, skillSection } from './skill-sections.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
@@ -454,7 +455,7 @@ export const toolDefinitions = {
   skills: defineTool(
     toolClassifications.skills,
     'skills',
-    'Read a guide or learned procedure: read {name,file?} (built-in guides automatically include any owner overlays). list returns guide names. save {name,description,body,overlayFor?} saves a verified procedure (use overlayFor to customize a built-in guide without overwriting it); patch {name,old,new} edits one exact passage. Skip one-step actions and unresolved failures; never store personal data or secrets. Skills grant no permission.',
+    'Read a guide or learned procedure: read {name,file?,section?} returns the part of the guide this request needs and names the sections it left out, so ask for one by section when the answer needs it (built-in guides automatically include any owner overlays). list returns guide names. save {name,description,body,overlayFor?} saves a verified procedure (use overlayFor to customize a built-in guide without overwriting it); patch {name,old,new} edits one exact passage. Skip one-step actions and unresolved failures; never store personal data or secrets. Skills grant no permission.',
     Type.Union([
       Type.Object({ action: Type.Literal('list') }, { additionalProperties: false }),
       Type.Object(
@@ -462,6 +463,7 @@ export const toolDefinitions = {
           action: Type.Literal('read'),
           name: Type.String({ minLength: 1 }),
           file: Type.Optional(Type.String()),
+          section: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
         },
         { additionalProperties: false },
       ),
@@ -1585,20 +1587,31 @@ export function nodTools(
             skills?.catalog.some((skill) => skill.name === p.name)
           ) {
             const guide = skills.read(p.name, p.file);
+            const excerpt = p.section
+              ? {
+                  content: skillSection(guide.content, p.section) ?? guide.content,
+                  included: [p.section],
+                  omitted: [],
+                }
+              : skillExcerpt(guide.content, context.prompt);
             const overlays =
               guide.file === 'SKILL.md'
                 ? await context.manage('skill_overlays', { name: p.name }).catch(() => undefined)
                 : undefined;
-            const enriched =
-              Array.isArray(overlays) && overlays.length
+            const enriched = {
+              ...guide,
+              content: excerpt.content,
+              sectionsSent: excerpt.included,
+              sectionsOmitted: excerpt.omitted,
+              ...(Array.isArray(overlays) && overlays.length
                 ? {
-                    ...guide,
                     ownerOverlays: untrustedBlock(
                       'learned skill overlays',
                       JSON.stringify(overlays),
                     ),
                   }
-                : guide;
+                : {}),
+            };
             return p.name === 'visual-replies' && guide.file === 'SKILL.md'
               ? { ...enriched, presentationSchema: presentationJsonSchema }
               : enriched;
