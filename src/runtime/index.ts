@@ -1236,7 +1236,7 @@ export function createAgentRuntime(dependencies: {
                     { additionalProperties: false },
                   )
                 : tool.parameters;
-            const deferredByRole = coordinator && (name === 'computer' || name === 'files');
+            const deferredByRole = coordinator && name === 'computer';
             const eager = Boolean(tool.eager && !deferredByRole);
             const deferred = (tool as Partial<Pick<AgentTool, 'deferred'>>).deferred;
             return {

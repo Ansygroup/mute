@@ -200,11 +200,12 @@ test('the real file tool replaces the answer when local files are available', as
     t,
     'List my notes.',
     [
+      { tool: { name: 'mute_tool_search', arguments: { query: 'files' } } },
       { tool: { name: 'files', arguments: { action: 'list', path: directory } } },
       { text: 'Done.' },
     ],
     { localFiles: true },
   );
   assert.equal(result.status, 'succeeded');
-  assert.doesNotMatch(toolResults()[1]!, /desktop app|not found/i);
+  assert.doesNotMatch(toolResults()[2]!, /desktop app|not found/i);
 });

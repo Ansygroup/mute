@@ -1892,7 +1892,7 @@ export function nodTools(
     }),
     ...(context.localFiles
       ? [
-          bind(toolDefinitions.files, async ({ action, ...args }) => {
+          bind({ ...toolDefinitions.files, deferred: true }, async ({ action, ...args }) => {
             const result = await context.integration(
               `LOCAL_FILES_${action.toUpperCase()}`,
               args,
