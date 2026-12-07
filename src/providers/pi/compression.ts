@@ -73,24 +73,51 @@ export interface ConversationFit<T> {
   dropped: number;
   before: number;
   after: number;
+  tools: number;
+  total: number;
   fits: boolean;
+}
+
+/**
+ * What one tool definition costs, in tokens. Tool schemas are JSON, not prose, and Groq
+ * counted the seven tools Mute sends as 770 prompt tokens for 4,540 characters: 5.9
+ * characters to the token. Counting them at the message rate of 2.3 would charge 1,974
+ * and drop messages the provider never asked to drop, so they get their own rate with
+ * room to spare on the safe side.
+ */
+export function estimateToolTokens(tool: unknown) {
+  return Math.ceil(JSON.stringify(tool).length / 5);
 }
 
 /**
  * Keep the newest messages that fit one request. The oldest go first and the last
  * message always stays, because it carries the request being answered. A free tier
  * that counts a request against a per-minute cap needs this before the call, not
- * after the refusal.
+ * after the refusal. The tool definitions travel in the same request, so they are
+ * part of what the ceiling covers: a request whose messages fit can still be refused
+ * because of them, and a fit that ignored them would keep messages the provider
+ * counts against the limit.
  */
 export function fitConversation<T extends { role: string }>(
   messages: readonly T[],
   limit: number,
   estimate: (message: T) => number,
+  tools: readonly unknown[] = [],
 ): ConversationFit<T> {
   const size = (message: T) => estimate(message);
+  const toolCost = tools.reduce((sum, tool) => sum + estimateToolTokens(tool), 0);
+  const ceiling = Math.max(0, limit - toolCost);
   const before = messages.reduce((sum, message) => sum + size(message), 0);
-  if (before <= limit)
-    return { messages: [...messages], dropped: 0, before, after: before, fits: true };
+  if (before <= ceiling)
+    return {
+      messages: [...messages],
+      dropped: 0,
+      before,
+      after: before,
+      tools: toolCost,
+      total: before + toolCost,
+      fits: true,
+    };
   const leading: T[] = [];
   let start = 0;
   while (start < messages.length && messages[start].role === 'system') {
@@ -102,7 +129,7 @@ export function fitConversation<T extends { role: string }>(
   let after = fixed;
   for (let index = messages.length - 1; index >= start; index -= 1) {
     const tokens = size(messages[index]);
-    if (kept.length && after + tokens > limit) break;
+    if (kept.length && after + tokens > ceiling) break;
     kept.unshift(messages[index]);
     after += tokens;
   }
@@ -111,6 +138,8 @@ export function fitConversation<T extends { role: string }>(
     dropped: messages.length - leading.length - kept.length,
     before,
     after,
-    fits: after <= limit,
+    tools: toolCost,
+    total: after + toolCost,
+    fits: after + toolCost <= limit,
   };
 }
