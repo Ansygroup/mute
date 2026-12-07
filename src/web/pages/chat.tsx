@@ -963,6 +963,10 @@ export function Chat({
       ?.text?.trim() ||
     '';
   const language: ReceiptLanguage = /[\u0600-\u06FF]/.test(lastUserText) ? 'ar' : 'en';
+  // Connection state comes from the last turn, not from a stored error.
+  const lastReply = [...allMessages].reverse().find((message) => message.role === 'assistant');
+  const lastTurnFailed = Boolean(lastReply?.streamId?.startsWith('model-failure:'));
+  const connectionIssue = lastTurnFailed ? state.configuration.modelIssue : undefined;
   const persistedStreams = new Set(allMessages.map((message) => message.streamId).filter(Boolean));
   const streamEntries = Object.entries(streams).filter(
     ([id, value]) => value && !persistedStreams.has(id),
@@ -2876,19 +2880,19 @@ export function Chat({
             )}
           {state.configuration.llmReady &&
             !state.chatRecovery &&
-            (state.configuration.modelIssue ||
+            (connectionIssue ||
               (modelFailed &&
                 (failedRequest || (modelAdvice && state.configuration.modelAlternative)))) &&
             (() => {
-              const issueSummary = state.configuration.modelIssue
-                ? describeModelFailure(state.configuration.modelIssue.reason)
+              const issueSummary = connectionIssue
+                ? describeModelFailure(connectionIssue.reason)
                 : undefined;
               return (
                 <Notice kind="info">
-                  {state.configuration.modelIssue
+                  {connectionIssue
                     ? issueSummary
                       ? `Your model connection needs attention: ${issueSummary.title}.`
-                      : `Your model connection needs attention: ${state.configuration.modelIssue.reason.replace(/(?<![.!?])$/, '.')}`
+                      : `Your model connection needs attention: ${connectionIssue.reason.replace(/(?<![.!?])$/, '.')}`
                     : 'Your model’s last request failed.'}
                   <span className="notice-actions">
                     {modelAdvice && state.configuration.modelAlternative && (
