@@ -105,6 +105,18 @@ export function memoryModelCandidates(provider: string, model?: string): string[
     .filter((id, index, all) => all.indexOf(id) === index);
 }
 
+/** A provider that just refused is not tried again before a provider that has not: the first
+ *  candidate keeps its place, then every other provider, then the rest of the first provider. */
+export function providerOrder(accessList: ModelAccess[]): ModelAccess[] {
+  const [first, ...rest] = accessList;
+  if (!first) return accessList;
+  return [
+    first,
+    ...rest.filter((access) => access.provider !== first.provider),
+    ...rest.filter((access) => access.provider === first.provider),
+  ];
+}
+
 /** A provider refusing the call: 429, 502 or 503, or the wording providers use for it. */
 export function refusedByProvider(error: unknown): boolean {
   const status = (error as { providerStatus?: number }).providerStatus;
@@ -200,7 +212,7 @@ export function createPiMemoryCurator(options: {
     ) {
       signal?.throwIfAborted();
       const candidates = await options.resolve?.();
-      const accessList = [candidates ?? []].flat() as ModelAccess[];
+      const accessList = providerOrder([candidates ?? []].flat() as ModelAccess[]);
       if (accessList.length > 1) {
         let failedAccess: string | undefined;
         for (const [index, access] of accessList.entries()) {
