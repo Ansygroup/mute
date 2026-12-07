@@ -901,7 +901,9 @@ export function createPiAgent(options: {
           },
           ...(input.restricted
             ? []
-            : [createCodemodeExtension({ inlineBudget: 0, models: false })]),
+            : freeTier
+              ? []
+              : [createCodemodeExtension({ inlineBudget: 0, models: false })]),
           ...(deferred
             ? [
                 (pi: ExtensionAPI) =>
