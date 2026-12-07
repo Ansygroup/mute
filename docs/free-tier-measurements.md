@@ -53,11 +53,18 @@ Keys came from the environment and were never printed or logged.
 | --------------- | ---------------------------------- | ------ | ----- | ---------- |
 | groq            | openai/gpt-oss-20b                 | 200    | OK    | 238–253 ms |
 | gemini          | gemini-2.5-flash                   | 200    | OK    | 542–688 ms |
-| openrouter-free | baidu/ernie-5.5-flash-preview:free | 200    | OK    | 574 ms     |
+| openrouter-free | baidu/ernie-5.5-flash-preview:free | 404    | gone  | 574 ms on 2026-12-06 |
 
 Model ids retired since the 2026-12-05 list and replaced in the chain:
 Groq `llama-3.1-8b-instant` (absent from `/models`), Gemini `gemini-2.0-flash`
 (absent), OpenRouter `meta-llama/llama-3.3-8b-instruct:free` (absent).
+
+On 2026-12-07 OpenRouter's free slug `baidu/ernie-5.5-flash-preview:free`
+answered 404 "This model is unavailable for free. The paid version is available
+now", and `GET /api/v1/models` lists only the paid `baidu/ernie-5.5-flash-preview`.
+No OpenRouter key exists here, so a replacement free slug could not be proven to
+answer 200, and the line was removed rather than guessed. The chain is Groq,
+Gemini and Pollinations; the FreeLLMAPI sidecar and Ollama are local services.
 `gemini-3.8-flash` answered 503 (high demand) for this key on the same day, so
 the chain uses 2.5 Flash.
 
