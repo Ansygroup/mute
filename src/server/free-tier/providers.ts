@@ -71,17 +71,17 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Documented for free models without a top-up.
     requestsPerDay: 50,
   },
-  {
-    name: 'cloudflare-workers-ai',
-    // Account id comes from the environment; without it the provider is unconfigured.
-    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? ''}/ai/v1`,
-    model: '@cf/ibm-granite/granite-4.0-h-micro',
-    keyEnv: 'CLOUDFLARE_API_TOKEN',
-    needs: ['CLOUDFLARE_ACCOUNT_ID'],
-    // Free allocation is 10,000 neurons per day per account and resets daily.
-    // On 2026-12-06 the token authenticated and listed models, but the day's
-    // Neurons were already spent, so inference answered 429. Latency unmeasured.
-  },
+  // Cloudflare Workers AI is deliberately absent: on this account its free
+  // Allocation is spent by image generation before any text request arrives.
+  // Measured 2026-12-07 over the previous 24 hours: 96 requests to
+  // `@cf/black-forest-labs/flux-1-schnell` used 21.72k of the 21.73k neurons
+  // Spent against a 10,000-per-day limit, while all text use together was 12.49
+  // Neurons (`@cf/meta/llama-3.1-8b-instruct-fast`, 2 requests). The text model
+  // This entry named, `@cf/ibm-granite/granite-4.0-h-micro`, answered 429 on both
+  // Requests it received. Cloudflare is an image provider on this account, not a
+  // Text provider, so a text hop here only costs a failed request. The model and
+  // The base URL are recorded in docs/free-tier-measurements.md, and the base URL
+  // Is already in `freeTierBaseUrls` if an image pool is built later.
   // NVIDIA NIM is not in the chain yet: its endpoint answers (GET /v1/models 200,
   // 32 models; POST without a key 401, measured 2026-12-07) and its docs promise a
   // Free trial tier without a card, but no key exists to measure a real reply, and
@@ -93,18 +93,13 @@ export const freeTierChain: readonly FreeProvider[] = [
   // Account, and this project takes no paid key. Measured 2026-12-06.
   // Cerebras is deliberately absent: its signup asks for a card, and this
   // Project takes no paid key. See docs/free-tier-measurements.md.
-  {
-    name: 'regolo',
-    baseUrl: 'https://api.regolo.ai/v1',
-    model: 'gpt-oss-20b',
-    keyEnv: 'REGOLO_API_KEY',
-    // Trial capacity, not a free tier: 30 days, 1M tokens per day, once per
-    // Subscriber, then the account moves to pay-as-you-go. With no key the chain
-    // Skips this entry; when the trial ends the entry fails over on its own.
-    // Zero data retention and no retraining (regolo.ai/zero-data-retention,
-    // Read 2026-12-07). Multiplier x0.5 on the daily allowance for this model.
-    tokensPerDay: 1_000_000,
-  },
+  // Regolo is deliberately absent: what it calls free is a 30-day trial, once per
+  // Subscriber, then pay-as-you-go (regolo.ai/pricing and /faq, read 2026-12-07),
+  // And no key exists for this account, so the entry could never serve a request
+  // And would only cost a failed hop. Its endpoint answers GET /v1/models 200 and
+  // POST without a key 401 (measured 2026-12-07). It comes back as one entry
+  // Behind REGOLO_API_KEY if a trial key ever exists, and its base URL is already
+  // In `freeTierBaseUrls` (src/shared/free-tier.ts).
   {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',

@@ -910,6 +910,15 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   ])
     assert.equal(isFreeTierBaseUrl(keyed), true, keyed);
   assert.equal(isFreeTierBaseUrl('https://api.groq.com/openai/v1/other'), false);
+  // Cloudflare's path carries an account id, so a pattern has to recognise it.
+  assert.equal(
+    isFreeTierBaseUrl('https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1'),
+    true,
+  );
+  assert.equal(
+    isFreeTierBaseUrl('https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1/other'),
+    false,
+  );
   assert.equal(isFreeTierBaseUrl(undefined), false);
   assert.equal(isFreeTierBaseUrl('not a url'), false);
   // A large window leaves the endpoint as the only thing that can compact the schema, so oneOf means full.

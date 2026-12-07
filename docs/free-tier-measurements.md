@@ -117,6 +117,12 @@ Wiring it later is one entry in `freeTierChain` behind `REGOLO_API_KEY`: the
 chain already skips a provider whose key is unset, so the entry would stay inert
 until someone supplies a trial key, and would fail over when the trial ends.
 
+The entry was removed from `freeTierChain` on 2026-12-07 so the code and this
+document say the same thing: it had been wired while no key existed, which cost
+a failed hop on every request that reached it. Its base URL stays in
+`freeTierBaseUrls` (`src/shared/free-tier.ts`), so bringing it back is one entry
+again.
+
 ## Model ids rot faster than keys
 
 A provider that removes a model id breaks the chain even though its key is
@@ -137,6 +143,44 @@ live `/models` list before touching the keys.
 The Cloudflare free allocation is per account per day, so the provider returns
 429 today and is expected to serve again after the daily reset. The chain
 treats that as a normal 429: it cools the provider down and moves on.
+
+## Re-checked 2026-12-07 (12:04-12:05 EET, this host, one real request each)
+
+| Provider              | Model                              | Result     | Detail                                                                                                   |
+| --------------------- | ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| groq                  | openai/gpt-oss-20b                 | 200        | 191 ms; the reply was cut at `max_tokens: 32` by the model's reasoning, the response echoed the model id |
+| pollinations          | openai-fast (served as gpt-oss-20b) | 200        | 306 ms, `user_tier: "anonymous"`, no key                                                                 |
+| cloudflare-workers-ai | @cf/ibm-granite/granite-4.0-h-micro | 429        | "you have used up your daily free allocation of 10,000 neurons", 153 ms                                  |
+| regolo                | gpt-oss-20b                        | not called | no key in the vault, and no key is the reason the entry is gone                                          |
+
+The Cloudflare allocation was already spent at 12:05 EET, so on this account it
+is not a member of the text pool today. The account's Workers AI allocation is
+shared with the blog image pipeline (`Ansygroup/ai-blog`,
+`scripts/phase2/cover.py`, model `@cf/black-forest-labs/flux-1-schnell`), which
+its own docstring notes: "Cloudflare Workers AI's free allocation is a daily cap
+shared by everything on the account". A 429 here therefore says something else
+on the account spent the day's neurons, not that the text chain is misconfigured.
+
+Cloudflare left `freeTierChain` on 2026-12-07 for that reason. Read from the
+account's own Workers AI usage page over the previous 24 hours (2026-12-06
+10:00Z to 2026-12-07 10:10Z):
+
+| Model                                    | Requests | Neurons       |
+| ---------------------------------------- | -------- | ------------- |
+| @cf/black-forest-labs/flux-1-schnell     | 96       | 21.72k        |
+| @cf/meta/llama-3.1-8b-instruct-fast      | 2        | 12.49         |
+| @cf/ibm-granite/granite-4.0-h-micro      | 2        | 0 (both 429)  |
+| @cf/black-forest-labs/flux-2-klein-4b    | 1        | counted above |
+
+The free allocation is 10,000 neurons per day, so the image generations used
+2.17x the day's allowance while every text request on the account together used
+12.49 neurons. The only code in the organisation that calls `flux-1-schnell` is
+the blog cover pipeline (`Ansygroup/ai-blog`, `scripts/phase2/cover.py`), whose
+own docstring notes that Cloudflare's free allocation is "a daily cap shared by
+everything on the account". On this account Cloudflare Workers AI is an image
+provider, not a text provider: a text hop there only costs a failed request, so
+the entry is out of the chain. No free image chain exists in this project yet;
+when one is built, the model id and base URL above are what it should start from.
 
 Ollama stays last on `127.0.0.1:11434` with `qwen3:0.6b` (override with
 `FREE_TIER_OLLAMA_MODEL`). The gateway probes `/models` at startup and every

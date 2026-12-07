@@ -13,9 +13,26 @@ export const freeTierBaseUrls = [
   'http://127.0.0.1:3001/v1',
   // Keyed free providers.
   'https://api.groq.com/openai/v1',
+  // Cloudflare Workers AI and Regolo are free-tier endpoints even though neither
+  // Is in `freeTierChain` today (both are out for reasons recorded in
+  // `src/server/free-tier/providers.ts`). A free-tier endpoint this list does not
+  // Recognise misses the compact tool schema and runs into the provider's
+  // Per-minute token cap, so a provider coming back should not also have to
+  // Remember this list. Cloudflare's path carries an account id, so it is matched
+  // By the pattern below instead of a fixed URL.
+  'https://api.regolo.ai/v1',
   'https://generativelanguage.googleapis.com/v1beta',
   'https://generativelanguage.googleapis.com/v1beta/openai',
   'https://openrouter.ai/api/v1',
+] as const;
+
+/**
+ * Endpoints whose path carries an account id, so no fixed URL can name them. Each
+ * pattern still has to match the whole host and the whole path.
+ */
+const freeTierPatterns = [
+  // Cloudflare Workers AI: `/accounts/<id>/ai/v1`.
+  { host: 'api.cloudflare.com', path: /^\/client\/v4\/accounts\/[^/]+\/ai\/v1$/ },
 ] as const;
 
 /**
@@ -35,5 +52,9 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
   };
   const target = normalize(value);
   if (target === undefined) return false;
-  return freeTierBaseUrls.some((known) => normalize(known) === target);
+  if (freeTierBaseUrls.some((known) => normalize(known) === target)) return true;
+  const parsed = new URL(value);
+  const host = parsed.host.toLowerCase();
+  const path = parsed.pathname.replace(/\/+$/, '');
+  return freeTierPatterns.some((pattern) => pattern.host === host && pattern.path.test(path));
 }
