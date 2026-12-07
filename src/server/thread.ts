@@ -47,7 +47,7 @@ import {
   taskMessageSql,
 } from './turn-chain.ts';
 import { dataRoot, databaseUrl, ownerId } from './config.ts';
-import { ack, delta, refresh, working } from './events.ts';
+import { ack, delta, refresh, trimmed, working } from './events.ts';
 import {
   artifactView,
   localArtifacts,
@@ -3266,6 +3266,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       publishBrowserFile: attachFile,
     });
+    if (result.trimmedContext && turn.channel === 'web' && !turn.background) {
+      const noticed = await pool.query(
+        'UPDATE threads SET trimmed_noticed_at = now() WHERE id = $1 AND trimmed_noticed_at IS NULL RETURNING id',
+        [threadId],
+      );
+      if (noticed.rowCount) trimmed({ ownerId, threadId, turnId });
+    }
     if (!['succeeded', 'waiting_credentials', 'waiting_user'].includes(result.status))
       throw new Error('Invalid turn result.');
     if (taskContext && result.status === 'succeeded' && result.result)

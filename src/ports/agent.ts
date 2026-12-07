@@ -308,6 +308,8 @@ export interface RuntimeResult {
   result?: string;
   spokenReply?: string;
   completed?: string;
+  /** The turn dropped older messages to keep the request inside the plan's ceiling. */
+  trimmedContext?: boolean;
 }
 export interface AgentImage {
   type: 'image';

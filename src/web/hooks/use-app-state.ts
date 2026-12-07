@@ -186,6 +186,13 @@ export function useAppState(accountId?: string) {
           ) {
             if (!threadId.current || data.threadId === threadId.current)
               dispatchStream({ type: 'ack', turnId: data.turnId, threadId: data.threadId });
+          } else if (
+            data.type === 'trimmed' &&
+            typeof data.threadId === 'string' &&
+            typeof data.turnId === 'string'
+          ) {
+            if (!threadId.current || data.threadId === threadId.current)
+              dispatchStream({ type: 'trimmed', turnId: data.turnId, threadId: data.threadId });
           }
           if (
             data.type === 'delta' &&
@@ -239,6 +246,7 @@ export function useAppState(accountId?: string) {
     state,
     streams,
     pendingTurns: streamState.pending,
+    trimmedTurns: streamState.trimmed,
     error,
     connected,
     refresh,

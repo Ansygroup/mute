@@ -4,6 +4,8 @@ interface StreamState {
   completed: string[];
   /** Turns the server has acknowledged but that have not produced text yet. */
   pending: string[];
+  /** Turns that dropped older messages to stay inside the plan's limit. */
+  trimmed: string[];
 }
 
 export type StreamAction =
@@ -22,6 +24,7 @@ export type StreamAction =
       threadId?: string;
     }
   | { type: 'ack'; turnId: string; threadId?: string }
+  | { type: 'trimmed'; turnId: string; threadId?: string }
   | { type: 'thread'; threadId: string };
 
 export const initialStreamState: StreamState = {
@@ -29,6 +32,7 @@ export const initialStreamState: StreamState = {
   active: {},
   completed: [],
   pending: [],
+  trimmed: [],
 };
 const completedStreamLimit = 512;
 
@@ -46,12 +50,16 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
   const threadId = action.threadId ?? state.threadId;
   if (threadId !== state.threadId) {
     if (action.type === 'delta' && state.threadId) return state;
-    state = { threadId, active: {}, completed: [], pending: [] };
+    state = { threadId, active: {}, completed: [], pending: [], trimmed: [] };
   }
   if (action.type === 'thread') return state;
   if (action.type === 'ack') {
     if (state.pending.includes(action.turnId)) return state;
     return { ...state, pending: [...state.pending, action.turnId] };
+  }
+  if (action.type === 'trimmed') {
+    if (state.trimmed.includes(action.turnId)) return state;
+    return { ...state, trimmed: [...state.trimmed, action.turnId] };
   }
   if (action.type === 'persisted') {
     const discarded = new Set(action.discardedTurnIds ?? []);

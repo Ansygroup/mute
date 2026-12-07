@@ -444,6 +444,7 @@ export function createAgentRuntime(dependencies: {
     let lastReplyTo: string | null | undefined;
     let lastPresentation = '';
     let fallbackNoted: string | undefined;
+    let trimmedContext = false;
     let checkInSpent = context.checkIn?.spentUsd ?? 0;
     let checkInPlan = context.checkIn?.planUsd ?? 0;
     let checkInBlocked = false;
@@ -1863,6 +1864,7 @@ export function createAgentRuntime(dependencies: {
             fallbackNoted = event.to;
             console.warn(`model fallback: ${event.from} -> ${event.to}`);
           }
+          if (event.type === 'context_trimmed') trimmedContext = true;
           if (event.type === 'message_start') {
             completeStream();
             streamId = randomUUID();
@@ -2102,6 +2104,7 @@ export function createAgentRuntime(dependencies: {
         ...(waitingMessage && waitingReplyTo ? { replyToMessageId: waitingReplyTo } : {}),
         ...(answerChoices ? { answerChoices } : {}),
         ...(handoffBrowserId ? { handoffBrowserId } : {}),
+        ...(trimmedContext ? { trimmedContext } : {}),
       };
     } finally {
       if (context.taskContext) await Promise.resolve(taskWorkspace?.endTask?.()).catch(() => {});

@@ -1690,3 +1690,9 @@ button.task-chip:is(:hover, :focus-visible) {
     opacity: 0.35;
   }
 }
+
+.chat-page .trim-notice {
+  margin: 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
