@@ -15,8 +15,8 @@ const ceilings: Record<string, number> = {
   'groq/qwen/qwen3.8-27b': 7_000,
   // Measured 2026-12-07 against the live endpoint: 8,000 characters of prompt returned 200,
   // 30,000 and 60,000 returned "413 PAYLOAD_TOO_LARGE ... the free Classic API: 16,000
-  // characters max (about 4,000 tokens), counting messages and tools". Every Pollinations
-  // model shares that ceiling, so it is keyed by provider.
+  // Characters max (about 4,000 tokens), counting messages and tools". Every Pollinations
+  // Model shares that ceiling, so it is keyed by provider.
   'pollinations/*': 4_000,
 };
 
