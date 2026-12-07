@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -35,6 +35,27 @@ import {
 } from '../src/server/preferences.ts';
 import { speechVoices } from '../src/shared/speech.ts';
 import { runProcess, serviceEnvironment } from '../src/providers/process.ts';
+
+/**
+ * Runs a child program from a file, never through --input-type or stdin.
+ *
+ * A child started with `--input-type=module` passes that flag down to anything it
+ * forks, and a fork that gets a file argument dies with ERR_INPUT_TYPE_NOT_ALLOWED
+ * before it runs a line. A file keeps the flag out of the chain.
+ */
+async function runChildScript(
+  script: string,
+  options: { timeoutMs?: number; env?: NodeJS.ProcessEnv } = {},
+): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  const directory = await mkdtemp(join(tmpdir(), 'channel-child-'));
+  const file = join(directory, 'child.mjs');
+  await writeFile(file, script);
+  try {
+    return await runProcess(process.execPath, ['--import', 'tsx', file], options);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
 
 test('speech settings explicitly refresh account voices and keep other voices usable during a provider outage', async (t) => {
   let version = 1;
@@ -570,14 +591,8 @@ test(
       await rm(data, { recursive: true, force: true });
     });
     await admin.query('CREATE SCHEMA ' + schema);
-    const result = await runProcess(
-      process.execPath,
-      [
-        '--import',
-        'tsx',
-        '--input-type=module',
-        '--eval',
-        String.raw`
+    const result = await runChildScript(
+      String.raw`
         import assert from 'node:assert/strict';
         import { randomUUID } from 'node:crypto';
         import { setTimeout as delay } from 'node:timers/promises';
@@ -669,7 +684,6 @@ test(
           await application.app.close();
           await pool.end();
         }`,
-      ],
       {
         timeoutMs: 25_000,
         env: {
@@ -690,14 +704,8 @@ test(
   'saved voice changes reach the next explicit and automatic audio delivery',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async () => {
-    const result = await runProcess(
-      process.execPath,
-      [
-        '--import',
-        'tsx',
-        '--input-type=module',
-        '--eval',
-        String.raw`
+    const result = await runChildScript(
+      String.raw`
         import assert from 'node:assert/strict';
         import { randomUUID } from 'node:crypto';
         import { mkdtemp, rm } from 'node:fs/promises';
@@ -811,7 +819,6 @@ test(
           await admin.end();
           await rm(data, { recursive: true, force: true });
         }`,
-      ],
       {
         timeoutMs: 25_000,
         env: { ...serviceEnvironment(), TEST_DATABASE_URL: process.env.TEST_DATABASE_URL },
