@@ -1726,19 +1726,33 @@ export function createModelService(options: {
         needsReconnect: (credential) => needsReconnect(row.id, { models: row.models, credential }),
       };
     },
-    /** The memory model first, then the agent model of the same connection, so a model that
-     *  refuses a memory call can be replaced by one that answers. */
+    /** The memory model first, then the agent model and the chat model of the same
+     *  connection, so a model that refuses a memory call can be replaced by one that answers. */
     async resolveMemory(): Promise<ModelAccess[]> {
       const first = await service.resolve(true);
       const row = rows.find((candidate) => candidate.id === first.connectionId);
-      const next = row?.models.find(
-        (model) =>
-          model.choice.id === agentModels[row.provider] &&
-          !model.choice.audio &&
-          model.choice.id !== first.definition.choice.id,
-      );
-      if (!next) return [first];
-      return [first, { ...first, definition: next, effort: auxiliaryEffort(next.choice.efforts) }];
+      if (!row) return [first];
+      const wanted = [
+        memoryModels[row.provider],
+        agentModels[row.provider],
+        row.id === selection?.connectionId ? selection.modelId : undefined,
+      ];
+      const list = [first];
+      const seen = new Set([first.definition.choice.id]);
+      for (const id of wanted) {
+        if (!id || seen.has(id)) continue;
+        const definition = row.models.find(
+          (model) => model.choice.id === id && !model.choice.audio,
+        );
+        if (!definition) continue;
+        seen.add(id);
+        list.push({
+          ...first,
+          definition,
+          effort: auxiliaryEffort(definition.choice.efforts),
+        });
+      }
+      return list;
     },
     start,
     cancel,
