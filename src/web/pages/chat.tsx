@@ -143,6 +143,7 @@ function Working({
   writing = false,
   quiet = true,
   routed,
+  acknowledged = false,
 }: {
   items?: Activity[];
   label?: string;
@@ -150,13 +151,16 @@ function Working({
   writing?: boolean;
   quiet?: boolean;
   routed?: MessageWork;
+  acknowledged?: boolean;
 }) {
   const found = items.find((item) => !item.background && !item.taskId);
   const chat = found?.doing === 'queued' ? undefined : found;
   const thinking = !writing && (Boolean(found) || sending);
   const receipt = items.some((item) => !item.background && !item.taskId && item.received)
     ? 'Got your message. I’ll read it after this step.'
-    : null;
+    : acknowledged
+      ? 'Got your message. Starting now.'
+      : null;
   if (!thinking && !label && !receipt && routed)
     return (
       <div className="thinking">
@@ -329,6 +333,7 @@ export function Chat({
   ownerId,
   state,
   streams,
+  pendingTurns = [],
   connected = true,
   refresh,
   initialFocusMessageId,
@@ -352,6 +357,7 @@ export function Chat({
   ownerId: string;
   state: AppState;
   streams: Record<string, string>;
+  pendingTurns?: string[];
   connected?: boolean;
   refresh(): Promise<void>;
   initialFocusMessageId?: string;
@@ -936,6 +942,8 @@ export function Chat({
     ([id, value]) => value && !persistedStreams.has(id),
   );
   const streamIds = new Set(streamEntries.map(([id]) => id));
+  // Server acknowledged the message and no text arrived yet: show a short receipt.
+  const acknowledged = pendingTurns.length > 0 && !streamEntries.length;
   const arrivals = useRef({ threadId, keys: new Set<string>() });
   if (arrivals.current.threadId !== threadId) arrivals.current = { threadId, keys: new Set() };
   const arriving = (message: Message) => {
@@ -2680,6 +2688,7 @@ export function Chat({
                   items={connected ? (holding && finishing ? [finishing, ...live] : live) : []}
                   sending={sending}
                   writing={Boolean(streamEntries.length) && finishing?.doing !== 'tool'}
+                  acknowledged={acknowledged}
                   quiet={!streamEntries.length}
                   routed={connected ? routed : undefined}
                 />

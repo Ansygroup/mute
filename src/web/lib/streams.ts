@@ -2,6 +2,8 @@ interface StreamState {
   threadId: string;
   active: Record<string, { turnId: string; text: string }>;
   completed: string[];
+  /** Turns the server has acknowledged but that have not produced text yet. */
+  pending: string[];
 }
 
 export type StreamAction =
@@ -19,12 +21,14 @@ export type StreamAction =
       discardedTurnIds?: string[];
       threadId?: string;
     }
+  | { type: 'ack'; turnId: string; threadId?: string }
   | { type: 'thread'; threadId: string };
 
 export const initialStreamState: StreamState = {
   threadId: '',
   active: {},
   completed: [],
+  pending: [],
 };
 const completedStreamLimit = 512;
 
@@ -42,9 +46,13 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
   const threadId = action.threadId ?? state.threadId;
   if (threadId !== state.threadId) {
     if (action.type === 'delta' && state.threadId) return state;
-    state = { threadId, active: {}, completed: [] };
+    state = { threadId, active: {}, completed: [], pending: [] };
   }
   if (action.type === 'thread') return state;
+  if (action.type === 'ack') {
+    if (state.pending.includes(action.turnId)) return state;
+    return { ...state, pending: [...state.pending, action.turnId] };
+  }
   if (action.type === 'persisted') {
     const discarded = new Set(action.discardedTurnIds ?? []);
     return closeStreams(state, [
@@ -54,6 +62,10 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
         .map(([id]) => id),
     ]);
   }
+  const pending = state.pending.includes(action.turnId)
+    ? state.pending.filter((turnId) => turnId !== action.turnId)
+    : state.pending;
+  state = pending === state.pending ? state : { ...state, pending };
   const id = action.streamId || `turn:${action.turnId}`;
   if (action.done) return closeStreams(state, [id]);
   if (!action.text || state.completed.includes(id)) return state;
