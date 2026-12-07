@@ -1,7 +1,20 @@
 import type { FreeProvider } from './router.ts';
 
 // The free-tier provider chain, in the order the project owner asked for:
-// Groq, Google AI Studio (Gemini), then OpenRouter's free models.
+// Google AI Studio (Gemini), then Groq, then the rest, with the keyless
+// Pollinations tier as the safety net after them.
+//
+// Gemini is first because it is the fastest free provider measured from inside
+// The client: 4.2 s to first reply on a cold chat, against 44 s for Pollinations
+// On the same chat. Its free tier answers 15 requests per minute per project per
+// Model (measured 2026-12-07 from the 429 quota value), so a burst still falls
+// Through to Groq within the same turn, without the user seeing a provider name.
+//
+// The compact tool schema (`src/shared/free-tier.ts`) follows the key, not the
+// Connection: any Groq, Gemini or OpenRouter key gets it, including a paid one.
+// There is no paid/free signal on a connection to split them, so this is a
+// Deliberate policy, not an oversight.
+//
 // Quota numbers are documented estimates (labeled in docs/free-tier-measurements.md);
 // The router learns the real ceilings from observed 429 responses at runtime.
 // Keys are read from the named environment variables only.
@@ -19,15 +32,6 @@ export const freeTierChain: readonly FreeProvider[] = [
     keyEnv: 'FREELLMAPI_KEY',
   },
   {
-    name: 'groq',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    model: 'openai/gpt-oss-20b',
-    keyEnv: 'GROQ_API_KEY',
-    requestsPerMinute: 30,
-    // Documented for some models; varies by model.
-    requestsPerDay: 1_000,
-  },
-  {
     name: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     model: 'gemini-2.5-flash',
@@ -35,6 +39,15 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Free tier is per-project and per-model.
     // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
     // Uses 2.5 Flash, which answered 200.
+  },
+  {
+    name: 'groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'openai/gpt-oss-20b',
+    keyEnv: 'GROQ_API_KEY',
+    requestsPerMinute: 30,
+    // Documented for some models; varies by model.
+    requestsPerDay: 1_000,
   },
   {
     name: 'openrouter-free',
