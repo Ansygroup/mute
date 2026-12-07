@@ -3,6 +3,7 @@ import { presentationInputSchema, type Presentation } from '../shared/presentati
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
+import type { OutputEvidence } from '../shared/output-rules.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -1290,6 +1291,7 @@ export function createAgentRuntime(dependencies: {
           answerFirst();
           await readFirst();
         });
+      const produced: OutputEvidence[] = [];
       const shared = {
         context: {
           ...context,
@@ -1365,6 +1367,7 @@ export function createAgentRuntime(dependencies: {
               }
             : undefined,
         confirm,
+        evidence: () => produced,
         visited: (browserId: string, url: string) => {
           const host = URL.parse(url)?.host;
           if (host) sites.set(browserId, host);
@@ -1687,6 +1690,7 @@ export function createAgentRuntime(dependencies: {
           await store.record(context.turnId, call).catch(() => {});
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
+          produced.push({ source: name, id: call.id, version: 'done' });
           return result;
         },
         shouldStop: (results) => {
