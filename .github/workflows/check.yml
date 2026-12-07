@@ -5,9 +5,14 @@ on:
     branches: [main]
   pull_request:
     # A docs-only change cannot break the build; it should not take a runner slot.
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
+    # Markdown under src/ is not docs: a skill's SKILL.md is product content, gated by
+    # tests/skill-compat.test.ts, so it has to run the checks it is tested by.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!**/*.md'
+      - 'src/**/*.md'
 
 # A new push to the same branch makes the previous run pointless: cancel it.
 concurrency:
