@@ -37,6 +37,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
 import { isFreeTierBaseUrl } from '../../shared/free-tier.ts';
+import { compactLoadedTools } from '../../shared/tool-loadout.ts';
 import { providerDecision } from '../../shared/no-training.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
@@ -973,9 +974,13 @@ export function createPiAgent(options: {
                             guided.add(deferred.namespace);
                             return [{ type: 'text' as const, text: deferred.guide }];
                           });
+                          // One short line per loaded tool: the schema arrives in
+                          // The next request's declarations, so the long description
+                          // Is paid for twice and buys nothing.
+                          const compacted = compactLoadedTools(result.content);
                           return guides.length
-                            ? { ...result, content: [...result.content, ...guides] }
-                            : result;
+                            ? { ...result, content: [...compacted, ...guides] }
+                            : { ...result, content: compacted };
                         },
                       }),
                   }),
