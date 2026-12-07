@@ -40,13 +40,15 @@ The library combines task guides in [`src/runtime/skills`](https://github.com/An
 | `events-and-leisure`      | `business-finance`      | `calendar`               |
 | `family-admin`            | `customer-support`      | `data-and-spreadsheets`  |
 | `food-and-groceries`      | `ecommerce-operations`  | `documents-and-forms`    |
-|                           | `esign-fields`          |                          |
+| `food-ordering`           | `esign-fields`          |                          |
 | `health-admin`            | `hiring-and-career`     | `files-and-knowledge`    |
 | `home-services`           | `project-operations`    | `inbox`                  |
 |                           |                         | `outbound-messages`      |
 | `learning-and-study`      | `sales-and-crm`         | `research`               |
 | `personal-finance`        | `software-and-websites` | `writing-and-content`    |
 | `privacy-and-accounts`    | `n8n`                   | `visual-replies`         |
+| `restaurant-booking`      |                         |                          |
+| `rideshare`               |                         |                          |
 | `shopping`                | `nod`                   |                          |
 | `spoken-replies`          |                         |                          |
 | `subscriptions-and-bills` |                         |                          |
