@@ -57,20 +57,11 @@ export const freeTierChain: readonly FreeProvider[] = [
     // "Does not train" (read 2026-12-07), so it serves the default route.
     requestsPerDay: 1_000,
   },
-  {
-    name: 'openrouter-free',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'baidu/ernie-5.5-flash-preview:free',
-    keyEnv: 'OPENROUTER_API_KEY',
-    // Opt-in only: OpenRouter's account setting allows routing to providers that
-    // May train on prompts, and its own provider table marks some "May train"
-    // (https://openrouter.ai/docs/features/privacy-and-logging, read 2026-12-07).
-    trainsOnPrompts: true,
-    optIn: true,
-    requestsPerMinute: 20,
-    // Documented for free models without a top-up.
-    requestsPerDay: 50,
-  },
+  // OpenRouter is deliberately absent: its free slug `baidu/ernie-5.5-flash-preview:free`
+  // Is gone from the catalog (GET /api/v1/models on 2026-12-07 lists only the paid
+  // `baidu/ernie-5.5-flash-preview`), and a request for the free slug answers 404
+  // "This model is unavailable for free". A replacement could not be proven to answer
+  // 200 because no OpenRouter key exists here, so the line is out rather than guessed.
   // Cloudflare Workers AI is deliberately absent: on this account its free
   // Allocation is spent by image generation before any text request arrives.
   // Measured 2026-12-07 over the previous 24 hours: 96 requests to
