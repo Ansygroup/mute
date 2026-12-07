@@ -353,6 +353,16 @@ export function createAgentRuntime(dependencies: {
     decide(turnId: string): Promise<Array<{ call: PendingCall; decision: CallDecision }>>;
     clear(turnId: string): Promise<void>;
   };
+  /*
+   * Counts which tools a turn actually used, so what stays always-on is chosen from data.
+   * It keeps names and sizes only: never arguments, results or message text.
+   */
+  toolUsage?: {
+    record(
+      turnId: string,
+      entry: { name: string; argumentCharacters: number; resultCharacters: number },
+    ): void;
+  };
   keepWarm?(threadId: string): Promise<boolean>;
   prepareMemory?(
     context: RuntimeContext,
@@ -1726,8 +1736,16 @@ export function createAgentRuntime(dependencies: {
         timeZone: context.timeZone,
         runTool: async (name, params, run, options) => {
           const inner = sandboxTool(execution, workspace.path);
+          const counted = (result: AgentToolResult) => {
+            dependencies.toolUsage?.record(context.turnId, {
+              name,
+              argumentCharacters: JSON.stringify(params ?? null).length,
+              resultCharacters: JSON.stringify(result ?? null).length,
+            });
+            return result;
+          };
           const store = dependencies.pendingCalls;
-          if (!store || options?.nested) return inner(name, params, run, options);
+          if (!store || options?.nested) return counted(await inner(name, params, run, options));
           const call = {
             id: randomUUID(),
             tool: name,
@@ -1740,7 +1758,7 @@ export function createAgentRuntime(dependencies: {
           // A resumed turn then decides from that row.
           // Only a returned result marks it done.
           await store.record(context.turnId, call).catch(() => {});
-          const result = await inner(name, params, run, options);
+          const result = counted(await inner(name, params, run, options));
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
           gateFor(context.threadId)?.record(name, result);
