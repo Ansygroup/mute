@@ -37,6 +37,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
 import { isFreeTierBaseUrl } from '../../shared/free-tier.ts';
+import { providerDecision } from '../../shared/no-training.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
 import { earlierResultCharacters, fitFixedOverhead } from './compression.ts';
@@ -770,6 +771,18 @@ export function createPiAgent(options: {
         ),
       ];
       const freeTier = isFreeTierBaseUrl(access?.definition.spec.baseUrl);
+      // The one gate for owner content, at the point the request would leave the
+      // Process: a provider whose terms allow it to train on what it receives never
+      // Gets a request carrying the owner's files. Ordering the free-tier chain does
+      // Not gate this, because a keyed provider is called through its own adapter.
+      const gate = providerDecision(
+        access?.definition.spec.baseUrl,
+        manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
+      );
+      if (gate.allowed !== true) {
+        input.onEvent({ type: 'error', message: gate.reason });
+        throw new Error(gate.reason);
+      }
       // A free-tier request is capped at a fixed character budget, and the tool declarations
       // Are most of it. Only the tools a first conversation needs are declared; every other
       // Tool stays in the loadout as deferred, reachable through mute_tool_search.

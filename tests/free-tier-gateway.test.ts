@@ -46,9 +46,9 @@ const okResponse = (name: string, body?: unknown) =>
     headers: { 'content-type': 'application/json' },
   });
 
-function gateway(chain: FreeProvider[], fetchFn: typeof fetch) {
+function gateway(chain: FreeProvider[], fetchFn: typeof fetch, allowOptIn = false) {
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain, fetchFn, probe: false });
+  const handle = registerFreeTierGateway(app, { chain, fetchFn, probe: false, allowOptIn });
   return { app, handle };
 }
 
@@ -450,7 +450,7 @@ test('a 429 from Gemini on the shipped chain answers from Groq without naming it
       });
     return okResponse('groq');
   }) as unknown as typeof fetch;
-  const { app, handle } = gateway([...freeTierChain], fetchFn);
+  const { app, handle } = gateway([...freeTierChain], fetchFn, true);
   const res = await app.inject({
     method: 'POST',
     url: '/v1/chat/completions',
