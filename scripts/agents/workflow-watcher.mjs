@@ -51,6 +51,27 @@ const models = [
 const errors = messages.filter((message) => message.stopReason === 'error' || message.errorMessage);
 const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
 const replyCommitted = Boolean(lastAssistant && lastAssistant.stopReason !== 'error');
+// Did the turn actually reply? This is the field that found the turns of
+// 2026-12-07 that ended with no answer at all. Two facts, kept apart because
+// They fail differently: the model committed an answer (replyCommitted), and
+// The owner was sent one (replySent, a send_message call). A turn can commit
+// An empty answer and send nothing.
+const toolCalls = messages.flatMap((message) =>
+  Array.isArray(message.content)
+    ? message.content.filter((part) => part && part.type === 'toolCall')
+    : [],
+);
+const replySent = toolCalls.some((call) => call.name === 'send_message');
+const replyText =
+  typeof lastAssistant?.content === 'string'
+    ? lastAssistant.content
+    : Array.isArray(lastAssistant?.content)
+      ? lastAssistant.content
+          .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
+          .map((part) => part.text)
+          .join('')
+      : '';
+const replied = replyCommitted && (replySent || replyText.trim().length > 0);
 
 let catalog = null;
 try {
@@ -83,6 +104,9 @@ const claims = {
   errors: errors.length,
   firstError: errors[0]?.errorMessage ? String(errors[0].errorMessage).slice(0, 200) : null,
   replyCommitted,
+  replySent,
+  replyCharacters: replyText.length,
+  replied,
   catalog,
 };
 const inputsHash = createHash('sha256')
@@ -97,11 +121,7 @@ if (brokenLines > 0) missing.push('unparsable trace lines: ' + brokenLines);
 if (!catalog || catalog.error) missing.push('capability catalog unreadable');
 if (claims.userMessages < 1) missing.push('no user message in the trace');
 
-const verdict = missing.length
-  ? 'blocked'
-  : replyCommitted && claims.errors === 0
-    ? 'pass'
-    : 'fail';
+const verdict = missing.length ? 'blocked' : replied && claims.errors === 0 ? 'pass' : 'fail';
 
 const record = {
   agent: 'workflow-watcher',
