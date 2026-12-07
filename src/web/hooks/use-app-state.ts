@@ -180,6 +180,14 @@ export function useAppState(accountId?: string) {
             void refresh();
           }
           if (
+            data.type === 'ack' &&
+            typeof data.threadId === 'string' &&
+            typeof data.turnId === 'string'
+          ) {
+            if (!threadId.current || data.threadId === threadId.current)
+              dispatchStream({ type: 'ack', turnId: data.turnId, threadId: data.threadId });
+          }
+          if (
             data.type === 'delta' &&
             typeof data.threadId === 'string' &&
             typeof data.turnId === 'string' &&
@@ -227,5 +235,13 @@ export function useAppState(accountId?: string) {
   const streams = Object.fromEntries(
     Object.entries(streamState.active).map(([id, stream]) => [id, stream.text]),
   );
-  return { state, streams, error, connected, refresh, resetConversation };
+  return {
+    state,
+    streams,
+    pendingTurns: streamState.pending,
+    error,
+    connected,
+    refresh,
+    resetConversation,
+  };
 }

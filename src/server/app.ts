@@ -856,7 +856,9 @@ export async function createApp(dependencies: AppDependencies = {}) {
                 }
               : event.type === 'trace' && event.ownerId === ownerId
                 ? { type: 'trace', turnId: event.turnId }
-                : undefined;
+                : event.type === 'ack' && event.ownerId === ownerId
+                  ? { type: 'ack', threadId: event.threadId, turnId: event.turnId }
+                  : undefined;
       if (payload && !reply.raw.destroyed) reply.raw.write(`data: ${JSON.stringify(payload)}\n\n`);
     };
     send({ type: 'refresh' });

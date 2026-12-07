@@ -47,7 +47,7 @@ import {
   taskMessageSql,
 } from './turn-chain.ts';
 import { dataRoot, databaseUrl, ownerId } from './config.ts';
-import { delta, refresh, working } from './events.ts';
+import { ack, delta, refresh, working } from './events.ts';
 import {
   artifactView,
   localArtifacts,
@@ -1176,6 +1176,7 @@ export async function submitUserMessage(
     );
     if (live) await sendDrain(client, thread.id, startAfter ?? undefined);
     markInserted();
+    ack({ ownerId, threadId: thread.id, turnId });
     return { threadId: thread.id, turnId, messageId };
   };
   let result: SubmitUserMessageResult;

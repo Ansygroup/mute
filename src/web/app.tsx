@@ -1,4 +1,14 @@
-import { type ComponentType, type ReactNode, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  type ReactNode,
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ArrowLeft } from './components/icons';
 import { Chat } from './pages/chat';
 import { useAppState } from './hooks/use-app-state';
@@ -8,9 +18,7 @@ import { prefetchPageData } from './hooks/use-page-data';
 import { Button, Notice } from './components/ui';
 import { ChatSkeleton } from './components/startup';
 
-function lazyPage(
-  factory: () => Promise<{ default: ComponentType<Record<string, unknown>> }>,
-) {
+function lazyPage(factory: () => Promise<{ default: ComponentType<Record<string, unknown>> }>) {
   const Component = lazy(factory);
   return function LazyPage(props: Record<string, unknown>) {
     return (
@@ -22,19 +30,41 @@ function lazyPage(
 }
 
 type AnyComponent = ComponentType<Record<string, unknown>>;
-const Usage = lazyPage(() => import('./pages/usage').then((m) => ({ default: m.Usage as AnyComponent })));
-const Vault = lazyPage(() => import('./pages/vault').then((m) => ({ default: m.Vault as AnyComponent })));
-const Apps = lazyPage(() => import('./pages/apps').then((m) => ({ default: m.Apps as AnyComponent })));
-const Channels = lazyPage(() => import('./pages/channels').then((m) => ({ default: m.Channels as AnyComponent })));
-const Payment = lazyPage(() => import('./pages/payment').then((m) => ({ default: m.Payment as AnyComponent })));
-const Scheduled = lazyPage(() => import('./pages/tasks').then((m) => ({ default: m.Scheduled as AnyComponent })));
-const PreparedWork = lazyPage(() => import('./pages/prepared').then((m) => ({ default: m.PreparedWork as AnyComponent })));
-const BrowserWindow = lazyPage(() => import('./pages/browser').then((m) => ({ default: m.BrowserWindow as AnyComponent })));
-const Privacy = lazyPage(() => import('./pages/privacy').then((m) => ({ default: m.Privacy as AnyComponent })));
-const Templates = lazyPage(() => import('./pages/templates').then((m) => ({ default: m.Templates as AnyComponent })));
+const Usage = lazyPage(() =>
+  import('./pages/usage').then((m) => ({ default: m.Usage as AnyComponent })),
+);
+const Vault = lazyPage(() =>
+  import('./pages/vault').then((m) => ({ default: m.Vault as AnyComponent })),
+);
+const Apps = lazyPage(() =>
+  import('./pages/apps').then((m) => ({ default: m.Apps as AnyComponent })),
+);
+const Channels = lazyPage(() =>
+  import('./pages/channels').then((m) => ({ default: m.Channels as AnyComponent })),
+);
+const Payment = lazyPage(() =>
+  import('./pages/payment').then((m) => ({ default: m.Payment as AnyComponent })),
+);
+const Scheduled = lazyPage(() =>
+  import('./pages/tasks').then((m) => ({ default: m.Scheduled as AnyComponent })),
+);
+const PreparedWork = lazyPage(() =>
+  import('./pages/prepared').then((m) => ({ default: m.PreparedWork as AnyComponent })),
+);
+const BrowserWindow = lazyPage(() =>
+  import('./pages/browser').then((m) => ({ default: m.BrowserWindow as AnyComponent })),
+);
+const Privacy = lazyPage(() =>
+  import('./pages/privacy').then((m) => ({ default: m.Privacy as AnyComponent })),
+);
+const Templates = lazyPage(() =>
+  import('./pages/templates').then((m) => ({ default: m.Templates as AnyComponent })),
+);
 import { taskTemplates } from './lib/task-templates';
 import { visibleFeatures as featureList } from './pages/features';
-const Onboarding = lazyPage(() => import('./pages/onboarding').then((m) => ({ default: m.Onboarding as AnyComponent })));
+const Onboarding = lazyPage(() =>
+  import('./pages/onboarding').then((m) => ({ default: m.Onboarding as AnyComponent })),
+);
 import { SetupProgress } from './components/setup-progress';
 import { ServerAccess } from './components/server-access';
 import { Sidebar } from './components/sidebar';
@@ -135,9 +165,8 @@ function Workspace({
   settings: ReactNode;
   onReturnToMemory?(): void;
 }) {
-  const { state, streams, error, connected, refresh, resetConversation } = useAppState(
-    session.user!.id,
-  );
+  const { state, streams, pendingTurns, error, connected, refresh, resetConversation } =
+    useAppState(session.user!.id);
   const unread = useChatUnread(session.user!.id, state);
   useBrowserNotifications(session.user!.id, state);
   useSavedDateFormat();
@@ -269,6 +298,7 @@ function Workspace({
                   ownerId={session.user!.id}
                   state={state}
                   streams={streams}
+                  pendingTurns={pendingTurns}
                   connected={connected}
                   refresh={refresh}
                   initialFocusMessageId={pendingMessageFocus}
@@ -343,32 +373,26 @@ function Workspace({
       </div>
       <CommandPalette
         actions={[
-          ...sidebarItems.map(
-            (item): PaletteAction => ({
-              id: `nav-${item.path}`,
-              label: `Go to ${item.label}`,
-              hint: item.key,
-              run: () => navigate(item.path),
-            }),
-          ),
-          ...featureList.map(
-            (feature): PaletteAction => ({
-              id: `feature-${feature.name}`,
-              label: feature.name,
-              keywords: feature.description,
-              hint: 'run',
-              run: () => askInChat(`Run ${feature.command}`),
-            }),
-          ),
-          ...taskTemplates.map(
-            (template): PaletteAction => ({
-              id: `template-${template.id}`,
-              label: `Template: ${template.title}`,
-              keywords: `${template.project} ${template.summary}`,
-              hint: 'draft',
-              run: () => draftInChat(template.brief),
-            }),
-          ),
+          ...sidebarItems.map((item): PaletteAction => ({
+            id: `nav-${item.path}`,
+            label: `Go to ${item.label}`,
+            hint: item.key,
+            run: () => navigate(item.path),
+          })),
+          ...featureList.map((feature): PaletteAction => ({
+            id: `feature-${feature.name}`,
+            label: feature.name,
+            keywords: feature.description,
+            hint: 'run',
+            run: () => askInChat(`Run ${feature.command}`),
+          })),
+          ...taskTemplates.map((template): PaletteAction => ({
+            id: `template-${template.id}`,
+            label: `Template: ${template.title}`,
+            keywords: `${template.project} ${template.summary}`,
+            hint: 'draft',
+            run: () => draftInChat(template.brief),
+          })),
         ]}
       />
     </div>

@@ -136,6 +136,17 @@ function Welcome() {
     </div>
   );
 }
+type ReceiptLanguage = 'ar' | 'en';
+
+/** The owner reads Arabic and English; the receipt follows the message it answers. */
+const receipts = {
+  acknowledged: { en: 'Got your message. Starting now.', ar: 'وصلتني رسالتك، وبدأت فيها.' },
+  after: {
+    en: 'Got your message. I’ll read it after this step.',
+    ar: 'وصلتني رسالتك، وهقراها بعد الخطوة دي.',
+  },
+};
+
 function Working({
   items = [],
   label,
@@ -143,6 +154,8 @@ function Working({
   writing = false,
   quiet = true,
   routed,
+  language = 'en',
+  acknowledged,
 }: {
   items?: Activity[];
   label?: string;
@@ -150,13 +163,17 @@ function Working({
   writing?: boolean;
   quiet?: boolean;
   routed?: MessageWork;
+  language?: ReceiptLanguage;
+  acknowledged?: ReceiptLanguage;
 }) {
   const found = items.find((item) => !item.background && !item.taskId);
   const chat = found?.doing === 'queued' ? undefined : found;
   const thinking = !writing && (Boolean(found) || sending);
   const receipt = items.some((item) => !item.background && !item.taskId && item.received)
-    ? 'Got your message. I’ll read it after this step.'
-    : null;
+    ? receipts.after[language]
+    : acknowledged
+      ? receipts.acknowledged[acknowledged]
+      : null;
   if (!thinking && !label && !receipt && routed)
     return (
       <div className="thinking">
@@ -329,6 +346,7 @@ export function Chat({
   ownerId,
   state,
   streams,
+  pendingTurns = [],
   connected = true,
   refresh,
   initialFocusMessageId,
@@ -352,6 +370,7 @@ export function Chat({
   ownerId: string;
   state: AppState;
   streams: Record<string, string>;
+  pendingTurns?: string[];
   connected?: boolean;
   refresh(): Promise<void>;
   initialFocusMessageId?: string;
@@ -751,6 +770,7 @@ export function Chat({
     targetValidation.current = { ...targetValidation.current, confirmedTargetIds };
     setConfirmedReplyTargets({ threadId, epoch, ids: confirmedTargetIds });
   }
+  const lastSent = useRef('');
   const acknowledgedIds = useRef(persistedIds);
   acknowledgedIds.current = persistedIds;
   const retiredHistoryEpoch = useRef({ threadId, epoch: historyEpoch });
@@ -931,11 +951,22 @@ export function Chat({
       .catch((cause) => setError(errorMessage(cause)))
       .finally(() => setWelcoming(false));
   }, []);
+  const lastUserText =
+    lastSent.current ||
+    [...allMessages]
+      .reverse()
+      .find((message) => message.role === 'user')
+      ?.text?.trim() ||
+    '';
+  const language: ReceiptLanguage = /[\u0600-\u06FF]/.test(lastUserText) ? 'ar' : 'en';
   const persistedStreams = new Set(allMessages.map((message) => message.streamId).filter(Boolean));
   const streamEntries = Object.entries(streams).filter(
     ([id, value]) => value && !persistedStreams.has(id),
   );
   const streamIds = new Set(streamEntries.map(([id]) => id));
+  // Server acknowledged the message and no text arrived yet: show a short receipt.
+  const acknowledged: ReceiptLanguage | undefined =
+    pendingTurns.length > 0 && !streamEntries.length ? language : undefined;
   const arrivals = useRef({ threadId, keys: new Set<string>() });
   if (arrivals.current.threadId !== threadId) arrivals.current = { threadId, keys: new Set() };
   const arriving = (message: Message) => {
@@ -1386,6 +1417,7 @@ export function Chat({
       setError('Send /clear as a text message without attachments or a recording.');
       return { sent: false, restoreText: true, restoreRecording: true };
     }
+    lastSent.current = displayText ?? value;
     unreadPositioned.current = currentUnreadVisit.current;
     const replyId = reply?.id;
     questionAnswer ??=
@@ -2680,6 +2712,8 @@ export function Chat({
                   items={connected ? (holding && finishing ? [finishing, ...live] : live) : []}
                   sending={sending}
                   writing={Boolean(streamEntries.length) && finishing?.doing !== 'tool'}
+                  language={language}
+                  acknowledged={acknowledged}
                   quiet={!streamEntries.length}
                   routed={connected ? routed : undefined}
                 />
