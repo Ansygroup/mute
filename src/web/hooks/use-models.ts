@@ -8,6 +8,7 @@ import type {
 } from '../../shared/models';
 import { usePageData } from './use-page-data';
 import { defaultEffort, defaultModel } from '../../shared/model-defaults';
+import { freeTierDefaultModel } from '../../shared/free-tier';
 import { ApiError, api, errorMessage, post } from '../lib/api';
 import { connectionUrl } from '../lib/connection-url';
 import { desktopLinksAvailable, openConnection } from '../lib/desktop';
@@ -144,7 +145,14 @@ export function modelSelection(source: ModelConnection, modelId: string): ModelS
 }
 
 export function recommendedModel(source: ModelConnection) {
-  return defaultModel(source.provider, source.models, source.method);
+  const free = freeTierDefaultModel(
+    source.provider,
+    source.models.map((model) => model.id),
+  );
+  return (
+    source.models.find((model) => model.id === free) ??
+    defaultModel(source.provider, source.models, source.method)
+  );
 }
 
 export function useModelSignIn(

@@ -59,6 +59,7 @@ import type { SettingActor } from './analytics-settings.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
 import { silentFallbackModels } from './free-tier/fallback.ts';
+import { freeTierDefaultModel } from '../shared/free-tier.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
 import { afterCommit } from './transaction.ts';
 
@@ -382,6 +383,7 @@ export function createModelService(options: {
   let selection: ModelSelection | null = null;
   let routes: ModelRoutes = {};
   let backups: ModelSelection[] = [];
+  let trainingAck: string[] = [];
   let starting: Promise<unknown> = Promise.resolve();
   const pendingControllers = new Set<AbortController>();
   let closed = false;
@@ -474,6 +476,7 @@ export function createModelService(options: {
     selection = state.selection;
     routes = state.routes;
     backups = state.backups;
+    trainingAck = state.trainingAck;
     checkSelection(state);
     options.changed?.();
   }
@@ -1013,9 +1016,14 @@ export function createModelService(options: {
     }
     const configuredModel =
       managed && options.bootstrap?.provider === provider ? options.bootstrap.model : undefined;
+    const freeDefault = freeTierDefaultModel(
+      provider,
+      choices.map((model) => model.id),
+    );
     const preferred = configuredModel
       ? choices.find((model) => model.id === configuredModel)
-      : defaultModel(provider, choices, method);
+      : (choices.find((model) => model.id === freeDefault) ??
+        defaultModel(provider, choices, method));
     if (
       preferred &&
       status === 'connected' &&
@@ -1421,6 +1429,15 @@ export function createModelService(options: {
         })),
       ];
     },
+    /** Records that the owner accepted a connection whose free tier trains on his messages. */
+    async acknowledgeTraining(value: ModelSelection) {
+      const choice = modelSelectionInput.parse(value);
+      const key = `${choice.connectionId}:${choice.modelId}`;
+      await store.change((state) => {
+        if (!state.trainingAck.includes(key)) state.trainingAck = [...state.trainingAck, key];
+      });
+      await reload();
+    },
     async setBackups(value: ModelSelection[]) {
       const list = modelBackupsInput.parse(value);
       await store.change((state) => {
@@ -1501,6 +1518,7 @@ export function createModelService(options: {
         ...(selectionIssue ? { selectionIssue } : {}),
         routes,
         backups,
+        ...(trainingAck.length ? { trainingAck } : {}),
         light: lightModel(),
         ...(unpriced ? { unpricedPreparationModel: unpriced } : {}),
       };
@@ -1843,6 +1861,10 @@ export function createModelService(options: {
         });
         routes.put('/api/models/selection', async (request) => {
           await service.select(modelSelectionInput.parse(request.body));
+          return service.view();
+        });
+        routes.put('/api/models/training-ack', async (request) => {
+          await service.acknowledgeTraining(modelSelectionInput.parse(request.body));
           return service.view();
         });
         routes.put('/api/models/backups', async (request) => {

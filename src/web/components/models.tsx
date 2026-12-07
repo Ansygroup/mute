@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { freeTierTrainsOnPrompts } from '../../shared/free-tier';
 import {
   Brain,
   Check,
@@ -1187,6 +1188,26 @@ export function ModelPicker({
     if (item.top < bounds.top) viewport.scrollTop -= bounds.top - item.top;
     else if (item.bottom > bounds.bottom) viewport.scrollTop += item.bottom - bounds.bottom;
   }
+  async function acceptTraining(key: string) {
+    const choice = current.current.find((value) => value.key === key);
+    if (!choice) return;
+    const saved = await models.change(
+      '/api/models/training-ack',
+      'PUT',
+      modelSelection(choice.source, choice.item.id),
+    );
+    if (!saved) return;
+    setTrainingPrompt(null);
+    await choose(key);
+  }
+
+  function trainingAccepted(choice: { source: { id: string }; item: { id: string } }) {
+    const acknowledged = (models.data as { trainingAck?: string[] } | undefined)?.trainingAck ?? [];
+    return acknowledged.includes(`${choice.source.id}:${choice.item.id}`);
+  }
+
+  const [trainingPrompt, setTrainingPrompt] = useState<string | null>(null);
+
   async function choose(key: string) {
     if (busy) return;
     if (target) {
@@ -1207,6 +1228,10 @@ export function ModelPicker({
     }
     const choice = current.current.find((value) => value.key === key);
     if (!choice || (choice.item.audio && !choice.item.textModelName)) return;
+    if (freeTierTrainsOnPrompts(choice.source.provider) && !trainingAccepted(choice)) {
+      setTrainingPrompt(key);
+      return;
+    }
     const capture = analyticsForCurrentSession();
     if (
       await models.change(
@@ -1447,6 +1472,25 @@ export function ModelPicker({
                     </button>
                   );
                 })}
+              </div>
+            )}
+            {trainingPrompt && (
+              <div className="model-consent" role="alert">
+                <p>
+                  This provider&rsquo;s free tier uses your messages to train its models, and human
+                  reviewers may read them. Enabling it is your call.
+                </p>
+                <Button type="button" size="sm" onClick={() => void acceptTraining(trainingPrompt)}>
+                  Enable anyway
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setTrainingPrompt(null)}
+                >
+                  Cancel
+                </Button>
               </div>
             )}
             {groups.map(({ source, choices: group }) => (

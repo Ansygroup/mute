@@ -4,10 +4,14 @@ import { memoryModelCandidates, refusedByProvider } from '../src/providers/pi/me
 import { agentModels, memoryModels } from '../src/shared/model-defaults.ts';
 
 test('the memory model comes first and the agent model of the same provider second', () => {
-  const ids = memoryModelCandidates('google');
-  assert.equal(ids[0], memoryModels.google);
+  const ids = memoryModelCandidates('openai');
+  assert.equal(ids[0], memoryModels.openai);
   assert.ok(ids.length > 1);
-  assert.equal(ids[1], agentModels.google);
+  assert.equal(ids[1], agentModels.openai);
+});
+
+test('a provider with no default model is used alone, so a training tier never rides along', () => {
+  assert.deepEqual(memoryModelCandidates('google'), [memoryModels.google]);
 });
 
 test('a model the caller chose is used alone', () => {
