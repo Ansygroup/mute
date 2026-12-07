@@ -93,18 +93,13 @@ export const freeTierChain: readonly FreeProvider[] = [
   // Account, and this project takes no paid key. Measured 2026-12-06.
   // Cerebras is deliberately absent: its signup asks for a card, and this
   // Project takes no paid key. See docs/free-tier-measurements.md.
-  {
-    name: 'regolo',
-    baseUrl: 'https://api.regolo.ai/v1',
-    model: 'gpt-oss-20b',
-    keyEnv: 'REGOLO_API_KEY',
-    // Trial capacity, not a free tier: 30 days, 1M tokens per day, once per
-    // Subscriber, then the account moves to pay-as-you-go. With no key the chain
-    // Skips this entry; when the trial ends the entry fails over on its own.
-    // Zero data retention and no retraining (regolo.ai/zero-data-retention,
-    // Read 2026-12-07). Multiplier x0.5 on the daily allowance for this model.
-    tokensPerDay: 1_000_000,
-  },
+  // Regolo is deliberately absent: what it calls free is a 30-day trial, once per
+  // Subscriber, then pay-as-you-go (regolo.ai/pricing and /faq, read 2026-12-07),
+  // and no key exists for this account, so the entry could never serve a request
+  // and would only cost a failed hop. Its endpoint answers GET /v1/models 200 and
+  // POST without a key 401 (measured 2026-12-07). It comes back as one entry
+  // behind REGOLO_API_KEY if a trial key ever exists, and its base URL is already
+  // in `freeTierBaseUrls` (src/shared/free-tier.ts).
   {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',
