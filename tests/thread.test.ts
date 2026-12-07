@@ -12055,7 +12055,7 @@ test(
               reason: /Request too large.*Limit 6000, Requested 12000/,
               code: /rate_limit_exceeded/,
               advice:
-                /Shorten the conversation or choose a model with a higher tokens-per-minute limit\./,
+                /The request is longer than the plan’s token limit even after the context was cut\./,
             },
             {
               prompt: 'model-daily-quota-fixture',
