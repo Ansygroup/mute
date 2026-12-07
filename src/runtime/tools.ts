@@ -21,7 +21,7 @@ import {
 import { appPagePath } from '../shared/app-links.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
-import { messageBody, messageProblem } from '../shared/output-rules.ts';
+import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
 import { Value } from '@sinclair/typebox/value';
 import {
   appConfirmation,
@@ -1638,6 +1638,16 @@ export function nodTools(
         detailsAsked: p.detailsAsked,
       });
       if (rules) throw new MessageRejectedError('message_rules', rules);
+      /*
+       * A message that says something is finished is held to what this turn produced. A turn built
+       * without the hook is a caller that keeps no tool results, such as a test double or an
+       * embedded use, so the check runs wherever the runtime records them.
+       */
+      const produced = turn.evidence?.();
+      if (produced) {
+        const completion = completionProblem({ claim: p.text, evidence: produced });
+        if (completion) throw new MessageRejectedError('message_rules', completion);
+      }
       const body = messageBody(p.text, p.details, p.detailsAsked);
       const pick = visual && presentationPick(visual);
       if (pick && p.intent === 'final')
