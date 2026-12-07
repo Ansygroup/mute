@@ -6,7 +6,6 @@ import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
 import type { Claim } from '../shared/corrections.ts';
-import { createReplyGate, ReplyNotVerified } from '../server/reply-gate.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -324,6 +323,11 @@ function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+export interface ReplyGate {
+  record(tool: string, output: unknown): void;
+  check(text: string, plain: boolean, retryable?: boolean): string;
+}
+
 export function createAgentRuntime(dependencies: {
   agent: Agent;
   computer: Computer;
@@ -334,6 +338,12 @@ export function createAgentRuntime(dependencies: {
   redactError?(text: string): string;
   redactCommand?(text: string): string;
   observe?(turnId: string, event: RuntimeObservation): void;
+  /*
+   * The reply gate, built by the caller: the runtime may not import from the server layer. One gate
+   * per thread is created here from this factory, fed every tool result, and asked before a message
+   * leaves.
+   */
+  replyGate?: () => ReplyGate;
   pendingCalls?: {
     record(
       turnId: string,
@@ -369,11 +379,12 @@ export function createAgentRuntime(dependencies: {
    * One reply gate per thread, so the shape rule compares a reply with the one before it. It is
    * fed every tool result that returns, which is what a finished claim is held to.
    */
-  const gatesByThread = new Map<string, ReturnType<typeof createReplyGate>>();
-  const gateFor = (threadId: string) => {
+  const gatesByThread = new Map<string, ReplyGate>();
+  const gateFor = (threadId: string): ReplyGate | undefined => {
+    if (!dependencies.replyGate) return undefined;
     const existing = gatesByThread.get(threadId);
     if (existing) return existing;
-    const created = createReplyGate();
+    const created = dependencies.replyGate();
     gatesByThread.set(threadId, created);
     return created;
   };
@@ -1394,10 +1405,17 @@ export function createAgentRuntime(dependencies: {
         confirm,
         evidence: () => produced,
         checkReply: (text: string) => {
+          const gate = gateFor(context.threadId);
+          if (!gate) return text;
           try {
-            return gateFor(context.threadId).check(text, true, true);
+            return gate.check(text, true, true);
           } catch (error) {
-            if (error instanceof ReplyNotVerified) throw new Error(error.feedback);
+            /*
+             * The gate refuses by throwing its own error type, which lives in the server layer. The
+             * runtime reads the name and the message rather than the class, so the boundary holds.
+             */
+            if ((error as { name?: string }).name === 'ReplyNotVerified')
+              throw new Error((error as Error).message);
             throw error;
           }
         },
@@ -1725,7 +1743,7 @@ export function createAgentRuntime(dependencies: {
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
-          gateFor(context.threadId).record(name, result);
+          gateFor(context.threadId)?.record(name, result);
           return result;
         },
         shouldStop: (results) => {
