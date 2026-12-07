@@ -33,7 +33,7 @@ export function modelFailureAdvice(text: string) {
     /\brequest too large\b.{0,250}?\btokens per minute\s*\(TPM\):\s*Limit\s+(\d{1,9}),\s*Requested\s+(\d{1,9})/is,
   );
   if (oversized && Number(oversized[1]) > 0 && Number(oversized[2]) > Number(oversized[1]))
-    return 'Shorten the conversation or choose a model with a higher tokens-per-minute limit.';
+    return 'The request is longer than the plan’s token limit even after the context was cut. Send a shorter message or remove an attachment.';
   if (quota?.kind !== 'daily_quota') return '';
   const wait = formatRetryDelay(quota.retryAfterMs);
   if (!wait) return 'Check this connection’s daily limit or choose another model.';
@@ -119,7 +119,8 @@ export function describeModelFailure(text: string): ModelFailureSummary | undefi
     return {
       kind: 'tpm_limit',
       title: 'Tokens-per-minute limit exceeded',
-      guidance: 'Shorten the conversation or choose a model with a higher tokens-per-minute limit.',
+      guidance:
+        'The request is longer than the plan’s token limit even after the context was cut.',
       model,
       status,
       details,

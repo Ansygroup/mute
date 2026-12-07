@@ -65,12 +65,22 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
  * the same default the server picks; `tests/free-tier-default.test.ts` fails if this
  * drifts from `freeTierChain`.
  */
-export const freeTierDefaults = [
+export const freeTierDefaults: ReadonlyArray<{
+  provider: string;
+  model: string;
+  fallback?: string;
+  trainsOnPrompts: boolean;
+  /** The most one request may carry, in tokens, when the tier documents a cap. */
+  requestTokens?: number;
+}> = [
   {
     provider: 'groq',
     model: 'openai/gpt-oss-120b',
     fallback: 'openai/gpt-oss-20b',
     trainsOnPrompts: false,
+    // Groq refuses a request above 8,000 tokens per minute and counts the reply in that
+    // Number, so the prompt stops at 6,500 and leaves the rest for the answer.
+    requestTokens: 6_500,
   },
   {
     provider: 'gemini',
@@ -78,7 +88,7 @@ export const freeTierDefaults = [
     fallback: undefined,
     trainsOnPrompts: true,
   },
-] as const;
+];
 
 /** Connection providers that serve a tier under another name. */
 const freeTierAliases: Record<string, string> = { google: 'gemini', 'google-vertex': 'gemini' };
@@ -113,4 +123,10 @@ export function freeTierFallbackModels(provider: string): string[] {
 export function freeTierTrainsOnPrompts(provider: string) {
   const name = freeTierAliases[provider] ?? provider;
   return freeTierDefaults.some((item) => item.provider === name && item.trainsOnPrompts);
+}
+
+/** The most one request may carry on this provider's free tier, in tokens, when it caps one. */
+export function freeTierPromptTokens(provider: string) {
+  const name = freeTierAliases[provider] ?? provider;
+  return freeTierDefaults.find((item) => item.provider === name)?.requestTokens;
 }

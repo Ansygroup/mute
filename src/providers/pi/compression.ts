@@ -57,3 +57,50 @@ export function fitFixedOverhead(
     fits: after <= budget,
   };
 }
+
+export interface ConversationFit<T> {
+  messages: T[];
+  dropped: number;
+  before: number;
+  after: number;
+  fits: boolean;
+}
+
+/**
+ * Keep the newest messages that fit one request. The oldest go first and the last
+ * message always stays, because it carries the request being answered. A free tier
+ * that counts a request against a per-minute cap needs this before the call, not
+ * after the refusal.
+ */
+export function fitConversation<T extends { role: string }>(
+  messages: readonly T[],
+  limit: number,
+  estimate: (message: T) => number,
+): ConversationFit<T> {
+  const size = (message: T) => estimate(message);
+  const before = messages.reduce((sum, message) => sum + size(message), 0);
+  if (before <= limit)
+    return { messages: [...messages], dropped: 0, before, after: before, fits: true };
+  const leading: T[] = [];
+  let start = 0;
+  while (start < messages.length && messages[start].role === 'system') {
+    leading.push(messages[start]);
+    start += 1;
+  }
+  const fixed = leading.reduce((sum, message) => sum + size(message), 0);
+  const kept: T[] = [];
+  let after = fixed;
+  for (let index = messages.length - 1; index >= start; index -= 1) {
+    const tokens = size(messages[index]);
+    if (kept.length && after + tokens > limit) break;
+    kept.unshift(messages[index]);
+    after += tokens;
+  }
+  return {
+    messages: [...leading, ...kept],
+    dropped: messages.length - leading.length - kept.length,
+    before,
+    after,
+    fits: after <= limit,
+  };
+}

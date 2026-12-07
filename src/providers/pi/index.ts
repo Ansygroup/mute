@@ -36,12 +36,12 @@ import {
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
-import { isFreeTierBaseUrl } from '../../shared/free-tier.ts';
+import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { providerDecision } from '../../shared/no-training.ts';
 import { compactDeclaration } from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
-import { earlierResultCharacters, fitFixedOverhead } from './compression.ts';
+import { earlierResultCharacters, fitConversation, fitFixedOverhead } from './compression.ts';
 import { createTurnUsageTracker } from '../../shared/turn-usage.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
@@ -1002,6 +1002,20 @@ export function createPiAgent(options: {
                 ),
               ]
             : []),
+          (pi: ExtensionAPI) =>
+            pi.on('context', ({ messages }) => {
+              const limit = freeTierPromptTokens(options.provider);
+              if (!limit) return;
+              const fit = fitConversation(messages, limit, estimateTokens);
+              if (!fit.dropped) return;
+              input.onEvent({
+                type: 'context_trimmed',
+                dropped: fit.dropped,
+                before: fit.before,
+                after: fit.after,
+              });
+              return { messages: fit.messages };
+            }),
           ownerContextCopies(input.ownerContext),
           (pi: ExtensionAPI) =>
             pi.on('session_before_compact', async ({ preparation, customInstructions, signal }) => {
