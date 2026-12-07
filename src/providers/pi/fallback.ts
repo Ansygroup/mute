@@ -16,6 +16,7 @@ import type { createPiModelRuntime } from './models.ts';
 import { hasNativeAudio, readsNativeAudio } from './audio.ts';
 import { isQuotaRefusal } from '../../shared/model-quota.ts';
 import { modelContext } from './context.ts';
+import { providerTokenCeiling } from '../../shared/provider-limits.ts';
 
 type Connection = Awaited<ReturnType<typeof createPiModelRuntime>>;
 type Stream = Connection['runtime']['streamSimple'];
@@ -24,7 +25,7 @@ export function modelKey(access: ModelAccess) {
   return `${access.connectionId ?? access.provider}/${access.method}/${access.definition.choice.id}`;
 }
 
-function fits(choice: ModelAccess['definition']['choice'], context: Context) {
+function fits(choice: ModelAccess['definition']['choice'], context: Context, provider: string) {
   const images = context.messages.some(
     (message) =>
       Array.isArray(message.content) && message.content.some((part) => part.type === 'image'),
@@ -33,6 +34,10 @@ function fits(choice: ModelAccess['definition']['choice'], context: Context) {
   const tokens =
     context.messages.reduce((total, message) => total + estimateTokens(message as never), 0) +
     (context.systemPrompt?.length ?? 0) / 4;
+  // A provider's per-minute ceiling refuses the request before the model reads it, so a
+  // Request above it must skip this provider instead of coming back as a 413.
+  const ceiling = providerTokenCeiling(provider, choice.id);
+  if (ceiling !== undefined && tokens >= ceiling) return false;
   return !choice.contextWindow || tokens < choice.contextWindow * 0.9;
 }
 
@@ -147,16 +152,16 @@ export function createTurnFallback(options: {
   ) {
     const refusal = options.refuse?.(candidates[index]!.access, context);
     if (refusal !== undefined) throw new Error(refusal);
+    const candidate = candidates[index]!;
+    const { choice } = candidate.access.definition;
+    if (!fits(choice, context, candidate.access.provider))
+      throw new Error(`${choice.name} can't take this conversation, so Mute didn't try it.`);
     if (index === 0)
       return {
         connection: options.primary.connection,
         model: target,
         upstream: options.primary.stream(target, context, streamOptions),
       };
-    const candidate = candidates[index]!;
-    const { choice } = candidate.access.definition;
-    if (!fits(choice, context))
-      throw new Error(`${choice.name} can't take this conversation, so Mute didn't try it.`);
     candidate.connection ??= options.connect(candidate.access);
     const connection = await candidate.connection;
     ready.set(index, connection);

@@ -12546,9 +12546,10 @@ test('a turn fallback moves on after Pi gives up or at once on request errors, n
   const pictured = setup({ 'fixture-work': ['quota'], 'fixture-last': [undefined] });
   const image = [{ type: 'image' as const, data: 'AA==', mimeType: 'image/png' }];
   assert.equal((await pictured.send(true, undefined, image)).stopReason, 'stop');
+  // An image never goes to a text-only primary: the chain checks fit before it spends a request. Before this change the image was sent to fixture-work, was refused on quota, and only then moved to the one model that accepts images.
   assert.deepEqual(
     pictured.calls.map(({ id }) => id),
-    ['fixture-work', 'fixture-last'],
+    ['fixture-last'],
   );
 
   const crowded = setup({
