@@ -4,6 +4,7 @@ import type { RuntimeContext, SkillLibrary } from '../ports/agent.ts';
 import type { WorkspaceSession } from '../ports/computer.ts';
 import type { MemoryBrief } from '../ports/memory-recall.ts';
 import { memoryEvidenceSource, untrustedBlock } from '../shared/untrusted.ts';
+import { shorten } from '../shared/text.ts';
 import { appPageLinks } from '../shared/app-links.ts';
 import {
   conversationCadence,
@@ -319,6 +320,21 @@ function taskLedger(tasks: NonNullable<RuntimeContext['tasks']>) {
   return entries.length ? untrustedBlock('task ledger', JSON.stringify(entries)) : [];
 }
 
+/**
+ * How much of a failed turn's error the next request carries. The whole body is
+ * the provider's JSON, tens of thousands of characters in the worst case, and it
+ * lands in the next request: a session that fails once then grows until it fails
+ * on size alone. Measured on the 2026-12-07 traces: the message carrying
+ * previousFailure grew to 8,373 characters and the request to 11,015 tokens
+ * against a 7,000 ceiling. The head names the cause; the rest is the provider's
+ * own account of itself.
+ */
+export const PREVIOUS_FAILURE_CHARS = 600;
+
+export function previousFailureForRequest(error: string) {
+  return untrustedBlock('previous turn error', shorten(error, PREVIOUS_FAILURE_CHARS));
+}
+
 function requestParts(
   context: RuntimeContext,
   resumed: boolean,
@@ -362,7 +378,7 @@ function requestParts(
     currentMessageId: context.currentMessageId ?? null,
     replyTo: context.replyTo ?? null,
     ...(context.previousFailure
-      ? { previousFailure: untrustedBlock('previous turn error', context.previousFailure) }
+      ? { previousFailure: previousFailureForRequest(context.previousFailure) }
       : {}),
     ...(context.withdrawnRequest ? { withdrawnRequest: context.withdrawnRequest } : {}),
     ...(context.confirmedActions?.length ? { confirmedActions: context.confirmedActions } : {}),
