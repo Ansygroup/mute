@@ -4,7 +4,7 @@ import test from 'node:test';
 import { resolve } from 'node:path';
 
 /*
- * docs/capabilities/behavior.md is the list of behaviours mute is judged by, and catalog.json
+ * The list of behaviours mute is judged by is docs/capabilities/behavior.md, and catalog.json
  * carries one row per item. This test is the thing that makes the list mean something: an item is
  * either proven by a test that exists in this repository, or it is planned and says out loud why
  * it is not proven yet. A row with neither fails here, which is the point.
