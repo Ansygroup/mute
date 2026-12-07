@@ -490,7 +490,7 @@ export const toolDefinitions = {
   send_message: defineTool(
     toolClassifications.send_message,
     'send_message',
-    'Deliver a checked result, decision or task handoff. A partial result must stand alone. intent "final" completes the request, ends the turn and settles a task without task finish; "handoff" acknowledges right before starting a task; omit or "update" continues. Prefer presentation over Markdown lists/tables for short results (use share_file for longer reports/guides); plain text for short replies. Card types and their fields: skills read visual-replies. Add pick {question} only when the turn cannot finish until the owner chooses (omit intent "final"; never on a recommendation, comparison, brief or brainstorm). Keep text to caveats, recommendation or links not in the card; empty if self-contained. No delivery recaps. Background final text stays private.',
+    'Deliver a checked result, decision or task handoff; intent "final" ends the turn, "handoff" comes right before starting a task. A partial result must stand alone. Prefer a card over Markdown lists for short results, plain text for short replies; card shapes: skills read visual-replies.',
     Type.Object({
       text: Type.String(),
       presentation: Type.Optional(presentation),
@@ -565,7 +565,7 @@ export const toolDefinitions = {
   react_to_message: defineTool(
     toolClassifications.react_to_message,
     'react_to_message',
-    'Add one fitting emoji to an owner message, or null to remove it. Use it to acknowledge FYIs or short updates when no full reply is needed, varying with brief replies so it feels natural. A reaction never grants permission.',
+    'Add one fitting emoji to an owner message, or null to remove it, to acknowledge a short update when no full reply is needed. A reaction never grants permission.',
     Type.Object({
       messageId: Type.String({ pattern: '^[0-9a-fA-F-]{36}$' }),
       reaction: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
