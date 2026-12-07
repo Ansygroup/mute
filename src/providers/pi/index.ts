@@ -769,6 +769,18 @@ export function createPiAgent(options: {
           input.tools.some((tool) => tool.name === name),
         ),
       ];
+      const freeTier = isFreeTierBaseUrl(access?.definition.spec.baseUrl);
+      // A free-tier request is capped at a fixed character budget, and the tool declarations
+      // Are most of it. Only the tools a first conversation needs are declared; every other
+      // Tool stays in the loadout as deferred, reachable through mute_tool_search.
+      const freeTierCore = new Set([
+        'send_message',
+        'read',
+        'bash',
+        'edit',
+        'write',
+        'react_to_message',
+      ]);
       const tools: ToolDefinition[] = [
         ...sandboxTools.map((definition): ToolDefinition => ({
           ...definition,
@@ -819,7 +831,8 @@ export function createPiAgent(options: {
             : tool.deferred
               ? toolSchema(tool.parameters)
               : tool.parameters) as ToolDefinition['parameters'],
-          ...(!allowTool && ((!input.restricted && !tool.eager) || tool.deferred || budget.compact)
+          ...((freeTier && !freeTierCore.has(tool.name)) ||
+          (!allowTool && ((!input.restricted && !tool.eager) || tool.deferred || budget.compact))
             ? {
                 exposure: 'deferred' as const,
                 namespace: tool.deferred
