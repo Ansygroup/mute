@@ -41,7 +41,12 @@ import { providerDecision } from '../../shared/no-training.ts';
 import { compactDeclaration } from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
-import { earlierResultCharacters, fitConversation, fitFixedOverhead } from './compression.ts';
+import {
+  earlierResultCharacters,
+  estimateConversationTokens,
+  fitConversation,
+  fitFixedOverhead,
+} from './compression.ts';
 import { createTurnUsageTracker } from '../../shared/turn-usage.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
@@ -1004,9 +1009,9 @@ export function createPiAgent(options: {
             : []),
           (pi: ExtensionAPI) =>
             pi.on('context', ({ messages }) => {
-              const limit = freeTierPromptTokens(options.provider);
+              const limit = freeTierPromptTokens(access?.provider ?? options.provider);
               if (!limit) return;
-              const fit = fitConversation(messages, limit, estimateTokens);
+              const fit = fitConversation(messages, limit, estimateConversationTokens);
               if (!fit.dropped) return;
               input.onEvent({
                 type: 'context_trimmed',

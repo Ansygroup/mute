@@ -58,6 +58,16 @@ export function fitFixedOverhead(
   };
 }
 
+/**
+ * What one message costs, in tokens. The installed estimator priced a conversation Groq
+ * counted as 11,626 tokens under 6,500. Arabic measured 2.57 characters to the token on
+ * that request, and this counts 2.3 so the estimate stays ahead of the provider on text
+ * that turns over worse than the sample.
+ */
+export function estimateConversationTokens(message: unknown) {
+  return Math.ceil(JSON.stringify(message).length / 2.3);
+}
+
 export interface ConversationFit<T> {
   messages: T[];
   dropped: number;
