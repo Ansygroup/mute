@@ -21,6 +21,7 @@ import {
   retireModel,
   type FreeProvider,
   BILLING_COOLDOWN_MS,
+  TIMEOUT_COOLDOWN_MS,
 } from '../src/server/free-tier/router.ts';
 
 // These fixtures are keyless test providers standing in for a real provider's quota and
@@ -485,4 +486,52 @@ test('a 429 from Gemini on the shipped chain answers from Groq without naming it
   handle.close();
   delete process.env.GEMINI_API_KEY;
   delete process.env.GROQ_API_KEY;
+});
+
+test('a timed-out attempt keeps the provider out for a minute', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([A], state, now)!;
+  recordOutcome(state, route, { ok: false, status: 0, timedOut: true }, now);
+  assert.equal(pickRoute([A], state, now + 59_000), undefined, 'still out at 59 s');
+  assert.ok(pickRoute([A], state, now + TIMEOUT_COOLDOWN_MS + 1_000), 'back after a minute');
+});
+
+test('a provider that hangs costs the attempt ceiling, not the request', async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string, init: { signal?: AbortSignal }) => {
+    calls.push(url);
+    if (url.startsWith('http://a'))
+      await new Promise((_, reject) => {
+        // A ref'd timer keeps the loop alive: AbortSignal.timeout's own timer is unref'd.
+        const hang = setTimeout(() => reject(new Error('never answered')), 5_000);
+        init.signal?.addEventListener('abort', () => {
+          clearTimeout(hang);
+          reject(new Error('aborted'));
+        });
+      });
+    return okResponse('b');
+  }) as unknown as typeof fetch;
+  process.env.B_KEY = 'secret';
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [A, B],
+    fetchFn,
+    probe: false,
+    cache: false,
+    attemptTimeoutMs: 50,
+  });
+  const started = Date.now();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  const elapsed = Date.now() - started;
+  assert.equal(res.statusCode, 200);
+  assert.ok(elapsed < 2_000, `failover cost ${elapsed} ms, not the whole request budget`);
+  assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
+  handle.close();
+  delete process.env.B_KEY;
 });
