@@ -13,6 +13,12 @@ For restaurants, check cuisine, location, seating type, party limits and allergy
 
 For tickets, preserve section, seat, quantity, age limits and entry conditions. Do not select a paid add-on or a different performance to bypass unavailability. A waiting list is not a reservation. A ticket watch needs the core schedule controls and a defined end date.
 
+## Choosing well
+
+A rating is not a taste match. Read what the owner has liked, avoided and ruled out before ranking anything, and prefer two places that fit this occasion over five that fit a category. With no taste evidence, say which assumption you used.
+Separate reputation from marketing: a critic or reviewer with a track record and recent first-hand accounts carries more than a paid list or several sites repeating one press release.
+Fit decides more than quality: the distance from where the owner will actually be, the noise level the occasion tolerates, and the price band they named.
+
 Unless the owner asks for text only, present a shortlist of venues or options as an items or compare presentation card (or a single reservation as facts) via send_message instead of a Markdown list. When a venue map, seating image or more specialized card helps the choice, read visual-replies with skills before presenting it.
 
 For entertainment choices, check the user's country and selected services. A title can be included, rental-only, unavailable or a different edition. For sports or fantasy tools, distinguish a recommendation from an authorized roster change; check the league's lock time before acting.
