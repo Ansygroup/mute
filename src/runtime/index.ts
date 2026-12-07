@@ -353,6 +353,16 @@ export function createAgentRuntime(dependencies: {
     decide(turnId: string): Promise<Array<{ call: PendingCall; decision: CallDecision }>>;
     clear(turnId: string): Promise<void>;
   };
+  /*
+   * Counts which tools a turn actually used, so what stays always-on is chosen from data.
+   * It keeps names and sizes only: never arguments, results or message text.
+   */
+  toolUsage?: {
+    record(
+      turnId: string,
+      entry: { name: string; argumentCharacters: number; resultCharacters: number },
+    ): void;
+  };
   keepWarm?(threadId: string): Promise<boolean>;
   prepareMemory?(
     context: RuntimeContext,
@@ -863,8 +873,15 @@ export function createAgentRuntime(dependencies: {
           output?: unknown;
           error?: string;
           failure?: MessageFailure;
-        }) =>
-          observe({
+        }) => {
+          // Every tool call ends here, including tools the provider runs itself, so usage is
+          // Counted at this point: the name and two sizes, never the arguments or result.
+          dependencies.toolUsage?.record(context.turnId, {
+            name,
+            argumentCharacters: JSON.stringify(params ?? null).length,
+            resultCharacters: JSON.stringify(fields.output ?? fields.error ?? null).length,
+          });
+          return observe({
             execution: source,
             type: 'tool_end',
             id,
@@ -873,6 +890,7 @@ export function createAgentRuntime(dependencies: {
             finishedAt: new Date().toISOString(),
             durationMs: performance.now() - started,
           });
+        };
         observe({
           execution: source,
           type: 'tool_start',
