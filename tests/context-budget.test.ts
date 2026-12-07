@@ -67,3 +67,32 @@ test('a conversation Groq would refuse is trimmed when the estimate is honest', 
   assert.ok(fit.dropped > 0);
   assert.equal(fit.messages.at(-1), messages.at(-1));
 });
+
+test('a trim never drops more than nine tenths of the conversation in one turn', () => {
+  const messages = [
+    ...Array.from({ length: 12 }, () => message('user', 2400)),
+    message('user', 400),
+  ];
+  const fit = fitConversation(messages, 1500, estimate);
+  const carried = messages.length;
+  assert.ok(fit.dropped > 0, 'the turn did trim');
+  assert.ok(fit.dropped / carried <= 0.9, `dropped ${fit.dropped} of ${carried}`);
+});
+
+test('a trim leaves at least half the budget for the conversation', () => {
+  const messages = [
+    ...Array.from({ length: 8 }, () => message('user', 2400)),
+    message('user', 400),
+  ];
+  const fit = fitConversation(messages, 6000, estimate);
+  assert.ok(fit.after >= 3000, `kept only ${fit.after} of a 6000 budget`);
+  assert.equal(fit.fits, true);
+});
+
+test('a conversation that cannot reach the floor is reported, not hidden', () => {
+  const messages = [message('user', 80000), message('user', 400)];
+  const fit = fitConversation(messages, 6000, estimate);
+  assert.equal(fit.starved, true);
+  assert.equal(fit.messages.at(-1), messages.at(-1));
+  assert.equal(fit.dropped, 1);
+});
