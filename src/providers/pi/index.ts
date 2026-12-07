@@ -183,6 +183,29 @@ function validPatterns(value: unknown): unknown {
   );
 }
 
+// Tool declarations travel in every request. Hiding one keeps it reachable through
+// The tool search instead of dropping it. The budget is a size of the request, and
+// Not a multiple of the model's context window: at 128k the old threshold was 256,000
+// Characters, so nothing was ever hidden and every schema travelled in full.
+export const declarationBudget = 6_000;
+
+export function hiddenDeclarations(declared: readonly { name: string }[]) {
+  const sizes = declared.map((entry) => ({
+    name: entry.name,
+    size: JSON.stringify(entry).length,
+  }));
+  const total = sizes.reduce((sum, entry) => sum + entry.size, 0);
+  if (total <= declarationBudget) return [] as string[];
+  const kept = new Set<string>();
+  let used = 0;
+  for (const entry of [...sizes].sort((a, b) => a.size - b.size)) {
+    if (used + entry.size > declarationBudget) continue;
+    used += entry.size;
+    kept.add(entry.name);
+  }
+  return sizes.filter((entry) => !kept.has(entry.name)).map((entry) => entry.name);
+}
+
 function toolSchema(schema: unknown) {
   const cleaned = validPatterns(schema) as { type?: unknown } | undefined;
   if (cleaned?.type !== 'object') return openSchema;
@@ -896,11 +919,7 @@ export function createPiAgent(options: {
                         ...tool,
                         name: 'mute_tool_search',
                         prepareLoadout: ({ declared }) => ({
-                          hiddenDeclarations: declared
-                            .filter(
-                              (entry) => JSON.stringify(entry).length > model.contextWindow * 2,
-                            )
-                            .map((entry) => entry.name),
+                          hiddenDeclarations: hiddenDeclarations(declared),
                         }),
                         description: tool.description.replaceAll('tool_search', 'mute_tool_search'),
                         execute: async (id, params, signal, update, context) => {
