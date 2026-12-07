@@ -402,11 +402,13 @@
     {
       "item": 7,
       "name": "Behaviour: it checks before it says done",
-      "status": "planned",
-      "measurement": "unverified: no test asserts a check ran between the last edit and the completion message",
+      "status": "partial",
+      "measurement": "3 cases: a finished claim with nothing recorded is refused at the send path, the same claim is sent once the turn recorded a result, and a message that claims nothing is not held to evidence",
       "spec": "behavior.md",
-      "reason": "unverified: no test asserts a check ran between the last edit and the completion message",
-      "testCount": 0
+      "reason": "Proven that a finished claim needs a result from this turn. Not proven that the recorded result is a check of the change: any returned tool call counts.",
+      "testCount": 3,
+      "path": "src/runtime/tools.ts, src/runtime/index.ts, src/shared/output-rules.ts",
+      "test": "behavior-completion"
     },
     {
       "item": 8,
