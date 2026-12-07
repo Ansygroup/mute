@@ -38,6 +38,7 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { providerDecision } from '../../shared/no-training.ts';
+import { compactDeclaration } from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
 import { earlierResultCharacters, fitFixedOverhead } from './compression.ts';
@@ -346,6 +347,12 @@ function stableRequestCache(
     });
   };
 }
+
+/**
+ * Whether a declared tool carries only the first sentence of its description. One line to
+ * turn off if a model starts filling a tool call in wrongly.
+ */
+const compactToolDeclarations = true;
 
 const ownerContextType = 'nod-owner-context';
 
@@ -1268,7 +1275,7 @@ export function createPiAgent(options: {
         model: sessionModel,
         thinkingLevel,
         tools: directTools.map((name) => `+${name}`),
-        customTools: tools,
+        customTools: compactToolDeclarations ? tools.map(compactDeclaration) : tools,
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),
         sessionManager: manager,
