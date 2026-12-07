@@ -873,8 +873,15 @@ export function createAgentRuntime(dependencies: {
           output?: unknown;
           error?: string;
           failure?: MessageFailure;
-        }) =>
-          observe({
+        }) => {
+          // Every tool call ends here, including tools the provider runs itself, so this is
+          // where usage is counted: the name and two sizes, never the arguments or result.
+          dependencies.toolUsage?.record(context.turnId, {
+            name,
+            argumentCharacters: JSON.stringify(params ?? null).length,
+            resultCharacters: JSON.stringify(fields.output ?? fields.error ?? null).length,
+          });
+          return observe({
             execution: source,
             type: 'tool_end',
             id,
@@ -883,6 +890,7 @@ export function createAgentRuntime(dependencies: {
             finishedAt: new Date().toISOString(),
             durationMs: performance.now() - started,
           });
+        };
         observe({
           execution: source,
           type: 'tool_start',
@@ -1736,16 +1744,8 @@ export function createAgentRuntime(dependencies: {
         timeZone: context.timeZone,
         runTool: async (name, params, run, options) => {
           const inner = sandboxTool(execution, workspace.path);
-          const counted = (result: AgentToolResult) => {
-            dependencies.toolUsage?.record(context.turnId, {
-              name,
-              argumentCharacters: JSON.stringify(params ?? null).length,
-              resultCharacters: JSON.stringify(result ?? null).length,
-            });
-            return result;
-          };
           const store = dependencies.pendingCalls;
-          if (!store || options?.nested) return counted(await inner(name, params, run, options));
+          if (!store || options?.nested) return inner(name, params, run, options);
           const call = {
             id: randomUUID(),
             tool: name,
@@ -1758,7 +1758,7 @@ export function createAgentRuntime(dependencies: {
           // A resumed turn then decides from that row.
           // Only a returned result marks it done.
           await store.record(context.turnId, call).catch(() => {});
-          const result = counted(await inner(name, params, run, options));
+          const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
           gateFor(context.threadId)?.record(name, result);
