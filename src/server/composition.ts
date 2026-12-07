@@ -471,7 +471,7 @@ export function createDefaultAdapters(
     get provider() {
       return models.current.provider;
     },
-    resolve: () => models.resolve(true),
+    resolve: () => models.resolveMemory(),
     configured: () => models.configured,
     traces,
   });

@@ -200,11 +200,13 @@ export function createPiMemoryCurator(options: {
     ) {
       signal?.throwIfAborted();
       const candidates = await options.resolve?.();
-      if (Array.isArray(candidates) && candidates.length > 1)
-        for (const [index, access] of candidates.entries()) {
-          const last = index === candidates.length - 1;
+      const accessList = [candidates ?? []].flat() as ModelAccess[];
+      if (accessList.length > 1) {
+        let failedAccess: string | undefined;
+        for (const [index, access] of accessList.entries()) {
+          const last = index === accessList.length - 1;
           try {
-            return await createPiMemoryCurator({
+            const answer = await createPiMemoryCurator({
               ...options,
               resolve: async () => access,
               retry: last,
@@ -213,12 +215,19 @@ export function createPiMemoryCurator(options: {
               signal,
               report,
             );
+            if (failedAccess)
+              console.warn(
+                `[memory-model] ${access.provider}/${access.definition.choice.id} answered the ${task} call after ${failedAccess} refused it`,
+              );
+            return answer;
           } catch (error) {
             if (last || signal?.aborted || (error as { movesOn?: boolean }).movesOn === false)
               throw error;
+            failedAccess = `${access.provider}/${access.definition.choice.id}`;
           }
         }
-      const access = [candidates ?? []].flat()[0];
+      }
+      const access = accessList[0];
       const models = memoryModelCandidates(options.provider, options.model);
       if (!access && models.length > 1) {
         let failed: string | undefined;
