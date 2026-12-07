@@ -37,7 +37,7 @@ import {
 import { openDevtools } from './devtools.ts';
 import { pacedFrames, screencastSocket } from './live-pacing.ts';
 import { watchBrowser } from './browser-watch.ts';
-import { rebindAllowed, replacedTab, tabGone } from './tab-recovery.ts';
+import { daemonDecision } from './daemon-contract.ts';
 import {
   createScreenStore,
   daemonDeadline,
@@ -805,23 +805,18 @@ export function createAgentBrowserComputer(options: {
       try {
         result = await drainInterruptedCommand(state, action, send);
       } catch (error) {
-        const gone = tabGone(error);
-        const replacement = replacedTab(error);
-        if (!gone && !replacement) throw error;
-        /*
-         * A rebind is worth one retry for a read or a navigation, and never for a
-         * click or a fill: that may already have reached the page before the tab
-         * died.
-         */
-        if (!rebindAllowed(action)) {
-          noteTabRebind(state, action, 'refused_write');
+        // What a daemon fault means for this action lives in daemon-contract.ts.
+        const decision = daemonDecision(action, error);
+        if (decision.kind === 'refuse') {
+          if (decision.fault !== 'unknown')
+            noteTabRebind(state, action, `refused_${decision.fault}`);
           throw error;
         }
-        if (replacement) {
+        if (decision.bind) {
           // The daemon already replaced the tab and named the target it holds now.
-          state.targetId = replacement;
+          state.targetId = decision.bind;
           noteTabRebind(state, action, 'daemon_replaced_tab');
-        } else if (!(await rebindTab(state, socket, gone?.lastUrl, action, options.signal))) {
+        } else if (!(await rebindTab(state, socket, decision.lastUrl, action, options.signal))) {
           throw error;
         }
         result = await drainInterruptedCommand(state, action, send);

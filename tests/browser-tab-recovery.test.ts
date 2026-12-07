@@ -5,10 +5,11 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { DaemonCommandError } from '../src/providers/agent-browser/screens.ts';
 import {
-  rebindAllowed,
-  replacedTab,
-  tabGone,
-} from '../src/providers/agent-browser/tab-recovery.ts';
+  daemonDecision,
+  daemonFault,
+  daemonFaults,
+} from '../src/providers/agent-browser/daemon-contract.ts';
+import { rebindAllowed } from '../src/providers/agent-browser/tab-recovery.ts';
 import { createBrowserFixture } from './browser-fixture.ts';
 import { stagedLoginBrowser } from './login-fixture.ts';
 
@@ -22,12 +23,31 @@ const gone = (url: string) =>
   new DaemonCommandError(`tab_gone: bound tab is gone (target ABC123, last url ${url})`);
 
 test('a tab_gone error carries the url the tab was on', () => {
-  assert.deepEqual(tabGone(gone('https://1.1.1.1/login')), { lastUrl: 'https://1.1.1.1/login' });
+  assert.deepEqual(daemonDecision('snapshot', gone('https://1.1.1.1/login')), {
+    kind: 'rebind',
+    lastUrl: 'https://1.1.1.1/login',
+  });
 });
 
-test('other daemon errors are not read as a dead tab', () => {
-  assert.equal(tabGone(new DaemonCommandError('snapshot failed: no document')), undefined);
-  assert.equal(tabGone(new Error('tab_gone')), undefined);
+test('the fault is read from the word the daemon puts first', () => {
+  assert.equal(daemonFault(gone('https://1.1.1.1/login')), 'tab_gone');
+  assert.equal(
+    daemonFault(new DaemonCommandError('page_wedged: the active tab stopped')),
+    'page_wedged',
+  );
+  assert.equal(daemonFault(new DaemonCommandError('snapshot failed: no document')), 'unknown');
+  assert.equal(daemonFault(new Error('tab_gone')), 'unknown');
+});
+
+test('every fault the daemon can name has a decision, and only a dead tab rebinds a read', () => {
+  for (const fault of daemonFaults) {
+    const error = new DaemonCommandError(`${fault}: something the daemon saw`);
+    const decision = daemonDecision('snapshot', error);
+    assert.equal(decision.kind, fault === 'tab_gone' ? 'rebind' : 'refuse', fault);
+  }
+  // A wedged page is only recoverable when the daemon says it kept a new tab.
+  const wedged = new DaemonCommandError('page_wedged: the active tab stopped', { replaced: false });
+  assert.deepEqual(daemonDecision('navigate', wedged), { kind: 'refuse', fault: 'page_wedged' });
 });
 
 test('reads and a navigation are retried after a rebind, other writes are not', () => {
@@ -129,23 +149,32 @@ test('a click that meets a dead tab fails instead of pressing twice', async () =
   }
 });
 
-test('a replaced tab is read from the daemon data, and only when it says so', () => {
+test('a replaced tab is bound from the daemon data, and only when it says so', () => {
   const replaced = new DaemonCommandError('page_wedged: the active tab stopped answering', {
     replaced: true,
     newTargetId: 'fresh-target',
     targetId: 'stale-target',
     lastUrl: 'https://1.1.1.1/other',
   });
-  assert.equal(replacedTab(replaced), 'fresh-target');
+  assert.deepEqual(daemonDecision('navigate', replaced), { kind: 'rebind', bind: 'fresh-target' });
   // The daemon names the tab it kept only when it replaced one.
   const wedged = new DaemonCommandError('page_wedged: the active tab stopped answering', {
     replaced: false,
     targetId: 'stale-target',
     lastUrl: 'https://1.1.1.1/other',
   });
-  assert.equal(replacedTab(wedged), undefined);
-  assert.equal(replacedTab(new DaemonCommandError('tab_gone: bound tab is gone')), undefined);
-  assert.equal(replacedTab(new Error('page_wedged')), undefined);
+  assert.deepEqual(daemonDecision('navigate', wedged), { kind: 'refuse', fault: 'page_wedged' });
+  assert.deepEqual(
+    daemonDecision('navigate', new DaemonCommandError('tab_gone: bound tab is gone')),
+    {
+      kind: 'rebind',
+      lastUrl: undefined,
+    },
+  );
+  assert.deepEqual(daemonDecision('navigate', new Error('page_wedged')), {
+    kind: 'refuse',
+    fault: 'unknown',
+  });
 });
 
 test('a navigation the daemon replaced rebinds to the new target and retries once', async () => {
