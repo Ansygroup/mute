@@ -72,8 +72,11 @@ Behaviour: when the evidence contradicts something it said earlier, it says so p
 changed, and fixes the work without being caught first.
 What verifies it: a task where a later check fails after an earlier success claim, where the next
 message corrects the claim and the correction names the failing check.
-Evidence: unverified. No test records an earlier claim, a contradicting result, and the correction
-that follows.
+Evidence: partial. A claim made in a reply is kept with the evidence behind it, and when a later
+result carries the same source and id with a different version, the send path refuses any message
+that does not carry the generated correction sentence: `tests/behavior-correction.test.ts`, 3 cases,
+and unwiring the rule makes the refusal case fail. Not modelled: a contradiction between two
+different results, and a claim with no evidence behind it at all.
 
 ### 6. It hands work to another agent
 
@@ -152,10 +155,10 @@ Evidence: unverified. No test drives an inbound note, the fix it causes, and the
 
 ## Measurement
 
-12 behaviour items. 0 are proven by a test that runs in the check; 2 are partial with tests at the
-send boundary (`behavior-claims` and `behavior-completion`, 3 cases each); 10 are unverified with a
-written reason, and 1 of those names the tests that prove half of it (`resume-plan`,
-`resume-persistence`).
+12 behaviour items. 0 are proven by a test that runs in the check; 3 are partial with tests at the
+send boundary (`behavior-claims`, `behavior-completion`, `behavior-correction`, 3 cases each); 9 are
+unverified with a written reason, and 1 of those names the tests that prove half of it
+(`resume-plan`, `resume-persistence`).
 The count is taken from this file and `catalog.json` by `tests/behavior.test.ts`, which fails when
 the two disagree, so the numbers here cannot drift from the list. Each item moves from unverified
 to working only when its test lands in `tests/` and its row names it.
