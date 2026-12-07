@@ -59,6 +59,7 @@ import type { SettingActor } from './analytics-settings.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
 import { silentFallbackModels } from './free-tier/fallback.ts';
+import { freeTierDefaultModel } from '../shared/free-tier.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
 import { afterCommit } from './transaction.ts';
 

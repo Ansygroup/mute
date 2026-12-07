@@ -66,8 +66,18 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
  * drifts from `freeTierChain`.
  */
 export const freeTierDefaults = [
-  { provider: 'groq', model: 'openai/gpt-oss-20b', trainsOnPrompts: false },
-  { provider: 'gemini', model: 'gemini-2.5-flash', trainsOnPrompts: true },
+  {
+    provider: 'groq',
+    model: 'openai/gpt-oss-120b',
+    fallback: 'openai/gpt-oss-20b',
+    trainsOnPrompts: false,
+  },
+  {
+    provider: 'gemini',
+    model: 'gemini-2.5-flash',
+    fallback: undefined,
+    trainsOnPrompts: true,
+  },
 ] as const;
 
 /** Connection providers that serve a tier under another name. */
@@ -82,7 +92,19 @@ export function freeTierDefaultModel(provider: string, available: readonly strin
   const name = freeTierAliases[provider] ?? provider;
   const entry = freeTierDefaults.find((item) => item.provider === name);
   if (!entry || entry.trainsOnPrompts) return undefined;
-  return available.includes(entry.model) ? entry.model : undefined;
+  return freeTierModelsFor(entry).find((model) => available.includes(model));
+}
+
+/** The models a tier offers, strongest first, from the entry that documents them. */
+export function freeTierModelsFor(entry: (typeof freeTierDefaults)[number]): string[] {
+  return [entry.model, entry.fallback].filter((model): model is string => Boolean(model));
+}
+
+/** Every model a silent fallback may use on a provider, strongest first. */
+export function freeTierFallbackModels(provider: string): string[] {
+  const name = freeTierAliases[provider] ?? provider;
+  const entry = freeTierDefaults.find((item) => item.provider === name);
+  return entry && !entry.trainsOnPrompts ? freeTierModelsFor(entry) : [];
 }
 
 /** Whether a provider's free tier uses the conversation for training. */

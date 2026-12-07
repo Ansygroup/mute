@@ -16,8 +16,14 @@ test('a tier that trains on prompts is never the default model', () => {
 
 test('the default is the model the free tier documents, when the connection has it', () => {
   assert.equal(
-    freeTierDefaultModel('groq', ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b']),
+    freeTierDefaultModel('groq', ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b']),
+    'openai/gpt-oss-120b',
+    'the stronger model wins when the connection offers both',
+  );
+  assert.equal(
+    freeTierDefaultModel('groq', ['openai/gpt-oss-20b']),
     'openai/gpt-oss-20b',
+    'the smaller model is the default only when it is all the connection has',
   );
   assert.equal(freeTierDefaultModel('groq', ['qwen/qwen3.8-27b']), undefined);
   assert.equal(freeTierDefaultModel('openai', ['gpt-6.1-sol']), undefined);
