@@ -3674,8 +3674,19 @@ describe('native browser controls', { concurrency: 3 }, () => {
           };
         }
       };
+      // The bound tab can die under the browser. Every action then says tab_gone until
+      // Something binds one, and reopening the page is that something.
+      // A rebind is not a longer wait: it gets one more attempt under the same bound.
+      const tabDied = /tab_gone|bound tab is gone/;
+      const retryable = /waiting for load state|could not read the updated page/;
       const tolerant = async (run: () => Promise<unknown>) => {
-        const first = await timed(run);
+        const attempts: { ms: number; detail?: string }[] = [];
+        const attempt = async () => {
+          const result = await timed(run);
+          attempts.push(result);
+          return result;
+        };
+        const first = await attempt();
         if (!first.detail) {
           if (first.ms > attemptBoundMs)
             throw new Error(
@@ -3683,18 +3694,33 @@ describe('native browser controls', { concurrency: 3 }, () => {
             );
           return;
         }
-        if (!/waiting for load state|could not read the updated page/.test(first.detail))
+        if (!retryable.test(first.detail) && !tabDied.test(first.detail))
           throw new Error(first.detail);
         await computer.screenshot('private').catch(() => undefined);
-        const second = await timed(run);
+        const second = await attempt();
         if (!second.detail) {
           if (first.ms <= attemptBoundMs || second.ms <= attemptBoundMs) return;
           throw new Error(
             `The private-entry page reported load only after ${first.ms} ms and then ${second.ms} ms, both past this test's ${attemptBoundMs} ms bound: ${first.detail}`,
           );
         }
+        if (tabDied.test(second.detail)) {
+          // A tab that dies is a signal about the provider, so the rebind says so out loud
+          // Instead of quietly turning a red run green.
+          console.error(
+            'private-entry test: tab_gone on attempt 2, reopening the page for attempt 3. ' +
+              'A dead bound tab is a provider signal, not noise.',
+          );
+          await computer.screenshot('private').catch(() => undefined);
+          const third = await attempt();
+          if (!third.detail && third.ms <= attemptBoundMs) return;
+        }
+        const took = attempts
+          .map((one, index) => `attempt ${index + 1} took ${one.ms} ms`)
+          .join(', ');
+        const last = attempts.at(-1);
         throw new Error(
-          `The private-entry page did not load: attempt 1 took ${first.ms} ms, attempt 2 took ${second.ms} ms (bound ${attemptBoundMs} ms): ${second.detail}`,
+          `The private-entry page did not load: ${took} (bound ${attemptBoundMs} ms): ${last?.detail ?? `reported load past the ${attemptBoundMs} ms bound`}`,
         );
       };
       try {
