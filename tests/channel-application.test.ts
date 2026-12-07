@@ -570,17 +570,14 @@ test(
       await rm(data, { recursive: true, force: true });
     });
     await admin.query('CREATE SCHEMA ' + schema);
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
-      timeoutMs: 25_000,
-      env: {
-        ...serviceEnvironment(),
-        DOTENV_CONFIG_PATH: '/dev/null',
-        TEST_DATABASE_URL: process.env.TEST_DATABASE_URL,
-        NOD_TEST_STARTUP_SCHEMA: schema,
-        NOD_TEST_STARTUP_BOSS: bossSchema,
-        NOD_TEST_STARTUP_ROOT: data,
-      },
-      input: String.raw`
+    const result = await runProcess(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        String.raw`
         import assert from 'node:assert/strict';
         import { randomUUID } from 'node:crypto';
         import { setTimeout as delay } from 'node:timers/promises';
@@ -671,9 +668,20 @@ test(
           application ??= await opening;
           await application.app.close();
           await pool.end();
-        }
-      `,
-    });
+        }`,
+      ],
+      {
+        timeoutMs: 25_000,
+        env: {
+          ...serviceEnvironment(),
+          DOTENV_CONFIG_PATH: '/dev/null',
+          TEST_DATABASE_URL: process.env.TEST_DATABASE_URL,
+          NOD_TEST_STARTUP_SCHEMA: schema,
+          NOD_TEST_STARTUP_BOSS: bossSchema,
+          NOD_TEST_STARTUP_ROOT: data,
+        },
+      },
+    );
     assert.equal(result.exitCode, 0, result.stdout + result.stderr);
   },
 );
@@ -682,10 +690,14 @@ test(
   'saved voice changes reach the next explicit and automatic audio delivery',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async () => {
-    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
-      timeoutMs: 25_000,
-      env: { ...serviceEnvironment(), TEST_DATABASE_URL: process.env.TEST_DATABASE_URL },
-      input: String.raw`
+    const result = await runProcess(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        String.raw`
         import assert from 'node:assert/strict';
         import { randomUUID } from 'node:crypto';
         import { mkdtemp, rm } from 'node:fs/promises';
@@ -798,9 +810,13 @@ test(
           await admin.query('DROP SCHEMA IF EXISTS ' + bossSchema + ' CASCADE; DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
           await admin.end();
           await rm(data, { recursive: true, force: true });
-        }
-      `,
-    });
+        }`,
+      ],
+      {
+        timeoutMs: 25_000,
+        env: { ...serviceEnvironment(), TEST_DATABASE_URL: process.env.TEST_DATABASE_URL },
+      },
+    );
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   },
 );
