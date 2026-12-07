@@ -80,6 +80,20 @@ function json(text: string) {
   return parse(text) ?? parse(/```(?:json)?\s*([\s\S]*)```/.exec(text)?.[1] ?? '');
 }
 
+/** A failure worth one more attempt: a transport error, never a provider refusing the call.
+ *  429, 502 and 503 are refusals, and repeating them buys a long wait and no answer. */
+function transientFailure(reply: AssistantMessage): boolean {
+  const said = reply.errorMessage ?? '';
+  if (/\bHTTP\s+(?:429|50[23])\b/.test(said)) return false;
+  if (
+    /high demand|overloaded|temporarily unavailable|service unavailable|rate[ _-]?limit|too many requests/i.test(
+      said,
+    )
+  )
+    return false;
+  return isRetryableAssistantError(reply);
+}
+
 export function createPiMemoryCurator(options: {
   provider: string;
   resolve?: () => Promise<ModelAccess | ModelAccess[] | undefined>;
@@ -325,12 +339,11 @@ export function createPiMemoryCurator(options: {
       // A provider that answers 502, 503 or 429 is refusing, not stalling. Measured on
       // 2026-12-07. Repeating that call bought three 20-second waits and a failed write.
       // One attempt, one warning line, and the turn fallback moves on.
-      const retryOptions = {
-        enabled: false,
-        maxRetries: 0,
-        baseDelayMs: 250,
-      };
+      const mayRetry = options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded;
+      const retryOptions = { enabled: false, maxRetries: 0, baseDelayMs: 250 };
       let reply = await retryAssistantCall(() => complete(), retryOptions, signal);
+      if (mayRetry && reply.stopReason === 'error' && transientFailure(reply) && !signal?.aborted)
+        reply = await retryAssistantCall(() => complete(), retryOptions, signal);
       let retriedAfterLength = false;
       if (
         reply.stopReason === 'length' &&
