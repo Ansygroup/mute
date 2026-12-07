@@ -26,6 +26,7 @@ import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
+import { presentedFailureText } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -3464,6 +3465,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       const text = offline
         ? `${offline.reason} (${offline.code}).`
         : (host?.text ?? failureText(error));
+      const presented = presentedFailureText(text, replyCommitted);
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
@@ -3523,7 +3525,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           return;
         }
       }
-      await failTurn(turnId, dependencies.present, text, {
+      await failTurn(turnId, dependencies.present, presented, {
         failure,
         expected:
           error instanceof ToolFailureError || error instanceof OutputLimitError || host?.expected,
