@@ -39,6 +39,14 @@ const codeGraphInput = z.discriminatedUnion('action', [
     .strict(),
   z
     .object({
+      action: z.literal('map'),
+      root,
+      budget: z.number().int().min(200).max(8_000).optional(),
+      focus: pathList.optional(),
+    })
+    .strict(),
+  z
+    .object({
       action: z.literal('blast_radius'),
       root,
       paths: pathList.optional(),
@@ -59,6 +67,7 @@ export type CodeGraphToolDependencies = {
     | 'dependents'
     | 'tests'
     | 'blastRadius'
+    | 'map'
   >;
   parser: CodeGraphParser;
   workspace: Pick<Workspace, 'listFiles' | 'readArtifact'>;
@@ -248,6 +257,14 @@ export async function useCodeGraph(
       dependents: await graph.dependents(project, rootPath, file),
       tests: await graph.tests(project, rootPath, [file]),
     });
+  }
+  if (input.action === 'map') {
+    const focus = (input.focus ?? []).map((path) => checkPath(path));
+    const result = await graph.map(project, rootPath, {
+      ...(input.budget ? { budget: input.budget } : {}),
+      ...(focus.length ? { focus } : {}),
+    });
+    return shown('code graph map', result);
   }
   const paths = (input.paths ?? []).map((path) => checkPath(path));
   return shown(
