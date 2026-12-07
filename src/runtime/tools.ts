@@ -1057,6 +1057,7 @@ function bind<P extends TSchema>(
     parameters: P;
     strict: TSchema;
     eager?: boolean;
+    deferred?: boolean;
     companions?: readonly string[];
   },
   execute: (params: Static<P>) => Promise<unknown>,
