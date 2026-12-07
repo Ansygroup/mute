@@ -3,9 +3,13 @@ import test from 'node:test';
 import { providerOrder } from '../src/providers/pi/memory-curator.ts';
 
 const access = (provider: string, id: string) =>
-  ({ provider, definition: { choice: { id } } }) as unknown as Parameters<typeof providerOrder>[0][number];
+  ({ provider, definition: { choice: { id } } }) as unknown as Parameters<
+    typeof providerOrder
+  >[0][number];
 const names = (list: ReturnType<typeof providerOrder>) =>
-  list.map((item) => `${item.provider}/${(item.definition as { choice: { id: string } }).choice.id}`);
+  list.map(
+    (item) => `${item.provider}/${(item.definition as { choice: { id: string } }).choice.id}`,
+  );
 
 test('a different provider is tried before a second model of the one that just refused', () => {
   assert.deepEqual(
@@ -15,10 +19,10 @@ test('a different provider is tried before a second model of the one that just r
 });
 
 test('with one provider the order is untouched', () => {
-  assert.deepEqual(
-    names(providerOrder([access('google', 'a'), access('google', 'b')])),
-    ['google/a', 'google/b'],
-  );
+  assert.deepEqual(names(providerOrder([access('google', 'a'), access('google', 'b')])), [
+    'google/a',
+    'google/b',
+  ]);
 });
 
 test('one candidate or none is returned as it came', () => {
