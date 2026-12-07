@@ -103,7 +103,7 @@ export function hasFileContent(messages: readonly unknown[]): boolean {
           : '';
     if (role === 'toolResult' || role === 'tool_result') {
       // The gate fails closed when the tool cannot be named, and stays open for a tool
-      // that only returns text the owner already typed into Mute.
+      // That only returns text the owner already typed into Mute.
       if (toolName === undefined) return true;
       if (fileTools.has(toolName)) return true;
       continue;
