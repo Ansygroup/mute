@@ -3,6 +3,7 @@ import type { AnswerChoices } from '../shared/answer-choices.ts';
 import type { RuntimeContext } from '../ports/agent.ts';
 import type { Computer } from '../ports/computer.ts';
 import type { ExecutionScope } from '../shared/execution.ts';
+import type { OutputEvidence } from '../shared/output-rules.ts';
 
 export interface ReplyDelivery {
   delivered: boolean;
@@ -29,6 +30,11 @@ export interface Turn {
   ): Promise<boolean>;
   checkInCost?(): { spent: string; plan: string } | undefined;
   confirm(result: unknown): Promise<unknown>;
+  /*
+   * What this turn actually produced: one entry per tool call that returned. A message that claims
+   * something is finished is held to this list, so "done" needs a result behind it.
+   */
+  evidence?(): OutputEvidence[];
   visited(browserId: string, url: string): void;
   delegate?(title: string, instruction: string): Promise<string>;
 }
