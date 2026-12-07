@@ -58,6 +58,7 @@ import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './anal
 import type { SettingActor } from './analytics-settings.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
+import { freeTierChain } from './free-tier/providers.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
 import { afterCommit } from './transaction.ts';
 
@@ -93,6 +94,15 @@ const modelRates = z.object({
   ...rates,
   tiers: z.array(z.object({ ...rates, inputTokensAbove: z.number().nonnegative() })).optional(),
 });
+
+/** Free-tier model id per connection provider, skipping any tier that trains on prompts. */
+const freeTierModels = new Map<string, string>(
+  freeTierChain.flatMap((provider) => {
+    if (provider.trainsOnPrompts) return [];
+    const names = provider.name === 'gemini' ? ['google', 'google-vertex'] : [provider.name];
+    return names.map((name) => [name, provider.model] as const);
+  }),
+);
 
 function modelPricing(model: ModelDefinition): ModelChoice['pricing'] {
   if (model.spec.provider === 'compatible') return undefined;
@@ -647,6 +657,32 @@ export function createModelService(options: {
       return [{ row, definition, item }];
     });
   }
+  /**
+   * Connections the owner set up but did not list as backups. A turn should move to one
+   * of them instead of failing when the chosen model refuses, but a silent switch must
+   * never spend money and must never send the conversation to a provider that trains on
+   * prompts, so only a provider whose free tier the project already ships is eligible,
+   * and only with the model that tier documents.
+   */
+  function implicitBackups(primary: ModelAccess) {
+    const seen = new Set([`${primary.connectionId}:${primary.definition.choice.id}`]);
+    const found: Array<{ row: ModelRecord; definition: ModelDefinition }> = [];
+    for (const row of rows) {
+      if (row.id === primary.connectionId || row.status !== 'connected') continue;
+      const tier = freeTierModels.get(row.provider);
+      if (!tier) continue;
+      const definition = row.models.find(
+        (model) => model.choice.id === tier && !model.choice.audio,
+      );
+      if (!definition) continue;
+      const key = `${row.id}:${definition.choice.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push({ row, definition });
+    }
+    return found;
+  }
+
   function classificationModel(otherConnections = false) {
     const selected = selection && { ...selection };
     const current = rows.find((row) => row.id === selected?.connectionId);
@@ -1355,24 +1391,41 @@ export function createModelService(options: {
       auxiliary = false,
     ): Promise<ModelAccess[]> {
       const primary = await service.resolve(auxiliary, choice);
+      const configured = usableBackups(primary.connectionId, primary.definition.choice.id);
+      const listed = new Set(
+        configured.map(({ row, definition }) => `${row.id}:${definition.choice.id}`),
+      );
+      const lastResort = implicitBackups(primary).filter(
+        ({ row, definition }) => !listed.has(`${row.id}:${definition.choice.id}`),
+      );
       return [
         primary,
-        ...usableBackups(primary.connectionId, primary.definition.choice.id).map(
-          ({ row, definition, item }): ModelAccess => ({
-            connectionId: row.id,
-            provider: row.provider,
-            method: row.method,
-            definition,
-            effort: auxiliary
-              ? auxiliaryEffort(definition.choice.efforts)
-              : definition.choice.efforts.includes(item.effort)
-                ? item.effort
-                : defaultEffort(definition.choice),
-            ...requestAccess(row),
-            needsReconnect: (credential) =>
-              needsReconnect(row.id, { models: row.models, credential }),
-          }),
-        ),
+        ...configured.map(({ row, definition, item }): ModelAccess => ({
+          connectionId: row.id,
+          provider: row.provider,
+          method: row.method,
+          definition,
+          effort: auxiliary
+            ? auxiliaryEffort(definition.choice.efforts)
+            : definition.choice.efforts.includes(item.effort)
+              ? item.effort
+              : defaultEffort(definition.choice),
+          ...requestAccess(row),
+          needsReconnect: (credential) =>
+            needsReconnect(row.id, { models: row.models, credential }),
+        })),
+        ...lastResort.map(({ row, definition }): ModelAccess => ({
+          connectionId: row.id,
+          provider: row.provider,
+          method: row.method,
+          definition,
+          effort: auxiliary
+            ? auxiliaryEffort(definition.choice.efforts)
+            : defaultEffort(definition.choice),
+          ...requestAccess(row),
+          needsReconnect: (credential) =>
+            needsReconnect(row.id, { models: row.models, credential }),
+        })),
       ];
     },
     async setBackups(value: ModelSelection[]) {
