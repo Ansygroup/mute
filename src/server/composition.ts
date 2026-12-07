@@ -194,6 +194,7 @@ import {
 import { createAccountStore } from './account-store.ts';
 import { createModelTraces, type ModelTraceGate } from './traces.ts';
 import { createTurnTraces } from './turn-traces.ts';
+import { createToolUsage } from './tool-usage.ts';
 import { runtimeAccount } from './account-profile.ts';
 import { createAccountSession } from './account.ts';
 import { connectedGmail } from '../shared/onboarding.ts';
@@ -1000,6 +1001,7 @@ async function initializeApplication(
     pricingThresholds: () => adapters.models?.pricingThresholds() ?? [],
   });
   const pendingCalls = createPendingCalls({ pool, ownerId });
+  const toolUsage = createToolUsage({ pool, ownerId });
   await ledger.initialize();
   await pendingCalls.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
@@ -1062,6 +1064,7 @@ async function initializeApplication(
     replyGate: () => createReplyGate(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
+    toolUsage,
     withExecution: ledger.withExecution,
     prepareMemory: (context, execution, canContinue) =>
       ledger.withExecution(execution, () => memoryRecall.prepare(context, canContinue)),
