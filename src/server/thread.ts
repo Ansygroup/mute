@@ -22,6 +22,7 @@ import {
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
+import { capHistory } from '../shared/history-cap.ts';
 import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
@@ -2287,6 +2288,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, threadId],
     ),
   ]);
+  const cappedHistory = capHistory(history.rows);
   const preference = preferences.rows[0];
   const related =
     !turn.background && sourceMessageId && dependencies.recall
@@ -2298,10 +2300,11 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
   return {
     sourceMessageId,
     ...source,
-    history: history.rows,
+    history: cappedHistory.rows,
     context: {
       ...(restarted?.rows[0]?.at ? { contextRestart: restarted.rows[0].at.toISOString() } : {}),
       firstConversationTurn: source.firstConversationTurn,
+      ...(cappedHistory.omitted ? { historyOmitted: cappedHistory.omitted } : {}),
       timeZone,
       locale: preference?.locale || formattingLocale(timeZone ? timeZoneRegion(timeZone) : null),
       hourCycle: preference?.hour_cycle || defaultPreferences.hourCycle,
