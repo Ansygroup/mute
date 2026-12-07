@@ -92,18 +92,20 @@ export function rememberRefs(raw: unknown): string[] {
 
 /** The owner messages a set of references names: a message id names itself, and any other
  *  string names the owner message whose text it repeats exactly. A reference that names no
- *  message is dropped, because the curator always reads the current message and the last
- *  messages, so a repeated text adds nothing it will not already see. */
-export function messageRefIds(
+ *  message is reported back so the call can refuse it instead of guessing. */
+export function resolveMessageRefs(
   refs: readonly string[],
   candidates: readonly { id: string; text: string }[],
-): string[] {
-  const ids = refs.map((ref) =>
+): { ids: string[]; unmatched: string[] } {
+  const resolved = refs.map((ref) =>
     z.uuid().safeParse(ref).success
       ? ref
       : candidates.find((candidate) => candidate.text === ref)?.id,
   );
-  return [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  return {
+    ids: [...new Set(resolved.filter((id): id is string => Boolean(id)))],
+    unmatched: refs.filter((_, index) => !resolved[index]),
+  };
 }
 
 export function createMemoryLearning(options: {
@@ -208,7 +210,12 @@ export function createMemoryLearning(options: {
           )
         ).rows
       : [];
-    const named = messageRefIds(refs, candidates).filter((id) => id !== sourceMessageId);
+    const resolved = resolveMessageRefs(refs, candidates);
+    if (resolved.unmatched.length)
+      throw new Error(
+        `memory_learn could not use ${resolved.unmatched.length} of the given messages. Pass the id of an older owner message, or its text exactly as the owner wrote it. memory_learn already reads the current message and the owner's last ${recentMessages} messages in this conversation, so call it without messages for those. Nothing was saved.`,
+      );
+    const named = resolved.ids.filter((id) => id !== sourceMessageId);
     const ids = named;
     const required = [...ids, sourceMessageId];
     const { rows } = await options.pool.query(

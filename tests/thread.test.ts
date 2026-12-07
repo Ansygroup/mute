@@ -12732,9 +12732,12 @@ test(
         learning.remember({ messages: [invented] }, first.sourceMessageId),
         (error: Error) => error.message.includes(invented),
       );
+      // A message the owner wrote can now be named by its own words.
+      // Words the owner never wrote are still refused, not quietly ignored.
+      const unwritten = 'words the owner never wrote';
       await assert.rejects(
-        learning.remember({ messages: [short] }, first.sourceMessageId),
-        (error: Error) => error.name !== 'ZodError' && !error.message.includes(short),
+        learning.remember({ messages: [unwritten] }, first.sourceMessageId),
+        (error: Error) => error.name !== 'ZodError' && !error.message.includes(unwritten),
       );
       assert.equal(calls.length, asked);
       const reopened = createMemoryService({ pool, ownerId, store });
