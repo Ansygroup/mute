@@ -96,6 +96,8 @@ export function createTurnFallback(options: {
   automatic: boolean;
   connect(access: ModelAccess): Promise<Connection>;
   retrying(): boolean;
+  /** A reason this candidate must not receive the request, or undefined when it may. */
+  refuse?(access: ModelAccess, context: Context): string | undefined;
   shared(): number;
   switched(at: number): void;
   moved(from: number, to: number): void;
@@ -123,6 +125,8 @@ export function createTurnFallback(options: {
     context: Context,
     streamOptions: SimpleStreamOptions | undefined,
   ) {
+    const refusal = options.refuse?.(candidates[index]!.access, context);
+    if (refusal !== undefined) throw new Error(refusal);
     if (index === 0)
       return {
         connection: options.primary.connection,

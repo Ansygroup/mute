@@ -746,6 +746,17 @@ export function createPiAgent(options: {
                 const usage = observeUsage(message);
                 if (usage) input.onEvent({ ...usage, pricingSignature: usagePricing(message) });
               },
+              refuse: (candidate, context) => {
+                const decision = providerDecision(
+                  candidate.definition.spec.baseUrl,
+                  context.messages as readonly unknown[],
+                );
+                if (decision.allowed === true) return undefined;
+                console.warn(
+                  `[no-training] ${candidate.definition.choice.name} refused this request: ${decision.reason}`,
+                );
+                return decision.reason;
+              },
             })
           : undefined;
       if (fallback) {
@@ -779,7 +790,7 @@ export function createPiAgent(options: {
         access?.definition.spec.baseUrl,
         manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
       );
-      if (gate.allowed !== true) {
+      if (gate.allowed !== true && !fallback) {
         input.onEvent({ type: 'error', message: gate.reason });
         throw new Error(gate.reason);
       }
