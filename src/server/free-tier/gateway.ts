@@ -73,30 +73,6 @@ function tokensFrom(text: string): number {
  * installs stay localhost). Provider keys come from environment variables
  * and are forwarded upstream without ever being logged or stored.
  */
-/** The size a free-tier request body may not pass without the server log naming it. */
-export const REQUEST_SIZE_LIMIT = 15_500;
-
-/**
- * The log line for a request body over the free-tier budget: its size and the three
- * Blocks that carry most of it. A free tier answers an oversized request with 413 and
- * No detail, so without this line the next 413 is a guess about which part grew.
- */
-export function oversizedRequest(raw: string, body: Record<string, unknown> = {}) {
-  if (raw.length <= REQUEST_SIZE_LIMIT) return undefined;
-  const blocks = Object.entries(body)
-    .map(([key, value]) => [key, JSON.stringify(value).length] as const)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([key, size]) => `${key}:${size}`);
-  const messages = Array.isArray(body.messages)
-    ? body.messages
-    : Array.isArray(body.contents)
-      ? body.contents
-      : [];
-  const first = messages.length <= 2 ? ' first message' : '';
-  return `[free-tier] oversized${first} request ${raw.length} characters; largest blocks ${blocks.join(' ')}`;
-}
-
 /**
  * The answer a customer sees, with the model layer taken out of it.
  * Rebuilt from a whitelist so no upstream field can name a provider or a model:
@@ -281,8 +257,6 @@ export function registerFreeTierGateway(
         .code(400)
         .send({ error: { message: 'Streaming is not supported by the free-tier gateway yet.' } });
     const raw = JSON.stringify(body);
-    const oversized = oversizedRequest(raw, body);
-    if (oversized) console.warn(oversized);
     const key = cacheKey(raw);
     if (cacheOn) {
       const hit = cache.get(key);

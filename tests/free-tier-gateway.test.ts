@@ -3,9 +3,7 @@ import test from 'node:test';
 import Fastify from 'fastify';
 import {
   PROBE_INTERVAL_MS,
-  REQUEST_SIZE_LIMIT,
   STATUS_PATH,
-  oversizedRequest,
   registerFreeTierGateway,
   sanitizeAnswer,
 } from '../src/server/free-tier/gateway.ts';
@@ -425,20 +423,4 @@ test('every status row states its health and its last latency', async () => {
   assert.equal(JSON.stringify(body).includes('a-1'), true, 'the owner sees which model is in use');
   handle.close();
   delete process.env.B_KEY;
-});
-
-test('an oversized request logs its size and the three largest blocks', () => {
-  assert.equal(oversizedRequest('x'.repeat(REQUEST_SIZE_LIMIT)), undefined);
-  const line = oversizedRequest('x'.repeat(REQUEST_SIZE_LIMIT + 1), {
-    contents: [{ parts: [{ text: 'y'.repeat(400) }] }],
-    tools: [{ name: 'read' }],
-    generationConfig: { temperature: 0.2 },
-  });
-  assert.ok(line?.includes(`${REQUEST_SIZE_LIMIT + 1} characters`), line);
-  assert.ok(line?.includes('contents:'), line);
-  assert.ok(line?.includes('first message'), line);
-  const later = oversizedRequest('x'.repeat(REQUEST_SIZE_LIMIT + 1), {
-    contents: [{ parts: [] }, { parts: [] }, { parts: [] }],
-  });
-  assert.ok(later?.includes('first message') === false, later);
 });
