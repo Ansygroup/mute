@@ -289,7 +289,7 @@ export function createMemoryLearning(options: {
     const archived = changes.flatMap(({ operation, path }) =>
       operation === 'archive' ? [path] : [],
     );
-    return { saved, archived, count: saved.length + archived.length };
+    return { saved, archived };
   }
 
   async function reflect() {
