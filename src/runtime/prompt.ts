@@ -85,10 +85,11 @@ export function compactMemory(brief: MemoryBrief) {
 /**
  * Characters of memory a single request may carry. Measured 2026-12-07: the brief was
  * 12,817 characters in the worst live request, 39% of the whole body and the largest
- * single item, while the fixed prompt was 24%. Facts are already ordered by relevance,
+ * single item, while the fixed prompt was 24%. A short message still produced a 16,578
+ * character request, 81% of it fixed, so the cap moved to 2,500. Facts are ordered by relevance,
  * so the cap keeps the most relevant ones and drops the tail.
  */
-const requestMemoryBudget = 6_000;
+const requestMemoryBudget = 2_500;
 const sentMemoryLimit = 256;
 const alreadyInConversationReserve = 64;
 
