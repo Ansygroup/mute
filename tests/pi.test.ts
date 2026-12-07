@@ -114,8 +114,8 @@ test('models and routers complete tool discovery inside the endpoint context', a
     { provider: 'compatible', id: 'fixture-small', window: 8192, limit: 8192 },
     { provider: 'compatible', id: 'fixture-memory-small', window: 8192, limit: 8192 },
     { provider: 'compatible', id: 'fixture-docs-small', window: 10_240, limit: 10_240 },
-    { provider: 'openrouter', id: 'openrouter/free', window: 200_000, limit: 8192 },
-    { provider: 'openrouter', id: 'openrouter/auto', window: 2_000_000, limit: 8192 },
+    // OpenRouter may train on what it receives, so a file-bearing turn is refused
+    // There before the request leaves; tests/no-training-gate.test.ts covers that.
     { provider: 'compatible', id: 'fixture-medium', window: 16_384, limit: 16_384 },
     { provider: 'compatible', id: 'fixture-large', window: 131_072, limit: 131_072 },
     { provider: 'compatible', id: 'fixture-resumed', window: 8192, limit: 8192 },

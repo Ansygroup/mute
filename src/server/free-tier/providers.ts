@@ -36,6 +36,13 @@ export const freeTierChain: readonly FreeProvider[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     model: 'gemini-2.5-flash',
     keyEnv: 'GEMINI_API_KEY',
+    // Opt-in only: unpaid Gemini may train on what it receives. Its Additional
+    // Terms (effective 2026-03-23) say submitted content is used to improve Google
+    // Products and machine learning technologies, that human reviewers may read it,
+    // And not to submit confidential or personal information. Read 2026-12-07 at
+    // https://ai.google.dev/gemini-api/terms.
+    trainsOnPrompts: true,
+    optIn: true,
     // Free tier is per-project and per-model.
     // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
     // Uses 2.5 Flash, which answered 200.
@@ -46,7 +53,8 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: 'openai/gpt-oss-20b',
     keyEnv: 'GROQ_API_KEY',
     requestsPerMinute: 30,
-    // Documented for some models; varies by model.
+    // No training: OpenRouter's provider table lists Groq as zero retention and
+    // "Does not train" (read 2026-12-07), so it serves the default route.
     requestsPerDay: 1_000,
   },
   {
@@ -54,6 +62,11 @@ export const freeTierChain: readonly FreeProvider[] = [
     baseUrl: 'https://openrouter.ai/api/v1',
     model: 'baidu/ernie-5.5-flash-preview:free',
     keyEnv: 'OPENROUTER_API_KEY',
+    // Opt-in only: OpenRouter's account setting allows routing to providers that
+    // May train on prompts, and its own provider table marks some "May train"
+    // (https://openrouter.ai/docs/features/privacy-and-logging, read 2026-12-07).
+    trainsOnPrompts: true,
+    optIn: true,
     requestsPerMinute: 20,
     // Documented for free models without a top-up.
     requestsPerDay: 50,
@@ -69,6 +82,11 @@ export const freeTierChain: readonly FreeProvider[] = [
     // On 2026-12-06 the token authenticated and listed models, but the day's
     // Neurons were already spent, so inference answered 429. Latency unmeasured.
   },
+  // NVIDIA NIM is not in the chain yet: its endpoint answers (GET /v1/models 200,
+  // 32 models; POST without a key 401, measured 2026-12-07) and its docs promise a
+  // Free trial tier without a card, but no key exists to measure a real reply, and
+  // Its API Trial Terms leave open whether User Content may be used during a
+  // Session. It belongs in the default route only after both are settled.
   // Mistral is deliberately absent: the key works (its /v1/models answers 200)
   // But every chat completion returns 402 billing_no_api_budget_configured,
   // "You need a subscription to access this API". Its API is paid for this

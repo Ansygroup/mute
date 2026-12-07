@@ -20,6 +20,14 @@ export interface FreeProvider {
   tokensPerDay?: number;
   /** True for a local endpoint (e.g. ollama) that may be absent. */
   local?: boolean;
+  /** True when the provider's terms allow it to train on what is sent to it. */
+  trainsOnPrompts?: boolean;
+  /**
+   * True when the provider is not part of the default route: it is only used when
+   * the caller asks for it explicitly (`allowOptIn`), so content that belongs to the
+   * owner's work never reaches a provider that may train on it by default.
+   */
+  optIn?: boolean;
 }
 
 export type FailureReason = 'quota' | 'auth' | 'billing' | 'server' | 'network' | 'retired';
@@ -160,12 +168,19 @@ function keyAvailable(provider: FreeProvider, entry: KeyState, now: number): boo
  * quota estimates, then the first of that provider's keys that is available.
  * A key in cooldown never takes its provider's other keys with it.
  */
+export interface PickOptions {
+  /** Include providers marked `optIn`. Off by default: they may train on content. */
+  allowOptIn?: boolean;
+}
+
 export function pickRoute(
   chain: readonly FreeProvider[],
   state: RouterState,
   now = Date.now(),
+  options: PickOptions = {},
 ): Route | undefined {
   for (const provider of chain) {
+    if (provider.optIn && options.allowOptIn !== true) continue;
     if (!providerConfigured(provider)) continue;
     if (isRetired(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {
