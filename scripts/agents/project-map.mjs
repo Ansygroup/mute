@@ -91,7 +91,9 @@ const score = (file) =>
   (mentioned(file) ? 40 : 0);
 
 const ranked = files.slice().sort((a, b) => score(b) - score(a) || a.localeCompare(b));
-const forced = ranked.filter((file) => mentioned(file) || recent.has(path.normalize(file)));
+// Forced entries are few by nature: the files the request names and the files
+// Just changed. The cap keeps a wide recent set from eating the whole budget.
+const forced = ranked.filter((file) => mentioned(file) || recent.has(path.normalize(file))).slice(0, 40);
 const order = [...forced, ...ranked.filter((file) => !forced.includes(file))];
 
 const budget = Number(arg('budget', '2000'));
