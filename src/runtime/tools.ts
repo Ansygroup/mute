@@ -1035,6 +1035,20 @@ export const delegateLandTool = defineTool(
   }),
 );
 
+const unavailableFilesMessage =
+  'Local file access needs the Mute desktop app running. The owner turns it on from chat, then asks again; nothing was read or changed.';
+
+const unavailableFilesTool = defineTool(
+  toolClassifications.files,
+  'files',
+  "Files on the owner's computer. Unavailable because the Mute desktop app is not running; say so in one sentence and do not retry.",
+  Type.Object({
+    action: Type.String(),
+    path: Type.Optional(Type.String()),
+  }),
+  true,
+);
+
 function bind<P extends TSchema>(
   definition: {
     classification?: ToolClassification;
@@ -1043,6 +1057,7 @@ function bind<P extends TSchema>(
     parameters: P;
     strict: TSchema;
     eager?: boolean;
+    deferred?: boolean;
     companions?: readonly string[];
   },
   execute: (params: Static<P>) => Promise<unknown>,
@@ -1878,7 +1893,7 @@ export function nodTools(
     }),
     ...(context.localFiles
       ? [
-          bind(toolDefinitions.files, async ({ action, ...args }) => {
+          bind({ ...toolDefinitions.files, deferred: true }, async ({ action, ...args }) => {
             const result = await context.integration(
               `LOCAL_FILES_${action.toUpperCase()}`,
               args,
@@ -1896,7 +1911,7 @@ export function nodTools(
             return confirm(result);
           }),
         ]
-      : []),
+      : [bind(unavailableFilesTool, async () => unavailableFilesMessage)]),
     ...(context.computerUse && !turn.execution.parentRunId
       ? [
           bind(toolDefinitions.computer, async ({ action, ...args }) => {
