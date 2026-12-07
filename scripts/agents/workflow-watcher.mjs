@@ -62,12 +62,15 @@ const toolCalls = messages.flatMap((message) =>
     : [],
 );
 const replySent = toolCalls.some((call) => call.name === 'send_message');
-const replyText = Array.isArray(lastAssistant?.content)
-  ? lastAssistant.content
-      .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
-      .map((part) => part.text)
-      .join('')
-  : '';
+const replyText =
+  typeof lastAssistant?.content === 'string'
+    ? lastAssistant.content
+    : Array.isArray(lastAssistant?.content)
+      ? lastAssistant.content
+          .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
+          .map((part) => part.text)
+          .join('')
+      : '';
 const replied = replyCommitted && (replySent || replyText.trim().length > 0);
 
 let catalog = null;
@@ -118,12 +121,7 @@ if (brokenLines > 0) missing.push('unparsable trace lines: ' + brokenLines);
 if (!catalog || catalog.error) missing.push('capability catalog unreadable');
 if (claims.userMessages < 1) missing.push('no user message in the trace');
 
-
-const verdict = missing.length
-  ? 'blocked'
-  : replied && claims.errors === 0
-    ? 'pass'
-    : 'fail';
+const verdict = missing.length ? 'blocked' : replied && claims.errors === 0 ? 'pass' : 'fail';
 
 const record = {
   agent: 'workflow-watcher',
