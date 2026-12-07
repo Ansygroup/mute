@@ -7477,8 +7477,7 @@ test('a loaded schema larger than the request budget never enters the request', 
   );
   assert.ok(!events.some((event) => event.type === 'error'));
   assert.equal(bodies.length, 3);
-  // A declared tool now carries one line, so the 600,000-character schema is neither
-  // carried in a request nor spilled to a file: it is simply not there.
+  // A declared tool carries one line now, so the 600,000-character schema is neither carried in a request nor spilled to a file: it is simply not there.
   assert.ok(
     bodies.every((body) => !JSON.stringify(body).includes('x'.repeat(10_000))),
     'the full schema must not enter any request',
