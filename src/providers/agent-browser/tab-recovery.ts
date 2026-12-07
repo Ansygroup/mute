@@ -30,3 +30,17 @@ export function tabGone(error: unknown): { lastUrl?: string } | undefined {
 export function rebindAllowed(action: string): boolean {
   return READ_ONLY_ACTIONS.has(action) || NAVIGATION_ACTIONS.has(action);
 }
+
+/*
+ * The daemon watches the tab it is driving. When the page stops answering it
+ * gives up, replaces the tab itself, and says so in the error's data with the
+ * target it now holds. Binding that target is the whole recovery: the page is
+ * already open in the tab the daemon kept, so nothing has to be reopened.
+ */
+export function replacedTab(error: unknown): string | undefined {
+  if (!(error instanceof DaemonCommandError)) return undefined;
+  const data = error.data;
+  if (!data || data.replaced !== true) return undefined;
+  const target = data.newTargetId;
+  return typeof target === 'string' && target.length > 0 ? target : undefined;
+}
