@@ -13,8 +13,9 @@ type DeltaEvent = {
 };
 type ActivityEvent = { type: 'activity'; ownerId: string; items: Activity[] };
 type TraceEvent = { type: 'trace'; ownerId: string; turnId: string };
+type AckEvent = { type: 'ack'; ownerId: string; threadId: string; turnId: string };
 export type ServerEvent =
-  { type: 'refresh' } | { type: 'working' } | DeltaEvent | ActivityEvent | TraceEvent;
+  { type: 'refresh' } | { type: 'working' } | DeltaEvent | ActivityEvent | TraceEvent | AckEvent;
 
 export const events = new EventEmitter<{ event: [ServerEvent] }>();
 events.setMaxListeners(50);
@@ -23,6 +24,9 @@ export function refresh() {
 }
 export function working() {
   events.emit('event', { type: 'working' });
+}
+export function ack(event: Omit<AckEvent, 'type'>) {
+  events.emit('event', { type: 'ack', ...event });
 }
 export function delta(event: Omit<DeltaEvent, 'type'>) {
   events.emit('event', { type: 'delta', ...event });

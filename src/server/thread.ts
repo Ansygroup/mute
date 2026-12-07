@@ -47,7 +47,7 @@ import {
   taskMessageSql,
 } from './turn-chain.ts';
 import { dataRoot, databaseUrl, ownerId } from './config.ts';
-import { delta, refresh, working } from './events.ts';
+import { ack, delta, refresh, working } from './events.ts';
 import {
   artifactView,
   localArtifacts,
@@ -619,6 +619,7 @@ async function showIntent(
   if (!line) return;
   await current((client) => recordIntent(client, turn.id, line, steers));
   working();
+  ack({ ownerId: turn.owner_id, threadId: turn.thread_id, turnId: turn.id });
 }
 
 async function assertReplyTarget(
