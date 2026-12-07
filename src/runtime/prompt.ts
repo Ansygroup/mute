@@ -82,6 +82,13 @@ export function compactMemory(brief: MemoryBrief) {
   return memoryForPrompt(brief, 1024) as MemoryBrief;
 }
 
+/**
+ * Characters of memory a single request may carry. Measured 2026-12-07: the brief was
+ * 12,817 characters in the worst live request, 39% of the whole body and the largest
+ * single item, while the fixed prompt was 24%. Facts are already ordered by relevance,
+ * so the cap keeps the most relevant ones and drops the tail.
+ */
+const requestMemoryBudget = 6_000;
 const sentMemoryLimit = 256;
 const alreadyInConversationReserve = 64;
 
@@ -101,7 +108,7 @@ export function prepareSentMemory(
 ): { brief: MemoryBrief & { alreadyInConversation?: number }; commit: () => void } {
   if (mode === 'skip') {
     store.delete(sessionId);
-    return { brief: memoryForPrompt(brief, 32_000) as MemoryBrief, commit: () => {} };
+    return { brief: memoryForPrompt(brief, requestMemoryBudget) as MemoryBrief, commit: () => {} };
   }
   const previous = mode === 'reuse' ? store.get(sessionId) : undefined;
   const seen = new Set(previous);
@@ -112,7 +119,7 @@ export function prepareSentMemory(
   const omitted = brief.facts.length - facts.length + brief.messages.length - messages.length;
   const result = memoryForPrompt(
     { ...brief, facts, messages },
-    omitted ? 32_000 - alreadyInConversationReserve : 32_000,
+    omitted ? requestMemoryBudget - alreadyInConversationReserve : requestMemoryBudget,
   ) as MemoryBrief;
   const added: string[] = [];
   for (const note of result.facts) {
@@ -390,7 +397,7 @@ function requestParts(
       ? {
           memoryForThisRequest: untrustedBlock(
             memoryEvidenceSource,
-            JSON.stringify(memoryForPrompt(context.memoryBrief, 32_000)),
+            JSON.stringify(memoryForPrompt(context.memoryBrief, requestMemoryBudget)),
           ),
         }
       : {}),
