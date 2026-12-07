@@ -13,3 +13,5 @@
 8. Before any merge, the pull request's base is main. When the base is a work branch, retarget it first and merge after: `gh pr merge` merges into the base branch, not into main, so a pull request based on a branch that was already squashed into main lands on that dead branch and never reaches main.
 
 9. Anything written as a protection has to be called on the real path and covered by a test that proves it is called. A guard, gate or check that nothing calls is worse than a missing one, because it reads like protection that exists: wire it in the same change, or remove it.
+
+10. A check the CI runs that can run locally runs locally before the push. Do not push and wait for CI to tell you something you could have known yourself: typecheck, lint, format and the touched tests are local steps, and CI is not where type errors are discovered.
