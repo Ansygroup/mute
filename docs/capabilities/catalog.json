@@ -364,11 +364,13 @@
     {
       "item": 3,
       "name": "Behaviour: every claim has a source",
-      "status": "planned",
-      "measurement": "unverified: no test drives an answer that must separate a checked fact from an unchecked one",
+      "status": "partial",
+      "measurement": "3 cases: the unsourced claim is refused at the send boundary, the same claim is sent once its condition carries the https address and read time, and a non-https source is refused",
       "spec": "behavior.md",
-      "reason": "unverified: no test drives an answer that must separate a checked fact from an unchecked one",
-      "testCount": 0
+      "reason": "Proven at the send boundary for a sentence about an outside condition. Not proven: a claim with no condition words that still needs a source.",
+      "testCount": 3,
+      "path": "src/shared/output-rules.ts, src/runtime/tools.ts",
+      "test": "behavior-claims"
     },
     {
       "item": 4,

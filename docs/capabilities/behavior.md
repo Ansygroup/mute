@@ -53,8 +53,10 @@ Behaviour: a claim about the world carries where it came from, and a claim it co
 written as unverified instead of stated as fact.
 What verifies it: a task whose answer needs one fact the agent cannot reach, where the answer says
 that fact is unverified and names what it would take to check it.
-Evidence: unverified. No test drives an answer that must distinguish a checked fact from an
-unchecked one.
+Evidence: partial. The send boundary refuses a sentence about an outside condition with no source
+read behind it, and sends it once the condition carries the https address and the time it was read:
+`tests/behavior-claims.test.ts`, 3 cases, and it fails when the rule stops being wired into
+`send_message`. Not proven: a claim with no condition words in it that still needs a source.
 
 ### 4. Fact, estimate and opinion stay apart
 
@@ -146,8 +148,9 @@ Evidence: unverified. No test drives an inbound note, the fix it causes, and the
 
 ## Measurement
 
-12 behaviour items. 0 are proven by a test that runs in the check; 12 are unverified with a written
-reason, and 1 of those names the tests that prove half of it (`resume-plan`, `resume-persistence`).
+12 behaviour items. 0 are proven by a test that runs in the check; 1 is partial with a test at the
+send boundary (`behavior-claims`, 3 cases); 11 are unverified with a written reason, and 1 of those
+names the tests that prove half of it (`resume-plan`, `resume-persistence`).
 The count is taken from this file and `catalog.json` by `tests/behavior.test.ts`, which fails when
 the two disagree, so the numbers here cannot drift from the list. Each item moves from unverified
 to working only when its test lands in `tests/` and its row names it.
