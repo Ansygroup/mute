@@ -6,6 +6,7 @@ import {
   type AnswerChoices,
 } from '../src/shared/answer-choices.ts';
 import assert from 'node:assert/strict';
+import { unansweredReplyNote } from '../src/shared/failure-text.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -3970,7 +3971,11 @@ test(
           };
           try {
             for (const [prompt, error, failureClass] of [
-              ['output limit fixture', 'Synthetic output limit.', 'output_limit'],
+              [
+                'output limit fixture',
+                `Synthetic output limit. ${unansweredReplyNote}`,
+                'output_limit',
+              ],
               ['invalid tool calls fixture', 'Synthetic invalid tool calls.', 'invalid_tool_calls'],
             ] as const) {
               const drafts = (await db.pool.query('SELECT count(*) FROM feedback_drafts')).rows[0]
@@ -12079,7 +12084,7 @@ test(
             },
             {
               prompt: 'model-plain-rate-limit-fixture',
-              error: prefix + '429 Too Many Requests',
+              error: `${prefix}429 Too Many Requests ${unansweredReplyNote}`,
               reason: /429 Too Many Requests/,
             },
             {
@@ -12462,7 +12467,7 @@ test(
               assert.equal(turn.status, 'failed');
               assert.ok(shown.includes(turn.error));
               if (item.provider) {
-                assert.equal(turn.error, raw);
+                assert.equal(turn.error, `${raw} ${unansweredReplyNote}`);
                 assert.match(shown, /\]\(\/settings\/models\)/);
                 assert.doesNotMatch(shown, hinted);
                 continue;
