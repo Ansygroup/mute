@@ -4,6 +4,8 @@ import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.t
 import { appPages } from '../shared/app-links.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
+import { claimsCompletion } from '../shared/output-rules.ts';
+import type { Claim } from '../shared/corrections.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -357,6 +359,11 @@ export function createAgentRuntime(dependencies: {
     execution: ExecutionScope & { onEvent(event: AgentEvent): void },
   ): Promise<string | undefined>;
 }) {
+  /*
+   * Claims already made, per thread, with the evidence behind them at the time. A later result that
+   * supersedes that evidence forces a correction sentence before the next message can leave.
+   */
+  const claimsByThread = new Map<string, Claim[]>();
   const { agent, computer, skills } = dependencies;
   const activeTurns = new Map<string, { abort(): void; done: Promise<void> }>();
   const sentMemory: SentMemoryStore = new Map();
@@ -1356,6 +1363,11 @@ export function createAgentRuntime(dependencies: {
               : partial
                 ? owed
                 : [];
+          if (delivery.delivered && claimsCompletion(text)) {
+            const log = claimsByThread.get(context.threadId) ?? [];
+            log.push({ text, evidence: produced.slice() });
+            claimsByThread.set(context.threadId, log.slice(-20));
+          }
           return delivery;
         },
         pause,
@@ -1368,6 +1380,7 @@ export function createAgentRuntime(dependencies: {
             : undefined,
         confirm,
         evidence: () => produced,
+        claims: () => claimsByThread.get(context.threadId) ?? [],
         visited: (browserId: string, url: string) => {
           const host = URL.parse(url)?.host;
           if (host) sites.set(browserId, host);

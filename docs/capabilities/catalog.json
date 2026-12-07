@@ -384,11 +384,13 @@
     {
       "item": 5,
       "name": "Behaviour: it corrects itself",
-      "status": "planned",
-      "measurement": "unverified: no test records an earlier claim, a contradicting result, and the correction that follows",
+      "status": "partial",
+      "measurement": "3 cases: a message that moves past a superseded claim is refused with the correction sentence, the same message goes out once it carries that sentence, and a claim whose evidence did not change needs none",
       "spec": "behavior.md",
-      "reason": "unverified: no test records an earlier claim, a contradicting result, and the correction that follows",
-      "testCount": 0
+      "reason": "Proven for a claim whose evidence was superseded by a newer version of the same source and id. Not modelled: a contradiction between two different results, and a claim with no evidence behind it at all.",
+      "testCount": 3,
+      "path": "src/shared/corrections.ts, src/runtime/index.ts, src/runtime/tools.ts",
+      "test": "behavior-correction"
     },
     {
       "item": 6,
