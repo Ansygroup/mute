@@ -1,10 +1,8 @@
 /**
- * Endpoints that serve without any key: the anonymous tier and local models. Their
- * context budget is small, so the runtime keeps tool declarations compact for them.
- *
- * Keyed providers in `freeTierChain` (`src/server/free-tier/providers.ts`) are
- * deliberately absent: a user's own Groq, Gemini, OpenRouter or Cloudflare key is
- * not a free endpoint, and compacting it would change a paid connection's behaviour.
+ * Endpoints of the free tier: the anonymous tier, local models and the keyed free
+ * providers of `freeTierChain` (`src/server/free-tier/providers.ts`). Their request
+ * budget is small (Groq's free tier rejects a request above 8000 tokens per minute),
+ * so the runtime keeps tool declarations compact for them.
  */
 export const freeTierBaseUrls = [
   // Keyless anonymous tier.
@@ -13,6 +11,11 @@ export const freeTierBaseUrls = [
   'http://127.0.0.1:11434/v1',
   // Local free-tier gateway.
   'http://127.0.0.1:3001/v1',
+  // Keyed free providers.
+  'https://api.groq.com/openai/v1',
+  'https://generativelanguage.googleapis.com/v1beta',
+  'https://generativelanguage.googleapis.com/v1beta/openai',
+  'https://openrouter.ai/api/v1',
 ] as const;
 
 /**
