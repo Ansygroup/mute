@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fitConversation } from '../src/providers/pi/compression.ts';
+import { estimateConversationTokens, fitConversation } from '../src/providers/pi/compression.ts';
 import { freeTierPromptTokens } from '../src/shared/free-tier.ts';
 
 type Message = { role: string; content: string };
@@ -48,4 +48,22 @@ test('the free tier carries a request budget and a paid provider does not', () =
   assert.equal(freeTierPromptTokens('groq'), 6_500);
   assert.equal(freeTierPromptTokens('google'), undefined);
   assert.equal(freeTierPromptTokens('openai'), undefined);
+});
+
+test('the estimate counts Arabic at its real rate, not at four characters a token', () => {
+  const arabic = { role: 'user', content: 'محادثة '.repeat(1200) };
+  const characters = JSON.stringify(arabic).length;
+  const estimate = estimateConversationTokens(arabic);
+  assert.ok(estimate > Math.ceil(characters / 3), `estimated ${estimate} tokens`);
+  assert.ok(estimate <= Math.ceil(characters / 2.2), `estimated ${estimate} tokens`);
+});
+
+test('a conversation Groq would refuse is trimmed when the estimate is honest', () => {
+  const long = (content: string) => ({ role: 'user', content });
+  const messages = [long('محادثة '.repeat(1200)), long('محادثة '.repeat(1200)), long('كمّل.')];
+  const fit = fitConversation(messages, 6_500, estimateConversationTokens);
+  assert.ok(fit.before > 6_500);
+  assert.ok(fit.after <= 6_500);
+  assert.ok(fit.dropped > 0);
+  assert.equal(fit.messages.at(-1), messages.at(-1));
 });
