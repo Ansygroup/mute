@@ -6847,7 +6847,7 @@ async function contextRecoveryServer(
   toolCalls = 0,
   callsPerStep = 1,
   overflowStep = 0,
-  summaryOverflow: boolean | 'output-limit' = false,
+  summaryOverflow: boolean | 'output-limit' | 'rate-limit' = false,
   maximumContext?: number,
   actions?: Array<{ name: string; args: Record<string, unknown> }>,
   measuredUsage = false,
@@ -6873,6 +6873,13 @@ async function contextRecoveryServer(
       bodies.push(body);
       const summarizing = summary(body);
       const step = summarizing ? 0 : ++agentRequests;
+      if (summarizing && summaryOverflow === 'rate-limit') {
+        response.writeHead(429, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify({ error: { message: '429 rate limit reached: synthetic fixture.' } }),
+        );
+        return;
+      }
       if (
         step === overflowStep ||
         (summarizing && summaryOverflow === true) ||
@@ -7138,6 +7145,54 @@ test('Pi recovers a text companion overflow under an audio model selection', asy
   );
 });
 
+test('a summarisation that fails with a rate limit still answers the owner', async (t) => {
+  const { url, close } = await contextRecoveryServer(0, 1, 1, 'rate-limit');
+  t.after(close);
+  const access = smallContextAccess('compatible', 'fixture-text', 8192);
+  access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
+  access.definition.spec = { ...access.definition.spec, baseUrl: url };
+  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-summary-rate-limit-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events: AgentEvent[] = [];
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line: string) => {
+    logged.push(String(line));
+  };
+  t.after(() => {
+    console.error = original;
+  });
+  const agent = createPiAgent({
+    provider: 'compatible',
+    sessionRoot: directory,
+    resolve: async () => access,
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    restricted: true,
+    systemPrompt: 'Synthetic fixture instructions.',
+    workspace: recordingWorkspace().workspace,
+    tools: [],
+    runTool: async (_name, _params, run) => run(),
+    shouldStop: () => false,
+    onEvent: (event) => events.push(event),
+  });
+  t.after(() => session.dispose());
+  await session.prompt('Answer the synthetic typed request.', []);
+  assert.deepEqual(
+    events.flatMap((event) => (event.type === 'final' ? [event.text] : [])),
+    ['Synthetic answer'],
+    JSON.stringify(events.flatMap((event) => (event.type === 'error' ? [event.message] : []))),
+  );
+  assert.ok(
+    logged.some(
+      (line) => line.includes('"event":"compaction_fallback"') && line.includes('rate_limit'),
+    ),
+    logged.join('\n'),
+  );
+});
+
 test('a provider-reported mid-turn context overflow compacts without repeating tools', async (t) => {
   for (const variant of [
     'summary',
@@ -7207,14 +7262,17 @@ test('a provider-reported mid-turn context overflow compacts without repeating t
           requests: bodies.filter((body) => !summary(body)).length,
         }),
       );
-      assert.ok(
-        events.some(
-          (event) =>
-            event.type === 'provider_usage' &&
-            event.usage.operation === 'compaction' &&
-            event.usage.status === 'succeeded',
-        ),
+      // A failed summariser drops the oldest history instead of cancelling the turn.
+      const compaction = events.flatMap((event) =>
+        event.type === 'provider_usage' && event.usage.operation === 'compaction'
+          ? [event.usage.status]
+          : [],
       );
+      assert.deepEqual(compaction, [
+        variant === 'summary-overflow' || variant === 'summary-output-limit'
+          ? 'failed'
+          : 'succeeded',
+      ]);
       assert.equal(bodies.filter(summary).length, 1);
       if (variant === 'summary-output-limit') {
         const usages = events.flatMap((event) =>
@@ -8053,13 +8111,14 @@ test('Pi recovers saved tool history across final deliveries, waits and model ch
         events.flatMap((event) => (event.type === 'final' ? [event.text] : [])),
         ['Synthetic answer', 'Synthetic answer'],
       );
-      assert.ok(
-        events.some(
-          (event) =>
-            event.type === 'provider_usage' &&
-            event.usage.operation === 'compaction' &&
-            event.usage.status === 'succeeded',
-        ),
+      const compaction = events.flatMap((event) =>
+        event.type === 'provider_usage' && event.usage.operation === 'compaction'
+          ? [event.usage.status]
+          : [],
+      );
+      assert.deepEqual(
+        compaction,
+        ending === 'switched-summary-overflow' ? ['failed'] : ['succeeded', 'succeeded'],
       );
       assert.ok(bodies.some(summary));
       const final = bodies.findLast((body) => !summary(body));
@@ -8190,9 +8249,23 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
         });
       const session = await open();
       t.after(() => session.dispose());
+      const logged: string[] = [];
+      const originalError = console.error;
+      console.error = (line: string) => {
+        logged.push(String(line));
+      };
+      t.after(() => {
+        console.error = originalError;
+      });
       await session.prompt('Continue the synthetic request.', []);
-      assert.deepEqual(requests, ['agent', 'summary']);
-      assert.equal(dropFailedInput(openLocalSession(saved)), false);
+      console.error = originalError;
+      assert.equal(requests.filter((request) => request === 'summary').length, 1);
+      assert.deepEqual(
+        requests,
+        failure === 'aborted' ? ['agent', 'summary'] : ['agent', 'summary', 'agent'],
+      );
+      // A turn that ends before the input is sent keeps it; a consumed input is dropped.
+      assert.equal(dropFailedInput(openLocalSession(saved)), failure !== 'aborted');
       assert.ok(
         openLocalSession(saved)
           .getEntries()
@@ -8208,22 +8281,24 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
           'Continue the synthetic request.',
         ),
       );
+      // The summariser failure keeps its own message in the fallback log.
       if (failure !== 'aborted')
-        assert.match(
-          events.filter((event) => event.type === 'error').at(-1)!.message,
-          failure === 'auth'
-            ? /401 The summary credential is invalid/
-            : /tokens per minute.*Limit 6000/,
+        assert.ok(
+          logged.some(
+            (line) =>
+              line.includes('"event":"compaction_fallback"') &&
+              (failure === 'auth'
+                ? line.includes('401 The summary credential is invalid')
+                : line.includes('tokens per minute')),
+          ),
+          logged.join('\n'),
         );
-      if (failure !== 'aborted')
-        assert.notEqual(
-          events.filter((event) => event.type === 'error').at(-1)?.contextExhausted,
-          true,
-        );
-      assert.ok(
-        !openLocalSession(saved)
+      // A failed summariser now writes the truncation checkpoint instead of ending the turn.
+      assert.equal(
+        openLocalSession(saved)
           .getEntries()
           .some((entry) => entry.type === 'compaction'),
+        failure !== 'aborted',
       );
       assert.ok(
         events.some(
