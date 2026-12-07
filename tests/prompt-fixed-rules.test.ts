@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { systemPrompt } from '../src/runtime/prompt.ts';
 
-// Guards the rules that must stay in the fixed part of the prompt whatever else is
-// moved to an on-demand guide: approvals and spending, credentials and privacy,
-// proof, done/not-done wording, and that memory or a brief grants no permission.
+// Guards the rules that must stay in the fixed part of the prompt whatever else moves
+// to an on-demand guide: approvals and spending, credentials and privacy, proof,
+// done/not-done wording, and that memory or a brief grants no permission.
 // Every entry is a phrase from the prompt itself; if a cut removes one, this fails.
 
 type Args = Parameters<typeof systemPrompt>;
