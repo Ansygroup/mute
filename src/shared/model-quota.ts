@@ -33,7 +33,7 @@ export function modelFailureAdvice(text: string) {
     /\brequest too large\b.{0,250}?\btokens per minute\s*\(TPM\):\s*Limit\s+(\d{1,9}),\s*Requested\s+(\d{1,9})/is,
   );
   if (oversized && Number(oversized[1]) > 0 && Number(oversized[2]) > Number(oversized[1]))
-    return 'Shorten the conversation or choose a model with a higher tokens-per-minute limit.';
+    return 'The request was larger than the free plan allows, so I trimmed the context.';
   if (quota?.kind !== 'daily_quota') return '';
   const wait = formatRetryDelay(quota.retryAfterMs);
   if (!wait) return 'Check this connection’s daily limit or choose another model.';

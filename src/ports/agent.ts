@@ -367,6 +367,7 @@ export type AgentEvent =
   | { type: 'thinking'; title: string }
   | { type: 'retry'; model: string; attempt: number; attempts: number }
   | { type: 'fallback'; from: string; to: string }
+  | { type: 'context_trimmed'; dropped: number; before: number; after: number }
   | { type: 'final'; text: string }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
