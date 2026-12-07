@@ -103,9 +103,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Documented anonymous-tier estimate, unverified.
     requestsPerMinute: 20,
     // Keyless, anonymous tier; measured 2026-12-05: 10/10 OK, p50 211 ms.
-    // Opt-in: a keyless provider is a third party the owner never chose, so it
-    // Serves only when the owner turns it on, never by default.
-    optIn: true,
+    // In the default route because the owner approved this provider by name in the
+    // Provider table he was shown (2026-12-07), which is the agreement that a
+    // Third party needs before it sees his requests.
   },
   {
     name: 'ollama',
