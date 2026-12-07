@@ -625,6 +625,9 @@ export function createPiAgent(options: {
             }
           : selectedModel,
         connection?.textModel,
+        // A free-tier request is capped by characters, not by the model's advertised window,
+        // so the budget has to follow the cap: 16,000 characters is about 4,000 tokens.
+        isFreeTierBaseUrl(access?.definition.spec.baseUrl) ? 4096 : undefined,
       );
       if (budget.compact && input.compactInstructions)
         input = { ...input, ...input.compactInstructions };

@@ -1,12 +1,17 @@
 export function modelContext<
   T extends { provider: string; id: string; contextWindow: number; maxTokens: number },
->(model: T, companion?: Pick<T, 'contextWindow' | 'maxTokens'>) {
+>(
+  model: T,
+  companion?: Pick<T, 'contextWindow' | 'maxTokens'>,
+  limit?: number,
+) {
   const routed =
     model.provider === 'openrouter' && ['openrouter/free', 'openrouter/auto'].includes(model.id);
   const window = Math.min(
     model.contextWindow,
     companion?.contextWindow ?? Infinity,
     routed ? 8192 : Infinity,
+    limit ?? Infinity,
   );
   const compact = window < 65_536;
   return {
