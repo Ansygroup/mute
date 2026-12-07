@@ -1649,10 +1649,11 @@ export function nodTools(
         const completion = completionProblem({ claim: p.text, evidence: produced });
         if (completion) throw new MessageRejectedError('message_rules', completion);
       }
+      const gated = turn.checkReply?.(p.text) ?? p.text;
       const correction = requiredCorrection(turn.claims?.() ?? [], produced ?? []);
       if (correction && !carriesCorrection(p.text, correction))
         throw new MessageRejectedError('message_rules', correction);
-      const body = messageBody(p.text, p.details, p.detailsAsked);
+      const body = messageBody(gated, p.details, p.detailsAsked);
       const pick = visual && presentationPick(visual);
       if (pick && p.intent === 'final')
         throw new MessageRejectedError(

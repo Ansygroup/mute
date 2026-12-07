@@ -40,6 +40,15 @@ you push, run `node scripts/capability-check.mjs --write` and commit what it wri
 node scripts/capability-check.mjs --write && pnpm format
 ```
 
+Run the checks the CI runs before you push, so the CI is not where a type error or a lint error is
+found. The typecheck needs about 6 GB of memory; `bun check --no-script` is what the `fast` job runs:
+
+```sh
+bun check --no-script
+npx oxlint && node scripts/check-architecture.mjs && node scripts/check-capabilities.mjs
+npx tsx --test tests/<the tests you touched>.test.ts
+```
+
 ## Set up and check
 
 For application changes, follow [Install from source](docs/src/content/docs/get-started/install-from-source.mdx), then run Nod with automatic reload:
