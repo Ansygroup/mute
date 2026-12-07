@@ -64,7 +64,16 @@ export function createScreenStore(root: string) {
 }
 
 export class DaemonCommandError extends Error {
-  constructor(readonly detail?: string) {
+  constructor(
+    readonly detail?: string,
+    /*
+     * The daemon names the state it was in when it gave up: which tab it had
+     * bound, which url, and whether it replaced the tab itself. The strings
+     * alone lose the new target id, and a caller that cannot see it stays bound
+     * to a tab the daemon already threw away.
+     */
+    readonly data?: Record<string, unknown>,
+  ) {
     super('Browser action could not complete. Observe the page again before retrying.');
   }
 }
@@ -162,7 +171,12 @@ export function existingDaemonCommand(
           )
             return stop(new BrowserActionError('browser_navigation_failed'));
           return stop(
-            new DaemonCommandError(typeof response.error === 'string' ? response.error : undefined),
+            new DaemonCommandError(
+              typeof response.error === 'string' ? response.error : undefined,
+              response.data && typeof response.data === 'object' && !Array.isArray(response.data)
+                ? (response.data as Record<string, unknown>)
+                : undefined,
+            ),
           );
         }
         if (response.success !== true) throw new Error();
