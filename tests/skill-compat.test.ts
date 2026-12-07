@@ -20,11 +20,11 @@ const appSkillRoots = readdirSync(appsRoot, { withFileTypes: true })
   });
 
 // Tool names a guide may name in `tools`. The nod tool is assembled from nodActions,
-// so it is not a key of toolDefinitions.
+// So it is not a key of toolDefinitions.
 const knownTools = new Set<string>([...Object.keys(toolDefinitions), ...alwaysTaskTools, 'nod']);
 
 // Tokens that only exist in another agent host. A guide copied from one of them would
-// read them as literal text here.
+// Read them as literal text here.
 const foreignTokens = [
   '${CLAUDE_SESSION_ID}',
   '${CLAUDE_SKILL_DIR}',
