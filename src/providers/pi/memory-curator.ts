@@ -80,6 +80,33 @@ function json(text: string) {
   return parse(text) ?? parse(/```(?:json)?\s*([\s\S]*)```/.exec(text)?.[1] ?? '');
 }
 
+/** A refusal that waiting cannot lift: 429 and the rate-limit wording providers use for it.
+ *  That attempt is final. A 502, a 503 and a dropped connection keep the retry they had
+ *  before, because a server that is briefly down does answer on the next try. */
+function transientFailure(reply: AssistantMessage): boolean {
+  const said = reply.errorMessage ?? '';
+  if (/\bHTTP\s+429\b/.test(said)) return false;
+  if (/rate[ _-]?limit|too many requests/i.test(said)) return false;
+  return isRetryableAssistantError(reply);
+}
+
+/** Wait out the retry backoff. Stop during the wait ends it: the answer is then the first
+ *  failure, not a second call. Always resolves, so the curator promise always settles. */
+function pause(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export function createPiMemoryCurator(options: {
   provider: string;
   resolve?: () => Promise<ModelAccess | ModelAccess[] | undefined>;
@@ -322,12 +349,15 @@ export function createPiMemoryCurator(options: {
         capturePiModelCall(options.traces, call, { source: 'curator', task });
         return reply;
       };
-      const retryOptions = {
-        enabled: options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded,
-        maxRetries: 2,
-        baseDelayMs: 250,
-      };
+      // A provider that answers 502, 503 or 429 is refusing, not stalling. Measured on
+      // 2026-12-07. Repeating that call bought three 20-second waits and a failed write.
+      // One attempt, one warning line, and the turn fallback moves on.
+      const mayRetry = options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded;
+      const retryOptions = { enabled: false, maxRetries: 0, baseDelayMs: 250 };
       let reply = await retryAssistantCall(() => complete(), retryOptions, signal);
+      if (mayRetry && reply.stopReason === 'error' && transientFailure(reply) && !signal?.aborted)
+        if (await pause(250, signal))
+          reply = await retryAssistantCall(() => complete(), retryOptions, signal);
       let retriedAfterLength = false;
       if (
         reply.stopReason === 'length' &&
@@ -356,6 +386,14 @@ export function createPiMemoryCurator(options: {
                 : task === 'check'
                   ? 'The selected model is unavailable.'
                   : 'The memory model is unavailable.';
+        if (reply.stopReason === 'error')
+          console.warn(
+            `[memory] ${options.provider} ${model.id} refused the ${task} call: ${(
+              reply.errorMessage ?? 'no reason'
+            )
+              .trim()
+              .slice(0, 200)}`,
+          );
         const retryNote = retriedAfterLength
           ? ' Retried at lightest reasoning effort after stopping at the token limit.'
           : '';
