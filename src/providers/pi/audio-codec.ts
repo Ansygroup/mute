@@ -49,6 +49,8 @@ export async function normalizeAgentAudio(
         cwd: tmpdir(),
         stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
         serialization: 'advanced',
+        // Set explicitly: a fork inherits the parent's execArgv, and a parent started with
+        // `--input-type=module` would hand the fork a flag it cannot use with a file.
         execArgv: ['--import', import.meta.resolve('tsx'), '--max-old-space-size=256'],
         env: {
           ...Object.fromEntries(
