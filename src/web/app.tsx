@@ -165,8 +165,16 @@ function Workspace({
   settings: ReactNode;
   onReturnToMemory?(): void;
 }) {
-  const { state, streams, pendingTurns, error, connected, refresh, resetConversation } =
-    useAppState(session.user!.id);
+  const {
+    state,
+    streams,
+    pendingTurns,
+    trimmedTurns,
+    error,
+    connected,
+    refresh,
+    resetConversation,
+  } = useAppState(session.user!.id);
   const unread = useChatUnread(session.user!.id, state);
   useBrowserNotifications(session.user!.id, state);
   useSavedDateFormat();
@@ -299,6 +307,7 @@ function Workspace({
                   state={state}
                   streams={streams}
                   pendingTurns={pendingTurns}
+                  trimmedTurns={trimmedTurns}
                   connected={connected}
                   refresh={refresh}
                   initialFocusMessageId={pendingMessageFocus}

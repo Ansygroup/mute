@@ -347,6 +347,7 @@ export function Chat({
   state,
   streams,
   pendingTurns = [],
+  trimmedTurns = [],
   connected = true,
   refresh,
   initialFocusMessageId,
@@ -371,6 +372,7 @@ export function Chat({
   state: AppState;
   streams: Record<string, string>;
   pendingTurns?: string[];
+  trimmedTurns?: string[];
   connected?: boolean;
   refresh(): Promise<void>;
   initialFocusMessageId?: string;
@@ -2725,6 +2727,13 @@ export function Chat({
                   quiet={!streamEntries.length}
                   routed={connected ? routed : undefined}
                 />
+              )}
+              {trimmedTurns.length > 0 && (
+                <p className="trim-notice">
+                  {language === 'ar'
+                    ? 'المحادثة طويلة، فشلت أقدم جزء وكمّلت بالباقي.'
+                    : 'The conversation got long, so I dropped the oldest part and continued with the rest.'}
+                </p>
               )}
               {connected && (
                 <TaskLine
