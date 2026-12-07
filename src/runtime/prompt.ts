@@ -112,7 +112,7 @@ export function prepareSentMemory(
 ): { brief: MemoryBrief & { alreadyInConversation?: number }; commit: () => void } {
   if (mode === 'skip') {
     store.delete(sessionId);
-    return { brief: memoryForPrompt(brief, 32_000) as MemoryBrief, commit: () => {} };
+    return { brief: memoryForPrompt(brief, memoryBriefBudget) as MemoryBrief, commit: () => {} };
   }
   const previous = mode === 'reuse' ? store.get(sessionId) : undefined;
   const seen = new Set(previous);
@@ -123,7 +123,7 @@ export function prepareSentMemory(
   const omitted = brief.facts.length - facts.length + brief.messages.length - messages.length;
   const result = memoryForPrompt(
     { ...brief, facts, messages },
-    omitted ? 32_000 - alreadyInConversationReserve : 32_000,
+    omitted ? memoryBriefBudget - alreadyInConversationReserve : memoryBriefBudget,
   ) as MemoryBrief;
   const added: string[] = [];
   for (const note of result.facts) {
@@ -262,8 +262,31 @@ function unanswered(context: RuntimeContext) {
   return `The user has not answered your last ${sent} update${sent > 1 ? 's' : ''}${ago}.`;
 }
 
-function memoryForPrompt(brief: MemoryBrief, budget: number) {
+export const memoryBriefBudget = 8_000;
+
+export function memoryForPrompt(brief: MemoryBrief, budget: number) {
   if (JSON.stringify(brief).length <= budget) return brief;
+  // Facts guide decisions and are never cut. If they alone exceed the budget the whole
+  // brief goes out with a flag instead of a silent fact loss.
+  const factsOnly = {
+    mode: brief.mode,
+    shortened: true,
+    facts: brief.facts.map((note) => ({
+      path: note.path,
+      text: note.text,
+      status: note.status,
+      fact: note.fact,
+      sources: note.sources.map(({ id, at }) => ({ id, at })),
+    })),
+    messages: [] as object[],
+    searches: [] as object[],
+  };
+  if (JSON.stringify(factsOnly).length > budget) {
+    console.warn(
+      `memory brief over budget: ${JSON.stringify(factsOnly).length} chars of facts against ${budget}; sending the full brief uncut`,
+    );
+    return { ...brief, shortened: true, overBudget: true } as MemoryBrief;
+  }
   const result = {
     mode: brief.mode,
     shortened: true,
@@ -381,7 +404,7 @@ function requestParts(
       ? {
           memoryForThisRequest: untrustedBlock(
             memoryEvidenceSource,
-            JSON.stringify(memoryForPrompt(context.memoryBrief, 32_000)),
+            JSON.stringify(memoryForPrompt(context.memoryBrief, memoryBriefBudget)),
           ),
         }
       : {}),
