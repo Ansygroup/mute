@@ -12626,12 +12626,7 @@ test('recall moves to the next backup after one failed request and reports every
   assert.deepEqual(usage, ['fixture-primary:failed', 'fixture-backup:succeeded']);
   requests.length = 0;
   await assert.rejects(recall(['fixture-primary', 'fixture-other']), /fixture-other/);
-  assert.deepEqual(requests, [
-    'fixture-primary',
-    'fixture-other',
-    'fixture-other',
-    'fixture-other',
-  ]);
+  assert.deepEqual(requests, ['fixture-primary', 'fixture-other', 'fixture-other']);
 });
 
 test('action review failures identify the task, model, provider, and bounded provider reason', async (t) => {

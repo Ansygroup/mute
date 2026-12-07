@@ -80,17 +80,13 @@ function json(text: string) {
   return parse(text) ?? parse(/```(?:json)?\s*([\s\S]*)```/.exec(text)?.[1] ?? '');
 }
 
-/** A failure worth one more attempt: a transport error, never a provider refusing the call.
- *  429, 502 and 503 are refusals, and repeating them buys a long wait and no answer. */
+/** A refusal that waiting cannot lift: 429 and the rate-limit wording providers use for it.
+ *  That attempt is final. A 502, a 503 and a dropped connection keep the retry they had
+ *  before, because a server that is briefly down does answer on the next try. */
 function transientFailure(reply: AssistantMessage): boolean {
   const said = reply.errorMessage ?? '';
-  if (/\bHTTP\s+(?:429|50[23])\b/.test(said)) return false;
-  if (
-    /high demand|overloaded|temporarily unavailable|service unavailable|rate[ _-]?limit|too many requests/i.test(
-      said,
-    )
-  )
-    return false;
+  if (/\bHTTP\s+429\b/.test(said)) return false;
+  if (/rate[ _-]?limit|too many requests/i.test(said)) return false;
   return isRetryableAssistantError(reply);
 }
 
@@ -107,7 +103,6 @@ function pause(ms: number, signal?: AbortSignal): Promise<boolean> {
       signal?.removeEventListener('abort', onAbort);
       resolve(true);
     }, ms);
-    timer.unref?.();
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
