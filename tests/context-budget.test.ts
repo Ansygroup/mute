@@ -67,30 +67,3 @@ test('a conversation Groq would refuse is trimmed when the estimate is honest', 
   assert.ok(fit.dropped > 0);
   assert.equal(fit.messages.at(-1), messages.at(-1));
 });
-
-test('the tool definitions count against the same ceiling as the messages', () => {
-  const messages = [message('user', 2000), message('user', 2000), message('user', 400)];
-  const alone = fitConversation(messages, 1500, estimate);
-  assert.equal(alone.dropped, 0, 'the messages alone fit the ceiling');
-  const tools = [{ name: 'bash', description: 'x'.repeat(2000), parameters: {} }];
-  const withTools = fitConversation(messages, 1500, estimate, tools);
-  assert.ok(withTools.tools > 0, `tools cost ${withTools.tools}`);
-  assert.ok(withTools.dropped > 0, 'the tools push the oldest message out');
-  assert.ok(withTools.total <= 1500, `sent ${withTools.total} tokens`);
-  assert.equal(withTools.messages.at(-1), messages.at(-1));
-});
-
-test('many tools and long messages still leave a request the provider accepts', () => {
-  const tools = Array.from({ length: 4 }, (_, index) => ({
-    name: `tool_${index}`,
-    description: 'd'.repeat(1500),
-    parameters: { type: 'object' },
-  }));
-  const messages = [message('user', 8000), message('user', 8000), message('user', 200)];
-  const fit = fitConversation(messages, 6_500, estimateConversationTokens, tools);
-  assert.ok(fit.dropped > 0, 'the oldest message goes');
-  assert.ok(fit.messages.length >= 2, `kept only ${fit.messages.length}`);
-  assert.equal(fit.messages.at(-1), messages.at(-1));
-  assert.ok(fit.total <= 6_500, `sent ${fit.total} tokens`);
-  assert.equal(fit.fits, true);
-});

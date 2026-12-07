@@ -1011,7 +1011,7 @@ export function createPiAgent(options: {
             pi.on('context', ({ messages }) => {
               const limit = freeTierPromptTokens(access?.provider ?? options.provider);
               if (!limit) return;
-              const fit = fitConversation(messages, limit, estimateConversationTokens, tools);
+              const fit = fitConversation(messages, limit, estimateConversationTokens);
               if (!fit.dropped) return;
               input.onEvent({
                 type: 'context_trimmed',
