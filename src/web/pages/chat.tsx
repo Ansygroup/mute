@@ -2731,7 +2731,7 @@ export function Chat({
               {trimmedTurns.length > 0 && (
                 <p className="trim-notice">
                   {language === 'ar'
-                    ? 'المحادثة طويلة، فشلت أقدم جزء وكمّلت بالباقي.'
+                    ? 'المحادثة طالت، فشيلت أقدم جزء وكمّلت بالباقي.'
                     : 'The conversation got long, so I dropped the oldest part and continued with the rest.'}
                 </p>
               )}
