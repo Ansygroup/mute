@@ -13,11 +13,13 @@ export const freeTierBaseUrls = [
   'http://127.0.0.1:3001/v1',
   // Keyed free providers.
   'https://api.groq.com/openai/v1',
-  // Cloudflare Workers AI and Regolo are free-tier endpoints too: they are in
-  // `freeTierChain` (Cloudflare now, Regolo when a key exists), and a free-tier
-  // endpoint that this list does not recognise misses the compact tool schema
-  // and runs into the provider's per-minute token cap. The account id is part of
-  // the Cloudflare path, so it is built from the environment like the chain entry.
+  // Cloudflare Workers AI and Regolo are free-tier endpoints even though neither
+  // is in `freeTierChain` today (both are out for reasons recorded in
+  // `src/server/free-tier/providers.ts`). A free-tier endpoint this list does not
+  // recognise misses the compact tool schema and runs into the provider's
+  // per-minute token cap, so a provider coming back should not also have to
+  // remember this list. The account id is part of the Cloudflare path, so it is
+  // built from the environment like the chain entry was.
   'https://api.regolo.ai/v1',
   `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? ''}/ai/v1`,
   'https://generativelanguage.googleapis.com/v1beta',

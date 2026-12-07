@@ -161,6 +161,27 @@ its own docstring notes: "Cloudflare Workers AI's free allocation is a daily cap
 shared by everything on the account". A 429 here therefore says something else
 on the account spent the day's neurons, not that the text chain is misconfigured.
 
+Cloudflare left `freeTierChain` on 2026-12-07 for that reason. Read from the
+account's own Workers AI usage page over the previous 24 hours (2026-12-06
+10:00Z to 2026-12-07 10:10Z):
+
+| Model                                    | Requests | Neurons       |
+| ---------------------------------------- | -------- | ------------- |
+| @cf/black-forest-labs/flux-1-schnell     | 96       | 21.72k        |
+| @cf/meta/llama-3.1-8b-instruct-fast      | 2        | 12.49         |
+| @cf/ibm-granite/granite-4.0-h-micro      | 2        | 0 (both 429)  |
+| @cf/black-forest-labs/flux-2-klein-4b    | 1        | counted above |
+
+The free allocation is 10,000 neurons per day, so the image generations used
+2.17x the day's allowance while every text request on the account together used
+12.49 neurons. The only code in the organisation that calls `flux-1-schnell` is
+the blog cover pipeline (`Ansygroup/ai-blog`, `scripts/phase2/cover.py`), whose
+own docstring notes that Cloudflare's free allocation is "a daily cap shared by
+everything on the account". On this account Cloudflare Workers AI is an image
+provider, not a text provider: a text hop there only costs a failed request, so
+the entry is out of the chain. No free image chain exists in this project yet;
+when one is built, the model id and base URL above are what it should start from.
+
 Ollama stays last on `127.0.0.1:11434` with `qwen3:0.6b` (override with
 `FREE_TIER_OLLAMA_MODEL`). The gateway probes `/models` at startup and every
 minute; while Ollama is not running the provider is skipped, not an error.

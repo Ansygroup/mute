@@ -71,17 +71,17 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Documented for free models without a top-up.
     requestsPerDay: 50,
   },
-  {
-    name: 'cloudflare-workers-ai',
-    // Account id comes from the environment; without it the provider is unconfigured.
-    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? ''}/ai/v1`,
-    model: '@cf/ibm-granite/granite-4.0-h-micro',
-    keyEnv: 'CLOUDFLARE_API_TOKEN',
-    needs: ['CLOUDFLARE_ACCOUNT_ID'],
-    // Free allocation is 10,000 neurons per day per account and resets daily.
-    // On 2026-12-06 the token authenticated and listed models, but the day's
-    // Neurons were already spent, so inference answered 429. Latency unmeasured.
-  },
+  // Cloudflare Workers AI is deliberately absent: on this account its free
+  // Allocation is spent by image generation before any text request arrives.
+  // Measured 2026-12-07 over the previous 24 hours: 96 requests to
+  // `@cf/black-forest-labs/flux-1-schnell` used 21.72k of the 21.73k neurons
+  // spent against a 10,000-per-day limit, while all text use together was 12.49
+  // Neurons (`@cf/meta/llama-3.1-8b-instruct-fast`, 2 requests). The text model
+  // This entry named, `@cf/ibm-granite/granite-4.0-h-micro`, answered 429 on both
+  // Requests it received. Cloudflare is an image provider on this account, not a
+  // Text provider, so a text hop here only costs a failed request. The model and
+  // The base URL are recorded in docs/free-tier-measurements.md, and the base URL
+  // Is already in `freeTierBaseUrls` if an image pool is built later.
   // NVIDIA NIM is not in the chain yet: its endpoint answers (GET /v1/models 200,
   // 32 models; POST without a key 401, measured 2026-12-07) and its docs promise a
   // Free trial tier without a card, but no key exists to measure a real reply, and
