@@ -85,6 +85,38 @@ not have sufficient permissions to call Inference Providers". A token with the
 Inference Providers permission would be a candidate for the slot GitHub Models
 left; it is not in the chain today.
 
+### Regolo: a 30-day trial, not a free tier (measured 2026-12-07)
+
+Regolo (`regolo.ai`, EU-hosted, OpenAI-compatible at `https://api.regolo.ai/v1`)
+was checked before wiring it into the chain. The endpoint is real and the API
+shape fits. The free part does not: what Regolo calls free is a 30-day trial,
+once per subscriber, then pay-as-you-go.
+
+Measured from this host on 2026-12-07:
+
+| Call                                | Result                                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET /v1/models`                    | 200 in 478 ms, 18 models, each with a `usage_multiplier` (gpt-oss-20b x0.5, glm5.2 x5) |
+| `POST /v1/chat/completions`, no key | 401 `Authentication Error, No api key passed in.` in 472 ms                            |
+
+Read from the provider's own pages (`regolo.ai/pricing`, `regolo.ai/faq`,
+`regolo.ai/llms.txt`) the same day:
+
+- Free trial: 30 days, 1M tokens per day, all Core models, no credit card, and
+  it "can only be enjoyed one time by each Subscriber".
+- After 30 days the account moves to pay-as-you-go. No automatic charge, but
+  the free capacity is gone.
+- Zero data retention, no retraining, EU infrastructure.
+
+A trial is not a free tier, so Regolo stays out of the chain: this project takes
+no paid key, and a route that stops answering after 30 days is a dead hop the
+router would learn to skip anyway. The same reasoning already keeps Mistral out
+(402, needs a subscription) and Cerebras (card at signup).
+
+Wiring it later is one entry in `freeTierChain` behind `REGOLO_API_KEY`: the
+chain already skips a provider whose key is unset, so the entry would stay inert
+until someone supplies a trial key, and would fail over when the trial ends.
+
 ## Model ids rot faster than keys
 
 A provider that removes a model id breaks the chain even though its key is
