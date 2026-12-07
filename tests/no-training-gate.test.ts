@@ -110,3 +110,34 @@ test('a keyless provider only serves when the owner approved it by name', async 
   const route = pickRoute(freeTierChain, createRouterState());
   assert.notEqual(route?.provider.name, 'freellmapi');
 });
+
+test('owner content routes only to providers with a key and no training', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  process.env.GEMINI_API_KEY = 'gemini-key';
+  process.env.GROQ_API_KEY = 'groq-key';
+  process.env.OPENROUTER_API_KEY = 'openrouter-key';
+  const owner = pickRoute(freeTierChain, createRouterState(), Date.now(), {
+    ownerContent: true,
+    allowOptIn: true,
+  });
+  assert.equal(owner?.provider.name, 'groq', 'the first keyed, no-training provider serves');
+  const general = pickRoute(freeTierChain, createRouterState(), Date.now(), { allowOptIn: true });
+  assert.equal(general?.provider.name, 'gemini', 'a request without owner content keeps the order');
+  delete process.env.GROQ_API_KEY;
+  const withoutGroq = pickRoute(freeTierChain, createRouterState(), Date.now(), {
+    ownerContent: true,
+    allowOptIn: true,
+  });
+  assert.notEqual(withoutGroq?.provider.name, 'pollinations', 'a keyless provider is skipped');
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+});
+
+test('a keyless endpoint is refused a file request at the provider', () => {
+  const decision = providerDecision('https://text.pollinations.ai/openai', [attachment]);
+  assert.equal(decision.allowed, false);
+  if (decision.allowed === false) assert.match(decision.reason, /no key and no account/);
+  assert.deepEqual(providerDecision('https://text.pollinations.ai/openai', [plain]), {
+    allowed: true,
+  });
+});

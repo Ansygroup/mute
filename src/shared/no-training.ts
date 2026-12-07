@@ -31,6 +31,9 @@ export const trainingBaseUrls = [
   'https://openrouter.ai/api/v1',
 ] as const;
 
+/** Endpoints with no key and no account: nobody can say who reads a request there. */
+export const keylessBaseUrls = ['https://text.pollinations.ai/openai'] as const;
+
 export type ProviderDecision = { allowed: true } | { allowed: false; reason: string };
 
 /** Tools whose results carry the owner's files, projects or machine state. */
@@ -62,6 +65,14 @@ export function trainsOnPrompts(baseUrl: unknown): boolean {
   return trainingBaseUrls.some((known) => normalize(known) === target);
 }
 
+/** Whether this endpoint has no key and no account behind it. */
+export function keylessEndpoint(baseUrl: unknown): boolean {
+  if (typeof baseUrl !== 'string' || !baseUrl) return false;
+  const target = normalize(baseUrl);
+  if (target === undefined) return false;
+  return keylessBaseUrls.some((known) => normalize(known) === target);
+}
+
 function partHasFile(part: unknown): boolean {
   if (part === null || typeof part !== 'object') return false;
   const record = part as Record<string, unknown>;
@@ -91,9 +102,16 @@ export function hasFileContent(messages: readonly unknown[]): boolean {
 
 /** The one decision for a provider request. */
 export function providerDecision(baseUrl: unknown, messages: readonly unknown[]): ProviderDecision {
-  if (!trainsOnPrompts(baseUrl)) return { allowed: true };
+  const training = trainsOnPrompts(baseUrl);
+  const keyless = keylessEndpoint(baseUrl);
+  if (!training && !keyless) return { allowed: true };
   if (!hasFileContent(messages)) return { allowed: true };
-  return { allowed: false, reason: blockedMessage(baseUrl as string) };
+  return {
+    allowed: false,
+    reason: training
+      ? blockedMessage(baseUrl as string)
+      : `${normalize(baseUrl as string)?.split('/')[0] ?? String(baseUrl)} has no key and no account, so nobody can say who reads what is sent there. It was not sent your files. Switch to a provider with an account (Groq, Cloudflare Workers AI) and ask again.`,
+  };
 }
 
 /** The words the owner sees when the gate stops a request. */

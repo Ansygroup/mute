@@ -15,6 +15,7 @@ import {
   type RouterState,
 } from './router.ts';
 import { freeTierChain } from './providers.ts';
+import { hasFileContent } from '../../shared/no-training.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 
 /**
@@ -262,6 +263,11 @@ export function registerFreeTierGateway(
         .code(400)
         .send({ error: { message: 'Streaming is not supported by the free-tier gateway yet.' } });
     const raw = JSON.stringify(body);
+    // The request says for itself whether it carries the owner's own content, so the
+    // Route is decided by the request, not by a rule written in a comment.
+    const ownerContent = hasFileContent(
+      Array.isArray(body.messages) ? (body.messages as unknown[]) : [],
+    );
     const key = cacheKey(raw);
     if (cacheOn) {
       const hit = cache.get(key);
@@ -272,7 +278,10 @@ export function registerFreeTierGateway(
 
     const attempted: string[] = [];
     for (;;) {
-      const route = pickRoute(chain, state, Date.now(), { allowOptIn: options.allowOptIn });
+      const route = pickRoute(chain, state, Date.now(), {
+        allowOptIn: options.allowOptIn,
+        ownerContent,
+      });
       if (!route) {
         console.warn(`[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}`);
         return reply.code(503).type('application/json').send(unavailableBody());
