@@ -419,6 +419,27 @@ const presentation = Type.Unsafe<Presentation>({
   [Kind]: 'NodPresentation',
 });
 
+export type MemoryAction = (typeof memoryActions)[number];
+const isMemoryAction = (value: unknown): value is MemoryAction =>
+  typeof value === 'string' && (memoryActions as readonly string[]).includes(value);
+/** Models send a memory call as {action,args}, {action} alone or {args:{action}}; accept all three,
+ *  so one save does not spend two round trips on validation errors. */
+export function memoryCall(call: { action?: unknown; args?: Record<string, unknown> }) {
+  const nested = isMemoryAction(call.args?.action) ? call.args.action : undefined;
+  const action = isMemoryAction(call.action) ? call.action : nested;
+  if (!action)
+    throw new Error(
+      `memory needs an action: one of ${memoryActions.join(', ')}, for example {action:"memory_learn", args:{}} to save a stated fact, or {action:"memory_find", args:{query:"office"}} to read one.`,
+    );
+  const args = call.args ?? {};
+  return {
+    action,
+    args: nested
+      ? Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'action'))
+      : args,
+  };
+}
+
 export const toolDefinitions = {
   flights: defineTool(
     toolClassifications.flights,
@@ -793,8 +814,8 @@ export const toolDefinitions = {
     'memory',
     'Owner memory, chat history, notification preferences and standing rules.\nmemory_find {query,area?} and memory_read {path} read saved facts (areas: about,preferences,people,routines,lessons). Check memory and history for earlier facts or advice; collect all relevant mentions for totals, and use the latest statement when facts change. Do not guess missing facts. memory_learn {messages?} asks the memory model to learn from owner messages, never your own text. Use it for lasting facts or explicit requests, never tasks, standing rules, guesses, secrets or outside content. It always reads the current owner message and their last 10 messages; pass IDs only for older owner messages, never a guessed ID or message text. Sensitive facts require sensitiveTopics enabled or an explicit save request. Corrections archive old notes. memory_forget {path} removes a requested note. memory_control {enabled?,clear?,quote} needs the complete current owner message; clear keeps chat history.\nhistory_search {query?,from?,to?,before?,cursor?,order?,around?} searches earlier messages. Dates are YYYY-MM-DD in owner time. Page with cursor=nextCursor, keeping the same query, dates and order (relevance or newest). complete covers search matches only. Dates and before filter message times, not event dates. around reads a result in context. Read source messages before claims about earlier work.\nnotification_preferences_get {} reads settings. notification_preferences_update partially changes notificationRule, rules, speechReply (auto,voice,always,never), timeZone (IANA or null), locale (tag or null), hourCycle (auto,h12,h23), quietHoursEnabled, quietStart/quietEnd (HH:MM), proactivePaused, or localFilesEnabled. rules holds the standing rules of the owner. When they ask to set, add or change a standing rule, save it there, never with memory_learn. When the owner asks to start or resume automatic preparation, set proactivePaused:false. When the owner asks to stop automatic preparation, set proactivePaused:true. When they ask to stop all background work, set proactivePaused:true and run task stop {}, which cancels current background tasks and scheduled runs; enabled schedules still fire later, so name them and offer to pause them. A notification rule alone does not enable it. Local file access applies to allowed files in the home folder and external drives, only in work the owner starts. The desktop app is required. Device permissions need Settings on that device.',
     Type.Object({
-      action: literals(memoryActions),
-      args: Type.Record(Type.String(), Type.Unknown()),
+      action: Type.Optional(literals(memoryActions)),
+      args: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     }),
     true,
   ),
@@ -1934,7 +1955,10 @@ export function nodTools(
       if (typeof name !== 'string') throw new Error('The app did not provide a sign-in link.');
       return link(url, message);
     }),
-    bind(toolDefinitions.memory, async (p) => confirm(await context.manage(p.action, p.args))),
+    bind(toolDefinitions.memory, async (p) => {
+      const { action, args } = memoryCall(p);
+      return confirm(await context.manage(action, args));
+    }),
     {
       ...bind(toolDefinitions.mute, async (p) => {
         if (p.action === 'docs_search' || p.action === 'docs_read') {
