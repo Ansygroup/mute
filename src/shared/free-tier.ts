@@ -96,8 +96,10 @@ export function freeTierDefaultModel(provider: string, available: readonly strin
 }
 
 /** The models a tier offers, strongest first, from the entry that documents them. */
-export function freeTierModelsFor(entry: (typeof freeTierDefaults)[number]): string[] {
-  return [entry.model, entry.fallback].filter((model): model is string => Boolean(model));
+export function freeTierModelsFor(entry: { model: string; fallback?: string }): string[] {
+  return [entry.model, entry.fallback].filter(
+    (model): model is string => typeof model === 'string',
+  );
 }
 
 /** Every model a silent fallback may use on a provider, strongest first. */
