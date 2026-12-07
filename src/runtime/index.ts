@@ -6,6 +6,7 @@ import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
 import type { Claim } from '../shared/corrections.ts';
+import { createReplyGate, ReplyNotVerified } from '../server/reply-gate.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
@@ -364,6 +365,18 @@ export function createAgentRuntime(dependencies: {
    * supersedes that evidence forces a correction sentence before the next message can leave.
    */
   const claimsByThread = new Map<string, Claim[]>();
+  /*
+   * One reply gate per thread, so the shape rule compares a reply with the one before it. It is
+   * fed every tool result that returns, which is what a finished claim is held to.
+   */
+  const gatesByThread = new Map<string, ReturnType<typeof createReplyGate>>();
+  const gateFor = (threadId: string) => {
+    const existing = gatesByThread.get(threadId);
+    if (existing) return existing;
+    const created = createReplyGate();
+    gatesByThread.set(threadId, created);
+    return created;
+  };
   const { agent, computer, skills } = dependencies;
   const activeTurns = new Map<string, { abort(): void; done: Promise<void> }>();
   const sentMemory: SentMemoryStore = new Map();
@@ -1380,6 +1393,14 @@ export function createAgentRuntime(dependencies: {
             : undefined,
         confirm,
         evidence: () => produced,
+        checkReply: (text: string) => {
+          try {
+            return gateFor(context.threadId).check(text, true, true);
+          } catch (error) {
+            if (error instanceof ReplyNotVerified) throw new Error(error.feedback);
+            throw error;
+          }
+        },
         claims: () => claimsByThread.get(context.threadId) ?? [],
         visited: (browserId: string, url: string) => {
           const host = URL.parse(url)?.host;
@@ -1704,6 +1725,7 @@ export function createAgentRuntime(dependencies: {
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
+          gateFor(context.threadId).record(name, result);
           return result;
         },
         shouldStop: (results) => {

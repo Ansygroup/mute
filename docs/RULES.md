@@ -11,3 +11,5 @@
 7. Before adding anything, answer three questions in the pull request: what gets better and in which real task it shows; what it costs in weight (dependencies, lines, run time, complexity); and how it is measured before and after. An addition that does not make mute lighter, faster or cleaner, or that does not change a real task, is refused even when the code is tidy. Removing something useless is as important as adding something good.
 
 8. Before any merge, the pull request's base is main. When the base is a work branch, retarget it first and merge after: `gh pr merge` merges into the base branch, not into main, so a pull request based on a branch that was already squashed into main lands on that dead branch and never reaches main.
+
+9. Anything written as a protection has to be called on the real path and covered by a test that proves it is called. A guard, gate or check that nothing calls is worse than a missing one, because it reads like protection that exists: wire it in the same change, or remove it.

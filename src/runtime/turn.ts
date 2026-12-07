@@ -36,6 +36,11 @@ export interface Turn {
    * something is finished is held to this list, so "done" needs a result behind it.
    */
   evidence?(): OutputEvidence[];
+  /*
+   * The reply gate for this thread: a repeated shape or a finished claim with nothing recorded is
+   * refused before the message leaves, and the refusal is what the model gets to answer.
+   */
+  checkReply?(text: string): string;
   /* Claims this thread already made, so a superseded one cannot be repeated without a correction. */
   claims?(): Claim[];
   visited(browserId: string, url: string): void;
