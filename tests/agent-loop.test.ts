@@ -64,7 +64,12 @@ function context(directory: string, prompt: string): RuntimeContext {
   };
 }
 
-async function runScripted(t: TestContext, prompt: string, rounds: Round[]) {
+async function runScripted(
+  t: TestContext,
+  prompt: string,
+  rounds: Round[],
+  extra: Partial<RuntimeContext> = {},
+) {
   const directory = await mkdtemp(join(tmpdir(), 'nod-loop-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[] = [];
@@ -105,6 +110,7 @@ async function runScripted(t: TestContext, prompt: string, rounds: Round[]) {
   t.after(() => runtime.dispose());
   const result = await runtime.runTurn({
     ...context(directory, prompt),
+    ...extra,
     turnId: randomUUID(),
     prompt,
   });
@@ -171,4 +177,34 @@ test('a tool error reaches the model, which corrects and tries again', async (t)
     'goodbye world\n',
     'the corrected retry must change the file',
   );
+});
+
+test('a file call without the desktop app answers instead of vanishing', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-loop-files-off-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { result, requests, toolResults } = await runScripted(t, 'List my notes.', [
+    { tool: { name: 'files', arguments: { action: 'list', path: directory } } },
+    { text: 'I cannot reach your files right now.' },
+  ]);
+  assert.equal(result.status, 'succeeded');
+  assert.equal(requests.length, 2);
+  const answered = toolResults()[1]!;
+  assert.doesNotMatch(answered, /not found/i);
+  assert.match(answered, /desktop app/);
+});
+
+test('the real file tool replaces the answer when local files are available', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-loop-files-on-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { result, toolResults } = await runScripted(
+    t,
+    'List my notes.',
+    [
+      { tool: { name: 'files', arguments: { action: 'list', path: directory } } },
+      { text: 'Done.' },
+    ],
+    { localFiles: true },
+  );
+  assert.equal(result.status, 'succeeded');
+  assert.doesNotMatch(toolResults()[1]!, /desktop app|not found/i);
 });

@@ -1035,6 +1035,20 @@ export const delegateLandTool = defineTool(
   }),
 );
 
+const unavailableFilesMessage =
+  'Local file access needs the Mute desktop app running. The owner turns it on from chat, then asks again; nothing was read or changed.';
+
+const unavailableFilesTool = defineTool(
+  toolClassifications.files,
+  'files',
+  "Files on the owner's computer. Unavailable because the Mute desktop app is not running; say so in one sentence and do not retry.",
+  Type.Object({
+    action: Type.String(),
+    path: Type.Optional(Type.String()),
+  }),
+  true,
+);
+
 function bind<P extends TSchema>(
   definition: {
     classification?: ToolClassification;
@@ -1896,7 +1910,7 @@ export function nodTools(
             return confirm(result);
           }),
         ]
-      : []),
+      : [bind(unavailableFilesTool, async () => unavailableFilesMessage)]),
     ...(context.computerUse && !turn.execution.parentRunId
       ? [
           bind(toolDefinitions.computer, async ({ action, ...args }) => {
