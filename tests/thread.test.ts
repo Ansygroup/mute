@@ -3976,7 +3976,11 @@ test(
                 `Synthetic output limit. ${unansweredReplyNote}`,
                 'output_limit',
               ],
-              ['invalid tool calls fixture', 'Synthetic invalid tool calls.', 'invalid_tool_calls'],
+              [
+                'invalid tool calls fixture',
+                `Synthetic invalid tool calls. ${unansweredReplyNote}`,
+                'invalid_tool_calls',
+              ],
             ] as const) {
               const drafts = (await db.pool.query('SELECT count(*) FROM feedback_drafts')).rows[0]
                 .count;
@@ -12336,7 +12340,8 @@ test(
                   text,
                   /synthetic-private-provider-detail|synthetic-fixture-secret|usage limits and billing/,
                 );
-              if (!item.error.includes('{') && !item.advice) assert.equal(turn.error, item.error);
+              if (!item.error.includes('{') && !item.advice)
+                assert.equal(turn.error, `${item.error} ${unansweredReplyNote}`);
             }
           } finally {
             for (const item of cases) modelErrors.delete(item.prompt);
