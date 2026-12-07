@@ -902,13 +902,14 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   assert.ok(keyless.length >= 2);
   for (const provider of keyless)
     assert.ok(isFreeTierBaseUrl(provider.baseUrl), `${provider.name} is a keyless endpoint`);
-  // Keyed providers in the same chain must never be treated as free endpoints.
+  // Keyed free providers of the chain take the compact schema too, since their free quotas are small.
   for (const keyed of [
     'https://api.groq.com/openai/v1',
     'https://openrouter.ai/api/v1',
     'https://generativelanguage.googleapis.com/v1beta/openai',
   ])
-    assert.equal(isFreeTierBaseUrl(keyed), false, keyed);
+    assert.equal(isFreeTierBaseUrl(keyed), true, keyed);
+  assert.equal(isFreeTierBaseUrl('https://api.groq.com/openai/v1/other'), false);
   assert.equal(isFreeTierBaseUrl(undefined), false);
   assert.equal(isFreeTierBaseUrl('not a url'), false);
   // A large window leaves the endpoint as the only thing that can compact the schema, so oneOf means full.
