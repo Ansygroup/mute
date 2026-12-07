@@ -152,7 +152,11 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
+<<<<<<< HEAD
       "testCount": 21
+=======
+      "testCount": 22
+>>>>>>> a3b22bfd7c7da1edd786acd781d689cfd99851d0
     },
     {
       "name": "Per-task limits",
