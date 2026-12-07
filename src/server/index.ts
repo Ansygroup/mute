@@ -3,6 +3,13 @@ import { authToken, dataRoot, desktopMode, host, port, publicOrigin, webRoot } f
 import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
+import { instrumentFetch } from './request-log.ts';
+
+// Request size is a product property on the free tier, which rejects a request over
+// A fixed character budget. The breakdown is therefore on in development by default.
+instrumentFetch(
+  (process.env.NOD_REQUEST_LOG ?? (process.env.NODE_ENV === 'production' ? 'off' : 'on')) === 'on',
+);
 
 let stopping = false;
 let closeApplication: (() => Promise<void>) | undefined;
