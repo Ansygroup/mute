@@ -91,7 +91,11 @@ Behaviour: before it reports something finished it runs the test, opens the page
 and the report says what it checked. "Should work" is not a result.
 What verifies it: a task that claims a fix, where the test asserts a check ran after the last edit
 and that the message quotes its result.
-Evidence: unverified. No test asserts a check ran between the last edit and the completion message.
+Evidence: partial. `send_message` refuses a finished claim when the turn recorded no tool result,
+and sends it once one is recorded: `tests/behavior-completion.test.ts`, 3 cases, and unwiring the
+rule makes the refusal case fail.
+Not proven: that the recorded result is a check of the change. Any returned tool call counts, so a
+turn that read a file and then said "merged" passes the rule.
 
 ### 8. Standing rules hold, and it asks only what only the owner knows
 
@@ -148,9 +152,10 @@ Evidence: unverified. No test drives an inbound note, the fix it causes, and the
 
 ## Measurement
 
-12 behaviour items. 0 are proven by a test that runs in the check; 1 is partial with a test at the
-send boundary (`behavior-claims`, 3 cases); 11 are unverified with a written reason, and 1 of those
-names the tests that prove half of it (`resume-plan`, `resume-persistence`).
+12 behaviour items. 0 are proven by a test that runs in the check; 2 are partial with tests at the
+send boundary (`behavior-claims` and `behavior-completion`, 3 cases each); 10 are unverified with a
+written reason, and 1 of those names the tests that prove half of it (`resume-plan`,
+`resume-persistence`).
 The count is taken from this file and `catalog.json` by `tests/behavior.test.ts`, which fails when
 the two disagree, so the numbers here cannot drift from the list. Each item moves from unverified
 to working only when its test lands in `tests/` and its row names it.

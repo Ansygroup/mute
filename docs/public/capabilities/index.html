@@ -479,10 +479,10 @@
           </tr>
           <tr>
             <td class="cap">Behaviour: it checks before it says done</td>
-            <td><span class="pill plan">planned</span></td>
-            <td>—</td>
-            <td>—</td>
-            <td>unverified: no test asserts a check ran between the last edit and the completion message</td>
+            <td><span class="pill half">partial</span></td>
+            <td><code>src/runtime/tools.ts, src/runtime/index.ts, src/shared/output-rules.ts</code></td>
+            <td><code>behavior-completion</code></td>
+            <td>3 cases: a finished claim with nothing recorded is refused at the send path, the same claim is sent once the turn recorded a result, and a message that claims nothing is not held to evidence</td>
           </tr>
           <tr>
             <td class="cap">Behaviour: standing rules hold, and it asks only what only the owner knows</td>
