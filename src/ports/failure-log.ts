@@ -29,6 +29,7 @@ export function logFailure(event: string, error: unknown, context?: Record<strin
     void Promise.resolve(failures.getStore()?.(event, error, context)).catch(() => {});
   } catch {}
   const { name, code, statusCode, status } = (error ?? {}) as Record<string, unknown>;
+  const message = context?.message;
   console.error(
     JSON.stringify({
       event,
@@ -36,6 +37,7 @@ export function logFailure(event: string, error: unknown, context?: Record<strin
       code: field(code),
       statusCode: field(statusCode),
       status: httpStatus(status),
+      ...(typeof message === 'string' && message ? { message: message.slice(0, 300) } : {}),
     }),
   );
 }
