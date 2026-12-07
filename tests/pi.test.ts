@@ -12128,22 +12128,28 @@ test('turn-bound review and memory timeouts retain their cause while Stop ends r
             (usage) => reports.push(usage),
           );
           const checked = assert.rejects(result, stopped ? /unavailable|abort/i : /timed out/);
-          for (let attempt = 1; attempt <= (stopped ? 1 : 3); attempt++) {
+          /* The policy this test now encodes: a timeout gets one retry, not two. The old
+             three-attempt expectation belonged to the two-retry budget that a refusal paid
+             20 seconds each for. */
+          for (let attempt = 1; attempt <= (stopped ? 1 : 2); attempt++) {
             if (calls < attempt) await new Promise<void>((resolve) => (sent = resolve));
             t.mock.timers.tick(modelFirstEventMs);
-            await setImmediate();
+            // Stop lands the moment the call times out, before any retry is scheduled.
             if (stopped) stop.abort();
-            else if (attempt < 3) t.mock.timers.tick(250 * 2 ** (attempt - 1));
+            await setImmediate();
+            if (!stopped && attempt < 2) t.mock.timers.tick(250);
           }
           await checked;
-          assert.equal(calls, stopped ? 1 : 3);
+          assert.equal(calls, stopped ? 1 : 2);
+          /* Stop during the backoff leaves one report, and it says cancelled: the owner
+             ended that call, so it did not fail. */
           assert.deepEqual(
             reports.map(({ status }) => status),
-            Array(calls).fill('failed'),
+            stopped ? ['cancelled'] : Array(calls).fill('failed'),
           );
           assert.deepEqual(
             reports.map(({ attempt }) => attempt),
-            stopped ? [1] : [1, 2, 3],
+            stopped ? [1] : [1, 2],
           );
           assert.equal(new Set(reports.map(({ id }) => id)).size, calls);
         },

@@ -94,6 +94,24 @@ function transientFailure(reply: AssistantMessage): boolean {
   return isRetryableAssistantError(reply);
 }
 
+/** Wait out the retry backoff. Stop during the wait ends it: the answer is then the first
+ *  failure, not a second call. Always resolves, so the curator promise always settles. */
+function pause(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    timer.unref?.();
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export function createPiMemoryCurator(options: {
   provider: string;
   resolve?: () => Promise<ModelAccess | ModelAccess[] | undefined>;
@@ -343,7 +361,8 @@ export function createPiMemoryCurator(options: {
       const retryOptions = { enabled: false, maxRetries: 0, baseDelayMs: 250 };
       let reply = await retryAssistantCall(() => complete(), retryOptions, signal);
       if (mayRetry && reply.stopReason === 'error' && transientFailure(reply) && !signal?.aborted)
-        reply = await retryAssistantCall(() => complete(), retryOptions, signal);
+        if (await pause(250, signal))
+          reply = await retryAssistantCall(() => complete(), retryOptions, signal);
       let retriedAfterLength = false;
       if (
         reply.stopReason === 'length' &&
