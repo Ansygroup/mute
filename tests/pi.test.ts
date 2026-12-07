@@ -7262,14 +7262,17 @@ test('a provider-reported mid-turn context overflow compacts without repeating t
           requests: bodies.filter((body) => !summary(body)).length,
         }),
       );
-      assert.ok(
-        events.some(
-          (event) =>
-            event.type === 'provider_usage' &&
-            event.usage.operation === 'compaction' &&
-            event.usage.status === 'succeeded',
-        ),
+      // A failed summariser drops the oldest history instead of cancelling the turn.
+      const compaction = events.flatMap((event) =>
+        event.type === 'provider_usage' && event.usage.operation === 'compaction'
+          ? [event.usage.status]
+          : [],
       );
+      assert.deepEqual(compaction, [
+        variant === 'summary-overflow' || variant === 'summary-output-limit'
+          ? 'failed'
+          : 'succeeded',
+      ]);
       assert.equal(bodies.filter(summary).length, 1);
       if (variant === 'summary-output-limit') {
         const usages = events.flatMap((event) =>
@@ -8108,13 +8111,14 @@ test('Pi recovers saved tool history across final deliveries, waits and model ch
         events.flatMap((event) => (event.type === 'final' ? [event.text] : [])),
         ['Synthetic answer', 'Synthetic answer'],
       );
-      assert.ok(
-        events.some(
-          (event) =>
-            event.type === 'provider_usage' &&
-            event.usage.operation === 'compaction' &&
-            event.usage.status === 'succeeded',
-        ),
+      const compaction = events.flatMap((event) =>
+        event.type === 'provider_usage' && event.usage.operation === 'compaction'
+          ? [event.usage.status]
+          : [],
+      );
+      assert.deepEqual(
+        compaction,
+        ending === 'switched-summary-overflow' ? ['failed'] : ['succeeded', 'succeeded'],
       );
       assert.ok(bodies.some(summary));
       const final = bodies.findLast((body) => !summary(body));
@@ -8245,9 +8249,23 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
         });
       const session = await open();
       t.after(() => session.dispose());
+      const logged: string[] = [];
+      const originalError = console.error;
+      console.error = (line: string) => {
+        logged.push(String(line));
+      };
+      t.after(() => {
+        console.error = originalError;
+      });
       await session.prompt('Continue the synthetic request.', []);
-      assert.deepEqual(requests, ['agent', 'summary']);
-      assert.equal(dropFailedInput(openLocalSession(saved)), false);
+      console.error = originalError;
+      assert.equal(requests.filter((request) => request === 'summary').length, 1);
+      assert.deepEqual(
+        requests,
+        failure === 'aborted' ? ['agent', 'summary'] : ['agent', 'summary', 'agent'],
+      );
+      // A turn that ends before the input is sent keeps it; a consumed input is dropped.
+      assert.equal(dropFailedInput(openLocalSession(saved)), failure !== 'aborted');
       assert.ok(
         openLocalSession(saved)
           .getEntries()
@@ -8263,22 +8281,24 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
           'Continue the synthetic request.',
         ),
       );
+      // The summariser failure keeps its own message in the fallback log.
       if (failure !== 'aborted')
-        assert.match(
-          events.filter((event) => event.type === 'error').at(-1)!.message,
-          failure === 'auth'
-            ? /401 The summary credential is invalid/
-            : /tokens per minute.*Limit 6000/,
+        assert.ok(
+          logged.some(
+            (line) =>
+              line.includes('"event":"compaction_fallback"') &&
+              (failure === 'auth'
+                ? line.includes('401 The summary credential is invalid')
+                : line.includes('tokens per minute')),
+          ),
+          logged.join('\n'),
         );
-      if (failure !== 'aborted')
-        assert.notEqual(
-          events.filter((event) => event.type === 'error').at(-1)?.contextExhausted,
-          true,
-        );
-      assert.ok(
-        !openLocalSession(saved)
+      // A failed summariser now writes the truncation checkpoint instead of ending the turn.
+      assert.equal(
+        openLocalSession(saved)
           .getEntries()
           .some((entry) => entry.type === 'compaction'),
+        failure !== 'aborted',
       );
       assert.ok(
         events.some(
