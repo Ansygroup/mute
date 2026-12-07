@@ -162,6 +162,8 @@ export function registerFreeTierGateway(
      * default so the gateway never routes owner content to them.
      */
     allowOptIn?: boolean;
+    /** What a request without its own marker counts as. Owner content by default. */
+    ownerContent?: boolean;
   } = {},
 ): FreeTierGateway {
   const chain = options.chain ?? freeTierChain;
@@ -203,7 +205,10 @@ export function registerFreeTierGateway(
       });
       return;
     }
-    const route = pickRoute([provider], state, Date.now(), { allowOptIn: true });
+    const route = pickRoute([provider], state, Date.now(), {
+      allowOptIn: true,
+      ownerContent: false,
+    });
     if (!route) return;
     let status = 0;
     let text = '';
@@ -298,7 +303,14 @@ export function registerFreeTierGateway(
 
     const attempted: string[] = [];
     for (;;) {
-      const route = pickRoute(chain, state, Date.now(), { allowOptIn: options.allowOptIn });
+      const ownerContent =
+        typeof body.has_owner_content === 'boolean'
+          ? body.has_owner_content
+          : (options.ownerContent ?? true);
+      const route = pickRoute(chain, state, Date.now(), {
+        allowOptIn: options.allowOptIn,
+        ownerContent,
+      });
       if (!route) {
         console.warn(`[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}`);
         return reply.code(503).type('application/json').send(unavailableBody());

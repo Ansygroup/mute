@@ -14,7 +14,7 @@ import {
   createRouterState,
   isFailoverStatus,
   isRetiredModel,
-  pickRoute,
+  pickRoute as rawPickRoute,
   providerKeys,
   recordOutcome,
   recordTokens,
@@ -22,6 +22,15 @@ import {
   type FreeProvider,
   BILLING_COOLDOWN_MS,
 } from '../src/server/free-tier/router.ts';
+
+// These fixtures are keyless test providers standing in for a real provider's quota and
+// Cooldown behaviour, not for the owner's content, so they test the full order: a bare
+// Call now counts as owner content and would skip them.
+const pickRoute = (
+  chain: Parameters<typeof rawPickRoute>[0],
+  state: Parameters<typeof rawPickRoute>[1],
+  now?: number,
+) => rawPickRoute(chain, state, now, { ownerContent: false });
 
 const A: FreeProvider = { name: 'a-keyless', baseUrl: 'http://a', model: 'a-1' };
 const B: FreeProvider = { name: 'b-keyed', baseUrl: 'http://b', model: 'b-1', keyEnv: 'B_KEY' };
@@ -48,7 +57,13 @@ const okResponse = (name: string, body?: unknown) =>
 
 function gateway(chain: FreeProvider[], fetchFn: typeof fetch, allowOptIn = false) {
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain, fetchFn, probe: false, allowOptIn });
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain,
+    fetchFn,
+    probe: false,
+    allowOptIn,
+  });
   return { app, handle };
 }
 
@@ -307,7 +322,7 @@ test('a scheduled probe drops a removed model and the request still answers', as
     return okResponse(url.startsWith('http://b') ? 'b' : 'a');
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain: [B, A], fetchFn });
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [B, A], fetchFn });
   await new Promise((resolve) => setTimeout(resolve, 50));
   const before = await app.inject({ method: 'GET', url: STATUS_PATH });
   assert.equal(
@@ -347,6 +362,7 @@ test('the status payload is refused without the owner access key', async () => {
   const app = Fastify();
   registerLocalAccess(app, 4331, { key, bearer: true });
   const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
     chain: [A],
     fetchFn: (async () => okResponse('a')) as unknown as typeof fetch,
     probe: false,
@@ -381,7 +397,7 @@ test('the self-check removes a model the provider no longer serves', async () =>
     });
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain: [B], fetchFn });
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [B], fetchFn });
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(calls.length >= 1, 'the self-check ran');
   const res = await app.inject({ method: 'GET', url: STATUS_PATH });
@@ -405,7 +421,7 @@ test('every status row states its health and its last latency', async () => {
     return okResponse('a');
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain: [A, B, N], fetchFn });
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [A, B, N], fetchFn });
   await new Promise((resolve) => setTimeout(resolve, 50));
   const body = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
   const row = (name: string) =>
