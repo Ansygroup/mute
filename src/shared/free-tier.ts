@@ -58,3 +58,35 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
   const path = parsed.pathname.replace(/\/+$/, '');
   return freeTierPatterns.some((pattern) => pattern.host === host && pattern.path.test(path));
 }
+
+/**
+ * The model each free tier documents for chat, and whether that tier uses what it
+ * receives to train. Kept here rather than in the router so the web client can name
+ * the same default the server picks; `tests/free-tier-default.test.ts` fails if this
+ * drifts from `freeTierChain`.
+ */
+export const freeTierDefaults = [
+  { provider: 'groq', model: 'openai/gpt-oss-20b', trainsOnPrompts: false },
+  { provider: 'gemini', model: 'gemini-2.5-flash', trainsOnPrompts: true },
+] as const;
+
+/** Connection providers that serve a tier under another name. */
+const freeTierAliases: Record<string, string> = { google: 'gemini', 'google-vertex': 'gemini' };
+
+/**
+ * The model to pick by default on a connection, or undefined when the provider must
+ * not be a default at all. A tier that trains on prompts is never chosen for the
+ * owner: it stays an explicit choice with the warning shown before it is enabled.
+ */
+export function freeTierDefaultModel(provider: string, available: readonly string[]) {
+  const name = freeTierAliases[provider] ?? provider;
+  const entry = freeTierDefaults.find((item) => item.provider === name);
+  if (!entry || entry.trainsOnPrompts) return undefined;
+  return available.includes(entry.model) ? entry.model : undefined;
+}
+
+/** Whether a provider's free tier uses the conversation for training. */
+export function freeTierTrainsOnPrompts(provider: string) {
+  const name = freeTierAliases[provider] ?? provider;
+  return freeTierDefaults.some((item) => item.provider === name && item.trainsOnPrompts);
+}

@@ -27,6 +27,8 @@ export interface ModelState {
   selectionSet: boolean;
   routes: ModelRoutes;
   backups: ModelSelection[];
+  /** Connections where the owner accepted a tier that trains on his messages. */
+  trainingAck: string[];
   hostId: string;
 }
 
@@ -71,9 +73,10 @@ export function createDatabaseModelStore(options: {
         selection_set: boolean;
         routes: ModelRoutes | null;
         backups: ModelSelection[] | null;
+        training_ack: string[] | null;
         host_id: string;
       }>(
-        'SELECT selection,selection_set,routes,backups,host_id FROM model_settings WHERE owner_id=$1',
+        'SELECT selection,selection_set,routes,backups,training_ack,host_id FROM model_settings WHERE owner_id=$1',
         [ownerId],
       )
     ).rows[0];
@@ -83,6 +86,7 @@ export function createDatabaseModelStore(options: {
       selectionSet: settings?.selection_set ?? false,
       routes: settings?.routes ?? {},
       backups: settings?.backups ?? [],
+      trainingAck: settings?.training_ack ?? [],
       hostId: settings.host_id,
     };
   }
@@ -99,7 +103,8 @@ export function createDatabaseModelStore(options: {
         CREATE TABLE IF NOT EXISTS model_settings(owner_id text PRIMARY KEY,selection jsonb,selection_set boolean NOT NULL DEFAULT false);
         ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS host_id uuid NOT NULL DEFAULT gen_random_uuid();
         ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS routes jsonb NOT NULL DEFAULT '{}';
-        ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS backups jsonb NOT NULL DEFAULT '[]';`);
+        ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS backups jsonb NOT NULL DEFAULT '[]';
+        ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS training_ack jsonb NOT NULL DEFAULT '[]';`);
       await database.query(
         'INSERT INTO model_settings(owner_id) VALUES($1) ON CONFLICT DO NOTHING',
         [ownerId],
@@ -170,6 +175,11 @@ export function createDatabaseModelStore(options: {
           await client.query('UPDATE model_settings SET backups=$2 WHERE owner_id=$1', [
             ownerId,
             JSON.stringify(state.backups),
+          ]);
+        if (JSON.stringify(state.trainingAck) !== JSON.stringify(previous.trainingAck))
+          await client.query('UPDATE model_settings SET training_ack=$2 WHERE owner_id=$1', [
+            ownerId,
+            JSON.stringify(state.trainingAck),
           ]);
         signal?.throwIfAborted();
         return result;

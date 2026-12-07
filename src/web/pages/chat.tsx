@@ -406,6 +406,10 @@ export function Chat({
           ? 'Reconnect your model to keep chatting'
           : 'Choose a model to start chatting'}
       </h2>
+      <p className="welcome-note">
+        No eligible provider yet. A free Groq key is enough to start: add it in{' '}
+        {appPages['/settings/models']}, then pick the model it offers.
+      </p>
       <Button variant="outline" asChild>
         <a href="/settings/models">Open {appPages['/settings/models']}</a>
       </Button>
