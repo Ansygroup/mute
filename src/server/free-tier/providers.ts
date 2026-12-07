@@ -50,9 +50,7 @@ export const freeTierChain: readonly FreeProvider[] = [
   {
     name: 'groq',
     baseUrl: 'https://api.groq.com/openai/v1',
-    // 120b first: Groq gives gpt-oss-120b and gpt-oss-20b the same free-tier allowance:
-    // 30 RPM, 1K RPD, 8K TPM, 200K TPD (read 2026-12-07 at console.groq.com/docs/rate-limits),
-    // so the stronger model costs no quota.
+    // 120b first: Groq gives it the same free allowance as 20b (30 RPM, 1K RPD, 8K TPM, 200K TPD, read 2026-12-07).
     model: 'openai/gpt-oss-120b',
     keyEnv: 'GROQ_API_KEY',
     requestsPerMinute: 30,
