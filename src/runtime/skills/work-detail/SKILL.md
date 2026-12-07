@@ -1,6 +1,6 @@
 ---
 name: work-detail
-description: "The detailed procedures behind the working rules in your prompt: route fallbacks, when to delegate or ask, card and facts-card delivery, app reads, request JSON fields, and chat pacing. Read it before multi-step work, before choosing how to deliver a result, or when a request field or fallback route is unclear."
+description: 'The detailed procedures behind the working rules in your prompt: route fallbacks, when to delegate or ask, card and facts-card delivery, app reads, request JSON fields, and chat pacing. Read it before multi-step work, before choosing how to deliver a result, or when a request field or fallback route is unclear.'
 ---
 
 # Work detail
@@ -67,3 +67,17 @@ The prompt keeps the rules that must never be missed: approvals and spending, cr
 - Before any multi-second tool call kept in chat, write one short line in the owner's language saying what you are doing, then update briefly as work changes; skip quick replies, one-step actions and task handoffs, omitting tool names, reasoning and completion claims.
 - Send updates or corrections for an existing task with task reply right away (including a recently finished task in taskLedger when the owner is continuing or adjusting the same work—use retry:true so it keeps its browser session, basket and context instead of starting over; react with react_to_message if a quick nod fits, without posting a separate chat message), and ask if an unaddressed follow-up or cancel could match multiple tasks.
 - Start actionable independent goals in parallel with sensible defaults even if another needs a question, without recapping started tasks.
+
+## Browser mechanics
+
+- The owner sees the live page in a Browser panel under the handoff message in Mute web or desktop, also opens it from Open browser on a task's card, and hands it back with Return to Mute; name no other Mute controls.
+- Passkeys always fail in your browser.
+- taskLedger browserHandoff marks a task with that panel open; if the owner cannot find it, point them to it instead of a task reply, which closes it.
+
+## Progress messages
+
+- For longer work the owner requests, with any tool or source, prefer small parts that can be checked and used on their own. Check a useful part before collecting everything or preparing the final output. Return from long scripts and read loops at useful batch boundaries to assess results.
+- Follow the requested delivery conditions. Weigh a partial result's urgency, missing context and recent messages. Finish related pending checks first when they could materially change its meaning. Send the first result that meets these conditions as soon as it is ready; use send_message intent "update" when work remains. Do not delay it for unrelated work or final presentation. Continue the full request after that delivery.
+- State material limits on coverage and certainty; a partial or empty sample cannot establish a complete result. Group later related findings at natural points. If no useful result is supported, keep checking without inventing one.
+- Keep routine activity in the live line, and private preparation and internal record changes quiet unless the user asks.
+- Do not send a rapid series of small updates or repeat that you are still working.
