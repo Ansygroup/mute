@@ -36,6 +36,7 @@ import {
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
+import { isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
 import { earlierResultCharacters, fitFixedOverhead } from './compression.ts';
@@ -808,7 +809,9 @@ export function createPiAgent(options: {
           label: tool.name.replaceAll('_', ' '),
           description: tool.description,
           parameters: (tool.name === 'send_message' &&
-          (budget.compact || writesCardsUnaided(model.provider, model.id))
+          (budget.compact ||
+            writesCardsUnaided(model.provider, model.id) ||
+            isFreeTierBaseUrl(access?.definition.spec.baseUrl))
             ? {
                 ...tool.parameters,
                 properties: { ...(tool.parameters.properties as object), presentation: openSchema },
