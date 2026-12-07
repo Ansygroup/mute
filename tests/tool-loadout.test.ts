@@ -23,5 +23,5 @@ test('the hidden set is measured in characters of the declaration, not in tools'
 });
 
 test('the budget is a size of the request, not a multiple of a context window', () => {
-  assert.equal(declarationBudget, 6_000);
+  assert.equal(declarationBudget, 4_000);
 });
