@@ -71,7 +71,7 @@ const dockerfile = readFileSync('Dockerfile.workspace', 'utf8');
 const ignore = readFileSync('.dockerignore', 'utf8');
 const runtimeInputs = readFileSync('desktop/scripts/runtime-inputs.mjs', 'utf8');
 for (const name of listed) {
-  if (!dockerfile.includes(`COPY --chmod=555 scripts/${name} `))
+  if (!dockerfile.includes(`COPY --chmod=555 scripts/${name} /opt/mute/scripts/${name}`))
     problems.push(`Dockerfile.workspace: no COPY for scripts/${name}`);
   if (!ignore.includes(`!scripts/${name}`))
     problems.push(`.dockerignore: scripts/${name} is not in the build context`);
