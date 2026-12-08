@@ -310,6 +310,13 @@ export interface RuntimeResult {
   completed?: string;
   /** The turn dropped older messages to keep the request inside the plan's ceiling. */
   trimmedContext?: boolean;
+  /** Tool calls that succeeded in this turn, so a reader can see whether work happened. */
+  toolsRan?: number;
+  /**
+   * The reply claimed a completed action and no tool call in the turn succeeded, so nothing
+   * behind that claim is confirmed. The reply is still delivered, with a marker after it.
+   */
+  unverifiedClaim?: { claims: string[]; toolCalls: number };
 }
 export interface AgentImage {
   type: 'image';

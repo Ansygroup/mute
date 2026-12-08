@@ -6,7 +6,7 @@ import {
   type AnswerChoices,
 } from '../src/shared/answer-choices.ts';
 import assert from 'node:assert/strict';
-import { unansweredReplyNote } from '../src/shared/failure-text.ts';
+import { busyLine, unansweredReplyNote } from '../src/shared/failure-text.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -12028,15 +12028,17 @@ test(
           const cases: Array<{
             prompt: string;
             error: string;
-            reason: RegExp;
+            reason?: RegExp;
             code?: RegExp;
             advice?: RegExp;
+            busy?: true;
           }> = [
             {
               prompt: 'model-gemini-quota-fixture',
               error: nestedQuota,
               reason: /You exceeded your current quota\. Please retry in 14s\./,
               code: /HTTP 429.*GenerateContentInputTokensPerModelPerMinute-FreeTier/,
+              busy: true,
             },
             {
               prompt: 'model-oversized-tpm-fixture',
@@ -12090,6 +12092,7 @@ test(
               prompt: 'model-plain-rate-limit-fixture',
               error: `${prefix}429 Too Many Requests ${unansweredReplyNote}`,
               reason: /429 Too Many Requests/,
+              busy: true,
             },
             {
               prompt: 'model-zero-quota-fixture',
@@ -12207,6 +12210,7 @@ test(
                 }),
               reason: /Input token limit reached\. Please retry in 60s\./,
               code: /provider_name: Anthropic.*rate_limit_error/,
+              busy: true,
             },
             {
               prompt: 'model-key-credit-limit-fixture',
@@ -12329,10 +12333,20 @@ test(
               assert.equal((await request('GET', '/api/state')).json().chatRecovery, undefined);
               assert.match(shown, /\]\(\/settings\/models\)/);
               assert.ok(turn.error.length <= 2000);
-              assert.ok(turn.error.startsWith(prefix));
-              assert.match(turn.error, item.reason);
-              if (item.code) assert.match(turn.error, item.code);
-              if (item.advice) assert.match(turn.error, item.advice);
+              if (item.busy) {
+                // A rate limit with nothing to act on reads as busy, not as provider internals.
+                assert.equal(turn.error, `${busyLine} ${unansweredReplyNote}`);
+                for (const text of [turn.error, shown])
+                  assert.doesNotMatch(
+                    text,
+                    /429|Too Many Requests|rate_limit_error|provider_name|Anthropic|Input token limit|GenerateContentInputTokensPerModelPerMinute/,
+                  );
+              } else {
+                assert.ok(turn.error.startsWith(prefix), `${item.prompt}: ${turn.error}`);
+                if (item.reason) assert.match(turn.error, item.reason);
+                if (item.code) assert.match(turn.error, item.code);
+                if (item.advice) assert.match(turn.error, item.advice);
+              }
               if (item.prompt === 'model-zero-quota-fixture')
                 assert.doesNotMatch(turn.error, /retry delay is about/);
               for (const text of [turn.error, shown])
@@ -12340,7 +12354,7 @@ test(
                   text,
                   /synthetic-private-provider-detail|synthetic-fixture-secret|usage limits and billing/,
                 );
-              if (!item.error.includes('{') && !item.advice)
+              if (!item.busy && !item.error.includes('{') && !item.advice)
                 assert.equal(turn.error, `${item.error} ${unansweredReplyNote}`);
             }
           } finally {

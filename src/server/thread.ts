@@ -23,7 +23,11 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory } from '../shared/history-cap.ts';
-import { modelFailureAdvice, modelFailureReason, statedRetryHoldMs } from '../shared/model-quota.ts';
+import {
+  modelFailureAdvice,
+  modelFailureReason,
+  statedRetryHoldMs,
+} from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
@@ -1609,10 +1613,11 @@ async function finishTurn(
     error?: string;
     handoffBrowserId?: string;
     contextExhausted?: boolean;
+    unverifiedClaim?: string;
   } = {},
 ) {
   const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND status='running' RETURNING id",
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND status='running' RETURNING id",
     [
       turnId,
       status,
@@ -1620,6 +1625,7 @@ async function finishTurn(
       fields.error ?? null,
       fields.handoffBrowserId ?? null,
       fields.contextExhausted ?? false,
+      fields.unverifiedClaim ?? null,
     ],
   );
   if (updated.rowCount)
@@ -1628,7 +1634,9 @@ async function finishTurn(
       turnId,
       status,
       status === 'succeeded'
-        ? 'Turn finished.'
+        ? fields.unverifiedClaim
+          ? 'Turn finished without a confirmed action.'
+          : 'Turn finished.'
         : status === 'waiting'
           ? 'Waiting for your input.'
           : (fields.error ?? status),
@@ -1726,13 +1734,18 @@ async function scheduleRunNotice(
   });
 }
 
-function failureText(error: unknown) {
+function failureParts(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
   if (error instanceof ModelRequestError) text = modelFailureReason(text);
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
-  if (!advice || safe.length + advice.length >= 2_000) return safe || 'Unknown error.';
-  return `${safe} ${advice}`;
+  if (!advice || safe.length + advice.length >= 2_000)
+    return { text: safe || 'Unknown error.', advised: false };
+  return { text: `${safe} ${advice}`, advised: true };
+}
+
+function failureText(error: unknown) {
+  return failureParts(error).text;
 }
 
 function hostFailure(error: unknown) {
@@ -3360,7 +3373,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     await current(async (client) => {
       if (result.status === 'succeeded') {
         await cardInteractions.fulfillSession(client, turn.session_id);
-        return finishTurn(client, turnId, 'succeeded');
+        return finishTurn(client, turnId, 'succeeded', {
+          ...(result.unverifiedClaim
+            ? { unverifiedClaim: JSON.stringify(result.unverifiedClaim) }
+            : {}),
+        });
       }
       const waiting = await finishTurn(client, turnId, 'waiting', {
         waitingReason:
@@ -3476,16 +3493,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         modelFailure = { kind: output };
       }
       const host = failure === 'unknown' ? hostFailure(error) : undefined;
-      const reasonText = offline
-        ? `${offline.reason} (${offline.code}).`
-        : (host?.text ?? failureText(error));
-      const arabic = /[\u0600-\u06FF]/.test(conversationLanguageText);
-      const text = humanFailureText(reasonText, arabic);
-      // The Arabic line carries its own send-it-again, so the English note is not added to it.
-      const presented = presentedFailureText(
-        text,
-        replyCommitted || (arabic && text !== reasonText),
-      );
+      const composed = host ? { text: host.text, advised: false } : failureParts(error);
+      const reasonText = offline ? `${offline.reason} (${offline.code}).` : composed.text;
+      // The product speaks one language. A failure line is product text, not a translation of the
+      // Owner's message, so it is English whatever language the conversation is in.
+      const text = humanFailureText(reasonText, composed.advised);
+      const presented = presentedFailureText(text, replyCommitted);
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);

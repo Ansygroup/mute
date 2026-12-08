@@ -5,4 +5,4 @@ description: Count lines of code by language in a directory with an Arabic repor
 
 # Code stats
 
-Run `node scripts/code-stats.mjs [DIR] [--json]`. It reports files, lines, comments, and blank lines per language (skips node_modules, .git, dist, build). No API key needed. Idea adapted from tokei (MIT/Apache-2.0).
+Run `node /opt/mute/scripts/code-stats.mjs [DIR] [--json]`. It reports files, lines, comments, and blank lines per language (skips node_modules, .git, dist, build). No API key needed. Idea adapted from tokei (MIT/Apache-2.0).

@@ -2,11 +2,13 @@
 name: security-review
 description: security-review skill.
 ---
+
 # Security review
 
 Answers one question the owner asks: did anyone break into my accounts? Read only.
 
 ## Method
+
 1. Pull every security and access notice from connected mail over a window (default 14 days): new sign-in, password changed, phone or email added, account locked, recovery codes, app grants, API keys created, verification codes.
 2. Build one chronological timeline across every provider, never a list per provider. Each row: time, provider, event, location, IP, device, message id.
 3. Match each access event against the known-devices file. A match is normal and says why.
@@ -15,6 +17,7 @@ Answers one question the owner asks: did anyone break into my accounts? Read onl
 6. Never open a link in a security email and never use a code from one. Read only, report only.
 
 ## The known-devices file
+
 `~/.mute/known-devices.json`, filled once by the owner. It is the whole value of this skill: without it every real sign-in looks hostile.
 
 ```json
@@ -27,9 +30,11 @@ Answers one question the owner asks: did anyone break into my accounts? Read onl
 ```
 
 ## Run it
-- `node scripts/security-review.mjs --mail <fixture-or-export.json> --devices ~/.mute/known-devices.json --days 14`
+
+- `node /opt/mute/scripts/security-review.mjs --mail <fixture-or-export.json> --devices ~/.mute/known-devices.json --days 14`
 - `--json` for machine use. `--now <iso>` pins the window for tests.
 - With no mailbox connected it says it cannot tell you whether anything happened. It never reports a clean bill of health from silence.
 
 ## Output
+
 A short verdict, then the timeline, then the limits of what mail proves.
