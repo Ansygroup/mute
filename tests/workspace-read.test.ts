@@ -175,3 +175,76 @@ test('what a workspace_read returns counts as the owner file content a training 
     true,
   );
 });
+
+const shortNote = [
+  '# Notes',
+  '',
+  'These notes describe the product for a reader who has not seen it.',
+  '',
+  '## Security',
+  '',
+  'Every photo is encrypted at rest with a key the household holds.',
+  '',
+  '## Data retention',
+  '',
+  'The data in the account is kept for thirty days after it is closed.',
+].join('\n');
+
+const longSection = Array.from(
+  { length: 400 },
+  (_, index) =>
+    `deployment step ${index + 1}: the installer writes this line into the log so the reader can follow the container start.`,
+).join('\n');
+
+const longNote = [
+  '# Notes',
+  '',
+  'These notes describe the product for a reader who has not seen it.',
+  '',
+  '## Deployment',
+  '',
+  longSection,
+  '',
+  '## Overview',
+  '',
+  'A short overview of the product.',
+].join('\n');
+
+test('a section the request names in full wins over one that only shares a word', async () => {
+  const named = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'what does the data retention section say about closing the account',
+  })) as Record<string, unknown>;
+  assert.equal(
+    (named.sectionsSent as string[])[0],
+    'Data retention',
+    'the section the request names comes first',
+  );
+
+  const shared = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'is our data encrypted at rest',
+  })) as Record<string, unknown>;
+  assert.equal(
+    (shared.sectionsSent as string[])[0],
+    'Security',
+    'one shared word does not win a section',
+  );
+});
+
+test('a matching section longer than the budget comes back cut, not dropped', async () => {
+  assert.ok(longSection.length > 20_000);
+  const result = (await workspaceRead(turnFor(longNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'how is a container deployment rolled out to one machine',
+  })) as Record<string, unknown>;
+
+  const excerpt = String(result.excerpt);
+  assert.ok(excerpt.length <= 4_000, `the excerpt is ${excerpt.length} characters`);
+  assert.deepEqual(result.sectionsSent, ['Deployment']);
+  assert.deepEqual(result.sectionsCut, ['Deployment']);
+  assert.deepEqual(result.sectionsOmitted, ['Overview']);
+  assert.match(excerpt, /deployment step 1:/, 'the section comes back from its start');
+  assert.match(excerpt, /The rest of "Deployment" was cut/);
+  assert.match(excerpt, /Overview/, 'the section left out is still named');
+});
