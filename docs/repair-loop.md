@@ -18,10 +18,30 @@ acceptance test; the smallest version runs without new code in this repository.
 
 ## State between rounds
 
-Any state the loop needs between rounds lives in this repository or on GitHub, never in a local
-file: the machine that runs the loop is rebuilt and loses it. The 7-day fingerprint lock is
-therefore a pull request that carries the fingerprint in its title or body, read back through the
-API, not a file the loop writes and hopes to find again.
+Two things are remembered, in two places.
+
+The last commit a round checked lives in a small state file (`/tmp/mute-repair-state.json` by
+default) written by `scripts/repair-loop-signal.ts`. The round reads it to scan only commits newer
+than that, so a failure that happened while the loop was idle is still found the next time it
+runs. If the file is gone the window falls back to the last 24 hours: a lost file costs a wider
+scan, never a missed failure, and it never reaches further back than a day even if the file is
+weeks old.
+
+The 7-day fingerprint lock is a pull request that carries the fingerprint in its title or body,
+read back through the API, not a file the loop writes and hopes to find again.
+
+## The signal, precisely
+
+`node --experimental-transform-types scripts/repair-loop-signal.ts` prints the newest commit on
+`main` with a completed check run whose conclusion is `failure`, `timed_out` or `startup_failure`.
+It walks commits newest first and stops at the last checked commit or at the 24-hour floor.
+
+- A commit with **no check runs** is passed over and the scan continues. A docs commit written by
+  a workflow carries none, and treating "the newest commit" as the signal made the condition
+  impossible to satisfy: the loop waited while main was red.
+- A **cancelled** run is not a defect. On `main` it almost always means a newer commit superseded
+  the run, and chasing it is how a loop picks a fix for something that is not broken. Cancelled
+  commits are listed as skipped so the round can say it saw them.
 
 ## Who runs it
 
@@ -32,7 +52,7 @@ branch and opens a pull request. The owner reads the report and merges. The loop
 ## What counts as a signal
 
 Exactly one: a completed check run on `main` whose conclusion is `failure`, `timed_out` or
-`cancelled`. Nothing else counts:
+`startup_failure`. Nothing else counts:
 
 - a red check on a pull request branch is the author's work in progress;
 - a test that failed and then passed on the same commit is a runner problem, not a defect;
