@@ -97,6 +97,28 @@ test('the wrapper sends the trimmed body and records the trim', async () => {
   assert.equal(globalThis.fetch, stub);
 });
 
+test('a body still over the cap after every drop is refused, never sent', async () => {
+  const { enforceRequestBudget, REQUEST_OVER_BUDGET } = await import('../src/shared/request-budget.ts');
+  const sent: string[] = [];
+  globalThis.fetch = (async (_input: unknown, init?: { body?: string }) => {
+    sent.push(String(init?.body));
+    return new Response('{}', { status: 200 });
+  }) as typeof fetch;
+  const logged: string[] = [];
+  const restore = enforceRequestBudget((line) => logged.push(line));
+  const hopeless = body([message('system', 18_000), message('user', 100), message('user', 100)]);
+  await assert.rejects(
+    () =>
+      globalThis.fetch('https://text.pollinations.ai/openai', { method: 'POST', body: hopeless }),
+    (error: Error) => error.message === REQUEST_OVER_BUDGET,
+  );
+  restore();
+  assert.deepEqual(sent, [], 'nothing was sent');
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /still over the cap, not sent/);
+  assert.doesNotMatch(REQUEST_OVER_BUDGET, /pollinations|openai|413|api key/i);
+});
+
 test('the wrapper leaves a request to a host with no measured ceiling untouched', async () => {
   const { enforceRequestBudget } = await import('../src/shared/request-budget.ts');
   const sent: string[] = [];

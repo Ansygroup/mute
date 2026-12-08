@@ -19,6 +19,14 @@
 export const MEASURED_REQUEST_CHARACTERS = 16_000;
 
 /**
+ * What the owner reads when even the newest message plus the fixed parts is over the
+ * ceiling. A body that is over the cap is a guaranteed refusal, so it is never sent: the
+ * turn stops here with a sentence that names no connection and no model.
+ */
+export const REQUEST_OVER_BUDGET =
+  'That request was too long to send, so it was not sent. Shorten the message, or attach the content as a file and ask again.';
+
+/**
  * Hosts whose request size is known, and the size they refuse. Only measured entries are
  * listed: a host without one is left alone rather than given an invented ceiling.
  */
@@ -115,7 +123,7 @@ export function enforceRequestBudget(
   log: (line: string) => void = (line) => console.log(line),
 ): () => void {
   const original = globalThis.fetch;
-  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = init?.body;
     if (typeof body !== 'string') return original(input, init);
     const cap = requestCharacterCeiling(String(input));
@@ -123,8 +131,11 @@ export function enforceRequestBudget(
     const fitted = fitRequestBody(body, cap);
     if (!fitted) return original(input, init);
     log(
-      `[budget] trimmed ${fitted.dropped} message(s) ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.overCap ? ', still over the cap' : ''}`,
+      `[budget] trimmed ${fitted.dropped} message(s) ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
     );
+    // A body still over the cap after every drop is a refusal the provider has already
+    // Promised us. Sending it spends the round trip and fails the turn anyway.
+    if (fitted.overCap) throw new Error(REQUEST_OVER_BUDGET);
     return original(input, { ...init, body: fitted.body });
   }) as typeof fetch;
   return () => {
