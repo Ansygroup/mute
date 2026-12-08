@@ -46,6 +46,7 @@ const fileTools = new Set([
   'read',
   'write',
   'edit',
+  'workspace_read',
   'bash',
   'share_file',
   'browser',

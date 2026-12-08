@@ -19,7 +19,7 @@ import {
   type Presentation,
 } from '../shared/presentation.ts';
 import { appPagePath } from '../shared/app-links.ts';
-import { skillExcerpt, skillSection } from './skill-sections.ts';
+import { skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
@@ -39,7 +39,7 @@ import {
   type BrowserAction,
   type BrowserObservation,
 } from '../ports/computer.ts';
-import { fileBytes } from '../shared/files.ts';
+import { fileBytes, fileMimeType } from '../shared/files.ts';
 import { basename } from 'node:path';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { actionLink, paymentExplanation, paymentInvitation } from './communication.ts';
@@ -760,6 +760,17 @@ export const toolDefinitions = {
     }),
     true,
   ),
+  workspace_read: defineTool(
+    toolClassifications.workspace_read,
+    'workspace_read',
+    "Read the text of a file in the workspace, such as an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters, the file's opening block plus the sections the request shares words with, and names every section it left out. Read one of those with {path, section}; a named section comes back whole. A file with no headings comes back as its first 4,000 characters. Text files only.",
+    Type.Object({
+      path: Type.String({ minLength: 1, maxLength: 1024 }),
+      request: Type.Optional(Type.String({ maxLength: 2_000 })),
+      section: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+    }),
+    true,
+  ),
   computer: defineTool(
     toolClassifications.computer,
     'computer',
@@ -948,6 +959,85 @@ export const toolDefinitions = {
     Type.Object({ text: Type.String({ minLength: 1, maxLength: 4096 }) }),
   ),
 };
+
+const workspaceReadCharacters = 4_000;
+const workspaceReadBytes = 1024 * 1024;
+
+// A request written as a sentence shares "the" and "about" with every section, so matching
+// On those words spends the excerpt's budget on sections the request never asked about.
+const commonRequestWords = new Set(
+  'about after again also and any are because been before but can could did does each for from get give had has have here how into its just more not now one only other our out over read say says see she should show some such than that the their them then there these they this those through tell too under use used using very was were what when where which while who why will with would you your'.split(
+    ' ',
+  ),
+);
+
+/** The request without the words every section shares. */
+function sectionRequest(request: string) {
+  return request
+    .split(/\s+/)
+    .filter(
+      (word) => word && !commonRequestWords.has(word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')),
+    )
+    .join(' ');
+}
+
+/** At most `limit` characters, and never half of a surrogate pair. */
+function textSlice(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
+/**
+ * A workspace file is cut the way a guide is: the opening block, then the sections the
+ * Request shares words with, then the names of the sections left out. The outline names the
+ * Call that reads one, so the model is not told to ask a guide tool for a file's section.
+ * The whole thing stays inside `limit` characters, which the budget loop guarantees.
+ */
+function workspaceExcerpt(
+  content: string,
+  request: string,
+  limit: number,
+  file: string,
+  parts: ReturnType<typeof skillParts>,
+) {
+  if (!parts.sections.length)
+    return {
+      excerpt: textSlice(content, limit),
+      sectionsSent: [] as string[],
+      sectionsOmitted: [] as string[],
+      note: `This file has no sections: it carries no "## " heading, so the excerpt is its first ${limit} characters.`,
+    };
+  const compose = (budget: number) => {
+    const picked = skillExcerpt(content, sectionRequest(request), budget);
+    const bodies = parts.sections
+      .filter(({ heading }) => picked.included.includes(heading))
+      .map(({ body }) => body.trim());
+    const outline = picked.omitted.length
+      ? `Other sections, not sent: ${picked.omitted.join('; ')}. Read one with workspace_read {path: "${file}", section}.`
+      : '';
+    return {
+      text: [parts.preamble, ...bodies, outline].filter(Boolean).join('\n\n'),
+      included: picked.included,
+      omitted: picked.omitted,
+    };
+  };
+  let budget = limit;
+  let composed = compose(budget);
+  for (let attempt = 0; attempt < 8 && composed.text.length > limit; attempt++) {
+    budget -= composed.text.length - limit;
+    if (budget <= 0) {
+      composed = compose(0);
+      break;
+    }
+    composed = compose(budget);
+  }
+  return {
+    excerpt: textSlice(composed.text, limit),
+    sectionsSent: composed.included,
+    sectionsOmitted: composed.omitted,
+  };
+}
 
 interface NodTool<P extends TSchema = TSchema> {
   name: string;
@@ -2031,6 +2121,56 @@ export function nodTools(
             'The task has the message and answers the owner itself. Do not confirm or repeat it in chat. Text you write after this is not shown: if another request still needs an answer, send it with send_message, otherwise end the turn.',
         };
       return result;
+    }),
+    bind(toolDefinitions.workspace_read, async (p) => {
+      if (!context.readWorkspaceFile)
+        throw new Error('Reading a workspace file is unavailable in this runtime.');
+      const path = p.path.trim();
+      if (!path) throw new Error('workspace_read needs {path}: the attachment workspaceFile.');
+      const bytes = await context.readWorkspaceFile(path, workspaceReadBytes);
+      if (bytes.subarray(0, 8_192).includes(0))
+        throw new Error(`workspace_read reads text files, and ${basename(path)} is not text.`);
+      const content = new TextDecoder().decode(bytes);
+      const file = basename(path);
+      const mimeType = fileMimeType(file);
+      const parts = skillParts(content);
+      if (p.section) {
+        const text = skillSection(content, p.section);
+        if (!text)
+          throw new Error(
+            `No section named "${p.section}" in ${file}. Sections: ${parts.sections.map(({ heading }) => heading).join('; ') || 'none'}.`,
+          );
+        const heading = text
+          .split('\n', 1)[0]
+          .replace(/^##\s+/, '')
+          .trim();
+        return {
+          file,
+          mimeType,
+          section: heading,
+          text,
+          sectionsOmitted: parts.sections
+            .filter((candidate) => candidate.heading !== heading)
+            .map(({ heading: name }) => name),
+        };
+      }
+      const excerpt = workspaceExcerpt(
+        content,
+        p.request ?? context.prompt,
+        workspaceReadCharacters,
+        file,
+        parts,
+      );
+      return {
+        file,
+        mimeType,
+        characters: Array.from(content).length,
+        excerpt: excerpt.excerpt,
+        sectionsSent: excerpt.sectionsSent,
+        sectionsOmitted: excerpt.sectionsOmitted,
+        section: null,
+        ...('note' in excerpt ? { note: excerpt.note } : {}),
+      };
     }),
     bind(toolDefinitions.share_file, (p) => context.publish(p.path, p.name)),
     bind(toolDefinitions.create_audio, async (p) => {
