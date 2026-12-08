@@ -1343,10 +1343,11 @@ export function createPiAgent(options: {
       });
       if (browser) guidelines.push(browser);
       if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
-      // A free-tier endpoint cannot carry the full prompt and the conversation at once, so
-      // A standard turn answers under the lite one; a task prompt is left alone.
+      // The full prompt is the default on every endpoint. The lite one is the fallback an
+      // Attempt uses after the provider refused the request for size or quota, and a task
+      // Prompt is never replaced.
       const basePrompt =
-        freeTier && isStandardSystemPrompt(input.systemPrompt)
+        input.litePrompt === true && isStandardSystemPrompt(input.systemPrompt)
           ? liteSystemPrompt()
           : input.systemPrompt;
       const systemPrompt = guidelines.length

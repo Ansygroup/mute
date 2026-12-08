@@ -422,6 +422,8 @@ export interface AgentSessionOptions extends ExecutionScope {
   contextRestart?: string;
   keepWarm?(): Promise<boolean>;
   systemPrompt: string;
+  /** Answer this attempt under the lite prompt: the fallback after a size or quota refusal. */
+  litePrompt?: boolean;
   ownerContext?: string;
   compactInstructions?: { systemPrompt: string; ownerContext?: string };
   tools: AgentTool[];
