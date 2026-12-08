@@ -15,6 +15,19 @@ test('a provider out of allowance reads as busy, not as provider internals', () 
   assert.doesNotMatch(humanFailureText(reason), /groq|429|organization|TPM/);
 });
 
+test('a rate limit that carries advice keeps the advice', () => {
+  const reason =
+    "The model request failed: 429: Quota exceeded for GenerateRequestsPerDayPerProjectPerModel-FreeTier. The provider's retry delay is about 23 hours. Check its daily limit or choose another model.";
+  assert.equal(humanFailureText(reason, true), reason);
+});
+
+test('a monthly usage cap is not called a per-minute allowance', () => {
+  const reason =
+    'The model request failed: 429 Too Many Requests: {"error":{"type":"GoUsageLimitError","message":"Monthly usage limit reached"}}';
+  assert.equal(humanFailureText(reason), reason);
+  assert.doesNotMatch(humanFailureText(reason), /this minute/);
+});
+
 test('a tool rejection reads as a plain line, not as the provider sentence', () => {
   const reason =
     "Tool call validation failed: attempted to call tool 'nod_browser' which was not in request.tools (HTTP 200)";

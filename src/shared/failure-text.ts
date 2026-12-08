@@ -34,15 +34,28 @@ const providerToolRejection =
 const rateLimited =
   /(^|[^0-9])429([^0-9]|$)|rate_limit_exceeded|rate limit reached|too many requests|quota exceeded/i;
 
+/**
+ * A usage cap is not the per-minute allowance, and calling it one would be a false statement about
+ * what happened: a monthly cap does not clear in a moment, and the owner has to change something.
+ */
+const usageCap = /monthly|daily|per day|usage limit|allowance (?:exhausted|reached)/i;
+
 export const toolRejectionLine =
   'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.';
 
 export const busyLine =
   'Mute is busy: the model allowance for this minute is used up. Nothing you sent was lost. Send the message again in a moment.';
 
-/** The reason as the owner should read it: a plain line when the provider's words are internal. */
-export function humanFailureText(reason: string): string {
+/**
+ * The reason as the owner should read it: a plain line when the provider's words are internal.
+ *
+ * A rate limit that comes with advice is the exception. The advice is built from the provider's
+ * numbers (a daily quota and its retry delay, a request longer than the plan's token limit) and it
+ * tells the owner what to do, so it is kept whole. The busy line is for the rate limit that carries
+ * nothing the owner can act on.
+ */
+export function humanFailureText(reason: string, advised = false): string {
   if (providerToolRejection.test(reason)) return toolRejectionLine;
-  if (rateLimited.test(reason)) return busyLine;
+  if (!advised && rateLimited.test(reason) && !usageCap.test(reason)) return busyLine;
   return reason;
 }

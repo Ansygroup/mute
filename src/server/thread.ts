@@ -1734,13 +1734,18 @@ async function scheduleRunNotice(
   });
 }
 
-function failureText(error: unknown) {
+function failureParts(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
   if (error instanceof ModelRequestError) text = modelFailureReason(text);
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
-  if (!advice || safe.length + advice.length >= 2_000) return safe || 'Unknown error.';
-  return `${safe} ${advice}`;
+  if (!advice || safe.length + advice.length >= 2_000)
+    return { text: safe || 'Unknown error.', advised: false };
+  return { text: `${safe} ${advice}`, advised: true };
+}
+
+function failureText(error: unknown) {
+  return failureParts(error).text;
 }
 
 function hostFailure(error: unknown) {
@@ -3488,12 +3493,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         modelFailure = { kind: output };
       }
       const host = failure === 'unknown' ? hostFailure(error) : undefined;
-      const reasonText = offline
-        ? `${offline.reason} (${offline.code}).`
-        : (host?.text ?? failureText(error));
+      const composed = host ? { text: host.text, advised: false } : failureParts(error);
+      const reasonText = offline ? `${offline.reason} (${offline.code}).` : composed.text;
       // The product speaks one language. A failure line is product text, not a translation of the
       // Owner's message, so it is English whatever language the conversation is in.
-      const text = humanFailureText(reasonText);
+      const text = humanFailureText(reasonText, composed.advised);
       const presented = presentedFailureText(text, replyCommitted);
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
