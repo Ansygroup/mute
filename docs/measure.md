@@ -6,3 +6,4 @@ Every row comes from the measure workflow on a GitHub Actions runner, not from t
 | ----------------- | -------- | ------------- | -------------------- | ------------- | ------------- | ----------------- | ------------------------------------------------- |
 | 2026-12-08T10:41Z | 2e9e3dbf | 5095 ms       | 1101848 KB           | 1217340       | 80.9          | request_failed= 1 | AMD EPYC 9V45 96-Core Processor, 4 cores, 15.6 GB |
 | 2026-12-08T12:06Z | b42712c9 | 7056 ms       | 1090772 KB           | 1215892       | 81.0          | request_failed= 1 | AMD EPYC 9V74 80-Core Processor, 4 cores, 15.6 GB |
+| 2026-12-08T13:32Z | 81a1dda5 | 8341 ms       | 1102436 KB           | 1224392       | 71.4          | request_failed= 1 | AMD EPYC 9V74 80-Core Processor, 4 cores, 15.6 GB |
