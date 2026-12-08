@@ -1,44 +1,67 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runTotals, type WorkerReport } from '../src/server/orchestrator/accounting.ts';
-import { dispatch, type TaskSpec } from '../src/server/orchestrator/dispatch.ts';
+import { dispatch, type SlotGate, type TaskSpec } from '../src/server/orchestrator/dispatch.ts';
 import { orchestratorEnabled } from '../src/server/orchestrator/flag.ts';
 import { workerPaths, workerToolSurface } from '../src/server/orchestrator/isolation.ts';
-import { createWorkerPool } from '../src/server/orchestrator/pool.ts';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test('the pool never runs more workers than the cap', async () => {
-  const pool = createWorkerPool(2);
+/** Stands in for the lane leases the deployment supplies. */
+function gate(maxLive: number): SlotGate & { peak: () => number; live: () => number } {
   let live = 0;
   let peak = 0;
-  const job = async () => {
+  const waiting: Array<() => void> = [];
+  const start = (): (() => void) => {
     live++;
     peak = Math.max(peak, live);
-    await wait(10);
-    live--;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      live--;
+      const next = waiting.shift();
+      if (next) next();
+    };
   };
-  await Promise.all(Array.from({ length: 6 }, () => pool.run(job)));
-  assert.equal(peak, 2);
-  assert.deepEqual(pool.stats(), { live: 0, queued: 0, maxLive: 2 });
-});
-
-test('queued workers start in the order they arrived', async () => {
-  const pool = createWorkerPool(1);
-  const order: number[] = [];
-  await Promise.all(
-    [1, 2, 3].map((id) =>
-      pool.run(async () => {
-        order.push(id);
-        await wait(5);
+  return {
+    acquire: () =>
+      new Promise<() => void>((resolve) => {
+        if (live < maxLive) resolve(start());
+        else waiting.push(() => resolve(start()));
       }),
-    ),
+    peak: () => peak,
+    live: () => live,
+  };
+}
+
+test('no more workers run at once than the slots allow', async () => {
+  const slots = gate(2);
+  const result = await dispatch(
+    [1, 2, 3, 4, 5, 6].map((id) => ({ id: `t${id}`, title: 'work', approach: 'do it' })),
+    {
+      slots,
+      run: async (task) => {
+        await wait(10);
+        return { wallMs: 10, promptTokens: 1, completionTokens: 1, summary: task.id };
+      },
+    },
   );
-  assert.deepEqual(order, [1, 2, 3]);
+  assert.equal(slots.peak(), 2);
+  assert.equal(slots.live(), 0);
+  assert.equal(result.reports.length, 6);
+  assert.equal(result.totals.done, 6);
 });
 
-test('the pool refuses a cap below one', () => {
-  assert.throws(() => createWorkerPool(0), /at least one/);
+test('a slot is given back even when a worker dies', async () => {
+  const slots = gate(1);
+  await dispatch([{ id: 't1', title: 'work', approach: 'do it' }], {
+    slots,
+    run: async () => {
+      throw new Error('it broke');
+    },
+  });
+  assert.equal(slots.live(), 0);
 });
 
 test('each worker gets its own workspace, files and browser profile', () => {
@@ -79,7 +102,7 @@ const tasks: TaskSpec[] = [
 
 test('two workers each report and the run adds them up', async () => {
   const result = await dispatch(tasks, {
-    maxLive: 2,
+    slots: gate(2),
     run: async (task) => ({ wallMs: 120, promptTokens: 10, completionTokens: 5, summary: `${task.id} done` }),
   });
   assert.deepEqual(result.reports.map((report) => report.status), ['done', 'done']);
@@ -90,7 +113,7 @@ test('two workers each report and the run adds them up', async () => {
 test('a failed worker is tried again with a different approach', async () => {
   const seen: string[] = [];
   const result = await dispatch([tasks[0]!], {
-    maxLive: 1,
+    slots: gate(1),
     run: async (task, attempt) => {
       seen.push(task.approach);
       if (attempt === 1) throw new Error('the page would not open');
@@ -105,7 +128,7 @@ test('a failed worker is tried again with a different approach', async () => {
 
 test('one worker dying does not kill the run', async () => {
   const result = await dispatch(tasks, {
-    maxLive: 2,
+    slots: gate(2),
     run: async (task) => {
       if (task.id === 't1') throw new Error('the file was not there');
       return { wallMs: 30, promptTokens: 2, completionTokens: 2, summary: 'done' };
@@ -119,7 +142,7 @@ test('one worker dying does not kill the run', async () => {
 
 test('a worker that hangs is stopped and dropped with a reason', async () => {
   const result = await dispatch([tasks[0]!], {
-    maxLive: 1,
+    slots: gate(1),
     timeoutMs: 40,
     run: async () => {
       await wait(5_000);
@@ -133,7 +156,7 @@ test('a worker that hangs is stopped and dropped with a reason', async () => {
 test('every task is reported once, in the order it was given', async () => {
   const seen: string[] = [];
   const result = await dispatch(tasks, {
-    maxLive: 1,
+    slots: gate(1),
     onReport: (report) => seen.push(report.taskId),
     run: async (task) => ({ wallMs: 10, promptTokens: 0, completionTokens: 0, summary: task.id }),
   });
