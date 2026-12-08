@@ -809,14 +809,17 @@ export function createPiAgent(options: {
       // A free-tier request is capped at a fixed character budget, and the tool declarations
       // Are most of it. Only the tools a first conversation needs are declared; every other
       // Tool stays in the loadout as deferred, reachable through mute_tool_search.
-      const freeTierCore = new Set([
-        'send_message',
-        'read',
-        'bash',
-        'edit',
-        'write',
-        'react_to_message',
-      ]);
+      // The free tier's whole request budget is 16,000 characters and its tool declarations
+      // Were most of it: measured 2026-12-08, a 135-character message assembled 29,260 with
+      // This set declared. Only tool search is declared now; it loads what the turn needs
+      // And refuses what the request has no room for.
+      // NOD_TIER_PROFILE is a measuring switch only; the tier itself comes from the provider.
+      const liteProfile = freeTier || process.env.NOD_TIER_PROFILE === 'lite';
+      const freeTierCore = new Set(
+        liteProfile
+          ? ['mute_tool_search']
+          : ['send_message', 'read', 'bash', 'edit', 'write', 'react_to_message'],
+      );
       const tools: ToolDefinition[] = [
         ...sandboxTools.map((definition): ToolDefinition => ({
           ...definition,

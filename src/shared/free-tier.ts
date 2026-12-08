@@ -132,6 +132,12 @@ export function freeTierTrainsOnPrompts(provider: string) {
   return freeTierDefaults.some((item) => item.provider === name && item.trainsOnPrompts);
 }
 
+/** Whether a connection provider is one of the free tier's, under any of its names. */
+export function isFreeTierProvider(provider: string) {
+  const name = freeTierAliases[provider] ?? provider;
+  return freeTierDefaults.some((item) => item.provider === name);
+}
+
 /** The most one request may carry on this provider's free tier, in tokens, when it caps one. */
 export function freeTierPromptTokens(provider: string) {
   const name = freeTierAliases[provider] ?? provider;

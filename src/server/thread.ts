@@ -2335,6 +2335,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       }),
       ...(account ? { account } : {}),
       memory: memory ?? '',
+      tierProfile: tierProfileFor(dependencies.currentModel?.().provider),
       ...(previous.rows[0]?.status === 'failed' && previous.rows[0].error
         ? { previousFailure: previous.rows[0].error }
         : {}),

@@ -62,6 +62,7 @@ import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/p
 import { kindOfTool } from '../shared/call-kind.ts';
 import { shorten } from '../shared/text.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
+import { liteSystemPrompt } from './prompt.ts';
 import {
   connectedTools,
   mcpNamespaces,
@@ -1324,17 +1325,21 @@ export function createAgentRuntime(dependencies: {
           });
       const system =
         context.proactivity?.instructions ??
-        systemPrompt(workspace, dependencies.skills, context.taskContext, context.background);
+        (context.tierProfile === 'lite'
+          ? liteSystemPrompt()
+          : systemPrompt(workspace, dependencies.skills, context.taskContext, context.background));
       const compactInstructions = {
         systemPrompt:
           context.proactivity?.instructions ??
-          systemPrompt(
-            workspace,
-            dependencies.skills,
-            context.taskContext,
-            context.background,
-            true,
-          ),
+          (context.tierProfile === 'lite'
+            ? liteSystemPrompt()
+            : systemPrompt(
+                workspace,
+                dependencies.skills,
+                context.taskContext,
+                context.background,
+                true,
+              )),
         ownerContext: compactOwnerContext(context),
       };
       const ownerGate = () =>

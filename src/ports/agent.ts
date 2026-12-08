@@ -119,6 +119,8 @@ export interface RuntimeContext {
   background?: boolean;
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
+  /** Which prompt profile this turn is answered under; see shared/tier-profile.ts. */
+  tierProfile?: 'full' | 'lite';
   modelChosen?: boolean;
   delegateModel?: ModelSelection;
   channel?: string;
