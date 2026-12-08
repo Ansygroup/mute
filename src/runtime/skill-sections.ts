@@ -85,6 +85,17 @@ export function skillExcerpt(content: string, request: string, budget = 4_000): 
   };
 }
 
+/**
+ * The document's opening block and its `## ` sections, for a caller that cuts the text
+ * itself: a workspace file says which sections it left out in its own words, not a guide's.
+ */
+export function skillParts(content: string): {
+  preamble: string;
+  sections: Array<{ heading: string; body: string }>;
+} {
+  return split(content);
+}
+
 /** One named section, for a request that asked for it by heading. */
 export function skillSection(content: string, heading: string): string | undefined {
   const { sections } = split(content);

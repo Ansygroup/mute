@@ -30,6 +30,7 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   pay: flags({ browser: true }),
   apps: flags({ network: true, delimited: true }),
   files: flags({ delimited: true }),
+  workspace_read: flags({}),
   computer: flags({ network: true, delimited: true }),
   manage_apps: flags({}),
   memory: flags({}),
