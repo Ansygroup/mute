@@ -2018,14 +2018,15 @@ export function createAgentRuntime(dependencies: {
           audio,
           audio ? undefined : (observer?.stable ?? scheduled?.stable),
         );
-      try {
-        await ask();
-      } catch (error) {
+      await ask();
+      if (modelError) {
         // A provider can refuse a turn when the model calls a tool the request did not offer.
         // Declare it and ask once more instead of failing the turn.
-        const named = rejectedToolName(error instanceof Error ? error.message : String(error));
-        if (!named || !session!.activateTool?.(named)) throw error;
-        await ask();
+        const named = rejectedToolName(String(modelError));
+        if (named && session!.activateTool?.(named)) {
+          modelError = undefined;
+          await ask();
+        }
       }
       await pendingReplies;
       await pausePromise;
