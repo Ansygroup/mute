@@ -226,6 +226,7 @@ import { createOnboardingSuggestions } from './onboarding-suggestions.ts';
 import { createOnboardingProfile } from './onboarding-profile.ts';
 import { createMemoryLearning, initializeMemoryLearning } from './memory-learning.ts';
 import { createProcedureCurator } from './procedure-curator.ts';
+import { behindOwnerTurn } from './curator-gate.ts';
 import { createScheduleIdeas } from './schedule-ideas.ts';
 import { createMemoryService, importMemoryFile } from './memory.ts';
 import { createMemoryRecall } from './memory-recall.ts';
@@ -1008,7 +1009,18 @@ async function initializeApplication(
   const lanes = options.workers === false ? undefined : createLanes(pool, ownerId);
   const { workspace } = adapters;
   const computer = lanes ? laneComputer(adapters.computer, lanes) : adapters.computer;
-  const curator = ledger.curator(memoryCurator);
+  // Background memory calls wait for the owner's turn to finish before they reach the
+  // Provider: on a one-request-at-a-time tier they used to race the turn, and the 429s
+  // Killed it. The work is delayed, never dropped.
+  const curator = behindOwnerTurn(ledger.curator(memoryCurator), {
+    turnRunning: async () => {
+      const { rowCount } = await pool.query(
+        "SELECT 1 FROM turns WHERE owner_id=$1 AND status='running' LIMIT 1",
+        [ownerId],
+      );
+      return Boolean(rowCount);
+    },
+  });
   const taskClassification = createTaskClassification({
     pool,
     ownerId,
