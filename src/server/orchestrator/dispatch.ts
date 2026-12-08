@@ -128,8 +128,20 @@ export async function dispatch(
               }
             }
           }
-          /* c8 ignore next */
-          throw new Error('The dispatcher left a task without a report.');
+          return {
+            index,
+            report: {
+              workerId: `${task.id}-${maxAttempts}`,
+              taskId: task.id,
+              attempts: maxAttempts,
+              status: 'dropped',
+              wallMs: Date.now() - started,
+              promptTokens: 0,
+              completionTokens: 0,
+              summary: 'The dispatcher produced no report for this task.',
+              reason: lastReason,
+            },
+          };
         } finally {
           release();
         }
