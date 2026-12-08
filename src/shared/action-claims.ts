@@ -52,13 +52,18 @@ const CLAIM_VERBS = [
 const verbPattern = new RegExp(`\\b(${CLAIM_VERBS.join('|')})\\b`, 'gi');
 
 /** Words that turn the same verb into a plan, a question, a denial or a description. */
-const NOT_A_CLAIM_BEFORE = /\b(to|will|would|should|could|can|may|might|if|unless|when|before|after|not|never|no|nothing|n't|unable|failed|cannot|without)\s*$/i;
+const NOT_A_CLAIM_BEFORE =
+  /\b(to|will|would|should|could|can|may|might|if|unless|when|before|after|not|never|no|nothing|n't|unable|failed|cannot|without)\s*$/i;
 
 /** Sentence openers that make the verb the owner's own speech or an instruction, not a report. */
-const NOT_A_CLAIM_OPENER = /^\s*(?:[-*]\s*)?(?:`{1,3}|>)?\s*(?:to|how to|steps?|usage|example|command|run|use|call)\b/i;
+const NOT_A_CLAIM_OPENER =
+  /^\s*(?:[-*]\s*)?(?:`{1,3}|>)?\s*(?:to|how to|steps?|usage|example|command|run|use|call)\b/i;
 
 function sentences(text: string) {
-  return text.split(/(?<=[.!?])\s+|\n+/).map((sentence) => sentence.trim()).filter(Boolean);
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
 }
 
 /** Every completed-action claim in the text, as the sentence that made it. */

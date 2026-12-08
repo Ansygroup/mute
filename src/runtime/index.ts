@@ -2,6 +2,7 @@ import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
+import { claimedActions } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -489,6 +490,8 @@ export function createAgentRuntime(dependencies: {
     let answered = false;
     let lastNote = '';
     let finalText = '';
+    let toolsOk = 0;
+    let toolsFailed = 0;
     let reported = false;
     let taskRecorded = false;
     let scheduleObserved = false;
@@ -1017,6 +1020,7 @@ export function createAgentRuntime(dependencies: {
               };
             }
           }
+          toolsOk += 1;
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
           if (!stopped)
@@ -1042,6 +1046,7 @@ export function createAgentRuntime(dependencies: {
                   browserFailure ?? (error instanceof Error ? error.message : String(error)),
                 ),
               );
+          if (!signal.aborted) toolsFailed += 1;
           end({
             status: signal.aborted ? 'cancelled' : 'failed',
             error: failure,
@@ -2080,6 +2085,16 @@ export function createAgentRuntime(dependencies: {
       }
       if (!context.proactivity && status === 'succeeded' && !answered && !reported && lastNote)
         await deliverReply(lastNote);
+      const claimText = (context.taskContext && taskResult ? taskResult : '') || lastReply;
+      const claims = claimText ? claimedActions(claimText) : [];
+      const unverifiedClaim =
+        status === 'succeeded' && !stopped && claims.length > 0 && toolsOk === 0
+          ? { claims, toolCalls: toolsOk + toolsFailed }
+          : undefined;
+      if (unverifiedClaim && speaks)
+        await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
+          () => {},
+        );
       const result =
         context.taskContext && taskResult && taskResult.trim() !== lastReply
           ? taskResult
@@ -2105,6 +2120,8 @@ export function createAgentRuntime(dependencies: {
         ...(answerChoices ? { answerChoices } : {}),
         ...(handoffBrowserId ? { handoffBrowserId } : {}),
         ...(trimmedContext ? { trimmedContext } : {}),
+        ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
+        ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };
     } finally {
       if (context.taskContext) await Promise.resolve(taskWorkspace?.endTask?.()).catch(() => {});
@@ -2176,4 +2193,13 @@ export function createAgentRuntime(dependencies: {
       return disposal;
     },
   };
+}
+
+/**
+ * The line that goes out after a reply which claimed work no tool confirmed. It travels with the
+ * answer on every channel, because a false receipt delivered to a chat app has no screen to
+ * check it against.
+ */
+function noToolNotice() {
+  return 'No tool ran in this turn, so nothing above was saved, sent or changed. Treat it as a draft, not a receipt.';
 }
