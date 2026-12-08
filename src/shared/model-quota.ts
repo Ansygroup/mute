@@ -119,8 +119,7 @@ export function describeModelFailure(text: string): ModelFailureSummary | undefi
     return {
       kind: 'tpm_limit',
       title: 'Tokens-per-minute limit exceeded',
-      guidance:
-        'The request is longer than the plan’s token limit even after the context was cut.',
+      guidance: 'The request is longer than the plan’s token limit even after the context was cut.',
       model,
       status,
       details,
@@ -153,7 +152,10 @@ export function isQuotaRefusal(text: string) {
   if (/\brequest too large\b/i.test(normalized)) return true;
   if (/\bprompt too long\b/i.test(normalized)) return true;
   if (/\btokens per minute\b|\b(?:I?TPM)\b/.test(normalized)) return true;
-  return /\b(?:rate[_-]?limit(?:ed)?|too many requests|quota (?:exceeded|exhausted))\b/i.test(
+  // A provider writes its own code for this, and some of them carry the word inside a
+  // Longer identifier: "rate_limit_error", "ratelimited". A trailing \b cannot match
+  // There, because an underscore is a word character, so the code is matched whole.
+  return /\b(?:rate[ _-]?limit(?:ed|_error|_exceeded)?|too many requests|quota (?:exceeded|exhausted))\b/i.test(
     normalized,
   );
 }
