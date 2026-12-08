@@ -77,10 +77,12 @@ jobs:
           pnpm exec prettier --write docs/measure.md
           git config user.name 'Mute measure'
           git config user.email 'measure@ansygroup.com'
-          git add docs/measure.md
-          if git diff --cached --quiet; then echo "no change"; exit 0; fi
-          git commit -q -m "docs: record the measured numbers on $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push
+          # Commit and push through the helper: a plain `git push` here failed the whole
+          # run with `error: failed to push some refs` whenever another run moved main
+          # while this one was measuring (3f6d77fe). The helper rebases and retries.
+          node --experimental-transform-types scripts/commit-and-push.ts \
+            --message "docs: record the measured numbers on $(date -u +%Y-%m-%dT%H:%MZ)" \
+            docs/measure.md
       - uses: actions/upload-artifact@v4
         if: always()
         with:
