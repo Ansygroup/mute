@@ -861,6 +861,7 @@ export function createPiAgent(options: {
           description: tool.description,
           parameters: (tool.name === 'send_message' &&
           (budget.compact ||
+            liteProfile ||
             writesCardsUnaided(model.provider, model.id) ||
             isFreeTierBaseUrl(access?.definition.spec.baseUrl))
             ? {
