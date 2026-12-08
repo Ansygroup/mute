@@ -191,6 +191,8 @@ import {
   ownerId,
   publicOrigin,
 } from './config.ts';
+import { readIndex, readProject } from '../runtime/project-store.ts';
+import { renderIndex } from '../runtime/project-registry.ts';
 import { createAccountStore } from './account-store.ts';
 import { createModelTraces, type ModelTraceGate } from './traces.ts';
 import { createTurnTraces } from './turn-traces.ts';
@@ -1672,6 +1674,8 @@ async function initializeApplication(
     provider: adapters.integrations,
     readWorkspaceFile: (turn, path, maxBytes) =>
       workspace.readArtifact(turn.threadId, path, maxBytes, 'attachment'),
+    readProjectIndex: () => readIndex(dataRoot).then((lines) => renderIndex(lines)),
+    readProjectFile: (slug) => readProject(dataRoot, slug),
     resumeConnection: resumeAfterConnection,
     writingStyle: {
       ...writingStyle,

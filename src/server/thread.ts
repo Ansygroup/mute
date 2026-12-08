@@ -35,7 +35,7 @@ import { humanFailureText, presentedFailureText } from '../shared/failure-text.t
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, posix } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import type { Pool, PoolClient } from 'pg';
@@ -3281,6 +3281,20 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         );
         shared.push(artifact);
         return artifact;
+      },
+      readProjectIndex: async () => {
+        try {
+          return await readFile(join(dataRoot, 'projects', 'index.md'), 'utf8');
+        } catch {
+          return '';
+        }
+      },
+      readProjectFile: async (slug: string) => {
+        try {
+          return await readFile(join(dataRoot, 'projects', `${slug}.md`), 'utf8');
+        } catch {
+          return null;
+        }
       },
       readWorkspaceFile:
         dependencies.readArtifact &&

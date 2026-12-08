@@ -241,6 +241,8 @@ export interface RuntimeContext {
     signal: AbortSignal,
   ): Promise<Uint8Array>;
   readWorkspaceFile?(path: string, maxBytes: number): Promise<Uint8Array>;
+  readProjectIndex?(): Promise<string>;
+  readProjectFile?(slug: string): Promise<string | null>;
   publishScreenshot?(bytes: Uint8Array, name?: string): Promise<Artifact>;
   publishBrowserFile?(file: {
     bytes: Uint8Array;

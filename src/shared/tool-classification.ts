@@ -31,6 +31,7 @@ export const toolClassifications: Readonly<Record<string, ToolClassification>> =
   apps: flags({ network: true, delimited: true }),
   files: flags({ delimited: true }),
   workspace_read: flags({}),
+  projects: flags({}),
   computer: flags({ network: true, delimited: true }),
   manage_apps: flags({}),
   memory: flags({}),
