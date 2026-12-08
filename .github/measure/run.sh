@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Measures the numbers the owner asked for on a CI runner:
+#   1. boot to first message
+#   2. idle RSS after 5 minutes
+#   3. peak RAM and CPU during a real task
+#   5. every error, by severity
+# Writes measure/numbers.json and keeps measure/server.log as the evidence.
+set -u
+
+out="${GITHUB_WORKSPACE:-$PWD}/measure"
+mkdir -p "$out"
+base="http://127.0.0.1:4310"
+log="$out/server.log"
+token="${NOD_AUTH_TOKEN:-measure-token-0123456789abcdef}"
+task_text="${MEASURE_TASK:-Reply with the single word: ready}"
+
+rss_kb() { # the server and its direct children
+  ps -o rss= -p "$1" $(pgrep -P "$1" 2>/dev/null | tr '\n' ' ') 2>/dev/null |
+    awk '{s+=$1} END {print s+0}'
+}
+
+cpu_pct() {
+  ps -o %cpu= -p "$1" $(pgrep -P "$1" 2>/dev/null | tr '\n' ' ') 2>/dev/null |
+    awk '{s+=$1} END {printf "%.1f", s+0}'
+}
+
+say() { echo "$1" | tee -a "$out/steps.txt"; }
+
+say "hardware: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//') | $(nproc) cpus | $(awk '/MemTotal/{printf "%.1f GB", $2/1048576}' /proc/meminfo)"
+
+# --- 1. boot -----------------------------------------------------------------
+start=$(date +%s%3N)
+node --experimental-transform-types src/server/index.ts >"$log" 2>&1 &
+server=$!
+say "server pid $server"
+
+ready_ms=""
+for _ in $(seq 1 180); do
+  if grep -qi "Mute is ready" "$log"; then
+    ready_ms=$(($(date +%s%3N) - start))
+    break
+  fi
+  if ! kill -0 "$server" 2>/dev/null; then
+    say "server exited during boot"
+    break
+  fi
+  sleep 1
+done
+say "ready after ${ready_ms:-?} ms"
+
+first_message_ms=""
+reply=""
+task_peak_rss=""
+task_peak_cpu=""
+turn_status=""
+
+if [ -n "${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
+  auth="Authorization: Bearer $token"
+  curl -s -o /dev/null -X POST -H "$auth" -H 'content-type: application/json' \
+    --data "$(jq -nc --arg k "$GROQ_API_KEY" '{provider:"groq",key:$k}')" "$base/api/models/keys"
+  connection=""
+  if command -v psql >/dev/null 2>&1; then
+    connection=$(psql "$DATABASE_URL" -tA -c \
+      "select id from model_connections where provider='groq' order by created_at desc limit 1" 2>/dev/null)
+  fi
+  if [ -n "$connection" ]; then
+    curl -s -o /dev/null -X PUT -H "$auth" -H 'content-type: application/json' \
+      --data "{\"connectionId\":\"$connection\",\"modelId\":\"llama-3.3-70b-versatile\",\"effort\":\"off\"}" \
+      "$base/api/models/selection"
+
+    # --- 3. peak RAM and CPU while a real task runs -------------------------
+    first=$(date +%s%3N)
+    turn=$(curl -s -X POST -H "$auth" -H 'content-type: application/json' \
+      --data "$(jq -nc --arg t "$task_text" '{text:$t}')" "$base/api/messages" | jq -r '.turnId // empty')
+    peak_rss=0
+    peak_cpu=0
+    for _ in $(seq 1 2400); do
+      r=$(rss_kb "$server")
+      c=$(cpu_pct "$server")
+      [ "$r" -gt "$peak_rss" ] 2>/dev/null && peak_rss=$r
+      awk -v a="$c" -v b="$peak_cpu" 'BEGIN{exit !(a>b)}' && peak_cpu=$c
+      turn_status=$(psql "$DATABASE_URL" -tA -c "select status from turns where id='$turn'" 2>/dev/null | tr -d '[:space:]')
+      case "$turn_status" in succeeded | failed | error | cancelled) break ;; esac
+      sleep 0.5
+    done
+    task_peak_rss=$peak_rss
+    task_peak_cpu=$peak_cpu
+    if [ -n "$turn_status" ]; then
+      first_message_ms=$(($(date +%s%3N) - first))
+      reply=$(psql "$DATABASE_URL" -tA -c \
+        "select left(replace(coalesce(text,''),E'\n',' '),120) from messages where role='assistant' order by created_at desc limit 1" 2>/dev/null)
+    fi
+  else
+    say "no groq connection row; the task numbers are not measured"
+  fi
+else
+  say "no GROQ_API_KEY in this run; the task numbers are not measured"
+fi
+
+# --- 2. idle RSS after five minutes -----------------------------------------
+if [ -n "$ready_ms" ]; then
+  sleep 300
+  idle_rss=$(rss_kb "$server")
+else
+  idle_rss=""
+fi
+
+# --- 5. every error, by severity --------------------------------------------
+grep -oE '\b(ERROR|WARN|WARNING|FATAL|CRITICAL|error|warn|fatal)\b' "$log" 2>/dev/null |
+  tr '[:lower:]' '[:upper:]' | sed 's/WARNING/WARN/;s/CRITICAL/FATAL/' | sort | uniq -c |
+  awk '{printf "%s=%s ", $2, $1}' >"$out/errors.txt"
+[ -s "$out/errors.txt" ] || echo "none" >"$out/errors.txt"
+grep -iE '\b(error|fatal|unhandled|exception)\b' "$log" 2>/dev/null | head -40 >"$out/error-lines.txt"
+
+kill "$server" 2>/dev/null
+wait "$server" 2>/dev/null
+
+jq -n \
+  --arg ready "$ready_ms" \
+  --arg first "$first_message_ms" \
+  --arg idle "$idle_rss" \
+  --arg peakrss "$task_peak_rss" \
+  --arg peakcpu "$task_peak_cpu" \
+  --arg turn "$turn_status" \
+  --arg reply "$reply" \
+  --arg errors "$(cat "$out/errors.txt")" \
+  --arg cpu "$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')" \
+  --arg cpus "$(nproc)" \
+  --arg mem "$(awk '/MemTotal/{printf "%.1f", $2/1048576}' /proc/meminfo)" \
+  '{
+    measured_on: "a GitHub Actions runner, not the owner's machine",
+    runner_cpu: $cpu,
+    runner_cpus: ($cpus | tonumber),
+    runner_memory_gb: ($mem | tonumber),
+    boot_to_ready_ms: ($ready | tonumber? // null),
+    boot_to_first_message_ms: ($first | tonumber? // null),
+    idle_rss_kb_after_5min: ($idle | tonumber? // null),
+    task_peak_rss_kb: ($peakrss | tonumber? // null),
+    task_peak_cpu_percent: ($peakcpu | tonumber? // null),
+    task_turn_status: (if $turn == "" then null else $turn end),
+    task_reply: (if $reply == "" then null else $reply end),
+    errors_by_severity: $errors
+  }' >"$out/numbers.json"
+
+cat "$out/numbers.json"
