@@ -22,7 +22,9 @@ jobs:
   measure:
     name: measure
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Three memory samples on an idle server (boot, 5 minutes, 15 minutes) add ten
+    # minutes of deliberate sleep, so the job needs more room than the old 45.
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16-alpine
