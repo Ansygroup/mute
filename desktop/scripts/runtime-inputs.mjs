@@ -67,6 +67,9 @@ const inputs = [
   'scripts/security-review.mjs',
   'scripts/summarize-url.mjs',
   '.agents/crews/content.json',
+  'stubs/empty-onnx-runtime/README.md',
+  'stubs/empty-onnx-runtime/index.js',
+  'stubs/empty-onnx-runtime/package.json',
 ];
 const windowsInputs = [
   'desktop/licenses/speech.md',
