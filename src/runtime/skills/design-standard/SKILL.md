@@ -17,6 +17,6 @@ The premium website-design standard (Muse's design prompt, owner-approved for al
 - Budgets: page < 1MB, JS < 50KB, CSS < 60KB, hero image < 200KB; Lighthouse Perf 90+, A11y 95+, LCP < 2.5s, CLS < 0.1.
 
 ## Checker
-- `node scripts/design-check.mjs check --dir site/ [--json]` — automatable part (budgets, footer, demo label, alt text, viewport, reduced-motion, no lorem); exit 1 when something fails.
-- `node scripts/design-check.mjs rules [--json]` — list the rules.
+- `node /opt/mute/scripts/design-check.mjs check --dir site/ [--json]` — automatable part (budgets, footer, demo label, alt text, viewport, reduced-motion, no lorem); exit 1 when something fails.
+- `node /opt/mute/scripts/design-check.mjs rules [--json]` — list the rules.
 - Visual parts (contrast, realism, keyboard slider, no horizontal scroll) still need a browser pass with screenshots at 390 and 1280.

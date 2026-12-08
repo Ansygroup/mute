@@ -1613,10 +1613,11 @@ async function finishTurn(
     error?: string;
     handoffBrowserId?: string;
     contextExhausted?: boolean;
+    unverifiedClaim?: string;
   } = {},
 ) {
   const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND status='running' RETURNING id",
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND status='running' RETURNING id",
     [
       turnId,
       status,
@@ -1624,6 +1625,7 @@ async function finishTurn(
       fields.error ?? null,
       fields.handoffBrowserId ?? null,
       fields.contextExhausted ?? false,
+      fields.unverifiedClaim ?? null,
     ],
   );
   if (updated.rowCount)
@@ -1632,7 +1634,9 @@ async function finishTurn(
       turnId,
       status,
       status === 'succeeded'
-        ? 'Turn finished.'
+        ? fields.unverifiedClaim
+          ? 'Turn finished without a confirmed action.'
+          : 'Turn finished.'
         : status === 'waiting'
           ? 'Waiting for your input.'
           : (fields.error ?? status),
@@ -3364,7 +3368,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     await current(async (client) => {
       if (result.status === 'succeeded') {
         await cardInteractions.fulfillSession(client, turn.session_id);
-        return finishTurn(client, turnId, 'succeeded');
+        return finishTurn(client, turnId, 'succeeded', {
+          ...(result.unverifiedClaim
+            ? { unverifiedClaim: JSON.stringify(result.unverifiedClaim) }
+            : {}),
+        });
       }
       const waiting = await finishTurn(client, turnId, 'waiting', {
         waitingReason:

@@ -33,8 +33,8 @@ Prompt-engineering playbook for writing prompts, articles and instructions, from
 ```
 
 ## Checker
-- `node scripts/prompt-check.mjs check --file prompt.md [--json]` — verify a prompt against the rules (role, task, constraints, format, example, no vague phrases); exit 1 when something is missing.
-- `node scripts/prompt-check.mjs rules [--json]` — list the rules.
+- `node /opt/mute/scripts/prompt-check.mjs check --file prompt.md [--json]` — verify a prompt against the rules (role, task, constraints, format, example, no vague phrases); exit 1 when something is missing.
+- `node /opt/mute/scripts/prompt-check.mjs rules [--json]` — list the rules.
 
 ## Pre-delivery checklist
 - Task clear in the first line? Format and length specified?
