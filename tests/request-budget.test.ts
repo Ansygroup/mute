@@ -41,12 +41,12 @@ test('the measured failing turn is trimmed under the ceiling', () => {
   const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
   assert.ok(fitted, 'expected a trim');
   assert.ok(fitted.after <= fitted.cap, `after ${fitted.after}`);
-  assert.ok(fitted.dropped > 0);
+  assert.ok(fitted.dropped > 0 || fitted.droppedTools.length > 0);
   assert.equal(fitted.before, oversized.length);
   const kept = JSON.parse(fitted.body).messages as Array<{ role: string; content: string }>;
   assert.equal(kept[0].role, 'system', 'the system message stays');
   assert.equal(kept[kept.length - 1].content, 'y'.repeat(2_000), 'the newest message stays');
-  assert.deepEqual(JSON.parse(fitted.body).tools, [{ type: 'function', function: { name: 'read' } }]);
+  assert.deepEqual(fitted.droppedTools, ['read'], 'the loaded tool went before any message');
 });
 
 test('a body with nothing it may drop is not reported as trimmed', () => {
@@ -93,7 +93,10 @@ test('the wrapper sends the trimmed body and records the trim', async () => {
   assert.equal(sent.length, 1);
   assert.ok(sent[0].length < oversized.length);
   assert.equal(logged.length, 1);
-  assert.match(logged[0], /^\[budget\] trimmed \d+ message\(s\) \d+ -> \d+ characters of 16000/);
+  assert.match(
+    logged[0],
+    /^\[budget\] trimmed \d+ message\(s\) and \d+ tool\(s\).* \d+ -> \d+ characters of 16000/,
+  );
   assert.equal(globalThis.fetch, stub);
 });
 
@@ -136,4 +139,30 @@ test('the wrapper leaves a request to a host with no measured ceiling untouched'
   restore();
   assert.deepEqual(sent, [oversized]);
   assert.deepEqual(logged, []);
+});
+
+test('loaded tools go before any message, and tool search is never dropped', () => {
+  const big = (name: string, characters: number) => ({
+    type: 'function',
+    function: { name, description: 'd'.repeat(characters) },
+  });
+  const oversized = body(
+    [message('system', 9_000), message('user', 1_000), { role: 'user', content: 'z'.repeat(500) }],
+    [big('mute_tool_search', 200), big('task', 3_209), big('flights', 1_214), big('skills', 903), big('sign_in', 687), big('memory', 629)],
+  );
+  assert.ok(oversized.length > MEASURED_REQUEST_CHARACTERS, `sized ${oversized.length}`);
+  const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
+  assert.ok(fitted);
+  assert.ok(fitted.droppedTools.length > 0, 'tools were dropped');
+  assert.equal(fitted.droppedTools.includes('mute_tool_search'), false, 'tool search survives');
+  assert.equal(fitted.dropped, 0, 'no message went while a tool could still go');
+  assert.ok(fitted.after <= fitted.cap, `after ${fitted.after}`);
+  const keptTools = (JSON.parse(fitted.body).tools as Array<{ function: { name: string } }>).map(
+    (tool) => tool.function.name,
+  );
+  assert.ok(keptTools.includes('mute_tool_search'));
+  assert.deepEqual(
+    JSON.parse(fitted.body).messages.map((entry: { role: string }) => entry.role),
+    ['system', 'user', 'user'],
+  );
 });

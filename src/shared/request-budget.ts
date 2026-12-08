@@ -51,6 +51,15 @@ export function requestCharacterCeiling(url: string): number | undefined {
   )?.characters;
 }
 
+/**
+ * The tools a trim never drops.
+ *
+ * Tool search is the way back: a tool dropped here can be loaded again by calling it, so
+ * it is the one declaration that has to survive a trim. Everything else in the list was
+ * loaded by tool search in the first place and can be dropped and reloaded the same way.
+ */
+export const ALWAYS_KEPT_TOOLS = ['mute_tool_search'];
+
 /** What one trim did, so the caller can record it instead of trimming in silence. */
 export interface FittedRequest {
   body: string;
@@ -58,6 +67,8 @@ export interface FittedRequest {
   before: number;
   after: number;
   dropped: number;
+  /** Tools dropped to make room, largest first, never tool search itself. */
+  droppedTools: string[];
   /** True when even the newest message plus the fixed parts is over the ceiling. */
   overCap: boolean;
 }
@@ -84,7 +95,18 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
   const request = parsed as { messages?: unknown };
   if (!Array.isArray(request.messages) || request.messages.length === 0) return undefined;
   const messages = request.messages as Array<{ role?: string }>;
-  const size = (list: unknown[]) => JSON.stringify({ ...(parsed as object), messages: list }).length;
+  const declared = Array.isArray((parsed as { tools?: unknown }).tools)
+    ? ((parsed as { tools: unknown[] }).tools as Array<{
+        function?: { name?: string };
+        name?: string;
+      }>)
+    : [];
+  const toolName = (tool: { function?: { name?: string }; name?: string }) =>
+    tool.function?.name ?? tool.name ?? '';
+  let tools = declared;
+  const size = (list: unknown[]) =>
+    JSON.stringify({ ...(parsed as object), messages: list, ...(declared.length ? { tools } : {}) })
+      .length;
 
   const leading: unknown[] = [];
   let start = 0;
@@ -92,17 +114,38 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
     leading.push(messages[start]);
     start += 1;
   }
+  // Loaded tools go before any message does. The fixed parts are the floor: measured on
+  // The free tier, the system prompt plus the declared tools already came to 20,053
+  // Characters against a 16,000 cap, so dropping messages alone could never fit.
+  const droppedTools: string[] = [];
+  let next = size([...leading, ...messages.slice(start)]);
+  if (next > cap && declared.length) {
+    const optional = declared
+      .map((tool, index) => ({ tool, index }))
+      .filter(({ tool }) => !ALWAYS_KEPT_TOOLS.includes(toolName(tool)))
+      .sort((a, b) => JSON.stringify(b.tool).length - JSON.stringify(a.tool).length);
+    for (const { tool } of optional) {
+      if (next <= cap) break;
+      droppedTools.push(toolName(tool));
+      tools = tools.filter((item) => item !== tool);
+      next = size([...leading, ...messages.slice(start)]);
+    }
+  }
+
   // The newest message is the request being answered and never goes.
   const kept = messages.slice(start);
   let dropped = 0;
-  let next = size([...leading, ...kept]);
   while (next > cap && kept.length > 1) {
     kept.shift();
     dropped += 1;
     next = size([...leading, ...kept]);
   }
-  if (dropped === 0) return undefined;
-  const fitted = { ...(parsed as object), messages: [...leading, ...kept] };
+  if (dropped === 0 && droppedTools.length === 0) return undefined;
+  const fitted = {
+    ...(parsed as object),
+    messages: [...leading, ...kept],
+    ...(declared.length ? { tools } : {}),
+  };
   const trimmed = JSON.stringify(fitted);
   return {
     body: trimmed,
@@ -110,6 +153,7 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
     before: body.length,
     after: trimmed.length,
     dropped,
+    droppedTools,
     overCap: trimmed.length > cap,
   };
 }
@@ -131,7 +175,7 @@ export function enforceRequestBudget(
     const fitted = fitRequestBody(body, cap);
     if (!fitted) return original(input, init);
     log(
-      `[budget] trimmed ${fitted.dropped} message(s) ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
+      `[budget] trimmed ${fitted.dropped} message(s) and ${fitted.droppedTools.length} tool(s)${fitted.droppedTools.length ? ` (${fitted.droppedTools.join(', ')})` : ''} ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
     );
     // A body still over the cap after every drop is a refusal the provider has already
     // Promised us. Sending it spends the round trip and fails the turn anyway.
