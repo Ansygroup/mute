@@ -23,7 +23,7 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory } from '../shared/history-cap.ts';
-import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts';
+import { modelFailureAdvice, modelFailureReason, statedRetryHoldMs } from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
@@ -3526,8 +3526,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             [turnId, ownerId, threadId, fenceToken ?? null],
           );
           if (!safe.rowCount) return false;
+          // A refusal that states when the provider's allowance frees up is held until then.
+          // One hold per turn, 90 seconds at most, instead of retrying inside the closed window.
+          const hold = statedRetryHoldMs(reasonText, Number(turn.retry_count ?? 0));
           const retryAt = new Date(
-            Date.now() + transientRetryDelayMs(Number(turn.retry_count ?? 0)),
+            Date.now() + (hold ?? transientRetryDelayMs(Number(turn.retry_count ?? 0))),
           );
           await client.query(
             `UPDATE turns SET status='queued',retry_count=retry_count+1,started_at=NULL,
