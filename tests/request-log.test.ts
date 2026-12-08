@@ -123,14 +123,25 @@ test('overlapping requests report how many are open and the highest so far', asy
   const first = globalThis.fetch('https://example.test/v1', { method: 'POST', body });
   const second = globalThis.fetch('https://example.test/v1', { method: 'POST', body });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const open = logged.filter((line) => line.startsWith('[inflight]'));
-  assert.deepEqual(open, ['[inflight] example.test open=1 peak=1', '[inflight] example.test open=2 peak=2']);
+  const open = logged.filter((line) => line.includes(' open=') && !line.includes(' closed '));
+  assert.deepEqual(open, [
+    '[inflight] example.test open=1 peak=1',
+    '[inflight] example.test open=2 peak=2',
+  ]);
   for (const resolve of release) resolve();
-  await Promise.all([first, second]);
+  await Promise.all([(await first).text(), (await second).text()]);
   hold = false;
-  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
-  const last = logged.filter((line) => line.startsWith('[inflight]')).at(-1);
+  await (await globalThis.fetch('https://example.test/v1', { method: 'POST', body })).text();
+  const last = logged
+    .filter((line) => line.includes(' open=') && !line.includes(' closed '))
+    .at(-1);
   assert.equal(last, '[inflight] example.test open=1 peak=2');
+  const closed = logged.filter((line) => line.includes(' closed open='));
+  assert.deepEqual(closed, [
+    '[inflight] example.test closed open=1 peak=2',
+    '[inflight] example.test closed open=0 peak=2',
+    '[inflight] example.test closed open=0 peak=2',
+  ]);
   restore();
   globalThis.fetch = original;
 });

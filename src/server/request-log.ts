@@ -101,7 +101,7 @@ export function instrumentFetch(
   // How many outgoing requests are open right now, and the highest seen since start.
   // A provider that caps concurrent requests answers 429.
   // Without this number the cap looks like a failure of the request itself.
-  // A streamed answer counts until its headers arrive.
+  // A streamed answer counts until its body closes.
   let inFlight = 0;
   let peak = 0;
   globalThis.fetch = (async (input: unknown, init?: { body?: unknown }) => {
@@ -126,15 +126,45 @@ export function instrumentFetch(
     let response: Response;
     try {
       response = await original(input as never, init as never);
-    } finally {
+    } catch (error) {
       inFlight -= 1;
+      throw error;
     }
     if (!response.ok) {
       tally.failed += 1;
       if (response.status === 413) tally.rejected += 1;
       log(`[request] ${provider} failed ${response.status} at ${size} characters`);
+      inFlight -= 1;
+      return response;
     }
-    return response;
+    const stream = response.body;
+    if (!stream) {
+      inFlight -= 1;
+      return response;
+    }
+    // A streamed answer stays open after its headers arrive.
+    // A provider counts it as concurrent until it closes, so the count is held until then.
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      inFlight -= 1;
+      if (enabled) log(`[inflight] ${provider} closed open=${inFlight} peak=${peak}`);
+    };
+    const counted = stream.pipeThrough(
+      new TransformStream({
+        transform(chunk, controller) {
+          controller.enqueue(chunk);
+        },
+        flush: settle,
+        cancel: settle,
+      }),
+    );
+    return new Response(counted, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
   }) as typeof globalThis.fetch;
   return () => {
     globalThis.fetch = original;
