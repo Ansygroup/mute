@@ -42,7 +42,7 @@ test(
     });
     try {
       await pool.query(
-        'CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text NOT NULL); CREATE TABLE preferences(owner_id text PRIMARY KEY,time_zone text,proactive_paused boolean DEFAULT false);',
+        'CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text NOT NULL,started_at timestamptz,first_token_at timestamptz); CREATE TABLE preferences(owner_id text PRIMARY KEY,time_zone text,proactive_paused boolean DEFAULT false);',
       );
       await createLedger({ pool, ownerId: 'synthetic-owner' }).initialize();
       await pool.query("INSERT INTO preferences(owner_id) VALUES('synthetic-owner')");

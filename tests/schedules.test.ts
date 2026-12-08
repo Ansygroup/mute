@@ -3335,7 +3335,7 @@ test(
     });
     await pool.query(`CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text,thread_id uuid,turn_id uuid,role text,text text,
         attachments jsonb NOT NULL DEFAULT '[]',approval_answer text,suggestions jsonb,created_at timestamptz);
-      CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text,message_id uuid,withdrawn boolean NOT NULL DEFAULT false);
+      CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text,message_id uuid,withdrawn boolean NOT NULL DEFAULT false,started_at timestamptz,first_token_at timestamptz);
       CREATE TABLE approvals(owner_id text,source_message_id uuid,action text);
       CREATE TABLE preferences(owner_id text,time_zone text);
       CREATE TABLE schedules(owner_id text,title text);`);
@@ -3532,7 +3532,8 @@ test(
         withdrawn boolean NOT NULL DEFAULT false, context_exhausted boolean NOT NULL DEFAULT false,
         handoff_browser_id text, start_after timestamptz, outside_action_at timestamptz,
         lease_expires_at timestamptz, fence_token integer NOT NULL DEFAULT 0, retry_count integer NOT NULL DEFAULT 0,
-        created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, finished_at timestamptz
+        created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, finished_at timestamptz,
+        first_token_at timestamptz
       );
       CREATE UNIQUE INDEX turns_owner_source ON turns(owner_id,source_id) WHERE source_id IS NOT NULL;
       CREATE UNIQUE INDEX turns_proactive_queued ON turns(owner_id,thread_id) WHERE proactive AND source='event' AND status='queued';
