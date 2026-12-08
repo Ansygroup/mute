@@ -85,6 +85,7 @@ import {
   type CaptureAnalytics,
 } from './analytics.ts';
 import { attachmentKind } from '../shared/attachment-kind.ts';
+import { tierProfileFor } from '../shared/tier-profile.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
