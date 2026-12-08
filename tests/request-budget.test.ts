@@ -243,3 +243,51 @@ test('a tool a search loaded is never dropped by a trim', () => {
   );
   assert.equal(fitted.overCap, false);
 });
+
+test('the room left is what a search is allowed to spend, and no room means no room', () => {
+  const url = 'https://text.pollinations.ai/openai';
+  requestBudget.recordRequestSize(url, 15_600);
+  assert.equal(requestBudget.remainingRequestRoom(url), 400);
+  requestBudget.recordRequestSize(url, 39_326);
+  assert.equal(requestBudget.remainingRequestRoom(url), 0, 'a request over the cap has no room');
+  assert.equal(
+    requestBudget.remainingRequestRoom('https://api.groq.com/openai/v1/chat/completions'),
+    undefined,
+    'an endpoint with no measured ceiling is left alone',
+  );
+});
+
+test('the loop cannot happen: a search that loaded tools is not trimmed back out', () => {
+  const url = 'https://text.pollinations.ai/openai';
+  // The measured failing request: tool search took the body from about 14,000 to 39,326.
+  const loadedTools = ['write', 'edit', 'bash', 'read', 'web_search', 'browser'];
+  const tools = loadedTools.map((name) => ({
+    type: 'function',
+    function: { name, description: 'd'.repeat(700) },
+  }));
+  const notes = Array.from(
+    { length: 60 },
+    (_, index) => `knowledge/facts/note-${index}.md: ${'n'.repeat(200)}`,
+  );
+  const oversized = body(
+    [
+      memorySystem(notes),
+      message('user', 2_000),
+      message('assistant', 2_000),
+      message('user', 2_000),
+    ],
+    tools,
+  );
+  requestBudget.markToolsLoaded(loadedTools);
+  requestBudget.recordRequestSize(url, oversized.length);
+  assert.equal(requestBudget.remainingRequestRoom(url), 0);
+  const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
+  assert.ok(fitted);
+  assert.deepEqual(
+    fitted.droppedTools,
+    [],
+    'dropping a loaded tool is what made the model search again, so none may go',
+  );
+  for (const name of loadedTools)
+    assert.ok(fitted.body.includes(name), `${name} was taken out of the request`);
+});
