@@ -305,8 +305,9 @@ export function enforceRequestBudget(
     if (typeof body !== 'string') return original(input, init);
     const cap = requestCharacterCeiling(String(input));
     if (!cap) return original(input, init);
-    recordRequestSize(String(input), body.length);
     const fitted = fitRequestBody(body, cap);
+    // What the search needs to know is the size that actually goes out, after any trim.
+    recordRequestSize(String(input), fitted ? fitted.after : body.length);
     if (!fitted) return original(input, init);
     log(
       `[budget] assembled ${fitted.before} characters of ${fitted.cap}, trimmed ${fitted.droppedMemory} memory note(s), ${fitted.droppedTools.length} tool(s)${fitted.droppedTools.length ? ` (${fitted.droppedTools.join(', ')})` : ''} and ${fitted.dropped} message(s) to ${fitted.after}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
