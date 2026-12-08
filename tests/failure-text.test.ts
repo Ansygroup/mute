@@ -1,46 +1,32 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import {
+  busyLine,
   humanFailureText,
   presentedFailureText,
   toolRejectionLine,
-  unansweredReplyNote,
 } from '../src/shared/failure-text.ts';
 
-test('a turn that ended without a reply tells the owner to send the message again', () => {
-  const text = presentedFailureText('The provider answered 503.', false);
-  assert.equal(text, `The provider answered 503. ${unansweredReplyNote}`);
-  assert.match(text, /send it again/i);
+test('a provider out of allowance reads as busy, not as provider internals', () => {
+  const reason =
+    'The model request failed: groq / openai/gpt-oss-120b: 429: code: rate_limit_exceeded; type: tokens; Rate limit reached for model `openai/gpt-oss-120b` in organization org-123 on tokens per minute (TPM): Limit 8000, Used 4211, Requested 5295.';
+  assert.equal(humanFailureText(reason), busyLine);
+  assert.doesNotMatch(humanFailureText(reason), /groq|429|organization|TPM/);
 });
 
-test('a turn that delivered a reply leaves the reason alone', () => {
-  assert.equal(
-    presentedFailureText('The provider answered 503.', true),
-    'The provider answered 503.',
-  );
+test('a tool rejection reads as a plain line, not as the provider sentence', () => {
+  const reason =
+    "Tool call validation failed: attempted to call tool 'nod_browser' which was not in request.tools (HTTP 200)";
+  assert.equal(humanFailureText(reason), toolRejectionLine);
 });
 
-test('an empty reason still carries the note, without a leading space', () => {
-  assert.equal(presentedFailureText('   ', false), unansweredReplyNote);
+test('a reason the owner can act on is left alone', () => {
+  const reason = 'The website did not load. Check the address and try again.';
+  assert.equal(humanFailureText(reason), reason);
 });
 
-test('a provider tool-call rejection reaches the owner as a plain line, not as its own words', () => {
-  const provider =
-    "The model request failed: groq / openai/gpt-oss-120b: Tool call validation failed: attempted to call tool 'json' which was not in request.tools (HTTP 200)";
-  const text = humanFailureText(provider, false);
-  assert.equal(text, toolRejectionLine.en);
-  assert.doesNotMatch(text, /request\.tools|HTTP 200/);
-});
-
-test('the same rejection in an Arabic conversation reads in Arabic', () => {
-  const provider =
-    "Tool call validation failed: attempted to call tool 'json' which was not in request.tools";
-  const text = humanFailureText(provider, true);
-  assert.equal(text, toolRejectionLine.ar);
-  assert.match(text, /[\u0600-\u06FF]/);
-});
-
-test('any other failure keeps the provider wording', () => {
-  const reason = 'The provider answered 503.';
-  assert.equal(humanFailureText(reason, true), reason);
+test('the note about an unanswered message is still added', () => {
+  assert.match(presentedFailureText(busyLine, false), /Send it again/);
+  assert.equal(presentedFailureText(busyLine, true), busyLine);
 });

@@ -26,14 +26,23 @@ export function presentedFailureText(reason: string, replied: boolean): string {
 const providerToolRejection =
   /tool call validation failed|which was not in request\.tools|tool_use_failed/i;
 
-export const toolRejectionLine = {
-  en: 'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.',
-  ar: 'الموديل حاول يستخدم أداة مش متاحة في الطلب ده، فالرد وقف قبل ما يتكتب. ابعتها تاني.',
-};
+/**
+ * A provider that is out of allowance for the minute says so in its own words, with the
+ * organisation, the model and the token counts. The owner cannot act on any of that: he needs to
+ * know Mute is busy and that his message was not lost.
+ */
+const rateLimited =
+  /(^|[^0-9])429([^0-9]|$)|rate_limit_exceeded|rate limit reached|too many requests|quota exceeded/i;
+
+export const toolRejectionLine =
+  'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.';
+
+export const busyLine =
+  'Mute is busy: the model allowance for this minute is used up. Nothing you sent was lost. Send the message again in a moment.';
 
 /** The reason as the owner should read it: a plain line when the provider's words are internal. */
-export function humanFailureText(reason: string, arabic = false): string {
-  if (providerToolRejection.test(reason))
-    return arabic ? toolRejectionLine.ar : toolRejectionLine.en;
+export function humanFailureText(reason: string): string {
+  if (providerToolRejection.test(reason)) return toolRejectionLine;
+  if (rateLimited.test(reason)) return busyLine;
   return reason;
 }

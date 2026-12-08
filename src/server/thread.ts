@@ -23,7 +23,11 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory } from '../shared/history-cap.ts';
-import { modelFailureAdvice, modelFailureReason, statedRetryHoldMs } from '../shared/model-quota.ts';
+import {
+  modelFailureAdvice,
+  modelFailureReason,
+  statedRetryHoldMs,
+} from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
@@ -3479,13 +3483,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       const reasonText = offline
         ? `${offline.reason} (${offline.code}).`
         : (host?.text ?? failureText(error));
-      const arabic = /[\u0600-\u06FF]/.test(conversationLanguageText);
-      const text = humanFailureText(reasonText, arabic);
-      // The Arabic line carries its own send-it-again, so the English note is not added to it.
-      const presented = presentedFailureText(
-        text,
-        replyCommitted || (arabic && text !== reasonText),
-      );
+      // The product speaks one language. A failure line is product text, not a translation of the
+      // Owner's message, so it is English whatever language the conversation is in.
+      const text = humanFailureText(reasonText);
+      const presented = presentedFailureText(text, replyCommitted);
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
