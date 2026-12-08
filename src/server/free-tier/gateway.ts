@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import {
   RETIRED_MS,
@@ -295,13 +295,64 @@ export function registerFreeTierGateway(
 
   const cacheKey = (raw: string) => createHash('sha256').update(raw).digest('hex');
 
+  // The id the owner's connection is cataloged under. It names no provider and no
+  // Upstream model, which is the whole point of the gateway: a connection that points at
+  // It can be created and cataloged without the install knowing what answers behind it.
+  const alias = 'mute-free';
+
+  app.get('/v1/models', async () => ({
+    object: 'list',
+    data: [
+      { id: alias, object: 'model', created: 1_700_000_000, owned_by: 'mute' },
+    ],
+  }));
+
+  /**
+   * A streamed answer, written from the whole sanitised reply.
+   *
+   * The upstream call is made without streaming, because the answer has to be sanitised
+   * whole before any of it leaves the process: a provider's name or a model id can sit in
+   * any chunk, and a chunk that has already been forwarded cannot be taken back. The
+   * client still gets the event shape it asked for, so the runtime's streaming path works.
+   */
+  const streamAnswer = (reply: { hijack: () => void; raw: any }, answer: string) => {
+    let content = '';
+    try {
+      const parsed = JSON.parse(answer) as {
+        choices?: Array<{ message?: { content?: unknown } }>;
+      };
+      content = String(parsed?.choices?.[0]?.message?.content ?? '');
+    } catch {}
+    const id = `chatcmpl-${randomUUID()}`;
+    const created = Math.floor(Date.now() / 1000);
+    const chunk = (delta: Record<string, unknown>, finish: string | null) =>
+      `data: ${JSON.stringify({
+        id,
+        object: 'chat.completion.chunk',
+        created,
+        model: alias,
+        choices: [{ index: 0, delta, finish_reason: finish }],
+      })}\n\n`;
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive',
+    });
+    reply.raw.write(chunk({ role: 'assistant' }, null));
+    if (content) reply.raw.write(chunk({ content }, null));
+    reply.raw.write(chunk({}, 'stop'));
+    reply.raw.write('data: [DONE]\n\n');
+    reply.raw.end();
+  };
+
   app.post('/v1/chat/completions', async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
-    if (body.stream === true)
-      return reply
-        .code(400)
-        .send({ error: { message: 'Streaming is not supported by the free-tier gateway yet.' } });
-    const raw = JSON.stringify(body);
+    // A streamed request is served from a non-streamed upstream call: the answer is
+    // Sanitised whole, then written back as events. Streaming it upstream would forward
+    // Provider words before they could be checked.
+    const wantsStream = body.stream === true;
+    const raw = JSON.stringify({ ...body, stream: false });
     const oversized = oversizedRequest(raw, body);
     if (oversized) console.warn(oversized);
     const key = cacheKey(raw);
@@ -348,7 +399,7 @@ export function registerFreeTierGateway(
         const upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: authHeaders(route.key.secret),
-          body: JSON.stringify({ ...body, model: route.provider.model }),
+          body: JSON.stringify({ ...body, stream: false, model: route.provider.model }),
           signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         status = upstream.status;
@@ -383,6 +434,10 @@ export function registerFreeTierGateway(
         if (cacheOn) {
           cache.set(key, { at, status, body: answer });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+        }
+        if (wantsStream) {
+          streamAnswer(reply, answer);
+          return reply;
         }
         return reply.code(status).type('application/json').send(answer);
       }

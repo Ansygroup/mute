@@ -92,7 +92,9 @@ if (!desktopMode && process.env.NODE_ENV !== 'production') {
   });
   await app.register((await import('@fastify/middie')).default);
   app.use((request, response, next) =>
-    request.url?.startsWith('/api/') ? next() : vite.middlewares(request, response, next),
+    request.url?.startsWith('/api/') || request.url?.startsWith('/v1/')
+      ? next()
+      : vite.middlewares(request, response, next),
   );
   app.addHook('preClose', async () => {
     await vite.close();

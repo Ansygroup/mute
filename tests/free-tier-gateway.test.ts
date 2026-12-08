@@ -239,15 +239,23 @@ test('no response that leaves the gateway names a provider, model, status or quo
   delete process.env.B_KEY;
 });
 
-test('gateway rejects streaming with a clear error', async () => {
+// This test used to prove the opposite: that a streamed request was refused with a 400
+// Carrying "Streaming is not supported by the free-tier gateway yet." That refusal made
+// The zero-setup free rail unable to serve a conversation at all, because the agent
+// Runtime streams every turn, so it was replaced by the streamed path below. It still
+// Proves what it was written for: the gateway answers a streamed request with a product
+// Answer that names no provider and no upstream model.
+test('gateway answers a streamed request without naming a provider', async () => {
   const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
   const res = await app.inject({
     method: 'POST',
     url: '/v1/chat/completions',
     payload: { model: 'x', messages: [], stream: true },
   });
-  assert.equal(res.statusCode, 400);
-  assert.match(res.body, /Streaming is not supported/);
+  assert.equal(res.statusCode, 200);
+  assert.match(String(res.headers['content-type']), /text\/event-stream/);
+  assert.match(res.body, /data: \[DONE\]/);
+  assert.equal(res.body.includes('Streaming is not supported'), false);
   handle.close();
 });
 
@@ -532,6 +540,47 @@ test('a provider that hangs costs the attempt ceiling, not the request', async (
   assert.equal(res.statusCode, 200);
   assert.ok(elapsed < 2_000, `failover cost ${elapsed} ms, not the whole request budget`);
   assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
+  handle.close();
+  delete process.env.B_KEY;
+});
+
+test('the gateway catalogs itself under an id that names no provider', async () => {
+  const { app, handle } = gateway([B], (async () => okResponse('b')) as unknown as typeof fetch);
+  const res = await app.inject({ method: 'GET', url: '/v1/models' });
+  assert.equal(res.statusCode, 200);
+  const body = res.json();
+  assert.equal(body.object, 'list');
+  assert.deepEqual(
+    body.data.map((model: { id: string }) => model.id),
+    ['mute-free'],
+  );
+  const text = res.body;
+  for (const leak of ['b-keyed', 'b-1', 'groq', 'pollinations'])
+    assert.equal(text.includes(leak), false, `leaked: ${leak}`);
+  handle.close();
+});
+
+test('a streamed request is answered with events built from the whole sanitised reply', async () => {
+  process.env.B_KEY = 'secret';
+  const seen: string[] = [];
+  const capture = (async (_input: unknown, init?: { body?: string }) => {
+    seen.push(String(init?.body));
+    return okResponse('hello there');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([B], capture);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'mute-free', messages: [{ role: 'user', content: 'hi' }], stream: true },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.match(String(res.headers['content-type']), /text\/event-stream/);
+  assert.match(res.body, /"role":"assistant"/);
+  assert.match(res.body, /hello there/);
+  assert.match(res.body, /"finish_reason":"stop"/);
+  assert.match(res.body, /data: \[DONE\]/);
+  assert.equal(res.body.includes('b-keyed'), false, 'no provider name in the stream');
+  assert.equal(JSON.parse(seen[0]).stream, false, 'the upstream call is not streamed');
   handle.close();
   delete process.env.B_KEY;
 });
