@@ -38,7 +38,7 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgres://postgres@127.0.0.1:5432/mute
-      NOD_AUTH_TOKEN: measure-token-0123456789abcdef
+      NOD_AUTH_TOKEN: measuretoken0123456789abcdefghijklmnopqrstuvwxyz
       NOD_DATA_ROOT: ${{ github.workspace }}/.measure-data
     steps:
       - uses: actions/checkout@v4
