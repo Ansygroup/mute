@@ -18,6 +18,15 @@ on:
 permissions:
   contents: write
 
+# One measurement records at a time. Two runs that finish close together both
+# append a row to docs/measure.md, and the second one's rebase conflicts on that
+# row: run 48055363487 died there with "could not apply ... docs: record the
+# measured numbers", losing both runs' numbers. Queued rather than cancelled,
+# because a cancelled run has no numbers at all.
+concurrency:
+  group: measure
+  cancel-in-progress: false
+
 jobs:
   measure:
     name: measure
