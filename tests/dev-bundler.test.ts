@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { devBundlerEnabled } from '../src/server/dev-bundler.ts';
+import { DEV_BUNDLER_IGNORED, devBundlerEnabled } from '../src/server/dev-bundler.ts';
 
 /*
  * The Vite dev server watches the whole project tree: one fs.watch per file, 2,664 of them in a
@@ -25,4 +25,24 @@ test('the server starts Vite only behind that gate', () => {
     source,
     /NODE_ENV !== 'production'\) \{\n  const \{ createServer \} = await import\('vite'\)/,
   );
+});
+
+test('the dev bundler watches the app, not the whole repository', () => {
+  const ignored = DEV_BUNDLER_IGNORED.join(' ');
+  for (const tree of [
+    '**/node_modules/**',
+    '**/.git/**',
+    '**/tests/**',
+    '**/docs/**',
+    '**/measure/**',
+    '**/scripts/**',
+    '**/.github/**',
+    '**/desktop/**',
+    '**/src/server/**',
+    '**/src/runtime/**',
+  ])
+    assert.ok(ignored.includes(tree), `${tree} must be ignored`);
+  // The SPA imports src/web and src/shared, so neither may be ignored.
+  assert.ok(!ignored.includes('src/web'));
+  assert.ok(!ignored.includes('src/shared'));
 });
