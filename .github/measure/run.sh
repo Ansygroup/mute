@@ -3,6 +3,7 @@
 #   1. boot to first message
 #   2. idle RSS after 5 minutes
 #   3. peak RAM and CPU during a real task
+#   4. what the idle RSS is made of (Node's own report: heap, malloced, handles)
 #   5. every error, by severity
 # Writes measure/numbers.json and keeps measure/server.log as the evidence.
 set -u
@@ -30,7 +31,8 @@ say "hardware: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ */
 
 # --- 1. boot -----------------------------------------------------------------
 start=$(date +%s%3N)
-node --experimental-transform-types src/server/index.ts >"$log" 2>&1 &
+node --experimental-transform-types --report-on-signal --report-signal=SIGUSR2 \
+  --report-directory="$out" src/server/index.ts >"$log" 2>&1 &
 server=$!
 say "server pid $server"
 
@@ -102,9 +104,36 @@ fi
 if [ -n "$ready_ms" ]; then
   sleep 300
   idle_rss=$(rss_kb "$server")
+  memory_breakdown "$server"
 else
   idle_rss=""
 fi
+
+# --- 4. what the idle RSS is made of ----------------------------------------
+# Node writes its own report on SIGUSR2: heap, malloced memory and libuv handles. The
+# report also carries the process environment, so only the numbers are kept and the
+# report itself is deleted before anything is uploaded.
+memory_breakdown() {
+  kill -USR2 "$1" 2>/dev/null || return 0
+  report=""
+  for _ in $(seq 1 20); do
+    report=$(ls -t "$out"/report.*.json 2>/dev/null | head -1)
+    [ -n "$report" ] && break
+    sleep 0.5
+  done
+  [ -n "$report" ] || return 0
+  jq -s '.[-1] | {
+      rss_kb: ((.resourceUsage.rss // 0) / 1024 | floor),
+      peak_rss_kb: ((.resourceUsage.maxRss // 0) / 1024 | floor),
+      heap_total_kb: (.javascriptHeap.totalMemory / 1024 | floor),
+      heap_used_kb: (.javascriptHeap.usedMemory / 1024 | floor),
+      heap_committed_kb: (.javascriptHeap.totalCommittedMemory / 1024 | floor),
+      malloced_kb: (.javascriptHeap.mallocedMemory / 1024 | floor),
+      libuv_handles: ((.libuv // []) | length),
+      workers: ((.workers // []) | length)
+    }' "$report" >"$out/memory.json"
+  rm -f "$report"
+}
 
 # --- 5. every error, by severity --------------------------------------------
 # Words alone miss the structured signals: the first run reported "none" while the
@@ -139,6 +168,7 @@ jq -n \
   --arg cpu "$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')" \
   --arg cpus "$(nproc)" \
   --arg mem "$(awk '/MemTotal/{printf "%.1f", $2/1048576}' /proc/meminfo)" \
+  --arg memory "$(cat "$out/memory.json" 2>/dev/null)" \
   '{
     measured_on: "a GitHub Actions runner, not the owner device",
     runner_cpu: $cpu,
@@ -151,7 +181,8 @@ jq -n \
     task_peak_cpu_percent: ($peakcpu | tonumber? // null),
     task_turn_status: (if $turn == "" then null else $turn end),
     task_reply: (if $reply == "" then null else $reply end),
-    errors_by_severity: $errors
+    errors_by_severity: $errors,
+    idle_memory_breakdown: (if $memory == "" then null else ($memory | fromjson) end)
   }' >"$out/numbers.json"
 
 cat "$out/numbers.json"
