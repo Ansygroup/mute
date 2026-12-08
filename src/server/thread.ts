@@ -2743,7 +2743,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (confirmed) turn.prompt = confirmed.prompt;
     await ensureCurrent();
     const loaded = await loadTurnContext(turn, dependencies);
-    conversationLanguageText = loaded.conversationLanguage?.owner?.text ?? '';
+    conversationLanguageText = loaded.context.conversationLanguage?.owner?.text ?? '';
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {
