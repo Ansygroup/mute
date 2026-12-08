@@ -81,12 +81,17 @@ import { providerToolSchema } from '../../shared/json-schema.ts';
 import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
 
 /**
- * The three heaviest tool schemas. Measured against groq's own usage.prompt_tokens on a composed
- * request: the 19 declared tools cost 3,376 of the turn's 4,899 prompt tokens, and these three
- * are 1,593 of that, 32 percent of the whole turn. None is needed to read a message or answer
- * one, so they stay reachable through mute_tool_search instead of being declared every request.
+ * The heaviest tool schemas that are safe to declare only on demand. Measured against groq's own
+ * usage.prompt_tokens on a composed request: the 19 declared tools cost 3,376 of the turn's
+ * 4,899 prompt tokens, and task plus nod_browser are 1,367 of that, 28 percent of the whole turn.
+ * Neither is needed to read a message or answer one, so they stay reachable through
+ * mute_tool_search instead of being declared on every request.
+ *
+ * codemode costs a further 226 tokens but stays declared: the codemode tests drive it as a tool
+ * the session already has, and deferring it turned five of them into empty results. That move
+ * needs its own change, with those fixtures loading it the way a real turn would.
  */
-export const heavyTools: ReadonlySet<string> = new Set(['task', 'nod_browser', 'codemode']);
+export const heavyTools: ReadonlySet<string> = new Set(['task', 'nod_browser']);
 
 /**
  * The tools this request declares. A deferred tool is declared only when the conversation already
@@ -1216,8 +1221,8 @@ export function createPiAgent(options: {
             definition: {
               ...registered.definition,
               ...(!allowTool &&
-              (heavyTools.has(name) ||
-                ((!input.restricted || budget.compact) && name !== 'mute_tool_search'))
+              (!input.restricted || budget.compact) &&
+              !['mute_tool_search', 'codemode'].includes(name)
                 ? { exposure: 'deferred' as const, namespace: { name: web ? 'web' : 'workspace' } }
                 : {}),
               ...(web

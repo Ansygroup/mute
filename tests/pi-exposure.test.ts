@@ -49,12 +49,14 @@ test('the prompt never tells the model to call a tool the request does not offer
   assert.equal(browserGuideline({ exposed: false, offered: false }), undefined);
 });
 
-test('the three heaviest schemas are deferred even in a compact budget', () => {
-  for (const name of ['task', 'nod_browser', 'codemode']) {
+test('the heaviest schemas are deferred even in a compact budget', () => {
+  for (const name of ['task', 'nod_browser']) {
     assert.equal(toolExposure({ name, eager: true }, { ...base, compact: true }), 'deferred', name);
     assert.equal(toolExposure({ name, eager: true }, base), 'deferred', name);
   }
   assert.equal(toolExposure({ name: 'read', eager: true }, base), 'direct');
+  // codemode stays declared: its tests drive it as a tool the session already has.
+  assert.equal(toolExposure({ name: 'codemode', eager: true }, base), 'direct');
   // A task-scoped turn still gets the tool it was scoped to.
   const allowTool = (name: string) => name === 'task';
   assert.equal(toolExposure({ name: 'task' }, { ...base, allowTool }), 'direct');
