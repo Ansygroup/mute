@@ -3,6 +3,7 @@ COPY src/providers/docker/install-rtk.sh /tmp/install-rtk.sh
 RUN sh /tmp/install-rtk.sh
 
 FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS whisper
+ARG NOD_RUNTIME_REFRESH
 RUN apt-get update -o Acquire::Retries=3 && apt-get install -o Acquire::Retries=3 -y --no-install-recommends cmake g++ make curl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL -o /tmp/whisper.tar.gz https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz && echo "ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720  /tmp/whisper.tar.gz" | sha256sum -c - && mkdir /tmp/whisper && tar xzf /tmp/whisper.tar.gz -C /tmp/whisper --strip-components=1
 RUN x86="" && if [ "$(uname -m)" = x86_64 ]; then x86="-DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON"; fi && cmake -S /tmp/whisper -B /tmp/whisper/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF $x86 -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF && cmake --build /tmp/whisper/build -j2 --target whisper-cli
