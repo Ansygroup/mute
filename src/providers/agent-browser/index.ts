@@ -59,8 +59,19 @@ import {
   readDownload,
 } from './downloads.ts';
 
+interface ScopeState {
+  proxy?: ReturnType<typeof createBrowserProxy>;
+  cdpUrl?: string;
+  launching?: Promise<string>;
+  replaced?: boolean;
+  watch?: Awaited<ReturnType<typeof watchBrowser>>;
+  socketDir?: string;
+  restart?: Promise<boolean>;
+  restarted?: number;
+}
 interface BrowserState {
   id: string;
+  scope: string;
   queue: Promise<unknown>;
   injecting: boolean;
   secrets: Set<string>;
@@ -268,6 +279,7 @@ export function createAgentBrowserComputer(options: {
   run?: typeof runProcess;
   daemonCommand?: typeof existingDaemonCommand;
   privateNetwork?: boolean;
+  perProject?: boolean;
   onDiagnostic?(event: BrowserDiagnostic): void;
 }): Computer & { canCheckpoint(): boolean } {
   const browsers = new Map<string, BrowserState>();
@@ -276,19 +288,29 @@ export function createAgentBrowserComputer(options: {
   const discarded = new Set<string>();
   const runtimeRoot = resolve(options.dataRoot, 'runtime');
   const ownerSession = 'owner';
-  const ownerProfile = resolve(runtimeRoot, 'profiles', ownerSession);
+  // One Chrome per project, off unless asked for: with the flag off every conversation
+  // Keeps attaching to the owner's browser and the profile layout is unchanged.
+  const perProjectBrowser =
+    options.perProject ?? /^(1|true|on|yes)$/i.test(process.env.NOD_BROWSER_PER_PROJECT ?? '');
+  function scopeOf(id: string): string {
+    if (!perProjectBrowser) return ownerSession;
+    return 'project-' + createHash('sha256').update(threadIdentity(id)).digest('hex').slice(0, 16);
+  }
+  const profileOf = (scope: string) => resolve(runtimeRoot, 'profiles', scope);
+  const ownerProfile = profileOf(ownerSession);
   const attachOnly = resolve(runtimeRoot, 'attach-only');
   const incomingDownloads = resolve(runtimeRoot, 'incoming-downloads');
-  const owner: {
-    proxy?: ReturnType<typeof createBrowserProxy>;
-    cdpUrl?: string;
-    launching?: Promise<string>;
-    replaced?: boolean;
-    watch?: Awaited<ReturnType<typeof watchBrowser>>;
-    socketDir?: string;
-    restart?: Promise<boolean>;
-    restarted?: number;
-  } = {};
+  const owner: ScopeState = {};
+  const projectScopes = new Map<string, ScopeState>();
+  const scopeState = (scope: string): ScopeState => {
+    if (scope === ownerSession) return owner;
+    let entry = projectScopes.get(scope);
+    if (!entry) {
+      entry = {};
+      projectScopes.set(scope, entry);
+    }
+    return entry;
+  };
   const screens = createScreenStore(runtimeRoot);
   const screenStatuses = new Map<string, ReturnType<NonNullable<Computer['screenStatus']>>>();
   const namespace = `sk-${createHash('sha256').update(runtimeRoot).digest('hex').slice(0, 12)}`;
@@ -388,6 +410,7 @@ export function createAgentBrowserComputer(options: {
     if (!state) {
       state = {
         id,
+        scope: scopeOf(id),
         queue: Promise.resolve(),
         injecting: false,
         secrets: new Set(),
@@ -525,7 +548,7 @@ export function createAgentBrowserComputer(options: {
   function closeTab(tab: string) {
     return owner.watch?.open()
       ? owner.watch.closeTab(tab)
-      : ownerCommand(['tab', 'close', tab]).then(() => ({}));
+      : scopeCommand(ownerSession, ['tab', 'close', tab]).then(() => ({}));
   }
 
   function forgetTabs(state: BrowserState) {
@@ -645,9 +668,23 @@ export function createAgentBrowserComputer(options: {
     delete state.socket;
     for (const tab of sessionTabs(state)) await closeTab(tab).catch(() => {});
     forgetTabs(state);
+    if (state.scope === ownerSession) return;
+    const shared = [...browsers.values()].some(
+      (entry) => entry !== state && entry.scope === state.scope && !entry.closed,
+    );
+    if (shared) return;
+    // The profile stays on disk; only the browser process goes.
+    await run(
+      executable,
+      ['--namespace', namespace, '--session', browserSessionId(state.scope), 'close'],
+      { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 15_000 },
+    ).catch(() => {});
+    projectScopes.delete(state.scope);
   }
 
   async function restartOwner(state: BrowserState, signal?: AbortSignal) {
+    // The repair reads the owner's SingletonLock, so it must never run for a project scope.
+    if (state.scope !== ownerSession) return false;
     const stopped = new Promise<never>((_, reject) =>
       signal?.addEventListener('abort', () => reject(signal.reason), { once: true }),
     );
@@ -684,10 +721,10 @@ export function createAgentBrowserComputer(options: {
     }
   }
 
-  async function ownerCommand(args: string[], signal?: AbortSignal) {
+  async function scopeCommand(scope: string, args: string[], signal?: AbortSignal) {
     const result = await run(
       executable,
-      ['--namespace', namespace, '--session', browserSessionId(ownerSession), '--json', ...args],
+      ['--namespace', namespace, '--session', browserSessionId(scope), '--json', ...args],
       { cwd: runtimeRoot, env: serviceEnvironment(), signal, timeoutMs: 15_000 },
     );
     const response = JSON.parse(result.stdout.trim() || '{}') as {
@@ -709,30 +746,36 @@ export function createAgentBrowserComputer(options: {
     return { config, initScript };
   }
 
-  function ownerBrowser(saved: StoredScreen, signal?: AbortSignal): Promise<string> {
-    owner.launching ??= (async () => {
-      if (owner.cdpUrl) {
-        if (!owner.watch?.open()) await watchOwner(owner.cdpUrl).catch(() => {});
-        return owner.cdpUrl;
+  function scopeBrowser(scope: string, saved: StoredScreen, signal?: AbortSignal): Promise<string> {
+    const entry = scopeState(scope);
+    entry.launching ??= (async () => {
+      if (entry.cdpUrl) {
+        if (scope === ownerSession && !entry.watch?.open())
+          await watchOwner(entry.cdpUrl).catch(() => {});
+        return entry.cdpUrl;
       }
-      return launchOwner(saved, signal);
-    })().finally(() => delete owner.launching);
-    return owner.launching;
+      return launchScope(scope, saved, signal);
+    })().finally(() => delete entry.launching);
+    return entry.launching;
   }
 
-  async function launchOwner(saved: StoredScreen, signal?: AbortSignal) {
+  async function launchScope(scope: string, saved: StoredScreen, signal?: AbortSignal) {
+    const entry = scopeState(scope);
     const { config, initScript } = await browserFiles();
-    if (!owner.replaced) {
-      owner.replaced = true;
+    if (!entry.replaced) {
+      entry.replaced = true;
       const service = { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 30_000 };
-      await run(executable, ['--namespace', namespace, 'close', '--all'], service).catch(() => {});
+      // Closing every daemon in the namespace is an owner-launch repair: a project that
+      // Starts later must not take the other projects' browsers down with it.
+      if (scope === ownerSession)
+        await run(executable, ['--namespace', namespace, 'close', '--all'], service).catch(() => {});
       const info = await run(
         executable,
         [
           '--namespace',
           namespace,
           '--session',
-          browserSessionId(ownerSession),
+          browserSessionId(scope),
           'session',
           'info',
           '--json',
@@ -742,21 +785,35 @@ export function createAgentBrowserComputer(options: {
       const socketDir = z
         .object({ data: z.object({ socketDir: z.string() }) })
         .safeParse(JSON.parse(info?.stdout.trim() || '{}')).data?.data.socketDir;
-      owner.socketDir = socketDir;
-      for (const profile of await readdir(resolve(runtimeRoot, 'profiles')).catch(() => []))
-        if (profile !== ownerSession)
-          await rm(resolve(runtimeRoot, 'profiles', profile), { recursive: true, force: true });
-      if (socketDir)
+      entry.socketDir = socketDir;
+      const profileRoot = resolve(runtimeRoot, 'profiles');
+      for (const profile of await readdir(profileRoot).catch(() => [])) {
+        if (profile === ownerSession) continue;
+        // With the flag on, a project's profile is its sign-in: keep it, and reap it only
+        // When nothing has used it for a week. With the flag off, reap as before.
+        if (perProjectBrowser && profile.startsWith('project-')) {
+          const stamp = await stat(resolve(profileRoot, profile, 'last-used')).catch(
+            () => undefined,
+          );
+          if (!stamp || Date.now() - stamp.mtimeMs < 7 * 24 * 60 * 60 * 1000) continue;
+        }
+        await rm(resolve(profileRoot, profile), { recursive: true, force: true });
+      }
+      if (socketDir && scope === ownerSession)
         for (const file of await readdir(socketDir).catch(() => []))
           if (file.endsWith('.target')) await rm(resolve(socketDir, file), { force: true });
     }
-    owner.proxy ??= createBrowserProxy({ privateNetwork });
-    const proxyUrl = await owner.proxy.url();
+    if (perProjectBrowser && scope !== ownerSession)
+      await writeFile(resolve(profileOf(scope), 'last-used'), String(Date.now()), {
+        mode: 0o600,
+      }).catch(() => {});
+    entry.proxy ??= createBrowserProxy({ privateNetwork });
+    const proxyUrl = await entry.proxy.url();
     const lockHost = /^(.+)-\d+$/.exec(
-      await readlink(resolve(ownerProfile, 'SingletonLock')).catch(() => ''),
+      await readlink(resolve(profileOf(scope), 'SingletonLock')).catch(() => ''),
     )?.[1];
     if (lockHost !== undefined && lockHost !== hostname())
-      await rm(resolve(ownerProfile, 'SingletonLock'), { force: true });
+      await rm(resolve(profileOf(scope), 'SingletonLock'), { force: true });
     const timeZone = browserTimeZone(saved.timeZone);
     const locale = browserLocale(saved.locale);
     const result = await run(
@@ -767,9 +824,9 @@ export function createAgentBrowserComputer(options: {
         '--namespace',
         namespace,
         '--session',
-        browserSessionId(ownerSession),
+        browserSessionId(scope),
         '--profile',
-        ownerProfile,
+        profileOf(scope),
         ...(options.browserExecutable ? ['--executable-path', options.browserExecutable] : []),
         ...(headed ? ['--headed'] : []),
         '--no-webmcp',
@@ -820,11 +877,11 @@ export function createAgentBrowserComputer(options: {
           ? redactBrowserText(response.error, []).replace(internalPaths, '[browser data]')
           : undefined,
       );
-    const { cdpUrl } = await ownerCommand(['get', 'cdp-url'], signal);
+    const { cdpUrl } = await scopeCommand(scope, ['get', 'cdp-url'], signal);
     if (typeof cdpUrl !== 'string' || !cdpUrl.startsWith('ws://127.0.0.1:'))
       throw new BrowserActionError('browser_start_failed');
-    await watchOwner(cdpUrl).catch(() => {});
-    owner.cdpUrl = cdpUrl;
+    if (scope === ownerSession) await watchOwner(cdpUrl).catch(() => {});
+    entry.cdpUrl = cdpUrl;
     return cdpUrl;
   }
 
@@ -943,7 +1000,7 @@ export function createAgentBrowserComputer(options: {
     if (action !== 'navigate' && action !== 'close')
       throw new Error('Reopen this page before continuing browser actions.');
     const { config, initScript } = await browserFiles();
-    const cdpUrl = await ownerBrowser(state.saved, options.signal);
+    const cdpUrl = await scopeBrowser(state.scope, state.saved, options.signal);
     const timeZone = browserTimeZone(state.saved.timeZone);
     const attach = [
       '--config',
@@ -2739,7 +2796,7 @@ export function createAgentBrowserComputer(options: {
       disposed = true;
       const results = await Promise.allSettled([...browsers.keys()].map((id) => closeBrowser(id)));
       owner.watch?.close();
-      if (owner.cdpUrl) await ownerCommand(['close']).catch(() => {});
+      if (owner.cdpUrl) await scopeCommand(ownerSession, ['close']).catch(() => {});
       await rm(cacheRoot, { recursive: true, force: true }).catch(() => {});
       await owner.proxy?.dispose();
       if (results.some((result) => result.status === 'rejected'))
