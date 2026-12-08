@@ -27,7 +27,7 @@ import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
-import { presentedFailureText } from '../shared/failure-text.ts';
+import { humanFailureText, presentedFailureText } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -2426,6 +2426,8 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       properties: { ...analyticsProperties, ...work },
     });
   const turnId = turn.id as string;
+  // The conversation's language, kept for the failure text if the model call fails.
+  let conversationLanguageText = '';
   const fenceToken = typeof turn.fence_token === 'number' ? turn.fence_token : undefined;
   const threadId = turn.thread_id as string;
   const ref: TurnRef = { threadId, turnId, browserId: turn.session_id };
@@ -2741,6 +2743,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (confirmed) turn.prompt = confirmed.prompt;
     await ensureCurrent();
     const loaded = await loadTurnContext(turn, dependencies);
+    conversationLanguageText = loaded.context.conversationLanguage?.owner?.text ?? '';
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {
@@ -3473,10 +3476,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         modelFailure = { kind: output };
       }
       const host = failure === 'unknown' ? hostFailure(error) : undefined;
-      const text = offline
+      const reasonText = offline
         ? `${offline.reason} (${offline.code}).`
         : (host?.text ?? failureText(error));
-      const presented = presentedFailureText(text, replyCommitted);
+      const arabic = /[\u0600-\u06FF]/.test(conversationLanguageText);
+      const text = humanFailureText(reasonText, arabic);
+      // The Arabic line carries its own send-it-again, so the English note is not added to it.
+      const presented = presentedFailureText(
+        text,
+        replyCommitted || (arabic && text !== reasonText),
+      );
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
