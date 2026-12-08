@@ -2426,6 +2426,8 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       properties: { ...analyticsProperties, ...work },
     });
   const turnId = turn.id as string;
+  // The conversation's language, kept for the failure text if the model call fails.
+  let conversationLanguageText = '';
   const fenceToken = typeof turn.fence_token === 'number' ? turn.fence_token : undefined;
   const threadId = turn.thread_id as string;
   const ref: TurnRef = { threadId, turnId, browserId: turn.session_id };
@@ -2741,6 +2743,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (confirmed) turn.prompt = confirmed.prompt;
     await ensureCurrent();
     const loaded = await loadTurnContext(turn, dependencies);
+    conversationLanguageText = loaded.conversationLanguage?.owner?.text ?? '';
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {
@@ -3476,7 +3479,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       const reasonText = offline
         ? `${offline.reason} (${offline.code}).`
         : (host?.text ?? failureText(error));
-      const arabic = /[\u0600-\u06FF]/.test(loaded?.conversationLanguage?.owner?.text ?? '');
+      const arabic = /[\u0600-\u06FF]/.test(conversationLanguageText);
       const text = humanFailureText(reasonText, arabic);
       // The Arabic line carries its own send-it-again, so the English note is not added to it.
       const presented = presentedFailureText(
