@@ -39,6 +39,7 @@ import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
 import { providerDecision } from '../../shared/no-training.ts';
+import { cardTypeValues } from '../../shared/presentation.ts';
 import {
   compactDeclaration,
   declarationsOverBudget,
@@ -1393,6 +1394,7 @@ export function createPiAgent(options: {
         access && input.lighterEffort
           ? lighterEffort(access.definition.choice.efforts, access.effort)
           : (access?.effort ?? (input.lighterEffort ? 'low' : 'high'));
+      const cardTypes = freeTier ? cardTypeValues() : [];
       const { session } = await (options.createSession ?? createAgentSession)({
         cwd: input.workspace.path,
         agentDir: directory,
@@ -1401,7 +1403,9 @@ export function createPiAgent(options: {
         thinkingLevel,
         tools: directTools.map((name) => `+${name}`),
         customTools: compactToolDeclarations
-          ? tools.map((tool) => (freeTier ? shallowDeclaration(tool) : compactDeclaration(tool)))
+          ? tools.map((tool) =>
+              freeTier ? shallowDeclaration(tool, cardTypes) : compactDeclaration(tool),
+            )
           : tools,
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),

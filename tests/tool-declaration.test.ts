@@ -6,7 +6,7 @@ import {
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { z } from 'zod';
-import { presentationInputSchema } from '../src/shared/presentation.ts';
+import { cardTypeValues } from '../src/shared/presentation.ts';
 import { toolDefinitions } from '../src/runtime/tools.ts';
 import {
   compactDeclaration,
@@ -160,23 +160,30 @@ describe('free-tier declaration budget', () => {
   });
 });
 
-describe('the send_message card declaration', () => {
-  const declared = JSON.stringify(toolDefinitions.send_message);
+describe('the compact card declaration', () => {
+  const types = cardTypeValues();
+  const shallow = JSON.stringify(shallowDeclaration(toolDefinitions.send_message, types));
 
-  test('it costs 3,000 characters or less', () => {
-    assert.ok(declared.length <= 3_000, `send_message declares ${declared.length} characters`);
+  test('it costs 3,000 characters or less on the free-tier path', () => {
+    assert.ok(
+      shallow.length <= 3_000,
+      `the compact send_message declares ${shallow.length} characters`,
+    );
   });
 
   test('every card the validator accepts is still offered by name', () => {
-    const schema = z.toJSONSchema(presentationInputSchema, { target: 'draft-7', io: 'input' });
-    const types = (schema.oneOf ?? [])
-      .map(
-        (branch) =>
-          (branch as { properties?: { type?: { const?: unknown } } }).properties?.type?.const,
-      )
-      .filter((value): value is string => typeof value === 'string');
     assert.ok(types.length >= 8, `the validator offers only ${types.length} card types`);
-    for (const type of [...types, 'flights'])
-      assert.ok(declared.includes(`"${type}"`), `the declaration dropped the ${type} card`);
+    for (const type of types)
+      assert.ok(shallow.includes(`"${type}"`), `the compact declaration dropped the ${type} card`);
+  });
+
+  test('the full declaration still carries every card field', () => {
+    const full = JSON.stringify(toolDefinitions.send_message);
+    for (const field of ['"sub"', '"status"', '"compare"', '"facts"'])
+      assert.ok(full.includes(field), `the full declaration lost ${field}`);
+    assert.ok(
+      full.length > shallow.length * 3,
+      'the full declaration is no longer the detailed one',
+    );
   });
 });

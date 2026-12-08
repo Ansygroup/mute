@@ -27,12 +27,48 @@ export function compactDeclaration<T extends { description?: string }>(tool: T):
  * type, an enum and the required list are what a call needs; the prose is read once and
  * can come back from the tool's own guide when the model asks for it.
  */
+/** Every card shape spelled out cost 16,262 characters of a free-tier declaration after the prose
+ *  was dropped, which is the whole of that request's room for tools. The compact path keeps the
+ *  card's version and its type, and Mute validates the card with the same schema, so a malformed
+ *  card is refused exactly as it was before. */
+function compactCard(schema: unknown, cardTypes: readonly string[]): unknown {
+  if (!cardTypes.length || !schema || typeof schema !== 'object') return schema;
+  const copy = { ...(schema as Record<string, unknown>) };
+  const properties = copy.properties;
+  if (!properties || typeof properties !== 'object') return copy;
+  const cards = (properties as Record<string, unknown>).presentation;
+  if (!cards || typeof cards !== 'object') return copy;
+  copy.properties = {
+    ...(properties as Record<string, unknown>),
+    presentation: {
+      type: 'object',
+      properties: {
+        version: { type: 'number', const: 1 },
+        type: { type: 'string', enum: [...cardTypes] },
+      },
+      required: ['version', 'type'],
+      additionalProperties: true,
+    },
+  };
+  return copy;
+}
+
 export function shallowDeclaration<T extends { description?: string; parameters?: unknown }>(
   tool: T,
+  cardTypes: readonly string[] = [],
 ): T {
   const compact = compactDeclaration(tool);
   if (compact.parameters === undefined) return compact;
-  return { ...compact, parameters: withoutDescriptions(compact.parameters) };
+  // A strict-provider declaration carries the same schema a second time under `strict`, so the card
+  // shape is compacted in both places or the request keeps paying for it twice.
+  const strict = (compact as { strict?: unknown }).strict;
+  return {
+    ...compact,
+    parameters: withoutDescriptions(compactCard(compact.parameters, cardTypes)),
+    ...(strict && typeof strict === 'object'
+      ? { strict: withoutDescriptions(compactCard(strict, cardTypes)) }
+      : {}),
+  };
 }
 
 const proseKeys = new Set(['description', 'title', '$comment']);
