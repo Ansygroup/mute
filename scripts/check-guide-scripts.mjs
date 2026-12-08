@@ -1,8 +1,8 @@
-#!/usr/bin/env node
+// Keep the shipped script list and the guides in step.
 // The guides tell the agent to run scripts by absolute path, and the workspace image installs
-// only the scripts listed in src/providers/docker/workspace-scripts.txt. This keeps the two in
-// step: a guide may not name a script the image does not ship, and the list may not carry a
-// script no guide uses. Run with --write to regenerate the list from the guides.
+// Only the scripts listed in src/providers/docker/workspace-scripts.txt, so a guide may not
+// Name a script the image does not ship and the list may not carry a script no guide uses.
+// Run with --write to regenerate the list from the guides.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
