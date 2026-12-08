@@ -763,7 +763,7 @@ export const toolDefinitions = {
   workspace_read: defineTool(
     toolClassifications.workspace_read,
     'workspace_read',
-    "Read the text of a file in the workspace, such as an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters, the file's opening block plus the sections the request shares words with, and names every section it left out. Read one of those with {path, section}; a named section comes back whole. A file with no headings comes back as its first 4,000 characters. Text files only.",
+    "Read the text of a file in the workspace, such as an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters: the file's opening block plus the text of a section the request names, cut to fit with sectionsCut naming it. A request that names no section gets a one-line index of every section instead, never another section's text; ask for one with {path, section} and it comes back whole. sectionsOmitted names every section left out. A file with no headings comes back as its first 4,000 characters. Text files only.",
     Type.Object({
       path: Type.String({ minLength: 1, maxLength: 1024 }),
       request: Type.Optional(Type.String({ maxLength: 2_000 })),
@@ -988,11 +988,63 @@ function textSlice(text: string, limit: number) {
   return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
 }
 
+/** The words a request or a heading is made of, without the ones every section shares. */
+function distinctiveWords(text: string) {
+  return new Set(
+    sectionRequest(text)
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word.length >= 3),
+  );
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const sectionNoun = '(?:section|sections|page|pages|part|parts|chapter|chapters|notes|guide)';
+
 /**
- * A workspace file is cut the way a guide is: the opening block, then the sections the
- * Request shares words with, then the names of the sections left out. The outline names the
- * Call that reads one, so the model is not told to ask a guide tool for a file's section.
- * The whole thing stays inside `limit` characters, which the budget loop guarantees.
+ * Whether the request asks about a section by name: "the pricing page", "what is in the pricing
+ * section", "what is in pricing". A heading word that merely turns up in the request does not
+ * count, because "undo a bad deployment" mentions deployment without asking about that section,
+ * and sending that section's text there would answer a question the reader did not ask.
+ */
+function namesSection(request: string, heading: string) {
+  const words = [...distinctiveWords(heading)].map(escapeRegExp);
+  if (!words.length) return false;
+  const gap = '(?:\\s+\\S+){0,2}\\s+';
+  const phrase = words.join(gap);
+  return [
+    `\\bthe${gap}${phrase}\\b`,
+    `\\b${phrase}\\s+${sectionNoun}\\b`,
+    `\\b${sectionNoun}\\s+(?:on\\s+|about\\s+)?${phrase}\\b`,
+    `\\bin${gap}${phrase}\\b`,
+  ].some((pattern) => new RegExp(pattern, 'i').test(request));
+}
+
+/** How much a section shares with the request, for ordering the sections the request names. */
+function scoreSection(section: { heading: string; body: string }, wanted: Set<string>) {
+  const body = section.body.toLowerCase();
+  let hits = 0;
+  for (const word of wanted) if (body.includes(word)) hits += 1;
+  return hits;
+}
+
+const indexCharacters = 120;
+
+const cutNote = (heading: string, file: string) =>
+  `[The rest of "${heading}" was cut to keep this inside the excerpt. Read it with workspace_read {path: "${file}", section: "${heading}"}.]`;
+
+/** One line per section: its heading and the start of what it says. */
+function indexLine(section: { heading: string; body: string }) {
+  const text = section.body.split('\n').slice(1).join(' ').replace(/\s+/g, ' ').trim();
+  return `${section.heading}: ${textSlice(text, indexCharacters)}`;
+}
+
+/**
+ * A workspace file is cut the way a guide is, with one rule the guide does not need: section
+ * text goes back only for a section the request names. A named section is sent whole or cut to
+ * fit, and sectionsCut names it. A request that names no section gets an index instead, one
+ * line per section, so it can ask for the one it needs without being handed the wrong one.
  */
 function workspaceExcerpt(
   content: string,
@@ -1001,41 +1053,93 @@ function workspaceExcerpt(
   file: string,
   parts: ReturnType<typeof skillParts>,
 ) {
-  if (!parts.sections.length)
+  const headings = parts.sections.map(({ heading }) => heading);
+  if (!headings.length)
     return {
       excerpt: textSlice(content, limit),
       sectionsSent: [] as string[],
       sectionsOmitted: [] as string[],
+      sectionsCut: [] as string[],
       note: `This file has no sections: it carries no "## " heading, so the excerpt is its first ${limit} characters.`,
     };
-  const compose = (budget: number) => {
-    const picked = skillExcerpt(content, sectionRequest(request), budget);
-    const bodies = parts.sections
-      .filter(({ heading }) => picked.included.includes(heading))
-      .map(({ body }) => body.trim());
-    const outline = picked.omitted.length
-      ? `Other sections, not sent: ${picked.omitted.join('; ')}. Read one with workspace_read {path: "${file}", section}.`
-      : '';
-    return {
-      text: [parts.preamble, ...bodies, outline].filter(Boolean).join('\n\n'),
-      included: picked.included,
-      omitted: picked.omitted,
-    };
-  };
-  let budget = limit;
-  let composed = compose(budget);
-  for (let attempt = 0; attempt < 8 && composed.text.length > limit; attempt++) {
-    budget -= composed.text.length - limit;
-    if (budget <= 0) {
-      composed = compose(0);
-      break;
+  const wanted = distinctiveWords(request);
+  const scored = parts.sections
+    .map((section, index) => ({
+      section,
+      index,
+      points: scoreSection(section, wanted),
+      named: namesSection(request, section.heading),
+    }))
+    .filter(({ named }) => named)
+    .sort((a, b) => b.points - a.points || a.index - b.index);
+  const readOne = `Read one with workspace_read {path: "${file}", section}.`;
+
+  if (!scored.length) {
+    const preamble = textSlice(parts.preamble, Math.floor(limit / 3));
+    const lines: string[] = [];
+    let used = preamble.length + readOne.length + 8;
+    for (const [index, section] of parts.sections.entries()) {
+      const line = indexLine(section);
+      const rest = parts.sections.length - index - 1;
+      const tail = rest ? `… and ${rest} more sections.` : '';
+      if (used + line.length + tail.length + 2 > limit) {
+        lines.push(`… and ${parts.sections.length - index} more sections.`);
+        break;
+      }
+      lines.push(line);
+      used += line.length + 2;
     }
-    composed = compose(budget);
+    const text = [preamble, ...lines, readOne].filter(Boolean).join('\n\n');
+    return {
+      excerpt: textSlice(text, limit),
+      sectionsSent: [] as string[],
+      sectionsOmitted: headings,
+      sectionsCut: [] as string[],
+    };
   }
+
+  const outline = (omitted: string[]) =>
+    omitted.length ? `Other sections, not sent: ${omitted.join('; ')}. ${readOne}` : '';
+  // The outline is written once the sections are chosen, so the room it needs comes out of the
+  // Worst case: every heading named as left out.
+  const reserve = outline(headings).length + 8;
+  const preamble = textSlice(parts.preamble, Math.max(0, limit - reserve));
+  const chosen: Array<{ heading: string; body: string; cut: boolean }> = [];
+  let room = limit - preamble.length - reserve;
+  let remaining = scored.length;
+  for (const { section } of scored) {
+    const share = Math.floor(room / remaining);
+    remaining -= 1;
+    if (share <= 0) break;
+    if (section.body.length <= share) {
+      chosen.push({ heading: section.heading, body: section.body.trim(), cut: false });
+      room -= section.body.length + 2;
+      continue;
+    }
+    const take = share - cutNote(section.heading, file).length - 4;
+    if (take < 200) break;
+    chosen.push({
+      heading: section.heading,
+      body: textSlice(section.body, take).trimEnd(),
+      cut: true,
+    });
+    room -= share;
+  }
+  const omitted = headings.filter((heading) => !chosen.some((sent) => sent.heading === heading));
+  const text = [
+    preamble,
+    ...chosen.map(({ heading, body, cut }) =>
+      cut ? `${body}\n\n${cutNote(heading, file)}` : body,
+    ),
+    outline(omitted),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   return {
-    excerpt: textSlice(composed.text, limit),
-    sectionsSent: composed.included,
-    sectionsOmitted: composed.omitted,
+    excerpt: textSlice(text, limit),
+    sectionsSent: chosen.map(({ heading }) => heading),
+    sectionsOmitted: omitted,
+    sectionsCut: chosen.filter(({ cut }) => cut).map(({ heading }) => heading),
   };
 }
 
@@ -2168,6 +2272,7 @@ export function nodTools(
         excerpt: excerpt.excerpt,
         sectionsSent: excerpt.sectionsSent,
         sectionsOmitted: excerpt.sectionsOmitted,
+        sectionsCut: excerpt.sectionsCut,
         section: null,
         ...('note' in excerpt ? { note: excerpt.note } : {}),
       };

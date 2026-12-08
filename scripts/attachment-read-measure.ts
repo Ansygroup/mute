@@ -122,8 +122,10 @@ export type Report = {
 
 export async function measureShape(source: Fixture, sectionChars: number): Promise<Shape> {
   const document = buildDocument(source, sectionChars);
+  // The last line of a section, so an index line that shows its first 120 characters does not
+  // Count as having received the section.
   const markers = new Map(
-    source.document.sections.map((section) => [section.heading, section.body[0]]),
+    source.document.sections.map((section) => [section.heading, section.body.at(-1)!]),
   );
   const rows: Row[] = [];
 

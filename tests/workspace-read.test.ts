@@ -175,3 +175,102 @@ test('what a workspace_read returns counts as the owner file content a training 
     true,
   );
 });
+
+const shortNote = [
+  '# Notes',
+  '',
+  'These notes describe the product for a reader who has not seen it.',
+  '',
+  '## Security',
+  '',
+  'Every photo is encrypted at rest with a key the household holds.',
+  '',
+  '## Data retention',
+  '',
+  'The data in the account is kept for thirty days after it is closed.',
+].join('\n');
+
+const longSection = Array.from(
+  { length: 400 },
+  (_, index) =>
+    `deployment step ${index + 1}: the installer writes this line into the log so the reader can follow the container start.`,
+).join('\n');
+
+const longNote = [
+  '# Notes',
+  '',
+  'These notes describe the product for a reader who has not seen it.',
+  '',
+  '## Deployment',
+  '',
+  longSection,
+  '',
+  '## Overview',
+  '',
+  'A short overview of the product.',
+].join('\n');
+
+test('a section the request names is sent, and a shared word is not enough', async () => {
+  const named = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'what does the data retention section say about closing the account',
+  })) as Record<string, unknown>;
+  assert.deepEqual(named.sectionsSent, ['Data retention']);
+  assert.match(String(named.excerpt), /thirty days after it is closed/);
+
+  const shared = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'is our data encrypted at rest',
+  })) as Record<string, unknown>;
+  assert.deepEqual(shared.sectionsSent, [], 'one shared word sends no section text');
+  assert.match(String(shared.excerpt), /Security: /);
+  assert.match(String(shared.excerpt), /Data retention: /);
+});
+
+test('a matching section longer than the budget comes back cut, not dropped', async () => {
+  assert.ok(longSection.length > 20_000);
+  const result = (await workspaceRead(turnFor(longNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'what does the deployment section say about a container rollout',
+  })) as Record<string, unknown>;
+
+  const excerpt = String(result.excerpt);
+  assert.ok(excerpt.length <= 4_000, `the excerpt is ${excerpt.length} characters`);
+  assert.deepEqual(result.sectionsSent, ['Deployment']);
+  assert.deepEqual(result.sectionsCut, ['Deployment']);
+  assert.deepEqual(result.sectionsOmitted, ['Overview']);
+  assert.match(excerpt, /deployment step 1:/, 'the section comes back from its start');
+  assert.match(excerpt, /The rest of "Deployment" was cut/);
+  assert.match(excerpt, /Overview/, 'the section left out is still named');
+});
+
+test('a request that only mentions a heading gets an index, never that section text', async () => {
+  const result = (await workspaceRead(turnFor(longNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'what is the procedure to undo a bad deployment',
+  })) as Record<string, unknown>;
+
+  const excerpt = String(result.excerpt);
+  assert.ok(excerpt.length <= 4_000, `the excerpt is ${excerpt.length} characters`);
+  assert.deepEqual(result.sectionsSent, [], 'no section text for a section nobody named');
+  assert.deepEqual(result.sectionsCut, []);
+  assert.ok(excerpt.length < 1_500, `an index is short, and this is ${excerpt.length} characters`);
+  assert.doesNotMatch(excerpt, /deployment step 5:/, 'Deployment text is not sent');
+  assert.match(excerpt, /Deployment: /, 'Deployment is named in the index');
+  assert.match(excerpt, /Overview: /);
+  assert.deepEqual(result.sectionsOmitted, ['Deployment', 'Overview']);
+});
+
+test('a section named with a section word or with "in" is sent', async () => {
+  for (const request of [
+    'What is in the Data retention section?',
+    'Tell me about the data retention part',
+    'What is in Data retention?',
+  ]) {
+    const result = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
+      path: 'notes.md',
+      request,
+    })) as Record<string, unknown>;
+    assert.deepEqual(result.sectionsSent, ['Data retention'], request);
+  }
+});
