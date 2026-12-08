@@ -8,6 +8,7 @@ import {
 } from '../src/ports/agent.ts';
 import { tierSelection } from '../src/shared/models.ts';
 import {
+  escalationExhausted,
   escalatesOnFailure,
   retriesTransientFailure,
   transientProviderFailure,
@@ -179,4 +180,44 @@ test('a turn at its own tier keeps the level it was routed to', () => {
 test('a model with a single level keeps it', () => {
   const single = { ...routed, effort: 'medium' as const };
   assert.equal(tierSelection(single, ['medium'], 'T1'), single);
+});
+
+test('only a turn that already came back stronger says no stronger model is left', () => {
+  const capability = failure(400, 'invalid_request');
+  assert.equal(
+    escalationExhausted({
+      tier: 'T1',
+      replyCommitted: false,
+      taskStarted: false,
+      error: capability,
+    }),
+    true,
+  );
+  assert.equal(
+    escalationExhausted({
+      tier: 'T2',
+      replyCommitted: false,
+      taskStarted: false,
+      error: capability,
+    }),
+    false,
+  );
+  assert.equal(
+    escalationExhausted({
+      tier: 'T1',
+      replyCommitted: false,
+      taskStarted: false,
+      error: rateLimited,
+    }),
+    false,
+  );
+  assert.equal(
+    escalationExhausted({
+      tier: 'T1',
+      replyCommitted: true,
+      taskStarted: false,
+      error: capability,
+    }),
+    false,
+  );
 });

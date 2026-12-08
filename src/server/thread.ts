@@ -207,6 +207,25 @@ export function escalatesOnFailure(input: {
   return escalateTier(turnTier(input.tier), 0);
 }
 
+/**
+ * Whether the owner should be told that no stronger model is left. Only a turn that
+ * Already came back stronger and failed again says so; a turn that never escalated has
+ * Its failure said in the ordinary way.
+ */
+export function escalationExhausted(input: {
+  tier: unknown;
+  replyCommitted: boolean;
+  taskStarted: boolean;
+  error: unknown;
+}): boolean {
+  return (
+    turnTier(input.tier) === 'T1' &&
+    capabilityFailure(input.error) &&
+    !input.replyCommitted &&
+    !input.taskStarted
+  );
+}
+
 const rasterTypes = new Set([
   'image/png',
   'image/jpeg',
@@ -1580,7 +1599,14 @@ export async function workOrigin(turnId: string, client: Pool | PoolClient = poo
     )
   ).rows[0];
   return (
-    row && { kind: row.kind, task: row.task, schedule: row.schedule, tier: turnTier(row.tier) }
+    row && {
+      kind: row.kind,
+      task: row.task,
+      schedule: row.schedule,
+      // Only a turn that came back stronger carries a tier here: the middle tier is the
+      // Default, and an origin that names it would change every caller for nothing.
+      ...(turnTier(row.tier) === 'T2' ? {} : { tier: turnTier(row.tier) }),
+    }
   );
 }
 
@@ -3589,10 +3615,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       });
       const exhausted =
         stronger === null &&
-        failure === 'model' &&
-        capabilityFailure(error) &&
-        !replyCommitted &&
-        !taskStarted;
+        escalationExhausted({ tier: turn.tier, replyCommitted, taskStarted, error });
       const presented = presentedFailureText(
         exhausted ? `${text} There is no stronger model available to try this again.` : text,
         replyCommitted,
