@@ -2,7 +2,7 @@ import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { claimedActions } from '../shared/action-claims.ts';
+import { judgeReply } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -2086,10 +2086,13 @@ export function createAgentRuntime(dependencies: {
       if (!context.proactivity && status === 'succeeded' && !answered && !reported && lastNote)
         await deliverReply(lastNote);
       const claimText = (context.taskContext && taskResult ? taskResult : '') || lastReply;
-      const claims = claimText ? claimedActions(claimText) : [];
+      const judged = judgeReply(claimText, [
+        ...Array.from({ length: toolsOk }, () => ({ name: 'tool', ok: true })),
+        ...Array.from({ length: toolsFailed }, () => ({ name: 'tool', ok: false })),
+      ]);
       const unverifiedClaim =
-        status === 'succeeded' && !stopped && claims.length > 0 && toolsOk === 0
-          ? { claims, toolCalls: toolsOk + toolsFailed }
+        status === 'succeeded' && !stopped && judged.unverified
+          ? { claims: judged.claims, toolCalls: toolsOk + toolsFailed }
           : undefined;
       if (unverifiedClaim && speaks)
         await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(

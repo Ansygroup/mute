@@ -31,6 +31,8 @@ const CLAIM_VERBS = [
   'logged',
   'moved',
   'ordered',
+  'organised',
+  'organized',
   'paid',
   'posted',
   'published',
@@ -43,6 +45,7 @@ const CLAIM_VERBS = [
   'sent',
   'set',
   'shared',
+  'sorted',
   'starred',
   'updated',
   'uploaded',
@@ -80,4 +83,20 @@ export function claimedActions(text: string): string[] {
     }
   }
   return claims;
+}
+
+export type ToolOutcome = { name: string; ok: boolean };
+
+/**
+ * The judgement the runtime makes at the end of a turn: what the reply claimed, what the tools
+ * actually did, and whether the claim is backed by anything.
+ */
+export function judgeReply(reply: string, toolCalls: readonly ToolOutcome[]) {
+  const claims = reply ? claimedActions(reply) : [];
+  const toolsRan = toolCalls.filter((call) => call.ok).length;
+  return {
+    claims,
+    toolsRan,
+    unverified: claims.length > 0 && toolsRan === 0,
+  };
 }
