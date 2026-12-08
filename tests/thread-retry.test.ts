@@ -221,3 +221,35 @@ test('only a turn that already came back stronger says no stronger model is left
     false,
   );
 });
+
+// The two classes the product already names for the owner: the provider is out of
+// Allowance, or the request never reached it. Neither is a lack of capability, so
+// Neither escalates and neither grows the no-stronger-model sentence.
+
+function providerError(message: string) {
+  return Object.assign(new ModelRequestError(message), { failure: {} as ModelFailure });
+}
+
+test('a provider out of allowance is not a capability failure', () => {
+  const busy = providerError(
+    '429 Too Many Requests: {"error":{"code":429,"message":"You exceeded your current quota. Please retry in 14s."}}',
+  );
+  assert.equal(escalation({ error: busy }), null);
+});
+
+test('a request that never reached the provider is not a capability failure', () => {
+  const offline = providerError(
+    'The model request failed: anthropic / fixture-model: Connection error.: getaddrinfo ENOTFOUND synthetic-offline.invalid (transport cause: ENOTFOUND) [request phase: request]',
+  );
+  assert.equal(escalation({ error: offline, provider: 'anthropic' }), null);
+  assert.equal(
+    escalationExhausted({
+      tier: 'T1',
+      replyCommitted: false,
+      taskStarted: false,
+      error: offline,
+      provider: 'anthropic',
+    }),
+    false,
+  );
+});

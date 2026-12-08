@@ -24,6 +24,7 @@ import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory } from '../shared/history-cap.ts';
 import {
+  isQuotaRefusal,
   modelFailureAdvice,
   modelFailureReason,
   statedRetryHoldMs,
@@ -174,12 +175,14 @@ export function retriesTransientFailure(input: {
  * reached and could not do the work. The provider's own allowance and the turn's
  * context budget are handled by their own paths, so neither counts here.
  */
-function capabilityFailure(error: unknown) {
+function capabilityFailure(error: unknown, provider: string | undefined) {
   return (
     error instanceof ModelRequestError &&
     !transientProviderFailure(error) &&
     !(error instanceof ContextLimitError) &&
-    !(error instanceof OutputLimitError)
+    !(error instanceof OutputLimitError) &&
+    !isQuotaRefusal(error.message) &&
+    !offlineFailure(error, provider)
   );
 }
 
@@ -200,10 +203,11 @@ export function escalatesOnFailure(input: {
   taskStarted: boolean;
   outsideAction: boolean;
   error: unknown;
+  provider?: string;
 }): TaskTier | null {
   if (input.failure !== 'model') return null;
   if (input.replyCommitted || input.taskStarted || input.outsideAction) return null;
-  if (!capabilityFailure(input.error)) return null;
+  if (!capabilityFailure(input.error, input.provider)) return null;
   return escalateTier(turnTier(input.tier), 0);
 }
 
@@ -217,10 +221,11 @@ export function escalationExhausted(input: {
   replyCommitted: boolean;
   taskStarted: boolean;
   error: unknown;
+  provider?: string;
 }): boolean {
   return (
     turnTier(input.tier) === 'T1' &&
-    capabilityFailure(input.error) &&
+    capabilityFailure(input.error, input.provider) &&
     !input.replyCommitted &&
     !input.taskStarted
   );
@@ -3605,6 +3610,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       // The model was reached and could not do the work. Before the owner is told it
       // Failed, the turn comes back once at a stronger tier; at the top tier it fails
       // And the line says what failed instead of a bare error.
+      const provider = selectedModel?.provider;
       const stronger = escalatesOnFailure({
         failure,
         tier: turn.tier,
@@ -3612,10 +3618,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         taskStarted,
         outsideAction: Boolean(turn.outside_action_at),
         error,
+        provider,
       });
       const exhausted =
         stronger === null &&
-        escalationExhausted({ tier: turn.tier, replyCommitted, taskStarted, error });
+        escalationExhausted({ tier: turn.tier, replyCommitted, taskStarted, error, provider });
       const presented = presentedFailureText(
         exhausted ? `${text} There is no stronger model available to try this again.` : text,
         replyCommitted,
