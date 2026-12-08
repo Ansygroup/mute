@@ -253,6 +253,7 @@ import {
 import type { VaultActivityReason } from '../shared/contracts.ts';
 import { createTriage, getPreferences } from './triage.ts';
 import { registerFreeTierGateway } from './free-tier/gateway.ts';
+import { initializeTierRules } from './tier-rules.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
 import { registerPermissionRuleRoutes } from './permission-rules.ts';
 import { createTasks } from './tasks.ts';
@@ -1032,6 +1033,9 @@ async function initializeApplication(
     signal: closing.signal,
   });
   await taskClassification.initialize();
+  // Read the task tier rules once at startup: a rules file that will not parse is loud
+  // In the log now, not on the first turn that needs a tier.
+  initializeTierRules();
   const onboardingCurator = adapters.onboardingCurator
     ? ledger.curator(adapters.onboardingCurator)
     : curator;

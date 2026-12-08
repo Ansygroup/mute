@@ -32,7 +32,9 @@ import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import { humanFailureText, presentedFailureText } from '../shared/failure-text.ts';
-import { escalateTier, type TaskTier } from '../shared/task-tier.ts';
+import { escalateTier, tierFor, type TaskTier } from '../shared/task-tier.ts';
+import { classifyTurn } from '../shared/task-tier-rules.ts';
+import { tierRules } from './tier-rules.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -874,6 +876,23 @@ function validateSource(sourceId?: string, channel?: string) {
     throw new Error('Invalid conversation channel.');
 }
 
+/**
+ * The tier a turn starts at, and the rule that decided it, from facts the turn already
+ * carries. The rules live in a file, so a turn classified wrongly is fixed by editing
+ * that file rather than by a release.
+ */
+function turnTierFacts(facts: {
+  source: string;
+  channel: string;
+  prompt: string;
+  background: boolean;
+  proactive: boolean;
+  media: boolean;
+}) {
+  const shape = classifyTurn(facts, tierRules());
+  return { tier: tierFor(shape), rule: shape.rule };
+}
+
 export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
   validateSource(options.sourceId, options.channel);
   const create = async (client: PoolClient) => {
@@ -887,9 +906,18 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
         ).rows[0]!.observer_session_id
       : options.sessionId;
     const id = randomUUID();
+    const background = options.background ?? options.source !== 'resume';
+    const classified = turnTierFacts({
+      source: options.source,
+      channel: options.channel ?? 'web',
+      prompt,
+      background,
+      proactive: options.proactive === true,
+      media: false,
+    });
     const inserted = await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after,received_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),$13,now())
+      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after,received_at,tier,tier_rule)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),$13,now(),$14,$15)
        ON CONFLICT (owner_id,source_id) WHERE source_id IS NOT NULL DO NOTHING RETURNING id`,
       [
         id,
@@ -899,12 +927,14 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
         options.sourceId ?? null,
         prompt,
         options.channel ?? 'web',
-        options.background ?? options.source !== 'resume',
+        background,
         options.channelSourceId ?? null,
         sessionId ?? null,
         options.parentTurnId ?? null,
         options.proactive ?? null,
         options.startAfter ?? null,
+        classified.tier,
+        classified.rule,
       ],
     );
     if (!inserted.rowCount)
@@ -1209,9 +1239,18 @@ export async function submitUserMessage(
       sessionId === thread.id &&
       !String(options.sourceId ?? '').startsWith('reaction-reply:');
     const startAfter = coalesce ? new Date(Date.now() + burstCoalesceMs) : null;
+    const background = question?.background ?? false;
+    const classified = turnTierFacts({
+      source: 'user',
+      channel,
+      prompt: options.prompt ?? text,
+      background,
+      proactive: false,
+      media: attachments.length > 0,
+    });
     await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
-       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',$12,now())`,
+      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at,tier,tier_rule)
+       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',$12,now(),$13,$14)`,
       [
         turnId,
         ownerId,
@@ -1221,10 +1260,12 @@ export async function submitUserMessage(
         options.prompt ?? text,
         channel,
         sessionId,
-        question?.background ?? false,
+        background,
         question?.id ?? null,
         live ? 'queued' : 'cancelled',
         startAfter,
+        classified.tier,
+        classified.rule,
       ],
     );
     if (taskTarget) await taskTarget.record(turnId);
