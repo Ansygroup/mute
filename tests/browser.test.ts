@@ -10378,3 +10378,38 @@ test('disposing the browser service removes its namespaced disk cache', async ()
   assert.equal(existsSync(cacheRoot), false);
   await rm(dataRoot, { recursive: true, force: true });
 });
+
+test('a project keeps its profile across a restart, and the flag off still reaps every other profile', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-project-'));
+  const fixture = stagedLoginBrowser();
+  const runtime = join(directory, 'runtime');
+  try {
+    for (const dir of ['profiles/owner', 'profiles/project-keepme'])
+      await mkdir(join(runtime, dir), { recursive: true });
+    await writeFile(join(runtime, 'profiles/project-keepme/data'), 'synthetic');
+    const on = createBrowserFixture({ dataRoot: directory, run: fixture.run, perProject: true });
+    await on.act('thread-a', { action: 'open', url: 'https://1.1.1.1/login' });
+    assert.ok(
+      (await readdir(join(runtime, 'profiles'))).includes('project-keepme'),
+      'a launch keeps a project profile that is still in use',
+    );
+    await on.dispose();
+    const again = createBrowserFixture({ dataRoot: directory, run: fixture.run, perProject: true });
+    await again.act('thread-a', { action: 'open', url: 'https://1.1.1.1/login' });
+    assert.ok(
+      (await readdir(join(runtime, 'profiles'))).includes('project-keepme'),
+      'a second launch keeps the same project profile',
+    );
+    await again.dispose();
+    const off = createBrowserFixture({ dataRoot: directory, run: fixture.run });
+    await off.act('thread-a', { action: 'open', url: 'https://1.1.1.1/login' });
+    assert.deepEqual(
+      await readdir(join(runtime, 'profiles')),
+      ['owner'],
+      'with the flag off the owner launch still reaps every other profile',
+    );
+    await off.dispose();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
