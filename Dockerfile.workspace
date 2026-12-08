@@ -25,7 +25,35 @@ COPY --chmod=555 src/providers/docker/workspace-ready.py /usr/local/bin/nod-read
 COPY src/providers/docker/workspace-artifacts.txt /tmp/workspace-artifacts.txt
 RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt
 COPY --from=rtk --chmod=555 /opt/rtk/bin/rtk /usr/local/bin/rtk
-COPY --chmod=555 scripts/*.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/changelog-gen.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/cheatsheet.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/chunk-text.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/code-stats.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/crew-run.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/cron-explain.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/currency-convert.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/daily-briefing.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/design-check.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/design-review.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/doc-search.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/expenses.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/habits.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/hn-top.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/icon-get.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/json-fix.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/lead-score.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/link-check.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/meeting-notes.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/memory-note.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/pomodoro.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/price-watch.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/prompt-check.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/quick-note.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/reflect.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/seo-check.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/slides-build.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/spec-init.mjs /tmp/mute-scripts/
+COPY --chmod=555 scripts/summarize-url.mjs /tmp/mute-scripts/
 COPY --chmod=444 .agents/crews/*.json /opt/mute/.agents/crews/
 COPY src/providers/docker/workspace-scripts.txt /tmp/workspace-scripts.txt
 RUN mkdir -p /opt/mute/scripts && while read -r name; do [ -n "$name" ] && install -m 555 "/tmp/mute-scripts/$name" "/opt/mute/scripts/$name"; done < /tmp/workspace-scripts.txt && rm -rf /tmp/mute-scripts /tmp/workspace-scripts.txt

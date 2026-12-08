@@ -65,6 +65,24 @@ for (const name of shipped.keys())
   if (!existsSync(join('scripts', name)))
     problems.push(`${LIST}: scripts/${name} does not exist, so the image build would fail`);
 
+// The image can only install what the build context carries, and the desktop runtime pack can only
+// Build from what its input list names. All three have to agree or the image stops building.
+const dockerfile = readFileSync('Dockerfile.workspace', 'utf8');
+const ignore = readFileSync('.dockerignore', 'utf8');
+const runtimeInputs = readFileSync('desktop/scripts/runtime-inputs.mjs', 'utf8');
+for (const name of listed) {
+  if (!dockerfile.includes(`COPY --chmod=555 scripts/${name} `))
+    problems.push(`Dockerfile.workspace: no COPY for scripts/${name}`);
+  if (!ignore.includes(`!scripts/${name}`))
+    problems.push(`.dockerignore: scripts/${name} is not in the build context`);
+  if (!runtimeInputs.includes(`'scripts/${name}'`))
+    problems.push(`desktop/scripts/runtime-inputs.mjs: scripts/${name} is not a runtime input`);
+}
+if (!ignore.includes('!.agents/crews/content.json'))
+  problems.push('.dockerignore: .agents/crews/content.json is not in the build context');
+if (!runtimeInputs.includes("'.agents/crews/content.json'"))
+  problems.push('desktop/scripts/runtime-inputs.mjs: .agents/crews/content.json is missing');
+
 if (problems.length) {
   console.error(problems.join('\n'));
   console.error(
