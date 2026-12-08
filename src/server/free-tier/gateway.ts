@@ -17,6 +17,7 @@ import {
   type RouterState,
 } from './router.ts';
 import { freeTierChain } from './providers.ts';
+import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 
 /**
@@ -295,12 +296,45 @@ export function registerFreeTierGateway(
 
   const cacheKey = (raw: string) => createHash('sha256').update(raw).digest('hex');
 
+  /**
+   * The ceiling the gateway itself has to fit, before any provider is chosen.
+   *
+   * A request that leaves the runtime is trimmed by the budget on its way out, but a
+   * connection pointed at this gateway never makes that call: the gateway is the endpoint,
+   * so the same fit has to run here, on the way in, before a provider is asked to take it.
+   * Measured 2026-12-08: an 18,254-character turn with 13,955 characters of messages and
+   * the compact 4,183-character tool schema was refused by every provider in the chain and
+   * answered 503 at 2.0 s without producing a token.
+   */
+  const inboundCeiling = () =>
+    chain.reduce<number>(
+      (lowest, provider) => Math.min(lowest, provider.requestChars ?? lowest),
+      Number.POSITIVE_INFINITY,
+    );
+
   app.post('/v1/chat/completions', async (request, reply) => {
-    const body = (request.body ?? {}) as Record<string, unknown>;
+    let body = (request.body ?? {}) as Record<string, unknown>;
     if (body.stream === true)
       return reply
         .code(400)
         .send({ error: { message: 'Streaming is not supported by the free-tier gateway yet.' } });
+    const ceiling = inboundCeiling();
+    const fitted = Number.isFinite(ceiling)
+      ? fitRequestBody(JSON.stringify(body), ceiling)
+      : undefined;
+    if (fitted) {
+      console.warn(
+        `[free-tier] trimmed inbound ${fitted.dropped} message(s) and ${fitted.droppedTools.length} tool(s) ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}`,
+      );
+      // A body still over the ceiling after every drop cannot be served by any provider,
+      // So it is refused here with the same plain sentence the runtime uses.
+      if (fitted.overCap)
+        return reply
+          .code(413)
+          .type('application/json')
+          .send({ error: { message: REQUEST_OVER_BUDGET } });
+      body = JSON.parse(fitted.body) as Record<string, unknown>;
+    }
     const raw = JSON.stringify(body);
     const oversized = oversizedRequest(raw, body);
     if (oversized) console.warn(oversized);

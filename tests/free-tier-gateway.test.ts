@@ -535,3 +535,59 @@ test('a provider that hangs costs the attempt ceiling, not the request', async (
   handle.close();
   delete process.env.B_KEY;
 });
+
+const limited: FreeProvider = {
+  name: 'l-limited',
+  baseUrl: 'http://l',
+  model: 'l-1',
+  requestChars: 16_000,
+};
+
+test('the gateway trims an oversized inbound turn before any provider is asked', async () => {
+  const seen: string[] = [];
+  const capture = (async (_input: unknown, init?: { body?: string }) => {
+    seen.push(String(init?.body));
+    return okResponse('l');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([limited], capture);
+  const messages = [
+    { role: 'system', content: 's'.repeat(8_000) },
+    ...Array.from({ length: 6 }, () => ({ role: 'user', content: 'm'.repeat(2_000) })),
+  ];
+  const sent = JSON.stringify({ model: 'mute-free', messages });
+  assert.ok(sent.length > 16_000, `sized ${sent.length}`);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'mute-free', messages },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.ok(seen[0].length <= 16_000, `upstream got ${seen[0].length}`);
+  assert.ok(seen[0].length < sent.length, 'the upstream body was trimmed');
+  handle.close();
+});
+
+test('a turn that cannot fit even after trimming is refused with the plain sentence', async () => {
+  let asked = 0;
+  const capture = (async () => {
+    asked += 1;
+    return okResponse('l');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([limited], capture);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: {
+      model: 'mute-free',
+      messages: [
+        { role: 'system', content: 's'.repeat(20_000) },
+        { role: 'user', content: 'hello' },
+      ],
+    },
+  });
+  assert.equal(res.statusCode, 413);
+  assert.match(res.body, /too long to send/);
+  assert.equal(res.body.includes('l-limited'), false, 'no provider name');
+  assert.equal(asked, 0, 'no provider was asked');
+  handle.close();
+});

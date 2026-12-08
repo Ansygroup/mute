@@ -49,10 +49,13 @@ test('the measured failing turn is trimmed under the ceiling', () => {
   assert.deepEqual(fitted.droppedTools, ['read'], 'the loaded tool went before any message');
 });
 
-test('a body with nothing it may drop is not reported as trimmed', () => {
+test('a body with nothing it may drop is reported as over the cap, not as trimmed', () => {
   const oversized = body([message('system', 20_000), message('user', 20_000)]);
   const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
-  assert.equal(fitted, undefined);
+  assert.ok(fitted, 'a body over the cap is never reported as fine');
+  assert.equal(fitted.overCap, true);
+  assert.equal(fitted.dropped, 0);
+  assert.deepEqual(fitted.droppedTools, []);
 });
 
 test('a body that cannot fit even after every drop says so instead of hiding it', () => {

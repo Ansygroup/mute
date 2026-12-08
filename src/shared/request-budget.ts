@@ -140,7 +140,20 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
     dropped += 1;
     next = size([...leading, ...kept]);
   }
-  if (dropped === 0 && droppedTools.length === 0) return undefined;
+  if (dropped === 0 && droppedTools.length === 0) {
+    // Nothing could be dropped and the body is over the cap. Saying so is the point: a
+    // Caller that treats this as "no trim needed" sends a body the provider has already
+    // Promised to refuse.
+    return {
+      body,
+      cap,
+      before: body.length,
+      after: body.length,
+      dropped: 0,
+      droppedTools: [],
+      overCap: true,
+    };
+  }
   const fitted = {
     ...(parsed as object),
     messages: [...leading, ...kept],
