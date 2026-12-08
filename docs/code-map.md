@@ -203,7 +203,7 @@ The procedural half of the tool surface: 94 guides under `src/runtime/skills/<na
 
 **Wiring.** `createDefaultAdapters` builds `createContainerBrowserComputer({ dataRoot })` (composition 587) and passes it to `createAgentRuntime` as the `Computer`. The server exposes `/api/browser`, `/api/browser/screen`, `/api/browser/live`, `/api/browser/neko`, and the `/api/browser-handoff/*` routes that stream frames to the owner and take input back.
 
-**Gaps.** The browser container is `read_only` with `mem_limit: 8g` and `NOD_BROWSER_CPUS` defaulting to 6, so a heavy page fails inside the container with no server-side signal beyond a bridge timeout. `deployment/neko/` is a separate live-view path; its relationship to `browser-neko.ts` is `unverified`.
+**Gaps.** The browser container is `read_only` with `mem_limit: 8g`, lowered by `pnpm start` on a smaller Docker daemon, and `NOD_BROWSER_CPUS` defaulting to 6, so a heavy page fails inside the container with no server-side signal beyond a bridge timeout. `deployment/neko/` is a separate live-view path; its relationship to `browser-neko.ts` is `unverified`.
 
 ---
 
