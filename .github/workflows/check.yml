@@ -126,7 +126,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/whisper
-          key: whisper-runtime-${{ runner.os }}-v1.9.5-small
+          key: whisper-runtime-${{ runner.os }}-v1.9.5-static-small
       - name: Speech-to-text runtime
         run: |
           set -euo pipefail
@@ -145,7 +145,7 @@ jobs:
           sudo apt-get install -y -qq cmake || { echo "::error::Infrastructure: cmake install failed."; exit 1; }
           fetch https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz /tmp/whisper.tar.gz
           tar xzf /tmp/whisper.tar.gz -C /tmp
-          cmake -S /tmp/whisper.cpp-1.9.5 -B /tmp/whisper-build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
+          cmake -S /tmp/whisper.cpp-1.9.5 -B /tmp/whisper-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
           cmake --build /tmp/whisper-build -j4 --target whisper-cli
           cp /tmp/whisper-build/bin/whisper-cli "$RUNNER_TEMP/whisper/"
           fetch https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin "$RUNNER_TEMP/whisper/ggml-small.bin"
