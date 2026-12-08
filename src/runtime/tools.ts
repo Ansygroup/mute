@@ -40,6 +40,7 @@ import {
   type BrowserObservation,
 } from '../ports/computer.ts';
 import { fileBytes, fileMimeType } from '../shared/files.ts';
+import { pdfText } from '../shared/pdf-text.ts';
 import { basename } from 'node:path';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { actionLink, paymentExplanation, paymentInvitation } from './communication.ts';
@@ -2231,10 +2232,17 @@ export function nodTools(
         throw new Error('Reading a workspace file is unavailable in this runtime.');
       const path = p.path.trim();
       if (!path) throw new Error('workspace_read needs {path}: the attachment workspaceFile.');
-      const bytes = await context.readWorkspaceFile(path, workspaceReadBytes);
-      if (bytes.subarray(0, 8_192).includes(0))
-        throw new Error(`workspace_read reads text files, and ${basename(path)} is not text.`);
-      const content = new TextDecoder().decode(bytes);
+      let bytes = await context.readWorkspaceFile(path, workspaceReadBytes);
+      // A PDF is binary, so the text-only rule refused the attachment the owner sends most.
+      // Its text comes out in process instead of a refusal.
+      const pdf = new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
+      if (pdf && !new TextDecoder().decode(bytes.subarray(-1_024)).includes('%%EOF'))
+        bytes = await context.readWorkspaceFile(path, 16 * 1024 * 1024);
+      if (!pdf && bytes.subarray(0, 8_192).includes(0))
+        throw new Error(
+          `workspace_read reads text files and PDFs, and ${basename(path)} is neither.`,
+        );
+      const content = pdf ? await pdfText(bytes) : new TextDecoder().decode(bytes);
       const file = basename(path);
       const mimeType = fileMimeType(file);
       const parts = skillParts(content);
