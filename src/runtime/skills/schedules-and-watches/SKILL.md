@@ -1,5 +1,5 @@
 ---
-tools: nod
+tools: mute
 ---
 
 # Schedules and watches
