@@ -40,3 +40,43 @@ implements it. States: **exists** (Mute does it today), **partial** (some of it)
 | Skills                     | Learn a skill file with steps and when to use it           | partial | tokens saved on a task that needs no skill             |
 | Self direction             | Plan alone, decide alone, act alone                        | partial | decisions taken alone per day, and how many were right |
 | Speed                      | Answer at once, first token fast                           | partial | time to first token                                    |
+
+## Files: what Mute reads
+
+The box Mute works in already ships the libraries for every format below: LibreOffice (Writer,
+Calc, Impress), the Python readers for Word, Excel and PowerPoint, an image library, an OCR
+engine in eight languages, a speech-to-text engine with a model, ffmpeg, a PDF text extractor and
+an archive tool. The gap in most rows is therefore a connection in the reading path, not a missing
+library. A format is only **exists** when an attachment of that format comes back as text (or as an
+image a model can see) without the owner asking for a separate step.
+
+| Format             | Mute    | The number that proves it                                                                                                                                |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF, text          | exists  | characters returned from a real PDF                                                                                                                      |
+| Word (.docx)       | missing | characters returned from a real .docx: none yet                                                                                                          |
+| Excel (.xlsx)      | missing | rows and values returned from a real .xlsx: none yet                                                                                                     |
+| PowerPoint (.pptx) | missing | slide text returned from a real .pptx: none yet                                                                                                          |
+| Images             | partial | images seen by a vision model; characters read by OCR                                                                                                    |
+| Audio              | partial | a voice note is transcribed on arrival; an audio file attachment reaches a model that reads audio natively, with no transcript fallback for other models |
+| Video              | missing | frames sampled at timestamps and summarised: none yet                                                                                                    |
+| Mail file (.eml)   | missing | headers and body returned from a real .eml: none yet                                                                                                     |
+| SVG, CSV, JSON     | exists  | read as text                                                                                                                                             |
+
+## Files: what Mute produces
+
+| Output                                    | Mute              | The number that proves it                                                                                                               |
+| ----------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Word (.docx) from nothing                 | partial           | the box can write one through its own libraries; no single-step writer yet                                                              |
+| Excel (.xlsx) with rows and formulas      | partial           | same                                                                                                                                    |
+| PowerPoint (.pptx) with slides and images | partial           | same                                                                                                                                    |
+| PDF from a document                       | partial           | the box converts one through LibreOffice or Ghostscript                                                                                 |
+| An image, generated                       | missing           | decided: no image model is added                                                                                                        |
+| An existing image, edited                 | partial           | the box's image library can edit one; no single-step editor yet                                                                         |
+| Speech from text                          | missing, deferred | a speech engine is supported in the code, but neither the binary nor a voice is installed; a voice alone is 60 to 100 MB, so this waits |
+| Video                                     | missing           | ffmpeg can cut and join; generating one from text is decided against                                                                    |
+| An archive (.zip)                         | partial           | the box has an archiver and the codebase has a tar reader                                                                               |
+
+Every row above that says **missing** or **partial** is closed by a connection in the reading or
+writing path, and each one is only done when a real attachment of that format comes back with a
+measured character count in a test. A reader that returns zero characters is worse than no reader,
+because it lets the assistant tell the owner it read a file it did not read.
