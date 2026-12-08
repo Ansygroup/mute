@@ -64,6 +64,7 @@ const inputs = [
   'scripts/seo-check.mjs',
   'scripts/slides-build.mjs',
   'scripts/spec-init.mjs',
+  'scripts/security-review.mjs',
   'scripts/summarize-url.mjs',
   '.agents/crews/content.json',
 ];

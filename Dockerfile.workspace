@@ -55,6 +55,7 @@ COPY --chmod=555 scripts/reflect.mjs /opt/mute/scripts/reflect.mjs
 COPY --chmod=555 scripts/seo-check.mjs /opt/mute/scripts/seo-check.mjs
 COPY --chmod=555 scripts/slides-build.mjs /opt/mute/scripts/slides-build.mjs
 COPY --chmod=555 scripts/spec-init.mjs /opt/mute/scripts/spec-init.mjs
+COPY --chmod=555 scripts/security-review.mjs /opt/mute/scripts/security-review.mjs
 COPY --chmod=555 scripts/summarize-url.mjs /opt/mute/scripts/summarize-url.mjs
 COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
 RUN mkdir -p /workspace /home/node/.local/bin && chown -R node:node /workspace /home/node
