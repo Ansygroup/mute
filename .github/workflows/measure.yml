@@ -1,0 +1,60 @@
+name: measure
+
+# The owner asked for the device numbers on a CI runner, so they come from a
+# machine that is not his: boot to first message, idle RSS after five minutes,
+# peak RAM and CPU during a real task, and every error by severity.
+# The numbers land in the `measure` artifact with the server log beside them.
+
+on:
+  workflow_dispatch:
+  # Merging this file is the one push that should measure: it runs the numbers
+  # once on main, so the artifact exists without anyone dispatching by hand.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/measure.yml'
+      - '.github/measure/**'
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: measure
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: mute
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/mute
+      NOD_AUTH_TOKEN: measure-token-0123456789abcdef
+      NOD_DATA_ROOT: ${{ github.workspace }}/.measure-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Measure
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: bash .github/measure/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measure
+          path: measure/
+          if-no-files-found: warn
