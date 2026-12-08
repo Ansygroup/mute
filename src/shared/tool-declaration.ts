@@ -59,8 +59,8 @@ export function shallowDeclaration<T extends { description?: string; parameters?
 ): T {
   const compact = compactDeclaration(tool);
   if (compact.parameters === undefined) return compact;
-  // A strict-provider declaration carries the same schema a second time under `strict`, so the card
-  // shape is compacted in both places or the request keeps paying for it twice.
+  // A strict-provider declaration carries the same schema a second time under `strict`.
+  // The card shape is compacted in both places, or the request pays for it twice.
   const strict = (compact as { strict?: unknown }).strict;
   return {
     ...compact,
