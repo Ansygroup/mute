@@ -25,6 +25,6 @@ export function shouldAlert(input: AlertInput): AlertDecision {
   if (!previous) return { alert: true, reason: 'new' };
   if (previous.status === 'resolved') return { alert: true, reason: 'regressed' };
   if (previous.lastAlertAt === null) return { alert: true, reason: 'window' };
-  if (now - previous.lastAlertAt > windowMs) return { alert: true, reason: 'window' };
+  if (now - previous.lastAlertAt >= windowMs) return { alert: true, reason: 'window' };
   return { alert: false, reason: null };
 }
