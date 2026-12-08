@@ -12,11 +12,13 @@
  * default path rather than a fresh sign-in.
  */
 
+import { BrowserActionError, type BrowserAction, type Computer } from '../ports/computer.ts';
+
 export type AccountSessionEntry = {
   at: number;
   account: string;
   agent: string;
-  action: 'acquired' | 'reused' | 'released' | 'refused';
+  action: 'acquired' | 'reused' | 'released' | 'refused' | 'unlocked';
   detail?: string;
 };
 
@@ -96,12 +98,20 @@ export function createAccountSessions(options: { logLimit?: number; now?: () => 
         record({ at: now(), account, agent, action: 'refused', detail: current.agent });
         return { ok: false, reason, holder: { agent: current.agent, since: current.since } };
       }
-      await new Promise((resolve) => setTimeout(resolve, Math.min(250, Math.max(1, deadline - now()))));
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.min(250, Math.max(1, deadline - now()))),
+      );
     }
+  }
+
+  /** A session that opened without declaring its account. Recorded so the omission shows. */
+  function noteUnlocked(agent: string, detail?: string) {
+    record({ at: now(), account: '', agent, action: 'unlocked', detail });
   }
 
   return {
     acquire,
+    noteUnlocked,
     held: heldBy,
     log: () => entries.slice(),
     size: () => held.size,
@@ -109,3 +119,89 @@ export function createAccountSessions(options: { logLimit?: number; now?: () => 
 }
 
 export type AccountSessions = ReturnType<typeof createAccountSessions>;
+
+/**
+ * Put the account lock in front of a browser.
+ *
+ * An `open` that carries an accountKey takes the lease before the page opens and keeps it
+ * until that session closes, so a second agent on the same account is refused instead of
+ * signing in again. Every way a session ends releases the lease: close, clear, discard,
+ * dispose, an abort, and an open that throws. An open with no accountKey still runs, and is
+ * logged as unlocked, so an account-touching session that forgot to declare itself is
+ * visible afterwards rather than silent.
+ */
+export function withAccountLock(
+  computer: Computer,
+  sessions: AccountSessions,
+  options: { agentFor?: (threadId: string) => string; waitMs?: number } = {},
+): Computer {
+  const agentFor = options.agentFor ?? ((threadId: string) => `thread:${threadId}`);
+  const leases = new Map<string, Map<string, AccountSessionLease>>();
+  const heldByThread = (threadId: string) => {
+    const current = leases.get(threadId) ?? new Map<string, AccountSessionLease>();
+    leases.set(threadId, current);
+    return current;
+  };
+  const releaseThread = (threadId: string) => {
+    const current = leases.get(threadId);
+    if (!current) return;
+    for (const lease of current.values()) lease.release();
+    leases.delete(threadId);
+  };
+
+  return {
+    ...computer,
+    async act(threadId: string, input: BrowserAction, signal?: AbortSignal) {
+      if (input.action !== 'open') return computer.act(threadId, input, signal);
+      const accountKey = input.accountKey;
+      if (!accountKey) {
+        sessions.noteUnlocked(agentFor(threadId), input.url);
+        return computer.act(threadId, input, signal);
+      }
+      const result = await sessions.acquire(accountKey, agentFor(threadId), {
+        waitMs: options.waitMs ?? 0,
+        signal,
+      });
+      if (!result.ok) throw new BrowserActionError('browser_account_in_use', result.reason);
+      const current = heldByThread(threadId);
+      const previous = current.get(accountKey);
+      if (previous && previous.since !== result.lease.since) previous.release();
+      current.set(accountKey, result.lease);
+      try {
+        return await computer.act(threadId, input, signal);
+      } catch (error) {
+        result.lease.release();
+        current.delete(accountKey);
+        throw error;
+      }
+    },
+    async close(threadId: string) {
+      try {
+        await computer.close(threadId);
+      } finally {
+        releaseThread(threadId);
+      }
+    },
+    async clear(threadId: string) {
+      try {
+        await computer.clear(threadId);
+      } finally {
+        releaseThread(threadId);
+      }
+    },
+    async discard(threadId: string) {
+      try {
+        await computer.discard(threadId);
+      } finally {
+        releaseThread(threadId);
+      }
+    },
+    async dispose() {
+      try {
+        await computer.dispose();
+      } finally {
+        for (const threadId of [...leases.keys()]) releaseThread(threadId);
+      }
+    },
+  };
+}

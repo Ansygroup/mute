@@ -38,6 +38,8 @@ const browserErrors = {
   browser_target_changed:
     'Mute could not confirm it was still on the page and control it checked, so nothing was done. Take a fresh snapshot and choose the control again.',
   browser_script_writes: 'This script changes the page, so it needs a check before it runs.',
+  browser_account_in_use:
+    'This account is already signed in from another session, so Mute did not sign in again. Wait for that session to finish: a second sign-in can get the account locked.',
   browser_download_control:
     'This control is not a download link. Click it, then download without a selector to save the file it starts.',
 } as const;
