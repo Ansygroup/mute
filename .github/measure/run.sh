@@ -9,6 +9,7 @@
 set -u
 
 out="${GITHUB_WORKSPACE:-$PWD}/measure"
+probe="$(cd "$(dirname "$0")" && pwd)/handle-probe.mjs"
 mkdir -p "$out"
 base="http://127.0.0.1:4310"
 log="$out/server.log"
@@ -31,8 +32,11 @@ say "hardware: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ */
 
 # --- 1. boot -----------------------------------------------------------------
 start=$(date +%s%3N)
+# --import loads the probe before the server, so every file watcher is counted with the
+# stack that asked for it. The report's `fs_event` count says how many, never who.
 node --experimental-transform-types --report-on-signal --report-signal=SIGUSR2 \
-  --report-directory="$out" src/server/index.ts >"$log" 2>&1 &
+  --report-directory="$out" --import "$probe" \
+  src/server/index.ts >"$log" 2>&1 &
 server=$!
 say "server pid $server"
 
@@ -135,6 +139,10 @@ memory_sample() { # label
   rm -f "$report"
   [ -n "$sample" ] || return 0
   jq --argjson sample "$sample" '. + [$sample]' "$samples" >"$samples.next" && mv "$samples.next" "$samples"
+  # The types by name, not just the total: a thousand sockets and a thousand watchers are
+  # two different problems, and the total alone cannot tell them apart.
+  say "handles $1: $(jq -c '.handle_types' <<<"$sample")"
+  say "watchers $1: $(grep -o '\[watch-probe\] summary.*' "$log" | tail -1)"
 }
 
 # --- 2. idle memory over time ------------------------------------------------
