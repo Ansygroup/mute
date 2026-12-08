@@ -1,6 +1,8 @@
 name: nod-local
-# pnpm start lowers both memory limits to an eighth of the Docker daemon's memory when that is
-# smaller; direct Compose runs use the defaults below.
+# The defaults below fit a machine of 8 GB or less: the browser gets 1536m, which is the ceiling
+# that turns its two-session mode on, and the workspace gets 2 GB. Raise NOD_BROWSER_MEMORY and
+# NOD_WORKSPACE_MEMORY on a bigger machine. pnpm start works the ceilings out from the Docker
+# daemon instead, at an eighth of its memory and never above 8g.
 services:
   postgres:
     image: postgres:17-alpine
@@ -30,7 +32,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     pids_limit: 4096
-    mem_limit: ${NOD_BROWSER_MEMORY:-8g}
+    mem_limit: ${NOD_BROWSER_MEMORY:-1536m}
     cpus: ${NOD_BROWSER_CPUS:-6}
     shm_size: 1g
     networks: [browser]
@@ -61,7 +63,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 4096
-    mem_limit: ${NOD_WORKSPACE_MEMORY:-8g}
+    mem_limit: ${NOD_WORKSPACE_MEMORY:-2048m}
     cpus: ${NOD_WORKSPACE_CPUS:-4}
     volumes:
       - ${NOD_DATA_ROOT:-./.local}/workspaces:/workspace
