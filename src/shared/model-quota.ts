@@ -243,7 +243,32 @@ function readFailure(text: string) {
   return { start, end, reasons };
 }
 
+/**
+ * The refusal a provider sends when a request is over its size limit, and the sentence
+ * the owner reads instead.
+ *
+ * Measured 2026-12-08 on a clean install: a request over the free tier's cap came back as
+ * "The model request failed: compatible / openai-fast: 413 ... Prompt too long for the
+ * free Classic API: 16,000 characters max ... use long prompts and every model with a
+ * Pollinations API key at https://enter.pollinations.ai". That names the connection, the
+ * model behind it and a paid upsell, and none of it is something the owner can act on.
+ * The repo rule is that no error the owner sees names the model behind it, so the whole
+ * sentence is replaced here; the provider's own words stay in the log.
+ */
+export const REQUEST_TOO_LONG =
+  'That request was too long to send, so it was not sent. Shorten the message, or attach the content as a file and ask again.';
+
+const oversizeFailure =
+  /\b413\b|PAYLOAD_TOO_LARGE|prompt too long|request (?:is )?too (?:long|large)|maximum context length|context_length_exceeded|string too long/i;
+
+/** The plain sentence when this failure is a request the provider refused for its size. */
+export function requestTooLong(text: string): string | undefined {
+  return oversizeFailure.test(text) ? REQUEST_TOO_LONG : undefined;
+}
+
 export function modelFailureReason(text: string): string {
+  const plain = requestTooLong(text);
+  if (plain) return plain;
   const { start, end, reasons } = readFailure(text);
   if (start === -1 || end <= start) return text;
   const rest = reasons.reduce(
