@@ -2,6 +2,8 @@
 
 Every row comes from the measure workflow on a GitHub Actions runner, not from the owner device.
 
+The rows before 2026-12-08T15:44Z measured a development server, which starts the Vite bundler: their idle RSS near 1.1 GB is the bundler, not Mute. Rows from that time on measure the production server, and the two are not comparable.
+
 | When (UTC)        | main     | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors            | Runner                                            |
 | ----------------- | -------- | ------------- | -------------------- | ------------- | ------------- | ----------------- | ------------------------------------------------- |
 | 2026-12-08T10:41Z | 2e9e3dbf | 5095 ms       | 1101848 KB           | 1217340       | 80.9          | request_failed= 1 | AMD EPYC 9V45 96-Core Processor, 4 cores, 15.6 GB |
