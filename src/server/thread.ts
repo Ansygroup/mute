@@ -23,7 +23,11 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory } from '../shared/history-cap.ts';
-import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts';
+import {
+  modelFailureAdvice,
+  modelFailureReason,
+  requestTooLong,
+} from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
