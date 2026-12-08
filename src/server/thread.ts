@@ -2825,6 +2825,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     const stageUploads = async (
       items: StoredAttachment[],
       inputAttachments: StoredAttachment[] = [],
+      options: { transcribeAudio?: boolean } = {},
     ) => {
       const ids = items.map((item) => String(item?.id ?? '')).filter(Boolean);
       const uploads = ids.length
@@ -2859,6 +2860,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       }
       // A voice note is transcribed before it reaches a turn; a file attached as audio was not,
       // So a model that cannot listen to it saw only the file name.
+      if (options.transcribeAudio === false) return staged;
       for (const item of staged) {
         if (!item.id || !item.mimeType.startsWith('audio/')) continue;
         if (!dependencies.speech.transcriptionConfigured || !dependencies.speech.transcribe) break;
@@ -2906,7 +2908,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       await ensureCurrent();
       return bytes;
     };
-    const attachments = await stageUploads(loaded.uploads, loaded.inputAttachments);
+    const attachments = await stageUploads(loaded.uploads, loaded.inputAttachments, {
+      transcribeAudio: loaded.audioCaption === undefined,
+    });
     const describe = ({
       attachments,
       presentation,
@@ -3250,7 +3254,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
                   ...(loadedMessage.audioCaption !== undefined
                     ? { audioCaption: loadedMessage.audioCaption }
                     : {}),
-                  attachments: await stageUploads(uploads, loadedMessage.inputAttachments),
+                  attachments: await stageUploads(uploads, loadedMessage.inputAttachments, {
+                    transcribeAudio: loadedMessage.audioCaption === undefined,
+                  }),
                   ...(replyTo ? { replyTo: describe(replyTo) } : {}),
                 });
               }
