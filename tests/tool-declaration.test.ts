@@ -1,4 +1,8 @@
-import { liteSystemPrompt } from '../src/runtime/prompt.ts';
+import {
+  isStandardSystemPrompt,
+  liteSystemPrompt,
+  standardPromptPrefix,
+} from '../src/shared/prompt-profile.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { compactDeclaration } from '../src/shared/tool-declaration.ts';
@@ -49,5 +53,15 @@ describe('the free-tier system prompt', () => {
       'too long to send',
     ])
       assert.ok(prompt.includes(rule), `the lite prompt dropped: ${rule}`);
+  });
+});
+
+describe('telling the standard prompt from a task prompt', () => {
+  test('the standard prompt is recognised by its first line', () => {
+    assert.equal(isStandardSystemPrompt(`${standardPromptPrefix} Anything after it.`), true);
+  });
+
+  test('a task or proactive prompt is not', () => {
+    assert.equal(isStandardSystemPrompt('Watch the inbox and report a change.'), false);
   });
 });

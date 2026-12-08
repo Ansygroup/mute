@@ -37,6 +37,7 @@ import {
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
+import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
 import { providerDecision } from '../../shared/no-training.ts';
 import { compactDeclaration } from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
@@ -1321,9 +1322,15 @@ export function createPiAgent(options: {
       });
       if (browser) guidelines.push(browser);
       if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
+      // A free-tier endpoint cannot carry the full prompt and the conversation at once, so a
+      // standard turn answers under the lite one. A task or proactive prompt is left alone.
+      const basePrompt =
+        freeTier && isStandardSystemPrompt(input.systemPrompt)
+          ? liteSystemPrompt()
+          : input.systemPrompt;
       const systemPrompt = guidelines.length
-        ? `${input.systemPrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
-        : input.systemPrompt;
+        ? `${basePrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
+        : basePrompt;
       let sessionModel = model;
       if (connection?.textModel && readsNativeAudio(model)) {
         const textModel = connection.textModel;
