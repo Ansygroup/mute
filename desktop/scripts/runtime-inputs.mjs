@@ -35,6 +35,9 @@ const inputs = [
   'src/providers/docker/workspace-artifacts.txt',
   'src/providers/docker/workspace-network.sh',
   'src/providers/docker/workspace-video.txt',
+  'stubs/empty-onnx-runtime/README.md',
+  'stubs/empty-onnx-runtime/index.js',
+  'stubs/empty-onnx-runtime/package.json',
 ];
 const windowsInputs = [
   'desktop/licenses/speech.md',
