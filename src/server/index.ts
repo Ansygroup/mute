@@ -9,7 +9,7 @@ import {
   publicOrigin,
   webRoot,
 } from './config.ts';
-import { devBundlerEnabled } from './dev-bundler.ts';
+import { DEV_BUNDLER_IGNORED, devBundlerEnabled } from './dev-bundler.ts';
 import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
@@ -83,7 +83,7 @@ if (devBundlerEnabled({ developmentMode, desktopMode })) {
     server: {
       middlewareMode: true,
       ws: { server: app.server },
-      watch: { ignored: ['**/.local/**', '**/.env*'] },
+      watch: { ignored: DEV_BUNDLER_IGNORED },
       fs: {
         deny: [
           '.env',
