@@ -214,7 +214,7 @@ import {
 } from './redaction.ts';
 import { createSkillOutcomes } from './skill-outcomes.ts';
 import { createLedger, limitsInput } from './ledger.ts';
-import { createLanes, laneAgent, laneComputer, liveCallLane } from './lanes.ts';
+import { createLanes, laneAgent, laneComputer, liveCallLane, type Lane } from './lanes.ts';
 import { createActivityLog } from './activity-log.ts';
 import { actionTarget, objectIds } from './action-presentation.ts';
 import { usageFileName, usagePdf } from './usage-report.ts';
@@ -1005,9 +1005,22 @@ async function initializeApplication(
   await ledger.initialize();
   await pendingCalls.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
+  // The browser lane keeps a slot for the owner's own turn, so background work
+  // Cannot take both. The class comes from the turn that is driving the browser.
+  const laneClassOf = async (browserId: string): Promise<Lane> => {
+    const running = await pool.query<{ background: boolean; proactive: boolean }>(
+      `SELECT background, proactive FROM turns
+       WHERE owner_id = $1 AND session_id = $2 AND status = 'running'
+       ORDER BY started_at DESC NULLS LAST LIMIT 1`,
+      [ownerId, browserId],
+    );
+    const turn = running.rows[0];
+    if (!turn) return 'owner';
+    return turn.background ? 'background' : turn.proactive ? 'scheduled' : 'owner';
+  };
   const lanes = options.workers === false ? undefined : createLanes(pool, ownerId);
   const { workspace } = adapters;
-  const computer = lanes ? laneComputer(adapters.computer, lanes) : adapters.computer;
+  const computer = lanes ? laneComputer(adapters.computer, lanes, laneClassOf) : adapters.computer;
   const curator = ledger.curator(memoryCurator);
   const taskClassification = createTaskClassification({
     pool,

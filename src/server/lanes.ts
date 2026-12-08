@@ -3,6 +3,15 @@ import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Agent } from '../ports/agent.ts';
 import type { Computer } from '../ports/computer.ts';
+import {
+  canStart,
+  laneLimits,
+  nextLane,
+  type Lane,
+  type LaneLimits,
+  type LaneRequest,
+  type QueueState,
+} from '../shared/lane-limits.ts';
 import { lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
 
@@ -21,6 +30,7 @@ type LaneOptions = {
   caps?: LaneCaps;
   leaseMs?: number;
   pollMs?: number;
+  limits?: LaneLimits;
 };
 
 function laneCap(value: string | undefined, fallback: number, name: string) {
@@ -39,11 +49,65 @@ export function laneCaps(env: Record<string, string | undefined> = process.env):
   };
 }
 
+// A browser slot is held by one of three classes of work.
+// The owner keeps one, and scheduled or background work can never take it.
+export function browserLaneLimits(ceiling: number, requested?: LaneRequest): LaneLimits {
+  return laneLimits(
+    requested ?? { owner: 1, scheduled: Math.max(0, ceiling - 1), background: 0 },
+    ceiling,
+  );
+}
+
+// Which class may take the next free browser slot.
+// A class past the starvation mark goes first, then owner, scheduled, background.
+export function nextBrowserClass(
+  running: Record<Lane, number>,
+  queues: QueueState[],
+  limits: LaneLimits,
+): Lane | null {
+  return nextLane(
+    queues.filter(
+      (queue) => queue.waiting > 0 && canStart(queue.lane, running[queue.lane] ?? 0, limits),
+    ),
+  );
+}
+
+export type SlotDecision = { start: boolean; blockedBy?: 'capacity' | 'class' | 'queue' };
+
+// The browser-slot decision for one waiter, kept pure so a test can prove it.
+// Capacity and order come from lane-limits, and inside a class it is first come.
+export function browserSlotDecision(input: {
+  running: Record<Lane, number>;
+  queues: QueueState[];
+  limits: LaneLimits;
+  waiterClass: Lane;
+  arrival?: number;
+  oldest?: number;
+}): SlotDecision {
+  const { running, queues, limits, waiterClass, arrival, oldest } = input;
+  const total = running.owner + running.scheduled + running.background;
+  // Background work has no reserved slot.
+  // It takes one only when nothing else holds one, so it never blocks a waiter.
+  const capacity =
+    canStart(waiterClass, running[waiterClass] ?? 0, limits) ||
+    (waiterClass === 'background' && total === 0);
+  if (!capacity) return { start: false, blockedBy: 'capacity' };
+  const next = nextBrowserClass(running, queues, limits);
+  if (next !== null && next !== waiterClass) return { start: false, blockedBy: 'class' };
+  if (arrival !== undefined && oldest !== undefined && oldest < arrival)
+    return { start: false, blockedBy: 'queue' };
+  return { start: true };
+}
+
 export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = {}) {
   const caps = options.caps ?? laneCaps();
   const leaseMs = options.leaseMs ?? 60_000;
   const pollMs = options.pollMs ?? 2000;
+  const limits = options.limits ?? browserLaneLimits(caps.browser);
   const waiters = new Map<LaneName, Set<() => void>>();
+  // Arrival time of every browser waiter, by class.
+  // A freed slot goes to the class that has waited longest, not the next to poll.
+  const browserWaiting = new Map<Lane, number[]>();
   const renewals = new Set<ReturnType<typeof setInterval>>();
   let listener: Promise<PoolClient | undefined> | undefined;
   let initialized: Promise<unknown> | undefined;
@@ -55,10 +119,11 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
       await client.query(
         `CREATE TABLE IF NOT EXISTS lane_slots (
           owner_id text NOT NULL, lane text NOT NULL, slot integer NOT NULL,
-          lease_id uuid, holder text, expires_at timestamptz,
+          lease_id uuid, holder text, holder_class text, expires_at timestamptz,
           PRIMARY KEY (owner_id, lane, slot)
         )`,
       );
+      await client.query(`ALTER TABLE lane_slots ADD COLUMN IF NOT EXISTS holder_class text`);
       await client.query(
         `INSERT INTO lane_slots(owner_id, lane, slot)
          SELECT $1, caps.lane, s.slot
@@ -111,7 +176,8 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     renewals.delete(timer);
     await pool.query(
       `WITH released AS (
-         UPDATE lane_slots SET lease_id = NULL, holder = NULL, expires_at = NULL
+         UPDATE lane_slots
+         SET lease_id = NULL, holder = NULL, holder_class = NULL, expires_at = NULL
          WHERE owner_id = $1 AND lease_id = $2 RETURNING lane
        )
        SELECT pg_notify($3, lane) FROM released`,
@@ -119,12 +185,76 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     );
   }
 
-  async function tryAcquire(lane: LaneName, holder: string): Promise<LaneLease | undefined> {
+  async function runningByClass(): Promise<Record<Lane, number>> {
+    const running: Record<Lane, number> = { owner: 0, scheduled: 0, background: 0 };
+    const result = await pool.query<{ holder_class: string | null; count: number }>(
+      `SELECT holder_class, count(*)::int AS count FROM lane_slots
+       WHERE owner_id = $1 AND lane = 'browser' AND lease_id IS NOT NULL AND expires_at > now()
+       GROUP BY 1`,
+      [ownerId],
+    );
+    for (const row of result.rows) {
+      const name = row.holder_class as Lane | null;
+      if (name && name in running) running[name] += row.count;
+    }
+    return running;
+  }
+
+  function browserQueues(): QueueState[] {
+    const now = Date.now();
+    return [...browserWaiting.entries()]
+      .filter(([, arrivals]) => arrivals.length > 0)
+      .map(([lane, arrivals]) => ({
+        lane,
+        waiting: arrivals.length,
+        oldestWaitMs: now - Math.min(...arrivals),
+      }));
+  }
+
+  function joinBrowserQueue(waiterClass: Lane) {
+    const arrivals = browserWaiting.get(waiterClass) ?? [];
+    const arrival = Date.now();
+    arrivals.push(arrival);
+    browserWaiting.set(waiterClass, arrivals);
+    return {
+      arrival,
+      leave: () => {
+        const current = browserWaiting.get(waiterClass);
+        if (!current) return;
+        const at = current.indexOf(arrival);
+        if (at >= 0) current.splice(at, 1);
+        if (current.length === 0) browserWaiting.delete(waiterClass);
+      },
+    };
+  }
+
+  function oldestWaiter(waiterClass: Lane) {
+    const arrivals = browserWaiting.get(waiterClass);
+    return arrivals && arrivals.length > 0 ? Math.min(...arrivals) : undefined;
+  }
+
+  async function tryAcquire(
+    lane: LaneName,
+    holder: string,
+    waiterClass: Lane = 'owner',
+    arrival?: number,
+  ): Promise<LaneLease | undefined> {
     if (disposed) throw new Error('The lanes service is closed.');
     await ready();
+    if (lane === 'browser') {
+      const decision = browserSlotDecision({
+        running: await runningByClass(),
+        queues: browserQueues(),
+        limits,
+        waiterClass,
+        arrival,
+        oldest: oldestWaiter(waiterClass),
+      });
+      if (!decision.start) return undefined;
+    }
     const leaseId = randomUUID();
     const result = await pool.query<{ slot: number }>(
-      `UPDATE lane_slots SET lease_id = $4, holder = $5,
+      `UPDATE lane_slots SET lease_id = $4, holder = $5, holder_class = $7,
          expires_at = now() + $6::int * interval '1 millisecond'
        WHERE owner_id = $1 AND lane = $2 AND slot = (
          SELECT slot FROM lane_slots
@@ -134,7 +264,7 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
          FOR UPDATE SKIP LOCKED
        )
        RETURNING slot`,
-      [ownerId, lane, caps[lane], leaseId, holder, leaseMs],
+      [ownerId, lane, caps[lane], leaseId, holder, leaseMs, waiterClass],
     );
     const row = result.rows[0];
     if (!row) return undefined;
@@ -183,18 +313,28 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     });
   }
 
-  async function acquire(lane: LaneName, holder: string, signal?: AbortSignal) {
+  async function acquire(
+    lane: LaneName,
+    holder: string,
+    signal?: AbortSignal,
+    waiterClass: Lane = 'owner',
+  ) {
     if (disposed) throw new Error('The lanes service is closed.');
     await listen();
-    for (;;) {
-      signal?.throwIfAborted();
-      const lease = await tryAcquire(lane, holder);
-      if (lease) {
-        if (!signal?.aborted) return lease;
-        await lease.release();
-        signal.throwIfAborted();
+    const queue = lane === 'browser' ? joinBrowserQueue(waiterClass) : undefined;
+    try {
+      for (;;) {
+        signal?.throwIfAborted();
+        const lease = await tryAcquire(lane, holder, waiterClass, queue?.arrival);
+        if (lease) {
+          if (!signal?.aborted) return lease;
+          await lease.release();
+          signal.throwIfAborted();
+        }
+        await pause(lane, pollMs, signal);
       }
-      await pause(lane, pollMs, signal);
+    } finally {
+      queue?.leave();
     }
   }
 
@@ -203,8 +343,9 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     holder: string,
     signal: AbortSignal | undefined,
     work: () => Promise<T>,
+    waiterClass: Lane = 'owner',
   ) {
-    const lease = await acquire(lane, holder, signal);
+    const lease = await acquire(lane, holder, signal, waiterClass);
     try {
       return await work();
     } finally {
@@ -233,10 +374,11 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
     client?.release(true);
   }
 
-  return { caps, ready, tryAcquire, acquire, withLane, held, dispose };
+  return { caps, limits, ready, tryAcquire, acquire, withLane, held, dispose };
 }
 
 export type Lanes = Pick<ReturnType<typeof createLanes>, 'acquire' | 'tryAcquire'>;
+export type LaneClassOf = (browserId: string) => Promise<Lane>;
 
 const heldLanes = new AsyncLocalStorage<ReadonlySet<LaneName>>();
 
@@ -246,10 +388,11 @@ async function inLane<T>(
   holder: string,
   signal: AbortSignal | undefined,
   work: () => Promise<T>,
+  waiterClass: Lane = 'owner',
 ) {
   const held = heldLanes.getStore();
   if (held?.has(lane)) return work();
-  const lease = await lanes.acquire(lane, holder, signal);
+  const lease = await lanes.acquire(lane, holder, signal, waiterClass);
   try {
     return await heldLanes.run(new Set([...(held ?? []), lane]), work);
   } finally {
@@ -257,15 +400,23 @@ async function inLane<T>(
   }
 }
 
-export function laneComputer(base: Computer, lanes: Lanes): Computer {
+export function laneComputer(base: Computer, lanes: Lanes, classOf?: LaneClassOf): Computer {
+  const browser = async <T>(
+    browserId: string,
+    signal: AbortSignal | undefined,
+    work: () => Promise<T>,
+  ) => {
+    const waiterClass = classOf ? await classOf(browserId).catch(() => 'owner' as Lane) : 'owner';
+    return inLane(lanes, 'browser', browserId, signal, work, waiterClass);
+  };
   return {
     ...base,
-    act: (threadId, input, signal) =>
-      inLane(lanes, 'browser', threadId, signal, () => base.act(threadId, input, signal)),
-    download: (threadId, input, signal) =>
-      inLane(lanes, 'browser', threadId, signal, () => base.download(threadId, input, signal)),
-    upload: (threadId, input, signal) =>
-      inLane(lanes, 'browser', threadId, signal, () => base.upload(threadId, input, signal)),
+    act: (browserId, input, signal) =>
+      browser(browserId, signal, () => base.act(browserId, input, signal)),
+    download: (browserId, input, signal) =>
+      browser(browserId, signal, () => base.download(browserId, input, signal)),
+    upload: (browserId, input, signal) =>
+      browser(browserId, signal, () => base.upload(browserId, input, signal)),
   };
 }
 
