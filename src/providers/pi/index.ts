@@ -1687,6 +1687,13 @@ export function createPiAgent(options: {
             if (dropFailedInput(manager)) session.refreshContext();
           }
         },
+        activateTool(name: string) {
+          const tool = session.getAllTools().find((candidate) => candidate.name === name);
+          if (!tool) return false;
+          const active = session.getActiveToolNames();
+          if (!active.includes(name)) session.setActiveToolsByName([...active, name]);
+          return true;
+        },
         async abort() {
           await session.abort();
         },
