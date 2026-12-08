@@ -80,6 +80,39 @@ import { untrustedBlock } from '../../shared/untrusted.ts';
 import { providerToolSchema } from '../../shared/json-schema.ts';
 import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
 
+/**
+ * What a tool's exposure is in this request, decided once and used for both the declaration and
+ * the prompt. A tool named in the prompt but absent from the request is worse than a missing
+ * tool: the model obeys the prompt, calls it, and the provider rejects the whole turn.
+ */
+export function toolExposure(
+  tool: { name: string; eager?: boolean; deferred?: unknown },
+  options: {
+    freeTier: boolean;
+    freeTierCore: ReadonlySet<string>;
+    allowTool?: (name: string) => boolean;
+    restricted: boolean;
+    compact: boolean;
+  },
+): 'direct' | 'deferred' {
+  if (options.freeTier && !options.freeTierCore.has(tool.name)) return 'deferred';
+  if (
+    !options.allowTool &&
+    ((!options.restricted && !tool.eager) || Boolean(tool.deferred) || options.compact)
+  )
+    return 'deferred';
+  return 'direct';
+}
+
+/** The browser line. It never names a tool the request does not offer. */
+export function browserGuideline(options: { exposed: boolean; offered: boolean }) {
+  if (options.exposed)
+    return 'Use nod_browser for browser calls. In older procedures, browser means this tool.';
+  if (options.offered)
+    return 'Browser calls use nod_browser. It is not declared in this request, so load it with mute_tool_search first, then call it.';
+  return undefined;
+}
+
 function isFinalAnswer(signature: string | undefined) {
   if (!signature?.startsWith('{')) return false;
   try {
@@ -817,6 +850,14 @@ export function createPiAgent(options: {
         'write',
         'react_to_message',
       ]);
+      const exposureOf = (tool: { name: string; eager?: boolean; deferred?: unknown }) =>
+        toolExposure(tool, {
+          freeTier,
+          freeTierCore,
+          allowTool,
+          restricted: input.restricted,
+          compact: budget.compact,
+        });
       const tools: ToolDefinition[] = [
         ...sandboxTools.map((definition): ToolDefinition => ({
           ...definition,
@@ -867,8 +908,7 @@ export function createPiAgent(options: {
             : tool.deferred
               ? toolSchema(tool.parameters)
               : tool.parameters) as ToolDefinition['parameters'],
-          ...((freeTier && !freeTierCore.has(tool.name)) ||
-          (!allowTool && ((!input.restricted && !tool.eager) || tool.deferred || budget.compact))
+          ...(exposureOf(tool) === 'deferred'
             ? {
                 exposure: 'deferred' as const,
                 namespace: tool.deferred
@@ -1229,7 +1269,7 @@ export function createPiAgent(options: {
               [...extension.tools.values()].map((tool) => tool.definition),
             ),
           ]
-            .filter((tool) => !budget.compact || tool.exposure !== 'deferred')
+            .filter((tool) => tool.exposure !== 'deferred')
             .flatMap((tool) => tool.promptGuidelines ?? []),
         ),
       ];
@@ -1237,10 +1277,11 @@ export function createPiAgent(options: {
         guidelines.push(
           'Codemode can call workspace, web, app and Mute tools. Every call keeps its normal validation, owner authority, approval and stop checks. Read schemas with searchTools or describeTool when needed. Await every call and inspect its result. Use direct tool calls when you need images.',
         );
-      if (input.tools.some((tool) => tool.name === 'browser'))
-        guidelines.push(
-          'Use nod_browser for browser calls. In older procedures, browser means this tool.',
-        );
+      const browser = browserGuideline({
+        exposed: tools.some((tool) => tool.name === 'nod_browser' && tool.exposure !== 'deferred'),
+        offered: input.tools.some((tool) => tool.name === 'browser'),
+      });
+      if (browser) guidelines.push(browser);
       if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
       const systemPrompt = guidelines.length
         ? `${input.systemPrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
