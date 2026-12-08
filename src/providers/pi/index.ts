@@ -870,7 +870,7 @@ export function createPiAgent(options: {
             : tool.deferred
               ? toolSchema(tool.parameters)
               : tool.parameters) as ToolDefinition['parameters'],
-          ...((freeTier && !freeTierCore.has(tool.name)) ||
+          ...((liteProfile && !freeTierCore.has(tool.name)) ||
           (!allowTool && ((!input.restricted && !tool.eager) || tool.deferred || budget.compact))
             ? {
                 exposure: 'deferred' as const,
