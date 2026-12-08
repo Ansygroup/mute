@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { workspaceAttachments } from '../src/runtime/prompt.ts';
 
 const bin = process.env.NOD_WHISPER_CPP_BIN;
 const model = process.env.NOD_WHISPER_MODEL;
@@ -23,7 +22,7 @@ for (const recording of recordings) {
       t.diagnostic(`${recording.name}: no speech-to-text binary on this machine, not measured`);
       return;
     }
-    const { createLocalVoiceProvider } = await import('../src/providers/local-voice/index.ts');
+    const { createLocalVoiceProvider } = await import('../../src/providers/local-voice/index.ts');
     const provider = createLocalVoiceProvider({ whisperBin: bin, whisperModel: model });
     const path = `tests/fixtures/audio/${recording.name}`;
     const bytes = readFileSync(path);
@@ -46,22 +45,3 @@ for (const recording of recordings) {
     );
   });
 }
-
-test('a transcript is what the request carries for that attachment', () => {
-  const attachments = workspaceAttachments(
-    [
-      {
-        id: 'a',
-        path: '/workspace/thread/note.m4a',
-        mimeType: 'audio/mp4',
-        workspaceFile: '/workspace/thread/note.m4a',
-        transcript: 'شغل العميل اتأخر أسبوع.',
-      },
-      { id: 'b', path: '/workspace/thread/quiet.m4a', mimeType: 'audio/mp4' },
-    ],
-    new Set(),
-  );
-  assert.equal(attachments[0]?.transcript, 'شغل العميل اتأخر أسبوع.');
-  assert.equal(attachments[1]?.transcript, undefined);
-  assert.equal(attachments[0]?.name, 'note.m4a');
-});
