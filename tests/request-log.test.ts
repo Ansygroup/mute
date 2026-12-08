@@ -53,7 +53,7 @@ test('the instrument logs before sending and restores fetch when stopped', async
   const logged: string[] = [];
   const restore = instrumentFetch(true, (line) => logged.push(line));
   await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
-  assert.equal(logged.length, 4);
+  assert.equal(logged.length, 5);
   assert.equal(sent.length, 1);
   restore();
   assert.equal(globalThis.fetch === original, false);
@@ -106,6 +106,31 @@ test('a failed request is counted and logged with its status', async () => {
     failed: 1,
     rejected: 1,
   });
+  restore();
+  globalThis.fetch = original;
+});
+
+test('overlapping requests report how many are open and the highest so far', async () => {
+  const original = globalThis.fetch;
+  const release: Array<() => void> = [];
+  let hold = true;
+  globalThis.fetch = (async () => {
+    if (hold) await new Promise<void>((resolve) => release.push(resolve));
+    return new Response('ok');
+  }) as typeof globalThis.fetch;
+  const logged: string[] = [];
+  const restore = instrumentFetch(true, (line) => logged.push(line));
+  const first = globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  const second = globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const open = logged.filter((line) => line.startsWith('[inflight]'));
+  assert.deepEqual(open, ['[inflight] example.test open=1 peak=1', '[inflight] example.test open=2 peak=2']);
+  for (const resolve of release) resolve();
+  await Promise.all([first, second]);
+  hold = false;
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  const last = logged.filter((line) => line.startsWith('[inflight]')).at(-1);
+  assert.equal(last, '[inflight] example.test open=1 peak=2');
   restore();
   globalThis.fetch = original;
 });

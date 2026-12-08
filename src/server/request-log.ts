@@ -98,6 +98,12 @@ export function instrumentFetch(
   log: (line: string) => void = (line) => console.log(line),
 ): () => void {
   const original = globalThis.fetch;
+  // How many outgoing requests are open right now, and the highest seen since start.
+  // A provider that caps concurrent requests answers 429.
+  // Without this number the cap looks like a failure of the request itself.
+  // A streamed answer counts until its headers arrive.
+  let inFlight = 0;
+  let peak = 0;
   globalThis.fetch = (async (input: unknown, init?: { body?: unknown }) => {
     const url = String(input);
     const body = init?.body;
@@ -114,7 +120,15 @@ export function instrumentFetch(
     }
     if (enabled && typeof body === 'string')
       for (const line of describeRequest(url, body)) log(line);
-    const response = await original(input as never, init as never);
+    inFlight += 1;
+    if (inFlight > peak) peak = inFlight;
+    if (enabled) log(`[inflight] ${provider} open=${inFlight} peak=${peak}`);
+    let response: Response;
+    try {
+      response = await original(input as never, init as never);
+    } finally {
+      inFlight -= 1;
+    }
     if (!response.ok) {
       tally.failed += 1;
       if (response.status === 413) tally.rejected += 1;
