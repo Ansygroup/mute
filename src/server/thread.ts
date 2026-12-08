@@ -3526,8 +3526,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             [turnId, ownerId, threadId, fenceToken ?? null],
           );
           if (!safe.rowCount) return false;
+          // A refusal that states when the provider's allowance frees up is held until then.
+          // One hold per turn, 90 seconds at most, instead of retrying inside the closed window.
+          const hold = statedRetryHoldMs(reasonText, Number(turn.retry_count ?? 0));
           const retryAt = new Date(
-            Date.now() + transientRetryDelayMs(Number(turn.retry_count ?? 0)),
+            Date.now() + (hold ?? transientRetryDelayMs(Number(turn.retry_count ?? 0))),
           );
           await client.query(
             `UPDATE turns SET status='queued',retry_count=retry_count+1,started_at=NULL,
