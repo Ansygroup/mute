@@ -944,7 +944,8 @@ export function createPiAgent(options: {
             : tool.deferred
               ? toolSchema(tool.parameters)
               : tool.parameters) as ToolDefinition['parameters'],
-          ...(exposureOf({ ...tool, name: tool.name === 'browser' ? 'nod_browser' : tool.name }) === 'deferred'
+          ...(exposureOf({ ...tool, name: tool.name === 'browser' ? 'nod_browser' : tool.name }) ===
+          'deferred'
             ? {
                 exposure: 'deferred' as const,
                 namespace: tool.deferred

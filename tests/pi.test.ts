@@ -8572,9 +8572,9 @@ test('a browser tool or a guide loads the tools that go with it', async (t) => {
   const browserTools = ['browser', 'sign_in', 'pay'] as const;
   const url = 'https://people.example.test/in/synthetic';
   const browsing = { tools: browserTools, loads: ['sign_in', 'pay'] };
-  // nod_browser is declared only after the conversation loads it, so the fixture loads it the way
-  // A real turn does. The property under test is unchanged: opening a page brings sign_in and pay
-  // With it, and neither is active before the call.
+  // The browser tool is declared only after the conversation loads it, so the fixture loads it the
+  // Way a real turn does. The property under test is unchanged: opening a page brings sign_in and
+  // Pay with it, and neither is active before the call.
   for (const { calls, tools, loads } of [
     {
       ...browsing,

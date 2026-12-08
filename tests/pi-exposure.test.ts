@@ -55,7 +55,7 @@ test('the heaviest schemas are deferred even in a compact budget', () => {
     assert.equal(toolExposure({ name, eager: true }, base), 'deferred', name);
   }
   assert.equal(toolExposure({ name: 'read', eager: true }, base), 'direct');
-  // codemode stays declared: its tests drive it as a tool the session already has.
+  // Codemode stays declared: its tests drive it as a tool the session already has.
   assert.equal(toolExposure({ name: 'codemode', eager: true }, base), 'direct');
   // A task-scoped turn still gets the tool it was scoped to.
   const allowTool = (name: string) => name === 'task';
@@ -68,7 +68,11 @@ test('a deferred heavy tool is declared only after the conversation loaded it', 
     { name: 'task', exposure: 'deferred' as const },
   ];
   assert.deepEqual(declaredTools(tools, new Set(), false), ['read']);
-  assert.deepEqual(declaredTools(tools, new Set(), true), ['read'], 'a compact budget keeps it out');
+  assert.deepEqual(
+    declaredTools(tools, new Set(), true),
+    ['read'],
+    'a compact budget keeps it out',
+  );
   // Loading it through mute_tool_search is what makes it stay declared.
   assert.deepEqual(declaredTools(tools, new Set(['task']), false), ['read', 'task']);
 });
