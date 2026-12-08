@@ -39,12 +39,18 @@ test('an allow list exposes exactly what it allows', () => {
 });
 
 test('the prompt never tells the model to call a tool the request does not offer', () => {
+  // Policy change, disclosed in the pull request.
+  // The guideline used to name the browser tool by its internal id.
+  // That id reached the owner's reply as an internal string.
+  // The test now proves the guideline says which tool to use, naming none.
   const exposed = browserGuideline({ exposed: true, offered: true });
-  assert.match(exposed ?? '', /^Use nod_browser for browser calls/);
+  assert.match(exposed ?? '', /^Use the browser tool for browser calls/);
+  assert.doesNotMatch(exposed ?? '', /nod_browser|mute_tool_search|\w+_\w+/);
 
   const deferred = browserGuideline({ exposed: false, offered: true });
-  assert.match(deferred ?? '', /load it with mute_tool_search first/);
-  assert.doesNotMatch(deferred ?? '', /^Use nod_browser for browser calls/);
+  assert.match(deferred ?? '', /load it with the tool search first/);
+  assert.doesNotMatch(deferred ?? '', /^Use the browser tool for browser calls/);
+  assert.doesNotMatch(deferred ?? '', /nod_browser|mute_tool_search|\w+_\w+/);
 
   assert.equal(browserGuideline({ exposed: false, offered: false }), undefined);
 });

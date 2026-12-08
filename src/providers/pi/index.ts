@@ -143,9 +143,9 @@ export function toolExposure(
 /** The browser line. It never names a tool the request does not offer. */
 export function browserGuideline(options: { exposed: boolean; offered: boolean }) {
   if (options.exposed)
-    return 'Use nod_browser for browser calls. In older procedures, browser means this tool.';
+    return 'Use the browser tool for browser calls. In older procedures, browser means this tool.';
   if (options.offered)
-    return 'Browser calls use nod_browser. It is not declared in this request, so load it with mute_tool_search first, then call it.';
+    return 'Browser calls need the browser tool. It is not declared in this request, so load it with the tool search first, then call it.';
   return undefined;
 }
 
