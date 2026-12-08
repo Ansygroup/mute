@@ -100,16 +100,10 @@ else
   say "no GROQ_API_KEY in this run; the task numbers are not measured"
 fi
 
-# --- 2. idle RSS after five minutes -----------------------------------------
-if [ -n "$ready_ms" ]; then
-  sleep 300
-  idle_rss=$(rss_kb "$server")
-  memory_breakdown "$server"
-else
-  idle_rss=""
-fi
-
-# --- 4. what the idle RSS is made of ----------------------------------------
+# --- the idle memory report ------------------------------------------------
+# This is a helper, and it is defined here because section 2 calls it: bash runs a
+# script top to bottom, so a function defined after its call does not exist yet, and
+# the first run recorded a null breakdown for exactly that reason.
 # Node writes its own report on SIGUSR2: heap, malloced memory and libuv handles. The
 # report also carries the process environment, so only the numbers are kept and the
 # report itself is deleted before anything is uploaded.
@@ -134,6 +128,15 @@ memory_breakdown() {
     }' "$report" >"$out/memory.json"
   rm -f "$report"
 }
+
+# --- 2. idle RSS after five minutes -----------------------------------------
+if [ -n "$ready_ms" ]; then
+  sleep 300
+  idle_rss=$(rss_kb "$server")
+  memory_breakdown "$server"
+else
+  idle_rss=""
+fi
 
 # --- 5. every error, by severity --------------------------------------------
 # Words alone miss the structured signals: the first run reported "none" while the
