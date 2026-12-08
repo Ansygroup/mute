@@ -23,13 +23,6 @@ function useLive(fetcher: () => Promise<string[]>, label: string): LiveData {
   return data;
 }
 
-async function fetchPrayerTimes(): Promise<string[]> {
-  const res = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Cairo&country=Egypt&method=5');
-  const json = (await res.json()) as { data?: { timings?: Record<string, string> } };
-  const t = json.data?.timings ?? {};
-  return ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((name) => `${name}: ${t[name] ?? '?'}`);
-}
-
 async function fetchWeather(): Promise<string[]> {
   const c = await api<{ location: string; tempC: number; description: string; humidity: number }>(
     '/api/weather?location=Cairo',
@@ -86,16 +79,6 @@ export const features: {
     description: 'Morning summary: date, live weather (wttr.in, free) and open tasks from a notes file.',
   },
   {
-    name: 'Prayer times',
-    command: 'node scripts/prayer-times.mjs',
-    description: 'Daily prayer times with the Hijri date, via the free aladhan.com API. Defaults to Cairo.',
-  },
-  {
-    name: 'Quran verse of the day',
-    command: 'node scripts/quran-verse.mjs',
-    description: 'A verse a day (Uthmani text + English translation) from the free alquran.cloud API.',
-  },
-  {
     name: 'Hijri date',
     command: 'node scripts/hijri-date.mjs',
     description: 'Offline Gregorian-to-Hijri conversion (tabular calendar, no API needed).',
@@ -109,11 +92,6 @@ export const features: {
     name: 'Currency convert',
     command: 'node scripts/currency-convert.mjs --amount 100 --from USD --to EGP',
     description: 'Live exchange rates for 160+ currencies via the free open.er-api.com feed.',
-  },
-  {
-    name: 'Arabic pack',
-    command: 'src/runtime/skills/arabic-pack',
-    description: 'Arabic-first answers: RTL formatting, Hijri dates, Arabic weekday names.',
   },
   {
     name: 'Context7 app',
@@ -131,11 +109,6 @@ export const features: {
     description: 'Focus session planner with work/break cycles and clock times. Fully offline.',
   },
   {
-    name: 'Adhkar',
-    command: 'node scripts/adhkar.mjs --morning',
-    description: 'Morning and evening remembrances (Hisn al-Muslim), built-in and offline.',
-  },
-  {
     name: 'Habit tracker',
     command: 'node scripts/habits.mjs add "reading"',
     description: 'Daily habit check-ins with streaks, stored locally as JSON. Fully offline.',
@@ -144,16 +117,6 @@ export const features: {
     name: 'Expense tracker',
     command: 'node scripts/expenses.mjs add 250 أكل',
     description: 'Log spending with categories and totals (EGP default), stored locally as JSONL.',
-  },
-  {
-    name: 'Hadith of the day',
-    command: 'node scripts/hadith.mjs',
-    description: 'A curated authentic hadith a day with its source. Built-in and offline.',
-  },
-  {
-    name: 'Quick translate',
-    command: 'node scripts/translate.mjs "مرحبا"',
-    description: 'Arabic <-> English translation with auto-detected direction, via the free MyMemory API.',
   },
   {
     name: 'HN top',
@@ -175,11 +138,6 @@ export const features: {
     name: 'Word of the day',
     command: 'node scripts/word-of-day.mjs',
     description: 'An English word a day with Arabic meaning and example, curated and offline.',
-  },
-  {
-    name: 'Next prayer',
-    command: 'node scripts/next-prayer.mjs',
-    description: 'The next prayer with a live countdown, in Arabic; wraps to Fajr after Isha.',
   },
   {
     name: 'Price watch',
@@ -311,7 +269,6 @@ export const features: {
 export const visibleFeatures = features.filter((feature) => !feature.hidden);
 
 const livePreviews: { title: string; fetcher: () => Promise<string[]>; hidden?: true }[] = [
-  { title: 'Prayer times (Cairo)', fetcher: fetchPrayerTimes },
   { title: 'Weather', fetcher: fetchWeather, hidden: true },
   { title: 'Top Hacker News', fetcher: fetchHn, hidden: true },
 ];
