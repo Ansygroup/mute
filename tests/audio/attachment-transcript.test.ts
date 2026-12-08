@@ -24,10 +24,12 @@ for (const recording of recordings) {
     }
     const { createLocalVoiceProvider } = await import('../../src/providers/local-voice/index.ts');
     const provider = createLocalVoiceProvider({ whisperBin: bin, whisperModel: model });
+    const transcribe = provider.transcribe;
+    assert.ok(transcribe, 'the local voice provider has no transcription');
     const path = `tests/fixtures/audio/${recording.name}`;
     const bytes = readFileSync(path);
     const started = performance.now();
-    const text = await provider.transcribe(
+    const text = await transcribe(
       { bytes, mimeType: recording.mimeType, name: recording.name },
       undefined,
       undefined,
