@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { browserGuideline, toolExposure } from '../src/providers/pi/index.ts';
+import { browserGuideline, declaredTools, toolExposure } from '../src/providers/pi/index.ts';
 
 const core = new Set(['send_message', 'read', 'bash', 'edit', 'write', 'react_to_message']);
 const base = { freeTier: false, freeTierCore: core, restricted: false, compact: false };
@@ -47,4 +47,26 @@ test('the prompt never tells the model to call a tool the request does not offer
   assert.doesNotMatch(deferred ?? '', /^Use nod_browser for browser calls/);
 
   assert.equal(browserGuideline({ exposed: false, offered: false }), undefined);
+});
+
+test('the three heaviest schemas are deferred even in a compact budget', () => {
+  for (const name of ['task', 'nod_browser', 'codemode']) {
+    assert.equal(toolExposure({ name, eager: true }, { ...base, compact: true }), 'deferred', name);
+    assert.equal(toolExposure({ name, eager: true }, base), 'deferred', name);
+  }
+  assert.equal(toolExposure({ name: 'read', eager: true }, base), 'direct');
+  // A task-scoped turn still gets the tool it was scoped to.
+  const allowTool = (name: string) => name === 'task';
+  assert.equal(toolExposure({ name: 'task' }, { ...base, allowTool }), 'direct');
+});
+
+test('a deferred heavy tool is declared only after the conversation loaded it', () => {
+  const tools = [
+    { name: 'read', exposure: 'direct' as const },
+    { name: 'task', exposure: 'deferred' as const },
+  ];
+  assert.deepEqual(declaredTools(tools, new Set(), false), ['read']);
+  assert.deepEqual(declaredTools(tools, new Set(), true), ['read'], 'a compact budget keeps it out');
+  // Loading it through mute_tool_search is what makes it stay declared.
+  assert.deepEqual(declaredTools(tools, new Set(['task']), false), ['read', 'task']);
 });
