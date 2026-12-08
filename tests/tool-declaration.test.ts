@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { compactDeclaration } from '../src/shared/tool-declaration.ts';
+import { compactDeclaration, shallowDeclaration } from '../src/shared/tool-declaration.ts';
 
 describe('tool declarations', () => {
   test('a short description is left alone', () => {
@@ -29,5 +29,63 @@ describe('tool declarations', () => {
     const compact = compactDeclaration(tool);
     assert.ok(compact.description!.length <= 161);
     assert.ok(compact.description!.endsWith('…'));
+  });
+});
+
+describe('shallow tool declarations on a free-tier endpoint', () => {
+  const parameters = {
+    type: 'object',
+    description: 'Arguments for the edit tool.',
+    required: ['path', 'oldText'],
+    properties: {
+      path: { type: 'string', description: 'Workspace path of the file to edit.' },
+      oldText: { type: 'string', description: 'Exact text to replace.' },
+      mode: { type: 'string', enum: ['replace', 'insert'], description: 'How to apply it.' },
+      edits: {
+        type: 'array',
+        description: 'Several edits at once.',
+        items: {
+          type: 'object',
+          properties: { find: { type: 'string', description: 'What to look for.' } },
+        },
+      },
+      choice: {
+        anyOf: [
+          { type: 'string', description: 'A name.' },
+          { type: 'number', description: 'A number.' },
+        ],
+      },
+    },
+  };
+
+  test('every parameter description goes and every name, type, enum and required entry stays', () => {
+    const tool = {
+      name: 'edit',
+      description: `Edit one file. ${'Then a long explanation the model does not need first. '.repeat(6)}`,
+      parameters,
+    };
+    const shallow = shallowDeclaration(tool);
+    assert.equal(shallow.description, 'Edit one file.');
+    const schema = JSON.stringify(shallow.parameters);
+    assert.ok(!schema.includes('"description"'), `a description survived: ${schema}`);
+    assert.ok(!schema.includes('"title"'));
+    assert.deepEqual((shallow.parameters as typeof parameters).required, ['path', 'oldText']);
+    const properties = (shallow.parameters as typeof parameters).properties;
+    assert.deepEqual(Object.keys(properties), ['path', 'oldText', 'mode', 'edits', 'choice']);
+    assert.deepEqual(properties.mode.enum, ['replace', 'insert']);
+    assert.equal(properties.path.type, 'string');
+    assert.equal(properties.edits.items.properties.find.type, 'string');
+    assert.equal(properties.choice.anyOf.length, 2);
+  });
+
+  test('the declaration it was given is not changed', () => {
+    const tool = { name: 'edit', description: 'Edit one file.', parameters };
+    shallowDeclaration(tool);
+    assert.equal(parameters.properties.path.description, 'Workspace path of the file to edit.');
+  });
+
+  test('a tool with no parameters keeps its name and description', () => {
+    const tool = { name: 'skills', description: 'List the guides.' };
+    assert.deepEqual(shallowDeclaration(tool), { name: 'skills', description: 'List the guides.' });
   });
 });

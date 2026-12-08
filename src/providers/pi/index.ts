@@ -38,7 +38,7 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { providerDecision } from '../../shared/no-training.ts';
-import { compactDeclaration } from '../../shared/tool-declaration.ts';
+import { compactDeclaration, shallowDeclaration } from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
 import {
@@ -1371,7 +1371,9 @@ export function createPiAgent(options: {
         model: sessionModel,
         thinkingLevel,
         tools: directTools.map((name) => `+${name}`),
-        customTools: compactToolDeclarations ? tools.map(compactDeclaration) : tools,
+        customTools: compactToolDeclarations
+          ? tools.map((tool) => (freeTier ? shallowDeclaration(tool) : compactDeclaration(tool)))
+          : tools,
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),
         sessionManager: manager,

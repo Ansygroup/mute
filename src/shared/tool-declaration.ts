@@ -17,3 +17,33 @@ export function compactDeclaration<T extends { description?: string }>(tool: T):
   const shortened = kept || `${description.slice(0, declarationCap).trimEnd()}…`;
   return { ...tool, description: shortened };
 }
+
+/**
+ * The same declaration with every parameter description removed.
+ *
+ * Measured 2026-12-08 on the free tier: a fresh turn assembled 22,918 characters against
+ * Pollinations' 16,000 cap, and the declared tools alone were 11,120 of them. Capping the
+ * tool description (above) left the parameter prose, which is most of the rest. A name, a
+ * type, an enum and the required list are what a call needs; the prose is read once and
+ * can come back from the tool's own guide when the model asks for it.
+ */
+export function shallowDeclaration<T extends { description?: string; parameters?: unknown }>(
+  tool: T,
+): T {
+  const compact = compactDeclaration(tool);
+  if (compact.parameters === undefined) return compact;
+  return { ...compact, parameters: withoutDescriptions(compact.parameters) };
+}
+
+const proseKeys = new Set(['description', 'title', '$comment']);
+
+function withoutDescriptions(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withoutDescriptions);
+  if (schema === null || typeof schema !== 'object') return schema;
+  const copy: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema as Record<string, unknown>)) {
+    if (proseKeys.has(key)) continue;
+    copy[key] = withoutDescriptions(value);
+  }
+  return copy;
+}
