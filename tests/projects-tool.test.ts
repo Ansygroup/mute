@@ -70,7 +70,7 @@ test('a question about one project is answered from the index and opens no proje
   const opened: string[] = [];
   const tool = projectsTool(turnFor(indexText, opened));
   const result = (await tool.execute({ action: 'search', query: 'veyera' })) as {
-    hits: { name: string }[];
+    matches: { name: string }[];
   };
   assert.deepEqual(
     result.matches.map((hit) => hit.name),
