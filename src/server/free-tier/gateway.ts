@@ -27,7 +27,8 @@ import { createMemoryStore, type FreeTierStore } from './state-store.ts';
  */
 export const unavailableBody = () => ({
   error: {
-    message: 'The assistant is unavailable right now. Please try again in a moment.',
+    message:
+      'Nothing could answer this message: no provider that may see this conversation is available. Add a free provider key in Settings, or mark this conversation as not sensitive so the keyless free tier may answer it.',
     type: 'service_unavailable',
     code: 'unavailable',
   },
