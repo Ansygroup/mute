@@ -16,6 +16,13 @@ acceptance test; the smallest version runs without new code in this repository.
 | Rollback            | None. A fix that turns out wrong is the next round's defect.                                          |
 | Paid work           | None. No paid model, no paid service.                                                                 |
 
+## State between rounds
+
+Any state the loop needs between rounds lives in this repository or on GitHub, never in a local
+file: the machine that runs the loop is rebuilt and loses it. The 7-day fingerprint lock is
+therefore a pull request that carries the fingerprint in its title or body, read back through the
+API, not a file the loop writes and hopes to find again.
+
 ## Who runs it
 
 A scheduled task agent with this repository checked out and the owner's token. It reads check runs
@@ -66,6 +73,14 @@ pull request means the loop is not working, whatever it reports about itself.
 
 The loop is working when most rounds end in a merged pull request, false picks are rare and named,
 and the time from the signal to the pull request stays inside a day.
+
+### The detector
+
+The detector is the part that can go blind without saying so, so every round reports what it read:
+the head sha of `main`, how many check runs it found on that sha, and each conclusion. A read that
+fails, or a head commit with no check runs at all, is a detector failure and is reported as one; it
+never counts as green. A heartbeat that stops moving, the same sha with no new read, is how we find
+out the detector stopped looking.
 
 ## Out of scope for this version
 
