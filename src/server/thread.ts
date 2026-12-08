@@ -442,7 +442,8 @@ export interface ThreadDependencies {
   taskLedger?: (threadId: string) => Promise<NonNullable<RuntimeContext['tasks']>>;
   startTurn?: (turn: TurnRef) => Promise<void>;
   runTurn: (context: RuntimeContext) => Promise<RuntimeResult>;
-  speech: Pick<SpeechService, 'synthesize'> & Partial<Pick<SpeechService, 'configured'>>;
+  speech: Pick<SpeechService, 'synthesize'> &
+    Partial<Pick<SpeechService, 'configured' | 'transcribe' | 'transcriptionConfigured'>>;
   audioReplies?: () => Promise<SpeechReplyMode>;
   requestCredential: (
     turn: TurnRef,
@@ -2855,6 +2856,22 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           ...(name ? { workspaceFile: `/workspace/${threadId}/${name}` } : {}),
           ...(source ? { source } : {}),
         });
+      }
+      // A voice note is transcribed before it reaches a turn; a file attached as audio was not,
+      // So a model that cannot listen to it saw only the file name.
+      for (const item of staged) {
+        if (!item.id || !item.mimeType.startsWith('audio/')) continue;
+        if (!dependencies.speech.transcriptionConfigured || !dependencies.speech.transcribe) break;
+        try {
+          const bytes = await artifacts.readArtifact(item.id);
+          const text = await dependencies.speech.transcribe(
+            { bytes, mimeType: item.mimeType, name: basename(item.path) },
+            signal,
+          );
+          if (text.trim()) item.transcript = text.trim();
+        } catch (error) {
+          logFailure('attachment_transcription_skipped', error, { threadId, turnId });
+        }
       }
       return staged;
     };

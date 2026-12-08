@@ -84,6 +84,28 @@ jobs:
         with:
           path: ${{ runner.temp }}/mute-voice-runtime
           key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
+      - name: Cache the speech-to-text runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/whisper
+          key: whisper-runtime-${{ runner.os }}-v1.9.5-small
+      - name: Speech-to-text runtime
+        # The audio fixtures are measured against a real binary, so the numbers in the pull request
+        # Repeat on every run instead of being typed once on someone's machine.
+        run: |
+          if [ -x "$RUNNER_TEMP/whisper/whisper-cli" ] && [ -f "$RUNNER_TEMP/whisper/ggml-small.bin" ]; then
+            echo "cached"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/whisper"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cmake
+          curl -fsSL -o /tmp/whisper.tar.gz https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz
+          tar xzf /tmp/whisper.tar.gz -C /tmp
+          cmake -S /tmp/whisper.cpp-1.9.5 -B /tmp/whisper-build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
+          cmake --build /tmp/whisper-build -j4 --target whisper-cli
+          cp /tmp/whisper-build/bin/whisper-cli "$RUNNER_TEMP/whisper/"
+          curl -fsSL -o "$RUNNER_TEMP/whisper/ggml-small.bin" https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin
       - name: Local voice runtime
         run: node scripts/local-voice-runtime.mjs
       - name: Tests with database
@@ -91,6 +113,8 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
           MAX_SKIPPED: '20'
+          NOD_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
+          NOD_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap tests/*.test.ts
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
