@@ -658,7 +658,11 @@ export function createAgentRuntime(dependencies: {
           await reply(text, id);
         })
         .finally(() => {
-          if (!persistedStreams.delete(id)) context.delta('', id, true);
+          // The reply is delivered either way, so the terminal signal is always sent.
+          // Without it a persisted reply leaves the client waiting on a stream that
+          // never reports itself finished.
+          persistedStreams.delete(id);
+          context.delta('', id, true);
         });
       void pendingReplies.catch(() => {});
     };
