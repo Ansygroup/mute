@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as requestBudget from '../src/shared/request-budget.ts';
 import {
   MEASURED_REQUEST_CHARACTERS,
   fitRequestBody,
@@ -219,5 +220,26 @@ test('saved memory notes go last, and from the tail', () => {
   assert.ok(!fitted.body.includes('Saved memory index'), 'the framing stayed while notes were dropped');
   assert.ok(!fitted.body.includes('note-69'), 'the least relevant note is still there');
   assert.ok(fitted.body.includes('note-0'), 'the most relevant note was dropped too');
+  assert.equal(fitted.overCap, false);
+});
+
+test('a tool a search loaded is never dropped by a trim', () => {
+  const { markToolsLoaded } = requestBudget;
+  const notes = Array.from(
+    { length: 60 },
+    (_, index) => `knowledge/facts/note-${index}.md: ${'n'.repeat(200)}`,
+  );
+  const oversized = body(
+    [memorySystem(notes), message('user', 300), message('assistant', 300), message('user', 300)],
+    [{ type: 'function', function: { name: 'read', description: 'r'.repeat(3_000) } }],
+  );
+  markToolsLoaded(['read']);
+  const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
+  assert.ok(fitted);
+  assert.deepEqual(fitted.droppedTools, [], 'a loaded tool was dropped, which loops the search');
+  assert.ok(
+    fitted.dropped > 0 || fitted.droppedMemory > 0,
+    'the trim should spend conversation or memory instead of the loaded tool',
+  );
   assert.equal(fitted.overCap, false);
 });

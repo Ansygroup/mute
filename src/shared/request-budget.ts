@@ -94,6 +94,48 @@ function memoryNoteLines(lines: string[], heading: number): number[] {
   return notes;
 }
 
+/**
+ * Tools a search loaded during this process.
+ *
+ * The gate must never drop one of these. Measured 2026-12-08 on the free tier: the model
+ * called tool search, got eight tools, the gate measured 39,326 characters against the
+ * 16,000 cap and dropped 18 tool declarations, which removed the tools the search had just
+ * loaded. The model cannot tell a budget drop from a tool that does not exist, so it
+ * searched again and the loop ran until the turn died with no reply at all. A tool that was
+ * asked for stays, and a request that cannot fit without dropping it is refused honestly.
+ */
+const loadedBySearch = new Set<string>();
+
+/** Record the tools a search just loaded, so no trim can take them away. */
+export function markToolsLoaded(names: readonly string[]) {
+  for (const name of names) if (name) loadedBySearch.add(name);
+}
+
+/** The tools that are protected because a search loaded them. */
+export function toolsLoadedBySearch(): string[] {
+  return [...loadedBySearch];
+}
+
+/**
+ * The room left in the last request seen for this endpoint, when its ceiling is known.
+ *
+ * Tool search asks this before it loads anything: loading eight declarations into a request
+ * that has no room for them is what turned one search into a 39,326 character request and a
+ * loop of searches.
+ */
+let lastRequest = { url: '', size: 0 };
+
+export function recordRequestSize(url: string, size: number) {
+  lastRequest = { url, size };
+}
+
+export function remainingRequestRoom(url: string): number | undefined {
+  const cap = requestCharacterCeiling(url);
+  if (!cap) return undefined;
+  if (lastRequest.url !== url || lastRequest.size <= 0) return undefined;
+  return Math.max(0, cap - lastRequest.size);
+}
+
 /** What one trim did, so the caller can record it instead of trimming in silence. */
 export interface FittedRequest {
   body: string;
@@ -170,7 +212,10 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
   if (next > cap && declared.length) {
     const optional = declared
       .map((tool, index) => ({ tool, index }))
-      .filter(({ tool }) => !ALWAYS_KEPT_TOOLS.includes(toolName(tool)))
+      .filter(
+        ({ tool }) =>
+          !ALWAYS_KEPT_TOOLS.includes(toolName(tool)) && !loadedBySearch.has(toolName(tool)),
+      )
       .sort((a, b) => JSON.stringify(b.tool).length - JSON.stringify(a.tool).length);
     for (const { tool } of optional) {
       if (next <= cap) break;
@@ -260,6 +305,7 @@ export function enforceRequestBudget(
     if (typeof body !== 'string') return original(input, init);
     const cap = requestCharacterCeiling(String(input));
     if (!cap) return original(input, init);
+    recordRequestSize(String(input), body.length);
     const fitted = fitRequestBody(body, cap);
     if (!fitted) return original(input, init);
     log(

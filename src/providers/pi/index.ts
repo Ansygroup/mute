@@ -39,6 +39,7 @@ import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { providerDecision } from '../../shared/no-training.ts';
 import { compactDeclaration } from '../../shared/tool-declaration.ts';
+import { markToolsLoaded, remainingRequestRoom } from '../../shared/request-budget.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
 import {
@@ -959,20 +960,49 @@ export function createPiAgent(options: {
                         description: tool.description.replaceAll('tool_search', 'mute_tool_search'),
                         execute: async (id, params, signal, update, context) => {
                           if (budget.compact) pi.setActiveTools(compactTools);
+                          // A search may only add what the request has room for: loading eight declarations into a request with no space left turned one search into a 39,326 character request against a 16,000 cap, and the gate then dropped what the search had loaded.
+                          const room = remainingRequestRoom(access?.definition.spec.baseUrl ?? '');
+                          const averageTool = (() => {
+                            const sizes = input.tools
+                              .map((entry) => JSON.stringify(entry).length)
+                              .filter((size) => size > 0);
+                            if (!sizes.length) return 600;
+                            return Math.round(sizes.reduce((sum, size) => sum + size, 0) / sizes.length);
+                          })();
+                          const limit =
+                            room === undefined
+                              ? undefined
+                              : Math.max(1, Math.min(8, Math.floor(room / Math.max(averageTool, 200))));
                           const result = await tool.execute(
                             id,
                             budget.compact
                               ? ({ ...(params as object), limit: 1 } as typeof params)
-                              : params,
+                              : limit === undefined
+                                ? params
+                                : ({ ...(params as object), limit } as typeof params),
                             signal,
                             update,
                             context,
                           );
                           const loaded = (result.details as { loaded?: string[] } | undefined)
                             ?.loaded;
+                          if (loaded?.length) markToolsLoaded(loaded);
+                          const note =
+                            room === undefined
+                              ? undefined
+                              : `Request budget: ${room} characters left before the cap, so at most ${limit} tool(s) fit; loaded ${loaded?.length ?? 0}.`;
+                          const base = note
+                            ? {
+                                ...result,
+                                content: [
+                                  ...result.content,
+                                  { type: 'text' as const, text: note },
+                                ],
+                              }
+                            : result;
                           if (budget.compact && loaded?.length)
                             return {
-                              ...result,
+                              ...base,
                               content: [
                                 { type: 'text' as const, text: `Loaded: ${loaded.join(', ')}` },
                               ],
@@ -986,8 +1016,8 @@ export function createPiAgent(options: {
                             return [{ type: 'text' as const, text: deferred.guide }];
                           });
                           return guides.length
-                            ? { ...result, content: [...result.content, ...guides] }
-                            : result;
+                            ? { ...base, content: [...base.content, ...guides] }
+                            : base;
                         },
                       }),
                   }),
