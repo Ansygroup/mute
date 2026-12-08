@@ -26,6 +26,7 @@ COPY src/providers/docker/workspace-artifacts.txt /tmp/workspace-artifacts.txt
 RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt
 COPY --from=rtk --chmod=555 /opt/rtk/bin/rtk /usr/local/bin/rtk
 COPY --chmod=555 scripts/*.mjs /tmp/mute-scripts/
+COPY --chmod=444 .agents/crews/*.json /opt/mute/.agents/crews/
 COPY src/providers/docker/workspace-scripts.txt /tmp/workspace-scripts.txt
 RUN mkdir -p /opt/mute/scripts && while read -r name; do [ -n "$name" ] && install -m 555 "/tmp/mute-scripts/$name" "/opt/mute/scripts/$name"; done < /tmp/workspace-scripts.txt && rm -rf /tmp/mute-scripts /tmp/workspace-scripts.txt
 COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
