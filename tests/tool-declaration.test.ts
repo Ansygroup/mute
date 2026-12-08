@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { compactDeclaration, shallowDeclaration } from '../src/shared/tool-declaration.ts';
+import {
+  compactDeclaration,
+  declarationsOverBudget,
+  freeTierDeclaredTools,
+  shallowDeclaration,
+} from '../src/shared/tool-declaration.ts';
 
 describe('tool declarations', () => {
   test('a short description is left alone', () => {
@@ -87,5 +92,33 @@ describe('shallow tool declarations on a free-tier endpoint', () => {
   test('a tool with no parameters keeps its name and description', () => {
     const tool = { name: 'skills', description: 'List the guides.' };
     assert.deepEqual(shallowDeclaration(tool), { name: 'skills', description: 'List the guides.' });
+  });
+});
+
+describe('free-tier declaration budget', () => {
+  const entry = (name: string, size: number) => ({ name, body: 'x'.repeat(size) });
+
+  test('nothing is hidden when the declared block fits', () => {
+    const declared = [entry('mute_tool_search', 20), entry('read', 20)];
+    assert.deepEqual(declarationsOverBudget(declared, freeTierDeclaredTools, 10_000), []);
+  });
+
+  test('the largest optional declarations go first, and the kept set stays', () => {
+    const declared = [
+      entry('mute_tool_search', 10),
+      entry('send_message', 10),
+      entry('task', 400),
+      entry('flights', 300),
+      entry('skills', 10),
+    ];
+    const hidden = declarationsOverBudget(declared, freeTierDeclaredTools, 200);
+    assert.deepEqual(hidden, ['task', 'flights']);
+    assert.ok(!hidden.includes('mute_tool_search'));
+    assert.ok(!hidden.includes('send_message'));
+  });
+
+  test('a declaration that still fits after the kept set is not hidden', () => {
+    const declared = [entry('mute_tool_search', 10), entry('skills', 10), entry('task', 900)];
+    assert.deepEqual(declarationsOverBudget(declared, freeTierDeclaredTools, 200), ['task']);
   });
 });

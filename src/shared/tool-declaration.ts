@@ -47,3 +47,46 @@ function withoutDescriptions(schema: unknown): unknown {
   }
   return copy;
 }
+
+/**
+ * The tools a free-tier turn declares up front. Everything else stays behind
+ * `mute_tool_search`, which loads a tool when the model asks for it by name.
+ */
+export const freeTierDeclaredTools: ReadonlySet<string> = new Set([
+  'mute_tool_search',
+  'send_message',
+  'read',
+  'write',
+  'edit',
+  'bash',
+]);
+
+/**
+ * Which declarations to hide so the declared block fits `budget` characters of JSON.
+ *
+ * Measured 2026-12-08: after one turn loaded eight tools on Pollinations, the declared
+ * block was 12,084 characters and the request 23,865, past the 16,000 cap. The tools a
+ * turn needs to start are few; the rest can be loaded by name when the model asks.
+ */
+export function declarationsOverBudget(
+  declared: ReadonlyArray<{ name: string }>,
+  keep: ReadonlySet<string>,
+  budget: number,
+): string[] {
+  const size = (entry: { name: string }) => JSON.stringify(entry).length;
+  let total = declared
+    .filter((entry) => keep.has(entry.name))
+    .reduce((sum, entry) => sum + size(entry), 0);
+  const hidden: string[] = [];
+  const optional = declared
+    .filter((entry) => !keep.has(entry.name))
+    .sort((left, right) => size(right) - size(left));
+  for (const entry of optional) {
+    if (total + size(entry) <= budget) {
+      total += size(entry);
+      continue;
+    }
+    hidden.push(entry.name);
+  }
+  return hidden;
+}
