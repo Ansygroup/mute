@@ -4,6 +4,10 @@ name: measure
 # machine that is not his: boot to first message, idle RSS after five minutes,
 # peak RAM and CPU during a real task, and every error by severity.
 # The numbers land in the `measure` artifact with the server log beside them.
+#
+# Each mode writes its own row and is checked against its own baseline in
+# .github/measure/baselines.json: production must open no file watchers at all,
+# development runs a bundler and is allowed the watchers it needs.
 
 on:
   workflow_dispatch:
@@ -59,10 +63,15 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Measure
+      # Two modes, because they are two different servers: production serves the built SPA
+      # and runs no bundler, development runs Vite and its file watcher. Measuring only one
+      # and reading it as the other is how 2,664 watchers looked like a product defect.
+      - name: Measure production
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-        run: bash .github/measure/run.sh
+        run: bash .github/measure/run.sh production
+      - name: Measure development
+        run: bash .github/measure/run.sh development
       - name: Record the numbers in the repo
         # An artifact expires, so the number would have no history and no diff. The
         # table lives under docs/ because check.yml skips docs, so recording a number

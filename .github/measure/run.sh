@@ -8,11 +8,27 @@
 # Writes measure/numbers.json and keeps measure/server.log as the evidence.
 set -u
 
+# Two modes, two rows, two baselines. A bare `tsx src/server/index.ts` used to start the Vite
+# dev bundler because NODE_ENV was unset, so the run measured a development server and was
+# read as production: 2,664 file watchers looked like a leak in the product. The mode is now
+# named on the command line, sets NODE_ENV, and is checked against its own baseline.
+mode="${1:-production}"
+case "$mode" in
+  production | development) ;;
+  *)
+    echo "run.sh: the mode must be production or development, not '$mode'" >&2
+    exit 2
+    ;;
+esac
+export NODE_ENV="$mode"
+
 out="${GITHUB_WORKSPACE:-$PWD}/measure"
 probe="$(cd "$(dirname "$0")" && pwd)/handle-probe.mjs"
+baselines="$(cd "$(dirname "$0")" && pwd)/baselines.json"
 mkdir -p "$out"
 base="http://127.0.0.1:4310"
-log="$out/server.log"
+log="$out/server-$mode.log"
+steps="$out/steps-$mode.txt"
 token="${NOD_AUTH_TOKEN:-measuretoken0123456789abcdefghijklmnopqrstuvwxyz}"
 task_text="${MEASURE_TASK:-Reply with the single word: ready}"
 
@@ -26,8 +42,9 @@ cpu_pct() {
     awk '{s+=$1} END {printf "%.1f", s+0}'
 }
 
-say() { echo "$1" | tee -a "$out/steps.txt"; }
+say() { echo "$1" | tee -a "$steps"; }
 
+say "mode: $mode (NODE_ENV=$NODE_ENV)"
 say "hardware: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//') | $(nproc) cpus | $(awk '/MemTotal/{printf "%.1f GB", $2/1048576}' /proc/meminfo)"
 
 # --- 1. boot -----------------------------------------------------------------
@@ -61,7 +78,9 @@ task_peak_rss=""
 task_peak_cpu=""
 turn_status=""
 
-if [ -n "${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
+if [ "$mode" != production ]; then
+  say "development mode: the task numbers belong to the production row and are not measured here"
+elif [ -n "${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
   auth="Authorization: Bearer $token"
   curl -s -o /dev/null -X POST -H "$auth" -H 'content-type: application/json' \
     --data "$(jq -nc --arg k "$GROQ_API_KEY" '{provider:"groq",key:$k}')" "$base/api/models/keys"
@@ -111,7 +130,7 @@ fi
 # Node writes its own report on SIGUSR2: heap, malloced memory and libuv handles, and
 # each handle carries its own type. The report also carries the process environment, so
 # only the numbers are kept and the report itself is deleted before anything is uploaded.
-samples="$out/memory.json"
+samples="$out/memory-$mode.json"
 printf '[]\n' >"$samples"
 
 memory_sample() { # label
@@ -154,11 +173,27 @@ if [ -n "$ready_ms" ]; then
   sleep 300
   idle_rss=$(rss_kb "$server")
   memory_sample after_5min
-  sleep 600
-  memory_sample after_15min
+  # The second idle sample is for a leak: it costs ten minutes and only the production row
+  # needs it, so the development row stops at five.
+  if [ "$mode" = production ]; then
+    sleep 600
+    memory_sample after_15min
+  fi
 else
   idle_rss=""
 fi
+
+# --- the baseline for this mode --------------------------------------------
+# A number without an expectation beside it cannot be read: 1,209 watchers is normal for a
+# bundler and a defect for a server. Each mode carries its own line in baselines.json.
+boot_fs_event=$(jq -r '[.[] | select(.label == "boot")][0].handle_types.fs_event // 0' "$samples" 2>/dev/null || echo 0)
+boot_handles=$(jq -r '[.[] | select(.label == "boot")][0].libuv_handles // 0' "$samples" 2>/dev/null || echo 0)
+fs_max=$(jq -r --arg m "$mode" '.[$m].fs_event_max // 0' "$baselines")
+handles_max=$(jq -r --arg m "$mode" '.[$m].libuv_handles_max // 0' "$baselines")
+within_baseline=true
+[ "${boot_fs_event:-0}" -le "$fs_max" ] 2>/dev/null || within_baseline=false
+[ "${boot_handles:-0}" -le "$handles_max" ] 2>/dev/null || within_baseline=false
+say "baseline $mode: fs_event ${boot_fs_event:-?} (max $fs_max), handles ${boot_handles:-?} (max $handles_max): $within_baseline"
 
 # --- 5. every error, by severity --------------------------------------------
 # Words alone miss the structured signals: the first run reported "none" while the
@@ -194,8 +229,22 @@ jq -n \
   --arg cpus "$(nproc)" \
   --arg mem "$(awk '/MemTotal/{printf "%.1f", $2/1048576}' /proc/meminfo)" \
   --arg samples "$(cat "$samples" 2>/dev/null || echo '[]')" \
+  --arg mode "$mode" \
+  --arg fs_event "$boot_fs_event" \
+  --arg handles "$boot_handles" \
+  --arg fs_max "$fs_max" \
+  --arg handles_max "$handles_max" \
+  --arg within "$within_baseline" \
   '{
     measured_on: "a GitHub Actions runner, not the owner device",
+    mode: $mode,
+    fs_event_at_boot: ($fs_event | tonumber? // null),
+    libuv_handles_at_boot: ($handles | tonumber? // null),
+    baseline: {
+      fs_event_max: ($fs_max | tonumber? // null),
+      libuv_handles_max: ($handles_max | tonumber? // null),
+      within: ($within == "true")
+    },
     runner_cpu: $cpu,
     runner_cpus: ($cpus | tonumber),
     runner_memory_gb: ($mem | tonumber),
@@ -209,8 +258,10 @@ jq -n \
     errors_by_severity: $errors,
     idle_memory_breakdown: (($samples | fromjson) | map(select(."label" == "after_5min"))[0] // null),
     memory_samples: (if $samples == "" then [] else ($samples | fromjson) end)
-  }' >"$out/numbers.json"
+  }' >"$out/numbers-$mode.json"
 
-cat "$out/numbers.json"
+# The record step reads numbers.json, and the production row is the product's row.
+[ "$mode" = production ] && cp "$out/numbers-$mode.json" "$out/numbers.json"
+cat "$out/numbers-$mode.json"
 # A missing secret or a failed boot is a measurement to report, never a red run.
 exit 0
