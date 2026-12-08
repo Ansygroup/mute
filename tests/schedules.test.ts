@@ -3533,7 +3533,7 @@ test(
         handoff_browser_id text, start_after timestamptz, outside_action_at timestamptz,
         lease_expires_at timestamptz, fence_token integer NOT NULL DEFAULT 0, retry_count integer NOT NULL DEFAULT 0,
         created_at timestamptz NOT NULL DEFAULT now(), started_at timestamptz, finished_at timestamptz,
-        first_token_at timestamptz
+        first_token_at timestamptz, received_at timestamptz
       );
       CREATE UNIQUE INDEX turns_owner_source ON turns(owner_id,source_id) WHERE source_id IS NOT NULL;
       CREATE UNIQUE INDEX turns_proactive_queued ON turns(owner_id,thread_id) WHERE proactive AND source='event' AND status='queued';
