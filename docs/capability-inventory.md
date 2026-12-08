@@ -50,17 +50,17 @@ an archive tool. The gap in most rows is therefore a connection in the reading p
 library. A format is only **exists** when an attachment of that format comes back as text (or as an
 image a model can see) without the owner asking for a separate step.
 
-| Format             | Mute    | The number that proves it                                                              |
-| ------------------ | ------- | -------------------------------------------------------------------------------------- |
-| PDF, text          | exists  | characters returned from a real PDF                                                    |
-| Word (.docx)       | missing | characters returned from a real .docx: none yet                                        |
-| Excel (.xlsx)      | missing | rows and values returned from a real .xlsx: none yet                                   |
-| PowerPoint (.pptx) | missing | slide text returned from a real .pptx: none yet                                        |
-| Images             | partial | images seen by a vision model; characters read by OCR                                  |
-| Audio              | partial | speech-to-text is built in; an arriving audio attachment is not transcribed on arrival |
-| Video              | missing | frames sampled at timestamps and summarised: none yet                                  |
-| Mail file (.eml)   | missing | headers and body returned from a real .eml: none yet                                   |
-| SVG, CSV, JSON     | exists  | read as text                                                                           |
+| Format             | Mute    | The number that proves it                                                                                                                                |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF, text          | exists  | characters returned from a real PDF                                                                                                                      |
+| Word (.docx)       | missing | characters returned from a real .docx: none yet                                                                                                          |
+| Excel (.xlsx)      | missing | rows and values returned from a real .xlsx: none yet                                                                                                     |
+| PowerPoint (.pptx) | missing | slide text returned from a real .pptx: none yet                                                                                                          |
+| Images             | partial | images seen by a vision model; characters read by OCR                                                                                                    |
+| Audio              | partial | a voice note is transcribed on arrival; an audio file attachment reaches a model that reads audio natively, with no transcript fallback for other models |
+| Video              | missing | frames sampled at timestamps and summarised: none yet                                                                                                    |
+| Mail file (.eml)   | missing | headers and body returned from a real .eml: none yet                                                                                                     |
+| SVG, CSV, JSON     | exists  | read as text                                                                                                                                             |
 
 ## Files: what Mute produces
 
