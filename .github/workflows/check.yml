@@ -72,6 +72,11 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Cache the local voice runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mute-voice-runtime
+          key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
       - name: Local voice runtime
         run: node scripts/local-voice-runtime.mjs
       - name: Tests with database
