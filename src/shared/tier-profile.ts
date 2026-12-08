@@ -14,12 +14,12 @@ import { isFreeTierProvider } from './free-tier.ts';
 export type TierProfile = 'full' | 'lite';
 
 /**
- * The profile for this turn. `NOD_TIER_PROFILE` forces one for measuring only; it is read
- * here so a local run can measure the lite profile without a free-tier connection.
+ * The profile for this turn. The caller passes `NOD_TIER_PROFILE` when it wants to force one
+ * for measuring; the environment is read in the server, not in shared code.
  */
 export function tierProfileFor(
   provider: string | undefined,
-  override: string | undefined = process.env.NOD_TIER_PROFILE,
+  override: string | undefined,
 ): TierProfile {
   if (override === 'lite') return 'lite';
   if (override === 'full') return 'full';
