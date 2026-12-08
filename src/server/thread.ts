@@ -2171,7 +2171,7 @@ async function drainThread(threadId: string, dependencies: ThreadDependencies) {
         await failTurn(
           turn.id,
           dependencies.present,
-          new Error('The turn stopped before it finished. Send the message again.'),
+          'The turn stopped before it finished. Send the message again.',
           { failure: 'unknown', type: 'turn_unfinished' },
         ).catch((failure) =>
           logFailure('turn_unfinished_status_failed', failure, { threadId, turnId: turn.id }),
