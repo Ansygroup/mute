@@ -38,7 +38,12 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { providerDecision } from '../../shared/no-training.ts';
-import { compactDeclaration } from '../../shared/tool-declaration.ts';
+import {
+  compactDeclaration,
+  declarationsOverBudget,
+  freeTierDeclaredTools,
+  shallowDeclaration,
+} from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
 import {
@@ -427,6 +432,13 @@ function stableRequestCache(
  * turn off if a model starts filling a tool call in wrongly.
  */
 const compactToolDeclarations = true;
+
+/**
+ * How many characters of JSON a free-tier turn may spend on declared tools. The
+ * provider caps the whole request (16,000 characters on Pollinations' free tier), so the
+ * block is bounded rather than left to grow with whatever the last turn loaded.
+ */
+const freeTierDeclarationBudget = 4_000;
 
 const ownerContextType = 'nod-owner-context';
 
@@ -1027,11 +1039,20 @@ export function createPiAgent(options: {
                         ...tool,
                         name: 'mute_tool_search',
                         prepareLoadout: ({ declared }) => ({
-                          hiddenDeclarations: declared
-                            .filter(
-                              (entry) => JSON.stringify(entry).length > model.contextWindow * 2,
-                            )
-                            .map((entry) => entry.name),
+                          hiddenDeclarations: [
+                            ...declared
+                              .filter(
+                                (entry) => JSON.stringify(entry).length > model.contextWindow * 2,
+                              )
+                              .map((entry) => entry.name),
+                            ...(freeTier
+                              ? declarationsOverBudget(
+                                  declared,
+                                  freeTierDeclaredTools,
+                                  freeTierDeclarationBudget,
+                                )
+                              : []),
+                          ],
                         }),
                         description: tool.description.replaceAll('tool_search', 'mute_tool_search'),
                         execute: async (id, params, signal, update, context) => {
@@ -1371,7 +1392,9 @@ export function createPiAgent(options: {
         model: sessionModel,
         thinkingLevel,
         tools: directTools.map((name) => `+${name}`),
-        customTools: compactToolDeclarations ? tools.map(compactDeclaration) : tools,
+        customTools: compactToolDeclarations
+          ? tools.map((tool) => (freeTier ? shallowDeclaration(tool) : compactDeclaration(tool)))
+          : tools,
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),
         sessionManager: manager,
