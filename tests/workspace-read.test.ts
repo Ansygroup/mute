@@ -84,7 +84,7 @@ function turnFor(text: string, prompt: string, reads: string[] = []): Turn {
     execution: {} as Turn['execution'],
     reply: async () => ({ delivered: true, presentation: 'none' as const }),
     pause: async () => true,
-    confirm: async (result) => result,
+    confirm: async (result: unknown) => result,
     visited: () => {},
   } as unknown as Turn;
 }
