@@ -38,6 +38,7 @@
     "generate:app-schemas": "tsx scripts/app-schemas.ts",
     "smoke:install": "node scripts/install-smoke.mjs",
     "perf": "node scripts/perf-report.mjs",
+    "measure:attachment": "tsx scripts/attachment-read-measure.ts",
     "test:shell": "bash scripts/test-parallel.sh"
   },
   "dependencies": {
