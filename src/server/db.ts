@@ -93,6 +93,11 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS retry_count integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS restart_resumes integer NOT NULL DEFAULT 0;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS received_at timestamptz;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_send_at timestamptz;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS complete_at timestamptz;
+    CREATE INDEX IF NOT EXISTS turns_received ON turns(owner_id,received_at) WHERE received_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS turns_running_lease ON turns(owner_id,lease_expires_at) WHERE status='running';
     CREATE INDEX IF NOT EXISTS turns_withdrawn_message ON turns(message_id) WHERE withdrawn;
     CREATE INDEX IF NOT EXISTS turns_reaction_message ON turns(owner_id,message_id) WHERE starts_with(source_id,'reaction-reply:');
@@ -163,6 +168,7 @@ export async function initializeDatabase() {
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS answer_choices jsonb;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS question_answer jsonb;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS card_choice boolean NOT NULL DEFAULT false;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS delivered_at timestamptz;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS approval_answer boolean;
     CREATE INDEX IF NOT EXISTS messages_question_answer_reply ON messages(reply_to_message_id) WHERE question_answer IS NOT NULL;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS delivered_channel text;

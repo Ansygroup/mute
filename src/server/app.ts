@@ -70,6 +70,7 @@ import type {
   PhoneOffer,
   Turn,
 } from '../shared/contracts.ts';
+import { turnTimings } from '../shared/timings.ts';
 import type { createChatVerification } from './chat-verification.ts';
 import { registerWorkAdmission, type WorkAdmission } from './work-admission.ts';
 import { registerAnalyticsRoutes, snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
@@ -420,6 +421,35 @@ export async function createApp(dependencies: AppDependencies = {}) {
     await pool.query('SELECT 1');
     return { ok: true };
   });
+  app.get('/api/timings', async (request) => {
+    const query = z
+      .object({
+        since: z.iso.datetime({ offset: true }).optional(),
+        limit: z.coerce.number().int().min(1).max(5000).optional(),
+      })
+      .parse(request.query);
+    const since = query.since ?? new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const rows = (
+      await pool.query(
+        `SELECT t.id,t.source,t.channel,t.status,
+                COALESCE(t.received_at,t.created_at) AS received_at,
+                t.started_at,t.first_token_at,t.first_send_at,
+                COALESCE(t.complete_at,t.finished_at) AS complete_at,
+                o.first_output_at
+           FROM turns t
+           LEFT JOIN LATERAL (
+             SELECT min(m.created_at) AS first_output_at FROM messages m
+              WHERE m.turn_id=t.id AND m.owner_id=t.owner_id
+                AND jsonb_array_length(m.attachments) > 0
+           ) o ON true
+          WHERE t.owner_id=$1 AND COALESCE(t.received_at,t.created_at) >= $2
+          ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT $3`,
+        [ownerId, since, query.limit ?? 1000],
+      )
+    ).rows;
+    return { since, ...turnTimings(rows), rows };
+  });
+
   if (desktopAccess)
     app.get('/api/desktop/status', async () => {
       const result = await pool.query<{ source: string; visible: boolean; task: boolean }>(

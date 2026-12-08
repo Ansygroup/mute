@@ -247,6 +247,19 @@ export const stopSignal = () => {
   return signal;
 };
 
+// The first token a turn streams is the earliest point a reply could be read.
+// It is written once per turn, without blocking the stream, and a failed write
+// Costs the mark, never the turn.
+const firstTokenMarked = new Set<string>();
+export function markFirstToken(turnId: string) {
+  if (firstTokenMarked.has(turnId)) return;
+  if (firstTokenMarked.size > 5000) firstTokenMarked.clear();
+  firstTokenMarked.add(turnId);
+  void pool
+    .query('UPDATE turns SET first_token_at=now() WHERE id=$1 AND first_token_at IS NULL', [turnId])
+    .catch(() => undefined);
+}
+
 const burstCoalesceMs = (() => {
   const raw = process.env.NOD_BURST_COALESCE_MS;
   if (raw !== undefined) {
@@ -741,6 +754,20 @@ export async function insertAssistantMessage(
       choices ? JSON.stringify(choices) : null,
     ],
   );
+  // The first outbound message of a turn is the first thing the owner can read.
+  await client.query(
+    'UPDATE turns SET first_send_at=COALESCE(first_send_at,now()) WHERE id=$1 AND owner_id=$2',
+    [turn.turnId, ownerId],
+  );
+  // A web message is delivered by being written: the web client reads this row.
+  // A channel message is delivered by its channel send, which marks it there.
+  await client.query(
+    `UPDATE messages m SET delivered_at=now()
+       FROM turns t
+      WHERE m.id=$1 AND m.owner_id=$2 AND m.delivered_at IS NULL
+        AND t.id=m.turn_id AND t.owner_id=m.owner_id AND COALESCE(t.channel,'web')='web'`,
+    [id, ownerId],
+  );
   if (analytics) {
     const kinds = new Map<NonNullable<ReturnType<typeof attachmentKind>> | 'file', number>();
     for (const attachment of new Map(attachments.map((item) => [item.id, item])).values()) {
@@ -803,8 +830,8 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
       : options.sessionId;
     const id = randomUUID();
     const inserted = await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),$13)
+      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after,received_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),$13,now())
        ON CONFLICT (owner_id,source_id) WHERE source_id IS NOT NULL DO NOTHING RETURNING id`,
       [
         id,
@@ -1125,8 +1152,8 @@ export async function submitUserMessage(
       !String(options.sourceId ?? '').startsWith('reaction-reply:');
     const startAfter = coalesce ? new Date(Date.now() + burstCoalesceMs) : null;
     await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after)
-       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',$12)`,
+      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
+       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',$12,now())`,
       [
         turnId,
         ownerId,
@@ -1617,7 +1644,7 @@ async function finishTurn(
   } = {},
 ) {
   const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND status='running' RETURNING id",
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
     [
       turnId,
       status,
@@ -2114,7 +2141,7 @@ async function takeQueuedMessages(turnId: string, sessionId: string, channel: st
       [turnId, ids, ownerId],
     );
     await client.query(
-      "UPDATE turns SET status='succeeded',finished_at=now() WHERE id=ANY($1::uuid[])",
+      "UPDATE turns SET status='succeeded',finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=ANY($1::uuid[])",
       [ids],
     );
     for (const row of taken) {
@@ -3030,8 +3057,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       recordToolResult: (tool, output) => replyGate.record(tool, output),
       delta: (text, streamId, done) => {
-        if (!signal.aborted && !turn.background && turn.channel === 'web')
+        if (!signal.aborted) markFirstToken(turnId);
+        if (!signal.aborted && !turn.background && turn.channel === 'web') {
           delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
+        }
       },
       reactToMessage:
         reactToMessage &&
