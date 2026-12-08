@@ -3287,7 +3287,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         'UPDATE threads SET trimmed_noticed_at = now() WHERE id = $1 AND trimmed_noticed_at IS NULL RETURNING id',
         [threadId],
       );
-      if (noticed.rowCount) trimmed({ ownerId, threadId, turnId });
+      if (noticed.rowCount)
+        trimmed({
+          ownerId,
+          threadId,
+          turnId,
+          ...(result.starvedContext ? { starved: true } : {}),
+        });
     }
     if (!['succeeded', 'waiting_credentials', 'waiting_user'].includes(result.status))
       throw new Error('Invalid turn result.');

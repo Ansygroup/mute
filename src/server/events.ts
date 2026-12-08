@@ -14,7 +14,14 @@ type DeltaEvent = {
 type ActivityEvent = { type: 'activity'; ownerId: string; items: Activity[] };
 type TraceEvent = { type: 'trace'; ownerId: string; turnId: string };
 type AckEvent = { type: 'ack'; ownerId: string; threadId: string; turnId: string };
-type TrimmedEvent = { type: 'trimmed'; ownerId: string; threadId: string; turnId: string };
+type TrimmedEvent = {
+  type: 'trimmed';
+  ownerId: string;
+  threadId: string;
+  turnId: string;
+  /** The trim left less than half the ceiling for the conversation. */
+  starved?: boolean;
+};
 export type ServerEvent =
   | { type: 'refresh' }
   | { type: 'working' }

@@ -447,6 +447,7 @@ export function createAgentRuntime(dependencies: {
     let lastPresentation = '';
     let fallbackNoted: string | undefined;
     let trimmedContext = false;
+    let starvedContext = false;
     let checkInSpent = context.checkIn?.spentUsd ?? 0;
     let checkInPlan = context.checkIn?.planUsd ?? 0;
     let checkInBlocked = false;
@@ -1870,7 +1871,10 @@ export function createAgentRuntime(dependencies: {
             fallbackNoted = event.to;
             console.warn(`model fallback: ${event.from} -> ${event.to}`);
           }
-          if (event.type === 'context_trimmed') trimmedContext = true;
+          if (event.type === 'context_trimmed') {
+            trimmedContext = true;
+            if (event.starved) starvedContext = true;
+          }
           if (event.type === 'message_start') {
             completeStream();
             streamId = randomUUID();
@@ -2135,6 +2139,7 @@ export function createAgentRuntime(dependencies: {
         ...(answerChoices ? { answerChoices } : {}),
         ...(handoffBrowserId ? { handoffBrowserId } : {}),
         ...(trimmedContext ? { trimmedContext } : {}),
+        ...(starvedContext ? { starvedContext } : {}),
         ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
         ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };

@@ -58,6 +58,7 @@ import {
 } from '../lib/chat-messages';
 import { formatDayLabel, isSameDay, useDateFormat } from '../lib/date-format';
 import { NodGlyph, Rise, prefersReducedMotion } from '../components/motion';
+import { trimNotice } from '../../shared/trim-notice.ts';
 import { LiveLine } from '../components/live-line';
 import { TaskChip, TaskLine, TaskStackCard } from '../components/task-stack';
 import { recordingSource } from '../lib/recording';
@@ -348,6 +349,7 @@ export function Chat({
   streams,
   pendingTurns = [],
   trimmedTurns = [],
+  trimStarved = false,
   connected = true,
   refresh,
   initialFocusMessageId,
@@ -373,6 +375,7 @@ export function Chat({
   streams: Record<string, string>;
   pendingTurns?: string[];
   trimmedTurns?: string[];
+  trimStarved?: boolean;
   connected?: boolean;
   refresh(): Promise<void>;
   initialFocusMessageId?: string;
@@ -2729,11 +2732,7 @@ export function Chat({
                 />
               )}
               {trimmedTurns.length > 0 && (
-                <p className="trim-notice">
-                  {language === 'ar'
-                    ? 'المحادثة طالت، فشيلت أقدم جزء وكمّلت بالباقي.'
-                    : 'The conversation got long, so I dropped the oldest part and continued with the rest.'}
-                </p>
+                <p className="trim-notice">{trimNotice(language, trimStarved)}</p>
               )}
               {connected && (
                 <TaskLine

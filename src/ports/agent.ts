@@ -310,6 +310,8 @@ export interface RuntimeResult {
   completed?: string;
   /** The turn dropped older messages to keep the request inside the plan's ceiling. */
   trimmedContext?: boolean;
+  /** The trim could not leave half the ceiling for the conversation, so the reply ran on little context. */
+  starvedContext?: boolean;
   /** Tool calls that succeeded in this turn, so a reader can see whether work happened. */
   toolsRan?: number;
   /**
@@ -376,7 +378,14 @@ export type AgentEvent =
   | { type: 'thinking'; title: string }
   | { type: 'retry'; model: string; attempt: number; attempts: number }
   | { type: 'fallback'; from: string; to: string }
-  | { type: 'context_trimmed'; dropped: number; before: number; after: number }
+  | {
+      type: 'context_trimmed';
+      dropped: number;
+      before: number;
+      after: number;
+      /** The kept part could not reach half the budget, so the reply ran on little context. */
+      starved: boolean;
+    }
   | { type: 'final'; text: string }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
