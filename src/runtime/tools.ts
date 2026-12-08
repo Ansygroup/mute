@@ -763,7 +763,7 @@ export const toolDefinitions = {
   workspace_read: defineTool(
     toolClassifications.workspace_read,
     'workspace_read',
-    "Read the text of a file in the workspace, such as an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters: the file's opening block plus the sections the request shares words with, a section the request names first. sectionsCut names a section that came back shortened to fit, and sectionsOmitted names every section left out. Read one of those with {path, section}; a named section comes back whole. A file with no headings comes back as its first 4,000 characters. Text files only.",
+    "Read the text of a file in the workspace, such as an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters: the file's opening block plus the text of a section the request names, cut to fit with sectionsCut naming it. A request that names no section gets a one-line index of every section instead, never another section's text; ask for one with {path, section} and it comes back whole. sectionsOmitted names every section left out. A file with no headings comes back as its first 4,000 characters. Text files only.",
     Type.Object({
       path: Type.String({ minLength: 1, maxLength: 1024 }),
       request: Type.Optional(Type.String({ maxLength: 2_000 })),
@@ -998,29 +998,53 @@ function distinctiveWords(text: string) {
   );
 }
 
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const sectionNoun = '(?:section|sections|page|pages|part|parts|chapter|chapters|notes|guide)';
+
 /**
- * The words a section shares with the request, plus a lift for a section the request names in
- * full: a request that asks about the pricing page gets Pricing, not a section that merely
- * mentions pricing in its body. A heading counts as named only when every word of it is in the
- * request, because one shared word such as "data" otherwise drags the wrong section in.
+ * Whether the request asks about a section by name: "the pricing page", "what is in the pricing
+ * section", "what is in pricing". A heading word that merely turns up in the request does not
+ * count, because "undo a bad deployment" mentions deployment without asking about that section,
+ * and sending that section's text there would answer a question the reader did not ask.
  */
+function namesSection(request: string, heading: string) {
+  const words = [...distinctiveWords(heading)].map(escapeRegExp);
+  if (!words.length) return false;
+  const gap = '(?:\\s+\\S+){0,2}\\s+';
+  const phrase = words.join(gap);
+  return [
+    `\\bthe${gap}${phrase}\\b`,
+    `\\b${phrase}\\s+${sectionNoun}\\b`,
+    `\\b${sectionNoun}\\s+(?:on\\s+|about\\s+)?${phrase}\\b`,
+    `\\bin${gap}${phrase}\\b`,
+  ].some((pattern) => new RegExp(pattern, 'i').test(request));
+}
+
+/** How much a section shares with the request, for ordering the sections the request names. */
 function scoreSection(section: { heading: string; body: string }, wanted: Set<string>) {
   const body = section.body.toLowerCase();
   let hits = 0;
   for (const word of wanted) if (body.includes(word)) hits += 1;
-  const heading = [...distinctiveWords(section.heading)];
-  const named = heading.length > 0 && heading.every((word) => wanted.has(word));
-  return hits + (named ? 8 : 0);
+  return hits;
 }
+
+const indexCharacters = 120;
 
 const cutNote = (heading: string, file: string) =>
   `[The rest of "${heading}" was cut to keep this inside the excerpt. Read it with workspace_read {path: "${file}", section: "${heading}"}.]`;
 
+/** One line per section: its heading and the start of what it says. */
+function indexLine(section: { heading: string; body: string }) {
+  const text = section.body.split('\n').slice(1).join(' ').replace(/\s+/g, ' ').trim();
+  return `${section.heading}: ${textSlice(text, indexCharacters)}`;
+}
+
 /**
- * A workspace file is cut the way a guide is: the opening block, then the sections the request
- * shares words with, then the names of the sections left out. A section the request names wins,
- * and a winning section is cut to fit rather than dropped, so a long section still answers in
- * one call. The whole thing stays inside `limit` characters.
+ * A workspace file is cut the way a guide is, with one rule the guide does not need: section
+ * text goes back only for a section the request names. A named section is sent whole or cut to
+ * fit, and sectionsCut names it. A request that names no section gets an index instead, one
+ * line per section, so it can ask for the one it needs without being handed the wrong one.
  */
 function workspaceExcerpt(
   content: string,
@@ -1038,38 +1062,68 @@ function workspaceExcerpt(
       sectionsCut: [] as string[],
       note: `This file has no sections: it carries no "## " heading, so the excerpt is its first ${limit} characters.`,
     };
+  const wanted = distinctiveWords(request);
+  const scored = parts.sections
+    .map((section, index) => ({
+      section,
+      index,
+      points: scoreSection(section, wanted),
+      named: namesSection(request, section.heading),
+    }))
+    .filter(({ named }) => named)
+    .sort((a, b) => b.points - a.points || a.index - b.index);
+  const readOne = `Read one with workspace_read {path: "${file}", section}.`;
+
+  if (!scored.length) {
+    const preamble = textSlice(parts.preamble, Math.floor(limit / 3));
+    const lines: string[] = [];
+    let used = preamble.length + readOne.length + 8;
+    for (const [index, section] of parts.sections.entries()) {
+      const line = indexLine(section);
+      const rest = parts.sections.length - index - 1;
+      const tail = rest ? `… and ${rest} more sections.` : '';
+      if (used + line.length + tail.length + 2 > limit) {
+        lines.push(`… and ${parts.sections.length - index} more sections.`);
+        break;
+      }
+      lines.push(line);
+      used += line.length + 2;
+    }
+    const text = [preamble, ...lines, readOne].filter(Boolean).join('\n\n');
+    return {
+      excerpt: textSlice(text, limit),
+      sectionsSent: [] as string[],
+      sectionsOmitted: headings,
+      sectionsCut: [] as string[],
+    };
+  }
+
   const outline = (omitted: string[]) =>
-    omitted.length
-      ? `Other sections, not sent: ${omitted.join('; ')}. Read one with workspace_read {path: "${file}", section}.`
-      : '';
+    omitted.length ? `Other sections, not sent: ${omitted.join('; ')}. ${readOne}` : '';
   // The outline is written once the sections are chosen, so the room it needs comes out of the
   // Worst case: every heading named as left out.
   const reserve = outline(headings).length + 8;
   const preamble = textSlice(parts.preamble, Math.max(0, limit - reserve));
-  const wanted = distinctiveWords(request);
-  const scored = parts.sections
-    .map((section, index) => ({ section, index, points: scoreSection(section, wanted) }))
-    .filter(({ points }) => points > 0)
-    .sort((a, b) => b.points - a.points || a.index - b.index);
   const chosen: Array<{ heading: string; body: string; cut: boolean }> = [];
   let room = limit - preamble.length - reserve;
+  let remaining = scored.length;
   for (const { section } of scored) {
-    if (room <= 0) break;
-    if (section.body.length <= room) {
+    const share = Math.floor(room / remaining);
+    remaining -= 1;
+    if (share <= 0) break;
+    if (section.body.length <= share) {
       chosen.push({ heading: section.heading, body: section.body.trim(), cut: false });
       room -= section.body.length + 2;
       continue;
     }
-    // The best match always goes in: cut to what is left rather than left out.
-    if (chosen.length) break;
-    const take = room - cutNote(section.heading, file).length - 4;
+    const take = share - cutNote(section.heading, file).length - 4;
     if (take < 200) break;
     chosen.push({
       heading: section.heading,
       body: textSlice(section.body, take).trimEnd(),
       cut: true,
     });
-    room = 0;
+    room -= share;
   }
   const omitted = headings.filter((heading) => !chosen.some((sent) => sent.heading === heading));
   const text = [

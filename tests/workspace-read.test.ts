@@ -210,33 +210,28 @@ const longNote = [
   'A short overview of the product.',
 ].join('\n');
 
-test('a section the request names in full wins over one that only shares a word', async () => {
+test('a section the request names is sent, and a shared word is not enough', async () => {
   const named = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
     path: 'notes.md',
     request: 'what does the data retention section say about closing the account',
   })) as Record<string, unknown>;
-  assert.equal(
-    (named.sectionsSent as string[])[0],
-    'Data retention',
-    'the section the request names comes first',
-  );
+  assert.deepEqual(named.sectionsSent, ['Data retention']);
+  assert.match(String(named.excerpt), /thirty days after it is closed/);
 
   const shared = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
     path: 'notes.md',
     request: 'is our data encrypted at rest',
   })) as Record<string, unknown>;
-  assert.equal(
-    (shared.sectionsSent as string[])[0],
-    'Security',
-    'one shared word does not win a section',
-  );
+  assert.deepEqual(shared.sectionsSent, [], 'one shared word sends no section text');
+  assert.match(String(shared.excerpt), /Security: /);
+  assert.match(String(shared.excerpt), /Data retention: /);
 });
 
 test('a matching section longer than the budget comes back cut, not dropped', async () => {
   assert.ok(longSection.length > 20_000);
   const result = (await workspaceRead(turnFor(longNote, 'notes')).execute({
     path: 'notes.md',
-    request: 'how is a container deployment rolled out to one machine',
+    request: 'what does the deployment section say about a container rollout',
   })) as Record<string, unknown>;
 
   const excerpt = String(result.excerpt);
@@ -247,4 +242,35 @@ test('a matching section longer than the budget comes back cut, not dropped', as
   assert.match(excerpt, /deployment step 1:/, 'the section comes back from its start');
   assert.match(excerpt, /The rest of "Deployment" was cut/);
   assert.match(excerpt, /Overview/, 'the section left out is still named');
+});
+
+test('a request that only mentions a heading gets an index, never that section text', async () => {
+  const result = (await workspaceRead(turnFor(longNote, 'notes')).execute({
+    path: 'notes.md',
+    request: 'what is the procedure to undo a bad deployment',
+  })) as Record<string, unknown>;
+
+  const excerpt = String(result.excerpt);
+  assert.ok(excerpt.length <= 4_000, `the excerpt is ${excerpt.length} characters`);
+  assert.deepEqual(result.sectionsSent, [], 'no section text for a section nobody named');
+  assert.deepEqual(result.sectionsCut, []);
+  assert.ok(excerpt.length < 1_500, `an index is short, and this is ${excerpt.length} characters`);
+  assert.doesNotMatch(excerpt, /deployment step 5:/, 'Deployment text is not sent');
+  assert.match(excerpt, /Deployment: /, 'Deployment is named in the index');
+  assert.match(excerpt, /Overview: /);
+  assert.deepEqual(result.sectionsOmitted, ['Deployment', 'Overview']);
+});
+
+test('a section named with a section word or with "in" is sent', async () => {
+  for (const request of [
+    'What is in the Data retention section?',
+    'Tell me about the data retention part',
+    'What is in Data retention?',
+  ]) {
+    const result = (await workspaceRead(turnFor(shortNote, 'notes')).execute({
+      path: 'notes.md',
+      request,
+    })) as Record<string, unknown>;
+    assert.deepEqual(result.sectionsSent, ['Data retention'], request);
+  }
 });
