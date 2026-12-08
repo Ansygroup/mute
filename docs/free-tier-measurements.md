@@ -49,10 +49,10 @@ from `freeTierChain`), one request per provider, prompt "Reply with the single
 word: OK", 128 max tokens. Harness: `scripts/free-tier-chain-proof.ts`.
 Keys came from the environment and were never printed or logged.
 
-| Provider        | Model                              | Status | Reply | Latency    |
-| --------------- | ---------------------------------- | ------ | ----- | ---------- |
-| groq            | openai/gpt-oss-20b                 | 200    | OK    | 238–253 ms |
-| gemini          | gemini-2.5-flash                   | 200    | OK    | 542–688 ms |
+| Provider        | Model                              | Status | Reply | Latency              |
+| --------------- | ---------------------------------- | ------ | ----- | -------------------- |
+| groq            | openai/gpt-oss-20b                 | 200    | OK    | 238–253 ms           |
+| gemini          | gemini-2.5-flash                   | 200    | OK    | 542–688 ms           |
 | openrouter-free | baidu/ernie-5.5-flash-preview:free | 404    | gone  | 574 ms on 2026-12-06 |
 
 Model ids retired since the 2026-12-05 list and replaced in the chain:
@@ -153,12 +153,12 @@ treats that as a normal 429: it cools the provider down and moves on.
 
 ## Re-checked 2026-12-07 (12:04-12:05 EET, this host, one real request each)
 
-| Provider              | Model                              | Result     | Detail                                                                                                   |
-| --------------------- | ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
-| groq                  | openai/gpt-oss-20b                 | 200        | 191 ms; the reply was cut at `max_tokens: 32` by the model's reasoning, the response echoed the model id |
+| Provider              | Model                               | Result     | Detail                                                                                                   |
+| --------------------- | ----------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| groq                  | openai/gpt-oss-20b                  | 200        | 191 ms; the reply was cut at `max_tokens: 32` by the model's reasoning, the response echoed the model id |
 | pollinations          | openai-fast (served as gpt-oss-20b) | 200        | 306 ms, `user_tier: "anonymous"`, no key                                                                 |
 | cloudflare-workers-ai | @cf/ibm-granite/granite-4.0-h-micro | 429        | "you have used up your daily free allocation of 10,000 neurons", 153 ms                                  |
-| regolo                | gpt-oss-20b                        | not called | no key in the vault, and no key is the reason the entry is gone                                          |
+| regolo                | gpt-oss-20b                         | not called | no key in the vault, and no key is the reason the entry is gone                                          |
 
 The Cloudflare allocation was already spent at 12:05 EET, so on this account it
 is not a member of the text pool today. The account's Workers AI allocation is
@@ -172,12 +172,12 @@ Cloudflare left `freeTierChain` on 2026-12-07 for that reason. Read from the
 account's own Workers AI usage page over the previous 24 hours (2026-12-06
 10:00Z to 2026-12-07 10:10Z):
 
-| Model                                    | Requests | Neurons       |
-| ---------------------------------------- | -------- | ------------- |
-| @cf/black-forest-labs/flux-1-schnell     | 96       | 21.72k        |
-| @cf/meta/llama-3.1-8b-instruct-fast      | 2        | 12.49         |
-| @cf/ibm-granite/granite-4.0-h-micro      | 2        | 0 (both 429)  |
-| @cf/black-forest-labs/flux-2-klein-4b    | 1        | counted above |
+| Model                                 | Requests | Neurons       |
+| ------------------------------------- | -------- | ------------- |
+| @cf/black-forest-labs/flux-1-schnell  | 96       | 21.72k        |
+| @cf/meta/llama-3.1-8b-instruct-fast   | 2        | 12.49         |
+| @cf/ibm-granite/granite-4.0-h-micro   | 2        | 0 (both 429)  |
+| @cf/black-forest-labs/flux-2-klein-4b | 1        | counted above |
 
 The free allocation is 10,000 neurons per day, so the image generations used
 2.17x the day's allowance while every text request on the account together used
@@ -345,3 +345,19 @@ first provider's model removed mid-run:
 | Answer after the removal              | 200, served by gemini, 512 ms                                                                                                          |
 | Health after the removal              | groq retired 1 ms, gemini healthy 491 ms, pollinations healthy 232 ms, ollama unreachable 1 ms, openrouter and cloudflare unconfigured |
 | Provider or model name in that answer | none                                                                                                                                   |
+
+## Measured 2026-12-07: a Groq 429 is a per-minute account budget, not a per-request ceiling
+
+Two refusals from the same free Groq key, on the running server, inside the same minute:
+
+| Provider error                          | Result              |
+| --------------------------------------- | ------------------- |
+| `Limit 8000, Used 6001, Requested 6257` | refused, retry 32 s |
+| `Limit 8000, Used 5643, Requested 6555` | refused, retry 31 s |
+
+Both requests were under 8,000 tokens on their own, 6,257 and 6,555. Each was refused because the key had already spent 6,001 and 5,643 tokens in that minute on the turns before it. The limit is tokens per minute for the whole account, so the second of two turns sent back to back is refused while the first was answered.
+
+The two rules are different and are easy to confuse:
+
+- Mute's own ceiling, `freeTierPromptTokens('groq')`, is 6,500 prompt tokens for one request. The fit trims a conversation to stay under that request's share.
+- The provider's tokens per minute is a budget for the whole account. A request that fits its own ceiling can still be refused because of what ran in the previous minute. On a free key, space turns about a minute apart, and read a 429 with a retry delay as a normal state, not as a defect in the request.
