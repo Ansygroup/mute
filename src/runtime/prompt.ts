@@ -509,7 +509,7 @@ export function observerInstruction(
   };
 }
 
-function workspaceAttachments(
+export function workspaceAttachments(
   attachments: RuntimeContext['attachments'],
   omittedImages: Set<string>,
 ) {
@@ -518,6 +518,7 @@ function workspaceAttachments(
     mimeType: item.mimeType,
     ...(item.source ? { source: item.source } : {}),
     ...(item.workspaceFile ? { workspaceFile: item.workspaceFile } : {}),
+    ...(item.transcript ? { transcript: item.transcript } : {}),
     ...(omittedImages.has(item.path) ? { imagePreview: 'omitted' } : {}),
   }));
 }

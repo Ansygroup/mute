@@ -199,6 +199,8 @@ export interface RuntimeContext {
     mimeType: string;
     workspaceFile?: string;
     source?: Artifact['source'];
+    /** What a speech-to-text pass returned for this file, when the model cannot listen to it. */
+    transcript?: string;
   }>;
   emit(type: string, summary: string, event?: ExecutionEvent): Promise<void>;
   reply(

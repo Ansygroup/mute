@@ -84,8 +84,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/mute-voice-runtime
           key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
-      - name: Local voice runtime
-        run: node scripts/local-voice-runtime.mjs
       - name: Tests with database
         timeout-minutes: 20
         env:
@@ -108,6 +106,54 @@ jobs:
           JOBS: '2'
         run: bash scripts/test-parallel.sh
       - run: node scripts/perf-report.mjs --runs 1
+
+  audio:
+    # Its own job: building a speech-to-text binary and downloading a model is slow, and the
+    # Checks every pull request runs stay quick. Numbers come from here, not from a comment.
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache the speech-to-text runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/whisper
+          key: whisper-runtime-${{ runner.os }}-v1.9.5-static-small
+      - name: Speech-to-text runtime
+        run: |
+          set -euo pipefail
+          if [ -x "$RUNNER_TEMP/whisper/whisper-cli" ] && [ -f "$RUNNER_TEMP/whisper/ggml-small.bin" ]; then
+            echo "The speech-to-text runtime came from the cache."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/whisper"
+          fetch() {
+            curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o "$2" "$1" || {
+              echo "::error::Infrastructure: could not download $1 after four attempts. This is not a code failure."
+              exit 1
+            }
+          }
+          sudo apt-get update -qq || { echo "::error::Infrastructure: apt-get update failed."; exit 1; }
+          sudo apt-get install -y -qq cmake || { echo "::error::Infrastructure: cmake install failed."; exit 1; }
+          fetch https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz /tmp/whisper.tar.gz
+          tar xzf /tmp/whisper.tar.gz -C /tmp
+          cmake -S /tmp/whisper.cpp-1.9.5 -B /tmp/whisper-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
+          cmake --build /tmp/whisper-build -j4 --target whisper-cli
+          cp /tmp/whisper-build/bin/whisper-cli "$RUNNER_TEMP/whisper/"
+          fetch https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin "$RUNNER_TEMP/whisper/ggml-small.bin"
+      - name: Measure real recordings
+        env:
+          NOD_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
+          NOD_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
+        run: pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout tests/audio/*.test.ts
 
   compose:
     # A type or lint error fails `fast` in about a minute; booting the whole
