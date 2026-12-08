@@ -1,3 +1,4 @@
+import { liteSystemPrompt } from '../src/runtime/prompt.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { compactDeclaration } from '../src/shared/tool-declaration.ts';
@@ -29,5 +30,24 @@ describe('tool declarations', () => {
     const compact = compactDeclaration(tool);
     assert.ok(compact.description!.length <= 161);
     assert.ok(compact.description!.endsWith('…'));
+  });
+});
+
+describe('the free-tier system prompt', () => {
+  test('it fits in the room a free-tier request has left', () => {
+    const prompt = liteSystemPrompt();
+    assert.ok(prompt.length <= 1_400, `the lite prompt is ${prompt.length} characters`);
+  });
+
+  test('it keeps the rules a wrong answer would break', () => {
+    const prompt = liteSystemPrompt();
+    for (const rule of [
+      'authorize',
+      'not verified',
+      'never stated as fact',
+      'share_file',
+      'too long to send',
+    ])
+      assert.ok(prompt.includes(rule), `the lite prompt dropped: ${rule}`);
   });
 });
