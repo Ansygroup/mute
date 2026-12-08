@@ -1343,8 +1343,8 @@ export function createPiAgent(options: {
       });
       if (browser) guidelines.push(browser);
       if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
-      // A free-tier endpoint cannot carry the full prompt and the conversation at once, so a
-      // standard turn answers under the lite one. A task or proactive prompt is left alone.
+      // A free-tier endpoint cannot carry the full prompt and the conversation at once, so
+      // A standard turn answers under the lite one; a task prompt is left alone.
       const basePrompt =
         freeTier && isStandardSystemPrompt(input.systemPrompt)
           ? liteSystemPrompt()
