@@ -7,5 +7,5 @@ description: Ranked keyword search over local .md/.txt files with TF-IDF scoring
 Ranked keyword search over local .md/.txt files with TF-IDF scoring. Idea adapted from lunr.js (MIT, https://github.com/olivernn/lunr.js, 9k+ stars); the indexer is a small dependency-free implementation, not copied code.
 
 ## Usage
-- `node scripts/doc-search.mjs --dir docs/ "coffee" [--json]`
+- `node /opt/mute/scripts/doc-search.mjs --dir docs/ "coffee" [--json]`
 - Arabic-aware: strips common Arabic prefixes when tokenizing. Pairs with rag-chunker for long documents.

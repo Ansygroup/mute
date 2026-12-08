@@ -9,5 +9,5 @@ Check a page's SEO and social-preview tags: title, meta description, canonical, 
 Idea adapted from the MIT-licensed metascraper project (https://github.com/microlinkhq/metascraper); the extraction here is a small dependency-free implementation, not copied code.
 
 ## Usage
-- `node scripts/seo-check.mjs https://example.com/post` — fetch and check live.
-- `node scripts/seo-check.mjs --fixture FILE [--json]` — offline/test against saved HTML.
+- `node /opt/mute/scripts/seo-check.mjs https://example.com/post` — fetch and check live.
+- `node /opt/mute/scripts/seo-check.mjs --fixture FILE [--json]` — offline/test against saved HTML.

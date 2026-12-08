@@ -44,6 +44,8 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 
 Run only the checks needed for the files and behaviour changed. Documentation and media changes need formatting, link and visual checks, not application lint, tests or builds. Build the docs site when its pages, configuration or code change.
 
+Typecheck with `pnpm run typecheck`, which runs `bun check --no-script`. Do not typecheck with a bare `tsc -p tsconfig.json`: it reads a different file set and misses errors CI fails on. Measured on 2026-12-08, `tsc --noEmit -p tsconfig.json` passed on a commit whose `bun check` reported `TS2322` in `src/providers/pi/index.ts`, and that error failed the fast job. `bun check` is also the faster of the two, 2.6 s against 20 s.
+
 For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
 
 ## Tests
