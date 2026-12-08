@@ -41,6 +41,7 @@ import {
 } from '../ports/computer.ts';
 import { fileBytes, fileMimeType } from '../shared/files.ts';
 import { pdfText } from '../shared/pdf-text.ts';
+import { parseIndex, projectSlug, renderIndex, searchIndex } from './project-registry.ts';
 import { basename } from 'node:path';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { actionLink, paymentExplanation, paymentInvitation } from './communication.ts';
@@ -758,6 +759,17 @@ export const toolDefinitions = {
           { additionalProperties: false },
         ),
       ),
+    }),
+    true,
+  ),
+  projects: defineTool(
+    toolClassifications.projects,
+    'projects',
+    "Open the index of the owner's projects: one line each with the link, what the project is for, and the last commit it was read at. Call it before work that may touch a project, so the project is found from the index instead of reading every project file. action list returns the index; search {query} matches words across the name, the link and the purpose and returns only the matching lines; read {project} returns that project's own file, which is the only thing that opens one. Nothing else is read.",
+    Type.Object({
+      action: literals(['list', 'search', 'read']),
+      query: Type.Optional(Type.String({ maxLength: 500 })),
+      project: Type.Optional(Type.String({ maxLength: 300 })),
     }),
     true,
   ),
@@ -2284,6 +2296,33 @@ export function nodTools(
         section: null,
         ...('note' in excerpt ? { note: excerpt.note } : {}),
       };
+    }),
+    bind(toolDefinitions.projects, async (p) => {
+      if (!context.readProjectIndex || !context.readProjectFile)
+        throw new Error('The project index is unavailable in this runtime.');
+      const lines = () => context.readProjectIndex!().then(parseIndex);
+      if (p.action === 'list') {
+        const index = await lines();
+        return {
+          count: index.length,
+          index: index.length ? renderIndex(index) : 'No projects yet.',
+        };
+      }
+      if (p.action === 'search') {
+        const hits = searchIndex(await lines(), p.query ?? '');
+        return { query: p.query ?? '', count: hits.length, matches: hits };
+      }
+      const name = (p.project ?? '').trim();
+      if (!name) throw new Error('projects read needs {project}: a project name or its link.');
+      const slug = projectSlug(name);
+      const body = await context.readProjectFile(slug);
+      if (body === null) {
+        const index = await lines();
+        throw new Error(
+          `No project named "${name}". Projects: ${index.map((line) => line.name).join(', ') || 'none'}.`,
+        );
+      }
+      return { project: slug, file: `${slug}.md`, body };
     }),
     bind(toolDefinitions.share_file, (p) => context.publish(p.path, p.name)),
     bind(toolDefinitions.create_audio, async (p) => {
