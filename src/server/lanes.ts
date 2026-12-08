@@ -7,6 +7,7 @@ import {
   canStart,
   laneLimits,
   nextLane,
+  ownerSlot,
   type Lane,
   type LaneLimits,
   type LaneRequest,
@@ -91,13 +92,18 @@ export function browserSlotDecision(input: {
 }): SlotDecision {
   const { running, queues, limits, waiterClass, ceiling, arrival, oldest } = input;
   const total = running.owner + running.scheduled + running.background;
+  // The owner's cap follows the queue: the whole ceiling while nothing else waits, its reserved slot once another class does, so one conversation can run two browsers in parallel but never starves a waiter.
+  const waiting = (lane: Lane) =>
+    queues.filter((queue) => queue.lane === lane).reduce((sum, queue) => sum + queue.waiting, 0);
+  const owner = Math.max(ownerSlot, ceiling - waiting('scheduled') - waiting('background'));
+  const effective: LaneLimits = { ...limits, owner: Math.min(ceiling, owner) };
   // Background work has no reserved slot.
   // It takes one only when nothing else holds one, so it never blocks a waiter.
   const capacity =
-    canStart(waiterClass, running[waiterClass] ?? 0, limits) ||
+    canStart(waiterClass, running[waiterClass] ?? 0, effective) ||
     (waiterClass === 'background' && total === 0);
   if (!capacity || total + 1 > ceiling) return { start: false, blockedBy: 'capacity' };
-  const next = nextBrowserClass(running, queues, limits);
+  const next = nextBrowserClass(running, queues, effective);
   if (next !== null && next !== waiterClass) return { start: false, blockedBy: 'class' };
   if (arrival !== undefined && oldest !== undefined && oldest < arrival)
     return { start: false, blockedBy: 'queue' };
