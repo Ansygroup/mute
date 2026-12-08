@@ -338,6 +338,7 @@ export function createLedger({
     ALTER TABLE model_usage ADD COLUMN IF NOT EXISTS session_id uuid;
     ALTER TABLE model_usage ADD COLUMN IF NOT EXISTS browser_id text;
     ALTER TABLE model_usage ADD COLUMN IF NOT EXISTS details jsonb NOT NULL DEFAULT '{}';
+    ALTER TABLE model_usage ADD COLUMN IF NOT EXISTS first_token_ms integer;
     CREATE INDEX IF NOT EXISTS model_usage_owner_time ON model_usage(owner_id,created_at);
     CREATE INDEX IF NOT EXISTS model_usage_turn ON model_usage(turn_id);
     CREATE INDEX IF NOT EXISTS model_usage_session_time ON model_usage(session_id,created_at);
@@ -379,8 +380,14 @@ export function createLedger({
     );
   }
 
-  const usageSql = `INSERT INTO model_usage(id,owner_id,turn_id,cost_usd,created_at,run_id,parent_run_id,session_id,browser_id,details)
-    SELECT $1,$2,t.id,$4,$5::timestamptz,$6,$7,$8,$9,$10::jsonb
+  // First token in milliseconds, measured from when the turn started working
+  // (turns.first_token_at minus turns.started_at). It is the same value on every
+  // Usage row of that turn: the provider reports usage after a call ends, so one
+  // Call cannot be told apart from the turn it belongs to here.
+  const usageSql = `INSERT INTO model_usage(id,owner_id,turn_id,cost_usd,created_at,run_id,parent_run_id,session_id,browser_id,details,first_token_ms)
+    SELECT $1,$2,t.id,$4,$5::timestamptz,$6,$7,$8,$9,$10::jsonb,
+           CASE WHEN t.first_token_at IS NULL OR t.started_at IS NULL THEN NULL
+                ELSE GREATEST(0,round(extract(epoch FROM (t.first_token_at-t.started_at))*1000)::int) END
     FROM (VALUES($3::uuid)) u(id) LEFT JOIN turns t ON t.id=u.id
     WHERE t.id IS NULL OR t.owner_id=$2
     ON CONFLICT(id) DO NOTHING`;
