@@ -1,0 +1,133 @@
+/**
+ * The character budget one request has to fit before it leaves the process.
+ *
+ * The free tier refuses a request over a fixed size: measured 2026-12-08, the
+ * Pollinations Classic API answers "413 PAYLOAD_TOO_LARGE ... 16,000 Characters max
+ * (about 4,000 tokens), counting messages and tools". A connection that points at the
+ * gateway is trimmed by the gateway before it forwards anything. A connection pointing
+ * straight at a provider has nothing in front of it, so the same cap has to live in the
+ * request path: measured on a clean install, the third turn of a thread reached 16,272
+ * characters, the provider refused it, Mute retried three times over 96 seconds and the
+ * turn failed.
+ *
+ * The budget is applied to the body as it is about to be sent, so it counts what the
+ * provider counts: messages and tool declarations together, after every other trim has
+ * already run. A trim is recorded, never silent.
+ */
+
+/** The measured size at which the free tier refuses a request. */
+export const MEASURED_REQUEST_CHARACTERS = 16_000;
+
+/**
+ * Hosts whose request size is known, and the size they refuse. Only measured entries are
+ * listed: a host without one is left alone rather than given an invented ceiling.
+ */
+const characterCeilings: ReadonlyArray<{ host: string; characters: number }> = [
+  { host: 'pollinations.ai', characters: MEASURED_REQUEST_CHARACTERS },
+];
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+/** The character ceiling a request to this URL has to fit, when one is known. */
+export function requestCharacterCeiling(url: string): number | undefined {
+  const host = hostOf(url);
+  if (!host) return undefined;
+  return characterCeilings.find(
+    (entry) => host === entry.host || host.endsWith(`.${entry.host}`),
+  )?.characters;
+}
+
+/** What one trim did, so the caller can record it instead of trimming in silence. */
+export interface FittedRequest {
+  body: string;
+  cap: number;
+  before: number;
+  after: number;
+  dropped: number;
+  /** True when even the newest message plus the fixed parts is over the ceiling. */
+  overCap: boolean;
+}
+
+/**
+ * Trims a chat-completions body until it fits the ceiling, oldest message first.
+ *
+ * The leading system messages and the newest message always stay: the first carries the
+ * instructions the turn is answered under and the last carries the request being
+ * answered, so a request without them is worse than a request over the budget. Tool
+ * declarations are left alone, because dropping a tool changes what the turn can do
+ * rather than how much of the conversation it carries. Returns undefined when the body
+ * already fits, when it is not a chat request, or when there is nothing it may drop.
+ */
+export function fitRequestBody(body: string, cap: number): FittedRequest | undefined {
+  if (body.length <= cap) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+  const request = parsed as { messages?: unknown };
+  if (!Array.isArray(request.messages) || request.messages.length === 0) return undefined;
+  const messages = request.messages as Array<{ role?: string }>;
+  const size = (list: unknown[]) => JSON.stringify({ ...(parsed as object), messages: list }).length;
+
+  const leading: unknown[] = [];
+  let start = 0;
+  while (start < messages.length && messages[start]?.role === 'system') {
+    leading.push(messages[start]);
+    start += 1;
+  }
+  // The newest message is the request being answered and never goes.
+  const kept = messages.slice(start);
+  let dropped = 0;
+  let next = size([...leading, ...kept]);
+  while (next > cap && kept.length > 1) {
+    kept.shift();
+    dropped += 1;
+    next = size([...leading, ...kept]);
+  }
+  if (dropped === 0) return undefined;
+  const fitted = { ...(parsed as object), messages: [...leading, ...kept] };
+  const trimmed = JSON.stringify(fitted);
+  return {
+    body: trimmed,
+    cap,
+    before: body.length,
+    after: trimmed.length,
+    dropped,
+    overCap: trimmed.length > cap,
+  };
+}
+
+/**
+ * Puts the ceiling in front of every outgoing request, so an oversized turn is trimmed
+ * deliberately before the provider sees it, instead of being refused and retried blind.
+ * Returns a function that takes the wrapper off again.
+ */
+export function enforceRequestBudget(
+  log: (line: string) => void = (line) => console.log(line),
+): () => void {
+  const original = globalThis.fetch;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const body = init?.body;
+    if (typeof body !== 'string') return original(input, init);
+    const cap = requestCharacterCeiling(String(input));
+    if (!cap) return original(input, init);
+    const fitted = fitRequestBody(body, cap);
+    if (!fitted) return original(input, init);
+    log(
+      `[budget] trimmed ${fitted.dropped} message(s) ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.overCap ? ', still over the cap' : ''}`,
+    );
+    return original(input, { ...init, body: fitted.body });
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+  };
+}

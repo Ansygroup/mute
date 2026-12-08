@@ -4,6 +4,7 @@ import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
 import { instrumentFetch } from './request-log.ts';
+import { enforceRequestBudget } from '../shared/request-budget.ts';
 
 // Request size is a product property on the free tier, which rejects a request over
 // A fixed character budget. Sizes and failures are measured and logged in every mode; this
@@ -11,6 +12,9 @@ import { instrumentFetch } from './request-log.ts';
 instrumentFetch(
   (process.env.NOD_REQUEST_LOG ?? (process.env.NODE_ENV === 'production' ? 'off' : 'on')) === 'on',
 );
+// The character budget sits in the request path, not behind a provider's refusal.
+// An oversized turn is trimmed here, deliberately and with a record, before it is sent.
+enforceRequestBudget((line) => console.error(line));
 
 let stopping = false;
 let closeApplication: (() => Promise<void>) | undefined;
