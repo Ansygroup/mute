@@ -81,6 +81,38 @@ import { providerToolSchema } from '../../shared/json-schema.ts';
 import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
 
 /**
+ * The heaviest tool schemas that are safe to declare only on demand. Measured against groq's own
+ * usage.prompt_tokens on a composed request: the 19 declared tools cost 3,376 of the turn's
+ * 4,899 prompt tokens, and task plus nod_browser are 1,367 of that, 28 percent of the whole turn.
+ * Neither is needed to read a message or answer one, so they stay reachable through
+ * mute_tool_search instead of being declared on every request.
+ *
+ * codemode costs a further 226 tokens but stays declared: the codemode tests drive it as a tool
+ * the session already has, and deferring it turned five of them into empty results. That move
+ * needs its own change, with those fixtures loading it the way a real turn would.
+ */
+export const heavyTools: ReadonlySet<string> = new Set(['task', 'nod_browser']);
+
+/**
+ * The tools this request declares. A deferred tool is declared only when the conversation already
+ * loaded it through mute_tool_search, which is what keeps a loaded tool available for the rest of
+ * the conversation; a compact budget declares everything except the heavy set.
+ */
+export function declaredTools(
+  tools: Array<{ name: string; exposure?: string }>,
+  loaded: ReadonlySet<string>,
+  compact: boolean,
+  heavy: ReadonlySet<string> = heavyTools,
+): string[] {
+  return tools
+    .filter(
+      (tool) =>
+        (compact && !heavy.has(tool.name)) || tool.exposure !== 'deferred' || loaded.has(tool.name),
+    )
+    .map((tool) => tool.name);
+}
+
+/**
  * What a tool's exposure is in this request, decided once and used for both the declaration and
  * the prompt. A tool named in the prompt but absent from the request is worse than a missing
  * tool: the model obeys the prompt, calls it, and the provider rejects the whole turn.
@@ -93,9 +125,13 @@ export function toolExposure(
     allowTool?: (name: string) => boolean;
     restricted: boolean;
     compact: boolean;
+    heavy?: ReadonlySet<string>;
   },
 ): 'direct' | 'deferred' {
   if (options.freeTier && !options.freeTierCore.has(tool.name)) return 'deferred';
+  // A tool in the allow list is the whole point of a task-scoped turn, so the heavy set never
+  // Overrides it.
+  if (!options.allowTool && (options.heavy ?? heavyTools).has(tool.name)) return 'deferred';
   if (
     !options.allowTool &&
     ((!options.restricted && !tool.eager) || Boolean(tool.deferred) || options.compact)
@@ -908,7 +944,8 @@ export function createPiAgent(options: {
             : tool.deferred
               ? toolSchema(tool.parameters)
               : tool.parameters) as ToolDefinition['parameters'],
-          ...(exposureOf(tool) === 'deferred'
+          ...(exposureOf({ ...tool, name: tool.name === 'browser' ? 'nod_browser' : tool.name }) ===
+          'deferred'
             ? {
                 exposure: 'deferred' as const,
                 namespace: tool.deferred
@@ -1311,9 +1348,7 @@ export function createPiAgent(options: {
         ).map((tool) => tool.name),
       );
       const directTools = [
-        ...tools
-          .filter((tool) => budget.compact || tool.exposure !== 'deferred' || loaded.has(tool.name))
-          .map((tool) => tool.name),
+        ...declaredTools(tools, loaded, budget.compact),
         ...extensions.extensions.flatMap((extension) =>
           [...extension.tools.entries()]
             .filter(

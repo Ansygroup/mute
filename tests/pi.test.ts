@@ -8572,8 +8572,17 @@ test('a browser tool or a guide loads the tools that go with it', async (t) => {
   const browserTools = ['browser', 'sign_in', 'pay'] as const;
   const url = 'https://people.example.test/in/synthetic';
   const browsing = { tools: browserTools, loads: ['sign_in', 'pay'] };
+  // The browser tool is declared only after the conversation loads it, so the fixture loads it the
+  // Way a real turn does. The property under test is unchanged: opening a page brings sign_in and
+  // Pay with it, and neither is active before the call.
   for (const { calls, tools, loads } of [
-    { ...browsing, calls: [['nod_browser', { action: 'open', url }]] },
+    {
+      ...browsing,
+      calls: [
+        ['mute_tool_search', { query: 'nod_browser', limit: 1 }],
+        ['nod_browser', { action: 'open', url }],
+      ],
+    },
     {
       tools: ['skills', 'flights'],
       loads: ['flights'],
@@ -15203,7 +15212,7 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
               type: 'function',
               function: {
                 name: searchTool,
-                arguments: JSON.stringify({ query: 'task', limit: 5 }),
+                arguments: JSON.stringify({ query: 'task', limit: 8 }),
               },
             },
           ],
