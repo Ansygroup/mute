@@ -107,11 +107,22 @@ else
 fi
 
 # --- 5. every error, by severity --------------------------------------------
-grep -oE '\b(ERROR|WARN|WARNING|FATAL|CRITICAL|error|warn|fatal)\b' "$log" 2>/dev/null |
-  tr '[:lower:]' '[:upper:]' | sed 's/WARNING/WARN/;s/CRITICAL/FATAL/' | sort | uniq -c |
-  awk '{printf "%s=%s ", $2, $1}' >"$out/errors.txt"
+# Words alone miss the structured signals: the first run reported "none" while the
+# log carried {"event":"browser_bridge_failed"} and "Some application resources
+# could not close." Count both shapes, words and events, and never print "none"
+# without having looked for the second.
+{
+  grep -oE '\b(ERROR|WARN|WARNING|FATAL|CRITICAL|error|warn|fatal)\b' "$log" 2>/dev/null |
+    tr '[:lower:]' '[:upper:]' | sed 's/WARNING/WARN/;s/CRITICAL/FATAL/' | sort | uniq -c |
+    awk '{printf "%s=%s ", $2, $1}'
+  grep -oE '"event":"[^"]+"' "$log" 2>/dev/null | sort | uniq -c |
+    awk -F'"' '{printf "%s=%s ", $4, $1}'
+  grep -icE 'could not close|failed to|unhandled|exception' "$log" 2>/dev/null |
+    awk '$1>0 {printf "failed_lines=%s ", $1}'
+} >"$out/errors.txt"
 [ -s "$out/errors.txt" ] || echo "none" >"$out/errors.txt"
-grep -iE '\b(error|fatal|unhandled|exception)\b' "$log" 2>/dev/null | head -40 >"$out/error-lines.txt"
+grep -iE '\b(error|fatal|unhandled|exception)\b|"event":"[^"]+"|could not close' "$log" 2>/dev/null |
+  head -40 >"$out/error-lines.txt"
 
 kill "$server" 2>/dev/null || true
 wait "$server" 2>/dev/null || true

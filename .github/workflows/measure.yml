@@ -16,7 +16,7 @@ on:
       - '.github/measure/**'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   measure:
@@ -52,6 +52,30 @@ jobs:
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: bash .github/measure/run.sh
+      - name: Record the numbers in the repo
+        # An artifact expires, so the number would have no history and no diff. The
+        # table lives under docs/ because check.yml skips docs, so recording a number
+        # costs no second CI run.
+        if: always()
+        run: |
+          [ -f measure/numbers.json ] || exit 0
+          mkdir -p docs
+          [ -f docs/measure.md ] || printf '%s\n' \
+            '# Measured numbers' \
+            '' \
+            'Every row comes from the measure workflow on a GitHub Actions runner, not from the owner device.' \
+            '' \
+            '| When (UTC) | main | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors | Runner |' \
+            '|---|---|---|---|---|---|---|---|' > docs/measure.md
+          row=$(jq -r --arg when "$(date -u +%Y-%m-%dT%H:%MZ)" --arg sha "${GITHUB_SHA:0:8}" '
+            "| \($when) | \($sha) | \(.boot_to_ready_ms // "not measured") ms | \(.idle_rss_kb_after_5min // "not measured") KB | \(.task_peak_rss_kb // "not measured") | \(.task_peak_cpu_percent // "not measured") | \(.errors_by_severity // "unknown") | \(.runner_cpu), \(.runner_cpus) cores, \(.runner_memory_gb) GB |"' measure/numbers.json)
+          printf '%s\n' "$row" >> docs/measure.md
+          git config user.name 'Mute measure'
+          git config user.email 'measure@ansygroup.com'
+          git add docs/measure.md
+          if git diff --cached --quiet; then echo "no change"; exit 0; fi
+          git commit -q -m "docs: record the measured numbers on $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
       - uses: actions/upload-artifact@v4
         if: always()
         with:
