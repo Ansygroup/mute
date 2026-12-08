@@ -43,6 +43,7 @@ import {
   openAIRegions,
   routeModel,
   supportsLongCacheWrites,
+  tierSelection,
 } from '../shared/models.ts';
 import { signInPage } from '../shared/sign-in-page.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -59,6 +60,7 @@ import type { SettingActor } from './analytics-settings.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
 import { silentFallbackModels } from './free-tier/fallback.ts';
+import type { TaskTier } from '../shared/task-tier.ts';
 import { freeTierDefaultModel } from '../shared/free-tier.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
 import { afterCommit } from './transaction.ts';
@@ -121,6 +123,8 @@ export interface WorkOrigin {
   kind: WorkKind;
   task?: ModelSelection | null;
   schedule?: ModelSelection | null;
+  /** The tier the turn is running at; T1 is a turn that failed once and came back stronger. */
+  tier?: TaskTier;
 }
 
 const workNames = {
@@ -1376,15 +1380,24 @@ export function createModelService(options: {
         throw new ConnectionError(
           `Open ${appPages['/settings/models']}. Connect a service and choose a model.`,
         );
-      if (work.follows === 'chat' || work.follows === 'light') return work;
       const row = rows.find((item) => item.id === work.selection.connectionId);
       const definition = row?.models.find((model) => model.choice.id === work.selection.modelId);
+      // A turn that failed for want of capability comes back at tier T1: the same
+      // Connection, at the strongest thinking level its model offers. Nothing else
+      // Changes, so the owner keeps the model he chose.
+      const escalated =
+        row?.status === 'connected' && definition !== undefined && !definition.choice.audio
+          ? tierSelection(work.selection, definition.choice.efforts, origin.tier)
+          : work.selection;
+      if (work.follows === 'chat' || work.follows === 'light')
+        return escalated === work.selection ? work : { ...work, selection: escalated };
       if (row?.status !== 'connected' || !definition || definition.choice.audio)
         throw unavailable(work, origin.kind, row);
-      if (definition.choice.efforts.includes(work.selection.effort)) return work;
+      if (definition.choice.efforts.includes(escalated.effort))
+        return escalated === work.selection ? work : { ...work, selection: escalated };
       return {
         ...work,
-        selection: { ...work.selection, effort: defaultEffort(definition.choice) },
+        selection: { ...escalated, effort: defaultEffort(definition.choice) },
       };
     },
     async candidates(

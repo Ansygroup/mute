@@ -1,3 +1,4 @@
+import type { TaskTier } from './task-tier.ts';
 export const apiKeyModelProviders = [
   'openai',
   'anthropic',
@@ -65,6 +66,27 @@ export type OpenAIRegion = keyof typeof openAIRegions;
 
 export function lightestEffort(efforts: ModelEffort[]) {
   return efforts.find((level) => ['off', 'minimal', 'low', 'medium'].includes(level)) ?? efforts[0];
+}
+
+export function strongestEffort(efforts: ModelEffort[]): ModelEffort {
+  const rank = (level: ModelEffort) =>
+    ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].indexOf(level);
+  return [...efforts].sort((a, b) => rank(b) - rank(a))[0] ?? 'off';
+}
+
+/**
+ * The selection a turn runs at for its tier. T1 is a turn that already failed for
+ * Want of capability, so it comes back at the strongest level the model offers; every
+ * Other tier keeps the selection it was routed to.
+ */
+export function tierSelection(
+  selection: ModelSelection,
+  efforts: ModelEffort[],
+  tier?: TaskTier,
+): ModelSelection {
+  if (tier !== 'T1') return selection;
+  const effort = strongestEffort(efforts);
+  return effort === selection.effort ? selection : { ...selection, effort };
 }
 
 export function checkEffort(efforts: ModelEffort[]) {

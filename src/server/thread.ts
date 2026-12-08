@@ -32,6 +32,7 @@ import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import { humanFailureText, presentedFailureText } from '../shared/failure-text.ts';
+import { escalateTier, type TaskTier } from '../shared/task-tier.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -168,6 +169,44 @@ export function retriesTransientFailure(input: {
     input.attempt < maxReadOnlyRetries
   );
 }
+/**
+ * A model failure that says nothing about the provider being busy: the model was
+ * reached and could not do the work. The provider's own allowance and the turn's
+ * context budget are handled by their own paths, so neither counts here.
+ */
+function capabilityFailure(error: unknown) {
+  return (
+    error instanceof ModelRequestError &&
+    !transientProviderFailure(error) &&
+    !(error instanceof ContextLimitError) &&
+    !(error instanceof OutputLimitError)
+  );
+}
+
+/** The tier a turn carries, or the middle one when it carries none. */
+export function turnTier(value: unknown): TaskTier {
+  return value === 'T1' || value === 'T2' || value === 'T3' ? value : 'T2';
+}
+
+/**
+ * Whether a turn that failed for want of capability gets one stronger attempt
+ * instead of failing. A second attempt repeats the failure at the top tier, so the
+ * turn fails there and the owner is told what failed.
+ */
+export function escalatesOnFailure(input: {
+  failure: string | undefined;
+  tier: unknown;
+  replyCommitted: boolean;
+  taskStarted: boolean;
+  outsideAction: boolean;
+  error: unknown;
+}): TaskTier | null {
+  if (input.failure !== 'model') return null;
+  if (input.replyCommitted || input.taskStarted || input.outsideAction) return null;
+  if (!capabilityFailure(input.error)) return null;
+  return escalateTier(turnTier(input.tier), 0);
+}
+
 const rasterTypes = new Set([
   'image/png',
   'image/jpeg',
@@ -1532,13 +1571,17 @@ export async function workOrigin(turnId: string, client: Pool | PoolClient = poo
       kind: WorkKind;
       task: ModelSelection | null;
       schedule: ModelSelection | null;
+      tier: string | null;
     }>(
-      `SELECT ${workKindSql('cur')} AS kind,work_task.model AS task,work_schedule.model AS schedule
+      `SELECT ${workKindSql('cur')} AS kind,work_task.model AS task,work_schedule.model AS schedule,
+       cur.tier
        FROM turns cur ${workOriginSql('cur')} WHERE cur.id=$1 AND cur.owner_id=$2`,
       [turnId, ownerId],
     )
   ).rows[0];
-  return row && { kind: row.kind, task: row.task, schedule: row.schedule };
+  return (
+    row && { kind: row.kind, task: row.task, schedule: row.schedule, tier: turnTier(row.tier) }
+  );
 }
 
 export async function resumeTurn(
@@ -3533,7 +3576,27 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       // The product speaks one language. A failure line is product text, not a translation of the
       // Owner's message, so it is English whatever language the conversation is in.
       const text = humanFailureText(reasonText, composed.advised);
-      const presented = presentedFailureText(text, replyCommitted);
+      // The model was reached and could not do the work. Before the owner is told it
+      // Failed, the turn comes back once at a stronger tier; at the top tier it fails
+      // And the line says what failed instead of a bare error.
+      const stronger = escalatesOnFailure({
+        failure,
+        tier: turn.tier,
+        replyCommitted,
+        taskStarted,
+        outsideAction: Boolean(turn.outside_action_at),
+        error,
+      });
+      const exhausted =
+        stronger === null &&
+        failure === 'model' &&
+        capabilityFailure(error) &&
+        !replyCommitted &&
+        !taskStarted;
+      const presented = presentedFailureText(
+        exhausted ? `${text} There is no stronger model available to try this again.` : text,
+        replyCommitted,
+      );
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
@@ -3591,6 +3654,39 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           return true;
         }, pool).catch(() => false);
         if (requeued) {
+          outcome = 'interrupted';
+          refresh();
+          return;
+        }
+      }
+      if (stronger) {
+        const upgraded = await transaction(async (client) => {
+          if ((await lockThread(client)).id !== threadId) return false;
+          const safe = await client.query<{ id: string }>(
+            `${turnChainSql()}
+             SELECT u.id FROM turns u
+             WHERE u.id=$1 AND u.owner_id=$2 AND u.status='running'
+               AND ($4::integer IS NULL OR u.fence_token=$4)
+               AND u.outside_action_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM turns x JOIN chain c ON c.id=x.id WHERE x.outside_action_at IS NOT NULL)
+               AND NOT EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
+                 WHERE a.owner_id=u.owner_id AND a.status IN ('confirmed','executing','uncertain','completed'))
+               AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.owner_id=u.owner_id AND t.turn_id=u.id)
+             FOR UPDATE`,
+            [turnId, ownerId, threadId, fenceToken ?? null],
+          );
+          if (!safe.rowCount) return false;
+          await client.query(
+            `UPDATE turns SET status='queued',tier=$3,started_at=NULL,lease_expires_at=NULL,
+             fence_token=fence_token+1,start_after=now()
+             WHERE id=$1 AND owner_id=$2`,
+            [turnId, ownerId, stronger],
+          );
+          await insertEvent(client, turnId, 'retry', `Retrying on a stronger model: ${text}`);
+          await sendDrain(client, threadId, new Date());
+          return true;
+        }, pool).catch(() => false);
+        if (upgraded) {
           outcome = 'interrupted';
           refresh();
           return;

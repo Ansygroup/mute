@@ -6,7 +6,9 @@ import {
   OutputLimitError,
   type ModelFailure,
 } from '../src/ports/agent.ts';
+import { tierSelection } from '../src/shared/models.ts';
 import {
+  escalatesOnFailure,
   retriesTransientFailure,
   transientProviderFailure,
   transientRetryDelayMs,
@@ -104,4 +106,77 @@ test('a limit is a real answer, not a transient fault', () => {
   assert.equal(decision({ error: new ContextLimitError('Synthetic context is full.') }), false);
   assert.equal(decision({ error: new OutputLimitError('Synthetic output limit reached.') }), false);
   assert.equal(decision({ error: new Error('Synthetic transport closed.') }), false);
+});
+
+// A turn that reaches the model and fails for want of capability gets one stronger
+// Attempt before the owner is told it failed. A provider that was merely busy keeps
+// The transient path, which retries the same model after a delay.
+
+function escalation(overrides: Partial<Parameters<typeof escalatesOnFailure>[0]> = {}) {
+  return escalatesOnFailure({
+    failure: 'model',
+    tier: 'T2',
+    replyCommitted: false,
+    taskStarted: false,
+    outsideAction: false,
+    error: failure(400, 'invalid_request'),
+    ...overrides,
+  });
+}
+
+test('a capability failure comes back one tier stronger', () => {
+  assert.equal(escalation(), 'T1');
+});
+
+test('a turn that carries no tier starts from the middle one', () => {
+  assert.equal(escalation({ tier: null }), 'T1');
+  assert.equal(escalation({ tier: undefined }), 'T1');
+});
+
+test('a turn already at the top tier fails instead of retrying', () => {
+  assert.equal(escalation({ tier: 'T1' }), null);
+});
+
+test('a provider that was merely busy keeps the transient path', () => {
+  assert.equal(escalation({ error: rateLimited }), null);
+});
+
+test('a turn that already answered is never escalated', () => {
+  assert.equal(escalation({ replyCommitted: true }), null);
+});
+
+test('a turn that already started a task or an outside action is never escalated', () => {
+  assert.equal(escalation({ taskStarted: true }), null);
+  assert.equal(escalation({ outsideAction: true }), null);
+});
+
+test('a context or output limit is not a capability failure', () => {
+  assert.equal(escalation({ error: new ContextLimitError('Context is full.') }), null);
+  assert.equal(escalation({ error: new OutputLimitError('Output is too long.') }), null);
+});
+
+test('only a model failure escalates', () => {
+  assert.equal(escalation({ failure: 'unknown' }), null);
+  assert.equal(escalation({ failure: 'offline' }), null);
+});
+
+const routed = {
+  connectionId: '6f1f1c2e-0000-4000-8000-000000000000',
+  modelId: 'example/model',
+  effort: 'low' as const,
+};
+
+test('a turn that came back stronger runs at the strongest level the model offers', () => {
+  assert.equal(tierSelection(routed, ['off', 'low', 'high', 'max'], 'T1').effort, 'max');
+});
+
+test('a turn at its own tier keeps the level it was routed to', () => {
+  assert.equal(tierSelection(routed, ['off', 'low', 'high', 'max'], 'T2'), routed);
+  assert.equal(tierSelection(routed, ['off', 'low', 'high', 'max'], 'T3'), routed);
+  assert.equal(tierSelection(routed, ['off', 'low', 'high', 'max'], undefined), routed);
+});
+
+test('a model with a single level keeps it', () => {
+  const single = { ...routed, effort: 'medium' as const };
+  assert.equal(tierSelection(single, ['medium'], 'T1'), single);
 });
