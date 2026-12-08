@@ -23,6 +23,7 @@ price-watch.mjs
 prompt-check.mjs
 quick-note.mjs
 reflect.mjs
+security-review.mjs
 seo-check.mjs
 slides-build.mjs
 spec-init.mjs
