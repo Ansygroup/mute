@@ -1095,6 +1095,7 @@ export function createPiAgent(options: {
                 dropped: fit.dropped,
                 before: fit.before,
                 after: fit.after,
+                starved: fit.starved,
               });
               return { messages: fit.messages };
             }),
