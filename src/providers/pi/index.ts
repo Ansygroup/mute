@@ -77,7 +77,7 @@ import {
 } from '../../shared/models.ts';
 import { createSandbox, workspaceOutputs } from './sandbox.ts';
 import { untrustedBlock } from '../../shared/untrusted.ts';
-import { draft2020Schema } from '../../shared/json-schema.ts';
+import { providerToolSchema } from '../../shared/json-schema.ts';
 import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
 
 function isFinalAnswer(signature: string | undefined) {
@@ -396,7 +396,7 @@ function ownerContextCopies(ownerContext: string | undefined) {
   };
 }
 
-function draft2020Tools(pi: ExtensionAPI) {
+function normalizeToolSchemas(pi: ExtensionAPI) {
   pi.on('context_with_system', ({ messages }) => ({
     messages: messages.map((message) =>
       message.role === 'system' && message.toolsAdded
@@ -404,7 +404,7 @@ function draft2020Tools(pi: ExtensionAPI) {
             ...message,
             toolsAdded: message.toolsAdded.map((tool) => ({
               ...tool,
-              parameters: draft2020Schema(tool.parameters) as typeof tool.parameters,
+              parameters: providerToolSchema(tool.parameters) as typeof tool.parameters,
             })),
           }
         : message,
@@ -995,7 +995,7 @@ export function createPiAgent(options: {
             : []),
           earlierResults(requestStart(manager), earlierResultCharacters(model.contextWindow)),
           recentImages,
-          draft2020Tools,
+          normalizeToolSchemas,
           audioContext(manager, readsNativeAudio(model) && Boolean(input.readAudio)),
           threadPromptCache(input.threadId),
           ...(keepCache || scheduleCache
