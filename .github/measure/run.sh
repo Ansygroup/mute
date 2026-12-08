@@ -11,7 +11,7 @@ out="${GITHUB_WORKSPACE:-$PWD}/measure"
 mkdir -p "$out"
 base="http://127.0.0.1:4310"
 log="$out/server.log"
-token="${NOD_AUTH_TOKEN:-measure-token-0123456789abcdef}"
+token="${NOD_AUTH_TOKEN:-measuretoken0123456789abcdefghijklmnopqrstuvwxyz}"
 task_text="${MEASURE_TASK:-Reply with the single word: ready}"
 
 rss_kb() { # the server and its direct children
@@ -42,6 +42,7 @@ for _ in $(seq 1 180); do
   fi
   if ! kill -0 "$server" 2>/dev/null; then
     say "server exited during boot"
+    tail -20 "$log" >"$out/boot-failure.txt" 2>/dev/null
     break
   fi
   sleep 1
@@ -112,8 +113,8 @@ grep -oE '\b(ERROR|WARN|WARNING|FATAL|CRITICAL|error|warn|fatal)\b' "$log" 2>/de
 [ -s "$out/errors.txt" ] || echo "none" >"$out/errors.txt"
 grep -iE '\b(error|fatal|unhandled|exception)\b' "$log" 2>/dev/null | head -40 >"$out/error-lines.txt"
 
-kill "$server" 2>/dev/null
-wait "$server" 2>/dev/null
+kill "$server" 2>/dev/null || true
+wait "$server" 2>/dev/null || true
 
 jq -n \
   --arg ready "$ready_ms" \
@@ -128,7 +129,7 @@ jq -n \
   --arg cpus "$(nproc)" \
   --arg mem "$(awk '/MemTotal/{printf "%.1f", $2/1048576}' /proc/meminfo)" \
   '{
-    measured_on: "a GitHub Actions runner, not the owner's machine",
+    measured_on: "a GitHub Actions runner, not the owner device",
     runner_cpu: $cpu,
     runner_cpus: ($cpus | tonumber),
     runner_memory_gb: ($mem | tonumber),
@@ -143,3 +144,5 @@ jq -n \
   }' >"$out/numbers.json"
 
 cat "$out/numbers.json"
+# A missing secret or a failed boot is a measurement to report, never a red run.
+exit 0
