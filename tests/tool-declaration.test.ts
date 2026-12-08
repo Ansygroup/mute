@@ -5,6 +5,9 @@ import {
 } from '../src/shared/prompt-profile.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { z } from 'zod';
+import { presentationInputSchema } from '../src/shared/presentation.ts';
+import { toolDefinitions } from '../src/runtime/tools.ts';
 import {
   compactDeclaration,
   declarationsOverBudget,
@@ -154,5 +157,26 @@ describe('free-tier declaration budget', () => {
   test('a declaration that still fits after the kept set is not hidden', () => {
     const declared = [entry('mute_tool_search', 10), entry('skills', 10), entry('task', 900)];
     assert.deepEqual(declarationsOverBudget(declared, freeTierDeclaredTools, 200), ['task']);
+  });
+});
+
+describe('the send_message card declaration', () => {
+  const declared = JSON.stringify(toolDefinitions.send_message);
+
+  test('it costs 3,000 characters or less', () => {
+    assert.ok(declared.length <= 3_000, `send_message declares ${declared.length} characters`);
+  });
+
+  test('every card the validator accepts is still offered by name', () => {
+    const schema = z.toJSONSchema(presentationInputSchema, { target: 'draft-7', io: 'input' });
+    const types = (schema.oneOf ?? [])
+      .map(
+        (branch) =>
+          (branch as { properties?: { type?: { const?: unknown } } }).properties?.type?.const,
+      )
+      .filter((value): value is string => typeof value === 'string');
+    assert.ok(types.length >= 8, `the validator offers only ${types.length} card types`);
+    for (const type of [...types, 'flights'])
+      assert.ok(declared.includes(`"${type}"`), `the declaration dropped the ${type} card`);
   });
 });

@@ -399,25 +399,25 @@ const { $schema, ...presentationJsonSchema } = z.toJSONSchema(presentationInputS
   target: 'draft-7',
   io: 'input',
 });
-const { $schema: _flightSchema, ...flightCard } = z.toJSONSchema(
-  flightReferences.extend({ title: z.string() }),
-  { target: 'draft-7', io: 'input' },
-);
-const annotations = new Set(['description', 'minLength']);
-const outline = (schema: unknown, names = false): unknown =>
-  Array.isArray(schema)
-    ? schema.map((item) => outline(item))
-    : schema && typeof schema === 'object'
-      ? Object.fromEntries(
-          Object.entries(schema).flatMap(([key, value]) =>
-            !names && annotations.has(key)
-              ? []
-              : [[key, outline(value, !names && key === 'properties')]],
-          ),
-        )
-      : schema;
+/** Every card shape spelled out cost 16,262 characters of this declaration, 44% of a live request
+ *  (measured 2026-12-08). The declaration keeps the version and the card type, and each card's
+ *  fields are in the visual-replies skill and the guide's presentationSchema. The server still
+ *  validates the whole card with presentationInputSchema, so a malformed card is refused exactly
+ *  as it was before. */
+const presentationTypes = [
+  ...(presentationJsonSchema.oneOf ?? []).map(
+    (branch) => (branch as { properties?: { type?: { const?: unknown } } }).properties?.type?.const,
+  ),
+  'flights',
+].filter((value): value is string => typeof value === 'string');
 const presentation = Type.Unsafe<Presentation>({
-  ...(outline({ oneOf: [...presentationJsonSchema.oneOf!, flightCard] }) as object),
+  type: 'object',
+  properties: {
+    version: { type: 'number', const: 1 },
+    type: { type: 'string', enum: presentationTypes },
+  },
+  required: ['version', 'type'],
+  additionalProperties: true,
   [Kind]: 'NodPresentation',
 });
 
