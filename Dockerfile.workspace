@@ -25,6 +25,9 @@ COPY --chmod=555 src/providers/docker/workspace-ready.py /usr/local/bin/nod-read
 COPY src/providers/docker/workspace-artifacts.txt /tmp/workspace-artifacts.txt
 RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt
 COPY --from=rtk --chmod=555 /opt/rtk/bin/rtk /usr/local/bin/rtk
+COPY --chmod=555 scripts/*.mjs /tmp/mute-scripts/
+COPY src/providers/docker/workspace-scripts.txt /tmp/workspace-scripts.txt
+RUN mkdir -p /opt/mute/scripts && while read -r name; do [ -n "$name" ] && install -m 555 "/tmp/mute-scripts/$name" "/opt/mute/scripts/$name"; done < /tmp/workspace-scripts.txt && rm -rf /tmp/mute-scripts /tmp/workspace-scripts.txt
 COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
 RUN mkdir -p /workspace /home/node/.local/bin && chown -R node:node /workspace /home/node
 RUN groupadd --gid 1002 nod-connected && useradd --uid 1002 --gid 1002 --create-home --shell /usr/sbin/nologin nod-connected && chmod 700 /home/nod-connected
