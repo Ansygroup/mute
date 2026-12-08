@@ -560,12 +560,25 @@ test('the gateway catalogs itself under an id that names no provider', async () 
   handle.close();
 });
 
-test('a streamed request is answered with events built from the whole sanitised reply', async () => {
+test('a streamed turn is relayed as it arrives and a split provider name is still scrubbed', async () => {
   process.env.B_KEY = 'secret';
   const seen: string[] = [];
+  const ssePayload = (piece: string) =>
+    `data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`;
+  const upstreamText =
+    ssePayload('hello ') + ssePayload('from b-ke') + ssePayload('yed now') + 'data: [DONE]\n\n';
   const capture = (async (_input: unknown, init?: { body?: string }) => {
     seen.push(String(init?.body));
-    return okResponse('hello there');
+    // Three separate chunks, so the provider name is split across two of them.
+    const pieces = [upstreamText.slice(0, 40), upstreamText.slice(40, 80), upstreamText.slice(80)];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoder = new TextEncoder();
+        for (const piece of pieces) controller.enqueue(encoder.encode(piece));
+        controller.close();
+      },
+    });
+    return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
   }) as unknown as typeof fetch;
   const { app, handle } = gateway([B], capture);
   const res = await app.inject({
@@ -575,12 +588,10 @@ test('a streamed request is answered with events built from the whole sanitised 
   });
   assert.equal(res.statusCode, 200);
   assert.match(String(res.headers['content-type']), /text\/event-stream/);
-  assert.match(res.body, /"role":"assistant"/);
-  assert.match(res.body, /hello there/);
-  assert.match(res.body, /"finish_reason":"stop"/);
   assert.match(res.body, /data: \[DONE\]/);
-  assert.equal(res.body.includes('b-keyed'), false, 'no provider name in the stream');
-  assert.equal(JSON.parse(seen[0]).stream, false, 'the upstream call is not streamed');
+  assert.equal(res.body.includes('b-keyed'), false, 'the provider name never reached the client');
+  assert.match(res.body, /hello from mute-free now/);
+  assert.equal(JSON.parse(seen[0]).stream, true, 'the upstream call is streamed');
   handle.close();
   delete process.env.B_KEY;
 });

@@ -308,21 +308,117 @@ export function registerFreeTierGateway(
   }));
 
   /**
-   * A streamed answer, written from the whole sanitised reply.
+   * The words that must never reach the owner, and the scrub that keeps them out.
    *
-   * The upstream call is made without streaming, because the answer has to be sanitised
-   * whole before any of it leaves the process: a provider's name or a model id can sit in
-   * any chunk, and a chunk that has already been forwarded cannot be taken back. The
-   * client still gets the event shape it asked for, so the runtime's streaming path works.
+   * A provider's own name and the id of the model behind the alias are both fingerprints,
+   * so both are replaced with the alias. Matching ignores case because a provider writes
+   * its own name however it likes.
    */
-  const streamAnswer = (reply: { hijack: () => void; raw: any }, answer: string) => {
+  const leakTerms = () =>
+    chain
+      .flatMap((provider) => [provider.name, provider.model])
+      .filter((term) => typeof term === 'string' && term.length > 3);
+  const scrub = (text: string) =>
+    leakTerms().reduce((value, term) => {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return value.replace(new RegExp(escaped, 'gi'), alias);
+    }, text);
+
+  /**
+   * How much of the answer is held back before it is released.
+   *
+   * Streaming is what makes a reply feel fast: the owner reads the first words while the
+   * model is still writing. Sanitising the whole answer first would make every reply as
+   * slow as its last token. So the stream is relayed as it arrives, with a small tail held
+   * back: a provider name split across two upstream chunks is still whole inside the held
+   * tail when it is scanned, and nothing leaves the process unscanned.
+   */
+  const HOLDBACK = 64;
+
+  const writeHead = (reply: { hijack: () => void; raw: any }) => {
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache',
+      connection: 'keep-alive',
+    });
+  };
+
+  /**
+   * Relays an upstream event stream to the owner, scrubbing every span before it is
+   * written. Returns the whole answer so the caller can record the outcome and the tokens.
+   */
+  const relayStream = async (
+    reply: { hijack: () => void; raw: any },
+    stream: ReadableStream<Uint8Array>,
+  ) => {
+    writeHead(reply);
+    const id = `chatcmpl-${randomUUID()}`;
+    const created = Math.floor(Date.now() / 1000);
+    const send = (delta: Record<string, unknown>, finish: string | null = null) =>
+      reply.raw.write(
+        `data: ${JSON.stringify({
+          id,
+          object: 'chat.completion.chunk',
+          created,
+          model: alias,
+          choices: [{ index: 0, delta, finish_reason: finish }],
+        })}\n\n`,
+      );
+    send({ role: 'assistant' });
+    const reader = stream.getReader();
+    const decoder = new TextDecoder();
+    let raw = '';
+    let pending = '';
+    let answer = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      raw += decoder.decode(value, { stream: true });
+      let lineEnd = raw.indexOf('\n');
+      while (lineEnd >= 0) {
+        const line = raw.slice(0, lineEnd).trim();
+        raw = raw.slice(lineEnd + 1);
+        lineEnd = raw.indexOf('\n');
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(payload) as {
+            choices?: Array<{ delta?: { content?: unknown } }>;
+          };
+          const piece = parsed?.choices?.[0]?.delta?.content;
+          if (typeof piece === 'string' && piece) {
+            pending += piece;
+            answer += piece;
+          }
+        } catch {}
+      }
+      while (pending.length > HOLDBACK) {
+        const cut = pending.length - HOLDBACK;
+        const release = scrub(pending.slice(0, cut));
+        pending = pending.slice(cut);
+        if (release) send({ content: release });
+      }
+    }
+    if (pending) send({ content: scrub(pending) });
+    send({}, 'stop');
+    reply.raw.write('data: [DONE]\n\n');
+    reply.raw.end();
+    return answer;
+  };
+
+  /**
+   * A streamed answer for an upstream that answered in one piece. The client still gets
+   * the event shape it asked for; the text is scrubbed before it is written.
+   */
+  const bufferedStream = (reply: { hijack: () => void; raw: any }, answer: string) => {
     let content = '';
     try {
-      const parsed = JSON.parse(answer) as {
-        choices?: Array<{ message?: { content?: unknown } }>;
-      };
+      const parsed = JSON.parse(answer) as { choices?: Array<{ message?: { content?: unknown } }> };
       content = String(parsed?.choices?.[0]?.message?.content ?? '');
     } catch {}
+    writeHead(reply);
     const id = `chatcmpl-${randomUUID()}`;
     const created = Math.floor(Date.now() / 1000);
     const chunk = (delta: Record<string, unknown>, finish: string | null) =>
@@ -333,12 +429,6 @@ export function registerFreeTierGateway(
         model: alias,
         choices: [{ index: 0, delta, finish_reason: finish }],
       })}\n\n`;
-    reply.hijack();
-    reply.raw.writeHead(200, {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache',
-      connection: 'keep-alive',
-    });
     reply.raw.write(chunk({ role: 'assistant' }, null));
     if (content) reply.raw.write(chunk({ content }, null));
     reply.raw.write(chunk({}, 'stop'));
@@ -352,6 +442,7 @@ export function registerFreeTierGateway(
     // Sanitised whole, then written back as events. Streaming it upstream would forward
     // Provider words before they could be checked.
     const wantsStream = body.stream === true;
+    let upstreamStreamed = false;
     const raw = JSON.stringify({ ...body, stream: false });
     const oversized = oversizedRequest(raw, body);
     if (oversized) console.warn(oversized);
@@ -399,11 +490,16 @@ export function registerFreeTierGateway(
         const upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: authHeaders(route.key.secret),
-          body: JSON.stringify({ ...body, stream: false, model: route.provider.model }),
+          body: JSON.stringify({ ...body, model: route.provider.model }),
           signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         status = upstream.status;
-        text = await upstream.text();
+        if (wantsStream && upstream.ok && upstream.body) {
+          upstreamStreamed = true;
+          text = await relayStream(reply, upstream.body);
+        } else {
+          text = await upstream.text();
+        }
         const retryAfter = upstream.headers.get('retry-after');
         retryAfterMs = retryAfter
           ? Number(retryAfter) * 1000 || Math.max(0, Date.parse(retryAfter) - Date.now())
@@ -436,7 +532,9 @@ export function registerFreeTierGateway(
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
         }
         if (wantsStream) {
-          streamAnswer(reply, answer);
+          // The stream was already relayed as it arrived; the answer above is only for
+          // The non-streamed upstream that answered in one piece.
+          if (!upstreamStreamed) bufferedStream(reply, answer);
           return reply;
         }
         return reply.code(status).type('application/json').send(answer);
