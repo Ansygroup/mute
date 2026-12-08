@@ -768,7 +768,9 @@ export function createAgentBrowserComputer(options: {
       // Closing every daemon in the namespace is an owner-launch repair: a project that
       // Starts later must not take the other projects' browsers down with it.
       if (scope === ownerSession)
-        await run(executable, ['--namespace', namespace, 'close', '--all'], service).catch(() => {});
+        await run(executable, ['--namespace', namespace, 'close', '--all'], service).catch(
+          () => {},
+        );
       const info = await run(
         executable,
         [
