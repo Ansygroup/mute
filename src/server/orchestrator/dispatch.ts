@@ -82,6 +82,7 @@ export async function dispatch(
         const release = await options.slots.acquire();
         try {
           let lastReason = 'The worker did not report.';
+          const began = Date.now();
           for (let attempt = 1; attempt <= maxAttempts; attempt++) {
             const controller = new AbortController();
             const started = Date.now();
@@ -135,7 +136,7 @@ export async function dispatch(
               taskId: task.id,
               attempts: maxAttempts,
               status: 'dropped',
-              wallMs: Date.now() - started,
+              wallMs: Date.now() - began,
               promptTokens: 0,
               completionTokens: 0,
               summary: 'The dispatcher produced no report for this task.',
