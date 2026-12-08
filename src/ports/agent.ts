@@ -429,6 +429,11 @@ export interface AgentSessionOptions extends ExecutionScope {
 }
 export interface AgentSession {
   resumed: boolean;
+  /**
+   * Declare one more tool for this session and say whether the session had it. Used to recover
+   * from a provider that refused a turn because the model called a tool the request did not offer.
+   */
+  activateTool?(name: string): boolean;
   readsImages?: boolean;
   readsAudio?: boolean;
   compactContext?: boolean;

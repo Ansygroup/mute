@@ -59,6 +59,7 @@ import {
   type SentMemoryStore,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
 import { shorten } from '../shared/text.ts';
@@ -2010,12 +2011,22 @@ export function createAgentRuntime(dependencies: {
       const nativePrompt = instruct(
         firstInstruction(nativeContext, resumed && !compact, omitted, analysis),
       );
-      await session!.prompt(
-        audio ? (resumeNote ? `${resumeNote}\n\n${nativePrompt}` : nativePrompt) : fallback,
-        images,
-        audio,
-        audio ? undefined : (observer?.stable ?? scheduled?.stable),
-      );
+      const ask = () =>
+        session!.prompt(
+          audio ? (resumeNote ? `${resumeNote}\n\n${nativePrompt}` : nativePrompt) : fallback,
+          images,
+          audio,
+          audio ? undefined : (observer?.stable ?? scheduled?.stable),
+        );
+      try {
+        await ask();
+      } catch (error) {
+        // A provider can refuse a turn when the model calls a tool the request did not offer.
+        // Declare it and ask once more instead of failing the turn.
+        const named = rejectedToolName(error instanceof Error ? error.message : String(error));
+        if (!named || !session!.activateTool?.(named)) throw error;
+        await ask();
+      }
       await pendingReplies;
       await pausePromise;
       if (deferredPause && !stopped) {
