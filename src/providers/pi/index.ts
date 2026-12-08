@@ -855,7 +855,7 @@ export function createPiAgent(options: {
           freeTier,
           freeTierCore,
           allowTool,
-          restricted: input.restricted,
+          restricted: input.restricted === true,
           compact: budget.compact,
         });
       const tools: ToolDefinition[] = [
