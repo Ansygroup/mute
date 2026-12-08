@@ -5548,14 +5548,19 @@ test('runtime fingerprints cover the locked packages and every source the images
   };
   for (const path of ['Dockerfile.workspace', 'Dockerfile.browser']) {
     const dockerfile = await readFile(join(repository, path), 'utf8');
-    for (const [, sources] of dockerfile.matchAll(
-      /^(?:COPY|ADD)(?! --from)(?:\s+--\S+)*\s+(.+)\s+\S+$/gm,
-    ))
-      for (const source of sources.split(/\s+/))
+    for (const [, operands] of dockerfile.matchAll(
+      /^(?:COPY|ADD)(?! --from)(?:\s+--\S+)*\s+(.+)$/gm,
+    )) {
+      const parts = operands.trim().split(/\s+/);
+      for (const source of parts.slice(0, -1))
         if (source !== 'src' && !dependencyManifest(source))
           assert.ok(covered(input.inputs, source), `${path}: ${source}`);
-    for (const [source] of dockerfile.matchAll(/\bsrc\/[\w./-]+/g))
-      assert.ok(covered(input.inputs, source), `${path}: ${source}`);
+    }
+    for (const line of dockerfile.split('\n')) {
+      if (/^\s*(?:COPY|ADD)\b/.test(line)) continue;
+      for (const [source] of line.matchAll(/\bsrc\/[\w./-]+/g))
+        assert.ok(covered(input.inputs, source), `${path}: ${source}`);
+    }
   }
   for (const [inputs, roots] of [
     [input.inputs, ['desktop/scripts/prepare-runtime.mjs', 'desktop/scripts/runtime-pack.mjs']],
