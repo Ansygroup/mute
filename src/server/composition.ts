@@ -2369,9 +2369,9 @@ async function initializeApplication(
     present: (turn, input) =>
       communication.presentPayment(turn.threadId, input, undefined, turn.turnId),
     uses: vault.uses,
-    page: (threadId) => computer.currentPage(threadId),
-    destinations: (threadId, fields) => computer.cardDestinations(threadId, fields),
-    capture: (threadId) => computer.checkoutImage(threadId),
+    page: (browserId) => computer.currentPage(browserId),
+    destinations: (browserId, fields) => computer.cardDestinations(browserId, fields),
+    capture: (browserId) => computer.checkoutImage(browserId),
     cards: () => vault.paymentCards(),
     card: (id, version, client) => vault.paymentCard(id, version, client),
     fill: (input, signal) => computer.fillCard(input, signal),

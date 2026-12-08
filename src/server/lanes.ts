@@ -72,26 +72,31 @@ export function nextBrowserClass(
   );
 }
 
+export type { Lane };
+
 export type SlotDecision = { start: boolean; blockedBy?: 'capacity' | 'class' | 'queue' };
 
 // The browser-slot decision for one waiter, kept pure so a test can prove it.
 // Capacity and order come from lane-limits, and inside a class it is first come.
+// The ceiling is checked for every class, so no combination of caps can put more
+// Holders in the lane than there are slots.
 export function browserSlotDecision(input: {
   running: Record<Lane, number>;
   queues: QueueState[];
   limits: LaneLimits;
   waiterClass: Lane;
+  ceiling: number;
   arrival?: number;
   oldest?: number;
 }): SlotDecision {
-  const { running, queues, limits, waiterClass, arrival, oldest } = input;
+  const { running, queues, limits, waiterClass, ceiling, arrival, oldest } = input;
   const total = running.owner + running.scheduled + running.background;
   // Background work has no reserved slot.
   // It takes one only when nothing else holds one, so it never blocks a waiter.
   const capacity =
     canStart(waiterClass, running[waiterClass] ?? 0, limits) ||
     (waiterClass === 'background' && total === 0);
-  if (!capacity) return { start: false, blockedBy: 'capacity' };
+  if (!capacity || total + 1 > ceiling) return { start: false, blockedBy: 'capacity' };
   const next = nextBrowserClass(running, queues, limits);
   if (next !== null && next !== waiterClass) return { start: false, blockedBy: 'class' };
   if (arrival !== undefined && oldest !== undefined && oldest < arrival)
@@ -247,6 +252,7 @@ export function createLanes(pool: Pool, ownerId: string, options: LaneOptions = 
         queues: browserQueues(),
         limits,
         waiterClass,
+        ceiling: caps.browser,
         arrival,
         oldest: oldestWaiter(waiterClass),
       });
