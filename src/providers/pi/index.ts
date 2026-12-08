@@ -1304,7 +1304,14 @@ export function createPiAgent(options: {
         sessionManager: manager,
         settingsManager: settings,
       });
-      if (budget.compact && !allowTool) session.setActiveToolsByName(compactTools);
+      // A lite turn starts from the baseline every time: what a tool search loaded in an
+      // Earlier turn is re-deferred, so a used thread never declares more than a fresh one.
+      // The baseline is the sandbox tools plus tool search, which is what a fresh lite thread
+      // Declares; apps and send_message are deliberately not forced in here.
+      // During the turn nothing is dropped, which keeps #411's rule.
+      if (liteProfile && !allowTool)
+        session.setActiveToolsByName([...sandboxTools.map((tool) => tool.name), 'mute_tool_search']);
+      else if (budget.compact && !allowTool) session.setActiveToolsByName(compactTools);
       const activeTools = session.getActiveToolNames();
       const contextBudget = fitFixedOverhead(
         model.contextWindow,
