@@ -1,0 +1,7 @@
+# Measured numbers
+
+Every row comes from the measure workflow on a GitHub Actions runner, not from the owner device.
+
+| When (UTC) | main | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors | Runner |
+|---|---|---|---|---|---|---|---|
+| 2026-12-08T10:41Z | 2e9e3dbf | 5095 ms | 1101848 KB | 1217340 | 80.9 | request_failed=      1   | AMD EPYC 9V45 96-Core Processor, 4 cores, 15.6 GB |
