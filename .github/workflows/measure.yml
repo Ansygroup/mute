@@ -68,8 +68,13 @@ jobs:
             '| When (UTC) | main | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors | Runner |' \
             '|---|---|---|---|---|---|---|---|' > docs/measure.md
           row=$(jq -r --arg when "$(date -u +%Y-%m-%dT%H:%MZ)" --arg sha "${GITHUB_SHA:0:8}" '
-            "| \($when) | \($sha) | \(.boot_to_ready_ms // "not measured") ms | \(.idle_rss_kb_after_5min // "not measured") KB | \(.task_peak_rss_kb // "not measured") | \(.task_peak_cpu_percent // "not measured") | \(.errors_by_severity // "unknown") | \(.runner_cpu), \(.runner_cpus) cores, \(.runner_memory_gb) GB |"' measure/numbers.json)
+            (.errors_by_severity // "unknown" | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")) as $errors |
+            "| \($when) | \($sha) | \(.boot_to_ready_ms // "not measured") ms | \(.idle_rss_kb_after_5min // "not measured") KB | \(.task_peak_rss_kb // "not measured") | \(.task_peak_cpu_percent // "not measured") | \($errors) | \(.runner_cpu), \(.runner_cpus) cores, \(.runner_memory_gb) GB |"' measure/numbers.json)
           printf '%s\n' "$row" >> docs/measure.md
+          # The format gate checks every file a change touches, and a table row written
+          # by hand is not prettier's table. Format the file here so the next branch that
+          # touches docs does not inherit an unformatted row.
+          pnpm exec prettier --write docs/measure.md
           git config user.name 'Mute measure'
           git config user.email 'measure@ansygroup.com'
           git add docs/measure.md
