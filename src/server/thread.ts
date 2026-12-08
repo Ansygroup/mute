@@ -1602,6 +1602,31 @@ export async function initializeThreads() {
   boss.on('error', (error) => logFailure('thread_queue_failed', error));
   await boss.start();
   await boss.createQueue(queue);
+  await sweepRestartedTurns();
+}
+
+/** What the owner reads for a turn the previous process never finished. */
+const restartedTurn = 'The turn stopped because Mute restarted. Send the message again.';
+
+/**
+ * A turn that was running when the process died stayed 'running' for ever, because the
+ * death happened outside the process and nothing in the new one owns the row. Measured
+ * 2026-12-08: a restart in the middle of a retry loop left the row running with no owner
+ * and the UI spun on a dead turn. Every turn still 'running' at boot is dead by
+ * definition, so it is closed here with a reason the owner can act on.
+ */
+async function sweepRestartedTurns() {
+  const { rowCount } = await pool
+    .query(
+      `UPDATE turns SET status='failed',error=$2,lease_expires_at=NULL,finished_at=now()
+        WHERE owner_id=$1 AND status='running'`,
+      [ownerId, restartedTurn],
+    )
+    .catch((error) => {
+      logFailure('restarted_turn_sweep_failed', error);
+      return { rowCount: 0 };
+    });
+  if (rowCount) console.warn(JSON.stringify({ event: 'restarted_turns_failed', count: rowCount }));
 }
 
 async function finishTurn(
