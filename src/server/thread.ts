@@ -2162,7 +2162,21 @@ async function drainThread(threadId: string, dependencies: ThreadDependencies) {
         ? dependencies.observeTurn(turn.id, execute, turn.session_id)
         : execute()
     )
-      .catch((error) => logFailure('turn_unfinished', error, { threadId, turnId: turn.id }))
+      .catch(async (error) => {
+        logFailure('turn_unfinished', error, { threadId, turnId: turn.id });
+        // A turn that dies outside the runtime's own error handling used to leave its row
+        // 'running' forever: the UI spun on a dead turn and nothing said so. Every
+        // Terminal path writes a terminal status, and the owner reads a plain sentence
+        // Instead of an internal error name.
+        await failTurn(
+          turn.id,
+          dependencies.present,
+          new Error('The turn stopped before it finished. Send the message again.'),
+          { failure: 'unknown', type: 'turn_unfinished' },
+        ).catch((failure) =>
+          logFailure('turn_unfinished_status_failed', failure, { threadId, turnId: turn.id }),
+        );
+      })
       .then(() => drainNext(threadId))
       .finally(refresh);
     inflight.add(work);
