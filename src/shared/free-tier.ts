@@ -25,6 +25,7 @@ export const freeTierBaseUrls = [
   'https://generativelanguage.googleapis.com/v1beta',
   'https://generativelanguage.googleapis.com/v1beta/openai',
   'https://openrouter.ai/api/v1',
+  'https://integrate.api.nvidia.com/v1',
 ] as const;
 
 /**
@@ -85,9 +86,15 @@ export const freeTierDefaults: ReadonlyArray<{
   },
   {
     provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-flash-lite-latest',
     fallback: undefined,
     trainsOnPrompts: true,
+  },
+  {
+    provider: 'openrouter',
+    model: 'meta/muse-ember-1.1:free',
+    fallback: undefined,
+    trainsOnPrompts: false,
   },
 ];
 

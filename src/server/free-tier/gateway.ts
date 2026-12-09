@@ -389,6 +389,7 @@ export function registerFreeTierGateway(
           headers: authHeaders(route.key.secret),
           body: JSON.stringify({
             ...body,
+            ...route.provider.requestExtras,
             model: route.provider.model,
             ...(wantsStream ? { stream: true } : {}),
           }),

@@ -32,7 +32,9 @@ test('a wait that would outlast the turn is refused instead of taken', () => {
   assert.equal(turnWouldOverrun(1_000, 100_000, 45_000), true);
 });
 
-test('two calls back to back to the same host are 45 seconds apart and both succeed', async () => {
+test('two calls back to back to the same host are paced and both succeed', async () => {
+  // A keyed provider in the chain is what makes the short interval the right one.
+  process.env.GEMINI_API_KEY = 'test-key';
   const real = globalThis.fetch;
   const log: string[] = [];
   const waits: number[] = [];
@@ -63,5 +65,6 @@ test('two calls back to back to the same host are 45 seconds apart and both succ
   } finally {
     restore();
     globalThis.fetch = real;
+    delete process.env.GEMINI_API_KEY;
   }
 });
