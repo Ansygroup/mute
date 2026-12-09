@@ -1347,6 +1347,7 @@ export function createAgentRuntime(dependencies: {
             true,
           ),
         ownerContext: compactOwnerContext(context),
+        ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
       };
       const ownerGate = () =>
         admissions.getStore()?.admit ??
@@ -1532,6 +1533,7 @@ export function createAgentRuntime(dependencies: {
             ...(allowTool ? { allowTool } : {}),
             systemPrompt: system,
             ownerContext: ownerContext(context),
+            ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
             compactInstructions,
             tools: bind({ ...shared, execution: source }, async () => {
               browsed = true;
@@ -1752,6 +1754,7 @@ export function createAgentRuntime(dependencies: {
           : {}),
         systemPrompt: system,
         ownerContext: ownerContext(context),
+        ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
         compactInstructions,
         tools,
         workspace,
