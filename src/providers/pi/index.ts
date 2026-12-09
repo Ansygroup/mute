@@ -42,6 +42,7 @@ import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-pr
 import { providerDecision } from '../../shared/no-training.ts';
 import { cardTypeValues } from '../../shared/presentation.ts';
 import {
+  briefDeclaration,
   compactDeclaration,
   declarationsOverBudget,
   freeTierDeclaredTools,
@@ -1424,7 +1425,7 @@ export function createPiAgent(options: {
         tools: directTools.map((name) => `+${name}`),
         customTools: compactToolDeclarations
           ? tools.map((tool) =>
-              freeTier ? shallowDeclaration(tool, cardTypes) : compactDeclaration(tool),
+              freeTier ? briefDeclaration(tool, cardTypes) : compactDeclaration(tool),
             )
           : tools,
         noTools: 'builtin',
