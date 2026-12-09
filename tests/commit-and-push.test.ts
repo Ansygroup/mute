@@ -38,6 +38,21 @@ async function race(attempts: number) {
     await git(['config', 'user.name', 'runner'], clone);
     await git(['config', 'user.email', 'runner@example.com'], clone);
   }
+  // A hook that refuses the first push makes the rejection certain, instead of hoping two
+  // Processes collide on a loaded runner. The retry loop is what the test is about.
+  const hook = [
+    '#!/bin/sh',
+    'count=$(cat .git/push-count 2>/dev/null || echo 0)',
+    'count=$((count + 1))',
+    'echo $count > .git/push-count',
+    'if [ "$count" -lt 2 ]; then echo "refused by the test" >&2; exit 1; fi',
+    'exit 0',
+    '',
+  ].join('\n');
+  for (const clone of [a, b]) {
+    mkdirSync(join(clone, '.git/hooks'), { recursive: true });
+    writeFileSync(join(clone, '.git/hooks/pre-push'), hook, { mode: 0o755 });
+  }
   mkdirSync(join(a, 'docs'), { recursive: true });
   mkdirSync(join(b, 'docs'), { recursive: true });
   writeFileSync(join(a, 'docs/a.md'), 'a\n');

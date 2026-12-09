@@ -188,6 +188,7 @@ export interface RuntimeContext {
     tools?: string[];
     project?: string;
     codeGraph?: boolean;
+    projectBrief?: string;
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;

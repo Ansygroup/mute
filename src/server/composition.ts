@@ -5,7 +5,7 @@ import { runProcess } from '../providers/process.ts';
 import { codingCli } from '../providers/coding-cli/relay.ts';
 import { delegateCode, landCode } from './coding-delegation.ts';
 import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
-import { lstat, mkdir, realpath } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -153,7 +153,15 @@ import { createProjectMemory } from './project-memory.ts';
 import { createCodeGraph } from './code-graph.ts';
 import { useCodeGraph } from './code-graph-tool.ts';
 import { typescriptCodeGraphParser } from '../providers/typescript/code-graph-parser.ts';
-import { recordTaskHandoff, taskProject, useProjectMemory } from './task-handoff.ts';
+import { reviewTaskClose } from './task-review.ts';
+import { verifyClaims } from './task-verify.ts';
+import {
+  recordTaskExtraction,
+  recordTaskHandoff,
+  taskProject,
+  useProjectMemory,
+} from './task-handoff.ts';
+import { projectBriefText, projectTaskContext } from './project-brief.ts';
 import {
   createIdeaSeeker,
   createProjectResume,
@@ -1352,6 +1360,68 @@ async function initializeApplication(
         update: (id, input) => personal.updateSchedule(id, input),
       },
     });
+  async function testCommandIn(workspace: string) {
+    try {
+      const raw = JSON.parse(await readFile(join(workspace, 'package.json'), 'utf8')) as {
+        scripts?: Record<string, string>;
+      };
+      const test = raw.scripts?.test;
+      return typeof test === 'string' && test.trim() ? 'npm test' : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /*
+   * What the words in a finish note can be checked against: the workspace the task ran in, the
+   * paths its tool calls touched, and the test command the workspace itself defines. A note that
+   * claims the tests ran is only re-run when package.json names one.
+   */
+  async function verifyClaimsForTask(
+    taskId: string,
+    result: string,
+    since?: number,
+    until?: number,
+  ) {
+    const row = (
+      await pool.query<{ thread_id: string | null; created_at: Date }>(
+        `SELECT u.thread_id,t.created_at FROM tasks t
+         LEFT JOIN turns u ON u.id=t.turn_id AND u.owner_id=t.owner_id
+         WHERE t.id=$1 AND t.owner_id=$2`,
+        [taskId, ownerId],
+      )
+    ).rows[0];
+    if (!row?.thread_id) return [];
+    const workspace = join(dataRoot, 'workspaces', row.thread_id);
+    const touched = (
+      await pool.query<{ path: string }>(
+        `SELECT DISTINCT p AS path FROM tool_usage tu
+         JOIN turns u ON u.id=tu.turn_id AND u.owner_id=tu.owner_id
+         CROSS JOIN LATERAL unnest(tu.paths) AS p
+         WHERE u.task_id=$1 AND u.owner_id=$2 AND tu.paths IS NOT NULL LIMIT 50`,
+        [taskId, ownerId],
+      )
+    ).rows.map((one) => one.path);
+    return verifyClaims({
+      result,
+      workspace,
+      since: since ?? row.created_at.getTime(),
+      ...(until === undefined ? {} : { until }),
+      touched,
+      testCommand: await testCommandIn(workspace),
+    });
+  }
+
+  async function taskIdForProject(project: string, entryId: string) {
+    const row = (
+      await pool.query<{ id: string }>(
+        'SELECT id FROM tasks WHERE owner_id=$1 AND activity_key=$2 ORDER BY created_at DESC LIMIT 1',
+        [ownerId, `project:${project}:${entryId}`],
+      )
+    ).rows[0];
+    return row?.id;
+  }
+
   const tasks = createTasks({
     pool,
     ownerId,
@@ -1433,16 +1503,21 @@ async function initializeApplication(
     },
     onTaskDone: (taskId) => {
       if (options.workers !== false) void procedureCurator.enqueue(taskId);
-      if (!projectResume) return;
       void recordTaskHandoff(pool, ownerId, projectMemory, taskId)
+        .then(() => recordTaskExtraction(pool, ownerId, projectMemory, taskId))
+        .then(() =>
+          reviewTaskClose(pool, ownerId, taskId, {
+            verify: (input) =>
+              verifyClaimsForTask(input.taskId, input.result, input.since, input.until),
+          }),
+        )
         .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }))
         .then(() => projectResume?.settle());
     },
     onTaskCancelled: (taskId) => {
-      if (!projectResume) return;
-      void recordTaskHandoff(pool, ownerId, projectMemory, taskId).catch((error: unknown) =>
-        logFailure('project_task_handoff', error, { taskId }),
-      );
+      void recordTaskHandoff(pool, ownerId, projectMemory, taskId)
+        .then(() => recordTaskExtraction(pool, ownerId, projectMemory, taskId))
+        .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }));
     },
     ...(adapters.models
       ? { validateModel: (choice: ModelSelection) => adapters.models!.validateChoice(choice) }
@@ -1651,6 +1726,10 @@ async function initializeApplication(
               enqueueTurn(prompt, { source: 'event', sourceId, background: true, proactive: true }),
           }),
           seekIdeas: createIdeaSeeker({ memory: projectMemory, log: logFailure }),
+          verify: async ({ project, entry, result }) => {
+            const id = await taskIdForProject(project, entry.id);
+            return id ? verifyClaimsForTask(id, result) : [];
+          },
           evaluate: selfImprovement
             ? (input: unknown) => selfImprovement.evaluate(input)
             : undefined,
@@ -2581,9 +2660,8 @@ async function initializeApplication(
       taskContext: async (turn) => {
         const task = await tasks.context(turn);
         if (!task?.project) return task;
-        if (projectResume) return codeGraph ? { ...task, codeGraph: true } : task;
-        const { project: _project, ...rest } = task;
-        return rest;
+        const brief = await projectBriefText(projectMemory, task.project);
+        return projectTaskContext(task, brief, { codeGraph: Boolean(codeGraph) });
       },
       settleTask: tasks.settle,
       taskLedger: tasks.read,
@@ -2763,7 +2841,8 @@ async function initializeApplication(
       audioReplies: async () => (await speechPreferences.get()).speechReply,
       manage: async (turn, action, args, { admit, signal, ...provenance }) => {
         if (action === 'project_memory') {
-          const target = projectResume && (await taskProject(pool, ownerId, turn.turnId));
+          // Memory is never optional: any project task reads and writes it with the resume loop on or off.
+          const target = await taskProject(pool, ownerId, turn.turnId);
           if (!target) throw new Error('Project memory is only for project tasks.');
           return useProjectMemory(projectMemory, target, args);
         }
