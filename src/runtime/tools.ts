@@ -19,7 +19,7 @@ import {
   type Presentation,
 } from '../shared/presentation.ts';
 import { appPagePath } from '../shared/app-links.ts';
-import { skillExcerpt, skillSection } from './skill-sections.ts';
+import { skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
@@ -39,7 +39,9 @@ import {
   type BrowserAction,
   type BrowserObservation,
 } from '../ports/computer.ts';
-import { fileBytes } from '../shared/files.ts';
+import { fileBytes, fileMimeType } from '../shared/files.ts';
+import { pdfText } from '../shared/pdf-text.ts';
+import { parseIndex, projectSlug, renderIndex, searchIndex } from './project-registry.ts';
 import { basename } from 'node:path';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { actionLink, paymentExplanation, paymentInvitation } from './communication.ts';
@@ -760,6 +762,28 @@ export const toolDefinitions = {
     }),
     true,
   ),
+  projects: defineTool(
+    toolClassifications.projects,
+    'projects',
+    "Open the index of the owner's projects: one line each with the link, what the project is for, and the last commit it was read at. Call it before work that may touch a project, so the project is found from the index instead of reading every project file. action list returns the index; search {query} matches words across the name, the link and the purpose and returns only the matching lines; read {project} returns that project's own file, which is the only thing that opens one. Nothing else is read.",
+    Type.Object({
+      action: literals(['list', 'search', 'read']),
+      query: Type.Optional(Type.String({ maxLength: 500 })),
+      project: Type.Optional(Type.String({ maxLength: 300 })),
+    }),
+    true,
+  ),
+  workspace_read: defineTool(
+    toolClassifications.workspace_read,
+    'workspace_read',
+    "Read the text of a file in the workspace, such as an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters: the file's opening block plus the text of a section the request names, cut to fit with sectionsCut naming it. A request that names no section gets a one-line index of every section instead, never another section's text; ask for one with {path, section} and it comes back whole. sectionsOmitted names every section left out. A file with no headings comes back as its first 4,000 characters. Text files only.",
+    Type.Object({
+      path: Type.String({ minLength: 1, maxLength: 1024 }),
+      request: Type.Optional(Type.String({ maxLength: 2_000 })),
+      section: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+    }),
+    true,
+  ),
   computer: defineTool(
     toolClassifications.computer,
     'computer',
@@ -948,6 +972,189 @@ export const toolDefinitions = {
     Type.Object({ text: Type.String({ minLength: 1, maxLength: 4096 }) }),
   ),
 };
+
+const workspaceReadCharacters = 4_000;
+const workspaceReadBytes = 1024 * 1024;
+
+// A request written as a sentence shares "the" and "about" with every section, so matching
+// On those words spends the excerpt's budget on sections the request never asked about.
+const commonRequestWords = new Set(
+  'about after again also and any are because been before but can could did does each for from get give had has have here how into its just more not now one only other our out over read say says see she should show some such than that the their them then there these they this those through tell too under use used using very was were what when where which while who why will with would you your'.split(
+    ' ',
+  ),
+);
+
+/** The request without the words every section shares. */
+function sectionRequest(request: string) {
+  return request
+    .split(/\s+/)
+    .filter(
+      (word) => word && !commonRequestWords.has(word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')),
+    )
+    .join(' ');
+}
+
+/** At most `limit` characters, and never half of a surrogate pair. */
+function textSlice(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
+/** The words a request or a heading is made of, without the ones every section shares. */
+function distinctiveWords(text: string) {
+  return new Set(
+    sectionRequest(text)
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word.length >= 3),
+  );
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const sectionNoun = '(?:section|sections|page|pages|part|parts|chapter|chapters|notes|guide)';
+
+/**
+ * Whether the request asks about a section by name: "the pricing page", "what is in the pricing
+ * section", "what is in pricing". A heading word that merely turns up in the request does not
+ * count, because "undo a bad deployment" mentions deployment without asking about that section,
+ * and sending that section's text there would answer a question the reader did not ask.
+ */
+function namesSection(request: string, heading: string) {
+  const words = [...distinctiveWords(heading)].map(escapeRegExp);
+  if (!words.length) return false;
+  const gap = '(?:\\s+\\S+){0,2}\\s+';
+  const phrase = words.join(gap);
+  return [
+    `\\bthe${gap}${phrase}\\b`,
+    `\\b${phrase}\\s+${sectionNoun}\\b`,
+    `\\b${sectionNoun}\\s+(?:on\\s+|about\\s+)?${phrase}\\b`,
+    `\\bin${gap}${phrase}\\b`,
+  ].some((pattern) => new RegExp(pattern, 'i').test(request));
+}
+
+/** How much a section shares with the request, for ordering the sections the request names. */
+function scoreSection(section: { heading: string; body: string }, wanted: Set<string>) {
+  const body = section.body.toLowerCase();
+  let hits = 0;
+  for (const word of wanted) if (body.includes(word)) hits += 1;
+  return hits;
+}
+
+const indexCharacters = 120;
+
+const cutNote = (heading: string, file: string) =>
+  `[The rest of "${heading}" was cut to keep this inside the excerpt. Read it with workspace_read {path: "${file}", section: "${heading}"}.]`;
+
+/** One line per section: its heading and the start of what it says. */
+function indexLine(section: { heading: string; body: string }) {
+  const text = section.body.split('\n').slice(1).join(' ').replace(/\s+/g, ' ').trim();
+  return `${section.heading}: ${textSlice(text, indexCharacters)}`;
+}
+
+/**
+ * A workspace file is cut the way a guide is, with one rule the guide does not need: section
+ * text goes back only for a section the request names. A named section is sent whole or cut to
+ * fit, and sectionsCut names it. A request that names no section gets an index instead, one
+ * line per section, so it can ask for the one it needs without being handed the wrong one.
+ */
+function workspaceExcerpt(
+  content: string,
+  request: string,
+  limit: number,
+  file: string,
+  parts: ReturnType<typeof skillParts>,
+) {
+  const headings = parts.sections.map(({ heading }) => heading);
+  if (!headings.length)
+    return {
+      excerpt: textSlice(content, limit),
+      sectionsSent: [] as string[],
+      sectionsOmitted: [] as string[],
+      sectionsCut: [] as string[],
+      note: `This file has no sections: it carries no "## " heading, so the excerpt is its first ${limit} characters.`,
+    };
+  const wanted = distinctiveWords(request);
+  const scored = parts.sections
+    .map((section, index) => ({
+      section,
+      index,
+      points: scoreSection(section, wanted),
+      named: namesSection(request, section.heading),
+    }))
+    .filter(({ named }) => named)
+    .sort((a, b) => b.points - a.points || a.index - b.index);
+  const readOne = `Read one with workspace_read {path: "${file}", section}.`;
+
+  if (!scored.length) {
+    const preamble = textSlice(parts.preamble, Math.floor(limit / 3));
+    const lines: string[] = [];
+    let used = preamble.length + readOne.length + 8;
+    for (const [index, section] of parts.sections.entries()) {
+      const line = indexLine(section);
+      const rest = parts.sections.length - index - 1;
+      const tail = rest ? `… and ${rest} more sections.` : '';
+      if (used + line.length + tail.length + 2 > limit) {
+        lines.push(`… and ${parts.sections.length - index} more sections.`);
+        break;
+      }
+      lines.push(line);
+      used += line.length + 2;
+    }
+    const text = [preamble, ...lines, readOne].filter(Boolean).join('\n\n');
+    return {
+      excerpt: textSlice(text, limit),
+      sectionsSent: [] as string[],
+      sectionsOmitted: headings,
+      sectionsCut: [] as string[],
+    };
+  }
+
+  const outline = (omitted: string[]) =>
+    omitted.length ? `Other sections, not sent: ${omitted.join('; ')}. ${readOne}` : '';
+  // The outline is written once the sections are chosen, so the room it needs comes out of the
+  // Worst case: every heading named as left out.
+  const reserve = outline(headings).length + 8;
+  const preamble = textSlice(parts.preamble, Math.max(0, limit - reserve));
+  const chosen: Array<{ heading: string; body: string; cut: boolean }> = [];
+  let room = limit - preamble.length - reserve;
+  let remaining = scored.length;
+  for (const { section } of scored) {
+    const share = Math.floor(room / remaining);
+    remaining -= 1;
+    if (share <= 0) break;
+    if (section.body.length <= share) {
+      chosen.push({ heading: section.heading, body: section.body.trim(), cut: false });
+      room -= section.body.length + 2;
+      continue;
+    }
+    const take = share - cutNote(section.heading, file).length - 4;
+    if (take < 200) break;
+    chosen.push({
+      heading: section.heading,
+      body: textSlice(section.body, take).trimEnd(),
+      cut: true,
+    });
+    room -= share;
+  }
+  const omitted = headings.filter((heading) => !chosen.some((sent) => sent.heading === heading));
+  const text = [
+    preamble,
+    ...chosen.map(({ heading, body, cut }) =>
+      cut ? `${body}\n\n${cutNote(heading, file)}` : body,
+    ),
+    outline(omitted),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  return {
+    excerpt: textSlice(text, limit),
+    sectionsSent: chosen.map(({ heading }) => heading),
+    sectionsOmitted: omitted,
+    sectionsCut: chosen.filter(({ cut }) => cut).map(({ heading }) => heading),
+  };
+}
 
 interface NodTool<P extends TSchema = TSchema> {
   name: string;
@@ -2031,6 +2238,91 @@ export function nodTools(
             'The task has the message and answers the owner itself. Do not confirm or repeat it in chat. Text you write after this is not shown: if another request still needs an answer, send it with send_message, otherwise end the turn.',
         };
       return result;
+    }),
+    bind(toolDefinitions.workspace_read, async (p) => {
+      if (!context.readWorkspaceFile)
+        throw new Error('Reading a workspace file is unavailable in this runtime.');
+      const path = p.path.trim();
+      if (!path) throw new Error('workspace_read needs {path}: the attachment workspaceFile.');
+      let bytes = await context.readWorkspaceFile(path, workspaceReadBytes);
+      // A PDF is binary, so the text-only rule refused the attachment the owner sends most.
+      // Its text comes out in process instead of a refusal.
+      const pdf = new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
+      if (pdf && !new TextDecoder().decode(bytes.subarray(-1_024)).includes('%%EOF'))
+        bytes = await context.readWorkspaceFile(path, 16 * 1024 * 1024);
+      if (!pdf && bytes.subarray(0, 8_192).includes(0))
+        throw new Error(
+          `workspace_read reads text files and PDFs, and ${basename(path)} is neither.`,
+        );
+      const content = pdf ? await pdfText(bytes) : new TextDecoder().decode(bytes);
+      const file = basename(path);
+      const mimeType = fileMimeType(file);
+      const parts = skillParts(content);
+      if (p.section) {
+        const text = skillSection(content, p.section);
+        if (!text)
+          throw new Error(
+            `No section named "${p.section}" in ${file}. Sections: ${parts.sections.map(({ heading }) => heading).join('; ') || 'none'}.`,
+          );
+        const heading = text
+          .split('\n', 1)[0]
+          .replace(/^##\s+/, '')
+          .trim();
+        return {
+          file,
+          mimeType,
+          section: heading,
+          text,
+          sectionsOmitted: parts.sections
+            .filter((candidate) => candidate.heading !== heading)
+            .map(({ heading: name }) => name),
+        };
+      }
+      const excerpt = workspaceExcerpt(
+        content,
+        p.request ?? context.prompt,
+        workspaceReadCharacters,
+        file,
+        parts,
+      );
+      return {
+        file,
+        mimeType,
+        characters: Array.from(content).length,
+        excerpt: excerpt.excerpt,
+        sectionsSent: excerpt.sectionsSent,
+        sectionsOmitted: excerpt.sectionsOmitted,
+        sectionsCut: excerpt.sectionsCut,
+        section: null,
+        ...('note' in excerpt ? { note: excerpt.note } : {}),
+      };
+    }),
+    bind(toolDefinitions.projects, async (p) => {
+      if (!context.readProjectIndex || !context.readProjectFile)
+        throw new Error('The project index is unavailable in this runtime.');
+      const lines = () => context.readProjectIndex!().then(parseIndex);
+      if (p.action === 'list') {
+        const index = await lines();
+        return {
+          count: index.length,
+          index: index.length ? renderIndex(index) : 'No projects yet.',
+        };
+      }
+      if (p.action === 'search') {
+        const hits = searchIndex(await lines(), p.query ?? '');
+        return { query: p.query ?? '', count: hits.length, matches: hits };
+      }
+      const name = (p.project ?? '').trim();
+      if (!name) throw new Error('projects read needs {project}: a project name or its link.');
+      const slug = projectSlug(name);
+      const body = await context.readProjectFile(slug);
+      if (body === null) {
+        const index = await lines();
+        throw new Error(
+          `No project named "${name}". Projects: ${index.map((line) => line.name).join(', ') || 'none'}.`,
+        );
+      }
+      return { project: slug, file: `${slug}.md`, body };
     }),
     bind(toolDefinitions.share_file, (p) => context.publish(p.path, p.name)),
     bind(toolDefinitions.create_audio, async (p) => {
