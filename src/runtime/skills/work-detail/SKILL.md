@@ -95,7 +95,6 @@ Installed in the workspace: Node, Python (pypdf, pdfplumber, pillow_heif, openpy
 Mute page links, the only paths you may link:
 [Chat](/) · [Scheduled](/tasks) · [Apps](/apps) · [Channels](/channels) · [Usage](/usage) · [Vault](/vault) · [Settings](/settings) · [Settings > Notifications](/settings/notifications) · [Settings > Models](/settings/models) · [Settings > Voice & audio](/settings/voice) · [Settings > Memory](/settings/memory) · [Settings > Computer use](/settings/computer-use) · [Settings > Privacy & data](/settings/privacy)
 
-
 ## Blocks moved out of the prompt
 
 These rules used to sit in every request. They govern one step, not every reply, so they live here and the prompt points at them. Nothing here loosens a prompt rule.
