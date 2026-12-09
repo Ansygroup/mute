@@ -154,6 +154,7 @@ import { createCodeGraph } from './code-graph.ts';
 import { useCodeGraph } from './code-graph-tool.ts';
 import { typescriptCodeGraphParser } from '../providers/typescript/code-graph-parser.ts';
 import { recordTaskHandoff, taskProject, useProjectMemory } from './task-handoff.ts';
+import { projectBriefField } from './project-brief.ts';
 import {
   createIdeaSeeker,
   createProjectResume,
@@ -1644,7 +1645,6 @@ async function initializeApplication(
           ...createResumeStarter({
             pool,
             ownerId,
-            memory: projectMemory,
             paused: async () =>
               (await preparationPause()) ??
               ((await ledger.reachedLimit()) ? 'the spending limit is reached' : undefined),
@@ -2582,9 +2582,12 @@ async function initializeApplication(
       taskContext: async (turn) => {
         const task = await tasks.context(turn);
         if (!task?.project) return task;
-        if (projectResume) return codeGraph ? { ...task, codeGraph: true } : task;
-        const { project: _project, ...rest } = task;
-        return rest;
+        if (!projectResume) {
+          const { project: _project, ...rest } = task;
+          return rest;
+        }
+        const base = codeGraph ? { ...task, codeGraph: true } : task;
+        return { ...base, ...(await projectBriefField(projectMemory, task.project)) };
       },
       settleTask: tasks.settle,
       taskLedger: tasks.read,

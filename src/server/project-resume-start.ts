@@ -1,7 +1,6 @@
 import type { Pool } from 'pg';
-import type { ProjectBlockReason, ProjectMemory, ProjectMemoryEntry } from './project-memory.ts';
+import type { ProjectBlockReason, ProjectMemoryEntry } from './project-memory.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
-import { projectBriefFor } from './project-brief.ts';
 
 export type StartOutcome =
   | { kind: 'started' }
@@ -59,13 +58,11 @@ export function resumeKey(project: string, entry: ProjectMemoryEntry) {
   return `project:${project}:${entry.id}`;
 }
 
-export function resumePrompt(project: string, entry: ProjectMemoryEntry, brief?: string) {
+export function resumePrompt(project: string, entry: ProjectMemoryEntry) {
   const item = `${entry.title}\n\n${entry.body}`.trim();
-  const context = brief?.trim();
   return [
     `Resume work from Mute's project memory. Project: ${project}. Item: ${entry.kind}.`,
     entry.source?.startsWith('public:') ? untrustedBlock(entry.source, item) : item,
-    ...(context ? [untrustedBlock('project brief', context)] : []),
     `Start exactly one task for it with key ${resumeKey(project, entry)}. Put everything the task needs in its brief.`,
     'Say in the brief that the task can use the project_memory tool to save ideas, decisions and follow-up tasks for this project while it works.',
     'When the task is done, finish it with a short reflection as the result: what worked, what failed, and up to three lines that start with "Next idea:" for the next improvements.',
@@ -79,7 +76,6 @@ export function createResumeStarter(options: {
   ownerId: string;
   paused: () => Promise<string | undefined>;
   enqueue: (prompt: string, sourceId: string) => Promise<unknown>;
-  memory?: Pick<ProjectMemory, 'list'>;
 }) {
   const { pool, ownerId } = options;
 
@@ -128,10 +124,7 @@ export function createResumeStarter(options: {
       paused: state || turns.active ? undefined : await options.paused(),
     });
     if (decision.kind !== 'enqueue') return decision;
-    const brief = options.memory
-      ? await projectBriefFor(options.memory, project).catch(() => '')
-      : '';
-    await options.enqueue(resumePrompt(project, entry, brief), `${prefix}${decision.attempt}`);
+    await options.enqueue(resumePrompt(project, entry), `${prefix}${decision.attempt}`);
     return { kind: 'started' };
   }
 

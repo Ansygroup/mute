@@ -59,9 +59,10 @@ After each check Mute also sets one timer for the earliest `wakeAt` of an open i
 
 ## The brief
 
-Before a resumed task starts, Mute builds the project's brief from its entries and puts it in the
-task's prompt inside an `untrusted_tool_result` block: the open work by priority, the newest
-decisions, the facts, and the last reflections, in one block of at most 2,000 characters. Measured
+Every project task starts with the project's brief in its task context, whether the owner started
+it or the resume loop did. Mute builds it from the project's entries and puts it in the request
+inside an `untrusted_tool_result` block: the open work by priority, the newest decisions, the
+facts, and the last reflections, in one block of at most 2,000 characters. Measured
 2026-12-09 on a twelve-entry project whose notes carry about 300 characters of body each: the
 entries read in full are 4,809 characters, about 1,203 tokens, and the brief is 890, about 223.
 

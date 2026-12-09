@@ -98,3 +98,10 @@ export async function projectBriefFor(
 ) {
   return projectBrief(project, await memory.list(project, { limit: 1000 }), options);
 }
+
+// The field a project task's context carries. An owner-started task reads it the same way a
+// Resumed one does, and a brief that cannot be read leaves the task running without it.
+export async function projectBriefField(memory: Pick<ProjectMemory, 'list'>, project: string) {
+  const brief = await projectBriefFor(memory, project).catch(() => '');
+  return brief ? { projectBrief: brief } : {};
+}
