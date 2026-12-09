@@ -5,7 +5,8 @@
    a pass. Here a check that reports nothing counts as a failure, not as a success. */
 import { spawnSync } from 'node:child_process';
 
-const run = (command, args) => spawnSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const run = (command, args) =>
+  spawnSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const git = (...args) => (run('git', args).stdout ?? '').trim();
 
 const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
@@ -20,7 +21,9 @@ const step = (name, command, args, pattern) => {
   const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
   const hits = output.match(pattern) ?? [];
   const silent = output.trim() === '';
-  console.log(`\n== ${name}: exit=${result.status} findings=${hits.length}${silent ? ' output=EMPTY' : ''}`);
+  console.log(
+    `\n== ${name}: exit=${result.status} findings=${hits.length}${silent ? ' output=EMPTY' : ''}`,
+  );
   if (result.status !== 0 || silent) {
     failed = true;
     console.log(output.trim().split('\n').slice(-20).join('\n') || '  (no output at all)');
