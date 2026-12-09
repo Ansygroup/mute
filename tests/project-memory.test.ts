@@ -1044,7 +1044,6 @@ describe('project brief', () => {
     const brief = await projectBriefText(unreadable, 'alpha');
     assert.equal(brief, '');
     const task = projectTaskContext({ id: 'task-1', project: 'alpha' }, brief, {
-      resume: true,
       codeGraph: false,
     });
     assert.equal(task.projectBrief, undefined);
@@ -1257,8 +1256,8 @@ await pool.end();
         { project: 'alpha', id: task.id },
         { action: 'brief' },
       );
-      assert.match(brief, /<untrusted_tool_result/);
-      assert.match(brief, /Brief beats re-reading everything/);
+      assert.match(String(brief), /<untrusted_tool_result/);
+      assert.match(String(brief), /Brief beats re-reading everything/);
     });
   },
 );

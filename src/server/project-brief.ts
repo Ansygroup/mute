@@ -112,7 +112,7 @@ export function projectTaskContext<T extends ProjectTaskContext>(
   task: T,
   brief: string,
   options: { codeGraph: boolean },
-): T & { projectBrief?: string } {
+): T & { projectBrief?: string; codeGraph?: boolean } {
   return {
     ...task,
     codeGraph: options.codeGraph ? true : undefined,
