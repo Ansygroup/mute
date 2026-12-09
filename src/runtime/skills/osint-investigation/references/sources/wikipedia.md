@@ -25,21 +25,21 @@ Wikimedia returns HTTP 429 to generic UAs.
 
 Key fields emitted by `fetch_wikipedia.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `source` | str | `wikipedia` or `wikipedia+wikidata` |
-| `label` | str | Wikipedia article title |
-| `description` | str | Short Wikidata description |
-| `qid` | str | Wikidata QID (e.g. Q2283 for Microsoft) |
-| `wikipedia_title`, `wikipedia_url` | str | Article identifier + URL |
-| `wikidata_url` | str | Wikidata entity URL |
-| `instance_of` | str | What kind of thing it is (P31) |
-| `country` | str | Country (P17 for orgs/places, P27 for people) |
-| `occupation` | str | P106 |
-| `employer` | str | P108 |
-| `date_of_birth` | str | P569, YYYY-MM-DD |
-| `place_of_birth` | str | P19 |
-| `summary` | str | Wikipedia REST extract (~1000 chars) |
+| Column                             | Type | Description                                   |
+| ---------------------------------- | ---- | --------------------------------------------- |
+| `source`                           | str  | `wikipedia` or `wikipedia+wikidata`           |
+| `label`                            | str  | Wikipedia article title                       |
+| `description`                      | str  | Short Wikidata description                    |
+| `qid`                              | str  | Wikidata QID (e.g. Q2283 for Microsoft)       |
+| `wikipedia_title`, `wikipedia_url` | str  | Article identifier + URL                      |
+| `wikidata_url`                     | str  | Wikidata entity URL                           |
+| `instance_of`                      | str  | What kind of thing it is (P31)                |
+| `country`                          | str  | Country (P17 for orgs/places, P27 for people) |
+| `occupation`                       | str  | P106                                          |
+| `employer`                         | str  | P108                                          |
+| `date_of_birth`                    | str  | P569, YYYY-MM-DD                              |
+| `place_of_birth`                   | str  | P19                                           |
+| `summary`                          | str  | Wikipedia REST extract (~1000 chars)          |
 
 The fetch script uses Wikidata's Action API (NOT SPARQL) for structured
 facts — far more lenient on rate limits.

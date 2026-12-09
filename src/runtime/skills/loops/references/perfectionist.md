@@ -36,10 +36,10 @@ sessions may run at once **only on DIFFERENT areas** (the sharded registry makes
 3. **DISSECT each entry — trace the full seam.** Emitter → store → renderer (for UI: who fires the
    event, who reduces it into state, who paints it; for a route: handler → store → response; for an
    event: who emits, who validates, who consumes). Fill `purpose` (what it's FOR, one honest sentence)
-   + `promise` (the observable contract a user can verify) + `wiring.files` (the seam's files — this is
-   load-bearing: an entry with no wired files can never be flagged stale, so it can never be trusted).
-   **If no honest one-sentence purpose exists, THAT is a finding** — a confusing/purposeless surface is
-   a defect. File it; leave the entry `mapped` with the finding attached, do not force a fake purpose.
+   - `promise` (the observable contract a user can verify) + `wiring.files` (the seam's files — this is
+     load-bearing: an entry with no wired files can never be flagged stale, so it can never be trusted).
+     **If no honest one-sentence purpose exists, THAT is a finding** — a confusing/purposeless surface is
+     a defect. File it; leave the entry `mapped` with the finding attached, do not force a fake purpose.
 
 4. **PROVE the promise live.** Boot the seeded app (`node dev/seed.js` in your worktree, or an ad-hoc
    sidecar on the 8960+ range — never the Cartographer's 8920s or another crew's range). Do a CDP/DOM
@@ -56,7 +56,7 @@ sessions may run at once **only on DIFFERENT areas** (the sharded registry makes
    5. **DISCOVERABLE** — label = window-title law, a tooltip, reachable from the dock/flow.
    6. **POLISHED** — frontend-law vocabulary (theme vars, alignment, CRT look, hover-glance rules).
    7. **COVERED** — a MACHINE assertion (journey / audit / test / golden / shoot) guards the promise.
-      If none does, either add one, or file a `KNOWN` entry naming *why not* (the EL-3 escape law: no
+      If none does, either add one, or file a `KNOWN` entry naming _why not_ (the EL-3 escape law: no
       promise ships unguarded without a recorded reason). Record what covers it in `coverage[]`.
 
 6. **File every miss** through `node scripts/qa/ledger.mjs --add` (crew `Perfectionist`, **evidence

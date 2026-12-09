@@ -22,19 +22,19 @@ with their officers, intermediaries, and addresses.
 
 Key fields emitted by `fetch_icij_offshore.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `node_id` | int | ICIJ canonical node ID |
-| `name` | str | Entity / officer / intermediary name |
-| `node_type` | str | entity / officer / intermediary / address |
-| `country_codes` | str | Semicolon-separated ISO codes |
-| `countries` | str | Country names |
-| `jurisdiction` | str | Offshore jurisdiction (BVI, Panama, etc.) |
-| `incorporation_date` | str | YYYY-MM-DD |
-| `inactivation_date` | str | YYYY-MM-DD (if struck) |
-| `source` | str | Panama Papers / Paradise Papers / Pandora Papers / etc. |
-| `entity_url` | str | Link to ICIJ page |
-| `connections` | str | Semicolon-separated node IDs of related entities |
+| Column               | Type | Description                                             |
+| -------------------- | ---- | ------------------------------------------------------- |
+| `node_id`            | int  | ICIJ canonical node ID                                  |
+| `name`               | str  | Entity / officer / intermediary name                    |
+| `node_type`          | str  | entity / officer / intermediary / address               |
+| `country_codes`      | str  | Semicolon-separated ISO codes                           |
+| `countries`          | str  | Country names                                           |
+| `jurisdiction`       | str  | Offshore jurisdiction (BVI, Panama, etc.)               |
+| `incorporation_date` | str  | YYYY-MM-DD                                              |
+| `inactivation_date`  | str  | YYYY-MM-DD (if struck)                                  |
+| `source`             | str  | Panama Papers / Paradise Papers / Pandora Papers / etc. |
+| `entity_url`         | str  | Link to ICIJ page                                       |
+| `connections`        | str  | Semicolon-separated node IDs of related entities        |
 
 ## 4. Coverage
 

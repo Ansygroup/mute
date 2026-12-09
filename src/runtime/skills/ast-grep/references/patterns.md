@@ -8,12 +8,12 @@ This page is the canonical primer. If a pattern fails, 90% of the time it is one
 
 ## The three meta-variables
 
-| Syntax | Matches | Capture |
-|---|---|---|
-| `$VAR` | exactly **one** AST node | yes, by name |
-| `$$$` | **zero or more** AST nodes (a list) | no (anonymous) |
-| `$$$VAR` | zero or more AST nodes | yes, by name |
-| `$_` | one AST node | no (anonymous) |
+| Syntax   | Matches                             | Capture        |
+| -------- | ----------------------------------- | -------------- |
+| `$VAR`   | exactly **one** AST node            | yes, by name   |
+| `$$$`    | **zero or more** AST nodes (a list) | no (anonymous) |
+| `$$$VAR` | zero or more AST nodes              | yes, by name   |
+| `$_`     | one AST node                        | no (anonymous) |
 
 A meta-variable always replaces a **whole AST node**, never a substring of a node. `$VAR` cannot match the first three characters of an identifier, only an entire identifier (or expression, or statement, depending on context).
 
@@ -30,15 +30,15 @@ Two occurrences of the same metavariable in a pattern must capture **identical t
 
 ```ts
 // Pattern
-$X === $X
+$X === $X;
 
 // Matches
-a === a
-foo.bar === foo.bar
+a === a;
+foo.bar === foo.bar;
 
 // Does NOT match
-a === b
-foo === foo.bar
+a === b;
+foo === foo.bar;
 ```
 
 Useful for finding redundant comparisons, double assignments, etc.
@@ -49,14 +49,14 @@ When you write `foo($$$A, b, $$$C)`, the matcher does **not** backtrack or try e
 
 ```ts
 // Pattern
-foo($$$A, b, $$$C)
+foo($$$A, b, $$$C);
 
 // Input
-foo(a, c, b, b, c)
+foo(a, c, b, b, c);
 
 // Capture
-$$$A = [a, c]
-$$$C = [b, c]
+$$$A = [a, c];
+$$$C = [b, c];
 ```
 
 If you need a different split, restructure the pattern (e.g. add a constraint).
@@ -69,18 +69,18 @@ The pattern itself must parse with the target language's grammar. ast-grep treat
 
 ### What goes wrong
 
-| Bad pattern | Why it fails | Fix |
-|---|---|---|
-| `function $NAME` | Function declaration without body — not a valid AST node in JS/TS/Go/Rust. | `function $NAME($$$) { $$$ }` |
-| `def $FN($$$):` | Trailing colon. ast-grep parses as a complete function definition; the colon makes it a statement. | `def $FN($$$)` |
-| `class Foo:` | Same — Python class without body. | `class Foo($$$)` |
-| `fn $NAME` | Rust fn without signature. | `fn $NAME($$$) -> $RET { $$$ }` |
-| `if x` | Incomplete `if` — most languages require the body. | `if x { $$$ }` (curly-brace languages) or `if x: $$$` (Python uses `pattern.context`/`selector` instead) |
-| `"key": "$VAL"` | JSON pattern — a key/value pair on its own isn't valid JSON. | Use `pattern: { context: '{"key": "$VAL"}', selector: pair }` |
+| Bad pattern      | Why it fails                                                                                       | Fix                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `function $NAME` | Function declaration without body — not a valid AST node in JS/TS/Go/Rust.                         | `function $NAME($$$) { $$$ }`                                                                            |
+| `def $FN($$$):`  | Trailing colon. ast-grep parses as a complete function definition; the colon makes it a statement. | `def $FN($$$)`                                                                                           |
+| `class Foo:`     | Same — Python class without body.                                                                  | `class Foo($$$)`                                                                                         |
+| `fn $NAME`       | Rust fn without signature.                                                                         | `fn $NAME($$$) -> $RET { $$$ }`                                                                          |
+| `if x`           | Incomplete `if` — most languages require the body.                                                 | `if x { $$$ }` (curly-brace languages) or `if x: $$$` (Python uses `pattern.context`/`selector` instead) |
+| `"key": "$VAL"`  | JSON pattern — a key/value pair on its own isn't valid JSON.                                       | Use `pattern: { context: '{"key": "$VAL"}', selector: pair }`                                            |
 
 ### When a sub-expression isn't valid on its own
 
-Sometimes you want to match an *expression* that the language only allows inside a larger context. Use the `pattern` object form:
+Sometimes you want to match an _expression_ that the language only allows inside a larger context. Use the `pattern` object form:
 
 ```yaml
 pattern:
@@ -96,13 +96,13 @@ This says: parse `class A { $FIELD = $INIT }` as a whole, then keep only the `fi
 
 When CST nodes don't match exactly (extra whitespace, different unnamed punctuation), ast-grep can be more or less forgiving. Pass `--strictness <LEVEL>` on the CLI, or set it in a YAML rule:
 
-| Level | Matches |
-|---|---|
-| `cst` | Every node, including unnamed (commas, parens, etc.) |
+| Level             | Matches                                                               |
+| ----------------- | --------------------------------------------------------------------- |
+| `cst`             | Every node, including unnamed (commas, parens, etc.)                  |
 | `smart` (default) | All except unnamed nodes in the **target** that aren't in the pattern |
-| `ast` | Only named AST nodes |
-| `relaxed` | Named AST nodes, ignoring comments |
-| `signature` | Only node kinds — text and unnamed nodes ignored |
+| `ast`             | Only named AST nodes                                                  |
+| `relaxed`         | Named AST nodes, ignoring comments                                    |
+| `signature`       | Only node kinds — text and unnamed nodes ignored                      |
 
 `smart` is almost always what you want. Reach for `signature` when you want to match "any function called `foo`" regardless of arguments.
 

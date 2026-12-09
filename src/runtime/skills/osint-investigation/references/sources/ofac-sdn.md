@@ -19,20 +19,20 @@ non-SDN consolidated lists (BIS Denied Persons, FSE, etc.).
 
 Key fields emitted by `fetch_ofac_sdn.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `entity_id` | int | OFAC unique ID |
-| `name` | str | Primary name |
-| `entity_type` | str | individual / entity / vessel / aircraft |
-| `program_list` | str | Semicolon-separated sanctions programs (e.g. SDGT;IRAN) |
-| `title` | str | For individuals: title/role |
-| `nationalities` | str | Semicolon-separated country codes |
-| `aka_list` | str | Semicolon-separated "also known as" names |
-| `addresses` | str | Semicolon-separated known addresses |
-| `dob` | str | Date of birth (individuals) |
-| `pob` | str | Place of birth (individuals) |
-| `remarks` | str | OFAC's free-text remarks |
-| `last_updated` | str | YYYY-MM-DD (publication date) |
+| Column          | Type | Description                                             |
+| --------------- | ---- | ------------------------------------------------------- |
+| `entity_id`     | int  | OFAC unique ID                                          |
+| `name`          | str  | Primary name                                            |
+| `entity_type`   | str  | individual / entity / vessel / aircraft                 |
+| `program_list`  | str  | Semicolon-separated sanctions programs (e.g. SDGT;IRAN) |
+| `title`         | str  | For individuals: title/role                             |
+| `nationalities` | str  | Semicolon-separated country codes                       |
+| `aka_list`      | str  | Semicolon-separated "also known as" names               |
+| `addresses`     | str  | Semicolon-separated known addresses                     |
+| `dob`           | str  | Date of birth (individuals)                             |
+| `pob`           | str  | Place of birth (individuals)                            |
+| `remarks`       | str  | OFAC's free-text remarks                                |
+| `last_updated`  | str  | YYYY-MM-DD (publication date)                           |
 
 ## 4. Coverage
 

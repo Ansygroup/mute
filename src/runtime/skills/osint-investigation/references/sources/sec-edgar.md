@@ -18,16 +18,16 @@ events), DEF 14A (proxy), Form 4 (insider trading), 13F (institutional holdings)
 
 Key fields emitted by `fetch_sec_edgar.py` (filings index):
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `cik` | str | Central Index Key (10-digit padded) |
-| `company_name` | str | Registrant name |
-| `form_type` | str | 10-K, 10-Q, 8-K, etc. |
-| `filing_date` | str | YYYY-MM-DD |
-| `accession_number` | str | Filing accession (e.g. 0000320193-24-000123) |
-| `primary_document` | str | Filename of main document |
-| `filing_url` | str | Direct URL to filing index |
-| `reporting_period` | str | Period of report (where applicable) |
+| Column             | Type | Description                                  |
+| ------------------ | ---- | -------------------------------------------- |
+| `cik`              | str  | Central Index Key (10-digit padded)          |
+| `company_name`     | str  | Registrant name                              |
+| `form_type`        | str  | 10-K, 10-Q, 8-K, etc.                        |
+| `filing_date`      | str  | YYYY-MM-DD                                   |
+| `accession_number` | str  | Filing accession (e.g. 0000320193-24-000123) |
+| `primary_document` | str  | Filename of main document                    |
+| `filing_url`       | str  | Direct URL to filing index                   |
+| `reporting_period` | str  | Period of report (where applicable)          |
 
 ## 4. Coverage
 

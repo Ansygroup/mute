@@ -3,6 +3,7 @@
 You are the ONLY driver that touches trunk `feat/harness-backend`. Each tick:
 
 ## 1. Merge READY work
+
 - `git worktree list` + `git for-each-ref refs/heads/agent/ --format='%(refname:short) %(committerdate:relative)'`.
 - A branch is READY when: its lane declared READY in qa/STATUS.md, OR it's clean, ahead of
   trunk, and its last commit is >60 min old (not mid-flight).
@@ -20,16 +21,19 @@ You are the ONLY driver that touches trunk `feat/harness-backend`. Each tick:
 - One branch at a time. Trunk is the serialization point.
 
 ## 2. Session liveness
+
 - For each ACTIVE lane in qa/STATUS.md: check worktree dirt, branch ahead-count, and last
   commit age. Dirty or ahead but no commit in >2h → flag STALLED (a board saying WORKING is
   not evidence — boards lie, commits don't).
 - Update each lane's status line to what the git evidence shows.
 
 ## 3. Reap
+
 - Any agent/* branch that is an ancestor of trunk with a CLEAN worktree:
   `git worktree remove <path>` + `git branch -d <branch>` (`-d` only — git refuses unmerged).
   Dirty-but-merged: list, never delete.
 
 ## 4. Digest
+
 Append to qa/STATUS.md: merged (SHAs), blocked (why), stalled lanes, reaped count. Terse —
 Andrew reads this at a glance.

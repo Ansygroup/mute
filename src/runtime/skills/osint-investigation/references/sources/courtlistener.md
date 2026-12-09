@@ -20,18 +20,18 @@ https://www.courtlistener.com/sign-in/ then create an API key.
 
 Key fields emitted by `fetch_courtlistener.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `case_name` | str | Case name |
-| `court` | str | Court name |
-| `court_id` | str | Court ID (e.g. `nysd`, `scotus`, `ca9`) |
-| `date_filed` | str | YYYY-MM-DD |
-| `docket_number` | str | Court docket number |
-| `judge` | str | Judge name(s) |
-| `citation` | str | Reporter citation(s) |
-| `result_type` | str | opinions / dockets / oral / people |
-| `snippet` | str | Search-match snippet (up to 500 chars) |
-| `absolute_url` | str | Direct CourtListener URL |
+| Column          | Type | Description                             |
+| --------------- | ---- | --------------------------------------- |
+| `case_name`     | str  | Case name                               |
+| `court`         | str  | Court name                              |
+| `court_id`      | str  | Court ID (e.g. `nysd`, `scotus`, `ca9`) |
+| `date_filed`    | str  | YYYY-MM-DD                              |
+| `docket_number` | str  | Court docket number                     |
+| `judge`         | str  | Judge name(s)                           |
+| `citation`      | str  | Reporter citation(s)                    |
+| `result_type`   | str  | opinions / dockets / oral / people      |
+| `snippet`       | str  | Search-match snippet (up to 500 chars)  |
+| `absolute_url`  | str  | Direct CourtListener URL                |
 
 ## 4. Coverage
 

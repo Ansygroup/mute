@@ -17,25 +17,25 @@ of 2014 — all federal agencies must report to a single schema.
 
 Key fields emitted by `fetch_usaspending.py` (prime awards):
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `award_id` | str | Federal award ID (PIID for contracts, FAIN for grants) |
-| `recipient_name` | str | Awardee legal name |
-| `recipient_uei` | str | Unique Entity Identifier (replaced DUNS in 2022) |
-| `recipient_duns` | str | Legacy DUNS number (historical only) |
-| `recipient_parent_name` | str | Ultimate parent organization |
-| `recipient_state` | str | Recipient state |
-| `awarding_agency` | str | Department / agency name |
-| `awarding_sub_agency` | str | Sub-tier (e.g. DoD → Army) |
-| `award_type` | str | Contract / Grant / Loan / Direct Payment |
-| `award_amount` | float | Current total obligation in USD |
-| `award_date` | str | Action / signed date YYYY-MM-DD |
-| `period_of_performance_start` | str | YYYY-MM-DD |
-| `period_of_performance_end` | str | YYYY-MM-DD |
-| `naics_code` | str | Industry classification |
-| `psc_code` | str | Product / Service Code |
-| `competition_extent` | str | Full / limited / sole-source |
-| `description` | str | Award description (free-text) |
+| Column                        | Type  | Description                                            |
+| ----------------------------- | ----- | ------------------------------------------------------ |
+| `award_id`                    | str   | Federal award ID (PIID for contracts, FAIN for grants) |
+| `recipient_name`              | str   | Awardee legal name                                     |
+| `recipient_uei`               | str   | Unique Entity Identifier (replaced DUNS in 2022)       |
+| `recipient_duns`              | str   | Legacy DUNS number (historical only)                   |
+| `recipient_parent_name`       | str   | Ultimate parent organization                           |
+| `recipient_state`             | str   | Recipient state                                        |
+| `awarding_agency`             | str   | Department / agency name                               |
+| `awarding_sub_agency`         | str   | Sub-tier (e.g. DoD → Army)                             |
+| `award_type`                  | str   | Contract / Grant / Loan / Direct Payment               |
+| `award_amount`                | float | Current total obligation in USD                        |
+| `award_date`                  | str   | Action / signed date YYYY-MM-DD                        |
+| `period_of_performance_start` | str   | YYYY-MM-DD                                             |
+| `period_of_performance_end`   | str   | YYYY-MM-DD                                             |
+| `naics_code`                  | str   | Industry classification                                |
+| `psc_code`                    | str   | Product / Service Code                                 |
+| `competition_extent`          | str   | Full / limited / sole-source                           |
+| `description`                 | str   | Award description (free-text)                          |
 
 ## 4. Coverage
 

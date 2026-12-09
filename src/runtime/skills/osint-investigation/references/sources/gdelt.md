@@ -24,16 +24,16 @@ The fetch script automatically retries after a 6-second sleep when a
 
 Key fields emitted by `fetch_gdelt.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `title` | str | Article title |
-| `url` | str | Article URL |
-| `seen_date` | str | When GDELT first saw the article (UTC) |
-| `domain` | str | Publisher domain |
-| `language` | str | Source language |
-| `source_country` | str | 2-letter country code |
-| `tone` | str | GDELT-computed tone score (negative = negative coverage) |
-| `social_image` | str | Open Graph image URL when available |
+| Column           | Type | Description                                              |
+| ---------------- | ---- | -------------------------------------------------------- |
+| `title`          | str  | Article title                                            |
+| `url`            | str  | Article URL                                              |
+| `seen_date`      | str  | When GDELT first saw the article (UTC)                   |
+| `domain`         | str  | Publisher domain                                         |
+| `language`       | str  | Source language                                          |
+| `source_country` | str  | 2-letter country code                                    |
+| `tone`           | str  | GDELT-computed tone score (negative = negative coverage) |
+| `social_image`   | str  | Open Graph image URL when available                      |
 
 ## 4. Coverage
 

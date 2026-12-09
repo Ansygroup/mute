@@ -3,6 +3,7 @@
 "Polished" means it survives ADVERSARIAL end-to-end, not that the demo worked once.
 
 ## Each tick
+
 1. Pick the target: the newest feature merged to trunk since your last tick
    (`git log --oneline --since=<last tick>` — prefer merges touching sidecar/ or frontend/app/).
    Nothing new → pick the next feature from a standing rotation of shipped surfaces
@@ -19,4 +20,5 @@
    lane, gate green, READY for L1; rest to qa/findings/ with exact repro steps.
 
 ## Digest
+
 `target: <feature> — survived N/M abuses — findings: <ids>` + the single worst repro inline.

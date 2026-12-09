@@ -1,6 +1,6 @@
 ---
 name: ast-grep
-description: "AST-aware structural code search and rewrite via ast-grep."
+description: 'AST-aware structural code search and rewrite via ast-grep.'
 version: 1.0.0
 author: Yeongyu Kim (code-yeongyu), adapted by Hermes Agent
 license: MIT
@@ -38,6 +38,7 @@ Use it whenever the question is about **code structure**, not bytes:
 Switch to `search_files` when the question is text-shaped (string literal contents, comments, license headers, file names, cross-language regex). When in doubt, ask: "does the answer depend on the language's syntax tree, or just on the file's bytes?" If the former, ast-grep. If the latter, search_files.
 
 Hermes integration notes:
+
 - Run the helper and `sg` through the `terminal` tool. Single-quote every pattern so the shell never expands `$VAR`.
 - For find→read chains around matches, use `--json-out` and process with `execute_code` rather than piping through interpreters.
 - This complements (does not replace) Hermes's `patch` tool: `patch` is for targeted edits you author; ast-grep is for pattern-driven bulk rewrites across many sites.
@@ -50,12 +51,12 @@ Hermes integration notes:
 
 The wildcards are `$VAR` (one AST node) and `$$$` (zero or more nodes). Regex syntax fails silently:
 
-| You wrote | What ast-grep saw | What you wanted |
-|---|---|---|
-| `foo\|bar` | bitwise-or of `foo` and `bar` | run two separate searches |
-| `.*foo` | not parseable | `$$$ foo` (if `$$$` is a list of nodes) or use rg |
-| `\w+` | not parseable | `$VAR` to capture any identifier |
-| `[a-z]` | character class, not parseable | switch to rg |
+| You wrote  | What ast-grep saw              | What you wanted                                   |
+| ---------- | ------------------------------ | ------------------------------------------------- |
+| `foo\|bar` | bitwise-or of `foo` and `bar`  | run two separate searches                         |
+| `.*foo`    | not parseable                  | `$$$ foo` (if `$$$` is a list of nodes) or use rg |
+| `\w+`      | not parseable                  | `$VAR` to capture any identifier                  |
+| `[a-z]`    | character class, not parseable | switch to rg                                      |
 
 The full anti-pattern table is in `references/pitfalls.md` §1. The helper's `validate` subcommand catches these mechanically — call it before debugging "no matches" by hand.
 
@@ -89,6 +90,7 @@ python scripts/ast_grep_helper.py search 'console.log($MSG)' --lang ts src/
 Validates the pattern offline first. If the pattern looks like regex (`\w`, `.*`, `|`, etc.) the helper exits with a hint and never calls `sg` — saves a round-trip. Pass `--force` to skip validation.
 
 Flags:
+
 - `--lang ts` (or any of the 25 languages; aliases like `js`, `py`, `rs`, `kt` accepted)
 - `--globs '!**/*.test.ts'` (repeatable; prefix `!` to exclude)
 - `-C 3` (context lines)
@@ -105,6 +107,7 @@ python scripts/ast_grep_helper.py replace 'console.log($MSG)' 'logger.info($MSG)
 ```
 
 The helper:
+
 1. Validates both `pattern` and `rewrite` for hint-detectable mistakes.
 2. Runs pass 1 with `--json=compact` to collect matches and show a preview.
 3. If `--apply` is set, runs pass 2 with `--update-all` to mutate files.
@@ -240,11 +243,13 @@ Do not blindly retry with variations. Each failure has a reason; surface it.
 ## When to use YAML rules vs inline `-p` patterns
 
 **Use inline `-p`** when:
+
 - One-off ad-hoc query.
 - The pattern is simple (no constraints, no fix template).
 - You're exploring.
 
 **Use YAML rules** (file under `rules/`, run via `sg scan`) when:
+
 - The pattern is reused (lint rule, codemod that runs in CI).
 - You need `constraints`, `transform`, complex `inside`/`has`, or composite logic.
 - You want auto-fix (`fix:` field).

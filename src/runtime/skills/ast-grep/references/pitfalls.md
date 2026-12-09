@@ -8,17 +8,17 @@ This is the failure-mode field guide. The `scripts/ast_grep_helper.py validate` 
 
 ast-grep does **not** interpret regex inside patterns. The following all fail:
 
-| Bad | Why | Use instead |
-|---|---|---|
-| `foo\|bar` | `\|` is regex alternation. ast-grep does not alternate. | Two separate calls, OR `any: [pattern: foo, pattern: bar]` in a YAML rule, OR `search_files` (see below the table). |
-| `foo.*bar` | `.*` is a regex wildcard. | `foo($$$) bar` if the gap is a list of nodes; otherwise switch to `search_files`. |
-| `\w+`, `\d+`, `\s` | Regex character classes. | `$VAR` to capture any identifier. For digits-only, use `kind: number_literal`. |
-| `[a-z]+` | Regex character class. | No AST equivalent — switch to `search_files`. |
-| `^foo$` | Regex anchors. | Anchor by AST: use `kind: program > expression_statement` or use `inside`/`not has`. |
+| Bad                | Why                                                     | Use instead                                                                                                         |
+| ------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `foo\|bar`         | `\|` is regex alternation. ast-grep does not alternate. | Two separate calls, OR `any: [pattern: foo, pattern: bar]` in a YAML rule, OR `search_files` (see below the table). |
+| `foo.*bar`         | `.*` is a regex wildcard.                               | `foo($$$) bar` if the gap is a list of nodes; otherwise switch to `search_files`.                                   |
+| `\w+`, `\d+`, `\s` | Regex character classes.                                | `$VAR` to capture any identifier. For digits-only, use `kind: number_literal`.                                      |
+| `[a-z]+`           | Regex character class.                                  | No AST equivalent — switch to `search_files`.                                                                       |
+| `^foo$`            | Regex anchors.                                          | Anchor by AST: use `kind: program > expression_statement` or use `inside`/`not has`.                                |
 
 The `\|` in the table only escapes Markdown's cell separator. In `search_files` the alternation is a plain pipe, `pattern="foo|bar"`; `foo\|bar` there matches the literal text `foo|bar`.
 
-**Why this happens**: LLMs default to regex thinking. The mental switch is "ast-grep patterns are *code*, not *strings*."
+**Why this happens**: LLMs default to regex thinking. The mental switch is "ast-grep patterns are _code_, not _strings_."
 
 When you genuinely need regex, use the `regex` rule field in YAML (matches node text with Rust regex):
 
@@ -26,7 +26,7 @@ When you genuinely need regex, use the `regex` rule field in YAML (matches node 
 rule:
   all:
     - kind: identifier
-    - regex: '^[A-Z][a-z]+$'   # CamelCase identifiers only
+    - regex: '^[A-Z][a-z]+$' # CamelCase identifiers only
 ```
 
 Note: `regex` matches the **whole node text** — no partial matches. Combine with `kind` or `pattern` for performance.
@@ -71,7 +71,7 @@ If a pattern returns 0 matches and looks correct, run `sg run -p '<pattern>' --l
 
 ## 3. Pattern parses as the wrong kind
 
-A class field initializer `a = 123` *also* parses as an assignment expression. If you want only field definitions, you must disambiguate:
+A class field initializer `a = 123` _also_ parses as an assignment expression. If you want only field definitions, you must disambiguate:
 
 ```yaml
 # WRONG — pattern parses as assignment_expression, not field_definition
@@ -84,7 +84,7 @@ pattern:
   selector: field_definition
 ```
 
-`kind` and `pattern` are **independent constraints**, not modifiers of each other. ast-grep does not change *how* it parses based on `kind`.
+`kind` and `pattern` are **independent constraints**, not modifiers of each other. ast-grep does not change _how_ it parses based on `kind`.
 
 ---
 
@@ -93,7 +93,7 @@ pattern:
 A bare `|` in a pattern is interpreted as bitwise-or in most languages, **not** alternation. So:
 
 ```yaml
-pattern: foo | bar          # parses as: foo bitwise-or'd with bar
+pattern: foo | bar # parses as: foo bitwise-or'd with bar
 ```
 
 …matches expressions like `x | y`, not "either foo or bar". To get alternation, use `any`:
@@ -116,12 +116,12 @@ In TypeScript union types (`A | B`), `|` is part of the type syntax — `pattern
 // Captures only when both sides are TEXTUALLY identical.
 
 // Matches:
-a = a
-foo.bar = foo.bar
+a = a;
+foo.bar = foo.bar;
 
 // Does NOT match:
-a = b
-let x = compute()      // because $X needs to bind once and re-use
+a = b;
+let x = compute(); // because $X needs to bind once and re-use
 ```
 
 If you actually want two independent captures, name them differently: `$X = $Y`.
@@ -160,7 +160,7 @@ Or open <https://ast-grep.github.io/playground.html> and click on a node to see 
 
 ```yaml
 inside:
-  kind: function_declaration   # only checks the IMMEDIATE parent
+  kind: function_declaration # only checks the IMMEDIATE parent
 ```
 
 If you want "anywhere inside a function (any depth)":
@@ -168,7 +168,7 @@ If you want "anywhere inside a function (any depth)":
 ```yaml
 inside:
   kind: function_declaration
-  stopBy: end                  # walks up to the file root
+  stopBy: end # walks up to the file root
 ```
 
 Same for `has` (descendants):
@@ -176,7 +176,7 @@ Same for `has` (descendants):
 ```yaml
 has:
   kind: return_statement
-  stopBy: end                  # walks down the whole subtree
+  stopBy: end # walks down the whole subtree
 ```
 
 Without `stopBy: end`, `has` only matches direct children.
@@ -213,7 +213,7 @@ sg run -p 'foo()' -r 'bar()' --update-all .
 # WRONG — wants "node has BOTH a number child AND a string child"
 has:
   all:
-    - kind: number       # impossible: one node cannot be both at once
+    - kind: number # impossible: one node cannot be both at once
     - kind: string
 
 # CORRECT
@@ -242,7 +242,7 @@ rule:
 rule:
   all:
     - pattern: function $F() { $$$ }
-    - has: { pattern: $F() }     # $F captured by pattern first; here we just check
+    - has: { pattern: $F() } # $F captured by pattern first; here we just check
 ```
 
 ---
@@ -276,7 +276,7 @@ ast-grep is a **structural** matcher. It does NOT know:
 
 For those questions, use a real type-aware tool: TypeScript LSP, Pyright, Semgrep with type inference, CodeQL, etc.
 
-ast-grep is great when *the syntactic shape* is what you care about: "find every call to `eval(...)`", "find every `as any`", "find every empty catch block." It is weak for "find every variable that's never used."
+ast-grep is great when _the syntactic shape_ is what you care about: "find every call to `eval(...)`", "find every `as any`", "find every empty catch block." It is weak for "find every variable that's never used."
 
 ---
 

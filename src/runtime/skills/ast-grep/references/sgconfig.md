@@ -73,16 +73,16 @@ languageGlobs:
     - '.eslintrc'
     - '.prettierrc'
   cpp:
-    - '*.c'                  # treat C as C++
+    - '*.c' # treat C as C++
   tsx:
-    - '*.ts'                 # treat all .ts as TSX (so TSX rules work everywhere)
+    - '*.ts' # treat all .ts as TSX (so TSX rules work everywhere)
 
 # Custom tree-sitter languages (experimental) — optional
 customLanguages:
   mojo:
     libraryPath: tree-sitter-mojo.so
     extensions: [mojo, '🔥']
-    expandoChar: _           # Replace $ in patterns when language uses $ syntactically
+    expandoChar: _ # Replace $ in patterns when language uses $ syntactically
     languageSymbol: tree_sitter_mojo
 
 # Language injection — embedded code in another language (experimental) — optional

@@ -21,20 +21,20 @@ https://opencorporates.com/api_accounts/new.
 
 Key fields emitted by `fetch_opencorporates.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `name` | str | Company legal name |
-| `company_number` | str | Registry-assigned number |
-| `jurisdiction_code` | str | e.g. `us_ny`, `us_de`, `gb` |
-| `jurisdiction_name` | str | Human-readable jurisdiction |
-| `incorporation_date` | str | YYYY-MM-DD |
-| `dissolution_date` | str | YYYY-MM-DD (empty if active) |
-| `company_type` | str | Domestic LLC / Foreign Corp / etc. |
-| `status` | str | Active / Inactive / Dissolved |
-| `registered_address` | str | Registered office address |
-| `opencorporates_url` | str | Link to OpenCorporates entity page |
-| `officers_count` | str | Total officers on record |
-| `source` | str | `api`, `html`, or `html-fallback` |
+| Column               | Type | Description                        |
+| -------------------- | ---- | ---------------------------------- |
+| `name`               | str  | Company legal name                 |
+| `company_number`     | str  | Registry-assigned number           |
+| `jurisdiction_code`  | str  | e.g. `us_ny`, `us_de`, `gb`        |
+| `jurisdiction_name`  | str  | Human-readable jurisdiction        |
+| `incorporation_date` | str  | YYYY-MM-DD                         |
+| `dissolution_date`   | str  | YYYY-MM-DD (empty if active)       |
+| `company_type`       | str  | Domestic LLC / Foreign Corp / etc. |
+| `status`             | str  | Active / Inactive / Dissolved      |
+| `registered_address` | str  | Registered office address          |
+| `opencorporates_url` | str  | Link to OpenCorporates entity page |
+| `officers_count`     | str  | Total officers on record           |
+| `source`             | str  | `api`, `html`, or `html-fallback`  |
 
 ## 4. Coverage
 

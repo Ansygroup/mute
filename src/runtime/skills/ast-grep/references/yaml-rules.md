@@ -18,7 +18,7 @@ A single YAML file can hold multiple rules separated by `---`.
 id: no-console
 language: TypeScript
 severity: warning
-message: "Avoid console.* in production"
+message: 'Avoid console.* in production'
 note: |
   Use a proper logger so we can route logs to stderr in production
   and silence them in tests.
@@ -47,24 +47,24 @@ metadata:
 
 ## Top-level fields
 
-| Field | Required | Description |
-|---|---|---|
-| `id` | yes | Unique identifier. Use `kebab-case`. |
-| `language` | yes | One of: `Bash`, `C`, `Cpp`, `CSharp`, `Css`, `Elixir`, `Go`, `Haskell`, `Html`, `Java`, `JavaScript`, `Json`, `Kotlin`, `Lua`, `Nix`, `Php`, `Python`, `Ruby`, `Rust`, `Scala`, `Solidity`, `Swift`, `TypeScript`, `Tsx`, `Yaml`. **Capitalized PascalCase** is canonical, but lowercase often works. |
-| `rule` | yes | The matching logic. Object containing one or more atomic / relational / composite rules. |
-| `constraints` | no | Filter on captured single-metavariables (`$VAR`, not `$$$`). |
-| `utils` | no | Local utility rules referenced by `matches:` in this file. |
-| `transform` | no | Manipulate metavariable strings before `fix`. |
-| `fix` | no | String or `FixConfig` for auto-rewrite. |
-| `rewriters` | no | Rewriter rules for the `rewrite` transform. |
-| `severity` | no | `hint` \| `info` \| `warning` \| `error` \| `off` (default: `hint`). |
-| `message` | no | Concise lint message. May reference `$VAR` capture text. |
-| `note` | no | Detailed markdown explanation (no `$VAR` interpolation). |
-| `labels` | no | Custom diagnostic highlighting per-metavariable. |
-| `files` | no | Glob include list. |
-| `ignores` | no | Glob exclude list. |
-| `url` | no | Doc link shown in editor diagnostics. |
-| `metadata` | no | Free-form data ignored by `sg`, useful for external tooling. |
+| Field         | Required | Description                                                                                                                                                                                                                                                                                           |
+| ------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | yes      | Unique identifier. Use `kebab-case`.                                                                                                                                                                                                                                                                  |
+| `language`    | yes      | One of: `Bash`, `C`, `Cpp`, `CSharp`, `Css`, `Elixir`, `Go`, `Haskell`, `Html`, `Java`, `JavaScript`, `Json`, `Kotlin`, `Lua`, `Nix`, `Php`, `Python`, `Ruby`, `Rust`, `Scala`, `Solidity`, `Swift`, `TypeScript`, `Tsx`, `Yaml`. **Capitalized PascalCase** is canonical, but lowercase often works. |
+| `rule`        | yes      | The matching logic. Object containing one or more atomic / relational / composite rules.                                                                                                                                                                                                              |
+| `constraints` | no       | Filter on captured single-metavariables (`$VAR`, not `$$$`).                                                                                                                                                                                                                                          |
+| `utils`       | no       | Local utility rules referenced by `matches:` in this file.                                                                                                                                                                                                                                            |
+| `transform`   | no       | Manipulate metavariable strings before `fix`.                                                                                                                                                                                                                                                         |
+| `fix`         | no       | String or `FixConfig` for auto-rewrite.                                                                                                                                                                                                                                                               |
+| `rewriters`   | no       | Rewriter rules for the `rewrite` transform.                                                                                                                                                                                                                                                           |
+| `severity`    | no       | `hint` \| `info` \| `warning` \| `error` \| `off` (default: `hint`).                                                                                                                                                                                                                                  |
+| `message`     | no       | Concise lint message. May reference `$VAR` capture text.                                                                                                                                                                                                                                              |
+| `note`        | no       | Detailed markdown explanation (no `$VAR` interpolation).                                                                                                                                                                                                                                              |
+| `labels`      | no       | Custom diagnostic highlighting per-metavariable.                                                                                                                                                                                                                                                      |
+| `files`       | no       | Glob include list.                                                                                                                                                                                                                                                                                    |
+| `ignores`     | no       | Glob exclude list.                                                                                                                                                                                                                                                                                    |
+| `url`         | no       | Doc link shown in editor diagnostics.                                                                                                                                                                                                                                                                 |
+| `metadata`    | no       | Free-form data ignored by `sg`, useful for external tooling.                                                                                                                                                                                                                                          |
 
 ---
 
@@ -84,7 +84,7 @@ rule:
   pattern:
     context: 'class C { $FIELD = $INIT }'
     selector: field_definition
-    strictness: relaxed   # optional, default: smart
+    strictness: relaxed # optional, default: smart
 ```
 
 ### `kind`
@@ -100,10 +100,10 @@ ast-grep 0.39+ supports limited ESQuery selectors:
 
 ```yaml
 rule:
-  kind: call_expression > identifier   # direct child
-  kind: call_expression + identifier   # next sibling
-  kind: call_expression ~ identifier   # following sibling
-  kind: call_expression identifier     # descendant
+  kind: call_expression > identifier # direct child
+  kind: call_expression + identifier # next sibling
+  kind: call_expression ~ identifier # following sibling
+  kind: call_expression identifier # descendant
 ```
 
 To find the right `kind`, parse a known-good file:
@@ -120,7 +120,7 @@ Match node text against a Rust regex. Whole-text match (no partial). Always comb
 rule:
   all:
     - kind: identifier
-    - regex: '^[A-Z][a-z]+$'   # PascalCase
+    - regex: '^[A-Z][a-z]+$' # PascalCase
 ```
 
 Inline flags work: `(?i)apple`, `(?m)^foo`. No look-around, no backreferences.
@@ -131,17 +131,17 @@ Match by 1-based index among **named** siblings. Inspired by CSS `:nth-child`.
 
 ```yaml
 rule:
-  nthChild: 1                # first sibling
+  nthChild: 1 # first sibling
 
 # Functional form
 rule:
-  nthChild: 2n+1             # odd siblings
+  nthChild: 2n+1 # odd siblings
 
 # With reverse and ofRule
 rule:
   nthChild:
     position: 1
-    reverse: true            # last
+    reverse: true # last
     ofRule:
       kind: function_declaration
 ```
@@ -154,7 +154,7 @@ Match by character range. Useful for tooling that pinpoints a known location.
 rule:
   range:
     start: { line: 0, column: 0 }
-    end:   { line: 0, column: 11 }
+    end: { line: 0, column: 11 }
 ```
 
 ---
@@ -170,7 +170,7 @@ rule:
   pattern: this.$PROP
   inside:
     kind: class_body
-    stopBy: end                # walk up to file root, default: neighbor
+    stopBy: end # walk up to file root, default: neighbor
 ```
 
 ### `has` — target has child/descendant matching sub-rule
@@ -203,11 +203,11 @@ rule:
 
 ### `stopBy`
 
-| Value | Behavior |
-|---|---|
-| `"neighbor"` (default) | Stop at immediate parent/child/sibling. |
-| `"end"` | Walk all the way to root / leaf / sequence boundary. |
-| Rule object | Stop when sub-rule matches (inclusive). |
+| Value                  | Behavior                                             |
+| ---------------------- | ---------------------------------------------------- |
+| `"neighbor"` (default) | Stop at immediate parent/child/sibling.              |
+| `"end"`                | Walk all the way to root / leaf / sequence boundary. |
+| Rule object            | Stop when sub-rule matches (inclusive).              |
 
 ### `field`
 
@@ -225,12 +225,12 @@ rule:
 
 ## Composite rules — combine sub-rules
 
-| Rule | Meaning |
-|---|---|
-| `all` | All sub-rules must match the same target node. Metavariables from all sub-rules merge. |
-| `any` | At least one sub-rule must match. Only metavars from the matched branch survive. |
-| `not` | Inverse: target must NOT match the sub-rule. |
-| `matches` | Reference a utility rule by id. |
+| Rule      | Meaning                                                                                |
+| --------- | -------------------------------------------------------------------------------------- |
+| `all`     | All sub-rules must match the same target node. Metavariables from all sub-rules merge. |
+| `any`     | At least one sub-rule must match. Only metavars from the matched branch survive.       |
+| `not`     | Inverse: target must NOT match the sub-rule.                                           |
+| `matches` | Reference a utility rule by id.                                                        |
 
 ```yaml
 rule:
@@ -295,9 +295,9 @@ rule:
 
 constraints:
   NAME:
-    regex: '^[a-z][a-zA-Z0-9]*$'   # camelCase only
+    regex: '^[a-z][a-zA-Z0-9]*$' # camelCase only
     not:
-      regex: '^_'                   # not starting with _
+      regex: '^_' # not starting with _
 ```
 
 Constraints **only apply to single metavars** (`$VAR`), not multi (`$$$VAR`).
@@ -319,7 +319,7 @@ rule:
   all:
     - pattern: $X = $Y
     - has:
-        matches: is-literal      # references utils.is-literal
+        matches: is-literal # references utils.is-literal
 ```
 
 For utils accessible across multiple rule files, use `utilDirs` in `sgconfig.yml` and put each util in its own YAML file with `id` and `language`.
@@ -365,8 +365,8 @@ transform:
   KEBAB:
     convert:
       source: $CAMEL
-      toCase: kebabCase   # camelCase | snakeCase | kebabCase | pascalCase | upperCase | lowerCase | capitalize
-      separatedBy: [underscore]   # optional: dash | dot | space | slash | underscore | caseChange
+      toCase: kebabCase # camelCase | snakeCase | kebabCase | pascalCase | upperCase | lowerCase | capitalize
+      separatedBy: [underscore] # optional: dash | dot | space | slash | underscore | caseChange
 ```
 
 ### `rewrite` — apply other rewriter rules (experimental)
@@ -375,7 +375,7 @@ transform:
 rewriters:
   - id: stringify
     rule: { pattern: "'' + $A" }
-    fix: "String($A)"
+    fix: 'String($A)'
 
 rule:
   pattern: stringify-all($EXPR)
@@ -414,7 +414,7 @@ fix: $PREFIXED
 fix: logger.log($$$ARGS)
 
 # Empty string deletes the match
-fix: ""
+fix: ''
 ```
 
 ### FixConfig form (for list-item deletion that needs to expand the range)
@@ -469,7 +469,7 @@ labels:
     message: "this function shouldn't be called"
   ARGS:
     style: secondary
-    message: "with these arguments"
+    message: 'with these arguments'
 ```
 
 Editor extensions render the diagnostic with these labels. Defaults are usually fine.

@@ -295,10 +295,12 @@ var($NAME)
 <img $$$ />
 
 <!-- Every script tag -->
-<script $$$>$$$BODY</script>
+<script $$$>
+  $$$BODY;
+</script>
 
 <!-- Every link to stylesheet -->
-<link rel="stylesheet" href=$URL />
+<link rel="stylesheet" href="$URL" />
 ```
 
 ---
@@ -331,7 +333,7 @@ These are full YAML rules you can drop in `rules/*.yml` and run via `sg scan`. S
 id: no-console
 language: TypeScript
 severity: warning
-message: "Avoid console.* in production"
+message: 'Avoid console.* in production'
 rule:
   pattern: console.$METHOD($$$ARGS)
 fix: logger.$METHOD($$$ARGS)
@@ -343,7 +345,7 @@ fix: logger.$METHOD($$$ARGS)
 id: no-as-any
 language: TypeScript
 severity: error
-message: "`as any` defeats type safety. Use a proper type."
+message: '`as any` defeats type safety. Use a proper type.'
 rule:
   pattern: $EXPR as any
 fix: $EXPR
@@ -355,7 +357,7 @@ fix: $EXPR
 id: empty-catch
 language: JavaScript
 severity: error
-message: "Empty catch swallows errors silently."
+message: 'Empty catch swallows errors silently.'
 rule:
   all:
     - pattern: try { $$$T } catch ($E) { $$$H }
@@ -375,7 +377,7 @@ rule:
 id: print-to-logger
 language: Python
 severity: hint
-message: "Use logger.info instead of print"
+message: 'Use logger.info instead of print'
 rule:
   pattern: print($$$ARGS)
 fix: logger.info($$$ARGS)
@@ -387,7 +389,7 @@ fix: logger.info($$$ARGS)
 id: no-unwrap
 language: Rust
 severity: warning
-message: "Avoid .unwrap() in production code; propagate or handle the error."
+message: 'Avoid .unwrap() in production code; propagate or handle the error.'
 rule:
   pattern: $EXPR.unwrap()
 ```

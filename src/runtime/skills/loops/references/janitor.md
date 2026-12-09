@@ -1,6 +1,7 @@
 # L5 · Janitor — nothing rots silently (daily, integration tree)
 
 ## Each tick
+
 1. **Branch hygiene:** list agent/* branches. Merged+clean → reap (worktree remove +
    `git branch -d`). Unmerged and >7 days idle → grep trunk for its symbols; if superseded,
    flag RETIRE-CANDIDATE (never delete unmerged yourself — Andrew's call). Otherwise flag
@@ -18,4 +19,5 @@
    for >2× its interval is DEAD; flag it first (a dead janitor's peers rot fastest).
 
 ## Digest
+
 `reaped N · retire-candidates N · docs archived N · fake-done findings N · dead loops: <names>`.

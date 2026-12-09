@@ -7,7 +7,19 @@ author: Hermes Agent (adapted from ShinMegamiBoson/OpenPlanter, MIT)
 license: MIT
 metadata:
   hermes:
-    tags: [osint, investigation, public-records, sec, sanctions, corporate-registry, property, courts, due-diligence, journalism]
+    tags:
+      [
+        osint,
+        investigation,
+        public-records,
+        sec,
+        sanctions,
+        corporate-registry,
+        property,
+        courts,
+        due-diligence,
+        journalism,
+      ]
     category: research
     related_skills: [domain-intel, arxiv]
 ---
@@ -183,11 +195,11 @@ python SKILL_DIR/scripts/entity_resolution.py \
 
 Three matching tiers with explicit confidence:
 
-| Tier | Method | Confidence |
-|------|--------|------------|
-| `exact` | Normalized strings equal after suffix/punctuation strip | high |
-| `fuzzy` | Sorted-token equality (word-bag match) | medium |
-| `token_overlap` | ≥60% token overlap, ≥2 shared tokens, tokens ≥4 chars | low |
+| Tier            | Method                                                  | Confidence |
+| --------------- | ------------------------------------------------------- | ---------- |
+| `exact`         | Normalized strings equal after suffix/punctuation strip | high       |
+| `fuzzy`         | Sorted-token equality (word-bag match)                  | medium     |
+| `token_overlap` | ≥60% token overlap, ≥2 shared tokens, tokens ≥4 chars   | low        |
 
 Output `cross_links.csv` columns: `match_type, confidence, left_name,
 right_name, left_normalized, right_normalized, left_row, right_row`.

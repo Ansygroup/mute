@@ -4,6 +4,7 @@ The hotfiles (sidecar/index.js, loop.js, world.js, stationui.js, app.js, build.j
 every lane's edits and grow toward unmaintainable. One small, verified simplification per day.
 
 ## Each tick
+
 1. Pick ONE target: the file with the most distinct commits in the last 7 days
    (`git log --since='7 days' --name-only | sort | uniq -c | sort -rn`), rotating so the same
    file isn't hit twice in a row.
@@ -19,4 +20,5 @@ every lane's edits and grow toward unmaintainable. One small, verified simplific
    report the trend — the point is the curve bending, not the daily diff.
 
 ## Digest
+
 `<file>: -N lines, <what> — gate green` or `meta: hotfile trend <numbers>`.

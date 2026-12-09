@@ -65,15 +65,15 @@ Treat as Linux. Use `npm`, `cargo`, `pip`, or `bash install.sh`.
 
 These work on every OS:
 
-| Method | Command | Pros | Cons |
-|---|---|---|---|
-| **npm** | `npm install -g @ast-grep/cli` | Fast, prebuilt platform binaries | Needs Node 18+ |
-| **cargo** | `cargo install ast-grep --locked` | Always builds latest from source | Slow (~3-5 min compile) |
-| **cargo binstall** | `cargo binstall ast-grep` | Fast (downloads release binary) | Needs `cargo-binstall` first |
-| **pip** | `pip install ast-grep-cli` | Works in any Python venv | Needs Python 3.8+ |
-| **pipx** | `pipx install ast-grep-cli` | Isolated install | Needs pipx |
-| **mise** | `mise use -g ast-grep` | asdf successor, version-pinning | Needs mise |
-| **GitHub release** | manual download | Pure binary, no toolchain | Manual PATH setup |
+| Method             | Command                           | Pros                             | Cons                         |
+| ------------------ | --------------------------------- | -------------------------------- | ---------------------------- |
+| **npm**            | `npm install -g @ast-grep/cli`    | Fast, prebuilt platform binaries | Needs Node 18+               |
+| **cargo**          | `cargo install ast-grep --locked` | Always builds latest from source | Slow (~3-5 min compile)      |
+| **cargo binstall** | `cargo binstall ast-grep`         | Fast (downloads release binary)  | Needs `cargo-binstall` first |
+| **pip**            | `pip install ast-grep-cli`        | Works in any Python venv         | Needs Python 3.8+            |
+| **pipx**           | `pipx install ast-grep-cli`       | Isolated install                 | Needs pipx                   |
+| **mise**           | `mise use -g ast-grep`            | asdf successor, version-pinning  | Needs mise                   |
+| **GitHub release** | manual download                   | Pure binary, no toolchain        | Manual PATH setup            |
 
 ---
 
@@ -153,14 +153,14 @@ See `references/cli.md` for `ast-grep lsp` flags.
 
 ## Uninstall
 
-| Method | Command |
-|---|---|
-| brew | `brew uninstall ast-grep` |
-| npm | `npm uninstall -g @ast-grep/cli` |
-| cargo | `cargo uninstall ast-grep` |
-| pip | `pip uninstall ast-grep-cli` |
-| pipx | `pipx uninstall ast-grep-cli` |
-| scoop | `scoop uninstall ast-grep` |
-| winget | `winget uninstall --id ast-grep.ast-grep` |
-| choco | `choco uninstall ast-grep` |
-| GitHub binary | `rm <skill_root>/bin/sg` |
+| Method        | Command                                   |
+| ------------- | ----------------------------------------- |
+| brew          | `brew uninstall ast-grep`                 |
+| npm           | `npm uninstall -g @ast-grep/cli`          |
+| cargo         | `cargo uninstall ast-grep`                |
+| pip           | `pip uninstall ast-grep-cli`              |
+| pipx          | `pipx uninstall ast-grep-cli`             |
+| scoop         | `scoop uninstall ast-grep`                |
+| winget        | `winget uninstall --id ast-grep.ast-grep` |
+| choco         | `choco uninstall ast-grep`                |
+| GitHub binary | `rm <skill_root>/bin/sg`                  |

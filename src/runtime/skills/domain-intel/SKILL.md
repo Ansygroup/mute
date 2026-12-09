@@ -45,14 +45,14 @@ python SKILL_DIR/scripts/domain_intel.py bulk example.com github.com --checks ss
 
 ## Available commands
 
-| Command | What it does | Data source |
-|---------|-------------|-------------|
-| `subdomains` | Find subdomains from certificate logs | crt.sh (HTTPS) |
-| `ssl` | Inspect TLS certificate details | Direct TCP:443 to target |
-| `whois` | Registration info, registrar, dates | WHOIS servers (TCP:43) |
-| `dns` | A, AAAA, MX, NS, TXT, CNAME records | System DNS + Google DoH |
-| `available` | Check if domain is registered | DNS + WHOIS + SSL signals |
-| `bulk` | Run multiple checks on multiple domains | All of the above |
+| Command      | What it does                            | Data source               |
+| ------------ | --------------------------------------- | ------------------------- |
+| `subdomains` | Find subdomains from certificate logs   | crt.sh (HTTPS)            |
+| `ssl`        | Inspect TLS certificate details         | Direct TCP:443 to target  |
+| `whois`      | Registration info, registrar, dates     | WHOIS servers (TCP:43)    |
+| `dns`        | A, AAAA, MX, NS, TXT, CNAME records     | System DNS + Google DoH   |
+| `available`  | Check if domain is registered           | DNS + WHOIS + SSL signals |
+| `bulk`       | Run multiple checks on multiple domains | All of the above          |
 
 ## When to use this vs built-in tools
 
@@ -61,16 +61,16 @@ python SKILL_DIR/scripts/domain_intel.py bulk example.com github.com --checks ss
 - **Use `web_extract`** to get the actual content of a webpage
 - **Use `terminal` with `curl -I`** for a simple "is this URL reachable" check
 
-| Task | Better tool | Why |
-|------|-------------|-----|
-| "What does example.com do?" | `web_extract` | Gets page content, not DNS/WHOIS data |
-| "Find info about a company" | `web_search` | General research, not domain-specific |
-| "Is this website safe?" | `web_search` | Reputation checks need web context |
-| "Check if a URL is reachable" | `terminal` with `curl -I` | Simple HTTP check |
-| "Find subdomains of X" | **This skill** | Only passive source for this |
-| "When does the SSL cert expire?" | **This skill** | Built-in tools can't inspect TLS |
-| "Who registered this domain?" | **This skill** | WHOIS data not in web search |
-| "Is coolstartup.io available?" | **This skill** | Passive availability via DNS+WHOIS+SSL |
+| Task                             | Better tool               | Why                                    |
+| -------------------------------- | ------------------------- | -------------------------------------- |
+| "What does example.com do?"      | `web_extract`             | Gets page content, not DNS/WHOIS data  |
+| "Find info about a company"      | `web_search`              | General research, not domain-specific  |
+| "Is this website safe?"          | `web_search`              | Reputation checks need web context     |
+| "Check if a URL is reachable"    | `terminal` with `curl -I` | Simple HTTP check                      |
+| "Find subdomains of X"           | **This skill**            | Only passive source for this           |
+| "When does the SSL cert expire?" | **This skill**            | Built-in tools can't inspect TLS       |
+| "Who registered this domain?"    | **This skill**            | WHOIS data not in web search           |
+| "Is coolstartup.io available?"   | **This skill**            | Passive availability via DNS+WHOIS+SSL |
 
 ## Platform compatibility
 
@@ -101,4 +101,4 @@ All queries are **passive** — no port scanning, no vulnerability testing:
 
 ---
 
-*Contributed by [@FurkanL0](https://github.com/FurkanL0)*
+_Contributed by [@FurkanL0](https://github.com/FurkanL0)_

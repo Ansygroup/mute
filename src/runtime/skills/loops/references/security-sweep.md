@@ -3,6 +3,7 @@
 Defensive posture for a product that holds users' API keys and transcripts.
 
 ## Each tick
+
 1. **Secrets in history:** scan the last week of trunk commits for key-shaped strings
    (sk-, or-, ghp_, bearer tokens, base64 blobs near 'key'/'token'/'secret'), .env content,
    and Andrew's own paths/emails in shipped assets. Also grep the built frontend bundle.
@@ -20,4 +21,5 @@ Defensive posture for a product that holds users' API keys and transcripts.
    and flag for Andrew to rotate. Findings to qa/findings/ ranked LEAK > BYPASS > HARDENING.
 
 ## Digest
+
 `routes new N (clean/flagged) · redaction seams OK/N broken · deps H/C: N · leaks: none|FLAGGED`.

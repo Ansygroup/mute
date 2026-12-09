@@ -2,8 +2,7 @@
 
 ## 1. Summary
 
-The Internet Archive's Wayback Machine has captured ~900B+ web pages since
-1996. The CDX server API indexes those captures by URL, timestamp, and
+The Internet Archive's Wayback Machine has captured ~900B+ web pages since 1996. The CDX server API indexes those captures by URL, timestamp, and
 content hash. Free, anonymous, no auth.
 
 ## 2. Access Methods
@@ -18,15 +17,15 @@ content hash. Free, anonymous, no auth.
 
 Key fields emitted by `fetch_wayback.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `url` | str | Original URL captured |
-| `timestamp` | str | YYYYMMDDHHMMSS (CDX format) |
-| `wayback_url` | str | Direct replay URL |
-| `mimetype` | str | Content-type at capture |
-| `status` | str | HTTP status (typically 200) |
-| `digest` | str | SHA1 of capture content (collapse-friendly) |
-| `length` | str | Byte length of capture |
+| Column        | Type | Description                                 |
+| ------------- | ---- | ------------------------------------------- |
+| `url`         | str  | Original URL captured                       |
+| `timestamp`   | str  | YYYYMMDDHHMMSS (CDX format)                 |
+| `wayback_url` | str  | Direct replay URL                           |
+| `mimetype`    | str  | Content-type at capture                     |
+| `status`      | str  | HTTP status (typically 200)                 |
+| `digest`      | str  | SHA1 of capture content (collapse-friendly) |
+| `length`      | str  | Byte length of capture                      |
 
 ## 4. Coverage
 

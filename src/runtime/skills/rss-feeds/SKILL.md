@@ -1,6 +1,6 @@
 ---
 name: rss-feeds
-description: "Read RSS, Atom, JSON feeds; discover feeds behind a page."
+description: 'Read RSS, Atom, JSON feeds; discover feeds behind a page.'
 version: 1.0.0
 author: Teknium (teknium1), Hermes Agent
 license: MIT
@@ -8,7 +8,8 @@ platforms: [linux, macos, windows]
 metadata:
   hermes:
     tags: [RSS, Atom, Feeds, Monitoring, Research, Blogs, Releases]
-    related_skills: [reddit-reading, competitor-news-monitor, grounded-citations, youtube-content, blogwatcher]
+    related_skills:
+      [reddit-reading, competitor-news-monitor, grounded-citations, youtube-content, blogwatcher]
 ---
 
 # RSS Feeds Skill
@@ -46,15 +47,15 @@ python3 scripts/feed.py discover https://example.com/               # list candi
 
 ## Quick Reference
 
-| Source | Feed URL pattern |
-|---|---|
-| GitHub releases / commits / tags | `https://github.com/OWNER/REPO/releases.atom`, `…/commits/BRANCH.atom`, `…/tags.atom` |
-| Subreddit / Reddit search | `https://www.reddit.com/r/NAME/.rss`, `https://www.reddit.com/search.rss?q=…` (1 req/min anon; see `reddit-reading`) |
-| YouTube channel | `https://www.youtube.com/feeds/videos.xml?channel_id=UC…` |
-| Hacker News | `https://hnrss.org/frontpage`, `https://hnrss.org/newest?q=TERM` |
-| arXiv category | `https://rss.arxiv.org/rss/cs.CL` |
-| Substack / Medium / WordPress / Ghost | `SITE/feed`, `medium.com/feed/@user`, `SITE/rss/` |
-| Podcasts | the show's RSS URL from its hosting page (`discover` finds it) |
+| Source                                | Feed URL pattern                                                                                                     |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| GitHub releases / commits / tags      | `https://github.com/OWNER/REPO/releases.atom`, `…/commits/BRANCH.atom`, `…/tags.atom`                                |
+| Subreddit / Reddit search             | `https://www.reddit.com/r/NAME/.rss`, `https://www.reddit.com/search.rss?q=…` (1 req/min anon; see `reddit-reading`) |
+| YouTube channel                       | `https://www.youtube.com/feeds/videos.xml?channel_id=UC…`                                                            |
+| Hacker News                           | `https://hnrss.org/frontpage`, `https://hnrss.org/newest?q=TERM`                                                     |
+| arXiv category                        | `https://rss.arxiv.org/rss/cs.CL`                                                                                    |
+| Substack / Medium / WordPress / Ghost | `SITE/feed`, `medium.com/feed/@user`, `SITE/rss/`                                                                    |
+| Podcasts                              | the show's RSS URL from its hosting page (`discover` finds it)                                                       |
 
 Output fields per entry: `title`, `link`, `published` (UTC ISO 8601), `author`, `summary`
 (HTML stripped, ≤ 2000 chars). Entries are sorted newest-first.

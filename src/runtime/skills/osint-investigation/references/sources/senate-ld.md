@@ -18,23 +18,23 @@ activity report.
 
 Key fields emitted by `fetch_senate_ld.py`:
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `filing_uuid` | str | Unique filing ID |
-| `filing_type` | str | LD-1, LD-2, LD-203, etc. |
-| `filing_year` | int | Year |
-| `filing_period` | str | Q1/Q2/Q3/Q4 or annual |
-| `registrant_name` | str | Lobbying firm or organization |
-| `registrant_id` | str | Senate-assigned registrant ID |
-| `client_name` | str | Client being represented |
-| `client_id` | str | Senate-assigned client ID |
-| `client_general_description` | str | Client industry / business |
-| `income` | float | LD-2 income from client this quarter (USD) |
-| `expenses` | float | LD-2 expenses (in-house lobbying) |
-| `lobbyists` | str | Semicolon-separated lobbyist names |
-| `issues` | str | Semicolon-separated issue areas |
-| `government_entities` | str | Agencies/chambers contacted |
-| `filing_date` | str | YYYY-MM-DD |
+| Column                       | Type  | Description                                |
+| ---------------------------- | ----- | ------------------------------------------ |
+| `filing_uuid`                | str   | Unique filing ID                           |
+| `filing_type`                | str   | LD-1, LD-2, LD-203, etc.                   |
+| `filing_year`                | int   | Year                                       |
+| `filing_period`              | str   | Q1/Q2/Q3/Q4 or annual                      |
+| `registrant_name`            | str   | Lobbying firm or organization              |
+| `registrant_id`              | str   | Senate-assigned registrant ID              |
+| `client_name`                | str   | Client being represented                   |
+| `client_id`                  | str   | Senate-assigned client ID                  |
+| `client_general_description` | str   | Client industry / business                 |
+| `income`                     | float | LD-2 income from client this quarter (USD) |
+| `expenses`                   | float | LD-2 expenses (in-house lobbying)          |
+| `lobbyists`                  | str   | Semicolon-separated lobbyist names         |
+| `issues`                     | str   | Semicolon-separated issue areas            |
+| `government_entities`        | str   | Agencies/chambers contacted                |
+| `filing_date`                | str   | YYYY-MM-DD                                 |
 
 ## 4. Coverage
 

@@ -1,16 +1,16 @@
 # Dogfood — I am the user before Andrew is (self-paced · daily · the RC-soak workload driver, own worktree)
 
 Mandate: **USE StarNet the way a real person uses it, and file every anomaly.** Not a state
-audit, not a seeded happy-path — a *shift*: recruit an agent, hand it real multi-step work,
+audit, not a seeded happy-path — a _shift_: recruit an agent, hand it real multi-step work,
 watch it run, interrupt it, dispatch a team, open what it built, talk on a channel, restart the
 station, and check the diagnostics tell the truth. One session = one dogfood shift. You are the
 first real user of the build — **the tester who stands between the merge and Andrew.**
 
-Why this crew exists (the session-audit finding, 2026-07-07): every other crew tests *states*
-(Cartographer/Perfectionist), the *fresh path* (Beginner Run), or *mock-provider seams*
+Why this crew exists (the session-audit finding, 2026-07-07): every other crew tests _states_
+(Cartographer/Perfectionist), the _fresh path_ (Beginner Run), or _mock-provider seams_
 (Journey Corps). **Nobody ever just uses the product** — real providers, long multi-step work,
 interruptions, restarts — before Andrew does. So Andrew is structurally the first real user, and
-his bugs are dynamic *seam* bugs the static crews never touch (a run dying at 5 min, the sim↔UI
+his bugs are dynamic _seam_ bugs the static crews never touch (a run dying at 5 min, the sim↔UI
 diverging mid-task, a secret destroyed on restart — see the `EL-5`/`EL-6` escapes in
 `docs/NEXT.md`). This loop closes that gap: an agent lives one user-session per tick and reports
 what breaks, so the machine finds it instead of Andrew.
@@ -24,14 +24,14 @@ what breaks, so the machine finds it instead of Andrew.
 - **Only claim what you PROVED live.** An anomaly is real only when you observed it in the
   running app with evidence in hand — never because the code looks wrong (`starnet-verify`). A
   shift that boots but proves nothing is a **dead shift**; say so.
-- **Provider honesty is load-bearing.** A shift run against the mock provider proves *seams*
+- **Provider honesty is load-bearing.** A shift run against the mock provider proves _seams_
   (dispatch wiring, taskboard truth, restart durability) but NOT model behaviour, cost accuracy,
   or long-turn timeouts. **Label every shift `real` or `mock` and NEVER report a mock shift as
   real-provider coverage.** The escapes that hurt most (`EL-6` cross-provider 400, `EL-6b`
-  >5-min turn decay) only surface on real providers — a mock shift cannot stand in for them.
+  > 5-min turn decay) only surface on real providers — a mock shift cannot stand in for them.
 - **An escape is a coverage gap, not just a bug (EL-3).** For every anomaly, name the
   journey/audit/assertion that SHOULD have caught it and didn't — so the fix lane lands that
-  scenario *with* the fix (merge-ritual question: "which journey covers this promise?"). If no
+  scenario _with_ the fix (merge-ritual question: "which journey covers this promise?"). If no
   machine assertion could reasonably catch it, file a `KNOWN` note saying why.
 - **Never touch Andrew's real save.** Boot a dev-seed scratch workspace (or a wiped
   `SKYNET_WORKSPACES`), never `%APPDATA%\Roaming\ai.skynet.harness\workspaces`. One shift, your
@@ -45,10 +45,10 @@ Boot the real sidecar the way a user's machine runs it — **`npm start`, NEVER 
 - **REAL (the coverage that matters).** Put a live key + model in `dev/.env.dev`
   (`SKYNET_OPENROUTER_KEY` + a **live** `SKYNET_DEFAULT_MODEL` — ids rot; `dev/seed.js`
   pre-flights the catalog and warns loudly on a dead default), then `SKYNET_PORT=8970 npm run
-  dev:seed` (a pre-onboarded station on your port, full access, no ceremony). The key stays
+dev:seed` (a pre-onboarded station on your port, full access, no ceremony). The key stays
   server-side — never injected into the page, never written to an evidence file. **Cost:** a
   full shift is a handful of short turns + one deliverable build — on the order of a few thousand
-  tokens (pennies) on a haiku-class model. Real shifts are a *session* task (a human/agent
+  tokens (pennies) on a haiku-class model. Real shifts are a _session_ task (a human/agent
   exports the key for that run), never headless/scheduled.
 - **MOCK (seam-only, always labelled).** No key needed: boot the sidecar with an in-process mock
   OpenRouter — copy the pattern in `dev/seed-mock-cron.js`
@@ -131,7 +131,7 @@ skip the optional ones (say which you skipped).
 9. **Check diagnostics tell the truth.** DO: open the diagnostics / paste-a-bug-report surface
    (`GET /api/diagnostics`). PROMISE: it reports the REAL build (app version, provider mode, port),
    and any error it shows actually happened and survives a restart. ANOMALY: `App version:
-   unknown` inside a packaged desktop build (an origin-detection bug — expected only for
+unknown` inside a packaged desktop build (an origin-detection bug — expected only for
    npm-start/browser mode), an error ring that's RAM-only and wiped by the restart in step 8
    (`EL-6` — should now persist across restarts; confirm), or a diagnostic that asserts state the
    harness can't prove.
@@ -176,7 +176,7 @@ it? Silence is indistinguishable from a dead session — write the entry even on
 - **Daily** as a self-paced `/loop` or scheduled session (a human exports the key for a real
   shift; a mock shift can run unattended for seam coverage). One shift per tick.
 - **THE workload driver during an RC soak.** When an RC is frozen (`docs/RELEASE_READINESS.md`,
-  sibling lane `agent/rc-soak`), this loop is what actually *exercises* the candidate on the
+  sibling lane `agent/rc-soak`), this loop is what actually _exercises_ the candidate on the
   installed exe with real providers for the ≥48h soak — every shift is soak evidence, and every
   anomaly filed is a P0/P1 gate on the release. Run it against the **installed exe** during a
   soak (CDP-attach is the only proof for the WebView2-cache bug class — the dev sidecar can't see

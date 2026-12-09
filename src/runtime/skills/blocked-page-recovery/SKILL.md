@@ -3,9 +3,9 @@ name: blocked-page-recovery
 description: "When a page won't load (blocked, rate-limited, moved or gone): recover a dated archive copy or the site's own data feed, reject fake successes, and cite it with honest provenance."
 license: MIT
 metadata:
-  title: "Blocked Page Recovery"
-  category: "Research"
-  author: "Nous Research"
+  title: 'Blocked Page Recovery'
+  category: 'Research'
+  author: 'Nous Research'
 ---
 
 # Blocked Page Recovery
@@ -29,12 +29,12 @@ One `web_fetch` call already climbs the live rungs: it reads through Jina Reader
 
 Every recovered copy carries a provenance you MUST keep when citing it:
 
-| Route | Provenance | How to cite |
-|-------|-----------|-------------|
-| Wayback, archive.today | snapshot | Cite WITH the snapshot date: "as archived 2026-08-06". Never present a snapshot as the live page; it can be stale. |
-| `web_fetch` (any rung), data endpoint, station browser | live | Cite normally. |
+| Route                                                  | Provenance | How to cite                                                                                                        |
+| ------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------ |
+| Wayback, archive.today                                 | snapshot   | Cite WITH the snapshot date: "as archived 2026-08-06". Never present a snapshot as the live page; it can be stale. |
+| `web_fetch` (any rung), data endpoint, station browser | live       | Cite normally.                                                                                                     |
 
-If the Commander needs *current* data (prices, availability, breaking news), a snapshot is context, not an answer. Say so explicitly and state its age.
+If the Commander needs _current_ data (prices, availability, breaking news), a snapshot is context, not an answer. Say so explicitly and state its age.
 
 ## 1. Wayback Machine (best provenance, try first)
 
@@ -78,6 +78,7 @@ These return HTTP 200 with a plausible body that is NOT the page. Reject them:
 - **Rate-limit bodies:** archive.today 429 pages are multi-KB HTML. Check for the target's actual content (title words, expected strings), not just the size.
 
 Detection heuristics:
+
 - a body under about 3 KB for an archive copy (under about 0.5 KB for a text rendering);
 - a meta-refresh or script redirect whose target is the original host;
 - an interstitial title: "Just a moment", "Redirecting", "Google Search", "Attention Required", "Access denied", "Are you a robot", "One more step".
@@ -86,6 +87,6 @@ Detection heuristics:
 
 Generic "web proxy" relays are man-in-the-middle by construction. Never send cookies or Authorization headers through one, and do not use them for anything the Commander will rely on; their provenance cannot be verified. Prefer archives, which at least timestamp their copies.
 
-*Needs the DISH (`web_fetch`, `web_request`, the station browser).*
+_Needs the DISH (`web_fetch`, `web_request`, the station browser)._
 
 Adapted for StarNet from blocked-page-recovery (Nous Research), MIT.

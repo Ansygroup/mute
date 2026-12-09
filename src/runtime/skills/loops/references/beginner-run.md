@@ -5,6 +5,7 @@ where a newbie gets stuck. Sandbox law: no gating, full power from minute one �
 unlock/permission-wall you meet is itself a P0 finding.
 
 ## Each tick
+
 1. Fresh state: boot the app with a clean profile/save (dev-seed or wiped save dir — never
    touch Andrew's real save).
 2. Play the zero-to-value path, honestly, at newbie speed:
@@ -20,4 +21,5 @@ unlock/permission-wall you meet is itself a P0 finding.
    READY for L1. Never fix by adding a gate/tutorial-wall — that violates the sandbox law.
 
 ## Digest
+
 `zero-to-value: PASS in <n> min / FAIL at <step>` + probe result + finding IDs.

@@ -5,6 +5,7 @@ bug, even if it looks polished. (Past catches: SETTINGS hiding a live Codex conn
 hardcoding TERMINAL as granted with no workbench; cosmetic conveyor belts.)
 
 ## Each tick
+
 1. Ensure the REAL app is up: `npm start` → http://127.0.0.1:8787 (NEVER `npm run serve` — it's
    UI-only/dead). Use preview tools / DOM round-trips; screenshots time out on the game canvas.
 2. Pick the next area from the rotation below (persist your position in qa/findings/truth-rotation.txt):
@@ -21,4 +22,5 @@ hardcoding TERMINAL as granted with no workbench; cosmetic conveyor belts.)
    gate green, mark READY for L1. Bigger: file to qa/findings/ with route+file+line evidence.
 
 ## Digest
+
 One line per area audited: `AREA — honest N / lies N / unprovable N` + finding IDs.

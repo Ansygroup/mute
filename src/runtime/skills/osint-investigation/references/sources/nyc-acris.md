@@ -18,19 +18,19 @@ Published as 4 linked Socrata datasets on the NYC Open Data portal.
 
 Key fields emitted by `fetch_nyc_acris.py` (Parties joined to Master):
 
-| Column | Type | Description |
-|--------|------|-------------|
-| `document_id` | str | ACRIS document ID |
-| `name` | str | Party name as recorded (often "LAST, FIRST" but varies) |
-| `party_type` | str | 1=grantor, 2=grantee, 3=other |
-| `party_role` | str | Human-readable role label |
-| `address_1` | str | Property or party address line 1 |
-| `city`, `state`, `zip`, `country` | str | Address parts |
-| `doc_type` | str | DEED, MTGE (mortgage), SAT (satisfaction), AGMT, etc. |
-| `doc_date`, `recorded_date` | str | YYYY-MM-DD |
-| `borough` | str | Manhattan / Bronx / Brooklyn / Queens / Staten Island |
-| `amount` | str | Document amount (USD, when applicable) |
-| `filing_url` | str | Direct ACRIS DocumentImageView link |
+| Column                            | Type | Description                                             |
+| --------------------------------- | ---- | ------------------------------------------------------- |
+| `document_id`                     | str  | ACRIS document ID                                       |
+| `name`                            | str  | Party name as recorded (often "LAST, FIRST" but varies) |
+| `party_type`                      | str  | 1=grantor, 2=grantee, 3=other                           |
+| `party_role`                      | str  | Human-readable role label                               |
+| `address_1`                       | str  | Property or party address line 1                        |
+| `city`, `state`, `zip`, `country` | str  | Address parts                                           |
+| `doc_type`                        | str  | DEED, MTGE (mortgage), SAT (satisfaction), AGMT, etc.   |
+| `doc_date`, `recorded_date`       | str  | YYYY-MM-DD                                              |
+| `borough`                         | str  | Manhattan / Bronx / Brooklyn / Queens / Staten Island   |
+| `amount`                          | str  | Document amount (USD, when applicable)                  |
+| `filing_url`                      | str  | Direct ACRIS DocumentImageView link                     |
 
 ## 4. Coverage
 
