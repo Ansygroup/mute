@@ -173,13 +173,19 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
   const sizeOf = () =>
     JSON.stringify({ ...parsed, messages: [keepFirst, ...middle, keepLast] }).length;
   // Cut a message bigger than half the budget instead of dropping it.
+  // The newest tool result is cut last: a cut answer read as a missing one loops the model.
+  const newestResult = [...middle].reverse().find((message) => message.role === 'tool');
   for (let pass = 0; pass < 4 && sizeOf() > limit; pass += 1) {
     const marker = '\n[truncated to fit the provider budget]';
     const candidates = [keepLast, ...middle]
       .filter(
         (message) => typeof message.content === 'string' && message.content.length > limit / 2,
       )
-      .sort((a, b) => JSON.stringify(b).length - JSON.stringify(a).length);
+      .sort((a, b) => {
+        const newest = Number(a === newestResult) - Number(b === newestResult);
+        if (newest !== 0) return newest;
+        return JSON.stringify(b).length - JSON.stringify(a).length;
+      });
     if (candidates.length === 0) break;
     let cut = false;
     for (const message of candidates) {
