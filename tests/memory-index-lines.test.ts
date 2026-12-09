@@ -46,6 +46,15 @@ test('a 30 note index stays whole and adds no overflow line', () => {
   assert.ok(lines.every((line) => line.length <= 30));
 });
 
+test('a tentative note keeps a marker once the cap drops the word', () => {
+  const one = tree(1);
+  one.entries[0] = { ...one.entries[0], origin: 'inferred' };
+  const lines = indexLines(one, { tentative: true });
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].endsWith('?'), lines[0]);
+  assert.ok(lines[0].length <= 30, `${lines[0].length} characters`);
+});
+
 test('the index is smaller than the note text it replaces', () => {
   for (const count of [30, 200]) {
     const after = indexLines(tree(count)).join('\n').length;

@@ -383,22 +383,37 @@ export const indexLineChars = 30;
 export const indexLineLimit = 40;
 
 export function indexLines(tree: Tree, options: { tentative?: boolean } = {}) {
-  const all = Object.entries(indexLayout(tree, options)).flatMap(([area, rows]) =>
-    rows.map((row) => {
-      const cut = row.indexOf(': ');
-      const slug = cut === -1 ? row : row.slice(0, cut);
-      const text = cut === -1 ? '' : row.slice(cut + 2);
-      const words = text
+  const all: string[] = [];
+  for (const target of areas) {
+    const rows = tree.entries
+      .filter(
+        (entry) => entry.area === target && (options.tentative || statusOf(entry) !== 'tentative'),
+      )
+      .toSorted(
+        (a, b) =>
+          Number(statusOf(b) === 'stated') - Number(statusOf(a) === 'stated') || bySlug(a, b),
+      );
+    for (const entry of rows) {
+      const words = entry.text
         .replace(/\s+/g, ' ')
         .trim()
         .split(' ')
         .filter(Boolean)
         .slice(0, 2)
         .join(' ');
-      const line = words ? `${area}/${slug}: ${words}` : `${area}/${slug}`;
-      return line.length <= indexLineChars ? line : `${line.slice(0, indexLineChars - 1)}…`;
-    }),
-  );
+      const tentative = statusOf(entry) === 'tentative';
+      const line = words ? `${entry.area}/${entry.slug}: ${words}` : `${entry.area}/${entry.slug}`;
+      // A tentative note keeps a marker of its own, because "mentioned once" is not the same as
+      // "stated" and the cap would otherwise drop the word that says so.
+      const marked = tentative ? `${line}?` : line;
+      const marker = tentative ? '?…' : '…';
+      all.push(
+        marked.length <= indexLineChars
+          ? marked
+          : `${marked.slice(0, indexLineChars - marker.length)}${marker}`,
+      );
+    }
+  }
   const kept = all.slice(0, indexLineLimit);
   const rest = all.length - kept.length;
   return rest > 0 ? [...kept, `+${rest} more, use search`] : kept;

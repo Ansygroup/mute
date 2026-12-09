@@ -12749,7 +12749,11 @@ test(
         saved: [{ path, text: short }],
         archived: [],
       });
-      assert.equal(await memory.context(), `${path}: ${short}`);
+      // The index names the note and two words of it within 30 characters; the note keeps its text.
+      const index = await memory.context();
+      assert.ok(index.startsWith(`${path}:`), index);
+      assert.ok(index.length <= 30, `${index.length} characters`);
+      assert.ok(index.endsWith('…'), 'a cut line shows the marker');
       const invented = randomUUID();
       const asked = calls.length;
       await assert.rejects(
@@ -13161,10 +13165,16 @@ test(
           ['ana', 'inferred', 1],
         ],
       );
-      assert.deepEqual((await memory.context()).split('\n'), [
-        'preferences/meeting-notes: Wants meeting notes as bullet points. (tentative)',
-        "people/ana: Ana is the user's sister. (tentative)",
-      ]);
+      const index = (await memory.context()).split('\n');
+      assert.equal(index.length, 2);
+      assert.ok(index[0].startsWith('preferences/meeting-notes:'), index[0]);
+      assert.ok(index[1].startsWith('people/ana:'), index[1]);
+      for (const line of index) assert.ok(line.length <= 30, `${line.length} characters`);
+      // A tentative note keeps a marker of its own once the cap drops the word "tentative".
+      assert.ok(
+        index.every((line) => line.endsWith('?')),
+        index.join(' | '),
+      );
       assert.equal(await learning.reflect(), 0);
       assert.equal(calls.length, 1);
 
