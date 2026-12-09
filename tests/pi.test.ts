@@ -891,7 +891,7 @@ test('an oversized result keeps an inline preview while the workspace is unavail
   assert.match(saved.message, /unavailable/);
 });
 
-test('a free-tier endpoint takes the compact card schema and a similar paid endpoint keeps the full one', async (t) => {
+test('every endpoint takes the compact card schema, free tier and paid alike', async (t) => {
   const { workspace } = await hostSandbox(t);
   const { toolDefinitions } = await import('../src/runtime/tools.ts');
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
@@ -921,13 +921,14 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   );
   assert.equal(isFreeTierBaseUrl(undefined), false);
   assert.equal(isFreeTierBaseUrl('not a url'), false);
-  // A large window leaves the endpoint as the only thing that can compact the schema, so oneOf means full.
+  // The reference is declared on every endpoint since 2026-12-10: the owner decided the correction
+  // Path carries the shape of the card that failed, so no request pays for all ten shapes.
   for (const [endpoint, fullSchema] of [
     ['https://text.pollinations.ai/openai', false],
     ['https://text.pollinations.ai/openai/', false],
-    ['https://text.pollinations.ai/openai-pro', true],
-    ['https://text.pollinations.ai/openai/v1', true],
-    ['https://paid.example/openai', true],
+    ['https://text.pollinations.ai/openai-pro', false],
+    ['https://text.pollinations.ai/openai/v1', false],
+    ['https://paid.example/openai', false],
     ['http://127.0.0.1:11434/v1/', false],
   ] as const) {
     const directory = await mkdtemp(join(tmpdir(), 'mute-free-tier-card-'));
@@ -968,7 +969,7 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   }
 });
 
-test('send_message shows the card schema only to models that need it and leaves card checks to Mute', async (t) => {
+test('send_message declares the card by reference everywhere and leaves card checks to Mute', async (t) => {
   const { workspace } = await hostSandbox(t);
   const { toolDefinitions } = await import('../src/runtime/tools.ts');
   const { writesCardsUnaided } = await import('../src/shared/models.ts');
@@ -990,9 +991,11 @@ test('send_message shows the card schema only to models that need it and leaves 
   );
   assert.equal(writesCardsUnaided('compatible', 'gpt-6.2-sol'), false);
   const args = { text: 'Synthetic answer.', presentation: { type: 'list', rows: [1] } };
+  // A model that writes cards unaided takes the reference too, since 2026-12-10; what it gets
+  // Instead is the full shape of the one type it got wrong, at the moment it gets it wrong.
   for (const [provider, window, id, schema] of [
-    ['compatible', 131_072, 'fixture-card-large', true],
-    ['compatible', 131_072, 'claude-opus-5-5', true],
+    ['compatible', 131_072, 'fixture-card-large', false],
+    ['compatible', 131_072, 'claude-opus-5-5', false],
     ['openrouter', 131_072, 'anthropic/claude-opus-5-5', false],
     ['compatible', 8192, 'fixture-card-small', false],
   ] as const) {
@@ -15350,8 +15353,10 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
     type: 'string',
     enum: ['list', 'read', 'save', 'patch'],
   });
+  // The card is a reference since 2026-12-10, so its version is a field of the card object
+  // Rather than the first branch of a ten-branch union.
   assert.deepEqual(
-    allTools.get('send_message')!.parameters.properties.presentation.oneOf[0].properties.version,
+    allTools.get('send_message')!.parameters.properties.presentation.properties.version,
     {
       type: 'number',
       enum: [1],

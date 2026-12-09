@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { answerChoiceInputSchema, answerChoicesSchema } from '../shared/answer-choices.ts';
 import {
+  cardShape,
   flightItems,
   presentationInputSchema,
   presentationPick,
@@ -1896,12 +1897,14 @@ export function nodTools(
                 // Counted here, then refused as before: the turn already answers a refused card by
                 // Sending its text, and by naming the problems once so the next card can be right.
                 recordCard(cardType, 'card_failed');
-                console.warn(
-                  `[card] ${cardType} card_failed: ${error instanceof Error ? error.message : String(error)}`,
-                );
+                const detail = error instanceof Error ? error.message : String(error);
+                const shape = cardShape(cardType);
+                console.warn(`[card] ${cardType} card_failed: ${detail}`);
+                // The correction is the one place that pays for detail: it names the problems and
+                // Carries the shape of this card type alone, so the retry does not have to guess.
                 throw new MessageRejectedError(
                   'invalid_presentation',
-                  error instanceof Error ? error.message : String(error),
+                  shape ? `${detail}\nA ${cardType} card has this shape: ${shape}` : detail,
                   { cause: error },
                 );
               });
