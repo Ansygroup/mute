@@ -27,10 +27,18 @@ export function assignShards(files: TestFile[], shards: number): string[][] {
   return groups.map((group) => group.files.sort());
 }
 
+/**
+ * Tests that start a browser daemon. Three shards running at once start three of them, and one ran
+ * Out of resources (`os error 11`, EAGAIN) on the first sharded run. They run in their own job after
+ * The shards finish, so the daemon starts once instead of three times.
+ */
+export const liveTests = ['tests/browser-live.test.ts'];
+
 /** Every `tests/*.test.ts` file with its size, which is what the dealing is based on. */
 export function testFiles(directory = 'tests'): TestFile[] {
   return readdirSync(directory)
     .filter((name) => name.endsWith('.test.ts'))
+    .filter((name) => !liveTests.includes(join(directory, name)))
     .map((name) => {
       const path = join(directory, name);
       return { path, bytes: statSync(path).size };

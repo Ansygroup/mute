@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 
-import { assignShards, testFiles } from '../scripts/test-shard.ts';
+import { assignShards, liveTests, testFiles } from '../scripts/test-shard.ts';
 
 // The pull request runs the suite in three jobs, so the split has to be exact: a file in two shards
 // Runs twice and a file in none runs nowhere, which is how a red pull request turns green.
@@ -47,4 +48,15 @@ test('the real suite is split with nothing left out and nothing doubled', () => 
   assert.equal(seen.length, files.length);
   assert.equal(new Set(seen).size, files.length);
   for (const group of groups) assert.ok(group.length > 0);
+});
+
+// A browser daemon started three times at once ran out of resources on the first sharded run
+// (`os error 11`, EAGAIN). The live tests run in their own job, so they must not be dealt into a
+// Shard as well, or they would start a fourth daemon.
+test('the live browser tests stay out of the shards and still exist', () => {
+  const dealt = testFiles().map((file) => file.path);
+  for (const live of liveTests) {
+    assert.ok(!dealt.includes(live), `${live} is still dealt into a shard`);
+    assert.ok(existsSync(live), `${live} is listed as live but is missing from the tree`);
+  }
 });
