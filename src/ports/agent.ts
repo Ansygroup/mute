@@ -440,6 +440,11 @@ export interface AgentSessionOptions extends ExecutionScope {
    * tool can come back once the work that has to precede it is done.
    */
   withheldTools?(): readonly string[];
+  /**
+   * Tools this turn declares from its first call even when the tier would leave them to the tool
+   * search, so the model does not spend a call looking for the one it has to use.
+   */
+  preferTools?: readonly string[];
   workspace: WorkspaceSession;
   timeZone?: string;
   runTool(

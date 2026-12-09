@@ -4,6 +4,7 @@ import {
   askedToRemember,
   memoryFirstInstruction,
   memorySaveCounter,
+  saveTurnTools,
   withheldForSave,
   withoutSaveClaim,
 } from '../shared/memory-save-gate.ts';
@@ -1348,6 +1349,7 @@ export function createAgentRuntime(dependencies: {
           });
       const saveFirst = memoryFirstInstruction(context.prompt);
       const saveAsked = askedToRemember(context.prompt);
+      const saveTurn = saveTurnTools(saveAsked);
       const baseSystem =
         context.proactivity?.instructions ??
         systemPrompt(workspace, dependencies.skills, context.taskContext, context.background);
@@ -1788,6 +1790,7 @@ export function createAgentRuntime(dependencies: {
         ...(saveAsked
           ? { withheldTools: () => withheldForSave(saveAsked, memorySave === 'saved') }
           : {}),
+        ...(saveTurn.length ? { preferTools: saveTurn } : {}),
         compactInstructions,
         tools,
         workspace,

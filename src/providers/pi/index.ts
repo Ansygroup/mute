@@ -1444,6 +1444,11 @@ export function createPiAgent(options: {
         settingsManager: settings,
       });
       if (budget.compact && !allowTool) session.setActiveToolsByName(compactTools);
+      for (const name of input.preferTools ?? []) {
+        const preferred = session.getAllTools().find((candidate) => candidate.name === name);
+        const active = session.getActiveToolNames();
+        if (preferred && !active.includes(name)) session.setActiveToolsByName([...active, name]);
+      }
       const activeTools = session.getActiveToolNames();
       const contextBudget = fitFixedOverhead(
         model.contextWindow,
