@@ -21,3 +21,16 @@ and `tests/security-audit-skill.test.ts` fails when a file is missing, added or 
 2. Update the commit and date in `VENDOR.json` and in this NOTICE.
 3. Regenerate `CHECKSUMS.sha256` from the new files.
 4. Run `pnpm exec tsx --test tests/security-audit-skill.test.ts`.
+
+## The scan baseline
+
+`tests/skill-scan-baseline.test.ts` scans every guide for tool names the runtime does not have. The
+upstream guide trips that scan 23 times, and all 23 are the same false positive: the guide writes
+JSON field names and its own script filenames in backticks (`needs_validation`, `source_ref`,
+`out_of_scope`, `advise.cjs`), and the scan reads a backticked word as a tool name. None of them is a
+tool call.
+
+`tests/skill-scan-baseline.json` records `security-audit: 23` for that reason. The baseline is the
+mechanism the repository already uses for a guide that was installed before the scan existed, and it
+only allows what was reviewed: a newer upstream commit that adds a real tool reference would raise
+the count and fail the test, and the entry would have to be reviewed again.
