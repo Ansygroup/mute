@@ -70,10 +70,21 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
 
+  # The suite is 94% of this job, measured 2026-12-09: 15m41s of the 16m42s the job took. It runs one
+  # file at a time because each file boots its own server, so the way to shorten it is to run three
+  # jobs side by side. Each shard gets its own postgres service, so no two shards share a database,
+  # and each shard keeps --test-concurrency=1 inside it.
   check:
     needs: fast
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      # One red shard must not hide the other two: the pull request needs all three, and a cancelled
+      # shard would tell us nothing about the files in it.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: check (${{ matrix.shard }}/3)
     services:
       postgres:
         image: postgres:17-alpine
@@ -102,28 +113,57 @@ jobs:
         with:
           path: ${{ runner.temp }}/mute-voice-runtime
           key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
-      - name: Tests with database
+      - name: Tests with database (shard ${{ matrix.shard }} of 3)
         timeout-minutes: 20
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
-          MAX_SKIPPED: '20'
         run: |
-          pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap tests/*.test.ts
+          files=$(pnpm exec tsx scripts/test-shard.ts --shard ${{ matrix.shard }} --shards 3)
+          echo "shard ${{ matrix.shard }} runs $(echo "$files" | wc -w) test files"
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap $files
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
-          skipped=$(sed -n 's/^# skipped //p' test-results.tap)
-          if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
+      - name: Keep this shard's summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: test-results.tap
+          if-no-files-found: warn
       - name: Eval harness tests
         # These ran nowhere: `tests/*.test.ts` does not cover evals/, so a break there
-        # reached main unseen. They need no database and no Docker.
+        # reached main unseen. They need no database and no Docker, so one shard runs them.
+        if: matrix.shard == 1
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=eval-results.tap evals/tests/*.test.ts
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' eval-results.tap
 
       - name: Shell tests
+        if: matrix.shard == 1
         env:
           JOBS: '2'
         run: bash scripts/test-parallel.sh
-      - run: node scripts/perf-report.mjs --runs 1
+      - if: matrix.shard == 1
+        run: node scripts/perf-report.mjs --runs 1
+
+  # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
+  # would allow sixty. This adds up what the shards reported and refuses the pull request above the
+  # one limit.
+  check-skipped:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: shards
+      - name: Add up the skipped tests
+        env:
+          MAX_SKIPPED: '20'
+        run: |
+          skipped=$(cat shards/*/test-results.tap | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
+          echo "skipped across the shards: $skipped (limit $MAX_SKIPPED)"
+          if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
 
   audio:
     # Its own job: building a speech-to-text binary and downloading a model is slow, and the
