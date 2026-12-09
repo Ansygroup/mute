@@ -90,6 +90,53 @@ export function compactMemory(brief: MemoryBrief) {
  * so the cap keeps the most relevant ones and drops the tail.
  */
 export const requestMemoryBudget = 2_500;
+
+/**
+ * The most the injected memory block may cost a single request, wrapper included. Measured
+ * 2026-12-09 on a live app turn: `memoryForThisRequest` was 1,587 of that turn's 2,330 characters,
+ * 68% of the whole turn message, and it is injected again on every turn, so the same 1.5k rides
+ * along through the whole conversation. The block carries the top items only; a fact left out of
+ * this request comes back in the next one if it is still the most relevant.
+ */
+export const memoryRequestBlockBudget = 400;
+
+/** The memory block for one request: at most two items, at most `memoryRequestBlockBudget` characters, nothing when empty. */
+export function memoryBlockForRequest(brief: MemoryBrief): string {
+  const facts = brief.facts ?? [];
+  const messages = brief.messages ?? [];
+  const total = facts.length + messages.length;
+  if (!total) return '';
+  for (let count = Math.min(2, total); count >= 1; count -= 1) {
+    const picked = {
+      mode: brief.mode,
+      // A slim item: the path and the text are what the model acts on. The untrusted wrapper costs
+      // 255 characters by itself, so status, fact and sources are what a 400-character block cannot
+      // afford; the path names the note and the next request can carry the rest.
+      facts: facts.slice(0, Math.min(count, facts.length)).map((note) => ({
+        path: note.path,
+        text: note.text,
+      })),
+      messages: (facts.length >= count ? [] : messages.slice(0, count - facts.length)).map(
+        (message) => ({ role: message.role, text: message.text }),
+      ),
+    };
+    // A long note is shortened to fit rather than dropped: the first item still names the fact.
+    for (let trim = 0; trim < 6; trim += 1) {
+      const block = untrustedBlock(memoryEvidenceSource, JSON.stringify(picked));
+      if (block.length <= memoryRequestBlockBudget) return block;
+      const excess = block.length - memoryRequestBlockBudget;
+      let shortened = false;
+      for (const item of [...picked.facts, ...picked.messages]) {
+        const text = String((item as { text?: unknown }).text ?? '');
+        if (text.length <= 80) continue;
+        (item as { text: string }).text = text.slice(0, Math.max(80, text.length - excess - 8));
+        shortened = true;
+      }
+      if (!shortened) break;
+    }
+  }
+  return '';
+}
 /**
  * The first request of a turn carries a short window of earlier messages. Measured 2026-12-09:
  * ten messages of 400 characters were 2,000 of the 2,481 character memory block, while the one
@@ -385,6 +432,7 @@ function requestParts(
   }));
   const mode = context.taskContext ? 'task' : context.background ? 'background' : 'conversation';
   const silence = mode === 'background' && !context.proactivity ? unanswered(context) : '';
+  const memoryBlock = context.memoryBrief ? memoryBlockForRequest(context.memoryBrief) : '';
   const data = {
     mode,
     task: taskForRequest(context.taskContext),
@@ -419,14 +467,7 @@ function requestParts(
     ...(context.background && !context.proactivity
       ? { connectedApps: context.connectedApps ?? [] }
       : {}),
-    ...(context.memoryBrief
-      ? {
-          memoryForThisRequest: untrustedBlock(
-            memoryEvidenceSource,
-            JSON.stringify(memoryForPrompt(context.memoryBrief, requestMemoryBudget)),
-          ),
-        }
-      : {}),
+    ...(memoryBlock ? { memoryForThisRequest: memoryBlock } : {}),
     recentConversation,
     ...(context.relatedConversation?.length
       ? {
