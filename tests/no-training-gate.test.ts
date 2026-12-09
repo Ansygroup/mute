@@ -68,9 +68,11 @@ test('NVIDIA NIM is in the chain and its endpoint is a free-tier endpoint', () =
   assert.equal(isFreeTierBaseUrl(nvidia.baseUrl), true);
 });
 
-test('the fastest free slug is its own entry, next to the larger one', () => {
+test('a slug that answers with no content is not in the default route', () => {
+  // `liquid/lfm-3-1.7b:free` was fast and empty: 40 completion tokens, all reasoning, content
+  // Null. It stays out of the chain until a budget that reaches a real reply is measured.
   const models = freeTierChain.map((provider) => provider.model);
-  assert.ok(models.includes('liquid/lfm-3-1.7b:free'));
+  assert.equal(models.includes('liquid/lfm-3-1.7b:free'), false);
   assert.ok(models.includes('meta/muse-ember-1.1:free'));
 });
 

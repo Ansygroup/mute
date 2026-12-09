@@ -69,18 +69,14 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerMinute: 40,
     streaming: true,
   },
-  {
-    name: 'openrouter-lfm',
-    // The fastest free slug measured on this key: `liquid/lfm-3-1.7b:free` answered in
-    // 0.18 s. A 1.7B model is kept as its own entry, next to the larger slug rather than
-    // In front of it, because a small model is the one that drops a tool call.
-    baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'liquid/lfm-3-1.7b:free',
-    keyEnv: 'OPENROUTER_API_KEY',
-    requestsPerMinute: 20,
-    requestsPerDay: 50,
-    streaming: true,
-  },
+  // Experimental only, not a default route: `liquid/lfm-3-1.7b:free` answered in 0.40 / 1.54 /
+  // 0.83 s but with `content: null` every time, all of its 40 completion tokens spent on
+  // `reasoning_tokens` (finish_reason "length"). A fast empty answer is not a fast answer, so
+  // The slug is out of the chain until a budget that reaches an actual reply is measured.
+  // The entry it had, kept for that measurement:
+  //   Name: openrouter-lfm, baseUrl https://openrouter.ai/api/v1,
+  //   Model liquid/lfm-3-1.7b:free, keyEnv OPENROUTER_API_KEY,
+  //   RequestsPerMinute 20, requestsPerDay 50, streaming true.
   {
     name: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
