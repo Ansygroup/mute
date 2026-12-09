@@ -28,7 +28,6 @@ export const REQUEST_HARD_LIMIT = 16_000;
  * Measured 2026-12-09: one free-tier turn carried 103,797 characters and the guard removed
  * 420 messages in a single request. A turn that loses that much of its conversation is not
  * being protected, it is being erased, and the model answers as if the work never happened.
- * A fifth is the most a turn can lose and still be the same turn.
  */
 export const dropShare = 0.2;
 
@@ -40,11 +39,28 @@ export type FittedRequest = {
   dropped: number;
   deduped: number;
   trimmed: boolean;
+  /** Characters a provider counts: the messages and the tool declarations, without the envelope. */
+  providerCharacters: number;
+  /** Whether a provider that counts messages and tools will take the fitted body. */
+  fits: boolean;
   /** Whether the request needed more dropped than a turn may lose, so it is not sent. */
   refused: boolean;
   /** How many messages this request was allowed to drop. */
   allowedDrop: number;
 };
+
+/**
+ * Counts a request the way a provider that caps "messages and tools" does.
+ *
+ * Measured 2026-12-09: a free-tier turn trimmed its messages down to the floor and still came back
+ * 413 "16,000 characters max ... counting messages and tools", because the tool
+ * declarations were never part of the size the trimmer watched.
+ */
+function providerCharactersOf(parsed: { messages?: unknown; tools?: unknown }): number {
+  const messages = Array.isArray(parsed.messages) ? JSON.stringify(parsed.messages).length : 0;
+  const tools = Array.isArray(parsed.tools) ? JSON.stringify(parsed.tools).length : 0;
+  return messages + tools;
+}
 
 /**
  * Drops a tool call that repeats an earlier one with the same result.
@@ -106,10 +122,12 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     dropped: 0,
     deduped: 0,
     trimmed: false,
+    providerCharacters: body.length,
+    fits: body.length <= limit,
     refused: false,
     allowedDrop: 0,
   };
-  let parsed: { messages?: Array<Record<string, unknown>> };
+  let parsed: { messages?: Array<Record<string, unknown>>; tools?: unknown };
   try {
     parsed = JSON.parse(body);
   } catch {
@@ -123,6 +141,7 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
   if (deduped === 0 && body.length <= limit) return unchanged;
   if (body.length <= limit) {
     const dedupedBody = JSON.stringify({ ...parsed, messages });
+    const dedupedCharacters = providerCharactersOf({ ...parsed, messages });
     return {
       body: dedupedBody,
       before: body.length,
@@ -130,6 +149,8 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       dropped: 0,
       deduped,
       trimmed: true,
+      providerCharacters: dedupedCharacters,
+      fits: dedupedCharacters <= limit,
       refused: false,
       allowedDrop: 0,
     };
@@ -198,6 +219,8 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       dropped,
       deduped,
       trimmed,
+      providerCharacters: providerCharactersOf({ ...parsed, messages }),
+      fits: false,
       refused: true,
       allowedDrop,
     };
@@ -217,6 +240,7 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       called.has(message.tool_call_id),
   );
   const out = JSON.stringify({ ...parsed, messages: paired });
+  const providerCharacters = providerCharactersOf({ ...parsed, messages: paired });
   return {
     body: out,
     before: body.length,
@@ -224,6 +248,8 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     dropped,
     deduped,
     trimmed,
+    providerCharacters,
+    fits: providerCharacters <= limit,
     refused: false,
     allowedDrop,
   };
@@ -337,15 +363,30 @@ export function instrumentFetch(
       const fitted = fitRequest(body);
       if (fitted.trimmed) {
         log(
-          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} allowed=${fitted.allowedDrop}${fitted.refused ? ' refused=yes' : ''}`,
+          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT} fits=${fitted.fits ? 'yes' : 'no'}`,
         );
         send = { ...init, body: fitted.body };
       }
       if (fitted.refused) {
         tally.failed += 1;
         tally.rejected += 1;
+        log(
+          `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT}`,
+        );
         const message = `This turn needs ${fitted.dropped} messages dropped to fit ${REQUEST_HARD_LIMIT} characters, and a turn may lose ${fitted.allowedDrop}. It stops here with its conversation intact; start a new turn to continue.`;
         return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
+          status: 413,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (!fitted.fits) {
+        tally.failed += 1;
+        tally.rejected += 1;
+        log(
+          `[trim] ${provider} refused providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT} dropped=${fitted.dropped}`,
+        );
+        const message = `The request is ${fitted.providerCharacters} characters counted over messages and tools, and the provider takes ${REQUEST_HARD_LIMIT}. Dropping ${fitted.dropped} earlier message${fitted.dropped === 1 ? '' : 's'} did not bring it under, so the turn stops here instead of failing at the provider.`;
+        return new Response(JSON.stringify({ error: { message, code: 'request_too_large' } }), {
           status: 413,
           headers: { 'content-type': 'application/json' },
         });
