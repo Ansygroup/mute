@@ -75,9 +75,9 @@ export async function reviewTaskClose(
     : [];
   const defects = [...wording.map((defect) => defect.detail), ...checked.map((one) => one.detail)];
   if (defects.length === 0) return none;
-  // Only a claim a machine could check is worth a second pass. A note that says it did something
-  // and names nothing is recorded as failed and left closed: reopening an errand would repeat the
-  // action it already took, and the owner never asked for that.
+  // Only a claim a machine could check is worth a second pass.
+  // A note that says it did something and names nothing is recorded as failed and left closed.
+  // Reopening an errand would repeat the action it already took, and the owner never asked for it.
   const verdict =
     checked.length === 0
       ? 'failed'
