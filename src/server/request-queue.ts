@@ -31,8 +31,13 @@ export function paceInterval(hasAlternative: boolean): number {
   return hasAlternative ? minimumProviderIntervalMs : soleProviderIntervalMs;
 }
 
-/** How long to wait before each retry: never sooner than the provider's own interval. */
-export const retryBackoffMs = [45_000, 60_000] as const;
+/**
+ * How long to wait before each retry of the same host after a 429.
+ *
+ * Kept short on purpose: a 429 is the signal the router uses to move to the next provider,
+ * so waiting out the host's own window here only delays the call that would have worked.
+ */
+export const retryBackoffMs = [2_000, 5_000] as const;
 
 /** How long a caller still has to wait before the host will answer it again. */
 export function paceDelay(

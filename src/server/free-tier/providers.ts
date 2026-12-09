@@ -34,7 +34,10 @@ export const freeTierChain: readonly FreeProvider[] = [
   {
     name: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    model: 'gemini-2.5-flash',
+    // Measured 2026-12-09 on this key: gemini-flash-lite-latest answered in 3.05 / 0.77 /
+    // 1.81 s to first token, three calls 3 s apart, all 200. 2.5 Flash was the earlier pick,
+    // From when it was the only model this key had answered.
+    model: 'gemini-flash-lite-latest',
     keyEnv: 'GEMINI_API_KEY',
     // Opt-in only: unpaid Gemini may train on what it receives. Its Additional
     // Terms (effective 2026-03-23) say submitted content is used to improve Google
@@ -98,6 +101,23 @@ export const freeTierChain: readonly FreeProvider[] = [
   // POST without a key 401 (measured 2026-12-07). It comes back as one entry
   // Behind REGOLO_API_KEY if a trial key ever exists, and its base URL is already
   // In `freeTierBaseUrls` (src/shared/free-tier.ts).
+  {
+    name: 'openrouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
+    // Slug is one of the twelve marked `:free`.
+    model: 'meta/muse-ember-1.1:free',
+    keyEnv: 'OPENROUTER_API_KEY',
+    // Measured 2026-12-09 on this key: 0.59 / 1.39 / 1.15 s to first token, streaming SSE.
+    requestsPerMinute: 20,
+    requestsPerDay: 50,
+    streaming: true,
+    // OpenRouter serves each free slug through a third-party provider whose terms decide
+    // Whether the prompt is kept or used for training. Not read per slug yet, so this is
+    // Marked as training and stays out of the default route until it is checked.
+    trainsOnPrompts: true,
+    optIn: true,
+  },
   {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',

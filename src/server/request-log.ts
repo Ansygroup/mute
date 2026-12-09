@@ -438,7 +438,8 @@ export function instrumentFetch(
           `[pace] ${provider} refused waited=${wait}ms turn=${now - turnStart}ms budget=${providerWaitLimitMs}ms`,
         );
         const seconds = Math.round(providerWaitLimitMs / 1000);
-        const message = `The provider answers one request every 45 seconds, and this turn has already used its ${seconds} seconds. Start a new turn to continue.`;
+        const gap = Math.round(interval / 1000);
+        const message = `The provider answers one request every ${gap} seconds, and this turn has already used its ${seconds} seconds. Start a new turn to continue.`;
         return new Response(JSON.stringify({ error: { message, code: 'provider_pace' } }), {
           status: 429,
           headers: { 'content-type': 'application/json' },

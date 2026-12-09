@@ -84,7 +84,13 @@ export const freeTierDefaults: ReadonlyArray<{
   },
   {
     provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-flash-lite-latest',
+    fallback: undefined,
+    trainsOnPrompts: true,
+  },
+  {
+    provider: 'openrouter',
+    model: 'meta/muse-ember-1.1:free',
     fallback: undefined,
     trainsOnPrompts: true,
   },
