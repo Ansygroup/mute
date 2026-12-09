@@ -1057,7 +1057,12 @@ export function createPiAgent(options: {
                             ...(freeTier
                               ? declarationsOverBudget(
                                   declared,
-                                  freeTierDeclaredTools,
+                                  // A tool the session just loaded is what the model asked for.
+                                  // Hiding it again is what sends the model back to the search.
+                                  new Set([
+                                    ...freeTierDeclaredTools,
+                                    ...loadedToolsFor(input.sessionId),
+                                  ]),
                                   freeTierDeclarationBudget,
                                 )
                               : []),

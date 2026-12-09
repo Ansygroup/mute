@@ -187,3 +187,14 @@ describe('the compact card declaration', () => {
     );
   });
 });
+
+test('a tool the session loaded is never hidden to fit the budget', () => {
+  const declared = [
+    { name: 'mute_tool_search' },
+    { name: 'workspace_read' },
+    { name: 'a_very_long_tool_name_that_costs_characters' },
+  ];
+  const keep = new Set(['mute_tool_search', 'workspace_read']);
+  const hidden = declarationsOverBudget(declared, keep, 10);
+  assert.deepEqual(hidden, ['a_very_long_tool_name_that_costs_characters']);
+});
