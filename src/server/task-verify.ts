@@ -75,9 +75,12 @@ export async function verifyClaims(input: {
       }
     });
   const commits = [...new Set([...input.result.matchAll(commitish)].map((match) => match[0]))];
-  for (const commit of commits.slice(0, 5)) {
-    if (await git(['cat-file', '-e', `${commit}^{commit}`], input.workspace)) continue;
-    defects.push({ code: 'commit-missing', detail: `Commit ${commit} is not in the repo.` });
+  // No repository, no commit claim to check: an id in the note is not a missing commit.
+  if (commits.length && (await git(['rev-parse', '--is-inside-work-tree'], input.workspace))) {
+    for (const commit of commits.slice(0, 5)) {
+      if (await git(['cat-file', '-e', `${commit}^{commit}`], input.workspace)) continue;
+      defects.push({ code: 'commit-missing', detail: `Commit ${commit} is not in the repo.` });
+    }
   }
 
   const command = input.testCommand?.trim();

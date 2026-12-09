@@ -49,11 +49,12 @@ test('a path a tool call touched counts without looking at the clock', async (t)
 });
 
 test('a commit the note names has to be in the repo', async () => {
+  const inRepo = (args: string[]) => args[0] === 'rev-parse';
   const defects = await verifyClaims({
     result: 'Committed as 1a2b3c4d and pushed.',
     workspace: tmpdir(),
     since: now,
-    git: async () => false,
+    git: async (args) => inRepo(args),
   });
   assert.deepEqual(
     defects.map((defect) => defect.code),
@@ -66,6 +67,16 @@ test('a commit the note names has to be in the repo', async () => {
     git: async () => true,
   });
   assert.deepEqual(ok, []);
+});
+
+test('an id in the note is not a commit claim where there is no repo to check it in', async () => {
+  const defects = await verifyClaims({
+    result: 'Paused Synthetic delta, ref 3f2a1b9c4d5e.',
+    workspace: tmpdir(),
+    since: now,
+    git: async () => false,
+  });
+  assert.deepEqual(defects, [], 'a workspace with no repo cannot call an id a missing commit');
 });
 
 test('tests are only run when the note claims them and the workspace defines one', async () => {
