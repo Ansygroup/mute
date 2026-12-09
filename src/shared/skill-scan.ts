@@ -29,6 +29,47 @@ const dangerous: Array<{ rule: string; pattern: RegExp }> = [
 ];
 
 const snakeTool = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
+// A skill carries JSON field names and shell variables that look like tools. A name ending in
+// one of these is data, not a tool call, and counting it would bury the real findings.
+const fieldSuffixes = [
+  '_id',
+  '_at',
+  '_revision',
+  '_conflict',
+  '_status',
+  '_pending',
+  '_origin',
+  '_enabled',
+  '_tools',
+  '_paths',
+  '_tracked',
+  '_fingerprint',
+  '_name',
+  '_type',
+  '_count',
+  '_url',
+  '_key',
+  '_value',
+  '_ms',
+  '_bytes',
+  '_size',
+  '_time',
+  '_date',
+  '_version',
+  '_mode',
+  '_state',
+  '_code',
+  '_error',
+  '_message',
+  '_result',
+  '_query',
+  '_limit',
+  '_offset',
+  '_dir',
+  '_root',
+  '_path',
+];
+const isFieldName = (name: string) => fieldSuffixes.some((suffix) => name.endsWith(suffix));
 const dottedTool = /^([a-z][a-z0-9]*)\.([a-z][a-z0-9_]*)$/;
 const fileExtensions = new Set([
   'md',
@@ -65,7 +106,7 @@ export function unknownToolNames(text: string, tools: Set<string>) {
       if (!name) continue;
       const snake = snakeTool.test(name);
       const dotted = dottedTool.exec(name);
-      if (snake && !tools.has(name))
+      if (snake && !tools.has(name) && !isFieldName(name))
         findings.push({
           rule: 'unknown-tool',
           line: lineOf(text, text.indexOf(span)),
@@ -82,10 +123,15 @@ export function unknownToolNames(text: string, tools: Set<string>) {
   return findings;
 }
 
+/** A line that warns against a pattern is not a line that does it. */
+const warningLine =
+  /\b(?:never|don't|do not|does not|must not|avoid|warning|not to|refuse|deny|instead of)\b/i;
+
 /** Dangerous patterns in the body, each with the line that carries it. */
 export function dangerousLines(text: string) {
   const findings: SkillFinding[] = [];
   text.split('\n').forEach((line, index) => {
+    if (/^\s*#/.test(line) || warningLine.test(line)) return;
     for (const { rule, pattern } of dangerous)
       if (pattern.test(line))
         findings.push({ rule, line: index + 1, excerpt: line.trim().slice(0, 120) });
