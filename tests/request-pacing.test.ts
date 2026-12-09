@@ -3,17 +3,24 @@ import test from 'node:test';
 import {
   minimumProviderIntervalMs,
   paceDelay,
+  paceInterval,
+  soleProviderIntervalMs,
   retryBackoffMs,
   turnWouldOverrun,
 } from '../src/server/request-queue.ts';
 import { instrumentFetch } from '../src/server/request-log.ts';
 
-// Measured 2026-12-09: 402 FREE_LIMIT at 200, 3,000 and 12,000 characters alike.
-test('a host that just answered is left alone for its own interval', () => {
-  assert.equal(minimumProviderIntervalMs, 45_000);
-  assert.equal(paceDelay(0, 1_000), 0);
-  assert.equal(paceDelay(1_000, 2_000), 44_000);
-  assert.equal(paceDelay(1_000, 46_000), 0);
+// Measured 2026-12-09: 402 FREE_LIMIT at 200, 3,000 and 12,000 characters alike, so the
+// Host's own interval is 45 seconds. It is only kept when no other provider can serve.
+test('the interval is short with an alternative provider and the host own without one', () => {
+  assert.equal(minimumProviderIntervalMs, 1_500);
+  assert.equal(soleProviderIntervalMs, 45_000);
+  assert.equal(paceInterval(true), 1_500);
+  assert.equal(paceInterval(false), 45_000);
+  assert.equal(paceDelay(0, 1_000, minimumProviderIntervalMs), 0);
+  assert.equal(paceDelay(1_000, 2_000, minimumProviderIntervalMs), 500);
+  assert.equal(paceDelay(1_000, 46_000, soleProviderIntervalMs), 0);
+  assert.equal(paceDelay(1_000, 2_000, soleProviderIntervalMs), 44_000);
 });
 
 test('a retry never fires inside the interval the provider keeps', () => {
