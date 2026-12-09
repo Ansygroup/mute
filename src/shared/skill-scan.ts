@@ -139,6 +139,38 @@ export function dangerousLines(text: string) {
   return findings;
 }
 
+/** Sudo is always a finding: a skill may describe it, never ask the agent to run it. */
+export function privilegeLines(text: string) {
+  return text
+    .split('\n')
+    .flatMap((line, index) =>
+      /\bsudo\b/.test(line) && !warningLine.test(line) && !/^\s*#/.test(line)
+        ? [{ rule: 'privilege', line: index + 1, excerpt: line.trim().slice(0, 120) }]
+        : [],
+    );
+}
+
+/**
+ * `rm -rf` on a variable is a finding unless the same file defines that variable, because an
+ * An empty or wrong value there is how a cleanup step deletes the wrong directory.
+ */
+export function destructiveLines(text: string) {
+  const defined = new Set(
+    [...text.matchAll(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=/gm)].map((match) => match[1]),
+  );
+  return text.split('\n').flatMap((line, index) => {
+    if (warningLine.test(line) || /^\s*#/.test(line)) return [];
+    const match = /\brm\s+-[a-zA-Z]*r[a-zA-Z]*f?\s+(?:"?\$\{?([A-Za-z_][A-Za-z0-9_]*))/.exec(line);
+    if (!match || defined.has(match[1])) return [];
+    return [{ rule: 'destructive', line: index + 1, excerpt: line.trim().slice(0, 120) }];
+  });
+}
+
 export function scanSkill(text: string, tools: Set<string>) {
-  return [...unknownToolNames(text, tools), ...dangerousLines(text)];
+  return [
+    ...unknownToolNames(text, tools),
+    ...dangerousLines(text),
+    ...privilegeLines(text),
+    ...destructiveLines(text),
+  ];
 }
