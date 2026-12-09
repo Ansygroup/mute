@@ -4,6 +4,7 @@ import {
   askedToRemember,
   memoryInstruction,
   memorySaveGate,
+  withoutSaveClaim,
 } from '../src/shared/memory-save-gate.ts';
 
 test('a save request with no memory call is refused once with an instruction', () => {
@@ -59,4 +60,13 @@ test('an ordinary message that asks for nothing is untouched', () => {
     }),
     { refuse: false, attempts: 0 },
   );
+});
+
+test('a claim that the save will happen is removed when it did not', () => {
+  assert.equal(withoutSaveClaim('سأحفظ اسم مشروعك والمدينة في الذاكرة الدائمة.'), '');
+  assert.equal(
+    withoutSaveClaim('I will save that to memory. Your project is Nilo.'),
+    'Your project is Nilo.',
+  );
+  assert.equal(withoutSaveClaim('حفظت الملاحظة.'), '');
 });

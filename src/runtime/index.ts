@@ -1,6 +1,6 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
-import { memorySaveGate } from '../shared/memory-save-gate.ts';
+import { memorySaveGate, withoutSaveClaim } from '../shared/memory-save-gate.ts';
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -1456,7 +1456,7 @@ export function createAgentRuntime(dependencies: {
           });
           memoryAttempts = memory.attempts;
           if (memory.refuse) throw new Error(memory.instruction);
-          if (memory.note) text = `${text}\n\n${memory.note}`;
+          if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
           try {

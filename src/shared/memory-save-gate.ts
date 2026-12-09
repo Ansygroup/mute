@@ -54,6 +54,28 @@ function truthNote(replyLanguage?: string) {
     : 'Note: the save to memory did not complete.';
 }
 
+// A reply that says it will save, or that it saved, is the claim this gate exists to stop. When the
+// Save did not happen the sentence carrying the claim is dropped, rather than left beside a note
+// That contradicts it.
+const saveClaim = [
+  /سأحفظ/,
+  /سوف أحفظ/,
+  /تم الحفظ/,
+  /حفظت/,
+  /\bi (?:will|'ll) save\b/i,
+  /\bi saved\b/i,
+  /\bsaved to memory\b/i,
+  /\bnoted in memory\b/i,
+];
+
+export function withoutSaveClaim(text: string) {
+  const kept = text
+    .split(/(?<=[.؟!۔])\s+|\n+/)
+    .filter((sentence) => !saveClaim.some((pattern) => pattern.test(sentence)));
+  // An empty result is correct: the whole reply was the claim, and the note carries the truth.
+  return kept.join(' ').replace(/\s+/g, ' ').trim();
+}
+
 export function memorySaveGate(input: MemorySaveInput): MemorySaveVerdict {
   if (input.saved || !askedToRemember(input.ownerText))
     return { refuse: false, attempts: input.attempts };
