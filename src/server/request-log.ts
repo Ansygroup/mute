@@ -1,9 +1,11 @@
 import {
   ProviderBusy,
+  paceDelay,
   providerWaitLimitMs,
   retryBackoffMs,
   serialHosts,
   serialized,
+  turnWouldOverrun,
 } from './request-queue.ts';
 
 /**
@@ -233,6 +235,11 @@ export type RequestTally = {
  */
 export const requestTallies = new Map<string, RequestTally>();
 
+// When each serialized host last answered a request, so the next one waits its turn.
+const lastCallAt = new Map<string, number>();
+// When the current turn first reached each host, so the wait budget covers the whole turn.
+const turnStartedAt = new Map<string, number>();
+
 function tallyFor(provider: string): RequestTally {
   const found = requestTallies.get(provider);
   if (found) return found;
@@ -303,6 +310,7 @@ export function describeRequest(url: string, body: string): string[] {
 export function instrumentFetch(
   enabled: boolean,
   log: (line: string) => void = (line) => console.log(line),
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): () => void {
   const original = globalThis.fetch;
   const handle = async (input: unknown, init?: { body?: unknown; signal?: AbortSignal }) => {
@@ -343,6 +351,33 @@ export function instrumentFetch(
         });
       }
     }
+    if (serialHosts.has(provider)) {
+      const now = Date.now();
+      const startedAt = turnStartedAt.get(provider) ?? now;
+      if (now - startedAt > providerWaitLimitMs) {
+        turnStartedAt.set(provider, now);
+      }
+      const turnStart = turnStartedAt.get(provider) ?? now;
+      const wait = paceDelay(lastCallAt.get(provider) ?? 0, now);
+      if (wait > 0 && turnWouldOverrun(turnStart, now, wait)) {
+        tally.failed += 1;
+        tally.rejected += 1;
+        log(
+          `[pace] ${provider} refused waited=${wait}ms turn=${now - turnStart}ms budget=${providerWaitLimitMs}ms`,
+        );
+        const seconds = Math.round(providerWaitLimitMs / 1000);
+        const message = `The provider answers one request every 45 seconds, and this turn has already used its ${seconds} seconds. Start a new turn to continue.`;
+        return new Response(JSON.stringify({ error: { message, code: 'provider_pace' } }), {
+          status: 429,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (wait > 0) {
+        log(`[pace] ${provider} waited=${wait}ms`);
+        await sleep(wait);
+      }
+      lastCallAt.set(provider, Date.now());
+    }
     const response = await original(input as never, send as never);
     if (!response.ok) {
       tally.failed += 1;
@@ -364,7 +399,7 @@ export function instrumentFetch(
         if (response.status !== 429 || tries >= retryBackoffMs.length) return response;
         const wait = retryBackoffMs[tries]!;
         log(`[retry] ${host} attempt=${tries + 1} waited=${wait}ms`);
-        await new Promise((resolve) => setTimeout(resolve, wait));
+        await sleep(wait);
       }
     };
     return serialized(host, attempt)
