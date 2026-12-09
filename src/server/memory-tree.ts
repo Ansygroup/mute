@@ -372,6 +372,38 @@ export function indexLayout(tree: Tree, options: { tentative?: boolean } = {}) {
   return index;
 }
 
+/**
+ * The memory index the owner context carries, one line per note. Measured 2026-12-09: a line cost
+ * about 55 characters because it carried the note's whole text, so 300 notes cost 16,500 characters
+ * on every turn. A line now names the note and two words of it, at most 30 characters, and the index
+ * stops at 40 lines with one line saying how many it left out. Nothing is lost: the memory tool still
+ * reads a note in full, and the overflow line tells the model to search for the rest.
+ */
+export const indexLineChars = 30;
+export const indexLineLimit = 40;
+
+export function indexLines(tree: Tree, options: { tentative?: boolean } = {}) {
+  const all = Object.entries(indexLayout(tree, options)).flatMap(([area, rows]) =>
+    rows.map((row) => {
+      const cut = row.indexOf(': ');
+      const slug = cut === -1 ? row : row.slice(0, cut);
+      const text = cut === -1 ? '' : row.slice(cut + 2);
+      const words = text
+        .replace(/\s+/g, ' ')
+        .trim()
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(' ');
+      const line = words ? `${area}/${slug}: ${words}` : `${area}/${slug}`;
+      return line.length <= indexLineChars ? line : `${line.slice(0, indexLineChars - 1)}…`;
+    }),
+  );
+  const kept = all.slice(0, indexLineLimit);
+  const rest = all.length - kept.length;
+  return rest > 0 ? [...kept, `+${rest} more, use search`] : kept;
+}
+
 const matches = (tokens: string[], term: string) =>
   tokens.some(
     (token) => token === term || ((term.length > 2 || cjk.test(term)) && token.startsWith(term)),

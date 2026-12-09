@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { indexLines } from '../src/server/memory-tree.ts';
+import type { Tree } from '../src/server/memory-tree.ts';
+
+const note = (index: number) => ({
+  area: 'about' as const,
+  slug: `note-${String(index).padStart(3, '0')}`,
+  text: `The owner keeps note number ${index} about a project, a place and a habit they repeat`,
+  origin: 'stated' as const,
+  updated: '2026-12-09T00:00:00.000Z',
+  sources: ['00000000-0000-4000-8000-000000000000'],
+});
+
+const tree = (count: number): Tree => ({
+  enabled: true,
+  sensitive: false,
+  reflected: null,
+  generation: 1,
+  retries: 0,
+  entries: Array.from({ length: count }, (_, index) => note(index)),
+  archive: [],
+  skills: [],
+});
+
+/** The line the owner context carried before this change: the note's whole text. */
+const oldLength = (count: number) =>
+  Array.from({ length: count }, (_, index) => {
+    const entry = note(index);
+    return `${entry.area}/${entry.slug}: ${entry.text}`;
+  }).join('\n').length;
+
+test('a 200 note index costs at most 40 lines of 30 characters plus one overflow line', () => {
+  const lines = indexLines(tree(200));
+  assert.equal(lines.length, 41, `lines ${lines.length}`);
+  for (const line of lines.slice(0, 40))
+    assert.ok(line.length <= 30, `${line.length} characters: ${line}`);
+  assert.match(lines[40], /^\+\d+ more, use search$/);
+  assert.equal(lines[40], '+160 more, use search');
+});
+
+test('a 30 note index stays whole and adds no overflow line', () => {
+  const lines = indexLines(tree(30));
+  assert.equal(lines.length, 30);
+  assert.ok(lines.every((line) => line.length <= 30));
+});
+
+test('the index is smaller than the note text it replaces', () => {
+  for (const count of [30, 200]) {
+    const after = indexLines(tree(count)).join('\n').length;
+    const before = oldLength(count);
+    assert.ok(after < before / 2, `${count} notes: ${after} is not under half of ${before}`);
+    console.log(`${count} notes: ${before} before, ${after} after`);
+  }
+});
