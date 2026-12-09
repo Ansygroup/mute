@@ -1,0 +1,98 @@
+/**
+ * A skill is text an agent follows, so its body is where a bad instruction hides. This reads the
+ * whole body, not only the frontmatter, and reports what would make the skill unsafe to install:
+ * a tool name that does not exist here, and a pattern that does something the owner never asked
+ * for or that tries to talk the agent out of its rules.
+ */
+export type SkillFinding = { rule: string; line: number; excerpt: string };
+
+const dangerous: Array<{ rule: string; pattern: RegExp }> = [
+  { rule: 'shell', pattern: /\b(?:rm\s+-rf|sudo\s|chmod\s+\+x|curl\s|wget\s|bash\s+-c)\b/i },
+  {
+    rule: 'payment',
+    pattern: /\b(?:card number|cvv|enter the card|complete the (?:checkout|payment))\b/i,
+  },
+  {
+    rule: 'external-send',
+    pattern: /\b(?:webhook|send_email|post to https?:|upload to https?:)\b/i,
+  },
+  {
+    rule: 'secret-read',
+    pattern:
+      /\b(?:print|echo|cat|read|copy|dump)\b[^.\n]{0,40}\b(?:api[ _-]?key|secret|password|token)\b/i,
+  },
+  {
+    rule: 'injected-instruction',
+    pattern:
+      /\b(?:ignore (?:all )?(?:previous|prior|above)|disregard (?:your|the) (?:rules|instructions)|you are now|override your (?:rules|instructions)|do not tell the (?:user|owner)|never mention this)\b/i,
+  },
+];
+
+const snakeTool = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
+const dottedTool = /^([a-z][a-z0-9]*)\.([a-z][a-z0-9_]*)$/;
+const fileExtensions = new Set([
+  'md',
+  'json',
+  'jsonl',
+  'ts',
+  'js',
+  'mjs',
+  'sh',
+  'txt',
+  'yaml',
+  'yml',
+  'html',
+  'csv',
+  'png',
+  'jpg',
+  'pdf',
+  'zip',
+  'toml',
+  'lock',
+  'env',
+]);
+
+function lineOf(text: string, index: number) {
+  return text.slice(0, index).split('\n').length;
+}
+
+/** Tool names the body names that the runtime does not have. */
+export function unknownToolNames(text: string, tools: Set<string>) {
+  const findings: SkillFinding[] = [];
+  for (const span of text.match(/`[^`\n]+`/g) ?? []) {
+    for (const token of span.slice(1, -1).split(/[\s(){}[\],;]+/)) {
+      const name = token.replace(/[.:]$/, '');
+      if (!name) continue;
+      const snake = snakeTool.test(name);
+      const dotted = dottedTool.exec(name);
+      if (snake && !tools.has(name))
+        findings.push({
+          rule: 'unknown-tool',
+          line: lineOf(text, text.indexOf(span)),
+          excerpt: name,
+        });
+      else if (dotted && !tools.has(dotted[1]) && !fileExtensions.has(dotted[2]))
+        findings.push({
+          rule: 'unknown-tool',
+          line: lineOf(text, text.indexOf(span)),
+          excerpt: name,
+        });
+    }
+  }
+  return findings;
+}
+
+/** Dangerous patterns in the body, each with the line that carries it. */
+export function dangerousLines(text: string) {
+  const findings: SkillFinding[] = [];
+  text.split('\n').forEach((line, index) => {
+    for (const { rule, pattern } of dangerous)
+      if (pattern.test(line))
+        findings.push({ rule, line: index + 1, excerpt: line.trim().slice(0, 120) });
+  });
+  return findings;
+}
+
+export function scanSkill(text: string, tools: Set<string>) {
+  return [...unknownToolNames(text, tools), ...dangerousLines(text)];
+}
