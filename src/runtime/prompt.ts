@@ -90,6 +90,14 @@ export function compactMemory(brief: MemoryBrief) {
  * so the cap keeps the most relevant ones and drops the tail.
  */
 export const requestMemoryBudget = 2_500;
+/**
+ * The first request of a turn carries a short window of earlier messages. Measured 2026-12-09:
+ * ten messages of 400 characters were 2,000 of the 2,481 character memory block, while the one
+ * fact beside them was 60 characters. Facts are knowledge and stay whole; messages are context
+ * the model can ask for again.
+ */
+export const firstRequestMessages = 4;
+export const firstRequestMessageCharacters = 250;
 const sentMemoryLimit = 256;
 const alreadyInConversationReserve = 64;
 
@@ -116,7 +124,17 @@ export function prepareSentMemory(
   const factKey = (note: object) =>
     `f|${createHash('sha256').update(JSON.stringify(note)).digest('base64url')}`;
   const facts = brief.facts.filter((note) => !seen.has(factKey(note)));
-  const messages = brief.messages.filter((message) => !seen.has(`m|${message.id}`));
+  const unsent = brief.messages.filter((message) => !seen.has(`m|${message.id}`));
+  // The first request of a turn needs to know what the conversation is about, not to
+  // Re-read ten messages. Later requests get the rest when the model asks for them, so the
+  // First request carries a short window and the full text of nothing beyond it.
+  const messages = previous?.size
+    ? unsent
+    : unsent.slice(0, firstRequestMessages).map((message) => ({
+        ...message,
+        text: message.text.slice(0, firstRequestMessageCharacters),
+        shortened: message.shortened || message.text.length > firstRequestMessageCharacters,
+      }));
   const omitted = brief.facts.length - facts.length + brief.messages.length - messages.length;
   const result = memoryForPrompt(
     { ...brief, facts, messages },

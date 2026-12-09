@@ -31,6 +31,7 @@ export function paceInterval(hasAlternative: boolean): number {
   return hasAlternative ? minimumProviderIntervalMs : soleProviderIntervalMs;
 }
 
+/** How long to wait before each retry: never sooner than the provider's own interval. */
 /**
  * How long to wait before each retry of the same host after a 429.
  *

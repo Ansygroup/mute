@@ -35,8 +35,8 @@ export interface FreeProvider {
    */
   ownerContent?: boolean;
   /**
-   * Fields this provider needs in the request body on every call, such as the privacy
-   * controls OpenRouter accepts. Merged before the model, so they can never replace it.
+   * Fields this provider needs in the request body on every call, such as the privacy controls
+   * OpenRouter accepts. Merged before the model, so they can never replace it.
    */
   requestExtras?: Record<string, unknown>;
   /**
@@ -241,7 +241,7 @@ export function pickRoute(
 ): Route | undefined {
   for (const provider of chain) {
     if (provider.optIn && options.allowOptIn !== true) continue;
-    if (options.ownerContent !== false && (provider.trainsOnPrompts || !provider.keyEnv)) continue;
+    if (options.ownerContent !== false && (!provider.ownerContent || !provider.keyEnv)) continue;
     if (!providerConfigured(provider)) continue;
     if (isRetired(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {
