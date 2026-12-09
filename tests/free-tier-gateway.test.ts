@@ -213,7 +213,9 @@ test('gateway answers one product message when nothing can serve', async () => {
   });
   assert.equal(res.statusCode, 503);
   const body = res.json();
-  assert.match(body.error.message, /unavailable right now/);
+  assert.match(body.error.message, /Nothing could answer this message/);
+  assert.match(body.error.message, /free provider key/i);
+  assert.match(body.error.message, /not sensitive/);
   assert.equal(JSON.stringify(body).includes('b-keyed'), false, 'no provider name leaks');
   handle.close();
 });
