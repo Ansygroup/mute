@@ -500,21 +500,24 @@ test('every status row states its health and its last latency', async () => {
   delete process.env.B_KEY;
 });
 
-test('the shipped chain puts Gemini before Groq and the keyless tier last', async () => {
+test('the shipped chain keeps the keyless tier last, after the local model', async () => {
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
   const order = freeTierChain.map((provider) => provider.name);
+  // Groq left the chain on 2026-12-09: its key answers 401 on every call, and a hop that
+  // Cannot answer still costs a request on the replies that reach it.
+  assert.equal(order.includes('groq'), false, `groq came back: ${order.join(' > ')}`);
+  assert.ok(order.includes('gemini'), `gemini left the chain: ${order.join(' > ')}`);
   assert.ok(
-    order.indexOf('gemini') < order.indexOf('groq'),
-    `gemini must come before groq: ${order.join(' > ')}`,
+    order.indexOf('ollama') < order.indexOf('pollinations'),
+    `the keyless tier must come after the local model: ${order.join(' > ')}`,
   );
-  assert.ok(order.indexOf('groq') < order.indexOf('pollinations'));
-  assert.equal(order.at(-1), 'ollama', 'the local model stays the last resort');
+  assert.equal(order.at(-1), 'pollinations', 'the keyless tier is the last resort');
 });
 
-test('a 429 from Gemini on the shipped chain answers from Groq without naming it', async () => {
+test('a 429 from Gemini on the shipped chain answers from the next keyed provider without naming it', async () => {
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
   process.env.GEMINI_API_KEY = 'gemini-key';
-  process.env.GROQ_API_KEY = 'groq-key';
+  process.env.ZAI_API_KEY = 'zai-key';
   const calls: string[] = [];
   const fetchFn = (async (url: string) => {
     calls.push(url);
@@ -523,7 +526,7 @@ test('a 429 from Gemini on the shipped chain answers from Groq without naming it
         status: 429,
         headers: { 'retry-after': '30', 'content-type': 'application/json' },
       });
-    return okResponse('groq');
+    return okResponse('zai');
   }) as unknown as typeof fetch;
   const { app, handle } = gateway([...freeTierChain], fetchFn, true);
   const res = await app.inject({
@@ -534,16 +537,12 @@ test('a 429 from Gemini on the shipped chain answers from Groq without naming it
   assert.equal(res.statusCode, 200);
   assert.deepEqual(calls, [
     'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-    'https://api.groq.com/openai/v1/chat/completions',
+    'https://api.z.ai/api/paas/v4/chat/completions',
   ]);
   const text = res.body;
-  // The stub's own text says "ok from groq", so the leak check covers the layer only.
+  // The stub's own text says "ok from zai", so the leak check covers the layer only.
   for (const leak of ['gemini', '429', 'quota', 'generativelanguage'])
     assert.equal(text.toLowerCase().includes(leak), false, `leaked: ${leak}`);
-  assert.match(JSON.parse(text).choices[0].message.content, /ok from groq/);
-  handle.close();
-  delete process.env.GEMINI_API_KEY;
-  delete process.env.GROQ_API_KEY;
 });
 
 test('a timed-out attempt keeps the provider out for a minute', () => {

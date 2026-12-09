@@ -101,23 +101,14 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
     // Uses 2.5 Flash, which answered 200.
   },
-  {
-    name: 'groq',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    // 120b first: Groq gives it the same free allowance as 20b (30 RPM, 1K RPD, 8K TPM, 200K TPD, read 2026-12-07).
-    model: 'openai/gpt-oss-120b',
-    keyEnv: 'GROQ_API_KEY',
-    requestsPerMinute: 30,
-    // No training: OpenRouter's provider table lists Groq as zero retention and
-    // "Does not train" (read 2026-12-07), so it serves the default route.
-    requestsPerDay: 1_000,
-    // Groq's own free-tier table for openai/gpt-oss-20b: 30 RPM, 1K RPD,
-    // 8K TPM, 200K TPD (console.groq.com/docs/rate-limits, read 2026-12-07).
-    // An organization can be configured lower: the 413 of 2026-12-07 said
-    // "Limit 7000, Requested 11015" for qwen/qwen3.8-27b on one account.
-    tokensPerMinute: 8_000,
-    tokensPerDay: 200_000,
-  },
+  // Groq is out of the default chain: the key this account holds answers 401
+  // An "Invalid API Key" body on every call (3 of 3, measured 2026-12-09 23:50). A hop
+  // That cannot answer costs a request on every reply that reaches it, and the router
+  // Only retires a rejected key for fifteen minutes, so the cost is small but not zero.
+  // The entry comes back unchanged when a key that answers exists, and it is kept here:
+  //   Name: groq, baseUrl https://api.groq.com/openai/v1,
+  //   Model openai/gpt-oss-120b, keyEnv GROQ_API_KEY, requestsPerMinute 30,
+  //   RequestsPerDay 1_000, tokensPerMinute 8_000, tokensPerDay 200_000.
   // OpenRouter is deliberately absent: its free slug `baidu/ernie-5.5-flash-preview:free`
   // Is gone from the catalog (GET /api/v1/models on 2026-12-07 lists only the paid
   // `baidu/ernie-5.5-flash-preview`), and a request for the free slug answers 404
@@ -163,6 +154,13 @@ export const freeTierChain: readonly FreeProvider[] = [
     trainsOnPrompts: false,
   },
   {
+    name: 'ollama',
+    baseUrl: 'http://127.0.0.1:11434/v1',
+    model: process.env.FREE_TIER_OLLAMA_MODEL || 'qwen3:0.6b',
+    local: true,
+    // Tried before the keyless tier: no quota, the user's hardware is the limit.
+  },
+  {
     name: 'pollinations',
     baseUrl: 'https://text.pollinations.ai/openai',
     model: 'openai-fast',
@@ -172,15 +170,8 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Classic API: 16,000 characters max (about 4,000 tokens), counting
     // Messages and tools counted together."
     requestChars: 16_000,
-    // Keyless anonymous tier, kept last on purpose: its documentation says one request at a
-    // Time, at least 45 seconds apart, and at most 100 replies a day per IP, so it cannot be
-    // A fast route. It answers only when every keyed provider above is missing or spent.
-  },
-  {
-    name: 'ollama',
-    baseUrl: 'http://127.0.0.1:11434/v1',
-    model: process.env.FREE_TIER_OLLAMA_MODEL || 'qwen3:0.6b',
-    local: true,
-    // Always-on last fallback: no quota, the user's hardware is the limit.
+    // Keyless anonymous tier, last on purpose, after the local model: its documentation says
+    // One request at a time, at least 45 seconds apart, and at most 100 replies a day per IP,
+    // So it cannot be a fast route. It answers only when every provider above is spent.
   },
 ];
