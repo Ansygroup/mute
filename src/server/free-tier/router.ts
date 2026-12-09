@@ -26,14 +26,19 @@ export interface FreeProvider {
   requestChars?: number;
   /** True for a local endpoint (e.g. ollama) that may be absent. */
   local?: boolean;
-  /** True when the provider's terms allow it to train on what is sent to it. */
-  trainsOnPrompts?: boolean;
   /**
-   * True only for a provider whose terms allow the owner's own content: zero retention and no
-   * training, stated by the provider itself. Owner content goes nowhere else, and when no such
-   * provider can serve, the request fails instead of falling back.
+   * What the provider's own published terms say about training on what it receives.
+   * `no` and `yes` are read from those terms and cited on the chain entry; `unknown` means
+   * nothing is recorded yet, and it is written out rather than left as a missing field so a
+   * reader can see which providers are settled and which are not.
+   *
+   * It is recorded, not enforced: the owner decided on 2026-12-09 that training on his data
+   * does not matter, and the gate that read a flag like this one was removed in #526. The
+   * field stays because the fact belongs next to the entry, and a reader should not have to
+   * open three providers' terms to learn which ones are settled. Resolving an `unknown` needs
+   * a source, not a guess.
    */
-  ownerContent?: boolean;
+  trainingPolicy: 'no' | 'yes' | 'unknown';
   /**
    * Fields this provider needs in the request body on every call, such as the privacy controls
    * OpenRouter accepts. Merged before the model, so they can never replace it.
@@ -112,11 +117,14 @@ export const QUOTA_COOLDOWN_MS = 60_000;
  */
 export const BILLING_COOLDOWN_MS = 6 * 60 * 60_000;
 
-export function stateKey(provider: FreeProvider, key: ProviderKey): string {
+/** The fields a state key needs. A provider rebuilt from a stored row has only these. */
+export type StateKeyed = Pick<FreeProvider, 'name' | 'model'>;
+
+export function stateKey(provider: StateKeyed, key: ProviderKey): string {
   return `${provider.name}|${provider.model}|${key.id}`;
 }
 
-export function retiredKey(provider: FreeProvider): string {
+export function retiredKey(provider: StateKeyed): string {
   return `${provider.name}|${provider.model}`;
 }
 
@@ -142,7 +150,7 @@ export function providerKeys(provider: FreeProvider): ProviderKey[] {
 
 export function keyState(
   state: RouterState,
-  provider: FreeProvider,
+  provider: StateKeyed,
   key: ProviderKey,
   now: number,
 ): KeyState {

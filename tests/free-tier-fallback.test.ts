@@ -5,7 +5,7 @@ import { freeTierChain } from '../src/server/free-tier/providers.ts';
 
 test('a silent fallback never targets a provider that trains on prompts', () => {
   const models = silentFallbackModels(freeTierChain);
-  const training = freeTierChain.filter((provider) => provider.trainsOnPrompts);
+  const training = freeTierChain.filter((provider) => provider.trainingPolicy === 'yes');
   assert.ok(training.length > 0, 'the chain still carries a training provider to guard against');
   for (const provider of training) {
     assert.equal(models.has(provider.name), false, `${provider.name} must stay out`);
@@ -23,13 +23,14 @@ test('a silent fallback uses the model its tier documents, not a catalogue defau
       baseUrl: 'https://api.groq.com/openai/v1',
       model: 'openai/gpt-oss-20b',
       keyEnv: 'GROQ_API_KEY',
+      trainingPolicy: 'no',
     },
     {
       name: 'gemini',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
       model: 'gemini-2.5-flash',
       keyEnv: 'GEMINI_API_KEY',
-      trainsOnPrompts: true,
+      trainingPolicy: 'yes',
     },
   ]);
   assert.deepEqual([...models.entries()], [['groq', 'openai/gpt-oss-20b']]);

@@ -22,13 +22,18 @@ const pickRoute = (
   now?: number,
 ) => rawPickRoute(chain, state, now, {});
 
-const keyless: FreeProvider = { name: 'keyless', baseUrl: 'http://a', model: 'a-1' };
+const keyless: FreeProvider = {
+  name: 'keyless',
+  baseUrl: 'http://a',
+  model: 'a-1',
+  trainingPolicy: 'no',
+};
 const mayTrain: FreeProvider = {
   name: 'may-train',
   baseUrl: 'http://t',
   model: 't-1',
   keyEnv: 'T_KEY',
-  trainsOnPrompts: true,
+  trainingPolicy: 'yes',
   optIn: true,
 };
 const noTraining: FreeProvider = {
@@ -36,7 +41,7 @@ const noTraining: FreeProvider = {
   baseUrl: 'http://n',
   model: 'n-1',
   keyEnv: 'N_KEY',
-  trainsOnPrompts: false,
+  trainingPolicy: 'no',
 };
 
 test('owner content is served by a provider with no key', () => {
