@@ -2001,7 +2001,7 @@ test(
     // The brief carries the best matches and the count of everything that matched, so a count
     // Question is answered from the search total rather than from one page of messages.
     assert.equal(brief.searches[0]?.totalMatches, 45);
-    const excluded = new Set([other.id, old.id, hiddenId]);
+    const excluded = new Set<string>([other.id, old.id, hiddenId]);
     assert.ok(brief.messages.every((message) => !excluded.has(message.id)));
     assert.ok(!inputs.join('\n').includes(privateDetail));
     assert.ok(!inputs.join('\n').includes('Foreign Maple detail.'));
