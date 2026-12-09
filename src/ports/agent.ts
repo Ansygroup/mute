@@ -431,6 +431,8 @@ export interface AgentSessionOptions extends ExecutionScope {
   /** Answer this attempt under the lite prompt: the fallback after a size or quota refusal. */
   litePrompt?: boolean;
   ownerContext?: string;
+  /** The language the owner's message is in, so the reply can be checked before it is shown. */
+  replyLanguage?: ReplyLanguage;
   compactInstructions?: { systemPrompt: string; ownerContext?: string };
   tools: AgentTool[];
   workspace: WorkspaceSession;
