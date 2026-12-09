@@ -97,6 +97,13 @@ function dropRepeatedPairs(messages: Array<Record<string, unknown>>): {
         ]);
         if (seen.has(key)) {
           deduped += 1;
+          // The call still happened, so one line says it did. Without a line, a dropped pair
+          // Reads as a call that never ran, and the model makes it again.
+          const names = calls.map((entry) => entry.function?.name ?? 'a tool').join(', ');
+          kept.push({
+            role: 'assistant',
+            content: `[repeated call: ${names} ran earlier in this turn; its result is kept once above]`,
+          });
           index = at - 1;
           continue;
         }
