@@ -141,6 +141,7 @@ const briefDescriptionCap = 140;
 
 export function briefDeclaration<T extends { description?: string; parameters?: unknown }>(
   tool: T,
+  cardTypes: readonly string[] = [],
 ): T {
   const compact = compactDeclaration(tool);
   const description = compact.description?.trim();
@@ -160,6 +161,15 @@ export function briefDeclaration<T extends { description?: string; parameters?: 
     : [];
   const properties: Record<string, unknown> = {};
   for (const name of required) properties[name] = briefProperty(parameters.properties?.[name]);
+  // A card is how an answer is shown, so its shape stays even though it is optional: the
+  // version and the list of card types. Everything else about it comes back with the guide.
+  const presentation = parameters.properties?.presentation;
+  if (presentation && cardTypes.length) {
+    const compacted = compactCard({ type: 'object', properties: { presentation } }, cardTypes) as {
+      properties: Record<string, unknown>;
+    };
+    properties.presentation = compacted.properties.presentation;
+  }
   return { ...shape, parameters: { type: 'object', properties, required } };
 }
 

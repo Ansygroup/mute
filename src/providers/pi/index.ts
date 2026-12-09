@@ -1410,7 +1410,9 @@ export function createPiAgent(options: {
         thinkingLevel,
         tools: directTools.map((name) => `+${name}`),
         customTools: compactToolDeclarations
-          ? tools.map((tool) => (freeTier ? briefDeclaration(tool) : compactDeclaration(tool)))
+          ? tools.map((tool) =>
+              freeTier ? briefDeclaration(tool, cardTypes) : compactDeclaration(tool),
+            )
           : tools,
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),
