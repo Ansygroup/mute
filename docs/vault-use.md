@@ -67,9 +67,16 @@ approval. A fill anywhere else stops before typing and asks the owner.
   re-checks the stored answer rather than trusting the caller's claim that it
   was approved.
 
-Open question for the owner: whether the ask appears as a page in the app or as a
-message in the chat. The answer decides where the link points, not whether there
-is a gate.
+The ask appears in two places, and the split is deliberate:
+
+- A message in the conversation names the site and what is being asked for, and
+  carries one link.
+- The link opens a decision page in the app, and the decision is made there.
+
+The decision is written to the database against the entry id and the origin. It
+is never read from the text of a message, so nothing typed in a conversation can
+count as an approval, and a decision already given can be withdrawn from the same
+page.
 
 ## 3. The permission rule
 
