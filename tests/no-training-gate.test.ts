@@ -101,7 +101,7 @@ test('a provider key is sent as a header and never lands in the prompt', async (
   const handle = registerFreeTierGateway(app, { chain: [noTraining], fetchFn, probe: false });
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'mute', messages: [{ role: 'user', content: 'hello' }] },
   });
   assert.equal(res.statusCode, 200);

@@ -112,6 +112,9 @@ export function oversizedRequest(raw: string, body: Record<string, unknown> = {}
  * The id is ours, the model is the alias the caller asked for, and the rest is
  * The assistant's own output and the token counts.
  */
+/** The one model id a caller uses; the provider behind it is never named. */
+export const FREE_TIER_MODEL = 'free-tier';
+
 /**
  * A streamed answer is relayed as the provider writes it: each chunk goes to the caller
  * Immediately, with the provider's model name replaced by the caller's alias so a stream
@@ -320,12 +323,19 @@ export function registerFreeTierGateway(
 
   const cacheKey = (raw: string) => createHash('sha256').update(raw).digest('hex');
 
-  app.get('/v1/models', async () => ({
+  // A compatible connection asks the endpoint what it serves before it can be selected.
+  // Without this list the app reads the connection as having no usable model at all, and
+  // Every turn stops before it is sent.
+  app.get('/v1/free-tier/models', async () => ({
     object: 'list',
-    data: [{ id: 'free-tier', object: 'model', created: 0, owned_by: 'mute' }],
+    data: [{ id: FREE_TIER_MODEL, object: 'model', created: 0, owned_by: 'mute' }],
   }));
 
-  app.post('/v1/chat/completions', async (request, reply) => {
+  // The gateway has its own path on purpose. At /v1/chat/completions it would collide with
+  // The app's inbound OpenAI-compatible API, and a connection pointing at this server would
+  // Run a turn inside a turn (which refuses at the 16,000-character turn budget) instead of
+  // Reaching a provider.
+  app.post('/v1/free-tier/chat/completions', async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     const raw = JSON.stringify(body);
     const oversized = oversizedRequest(raw, body);
