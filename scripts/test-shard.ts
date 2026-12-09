@@ -53,6 +53,18 @@ export function testFiles(directory = 'tests'): TestFile[] {
     .sort((a, b) => a.path.localeCompare(b.path));
 }
 
+/** The files each shard will run, with their sizes, so one log records what ran where. */
+export function manifest(groups: string[][], files: TestFile[]): string {
+  const sizes = new Map(files.map((file) => [file.path, file.bytes]));
+  const lines: string[] = [];
+  groups.forEach((group, index) => {
+    const bytes = group.reduce((sum, path) => sum + (sizes.get(path) ?? 0), 0);
+    lines.push(`shard ${index + 1}/${groups.length}: ${group.length} files, ${bytes} bytes`);
+    for (const path of group) lines.push(`  ${String(sizes.get(path) ?? 0).padStart(8)} ${path}`);
+  });
+  return lines.join('\n');
+}
+
 function main(argv: string[]): number {
   if (argv.includes('--live')) {
     process.stdout.write(`${liveTests.join(' ')}\n`);
@@ -64,7 +76,10 @@ function main(argv: string[]): number {
     console.error('usage: node scripts/test-shard.mjs --shard <n> --shards <total>');
     return 2;
   }
-  const groups = assignShards(testFiles(), shards);
+  const files = testFiles();
+  const groups = assignShards(files, shards);
+  // The manifest goes to stderr so the file list on stdout stays clean for the caller.
+  if (argv.includes('--manifest')) process.stderr.write(`${manifest(groups, files)}\n`);
   process.stdout.write(`${groups[shard - 1].join(' ')}\n`);
   return 0;
 }
