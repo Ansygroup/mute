@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   askedToRemember,
+  memoryFirstInstruction,
   memoryInstruction,
+  memoryFirstLine,
   memorySaveCounter,
   memorySaveGate,
   withoutSaveClaim,
@@ -95,4 +97,15 @@ test('a turn where the memory tool ran is never refused, however many sends', ()
   const verdict = counter.check({ ownerText: 'احفظ ده', saved: true, failed: false });
   assert.equal(verdict.refuse, false);
   assert.equal(counter.attempts, 0);
+});
+
+test('a turn that asks for a save carries the save-first line before the model is called', () => {
+  const line = memoryFirstInstruction('احفظ ده في الذاكرة: اسم المشروع نيلو');
+  assert.equal(line, memoryFirstLine);
+  assert.match(line, /memory_learn/);
+  assert.match(line, /send_message/);
+});
+
+test('an ordinary turn carries no save-first line', () => {
+  assert.equal(memoryFirstInstruction('ايه حالة الـCI النهاردة؟'), '');
 });

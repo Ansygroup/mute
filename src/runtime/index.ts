@@ -1,6 +1,10 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
-import { memorySaveCounter, withoutSaveClaim } from '../shared/memory-save-gate.ts';
+import {
+  memoryFirstInstruction,
+  memorySaveCounter,
+  withoutSaveClaim,
+} from '../shared/memory-save-gate.ts';
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -1340,19 +1344,16 @@ export function createAgentRuntime(dependencies: {
               },
             };
           });
-      const system =
+      const saveFirst = memoryFirstInstruction(context.prompt);
+      const baseSystem =
         context.proactivity?.instructions ??
         systemPrompt(workspace, dependencies.skills, context.taskContext, context.background);
+      const system = saveFirst ? `${saveFirst}\n\n${baseSystem}` : baseSystem;
+      const compactBase =
+        context.proactivity?.instructions ??
+        systemPrompt(workspace, dependencies.skills, context.taskContext, context.background, true);
       const compactInstructions = {
-        systemPrompt:
-          context.proactivity?.instructions ??
-          systemPrompt(
-            workspace,
-            dependencies.skills,
-            context.taskContext,
-            context.background,
-            true,
-          ),
+        systemPrompt: saveFirst ? `${saveFirst}\n\n${compactBase}` : compactBase,
         ownerContext: compactOwnerContext(context),
         ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
       };

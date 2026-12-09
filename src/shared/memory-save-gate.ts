@@ -102,3 +102,16 @@ export function memorySaveCounter() {
     },
   };
 }
+
+/**
+ * A save request has to reach the model before its first call. Measured on the local server: the
+ * reply gate only sees the message after the fact, and by then the model had spent the turn on
+ * send_message, so the correction arrived with nothing left to spend on it.
+ */
+export const memoryFirstLine =
+  'رسالة المستخدم دي فيها طلب حفظ. أول نداء أداة في التيرن لازم يكون memory_learn. ممنوع send_message قبلها.';
+
+/** The line to put in front of the model when this turn carries a save request, else nothing. */
+export function memoryFirstInstruction(ownerText: string): string {
+  return askedToRemember(ownerText) ? memoryFirstLine : '';
+}
