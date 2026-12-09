@@ -24,6 +24,7 @@ export const freeTierBaseUrls = [
   'https://generativelanguage.googleapis.com/v1beta',
   'https://generativelanguage.googleapis.com/v1beta/openai',
   'https://openrouter.ai/api/v1',
+  'https://integrate.api.nvidia.com/v1',
 ] as const;
 
 /**

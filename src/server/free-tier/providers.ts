@@ -38,9 +38,6 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: '@cf/openai/gpt-oss-120b',
     keyEnv: 'CLOUDFLARE_WORKERS_AI_API_KEY',
     needs: ['CLOUDFLARE_ACCOUNT_ID'],
-    // The only provider whose terms allow the owner's own content: Cloudflare states it does
-    // Not use Customer Content to train, and keeps no data for ordinary requests.
-    ownerContent: true,
     // Measured 2026-12-09 on this account: 0.35-0.68 s to first token. The free plan allows
     // 10,000 Neurons a day. `@cf/zai-org/glm-5.3` answers 403 "not available on the Workers
     // Free plan", so a model here has to be answered before it is trusted.
@@ -60,26 +57,29 @@ export const freeTierChain: readonly FreeProvider[] = [
     // OpenRouter itself does not train on what passes through it, but it is a router: each
     // Free slug is served by a third party whose terms decide. `meta/muse-ember-1.1:free` is
     // One of the slugs whose providers all answer "does not train" in OpenRouter's own table.
-    // The two controls below are sent with every request rather than trusted to the account.
-    trainsOnPrompts: false,
-    // `zdr: true` only inherits the account's safety-retention setting (OpenRouter's own docs),
-    // So the request names the providers it may use instead: each one answers "does not train"
-    // In OpenRouter's table, and `data_collection: 'deny'` keeps a retaining provider out.
-    requestExtras: {
-      provider: {
-        data_collection: 'deny',
-        only: [
-          'nvidia',
-          'google',
-          'particle-ai',
-          'meta',
-          'cloudflare',
-          'groq',
-          'deepinfra',
-          'fireworks',
-        ],
-      },
-    },
+  },
+  {
+    name: 'nvidia',
+    // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed
+    // Per token: NVIDIA's FAQ says up to 40 requests per minute for most models with no
+    // Per-token billing. Measured from this account once the key was allowed.
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    keyEnv: 'NVIDIA_API_KEY',
+    requestsPerMinute: 40,
+    streaming: true,
+  },
+  {
+    name: 'openrouter-lfm',
+    // The fastest free slug measured on this key: `liquid/lfm-3-1.7b:free` answered in
+    // 0.18 s. A 1.7B model is kept as its own entry, next to the larger slug rather than
+    // In front of it, because a small model is the one that drops a tool call.
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'liquid/lfm-3-1.7b:free',
+    keyEnv: 'OPENROUTER_API_KEY',
+    requestsPerMinute: 20,
+    requestsPerDay: 50,
+    streaming: true,
   },
   {
     name: 'gemini',
@@ -95,7 +95,6 @@ export const freeTierChain: readonly FreeProvider[] = [
     // And not to submit confidential or personal information. Read 2026-12-07 at
     // https://ai.google.dev/gemini-api/terms.
     trainsOnPrompts: true,
-    optIn: true,
     // Free tier is per-project and per-model.
     // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
     // Uses 2.5 Flash, which answered 200.

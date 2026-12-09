@@ -240,8 +240,6 @@ export function pickRoute(
   options: PickOptions = {},
 ): Route | undefined {
   for (const provider of chain) {
-    if (provider.optIn && options.allowOptIn !== true) continue;
-    if (options.ownerContent !== false && (!provider.ownerContent || !provider.keyEnv)) continue;
     if (!providerConfigured(provider)) continue;
     if (isRetired(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {
