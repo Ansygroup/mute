@@ -73,6 +73,7 @@ import {
   startRequest,
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
+import { rememberRequestCharacters, requestCharacters } from './request-size.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
 import { classificationFor } from '../../shared/tool-classification.ts';
 import { agentModels } from '../../shared/model-defaults.ts';
@@ -817,6 +818,11 @@ export function createPiAgent(options: {
         runtime.streamSimple = (target, context, options) =>
           stream(target, context, { ...options, cacheRetention: 'long' });
       }
+      const measured = runtime.streamSimple.bind(runtime);
+      runtime.streamSimple = (target, context, options) => {
+        rememberRequestCharacters(input.sessionId, requestCharacters(context));
+        return measured(target, context, options);
+      };
       const fallback =
         access && connection && backups.length
           ? createTurnFallback({
