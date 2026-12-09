@@ -1,11 +1,11 @@
 ---
 name: verification-before-completion
-description: "Never say work is done, fixed or passing without fresh proof: run the check that proves it, read the result, then report what it showed. Use before any claim of success, and before saving, committing or handing work over."
+description: 'Never say work is done, fixed or passing without fresh proof: run the check that proves it, read the result, then report what it showed. Use before any claim of success, and before saving, committing or handing work over.'
 license: MIT
 metadata:
-  title: "Verification Before Completion"
-  category: "Engineering"
-  author: "Jesse Vincent"
+  title: 'Verification Before Completion'
+  category: 'Engineering'
+  author: 'Jesse Vincent'
 ---
 
 # Verification Before Completion
@@ -51,16 +51,16 @@ Skipping any step is misreporting, not verifying.
 
 ## Common failures
 
-| Claim | Requires | Not sufficient |
-|-------|----------|----------------|
-| Tests pass | Test command output: 0 failures | A previous run, "should pass" |
-| Linter clean | Linter output: 0 errors | A partial check, extrapolation |
-| Build succeeds | Build command: exit 0 | Linter passing, logs look good |
-| Bug fixed | The original symptom, re-tested: passes | Code changed, assumed fixed |
-| Regression test works | Red-green cycle verified | The test passes once |
-| A worker finished the job | You read its files or the diff yourself | The worker reports "success" |
-| Requirements met | A line-by-line checklist | Tests passing |
-| File written | The file read back, content matches | The write call returned |
+| Claim                     | Requires                                | Not sufficient                 |
+| ------------------------- | --------------------------------------- | ------------------------------ |
+| Tests pass                | Test command output: 0 failures         | A previous run, "should pass"  |
+| Linter clean              | Linter output: 0 errors                 | A partial check, extrapolation |
+| Build succeeds            | Build command: exit 0                   | Linter passing, logs look good |
+| Bug fixed                 | The original symptom, re-tested: passes | Code changed, assumed fixed    |
+| Regression test works     | Red-green cycle verified                | The test passes once           |
+| A worker finished the job | You read its files or the diff yourself | The worker reports "success"   |
+| Requirements met          | A line-by-line checklist                | Tests passing                  |
+| File written              | The file read back, content matches     | The write call returned        |
 
 ## Red flags: STOP
 
@@ -75,50 +75,56 @@ Skipping any step is misreporting, not verifying.
 
 ## Rationalization prevention
 
-| Excuse | Reality |
-|--------|---------|
-| "Should work now" | RUN the verification |
-| "I'm confident" | Confidence is not evidence |
-| "Just this once" | No exceptions |
-| "Linter passed" | A linter is not a compiler |
-| "The worker said success" | Verify independently |
-| "It has been a long run" | Length of the job is not an excuse |
-| "A partial check is enough" | Partial proves nothing |
-| "Different words, so the rule does not apply" | Spirit over letter |
+| Excuse                                        | Reality                            |
+| --------------------------------------------- | ---------------------------------- |
+| "Should work now"                             | RUN the verification               |
+| "I'm confident"                               | Confidence is not evidence         |
+| "Just this once"                              | No exceptions                      |
+| "Linter passed"                               | A linter is not a compiler         |
+| "The worker said success"                     | Verify independently               |
+| "It has been a long run"                      | Length of the job is not an excuse |
+| "A partial check is enough"                   | Partial proves nothing             |
+| "Different words, so the rule does not apply" | Spirit over letter                 |
 
 ## Key patterns
 
 **Tests:**
+
 ```
 GOOD: run a check you run -> see "34/34 pass" -> "All 34 tests pass"
 BAD:  "Should pass now" / "Looks correct"
 ```
 
 **Regression tests (red-green):**
+
 ```
 GOOD: write the test -> run (pass) -> revert the fix -> run (MUST FAIL) -> restore -> run (pass)
 BAD:  "I've written a regression test" (no red-green check)
 ```
 
 **Build:**
+
 ```
 GOOD: run the build -> see exit 0 -> "Build passes"
 BAD:  "Linter passed" (a linter does not check compilation)
 ```
 
 **Requirements:**
+
 ```
 GOOD: re-read the plan -> make a checklist -> verify each line -> report gaps or completion
 BAD:  "Tests pass, phase complete"
 ```
 
 **Delegated work (`team.dispatch`, `team.spawn`, a crew member's handoff):**
+
 ```
 GOOD: worker reports success -> read its files with `read`, or `git diff` through `bash` -> verify -> report the actual state
 BAD:  pass the worker's report on as fact
 ```
 
 **Non-code work:**
+
 ```
 GOOD: re-read the saved file / the response you got -> check each requirement -> report what is there
 BAD:  "Saved the report" (never opened) / "Sent" (response never read)
@@ -127,6 +133,7 @@ BAD:  "Saved the report" (never opened) / "Sent" (response never read)
 ## When to apply
 
 **ALWAYS before:**
+
 - Any variation of a success or completion claim.
 - Any expression of satisfaction.
 - Any positive statement about the state of the work.
@@ -135,6 +142,7 @@ BAD:  "Saved the report" (never opened) / "Sent" (response never read)
 - Handing work to another agent, or accepting work back from one.
 
 **The rule applies to:**
+
 - Exact phrases.
 - Paraphrases and synonyms.
 - Implications of success.

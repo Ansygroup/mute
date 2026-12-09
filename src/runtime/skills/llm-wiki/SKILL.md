@@ -1,11 +1,11 @@
 ---
 name: llm-wiki
-description: "Build and maintain a persistent, interlinked Markdown knowledge base: ingest sources once, cross-reference and flag contradictions, answer questions from it, and check it for broken links and gaps."
+description: 'Build and maintain a persistent, interlinked Markdown knowledge base: ingest sources once, cross-reference and flag contradictions, answer questions from it, and check it for broken links and gaps.'
 license: MIT
 metadata:
-  title: "LLM Wiki"
-  category: "Research"
-  author: "Nous Research"
+  title: 'LLM Wiki'
+  category: 'Research'
+  author: 'Nous Research'
 ---
 
 # LLM Wiki
@@ -82,9 +82,11 @@ Adapt it to the owner's domain. The schema constrains your behavior and keeps th
 # Wiki Schema
 
 ## Domain
+
 [What this wiki covers, e.g. "AI/ML research", "personal health", "startup intelligence"]
 
 ## Conventions
+
 - File names: lowercase, hyphens, no spaces (e.g. `transformer-architecture.md`)
 - Every wiki page starts with YAML frontmatter (see below)
 - Use `[[wikilinks]]` between pages (minimum 2 outbound links per page)
@@ -106,9 +108,9 @@ type: entity | concept | comparison | query | summary
 tags: [from taxonomy below]
 sources: [raw/articles/source-name.md]
 # Optional quality signals:
-confidence: high | medium | low        # how well-supported the claims are
-contested: true                        # set when the page has unresolved contradictions
-contradictions: [other-page-slug]      # pages this one conflicts with
+confidence: high | medium | low # how well-supported the claims are
+contested: true # set when the page has unresolved contradictions
+contradictions: [other-page-slug] # pages this one conflicts with
 ---
 ```
 
@@ -127,9 +129,11 @@ sha256: <optional: hex digest of the body below the frontmatter>
 ```
 
 ## Tag Taxonomy
+
 [Define 10-20 top-level tags for the domain. Add new tags here BEFORE using them.]
 
 Example for AI/ML:
+
 - Models: model, architecture, benchmark, training
 - People/Orgs: person, company, lab, open-source
 - Techniques: optimization, fine-tuning, inference, alignment, data
@@ -138,6 +142,7 @@ Example for AI/ML:
 Rule: every tag on a page must appear in this taxonomy. Add a new tag here first, then use it.
 
 ## Page Thresholds
+
 - Create a page when an entity/concept appears in 2+ sources OR is central to one source
 - Add to an existing page when a source mentions something already covered
 - Do NOT create a page for passing mentions, minor details, or things outside the domain
@@ -145,16 +150,21 @@ Rule: every tag on a page must appear in this taxonomy. Add a new tag here first
 - Archive a page when its content is fully superseded: move it to `_archive/`, remove it from the index
 
 ## Entity Pages
+
 One page per notable entity: overview, key facts and dates, relationships ([[wikilinks]]), sources.
 
 ## Concept Pages
+
 One page per concept: definition, current state of knowledge, open questions, related concepts.
 
 ## Comparison Pages
+
 What is compared and why, dimensions (table preferred), verdict or synthesis, sources.
 
 ## Update Policy
+
 When new information conflicts with existing content:
+
 1. Check the dates: newer sources generally supersede older ones
 2. If genuinely contradictory, keep both positions with dates and sources
 3. Mark the contradiction in frontmatter: `contradictions: [page-name]`
@@ -173,6 +183,7 @@ The index is sectioned by type. Each entry is one line: wikilink plus summary.
 > Last updated: YYYY-MM-DD | Total pages: N
 
 ## Entities
+
 <!-- Alphabetical within section -->
 
 ## Concepts
@@ -195,6 +206,7 @@ Scaling rule: when a section exceeds 50 entries, split it into sub-sections by f
 > When this file exceeds 500 entries, rotate: rename it to log-YYYY.md and start fresh.
 
 ## [YYYY-MM-DD] create | Wiki initialized
+
 - Domain: [domain]
 - Structure created with SCHEMA.md, index.md, log.md
 ```

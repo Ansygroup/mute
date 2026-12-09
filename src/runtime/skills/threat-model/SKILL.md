@@ -1,11 +1,11 @@
 ---
 name: threat-model
-description: "Map how a software project could be attacked, based on its actual code: what is worth protecting, where outside input gets in, how it could be abused, and what to fix first. Use when the owner asks for a threat model or a list of abuse paths."
+description: 'Map how a software project could be attacked, based on its actual code: what is worth protecting, where outside input gets in, how it could be abused, and what to fix first. Use when the owner asks for a threat model or a list of abuse paths.'
 license: Apache-2.0
 metadata:
-  title: "Threat Model"
-  category: "Engineering"
-  author: "OpenAI"
+  title: 'Threat Model'
+  category: 'Engineering'
+  author: 'OpenAI'
 ---
 
 # Threat Model a Source Code Repository
@@ -30,6 +30,7 @@ Do not use it for a general architecture summary, a code review (`code-review`),
 ## Workflow
 
 ### 1) Scope and extract the system model
+
 - Identify the primary components, data stores, and external integrations from the repo.
 - Identify how the system runs (server, CLI, library, worker) and its entry points.
 - Separate runtime behavior from CI, build and developer tooling, and from tests and examples.
@@ -37,38 +38,45 @@ Do not use it for a general architecture summary, a code review (`code-review`),
 - Do not claim components, flows, or controls without evidence.
 
 ### 2) Derive boundaries, assets, and entry points
+
 - Enumerate trust boundaries as concrete edges between components, noting protocol, authentication, encryption, validation, and rate limiting.
 - List the assets that drive risk (data, credentials, models, configuration, compute resources, audit logs).
 - Identify entry points (endpoints, upload surfaces, parsers and decoders, job triggers, admin tooling, logging and error sinks).
 
 ### 3) Calibrate assets and attacker capabilities
+
 - List the assets that drive risk (credentials, personal data, integrity-critical state, availability-critical components, build artifacts).
 - Describe realistic attacker capabilities based on exposure and intended usage.
 - Explicitly note non-capabilities, to avoid inflated severity.
 
 ### 4) Enumerate threats as abuse paths
+
 - Prefer attacker goals that map to assets and boundaries (exfiltration, privilege escalation, integrity compromise, denial of service).
 - Classify each threat and tie it to the impacted assets.
 - Keep the number of threats small but high quality.
 
 ### 5) Prioritize with explicit likelihood and impact reasoning
+
 - Use qualitative likelihood and impact (low / medium / high) with short justifications.
 - Set the overall priority (critical / high / medium / low) from likelihood times impact, adjusted for existing controls.
 - State which assumptions most influence the ranking.
 
 ### 6) Validate service context and assumptions with the owner
+
 - Summarize the key assumptions that materially affect the threat ranking or the scope, then ask the owner to confirm or correct them.
 - Ask 1 to 3 targeted questions to resolve missing context (service owner and environment, scale and users, deployment model, authentication and authorization, internet exposure, data sensitivity, multi-tenancy).
 - Pause and wait for the answer before producing the final document.
 - If the owner declines or cannot answer, or the run is unattended and nobody can answer, state which assumptions remain and how they influence priority, and mark the affected conclusions as conditional.
 
 ### 7) Recommend mitigations and focus paths
+
 - Distinguish existing mitigations (with evidence) from recommended mitigations.
 - Tie mitigations to concrete locations (component, boundary, or entry point) and control types (authorization checks, input validation, schema enforcement, sandboxing, rate limits, secrets isolation, audit logging).
 - Prefer specific implementation hints over generic advice ("enforce the schema at the gateway for upload payloads", not "validate inputs").
 - Base recommendations on the validated context; if assumptions remain unresolved, mark the recommendations as conditional.
 
 ### 8) Run a quality check before finalizing
+
 - Confirm all discovered entry points are covered.
 - Confirm each trust boundary is represented in the threats.
 - Confirm runtime is separated from CI and developer tooling.

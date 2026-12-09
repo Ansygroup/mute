@@ -3,9 +3,9 @@ name: weekly-review
 description: "Weekly reset for the owner: review last week's calendar and commitments, empty the places notes pile up, flag stalled and waiting work, and build a plan for next week that fits the time available."
 license: MIT
 metadata:
-  title: "Weekly Review"
-  category: "Planning"
-  author: "Ben Barclay"
+  title: 'Weekly Review'
+  category: 'Planning'
+  author: 'Ben Barclay'
 ---
 
 # Weekly Review and Planning
@@ -83,4 +83,3 @@ Offer to make this a standing ritual with `schedule_create` (for example Friday 
 - [ ] The plan names what was deferred, not only what was chosen.
 
 Adapted for Mute from weekly-review-planning (Ben Barclay), MIT.
-

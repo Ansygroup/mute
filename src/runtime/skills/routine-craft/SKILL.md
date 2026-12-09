@@ -3,14 +3,15 @@ name: routine-craft
 description: 'Write a schedule that runs well with nobody watching: no duplicates, a self-contained prompt, a fitting schedule, stop rules, a quiet "nothing new" reply, and a known place for results to land.'
 license: MIT
 metadata:
-  title: "Routine Craft"
-  category: "Mute"
-  author: "androoAGI/starnet"
+  title: 'Routine Craft'
+  category: 'Mute'
+  author: 'androoAGI/starnet'
 ---
 
 A schedule is a saved prompt the scheduler fires on its own. Nobody reads it at run time, nobody answers its questions, and it runs again tomorrow whether or not today's run was any good. Write it for that reader.
 
 ## Method
+
 1. **Check what exists (`schedule_list`).** It shows every schedule, its schedule, last status and last error, and whether the scheduler is armed or stopped by the the stop switch. If a near-identical schedule exists, improve it with `schedule_update` instead of adding a twin — Mute refuses duplicates and never recreates a schedule the owner deleted.
 2. **Write the prompt as a complete brief.** It is the only context the run gets. Include the goal, the sources or files to use, the bar for "worth reporting", the output shape, and where to save anything durable. No "as discussed", no "like last time".
 3. **Give it a memory if it compares runs.** Inside a scheduled run, `memory_read` and `memory_learn` keeps a private scratchpad for that schedule alone — up to 8,000 characters, surviving restarts. Store the baseline (last value seen, last item id), never a log.
@@ -23,6 +24,7 @@ A schedule is a saved prompt the scheduler fires on its own. Nobody reads it at 
 10. **Prove one run.** a one-time schedule queues the schedule for the scheduler's next tick; it does not run it now. Check `schedule_list` afterwards for `nextRun` and the last run status, then read the result where `deliver` says it lands.
 
 ## Rules
+
 - **Never use shell, crontab or the operating system's task scheduler for a Mute schedule.**
 - **Never say "it ran" after run_now.** It is queued; say so, and report the real outcome once `schedule_list` shows it.
 - **Never promise "this runs daily" over a disarmed or paused scheduler** — repeat what the tool said.
@@ -30,8 +32,9 @@ A schedule is a saved prompt the scheduler fires on its own. Nobody reads it at 
 - One job per schedule. Two unrelated jobs in one prompt fail together and report muddled.
 
 ## Done means
+
 The schedule exists once, `schedule_list` shows a real lastStatus of ok (or a clean [SILENT]) from at least one run, and that run's result was found where `deliver` says it lands.
 
 ## Output
-Routine name, agent, schedule with timezone, delivery, the stop rule, the first run's outcome as recorded, and anything that needs the owner (a grant, arming the scheduler).
 
+Routine name, agent, schedule with timezone, delivery, the stop rule, the first run's outcome as recorded, and anything that needs the owner (a grant, arming the scheduler).

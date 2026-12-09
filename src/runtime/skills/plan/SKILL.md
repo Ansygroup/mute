@@ -1,18 +1,20 @@
 ---
 name: plan
-description: "Think through the approach and write a short plan before writing any code."
+description: 'Think through the approach and write a short plan before writing any code.'
 license: MIT
 metadata:
-  title: "Make a Plan"
-  category: "Planning"
+  title: 'Make a Plan'
+  category: 'Planning'
 ---
 
 Before touching code on any non-trivial task, write a short plan. A few minutes of planning prevents hours of rework.
 
 ## When to plan
+
 Anything that spans more than one file or a handful of lines, anything with unknowns, or anything the owner called "build / implement / refactor / migrate". Skip the ceremony for a one-line fix.
 
 ## The plan (keep it to a screen)
+
 1. **Goal** — one sentence: what does "done" look like, observably?
 2. **Context** — which files/components are involved? Read them first (read / grep); never plan against assumptions. List what you actually found.
 3. **Approach** — the 3–7 concrete steps, in order. Each step should be independently checkable.
@@ -20,6 +22,7 @@ Anything that spans more than one file or a handful of lines, anything with unkn
 5. **Out of scope** — what you are deliberately NOT doing, so scope can't creep silently.
 
 ## Rules
+
 - **Read before you plan.** Ground every step in real files, not guesses.
 - **Smallest viable slice first.** A thin end-to-end path that works beats a wide half-built one.
 - **Surface the plan.** Show the owner the plan before a big change, so they can redirect cheaply before code exists.

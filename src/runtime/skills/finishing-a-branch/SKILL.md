@@ -3,9 +3,9 @@ name: finishing-a-branch
 description: "Wrap up finished code work safely: confirm the tests pass, then let the owner choose to merge it, open a pull request, or keep it for later. Nothing is deleted or overwritten without the owner's clear go-ahead."
 license: MIT
 metadata:
-  title: "Finishing a Branch"
-  category: "Engineering"
-  author: "Jesse Vincent"
+  title: 'Finishing a Branch'
+  category: 'Engineering'
+  author: 'Jesse Vincent'
 ---
 
 # Finishing a Branch
@@ -38,22 +38,22 @@ Tests failing (<N> failures). Must fix before completing:
 
 Run these and write down the answers now, while you are still inside the workspace (Step 5 moves to another folder, and Step 6 needs these values):
 
-| Command | You learn |
-|---------|-----------|
-| `git rev-parse --absolute-git-dir` | GIT_DIR |
-| `git rev-parse --path-format=absolute --git-common-dir` | GIT_COMMON |
-| `git rev-parse --show-toplevel` | WORKTREE_PATH (this workspace) |
-| `git branch --show-current` | the branch name; empty means a detached HEAD |
-| `git worktree list` | the first line is the main repo root (MAIN_ROOT) |
-| `git status --porcelain` | uncommitted work; commit it or ask before going on |
+| Command                                                 | You learn                                          |
+| ------------------------------------------------------- | -------------------------------------------------- |
+| `git rev-parse --absolute-git-dir`                      | GIT_DIR                                            |
+| `git rev-parse --path-format=absolute --git-common-dir` | GIT_COMMON                                         |
+| `git rev-parse --show-toplevel`                         | WORKTREE_PATH (this workspace)                     |
+| `git branch --show-current`                             | the branch name; empty means a detached HEAD       |
+| `git worktree list`                                     | the first line is the main repo root (MAIN_ROOT)   |
+| `git status --porcelain`                                | uncommitted work; commit it or ask before going on |
 
 This decides which menu to show and how cleanup works:
 
-| State | Menu | Cleanup |
-|-------|------|---------|
-| GIT_DIR equals GIT_COMMON (normal repo) | Standard 3 options | No worktree to clean up |
-| GIT_DIR differs, named branch | Standard 3 options | Depends on who made the worktree (Step 6) |
-| GIT_DIR differs, detached HEAD | Reduced 2 options (no merge) | Managed from outside: leave it in place |
+| State                                   | Menu                         | Cleanup                                   |
+| --------------------------------------- | ---------------------------- | ----------------------------------------- |
+| GIT_DIR equals GIT_COMMON (normal repo) | Standard 3 options           | No worktree to clean up                   |
+| GIT_DIR differs, named branch           | Standard 3 options           | Depends on who made the worktree (Step 6) |
+| GIT_DIR differs, detached HEAD          | Reduced 2 options (no merge) | Managed from outside: leave it in place   |
 
 ## Step 3: Determine the base branch
 
@@ -184,27 +184,27 @@ Carry out the choice, then remove the worktree.
 
 ## Quick reference
 
-| Option | Merge | Push | Keep worktree | Delete branch |
-|--------|-------|------|---------------|---------------|
-| 1. Merge locally | yes | - | - | yes |
-| 2. Create PR | - | yes | yes | - |
-| 3. Keep as-is | - | - | yes | - |
-| Discard (explicit request only) | - | - | - | yes (force) |
+| Option                          | Merge | Push | Keep worktree | Delete branch |
+| ------------------------------- | ----- | ---- | ------------- | ------------- |
+| 1. Merge locally                | yes   | -    | -             | yes           |
+| 2. Create PR                    | -     | yes  | yes           | -             |
+| 3. Keep as-is                   | -     | -    | yes           | -             |
+| Discard (explicit request only) | -     | -    | -             | yes (force)   |
 
 ## Common rationalizations
 
-| Excuse | Reality |
-|--------|---------|
-| "Tests passed earlier this session" | Run the suite on the tree you are about to integrate. A green run only proves the tree it ran on. |
-| "They obviously want it merged" | Integration is the owner's decision. Present the menu and wait. |
-| "They seem done with this feature - I'll offer to discard it" | The menu is complete as written. Discard happens only when the owner asks for it in so many words. |
-| "'Yeah, get rid of it' counts as confirmation" | Only the typed word `discard` authorizes deletion. |
-| "The PR is up, so the worktree is clutter now" | Review feedback gets fixed in that worktree. It stays until the work lands. |
-| "This other worktree looks stale - I'll clean it too" | Clean up only a worktree this job created under `.worktrees/` or `worktrees/`. Everything else belongs to someone else. |
-| "Removal refused - `--force` is just finishing the cleanup" | The refusal means files exist only in that worktree. `--force` destroys them for good. Show the owner and ask. |
-| "The merged-result failure is probably flaky" | A failing merged result stops everything. Branch and worktree stay put while you investigate. |
-| "The base branch is obviously main" | Confirm the fork point or ask. A merge into the wrong base is expensive to undo. |
-| "The push was rejected - a force-push will fix it" | A rejected push means the remote moved. Investigate; force-push only on the owner's explicit request. |
+| Excuse                                                        | Reality                                                                                                                 |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| "Tests passed earlier this session"                           | Run the suite on the tree you are about to integrate. A green run only proves the tree it ran on.                       |
+| "They obviously want it merged"                               | Integration is the owner's decision. Present the menu and wait.                                                         |
+| "They seem done with this feature - I'll offer to discard it" | The menu is complete as written. Discard happens only when the owner asks for it in so many words.                      |
+| "'Yeah, get rid of it' counts as confirmation"                | Only the typed word `discard` authorizes deletion.                                                                      |
+| "The PR is up, so the worktree is clutter now"                | Review feedback gets fixed in that worktree. It stays until the work lands.                                             |
+| "This other worktree looks stale - I'll clean it too"         | Clean up only a worktree this job created under `.worktrees/` or `worktrees/`. Everything else belongs to someone else. |
+| "Removal refused - `--force` is just finishing the cleanup"   | The refusal means files exist only in that worktree. `--force` destroys them for good. Show the owner and ask.          |
+| "The merged-result failure is probably flaky"                 | A failing merged result stops everything. Branch and worktree stay put while you investigate.                           |
+| "The base branch is obviously main"                           | Confirm the fork point or ask. A merge into the wrong base is expensive to undo.                                        |
+| "The push was rejected - a force-push will fix it"            | A rejected push means the remote moved. Investigate; force-push only on the owner's explicit request.                   |
 
 ## Done means
 
