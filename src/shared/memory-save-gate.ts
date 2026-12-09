@@ -125,3 +125,13 @@ export function memoryFirstInstruction(ownerText: string): string {
 export function withheldForSave(asked: boolean, saved: boolean): string[] {
   return asked && !saved ? ['send_message'] : [];
 }
+
+/**
+ * A save turn should not have to look for the tool that saves. Measured on the free tier, where
+ * only the core tools are declared: a turn that asked for a save opened with the tool search, and
+ * the memory tool arrived on the third and last call. Declaring it from the first call spends
+ * that search on the save instead.
+ */
+export function saveTurnTools(asked: boolean): string[] {
+  return asked ? ['memory'] : [];
+}

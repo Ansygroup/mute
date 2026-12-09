@@ -7,6 +7,7 @@ import {
   memoryFirstLine,
   memorySaveCounter,
   memorySaveGate,
+  saveTurnTools,
   withheldForSave,
   withoutSaveClaim,
 } from '../src/shared/memory-save-gate.ts';
@@ -121,4 +122,12 @@ test('the reply tool comes back once the save has run', () => {
 
 test('an ordinary turn withholds nothing', () => {
   assert.deepEqual(withheldForSave(false, false), []);
+});
+
+test('a save turn declares the memory tool from its first call', () => {
+  assert.deepEqual(saveTurnTools(true), ['memory']);
+});
+
+test('an ordinary turn declares nothing extra', () => {
+  assert.deepEqual(saveTurnTools(false), []);
 });
