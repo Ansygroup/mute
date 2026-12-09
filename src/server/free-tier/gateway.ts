@@ -111,6 +111,9 @@ export function oversizedRequest(raw: string, body: Record<string, unknown> = {}
  * The id is ours, the model is the alias the caller asked for, and the rest is
  * The assistant's own output and the token counts.
  */
+/** The one model id a caller uses; the provider behind it is never named. */
+export const FREE_TIER_MODEL = 'free-tier';
+
 export function sanitizeAnswer(text: string, alias: unknown): string {
   let parsed: Record<string, unknown>;
   try {
@@ -294,6 +297,14 @@ export function registerFreeTierGateway(
   interval?.unref?.();
 
   const cacheKey = (raw: string) => createHash('sha256').update(raw).digest('hex');
+
+  // A compatible connection asks the endpoint what it serves before it can be selected.
+  // Without this list the app reads the connection as having no usable model at all, and
+  // Every turn stops before it is sent.
+  app.get('/v1/models', async () => ({
+    object: 'list',
+    data: [{ id: FREE_TIER_MODEL, object: 'model', created: 0, owned_by: 'mute' }],
+  }));
 
   app.post('/v1/chat/completions', async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;

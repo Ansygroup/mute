@@ -535,3 +535,17 @@ test('a provider that hangs costs the attempt ceiling, not the request', async (
   handle.close();
   delete process.env.B_KEY;
 });
+
+test('the gateway lists the one model a caller may ask for, and names no provider', async () => {
+  const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
+  const res = await app.inject({ method: 'GET', url: '/v1/models' });
+  assert.equal(res.statusCode, 200);
+  const body = res.json() as { object: string; data: { id: string }[] };
+  assert.equal(body.object, 'list');
+  assert.deepEqual(
+    body.data.map((model) => model.id),
+    ['free-tier'],
+  );
+  assert.ok(!res.body.includes('a-1'));
+  handle.close();
+});
