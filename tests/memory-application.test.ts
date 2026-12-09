@@ -856,8 +856,8 @@ test('memory notes keep their line breaks from every writer while other control 
   const tree = await memory.load();
   assert.ok(tree.entries.some((entry) => entry.text === 'Line one\nLine three'));
   assert.ok(tree.archive.some((entry) => entry.text === 'Line one\nLine two'));
-  // The index names the note and two words of it; the note's own line breaks stay in the note, which
-  // the read path returns in full.
+  // The index names the note and two words of it.
+  // The note's own line breaks stay in the note, which the read path returns in full.
   const index = (await memory.context()).split('\n');
   const line = index.find((row) => row.startsWith('about/line-one-line-two:')) ?? '';
   assert.ok(line.startsWith('about/line-one-line-two:'), `index line: ${line}`);
