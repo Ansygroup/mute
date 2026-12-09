@@ -18,12 +18,6 @@ triggers:
   - 'unanswered email'
   - 'set up email ingestion'
   - 'gbrain waiting'
-tools:
-  - open_loops
-  - loops_close
-  - loops_mute
-  - entity
-  - context_pack
 mutating: true
 writes_pages: false
 ---

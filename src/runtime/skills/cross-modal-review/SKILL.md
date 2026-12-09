@@ -14,10 +14,6 @@ triggers:
   - 'get another perspective'
   - 'challenge this code'
   - 'adversarial review'
-tools:
-  - search
-  - query
-  - get_page
 mutating: false
 ---
 

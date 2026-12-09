@@ -20,20 +20,7 @@ triggers:
   - 'process this meeting'
   - 'add this board call transcript to meetings/'
 tools:
-  - exec
-  - read
-  - write
-  - get_page
-  - put_page
-  - edit_page
-  - list_pages
-  - search
-  - query
-  - entity
-  - add_timeline_entry
-  - get_timeline
-  - get_write_request
-  - whoami
+  - files
 mutating: true
 writes_pages: true
 writes_to:

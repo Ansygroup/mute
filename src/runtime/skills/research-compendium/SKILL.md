@@ -23,18 +23,7 @@ triggers:
   - 'comprehensive guide to'
   - 'deep research and write up'
 tools:
-  - exec
-  - read
-  - web_search
-  - web_fetch
-  - search
-  - query
-  - list_pages
-  - get_page
-  - put_page
-  - edit_page
-  - add_link
-  - get_write_request
+  - files
 mutating: true
 writes_pages: true
 writes_to:

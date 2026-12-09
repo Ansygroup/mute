@@ -9,10 +9,6 @@ triggers:
   - 'cron'
   - 'quiet hours'
   - 'what jobs are running'
-tools:
-  - search
-  - get_page
-  - put_page
 mutating: true
 ---
 

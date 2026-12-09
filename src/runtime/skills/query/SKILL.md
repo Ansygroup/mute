@@ -19,14 +19,7 @@ triggers:
   - 'connections'
   - 'graph query'
 tools:
-  - recall
-  - search
-  - query
-  - get_page
-  - list_pages
-  - get_backlinks
-  - traverse_graph
-  - get_timeline
+  - files
 mutating: false
 ---
 

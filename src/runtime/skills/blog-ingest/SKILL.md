@@ -21,15 +21,7 @@ triggers:
   - 'walk this RSS feed'
   - 'ingest every post from'
 tools:
-  - exec
-  - read
-  - write
-  - search
-  - query
-  - list_pages
-  - get_page
-  - put_page
-  - edit_page
+  - files
 mutating: true
 writes_pages: true
 writes_to:

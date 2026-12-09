@@ -16,19 +16,7 @@ triggers:
   - 'capture this voice note to gbrain'
   - 'log this solo audio reflection'
 tools:
-  - exec
-  - read
-  - write
-  - get_page
-  - put_page
-  - edit_page
-  - list_pages
-  - search
-  - query
-  - entity
-  - add_timeline_entry
-  - get_write_request
-  - whoami
+  - files
 mutating: true
 writes_pages: true
 writes_to:

@@ -21,8 +21,6 @@ triggers:
   - 'connect claude desktop to my brain'
   - 'reach my brain from my phone'
   - 'gbrain mcp expose'
-tools:
-  - exec
 mutating: true
 # exempt: this skill changes host networking/service state and never answers
 # a knowledge question, so there is nothing to look up in the brain first.

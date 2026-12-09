@@ -12,8 +12,6 @@ triggers:
   - 'revoke an MCP client'
   - 'delete an MCP client'
   - 'edit MCP access levels'
-tools:
-  - exec
 mutating: true
 brain_first: exempt
 ---

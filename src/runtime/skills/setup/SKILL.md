@@ -7,11 +7,6 @@ triggers:
   - 'gbrain setup'
   - 'install gbrain into this agent workspace'
   - 'add gbrain to my agent'
-tools:
-  - get_stats
-  - get_health
-  - sync_brain
-  - put_page
 mutating: true
 ---
 

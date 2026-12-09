@@ -13,10 +13,7 @@ triggers:
   - 'check citations'
   - 'citation fixer'
 tools:
-  - search
-  - get_page
-  - put_page
-  - list_pages
+  - files
 mutating: true
 ---
 

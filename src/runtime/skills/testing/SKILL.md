@@ -17,8 +17,7 @@ triggers:
   - "what's broken"
   - 'daily test run'
 tools:
-  - search
-  - list_pages
+  - files
 mutating: false
 ---
 

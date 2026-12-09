@@ -16,13 +16,7 @@ triggers:
   - 'show reversals in my thinking about'
   - 'where did this idea come from'
 tools:
-  - search
-  - query
-  - get_page
-  - list_pages
-  - takes_search
-  - find_contradictions
-  - find_trajectory
+  - files
 mutating: false
 ---
 

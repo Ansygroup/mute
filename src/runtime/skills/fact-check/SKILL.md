@@ -23,18 +23,7 @@ triggers:
   - 'audit the factual accuracy of this draft'
   - 'verify every claim and number before publishing'
 tools:
-  - exec
-  - read
-  - web_search
-  - web_fetch
-  - search
-  - query
-  - get_page
-  - get_links
-  - get_backlinks
-  - traverse_graph
-  - edit_page
-  - get_write_request
+  - files
 mutating: true
 writes_pages: false
 ---

@@ -34,13 +34,6 @@ triggers:
   - 'analyze this document'
   - 'deep analysis'
   - 'review this report'
-tools:
-  - search
-  - query
-  - get_page
-  - put_page
-  - add_link
-  - add_timeline_entry
 mutating: true
 writes_pages: true
 # EIIRP files across the full canonical set — the actual destination

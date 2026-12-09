@@ -27,14 +27,7 @@ triggers:
   - 'did the dream cycle run'
   - "consolidate yesterday's conversations"
 tools:
-  - get_health
-  - get_brain_health
-  - get_page
-  - put_page
-  - list_pages
-  - get_backlinks
-  - add_link
-  - search
+  - files
 mutating: true
 ---
 

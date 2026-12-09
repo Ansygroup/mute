@@ -16,8 +16,6 @@ triggers:
   - 'gbrain health'
   - 'check the brain'
   - 'is the brain working'
-tools:
-  - shell
 mutating: false
 ---
 

@@ -18,8 +18,7 @@ triggers:
   - 'export brain page to pdf'
   - 'turn this gbrain page into a pdf'
 tools:
-  - exec
-  - read
+  - files
 mutating: false
 writes_pages: false
 proactive: on-request

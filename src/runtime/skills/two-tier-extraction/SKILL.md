@@ -19,13 +19,7 @@ triggers:
   - 'route corpus items by content value'
   - 'which model tier for bulk extraction'
 tools:
-  - exec
-  - read
-  - write
-  - search
-  - get_page
-  - put_page
-  - edit_page
+  - files
 mutating: true
 writes_pages: true
 writes_to:

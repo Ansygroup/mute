@@ -20,15 +20,7 @@ triggers:
   - 'current state of'
   - 'web research'
 tools:
-  - exec
-  - read
-  - query
-  - search
-  - list_pages
-  - find_pages
-  - get_page
-  - put_page
-  - get_write_request
+  - files
 mutating: true
 writes_pages: true
 writes_to:

@@ -43,10 +43,7 @@ triggers:
   - 'run skillify on a skill'
   - 'did this skill regress'
 tools:
-  - exec
-  - read
-  - write
-  - edit
+  - files
 mutating: true
 ---
 

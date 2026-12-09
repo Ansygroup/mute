@@ -16,8 +16,6 @@ triggers:
   - 'brain lint'
   - 'held files'
   - 'sync held a file'
-tools:
-  - exec
 mutating: true
 ---
 

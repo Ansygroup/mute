@@ -8,12 +8,6 @@ triggers:
   - 'connect our company brain'
   - 'connect our existing company brain'
   - 'import an existing company brain'
-tools:
-  - put_page
-  - search
-  - add_link
-  - add_tag
-  - sync_brain
 mutating: true
 ---
 

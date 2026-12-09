@@ -17,16 +17,7 @@ triggers:
   - 'populate my new brain'
   - 'day-one brain import'
 tools:
-  - exec
-  - read
-  - write
-  - search
-  - query
-  - get_page
-  - put_page
-  - add_link
-  - add_timeline_entry
-  - sync_brain
+  - files
 mutating: true
 writes_pages: true
 writes_to:

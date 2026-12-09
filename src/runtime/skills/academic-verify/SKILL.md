@@ -14,12 +14,7 @@ triggers:
   - 'is this study real'
   - 'Retraction Watch'
 tools:
-  - exec
-  - read
-  - search
-  - query
-  - get_page
-  - put_page
+  - files
 mutating: true
 writes_pages: true
 writes_to:

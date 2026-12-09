@@ -10,9 +10,7 @@ triggers:
   - 'create new page'
   - 'which directory'
 tools:
-  - search
-  - get_page
-  - list_pages
+  - files
 mutating: false
 ---
 

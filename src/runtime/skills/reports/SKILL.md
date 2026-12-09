@@ -14,10 +14,6 @@ triggers:
   - 'report quality'
   - 'link quality check'
   - 'validate report links'
-tools:
-  - get_page
-  - put_page
-  - search
 mutating: true
 ---
 

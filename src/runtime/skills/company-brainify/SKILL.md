@@ -23,13 +23,7 @@ triggers:
   - 'audit the shared brain'
   - 'make the brain safe to share'
 tools:
-  - exec
-  - read
-  - write
-  - search
-  - query
-  - get_page
-  - sync_brain
+  - files
 mutating: true
 writes_pages: true
 writes_to:

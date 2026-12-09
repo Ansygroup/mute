@@ -16,8 +16,6 @@ triggers:
   - 'gbrain self-upgrade'
   - 'is gbrain up to date'
   - 'keep gbrain current'
-tools:
-  - exec
 mutating: true
 ---
 

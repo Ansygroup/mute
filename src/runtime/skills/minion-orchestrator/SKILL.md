@@ -38,16 +38,6 @@ triggers:
   - 'the job went silent'
   - 'operation died in the background'
   - 'make this pipeline resumable'
-tools:
-  - submit_job
-  - get_job
-  - list_jobs
-  - cancel_job
-  - pause_job
-  - resume_job
-  - replay_job
-  - send_job_message
-  - get_job_progress
 mutating: true
 ---
 

@@ -22,15 +22,7 @@ triggers:
   - 'ingestion processing manifest'
   - 'track a large brain ingest'
 tools:
-  - exec
-  - read
-  - write
-  - edit
-  - search
-  - query
-  - get_page
-  - put_page
-  - edit_page
+  - files
 mutating: true
 writes_pages: true
 writes_to:

@@ -16,14 +16,6 @@ triggers:
   - 'ingest it into my brain'
   - "what's in this screenshot"
   - 'check out this repo'
-tools:
-  - search
-  - query
-  - get_page
-  - put_page
-  - add_link
-  - add_timeline_entry
-  - file_upload
 mutating: true
 writes_pages: true
 writes_to:

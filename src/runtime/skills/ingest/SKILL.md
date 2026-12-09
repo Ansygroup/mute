@@ -5,13 +5,6 @@ triggers:
   - 'ingest this'
   - 'save this to brain'
   - 'process this meeting'
-tools:
-  - search
-  - get_page
-  - put_page
-  - add_link
-  - add_timeline_entry
-  - sync_brain
 mutating: true
 writes_pages: true
 writes_to:

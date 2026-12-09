@@ -15,8 +15,6 @@ triggers:
   - 'brain database is down'
   - 'fix gbrain database access'
   - 'repair gbrain postgres'
-tools:
-  - exec
 mutating: true
 brain_first: exempt
 ---

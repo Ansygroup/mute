@@ -7,16 +7,6 @@ description: |
   Read this before any brain interaction.
 triggers:
   - any brain read/write/lookup/citation
-tools:
-  - recall
-  - search
-  - query
-  - get_page
-  - put_page
-  - add_link
-  - add_timeline_entry
-  - get_backlinks
-  - sync_brain
 mutating: true
 writes_pages: true
 writes_to:

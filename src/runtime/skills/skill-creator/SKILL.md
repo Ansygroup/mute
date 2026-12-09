@@ -10,8 +10,7 @@ triggers:
   - 'new skill'
   - 'improve this skill'
 tools:
-  - search
-  - list_pages
+  - files
 mutating: true
 ---
 

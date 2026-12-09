@@ -11,14 +11,6 @@ triggers:
   - 'update company page'
   - 'who is this person'
   - 'look up this company'
-tools:
-  - get_page
-  - put_page
-  - search
-  - query
-  - add_link
-  - add_timeline_entry
-  - get_backlinks
 mutating: true
 writes_pages: true
 writes_to:

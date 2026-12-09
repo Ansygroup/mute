@@ -12,8 +12,6 @@ triggers:
   - 'gbrain advisor'
   - 'advise me on my brain'
   - 'weekly brain checkup'
-tools:
-  - advisor
 mutating: false
 ---
 

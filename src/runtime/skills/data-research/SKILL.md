@@ -14,15 +14,6 @@ triggers:
   - 'donations'
   - 'build a tracker'
   - 'data dig'
-tools:
-  - search
-  - query
-  - get_page
-  - put_page
-  - add_link
-  - add_timeline_entry
-  - put_raw_data
-  - file_upload
 mutating: true
 ---
 

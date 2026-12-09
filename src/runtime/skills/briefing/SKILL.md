@@ -15,18 +15,7 @@ triggers:
   - 'brain pulse'
   - 'pre-briefing pull'
 tools:
-  - search
-  - query
-  - get_page
-  - list_pages
-  - get_timeline
-  - recall
-  - delta
-  - open_loops
-  - get_recent_salience
-  - find_anomalies
-  - get_brain_health
-  - whois
+  - files
 mutating: false
 ---
 

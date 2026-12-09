@@ -5,9 +5,6 @@ triggers:
   - 'share this page'
   - 'publish page'
   - 'create shareable link'
-tools:
-  - get_page
-  - search
 mutating: false
 ---
 

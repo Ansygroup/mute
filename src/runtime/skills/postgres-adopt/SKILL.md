@@ -15,8 +15,6 @@ triggers:
   - 'install postgres for gbrain'
   - 'move my brain to supabase'
   - 'set up postgres for the brain'
-tools:
-  - exec
 mutating: true
 brain_first: exempt
 ---

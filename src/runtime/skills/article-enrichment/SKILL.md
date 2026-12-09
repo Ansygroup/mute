@@ -18,14 +18,7 @@ triggers:
   - 'structure these scraped articles in my brain'
   - 'turn this raw article dump into a structured brain page'
 tools:
-  - exec
-  - read
-  - list_pages
-  - search
-  - query
-  - get_page
-  - put_page
-  - edit_page
+  - files
 mutating: true
 writes_pages: true
 writes_to:

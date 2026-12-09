@@ -22,8 +22,7 @@ triggers:
   - 'context is too big'
   - 'token hygiene'
 tools:
-  - shell
-  - read
+  - files
 mutating: false
 writes_pages: false
 ---

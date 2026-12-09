@@ -14,8 +14,7 @@ triggers:
   - 'did the restart break anything'
   - 'did the container restart break anything'
 tools:
-  - exec
-  - read
+  - files
 mutating: true
 ---
 

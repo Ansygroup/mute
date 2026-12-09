@@ -21,19 +21,7 @@ triggers:
   - 'build a citation graph over my brain'
   - 'reason over a domain corpus'
 tools:
-  - exec
-  - read
-  - list_pages
-  - get_page
-  - add_link
-  - remove_link
-  - get_links
-  - get_backlinks
-  - traverse_graph
-  - request_tools
-  - get_active_schema_pack
-  - list_schema_packs
-  - schema_apply_mutations
+  - files
 mutating: true
 writes_pages: false
 ---

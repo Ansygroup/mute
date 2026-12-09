@@ -18,11 +18,6 @@ triggers:
   - 'defer task'
   - 'reprioritize task'
   - 'remove task'
-tools:
-  - search
-  - get_page
-  - put_page
-  - add_timeline_entry
 mutating: true
 ---
 

@@ -20,16 +20,7 @@ triggers:
   - 'when did I first discuss'
   - 'search my conversations'
 tools:
-  - exec
-  - read
-  - write
-  - get_page
-  - put_page
-  - edit_page
-  - list_pages
-  - search
-  - query
-  - whoami
+  - files
 mutating: true
 writes_pages: true
 writes_to:

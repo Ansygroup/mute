@@ -13,13 +13,7 @@ triggers:
   - "what's on my plate"
   - 'day prep'
 tools:
-  - search
-  - query
-  - get_page
-  - list_pages
-  - get_timeline
-  - open_loops
-  - whois
+  - files
 mutating: false
 ---
 
