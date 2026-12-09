@@ -4683,8 +4683,8 @@ describe('memory evidence resend through the runtime', () => {
       1,
       'only the evidence already seen is counted',
     );
-    // What the character cap dropped is not recorded as sent, so later turns offer it again: the
-    // evidence is spread over turns instead of lost.
+    // What the character cap dropped is not recorded as sent, so later turns offer it again.
+    // The evidence is spread over turns instead of lost.
     const seen = new Set(sent);
     for (let round = 0; round < items.length + 2; round += 1) {
       const next = ids(await turn({ ids: [], messages: everything })) ?? [];

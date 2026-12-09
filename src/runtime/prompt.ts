@@ -120,18 +120,19 @@ function cappedText(text: string): string {
  * and it rides on every turn. The character cap is the safety net; this is the shape.
  */
 export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryBrief['messages']) {
-  // Facts are the knowledge a request carries, so three is the shape. Messages are the conversation
-  // window and keep their own rule (`firstRequestMessages`); only their text is capped here.
+  // Facts are the knowledge a request carries, so three is the shape.
+  // Messages are the conversation window and keep their own rule (`firstRequestMessages`).
+  // Only their text is capped here.
   const keptFacts = facts.slice(0, memoryMaxItems).map((note) => ({
-    // The injected block carries the note's file name, its text and its status. The full path, the
-    // structured `fact` and the `sources` stay in the tool: measured 2026-12-09, they cost about 180
-    // characters per note, which is the room a history message needs.
+    // The injected block carries the note's file name, its text and its status.
+    // The full path, the structured `fact` and the `sources` stay in the tool.
+    // Measured 2026-12-09: they cost about 180 characters per note, the room a history message needs.
     path: note.path.split('/').pop() ?? note.path,
     text: cappedText(note.text),
     status: note.status,
   }));
-  // A message travels as its id and its text; `role`, `at` and `shortened` cost about 60 characters
-  // per message and the request already knows the conversation.
+  // A message travels as its id and its text.
+  // `role`, `at` and `shortened` cost about 60 characters each and the request knows the conversation.
   const keptMessages = messages.map((message) => ({
     id: message.id,
     text: cappedText(message.text),
@@ -152,8 +153,8 @@ export function memoryBlockForRequest(
     ? memoryRequestJsonBudget - alreadyInConversationReserve
     : memoryRequestJsonBudget;
   const trimmed = memoryForPrompt({ ...brief, ...capped }, budget) as MemoryBrief;
-  // `memoryForPrompt` rebuilds the payload when it has to trim, so the count the request uses to say
-  // how much it left out is carried over by hand.
+  // `memoryForPrompt` rebuilds the payload when it has to trim.
+  // The count the request uses to say how much it left out is carried over by hand.
   const payload = brief.alreadyInConversation
     ? { ...trimmed, alreadyInConversation: brief.alreadyInConversation }
     : trimmed;
@@ -216,12 +217,12 @@ export function prepareSentMemory(
         text: message.text.slice(0, firstRequestMessageCharacters),
         shortened: message.shortened || message.text.length > firstRequestMessageCharacters,
       }));
-  // What the shape cap drops counts as omitted, exactly like evidence the session already saw, so the
-  // request says how much it left out; what the character cap drops is simply not recorded as sent, so
-  // a later turn offers it again.
+  // What the shape cap drops counts as omitted, exactly like evidence the session already saw.
+  // The request says how much it left out.
+  // What the character cap drops is simply not recorded as sent, so a later turn offers it again.
   const omitted = brief.facts.length - facts.length + brief.messages.length - messages.length;
-  // The shape first (three items, 120 characters each), then the character cap: the record of what
-  // was sent is decided here, so the block and the record cannot disagree.
+  // The shape first (three items, 120 characters each), then the character cap.
+  // The record of what was sent is decided here, so the block and the record cannot disagree.
   const capped = cappedMemoryItems(facts, messages);
   const result = memoryForPrompt(
     { ...brief, ...capped },
