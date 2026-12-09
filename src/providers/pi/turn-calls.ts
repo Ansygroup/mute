@@ -2,11 +2,11 @@
  * How many model calls one turn may make.
  *
  * Measured 2026-12-09: the free provider answers one reply per 45 seconds per address, so a
- * turn of eight calls took more than five minutes. Two calls cover the common turn, one that
- * asks for a tool and one that answers from its result. A turn that wants more stops with a
+ * turn of eight calls took more than five minutes. Three calls cover the common turn: a
+ * tool call, its result, and an answer, with one call to spare for a wrong first guess. A turn that wants more stops with a
  * reply that says what was done and what is left. A keyed provider is not limited here.
  */
-export const defaultFreeTierTurnCalls = 2;
+export const defaultFreeTierTurnCalls = 3;
 
 export function turnCallCap(
   freeTier: boolean,

@@ -46,6 +46,7 @@ import {
   briefDeclaration,
   compactDeclaration,
   declarationsOverBudget,
+  freeTierCoreTools,
   freeTierDeclaredTools,
   shallowDeclaration,
 } from '../../shared/tool-declaration.ts';
@@ -910,14 +911,7 @@ export function createPiAgent(options: {
       // A free-tier request is capped at a fixed character budget, and the tool declarations
       // Are most of it. Only the tools a first conversation needs are declared; every other
       // Tool stays in the loadout as deferred, reachable through mute_tool_search.
-      const freeTierCore = new Set([
-        'send_message',
-        'read',
-        'bash',
-        'edit',
-        'write',
-        'react_to_message',
-      ]);
+      const freeTierCore = freeTierCoreTools;
       const exposureOf = (tool: { name: string; eager?: boolean; deferred?: unknown }) =>
         toolExposure(tool, {
           freeTier,
@@ -1693,7 +1687,12 @@ export function createPiAgent(options: {
           for (const part of event.message.content)
             if (part.type === 'toolCall') calledTools.push(part.name);
           const cap = turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl));
-          console.log(`[calls] turn=${input.turnId} n=${modelCalls} cap=${cap}`);
+          const asked = event.message.content.flatMap((part) =>
+            part.type === 'toolCall' ? [part.name] : [],
+          );
+          console.log(
+            `[calls] turn=${input.turnId} n=${modelCalls} cap=${cap} asked=${asked.join(',') || 'none'}`,
+          );
           if (stopsAtCap(modelCalls, cap, event.message.stopReason)) {
             input.onEvent({ type: 'final', text: cappedReply(modelCalls, calledTools) });
             void session.abort();
