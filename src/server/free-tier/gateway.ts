@@ -301,12 +301,16 @@ export function registerFreeTierGateway(
   // A compatible connection asks the endpoint what it serves before it can be selected.
   // Without this list the app reads the connection as having no usable model at all, and
   // Every turn stops before it is sent.
-  app.get('/v1/models', async () => ({
+  app.get('/v1/free-tier/models', async () => ({
     object: 'list',
     data: [{ id: FREE_TIER_MODEL, object: 'model', created: 0, owned_by: 'mute' }],
   }));
 
-  app.post('/v1/chat/completions', async (request, reply) => {
+  // The gateway has its own path on purpose. At /v1/chat/completions it would collide with
+  // The app's inbound OpenAI-compatible API, and a connection pointing at this server would
+  // Run a turn inside a turn (which refuses at the 16,000-character turn budget) instead of
+  // Reaching a provider.
+  app.post('/v1/free-tier/chat/completions', async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     if (body.stream === true)
       return reply

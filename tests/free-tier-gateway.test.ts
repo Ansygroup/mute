@@ -193,10 +193,18 @@ test('gateway fails over from a 429 provider to the next one and caches the resu
   process.env.B_KEY = 'secret';
   const { app, handle } = gateway([A, B], fetchFn);
   const body = { model: 'anything', messages: [{ role: 'user', content: 'hi' }] };
-  const first = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: body });
+  const first = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: body,
+  });
   assert.equal(first.statusCode, 200);
   assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
-  const second = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: body });
+  const second = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: body,
+  });
   assert.equal(second.statusCode, 200);
   assert.equal(calls.length, 2, 'second identical request served from cache');
   handle.close();
@@ -208,7 +216,7 @@ test('gateway answers one product message when nothing can serve', async () => {
   const { app, handle } = gateway([B], (async () => okResponse('b')) as unknown as typeof fetch);
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   assert.equal(res.statusCode, 503);
@@ -228,7 +236,7 @@ test('no response that leaves the gateway names a provider, model, status or quo
   const { app, handle } = gateway([B], failing);
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   const text = res.body;
@@ -243,7 +251,7 @@ test('gateway rejects streaming with a clear error', async () => {
   const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [], stream: true },
   });
   assert.equal(res.statusCode, 400);
@@ -256,7 +264,7 @@ test('status endpoint reports counters and key ids, never key values', async () 
   const { app, handle } = gateway([A, C], (async () => okResponse('a')) as unknown as typeof fetch);
   await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   const res = await app.inject({ method: 'GET', url: STATUS_PATH });
@@ -348,7 +356,7 @@ test('a scheduled probe drops a removed model and the request still answers', as
 
   const request = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   assert.equal(request.statusCode, 200, 'the customer still gets an answer');
@@ -405,7 +413,7 @@ test('the self-check removes a model the provider no longer serves', async () =>
   assert.ok(res.json().providers[0].retiredUntil, 'the model is retired');
   const request = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   assert.equal(request.statusCode, 503, 'a retired model is not tried again');
@@ -470,7 +478,7 @@ test('a 429 from Gemini on the shipped chain answers from Groq without naming it
   const { app, handle } = gateway([...freeTierChain], fetchFn, true);
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
   });
   assert.equal(res.statusCode, 200);
@@ -525,7 +533,7 @@ test('a provider that hangs costs the attempt ceiling, not the request', async (
   const started = Date.now();
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
   });
   const elapsed = Date.now() - started;
@@ -538,7 +546,7 @@ test('a provider that hangs costs the attempt ceiling, not the request', async (
 
 test('the gateway lists the one model a caller may ask for, and names no provider', async () => {
   const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
-  const res = await app.inject({ method: 'GET', url: '/v1/models' });
+  const res = await app.inject({ method: 'GET', url: '/v1/free-tier/models' });
   assert.equal(res.statusCode, 200);
   const body = res.json() as { object: string; data: { id: string }[] };
   assert.equal(body.object, 'list');

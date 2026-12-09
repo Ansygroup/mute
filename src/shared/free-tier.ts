@@ -11,6 +11,7 @@ export const freeTierBaseUrls = [
   'http://127.0.0.1:11434/v1',
   // Local free-tier gateway.
   'http://127.0.0.1:3001/v1',
+  'http://127.0.0.1:3000/v1/free-tier',
   // Keyed free providers.
   'https://api.groq.com/openai/v1',
   // Cloudflare Workers AI and Regolo are free-tier endpoints even though neither
