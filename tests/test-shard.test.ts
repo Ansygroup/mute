@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { assignShards, liveTests, testFiles } from '../scripts/test-shard.ts';
+import { assignShards, liveTests, manifest, testFiles } from '../scripts/test-shard.ts';
 
 // The pull request runs the suite in three jobs, so the split has to be exact: a file in two shards
 // Runs twice and a file in none runs nowhere, which is how a red pull request turns green.
@@ -78,4 +78,27 @@ test('the live list is exactly the tests that turn on a real browser', () => {
     .map((name) => join('tests', name))
     .sort();
   assert.deepEqual([...liveTests].sort(), measured);
+});
+
+test('the manifest names every file in every shard, with its size', () => {
+  const files = [
+    { path: 'tests/b.test.ts', bytes: 200 },
+    { path: 'tests/a.test.ts', bytes: 200 },
+    { path: 'tests/c.test.ts', bytes: 100 },
+  ];
+  const groups = assignShards(files, 2);
+  const lines = manifest(groups, files).split('\n');
+  assert.match(lines[0]!, /^shard 1\/2: \d files, \d+ bytes$/);
+  const listed = lines.filter((line) => line.startsWith('  '));
+  assert.equal(listed.length, files.length, 'one line per file, none twice');
+  for (const file of files)
+    assert.ok(
+      listed.some((line) => line.endsWith(` ${file.path}`) && line.includes(String(file.bytes))),
+      `${file.path} is missing from the manifest`,
+    );
+  assert.equal(
+    manifest(groups, files),
+    manifest(assignShards([...files].reverse(), 2), files),
+    'the same tree prints the same manifest',
+  );
 });
