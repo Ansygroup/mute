@@ -1,4 +1,10 @@
-import { retryBackoffMs, serialHosts, serialized } from './request-queue.ts';
+import {
+  ProviderBusy,
+  providerWaitLimitMs,
+  retryBackoffMs,
+  serialHosts,
+  serialized,
+} from './request-queue.ts';
 
 /**
  * Measures what an outgoing model request actually carries, before it is sent.
@@ -100,7 +106,7 @@ export function instrumentFetch(
   log: (line: string) => void = (line) => console.log(line),
 ): () => void {
   const original = globalThis.fetch;
-  const handle = async (input: unknown, init?: { body?: unknown }) => {
+  const handle = async (input: unknown, init?: { body?: unknown; signal?: AbortSignal }) => {
     const url = String(input);
     const body = init?.body;
     const provider = providerOf(url);
@@ -124,24 +130,39 @@ export function instrumentFetch(
     }
     return response;
   };
-  globalThis.fetch = ((input: unknown, init?: { body?: unknown }) => {
+  globalThis.fetch = ((input: unknown, init?: { body?: unknown; signal?: AbortSignal }) => {
     const host = providerOf(String(input));
     if (!serialHosts.has(host)) return handle(input, init);
     const started = Date.now();
+    const bounded = init?.signal
+      ? init
+      : { ...init, signal: AbortSignal.timeout(providerWaitLimitMs) };
     const attempt = async () => {
       for (let tries = 0; ; tries += 1) {
-        const response = await handle(input, init);
+        const response = await handle(input, bounded);
         if (response.status !== 429 || tries >= retryBackoffMs.length) return response;
         const wait = retryBackoffMs[tries]!;
         log(`[retry] ${host} attempt=${tries + 1} waited=${wait}ms`);
         await new Promise((resolve) => setTimeout(resolve, wait));
       }
     };
-    return serialized(host, attempt).then((response) => {
-      const waited = Date.now() - started;
-      if (waited > 50) log(`[queue] ${host} waited=${waited}ms`);
-      return response;
-    });
+    return serialized(host, attempt)
+      .then((response) => {
+        const waited = Date.now() - started;
+        if (waited > 50) log(`[queue] ${host} waited=${waited}ms`);
+        return response;
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof ProviderBusy)) throw error;
+        log(`[busy] ${host} waited=${error.waitedMs}ms, abandoned for another provider`);
+        return new Response(
+          JSON.stringify({ error: { message: error.message, code: 'provider_busy' } }),
+          {
+            status: 429,
+            headers: { 'content-type': 'application/json', 'x-provider-busy': '1' },
+          },
+        );
+      });
   }) as typeof globalThis.fetch;
   return () => {
     globalThis.fetch = original;

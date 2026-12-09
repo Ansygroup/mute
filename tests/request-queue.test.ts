@@ -48,3 +48,35 @@ test('a failed request does not hold the line', async () => {
   const value = await serialized(host, async () => 'after');
   assert.equal(value, 'after');
 });
+
+test('a request that would wait past the cap fails by name instead of waiting forever', async () => {
+  const host = [...serialHosts][0];
+  const held = serialized(host, () => wait(400));
+  const waiting = serialized(host, async () => 'never runs', 60);
+  await assert.rejects(waiting, (error: Error) => {
+    assert.equal(error.name, 'ProviderBusy');
+    assert.match(error.message, /still running the previous request/);
+    assert.match(error.message, new RegExp(host));
+    return true;
+  });
+  await held;
+});
+
+test('the cap does not fire when the line clears inside it', async () => {
+  const host = [...serialHosts][0];
+  const held = serialized(host, () => wait(30));
+  const value = await serialized(host, async () => 'ran', 500);
+  assert.equal(value, 'ran');
+  await held;
+});
+
+test('a hung request is abandoned at the cap and the line moves on', async () => {
+  const host = [...serialHosts][0];
+  void serialized(host, () => wait(300));
+  await assert.rejects(
+    serialized(host, async () => 'dropped', 60),
+    /still running/,
+  );
+  const value = await serialized(host, async () => 'after the cap', 5_000);
+  assert.equal(value, 'after the cap');
+});

@@ -9,8 +9,22 @@
  */
 export const serialHosts: ReadonlySet<string> = new Set(['text.pollinations.ai']);
 
-/** How long to wait before each retry: two seconds, doubling, and never past thirty. */
-export const retryBackoffMs = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
+/** How long to wait before each retry: doubling from two seconds, and never past two minutes in all. */
+export const retryBackoffMs = [2_000, 4_000, 8_000, 16_000, 30_000, 60_000] as const;
+
+/** The longest a caller may wait for the line, and the longest a single request may hang. */
+export const providerWaitLimitMs = 120_000;
+
+/** A provider that never finishes the previous request: the caller should go elsewhere. */
+export class ProviderBusy extends Error {
+  constructor(
+    readonly host: string,
+    readonly waitedMs: number,
+  ) {
+    super(`${host} is still running the previous request after ${waitedMs}ms`);
+    this.name = 'ProviderBusy';
+  }
+}
 
 const chains = new Map<string, Promise<unknown>>();
 
@@ -21,14 +35,25 @@ export const queueWaits = new Map<string, { requests: number; waitedMs: number }
  * Runs one request per host at a time, in arrival order. A host not in `serialHosts` runs
  * immediately, so this changes nothing for a provider that answers concurrently.
  */
-export function serialized<T>(host: string, run: () => Promise<T>): Promise<T> {
+export function serialized<T>(
+  host: string,
+  run: () => Promise<T>,
+  limitMs = providerWaitLimitMs,
+): Promise<T> {
   if (!serialHosts.has(host)) return run();
   const previous = chains.get(host) ?? Promise.resolve();
   const started = Date.now();
-  const next = previous.then(
+  const turn = previous.then(
     () => run(),
     () => run(),
   );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cap = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new ProviderBusy(host, Date.now() - started)), limitMs);
+  });
+  const next = Promise.race([turn, cap]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
   chains.set(
     host,
     next.then(
