@@ -8,7 +8,9 @@ import { languageTag } from '../src/runtime/prompt.ts';
  * cost 171 to 431 characters of every request.
  */
 test('the language field is a tag, not the samples it came from', () => {
-  const long = 'النهاردة عايز أراجع الحسابات بتاعة الشهر اللي فات وأشوف الفرق بين الأرقام'.repeat(6);
+  const long = 'النهاردة عايز أراجع الحسابات بتاعة الشهر اللي فات وأشوف الفرق بين الأرقام'.repeat(
+    6,
+  );
   const tag = languageTag({ owner: { text: long } });
   assert.ok(tag.length <= 80, `tag is ${tag.length}`);
   assert.equal(tag, 'owner writes Arabic');
