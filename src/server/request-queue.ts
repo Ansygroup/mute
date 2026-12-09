@@ -9,6 +9,9 @@
  */
 export const serialHosts: ReadonlySet<string> = new Set(['text.pollinations.ai']);
 
+/** How long to wait before each retry: two seconds, doubling, and never past thirty. */
+export const retryBackoffMs = [2_000, 4_000, 8_000, 16_000, 30_000] as const;
+
 const chains = new Map<string, Promise<unknown>>();
 
 /** Waits in milliseconds per host, so the cost of the queue is a number rather than a guess. */

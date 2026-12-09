@@ -1,4 +1,4 @@
-import { serialHosts, serialized } from './request-queue.ts';
+import { retryBackoffMs, serialHosts, serialized } from './request-queue.ts';
 
 /**
  * Measures what an outgoing model request actually carries, before it is sent.
@@ -128,7 +128,16 @@ export function instrumentFetch(
     const host = providerOf(String(input));
     if (!serialHosts.has(host)) return handle(input, init);
     const started = Date.now();
-    return serialized(host, () => handle(input, init)).then((response) => {
+    const attempt = async () => {
+      for (let tries = 0; ; tries += 1) {
+        const response = await handle(input, init);
+        if (response.status !== 429 || tries >= retryBackoffMs.length) return response;
+        const wait = retryBackoffMs[tries]!;
+        log(`[retry] ${host} attempt=${tries + 1} waited=${wait}ms`);
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    };
+    return serialized(host, attempt).then((response) => {
       const waited = Date.now() - started;
       if (waited > 50) log(`[queue] ${host} waited=${waited}ms`);
       return response;
