@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { systemPrompt } from '../src/runtime/prompt.ts';
 
@@ -9,6 +10,15 @@ import { systemPrompt } from '../src/runtime/prompt.ts';
  */
 const workspace = { path: '/tmp' } as never;
 
+/*
+ * A rule that governs one step rather than every reply lives in the work-detail guide, and the
+ * prompt points at it. The rule still has to exist, so the test reads both places.
+ */
+const guide = readFileSync(
+  new URL('../src/runtime/skills/work-detail/SKILL.md', import.meta.url),
+  'utf8',
+);
+
 const prompts = {
   chat: systemPrompt(workspace, undefined, undefined, false, false),
   task: systemPrompt(workspace, undefined, { tools: ['read'] } as never, false, false),
@@ -16,7 +26,7 @@ const prompts = {
   compact: systemPrompt(workspace, undefined, undefined, false, true),
 };
 
-type Mode = keyof typeof prompts;
+type Mode = keyof typeof prompts | 'guide';
 
 const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
   {
@@ -187,7 +197,7 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
   },
   {
     rule: 'saved login metadata is checked first',
-    mode: 'chat',
+    mode: 'guide',
     matches: /Check saved login metadata first/i,
   },
   {
@@ -205,8 +215,12 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
 
 for (const { rule, mode, matches } of rules)
   test(`the prompt keeps the rule: ${rule}`, () => {
-    assert.match(prompts[mode], matches);
+    assert.match(mode === 'guide' ? guide : prompts[mode], matches);
   });
+
+test('the prompt points at the guide for a rule that moved', () => {
+  assert.match(prompts.chat, /Read work-detail before browser work/i);
+});
 
 test('the rule list covers every mode of the prompt', () => {
   assert.ok(prompts.chat.length > 0 && prompts.task.length > 0 && prompts.background.length > 0);
