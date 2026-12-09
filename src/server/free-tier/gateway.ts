@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import {
   RETIRED_MS,
@@ -111,6 +112,30 @@ export function oversizedRequest(raw: string, body: Record<string, unknown> = {}
  * The id is ours, the model is the alias the caller asked for, and the rest is
  * The assistant's own output and the token counts.
  */
+/**
+ * A streamed answer is relayed as the provider writes it: each chunk goes to the caller
+ * Immediately, with the provider's model name replaced by the caller's alias so a stream
+ * Never names the provider either.
+ */
+function relayStream(
+  body: ReadableStream<Uint8Array>,
+  providerModel: string,
+  alias: unknown,
+): AsyncIterable<Buffer> {
+  const name = typeof alias === 'string' && alias ? alias : 'mute';
+  return (async function* () {
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      const chunk = decoder.decode(value, { stream: true }).split(providerModel).join(name);
+      if (chunk) yield Buffer.from(chunk, 'utf8');
+    }
+  })();
+}
+
 export function sanitizeAnswer(text: string, alias: unknown): string {
   let parsed: Record<string, unknown>;
   try {
@@ -302,10 +327,6 @@ export function registerFreeTierGateway(
 
   app.post('/v1/chat/completions', async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
-    if (body.stream === true)
-      return reply
-        .code(400)
-        .send({ error: { message: 'Streaming is not supported by the free-tier gateway yet.' } });
     const raw = JSON.stringify(body);
     const oversized = oversizedRequest(raw, body);
     if (oversized) console.warn(oversized);
@@ -350,19 +371,21 @@ export function registerFreeTierGateway(
       let text = '';
       let retryAfterMs: number | undefined;
       const callStartedAt = Date.now();
+      const wantsStream = body.stream === true;
+      let upstream: Response | undefined;
       try {
-        const upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
+        upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: authHeaders(route.key.secret),
           body: JSON.stringify({
             ...body,
             ...route.provider.requestExtras,
             model: route.provider.model,
+            ...(wantsStream ? { stream: true } : {}),
           }),
           signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         status = upstream.status;
-        text = await upstream.text();
         const retryAfter = upstream.headers.get('retry-after');
         retryAfterMs = retryAfter
           ? Number(retryAfter) * 1000 || Math.max(0, Date.parse(retryAfter) - Date.now())
@@ -372,6 +395,34 @@ export function registerFreeTierGateway(
         timedOut =
           error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
       }
+      // A stream is answered as soon as the upstream headers arrive: the caller reads each
+      // Token as the provider writes it instead of waiting for the whole answer. Nothing is
+      // Cached, because a stream is not a body that can be replayed.
+      if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
+        const streamedAt = Date.now();
+        recordOutcome(state, route, { ok: true, status }, streamedAt);
+        store.attempt({
+          provider: route.provider.name,
+          model: route.provider.model,
+          keyId: route.key.id,
+          ok: true,
+          status,
+          reason: undefined,
+          tokens: 0,
+          cooldownUntil: undefined,
+          at: streamedAt,
+        });
+        console.info(
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${streamedAt - callStartedAt}ms stream`,
+        );
+        return reply
+          .code(status)
+          .type('text/event-stream')
+          .header('cache-control', 'no-cache')
+          .header('x-accel-buffering', 'no')
+          .send(Readable.from(relayStream(upstream.body, route.provider.model, body.model)));
+      }
+      if (upstream) text = await upstream.text();
       const ok = status >= 200 && status < 300;
       const tokens = ok ? tokensFrom(text) : 0;
       const at = Date.now();

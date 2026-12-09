@@ -239,16 +239,66 @@ test('no response that leaves the gateway names a provider, model, status or quo
   delete process.env.B_KEY;
 });
 
-test('gateway rejects streaming with a clear error', async () => {
-  const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
+test('a stream is served, and it never names the provider', async () => {
+  // This used to be a refusal test: the gateway answered 400 because it could not stream.
+  // Now a stream request is served, and the thing worth holding is that the provider's own
+  // Model name never reaches the caller inside the stream either.
+  const fetchFn = (async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              'data: {"model":"a-1","choices":[{"delta":{"content":"ok"}}]}\n\n',
+            ),
+          );
+          controller.close();
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )) as unknown as typeof fetch;
+  const { app, handle } = gateway([A], fetchFn);
   const res = await app.inject({
     method: 'POST',
     url: '/v1/chat/completions',
     payload: { model: 'x', messages: [], stream: true },
   });
-  assert.equal(res.statusCode, 400);
-  assert.match(res.body, /Streaming is not supported/);
+  assert.equal(res.statusCode, 200);
+  assert.ok(!res.body.includes('a-1'));
+  assert.ok(res.body.includes('"model":"x"'));
   handle.close();
+});
+
+test('a streamed answer reaches the caller chunk by chunk, in order', async () => {
+  const chunks = [
+    'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n',
+    'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n',
+    'data: [DONE]\n\n',
+  ];
+  const fetchFn = (async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          const encoder = new TextEncoder();
+          for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+          controller.close();
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )) as unknown as typeof fetch;
+  const { app } = gateway([A], fetchFn);
+  const response = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'mute', stream: true, messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.match(String(response.headers['content-type']), /text\/event-stream/);
+  assert.ok(response.body.includes('"Hel"'));
+  assert.ok(response.body.includes('"lo"'));
+  assert.ok(response.body.indexOf('Hel') < response.body.indexOf('"lo"'));
+  assert.ok(response.body.trimEnd().endsWith('data: [DONE]'));
+  await app.close();
 });
 
 test('status endpoint reports counters and key ids, never key values', async () => {
