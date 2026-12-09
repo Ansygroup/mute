@@ -49,3 +49,37 @@ test('a body that is not JSON is left alone', () => {
   assert.equal(fitted.body, raw);
   assert.equal(fitted.trimmed, false);
 });
+
+const declaredTools = (count: number, size: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    type: 'function',
+    function: {
+      name: `tool_${index}`,
+      description: 'd'.repeat(size),
+      parameters: { type: 'object', properties: {} },
+    },
+  }));
+
+test('a request whose tools plus system prompt exceed the budget is reported as not fitting', () => {
+  // Measured 2026-12-09: 14 tools worth 11,711 characters over a system prompt still got 413.
+  const bigSystem = { role: 'system', content: 's'.repeat(9_000) };
+  const raw = JSON.stringify({
+    model: 'm',
+    messages: [bigSystem, user],
+    tools: declaredTools(14, 800),
+  });
+  const fitted = fitRequest(raw, 16_000);
+  assert.equal(fitted.fits, false);
+  assert.ok(fitted.providerCharacters > 16_000);
+});
+
+test('the reported size counts the tool declarations, not only the messages', () => {
+  const raw = JSON.stringify({
+    model: 'm',
+    messages: [system, user],
+    tools: declaredTools(3, 100),
+  });
+  const fitted = fitRequest(raw, 16_000);
+  assert.equal(fitted.fits, true);
+  assert.ok(fitted.providerCharacters > JSON.stringify([system, user]).length);
+});
