@@ -2251,13 +2251,15 @@ export function nodTools(
       const pdf = new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
       if (pdf && !new TextDecoder().decode(bytes.subarray(-1_024)).includes('%%EOF'))
         bytes = await context.readWorkspaceFile(path, 16 * 1024 * 1024);
-      if (!pdf && bytes.subarray(0, 8_192).includes(0))
+      // A Word file is a zip, so its zero bytes are expected and its own branch reads it.
+      const word = basename(path).toLowerCase().endsWith('.docx');
+      if (!pdf && !word && bytes.subarray(0, 8_192).includes(0))
         throw new Error(
           `workspace_read reads text files and PDFs, and ${basename(path)} is neither.`,
         );
       const content = pdf
         ? await pdfText(bytes)
-        : basename(path).toLowerCase().endsWith('.docx')
+        : word
           ? await docxText(bytes)
           : new TextDecoder().decode(bytes);
       const file = basename(path);
