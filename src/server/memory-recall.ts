@@ -110,6 +110,32 @@ export function createMemoryRecall(options: {
             .map((note) => note.path),
       queries: [] as string[],
     };
+    // A keyword search is blind to a question that shares no word with what is saved, so when
+    // Nothing matched the owner's words, one ranking call picks the notes and the queries.
+    // This is the only model call recall can make, and it does not happen on an ordinary turn.
+    const asked: object[] = [];
+    if (!found.length && options.curator.configured && canContinue()) {
+      const parsed = planSchema.safeParse(
+        await ask(
+          planInstructions,
+          {
+            request,
+            today,
+            timeZone: context.timeZone,
+            recent,
+            notes: notes.map(({ path, text, status, fact }) => ({ path, text, status, fact })),
+          },
+          signal,
+          // The plan must never hold the turn: a second and the notes answer instead.
+          AbortSignal.timeout(1_000),
+        ),
+      );
+      if (parsed.success) {
+        plan.paths = parsed.data.paths;
+        plan.queries = parsed.data.queries;
+        if (parsed.data.mode === 'none') return;
+      }
+    }
     if (!plan.paths.length && !context.relatedConversation?.length && !notes.length) return;
     const selected = new Set(plan.paths.slice(0, 12));
     const noteByPath = new Map(notes.map((note) => [note.path, note]));
@@ -125,7 +151,7 @@ export function createMemoryRecall(options: {
     const messages = new Map<string, MemoryBrief['messages'][number]>();
     const searches: MemoryBrief['searches'] = [];
     let truncated = false;
-    const queries = [request];
+    const queries = [...new Set([request, ...plan.queries])].slice(0, 5);
     const collect = (query: string, result: Awaited<ReturnType<typeof search>>) => {
       for (const message of result.messages) {
         if (message.id === context.currentMessageId || unsafe(message.text)) continue;
@@ -151,7 +177,9 @@ export function createMemoryRecall(options: {
     signal.throwIfAborted();
     const results = await Promise.all(queries.map((query) => search({ query })));
     for (let index = 0; index < queries.length; index++) collect(queries[index], results[index]);
-    const candidates = [...messages.values()];
+    // The best matches only: a question with common words can match a hundred messages, and
+    // The brief is meant to carry what answers it, not the whole record.
+    const candidates = [...messages.values()].slice(0, 5);
     if (!facts.length && !candidates.length) return;
     signal.throwIfAborted();
     return {

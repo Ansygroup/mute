@@ -4003,13 +4003,20 @@ test('memory planning bounds pasted requests and recent owner messages', async (
     signal: new AbortController().signal,
   } as Parameters<typeof recall.prepare>[0]);
   assert.equal(brief?.facts[0]?.path, path);
-  assert.equal(inputs.length, 0, 'recall asks no model');
+  // The pasted request shares no word with the saved note, so this is the one case that costs
+  // A ranking call. Its input is bounded the same way the search query is.
+  assert.equal(inputs.length, 1, 'one ranking call, not one per turn');
+  const input = inputs[0] as { request: string; recent: Array<{ text: string }> };
+  assert.ok(input.request.length <= 4_000);
+  assert.equal(input.recent.length, 3);
+  assert.ok(input.recent.every(({ text }) => text.length <= 1_200));
+  assert.ok(input.recent.every((message) => !('audioCaption' in message)));
+  assert.ok(input.request.startsWith('Current question: '));
+  assert.ok(input.request.endsWith(' Current closing question.'));
+  assert.ok(input.request.includes('\n[Middle of message omitted]\n'));
   assert.equal(queries.length, 1);
   const [query] = queries;
   assert.ok(query.length <= 4_000);
-  assert.ok(query.startsWith('Current question: '));
-  assert.ok(query.endsWith(' Current closing question.'));
-  assert.ok(query.includes('\n[Middle of message omitted]\n'));
   assert.ok(!query.includes('MIDDLE_'));
 });
 

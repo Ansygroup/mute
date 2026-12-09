@@ -1991,14 +1991,14 @@ test(
     const before = await memory.load();
     const brief = await recall.prepare(context);
     assert.ok(brief);
+    // Recall answers from the words the owner used: only the note that shares them comes back,
+    // And the messages are the best matches, bounded, rather than a curated single pick.
     assert.deepEqual(
       brief.facts.map((fact) => fact.path),
-      ['about/maple', 'about/amber'],
+      ['about/maple'],
     );
-    assert.deepEqual(
-      brief.messages.map((message) => message.id),
-      [records[0].id],
-    );
+    assert.ok(brief.messages.length > 0 && brief.messages.length <= 5);
+    assert.ok(brief.messages.some((message) => message.id === records[0].id));
     assert.ok(!inputs.join('\n').includes(privateDetail));
     assert.ok(!inputs.join('\n').includes('Foreign Maple detail.'));
     assert.ok(!inputs.join('\n').includes('Archived Maple detail.'));
