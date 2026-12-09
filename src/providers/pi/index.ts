@@ -17,6 +17,7 @@ import {
   type AssistantMessage,
   type ToolResultMessage,
 } from '@earendil-works/pi-ai';
+import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
 import { Compile } from 'typebox/compile';
 import {
@@ -1056,7 +1057,12 @@ export function createPiAgent(options: {
                             ...(freeTier
                               ? declarationsOverBudget(
                                   declared,
-                                  freeTierDeclaredTools,
+                                  // A tool the session just loaded is what the model asked for.
+                                  // Hiding it again is what sends the model back to the search.
+                                  new Set([
+                                    ...freeTierDeclaredTools,
+                                    ...loadedToolsFor(input.sessionId),
+                                  ]),
                                   freeTierDeclarationBudget,
                                 )
                               : []),
@@ -1076,6 +1082,10 @@ export function createPiAgent(options: {
                           );
                           const loaded = (result.details as { loaded?: string[] } | undefined)
                             ?.loaded;
+                          console.log(
+                            `[loaded] from-search=${loaded?.length ?? 0} names=${(loaded ?? []).join(',')}`,
+                          );
+                          if (loaded?.length) rememberLoadedTools(input.sessionId, loaded);
                           if (budget.compact && loaded?.length)
                             return {
                               ...result,
@@ -1379,11 +1389,12 @@ export function createPiAgent(options: {
         });
         sessionModel = runtime.getModel(model.provider, id)!;
       }
-      const loaded = new Set(
-        getCurrentTools(
+      const loaded = new Set([
+        ...getCurrentTools(
           manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
         ).map((tool) => tool.name),
-      );
+        ...loadedToolsFor(input.sessionId),
+      ]);
       const directTools = [
         ...declaredTools(tools, loaded, budget.compact),
         ...extensions.extensions.flatMap((extension) =>
@@ -1395,6 +1406,9 @@ export function createPiAgent(options: {
             .map(([name]) => name),
         ),
       ];
+      console.log(
+        `[tools] declared=${directTools.length} workspace_read=${directTools.includes('workspace_read') ? 'yes' : 'no'} names=${directTools.join(',')}`,
+      );
       const resumed = !restart && manager.buildSessionContext().messages.length > 0;
       const thinkingLevel =
         access && input.lighterEffort
