@@ -32,6 +32,23 @@ export const freeTierChain: readonly FreeProvider[] = [
     keyEnv: 'FREELLMAPI_KEY',
   },
   {
+    name: 'openrouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
+    // Slug is one of the twelve marked `:free`.
+    model: 'meta/muse-ember-1.1:free',
+    keyEnv: 'OPENROUTER_API_KEY',
+    // Measured 2026-12-09 on this key: 0.59 / 1.39 / 1.15 s to first token, streaming SSE.
+    requestsPerMinute: 20,
+    requestsPerDay: 50,
+    streaming: true,
+    // OpenRouter serves each free slug through a third-party provider whose terms decide
+    // Whether the prompt is kept or used for training. Not read per slug yet, so this is
+    // Marked as training and stays out of the default route until it is checked.
+    trainsOnPrompts: true,
+    optIn: true,
+  },
+  {
     name: 'gemini',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     // Measured 2026-12-09 on this key: gemini-flash-lite-latest answered in 3.05 / 0.77 /
@@ -102,21 +119,16 @@ export const freeTierChain: readonly FreeProvider[] = [
   // Behind REGOLO_API_KEY if a trial key ever exists, and its base URL is already
   // In `freeTierBaseUrls` (src/shared/free-tier.ts).
   {
-    name: 'openrouter',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
-    // Slug is one of the twelve marked `:free`.
-    model: 'meta/muse-ember-1.1:free',
-    keyEnv: 'OPENROUTER_API_KEY',
-    // Measured 2026-12-09 on this key: 0.59 / 1.39 / 1.15 s to first token, streaming SSE.
-    requestsPerMinute: 20,
-    requestsPerDay: 50,
+    name: 'cloudflare',
+    // Workers AI through its OpenAI-compatible path; the account id is part of the URL.
+    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? 'missing'}/ai/v1`,
+    model: '@cf/openai/gpt-oss-120b',
+    keyEnv: 'CLOUDFLARE_WORKERS_AI_API_KEY',
+    needs: ['CLOUDFLARE_ACCOUNT_ID'],
+    // Measured 2026-12-09 on this account: 0.35-0.68 s to first token. The free plan allows
+    // 10,000 Neurons a day. `@cf/zai-org/glm-5.3` answers 403 "not available on the Workers
+    // Free plan", so a model here has to be answered before it is trusted.
     streaming: true,
-    // OpenRouter serves each free slug through a third-party provider whose terms decide
-    // Whether the prompt is kept or used for training. Not read per slug yet, so this is
-    // Marked as training and stays out of the default route until it is checked.
-    trainsOnPrompts: true,
-    optIn: true,
   },
   {
     name: 'pollinations',
@@ -128,8 +140,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Classic API: 16,000 characters max (about 4,000 tokens), counting
     // Messages and tools counted together."
     requestChars: 16_000,
-    // Keyless, anonymous tier; measured 2026-12-05: 10/10 OK, p50 211 ms.
-    // Kept after the keyed providers so a missing or spent key still has a route.
+    // Keyless anonymous tier, kept last on purpose: its documentation says one request at a
+    // Time, at least 45 seconds apart, and at most 100 replies a day per IP, so it cannot be
+    // A fast route. It answers only when every keyed provider above is missing or spent.
   },
   {
     name: 'ollama',
