@@ -28,8 +28,53 @@ export type FittedRequest = {
   before: number;
   after: number;
   dropped: number;
+  deduped: number;
   trimmed: boolean;
 };
+
+/**
+ * Drops a tool call that repeats an earlier one with the same result.
+ *
+ * A turn that asks for the same thing twice gets the same answer twice, and carrying both
+ * makes the request grow with nothing new in it. A call and its results leave together.
+ */
+function dropRepeatedPairs(messages: Array<Record<string, unknown>>): {
+  messages: Array<Record<string, unknown>>;
+  deduped: number;
+} {
+  const seen = new Set<string>();
+  const kept: Array<Record<string, unknown>> = [];
+  let deduped = 0;
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index];
+    if (!message) continue;
+    const calls = message.tool_calls as
+      Array<{ function?: { name?: string; arguments?: string } }> | undefined;
+    if (message.role === 'assistant' && Array.isArray(calls) && calls.length > 0) {
+      const results: Array<Record<string, unknown>> = [];
+      let at = index + 1;
+      while (at < messages.length && messages[at]?.role === 'tool') {
+        const result = messages[at];
+        if (result) results.push(result);
+        at += 1;
+      }
+      if (results.length > 0) {
+        const key = JSON.stringify([
+          calls.map((entry) => [entry.function?.name ?? '', entry.function?.arguments ?? '']),
+          results.map((result) => result.content ?? ''),
+        ]);
+        if (seen.has(key)) {
+          deduped += 1;
+          index = at - 1;
+          continue;
+        }
+        seen.add(key);
+      }
+    }
+    kept.push(message);
+  }
+  return { messages: kept, deduped };
+}
 
 /**
  * Fits a request inside a provider's character budget before it is sent.
@@ -45,17 +90,32 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     before: body.length,
     after: body.length,
     dropped: 0,
+    deduped: 0,
     trimmed: false,
   };
-  if (body.length <= limit) return unchanged;
   let parsed: { messages?: Array<Record<string, unknown>> };
   try {
     parsed = JSON.parse(body);
   } catch {
     return unchanged;
   }
-  const messages = parsed.messages;
-  if (!Array.isArray(messages) || messages.length < 2) return unchanged;
+  const parsedMessages = parsed.messages;
+  if (!Array.isArray(parsedMessages) || parsedMessages.length < 2) return unchanged;
+  // The same call with the same result says nothing new the second time.
+  // A turn that repeats a call would otherwise carry the same result once per call.
+  const { messages, deduped } = dropRepeatedPairs(parsedMessages);
+  if (deduped === 0 && body.length <= limit) return unchanged;
+  if (body.length <= limit) {
+    const dedupedBody = JSON.stringify({ ...parsed, messages });
+    return {
+      body: dedupedBody,
+      before: body.length,
+      after: dedupedBody.length,
+      dropped: 0,
+      deduped,
+      trimmed: true,
+    };
+  }
   const keepFirst = messages[0];
   const keepLast = messages[messages.length - 1];
   let middle = messages.slice(1, -1);
@@ -85,14 +145,45 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     }
     if (!cut) break;
   }
-  while (middle.length > 0 && sizeOf() > limit) {
-    middle = middle.slice(1);
-    dropped += 1;
+  // A call and its result are one unit.
+  // Dropping half a pair makes a provider answer "No tool call found for function call output".
+  // That ends the turn with nothing to show, so a pair is dropped whole or kept whole.
+  const units: Array<Array<Record<string, unknown>>> = [];
+  for (const message of middle) {
+    const unit = units[units.length - 1];
+    const head = unit?.[0];
+    if (
+      message.role === 'tool' &&
+      unit &&
+      head?.role === 'assistant' &&
+      Array.isArray(head.tool_calls)
+    ) {
+      unit.push(message);
+      continue;
+    }
+    units.push([message]);
+  }
+  while (units.length > 0 && sizeOf() > limit) {
+    const [removed] = units.splice(0, 1);
+    dropped += removed?.length ?? 0;
     trimmed = true;
   }
+  middle = units.flat();
   const fitted = [keepFirst, ...middle, keepLast];
-  const out = JSON.stringify({ ...parsed, messages: fitted });
-  return { body: out, before: body.length, after: out.length, dropped, trimmed };
+  // The newest message is never dropped, so a pair can still be split at the end.
+  // A tool result whose call is gone is dropped here rather than sent as an orphan.
+  const called = new Set<string>();
+  for (const message of fitted)
+    for (const entry of (message.tool_calls as Array<{ id?: string }> | undefined) ?? [])
+      if (entry?.id) called.add(entry.id);
+  const paired = fitted.filter(
+    (message) =>
+      message.role !== 'tool' ||
+      typeof message.tool_call_id !== 'string' ||
+      called.has(message.tool_call_id),
+  );
+  const out = JSON.stringify({ ...parsed, messages: paired });
+  return { body: out, before: body.length, after: out.length, dropped, deduped, trimmed };
 }
 
 /** What one provider's requests came to, counted without writing a log line each. */
