@@ -31,6 +31,8 @@ import {
   projectTaskContext,
 } from '../src/server/project-brief.ts';
 import { firstInstruction } from '../src/runtime/prompt.ts';
+import { nodTools } from '../src/runtime/tools.ts';
+import type { Turn } from '../src/runtime/turn.ts';
 import { reviewCount, reviewFinish, reviewWork } from '../src/server/project-review.ts';
 import { useProjectMemory } from '../src/server/task-handoff.ts';
 
@@ -975,7 +977,7 @@ describe('project brief', () => {
     assert.equal(projectBrief('alpha', []), 'Project alpha: 0 entries, 0 open, 0 blocked.');
   });
 
-  test('a project task carries the brief with the resume loop on and with it off', async () => {
+  test('a project task keeps its memory and its brief with the resume loop off', async () => {
     const { memory } = fakeMemory();
     await memory.write('alpha', {
       kind: 'decision',
@@ -983,14 +985,48 @@ describe('project brief', () => {
     });
     const brief = await projectBriefText(memory, 'alpha');
     const task = { id: 'task-1', project: 'alpha' };
-    const off = projectTaskContext(task, brief, { resume: false, codeGraph: true });
+    const off = projectTaskContext(task, brief, { codeGraph: false });
     assert.match(off.projectBrief ?? '', /A brief beats re-reading every entry/);
-    assert.equal(off.project, undefined, 'no project key without the tool that reads it');
-    assert.equal(off.codeGraph, undefined);
-    const on = projectTaskContext(task, brief, { resume: true, codeGraph: true });
-    assert.match(on.projectBrief ?? '', /A brief beats re-reading every entry/);
-    assert.equal(on.project, 'alpha');
-    assert.equal(on.codeGraph, true);
+    assert.equal(off.project, 'alpha', 'the project key stays: it carries the memory tool');
+    assert.equal(off.codeGraph, undefined, 'the code graph follows the resume loop');
+    assert.equal(projectTaskContext(task, brief, { codeGraph: true }).codeGraph, true);
+  });
+
+  test('a project task is offered project memory and no code graph without the loop', () => {
+    const turn = (project?: string) =>
+      ({
+        context: {
+          threadId: 'thread',
+          turnId: 'turn',
+          sessionId: 'session',
+          prompt: 'Ship the brief',
+          workspacePath: '/workspace/thread',
+          ...(project
+            ? {
+                taskContext: {
+                  id: 'task-1',
+                  title: 'Ship the brief',
+                  brief: 'Two lines',
+                  doneWhen: 'it ships',
+                  revision: 1,
+                  project,
+                },
+              }
+            : {}),
+        },
+        manage: async () => ({}),
+        computer: {},
+        execution: {},
+        evidence: () => [],
+        visited: () => {},
+        reply: async () => ({ delivered: true, presentation: 'none' }),
+        pause: async () => true,
+        confirm: async (result: unknown) => result,
+      }) as unknown as Turn;
+    const names = (project?: string) => nodTools(turn(project)).map((tool) => tool.name);
+    assert.ok(names('alpha').includes('project_memory'), 'reading and writing are both available');
+    assert.ok(!names('alpha').includes('code_graph'), 'the code graph still follows the loop');
+    assert.ok(!names().includes('project_memory'), 'a task outside a project gets no memory tool');
   });
 
   test('a project whose memory cannot be read still starts its task', async () => {
@@ -1185,6 +1221,22 @@ await pool.end();
       assert.match(brief, /^Project alpha: 1 entry, 0 open, 0 blocked\./);
       assert.match(brief, /Decisions/);
       assert.match(brief, /Brief beats re-reading everything/);
+    });
+
+    test('a task cannot write into another project', async (t) => {
+      const url = await schema(t);
+      const pool = new pg.Pool({ connectionString: url, max: 2 });
+      t.after(() => pool.end().catch(() => {}));
+      const memory = createProjectMemory(pool, 'owner-a');
+      const other = await memory.write('beta', { kind: 'task', title: 'Pay the domain' });
+      const refused = await useProjectMemory(
+        memory,
+        { project: 'alpha', id: other.id },
+        { action: 'write', kind: 'decision', title: 'Sneak in' },
+      );
+      assert.match(String(refused), /no longer in project memory/);
+      assert.deepEqual(await memory.list('alpha'), [], 'nothing was written into alpha');
+      assert.equal((await memory.read('beta', other.id))?.title, 'Pay the domain');
     });
 
     test('the project_memory tool hands the same brief to a task', async (t) => {

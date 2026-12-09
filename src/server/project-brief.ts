@@ -106,19 +106,16 @@ export async function projectBriefText(memory: Pick<ProjectMemory, 'list'>, proj
   return projectBriefFor(memory, project).catch(() => '');
 }
 
-// The context a project task runs with. The brief is memory, not an optional feature, so a project
-// Task keeps it whether or not the resume loop is on. The project key and the code graph go with
-// The tools they enable, so with the loop off the task keeps the memory and not a tool it cannot
-// Use.
+// The context a project task runs with. Memory is never optional: the project key and the brief are always there.
+// Only the code graph follows the resume loop, because it indexes a folder the loop creates.
 export function projectTaskContext<T extends ProjectTaskContext>(
   task: T,
   brief: string,
-  options: { resume: boolean; codeGraph: boolean },
+  options: { codeGraph: boolean },
 ): T & { projectBrief?: string } {
   return {
     ...task,
-    project: options.resume ? task.project : undefined,
-    codeGraph: options.resume && options.codeGraph ? true : undefined,
+    codeGraph: options.codeGraph ? true : undefined,
     projectBrief: brief || undefined,
   };
 }

@@ -2583,10 +2583,7 @@ async function initializeApplication(
         const task = await tasks.context(turn);
         if (!task?.project) return task;
         const brief = await projectBriefText(projectMemory, task.project);
-        return projectTaskContext(task, brief, {
-          resume: Boolean(projectResume),
-          codeGraph: Boolean(codeGraph),
-        });
+        return projectTaskContext(task, brief, { codeGraph: Boolean(codeGraph) });
       },
       settleTask: tasks.settle,
       taskLedger: tasks.read,
@@ -2766,7 +2763,8 @@ async function initializeApplication(
       audioReplies: async () => (await speechPreferences.get()).speechReply,
       manage: async (turn, action, args, { admit, signal, ...provenance }) => {
         if (action === 'project_memory') {
-          const target = projectResume && (await taskProject(pool, ownerId, turn.turnId));
+          // Memory is never optional: any project task reads and writes it with the resume loop on or off.
+          const target = await taskProject(pool, ownerId, turn.turnId);
           if (!target) throw new Error('Project memory is only for project tasks.');
           return useProjectMemory(projectMemory, target, args);
         }

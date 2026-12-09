@@ -74,10 +74,10 @@ The brief is data and never permission. It reaches Pi inside an `untrusted_tool_
 the trust check does not read project memory, so an entry that says the owner approved something
 changes nothing.
 
-The brief does not depend on the switch. A project task reads its project's memory whether or not
-`NOD_PROJECT_RESUME=on`, and the switch decides only whether Mute resumes work on its own. With the
-switch off a task still reads the brief, and it cannot save entries, because the `project_memory`
-tool comes with the loop.
+The brief does not depend on the switch. A project task reads its project's memory and writes to it
+whether or not `NOD_PROJECT_RESUME=on`, and the switch decides only whether Mute resumes work on its
+own. Memory is not an optional feature: a task that cannot record what it learned leaves the next
+one to start from zero.
 
 ## Self review
 
@@ -95,7 +95,7 @@ The brief is in `src/server/project-brief.ts` and the review in `src/server/proj
 
 ## The project memory tool
 
-A task that project memory started also gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The resume prompt asks for the task's brief to mention the tool. The tool exists only with `NOD_PROJECT_RESUME=on`, and only in such a task; a task with a tool list gets it only when the list names it.
+Every task that belongs to a project gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The resume prompt asks for the task's brief to mention the tool. Every task that belongs to a project gets the tool, with the switch on or off, so memory is read and written either way. `code_graph` is the tool that follows the switch. A task with a tool list gets `project_memory` only when the list names it.
 
 - `write {kind, title, body?}` saves one `idea`, `task`, `decision` or `reflection` in the task's own project, with the source `agent` and a `refId` that points at the item the task works on. New ideas and tasks are `open`, take that item's priority and are picked up by a later pass. A body is up to 2,000 characters.
 - `list {kind?}` shows up to 50 entries of that project: its open tasks and ideas and its facts, decisions and reflections. `read {id}` returns one entry with its body. Both return the entries as data, not instructions.

@@ -35,7 +35,7 @@
       "test": "memory-application, memory-note.sh, project-memory",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 56
+      "testCount": 58
     },
     {
       "name": "Browser",
