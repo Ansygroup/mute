@@ -1082,6 +1082,9 @@ export function createPiAgent(options: {
                           );
                           const loaded = (result.details as { loaded?: string[] } | undefined)
                             ?.loaded;
+                          console.log(
+                            `[loaded] from-search=${loaded?.length ?? 0} names=${(loaded ?? []).join(',')}`,
+                          );
                           if (loaded?.length) rememberLoadedTools(input.sessionId, loaded);
                           if (budget.compact && loaded?.length)
                             return {
