@@ -18,6 +18,7 @@ import {
   type ToolResultMessage,
 } from '@earendil-works/pi-ai';
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
+import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
 import { Compile } from 'typebox/compile';
 import {
@@ -736,6 +737,8 @@ export function createPiAgent(options: {
         input = { ...input, ...input.compactInstructions };
       const output = createContextOutput(input.workspace, input.ownerContext?.split('\n', 1)[0]);
       let toolCallCount = 1;
+      let modelCalls = 0;
+      const calledTools: string[] = [];
       let contextUsed = 0;
       const boundedOutput = async (
         name: string,
@@ -1686,6 +1689,15 @@ export function createPiAgent(options: {
             1,
             event.message.content.filter((part) => part.type === 'toolCall').length,
           );
+          modelCalls += 1;
+          for (const part of event.message.content)
+            if (part.type === 'toolCall') calledTools.push(part.name);
+          const cap = turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl));
+          console.log(`[calls] turn=${input.turnId} n=${modelCalls} cap=${cap}`);
+          if (stopsAtCap(modelCalls, cap, event.message.stopReason)) {
+            input.onEvent({ type: 'final', text: cappedReply(modelCalls, calledTools) });
+            void session.abort();
+          }
           if (
             event.message.stopReason === 'error' &&
             tokenRateLimit.test(event.message.errorMessage ?? '')
@@ -1771,6 +1783,8 @@ export function createPiAgent(options: {
         contextBudget,
         turnUsage: () => turnUsage.totals(),
         async prompt(text, images, audio, stablePrefixes) {
+          modelCalls = 0;
+          calledTools.length = 0;
           cached.stable = stablePrefixes;
           const owner = input.ownerContext;
           const copy = manager.buildSessionContext().messages.findLast(isOwnerContext);
