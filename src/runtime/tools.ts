@@ -12,12 +12,14 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { answerChoiceInputSchema, answerChoicesSchema } from '../shared/answer-choices.ts';
 import {
+  cardShape,
   flightItems,
   presentationInputSchema,
   presentationPick,
   presentationSchema,
   type Presentation,
 } from '../shared/presentation.ts';
+import { recordCard } from './card-stats.ts';
 import { appPagePath } from '../shared/app-links.ts';
 import { compactSkillCatalog, skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
@@ -1875,15 +1877,34 @@ export function nodTools(
           : [],
     },
     bind(toolDefinitions.send_message, async (p) => {
+      const cardType =
+        typeof (p.presentation as { type?: unknown } | undefined)?.type === 'string'
+          ? String((p.presentation as { type?: unknown }).type)
+          : 'none';
+      // A card the validator refuses must not take the reply with it: the text still goes out and
+      // The refusal is counted as `card_failed`, so the cost of a referenced card shape is visible
+      // Instead of silent. A card with no text beside it has nothing left to send, and is refused.
       const visual =
         p.presentation === undefined
           ? undefined
           : await withFlights(p.presentation)
-              .then((card) => presentationInputSchema.parse(normalizePresentationInput(card)))
+              .then((card) => {
+                const parsed = presentationInputSchema.parse(normalizePresentationInput(card));
+                recordCard(cardType, 'ok');
+                return parsed;
+              })
               .catch((error: unknown) => {
+                // Counted here, then refused as before: the turn already answers a refused card by
+                // Sending its text, and by naming the problems once so the next card can be right.
+                recordCard(cardType, 'card_failed');
+                const detail = error instanceof Error ? error.message : String(error);
+                const shape = cardShape(cardType);
+                console.warn(`[card] ${cardType} card_failed: ${detail}`);
+                // The correction is the one place that pays for detail: it names the problems and
+                // Carries the shape of this card type alone, so the retry does not have to guess.
                 throw new MessageRejectedError(
                   'invalid_presentation',
-                  error instanceof Error ? error.message : String(error),
+                  shape ? `${detail}\nA ${cardType} card has this shape: ${shape}` : detail,
                   { cause: error },
                 );
               });

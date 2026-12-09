@@ -45,6 +45,7 @@ import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-pr
 import { providerDecision } from '../../shared/no-training.ts';
 import { cardTypeValues } from '../../shared/presentation.ts';
 import {
+  briefCardDeclaration,
   briefDeclaration,
   compactDeclaration,
   declarationsOverBudget,
@@ -1425,7 +1426,7 @@ export function createPiAgent(options: {
         access && input.lighterEffort
           ? lighterEffort(access.definition.choice.efforts, access.effort)
           : (access?.effort ?? (input.lighterEffort ? 'low' : 'high'));
-      const cardTypes = freeTier ? cardTypeValues() : [];
+      const cardTypes = cardTypeValues();
       const { session } = await (options.createSession ?? createAgentSession)({
         cwd: input.workspace.path,
         agentDir: directory,
@@ -1435,7 +1436,11 @@ export function createPiAgent(options: {
         tools: directTools.map((name) => `+${name}`),
         customTools: compactToolDeclarations
           ? tools.map((tool) =>
-              freeTier ? briefDeclaration(tool, cardTypes) : compactDeclaration(tool),
+              tool.name === 'send_message'
+                ? briefCardDeclaration(tool, cardTypes)
+                : freeTier
+                  ? briefDeclaration(tool, cardTypes)
+                  : compactDeclaration(tool),
             )
           : tools,
         noTools: 'builtin',
