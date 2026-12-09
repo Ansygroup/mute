@@ -17,7 +17,13 @@ import {
   type AssistantMessage,
   type ToolResultMessage,
 } from '@earendil-works/pi-ai';
-import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
+import {
+  advanceLoadedTurn,
+  loadedToolsFor,
+  markLoadedToolsUsed,
+  rememberLoadedTools,
+  searchLoadCap,
+} from './loaded-tools.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
 import { Compile } from 'typebox/compile';
 import {
@@ -1085,9 +1091,15 @@ export function createPiAgent(options: {
                           if (budget.compact) pi.setActiveTools(compactTools);
                           const result = await tool.execute(
                             id,
-                            budget.compact
-                              ? ({ ...(params as object), limit: 1 } as typeof params)
-                              : params,
+                            {
+                              ...(params as object),
+                              limit: budget.compact
+                                ? 1
+                                : Math.min(
+                                    (params as { limit?: number }).limit ?? searchLoadCap,
+                                    searchLoadCap,
+                                  ),
+                            } as typeof params,
                             signal,
                             update,
                             context,
@@ -1401,6 +1413,7 @@ export function createPiAgent(options: {
         });
         sessionModel = runtime.getModel(model.provider, id)!;
       }
+      advanceLoadedTurn(input.sessionId);
       const loaded = new Set([
         ...getCurrentTools(
           manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
@@ -1685,6 +1698,10 @@ export function createPiAgent(options: {
           toolCallCount = Math.max(
             1,
             event.message.content.filter((part) => part.type === 'toolCall').length,
+          );
+          markLoadedToolsUsed(
+            input.sessionId,
+            event.message.content.flatMap((part) => (part.type === 'toolCall' ? [part.name] : [])),
           );
           if (
             event.message.stopReason === 'error' &&
