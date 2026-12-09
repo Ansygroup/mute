@@ -18,6 +18,7 @@ import {
   type ToolResultMessage,
 } from '@earendil-works/pi-ai';
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
+import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
 import { Compile } from 'typebox/compile';
 import {
@@ -45,6 +46,7 @@ import {
   briefDeclaration,
   compactDeclaration,
   declarationsOverBudget,
+  freeTierCoreTools,
   freeTierDeclaredTools,
   shallowDeclaration,
 } from '../../shared/tool-declaration.ts';
@@ -736,6 +738,8 @@ export function createPiAgent(options: {
         input = { ...input, ...input.compactInstructions };
       const output = createContextOutput(input.workspace, input.ownerContext?.split('\n', 1)[0]);
       let toolCallCount = 1;
+      let modelCalls = 0;
+      const calledTools: string[] = [];
       let contextUsed = 0;
       const boundedOutput = async (
         name: string,
@@ -907,14 +911,7 @@ export function createPiAgent(options: {
       // A free-tier request is capped at a fixed character budget, and the tool declarations
       // Are most of it. Only the tools a first conversation needs are declared; every other
       // Tool stays in the loadout as deferred, reachable through mute_tool_search.
-      const freeTierCore = new Set([
-        'send_message',
-        'read',
-        'bash',
-        'edit',
-        'write',
-        'react_to_message',
-      ]);
+      const freeTierCore = freeTierCoreTools;
       const exposureOf = (tool: { name: string; eager?: boolean; deferred?: unknown }) =>
         toolExposure(tool, {
           freeTier,
@@ -1686,6 +1683,20 @@ export function createPiAgent(options: {
             1,
             event.message.content.filter((part) => part.type === 'toolCall').length,
           );
+          modelCalls += 1;
+          for (const part of event.message.content)
+            if (part.type === 'toolCall') calledTools.push(part.name);
+          const cap = turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl));
+          const asked = event.message.content.flatMap((part) =>
+            part.type === 'toolCall' ? [part.name] : [],
+          );
+          console.log(
+            `[calls] turn=${input.turnId} n=${modelCalls} cap=${cap} asked=${asked.join(',') || 'none'}`,
+          );
+          if (stopsAtCap(modelCalls, cap, event.message.stopReason)) {
+            input.onEvent({ type: 'final', text: cappedReply(modelCalls, calledTools) });
+            void session.abort();
+          }
           if (
             event.message.stopReason === 'error' &&
             tokenRateLimit.test(event.message.errorMessage ?? '')
@@ -1771,6 +1782,8 @@ export function createPiAgent(options: {
         contextBudget,
         turnUsage: () => turnUsage.totals(),
         async prompt(text, images, audio, stablePrefixes) {
+          modelCalls = 0;
+          calledTools.length = 0;
           cached.stable = stablePrefixes;
           const owner = input.ownerContext;
           const copy = manager.buildSessionContext().messages.findLast(isOwnerContext);

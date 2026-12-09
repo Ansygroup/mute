@@ -95,6 +95,22 @@ export const freeTierDeclaredTools: ReadonlySet<string> = new Set([
   'write',
   'edit',
   'bash',
+  'workspace_read',
+]);
+
+/**
+ * The tools a free-tier turn declares from its first call. `workspace_read` is in it because a
+ * model that has to search for the tool that reads a file spends one of its few calls on the
+ * search: measured 2026-12-09, a read of a Word file ended on the search and never read it.
+ */
+export const freeTierCoreTools: ReadonlySet<string> = new Set([
+  'send_message',
+  'read',
+  'bash',
+  'edit',
+  'write',
+  'react_to_message',
+  'workspace_read',
 ]);
 
 /**
