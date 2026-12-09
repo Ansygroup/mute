@@ -1,5 +1,6 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
+import { memorySaveCounter, withoutSaveClaim } from '../shared/memory-save-gate.ts';
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -393,6 +394,12 @@ export function createAgentRuntime(dependencies: {
    * supersedes that evidence forces a correction sentence before the next message can leave.
    */
   const claimsByThread = new Map<string, Claim[]>();
+  /*
+   * How many times a turn already refused a reply for a save that never ran. It is keyed by turn
+   * Because a retried send can arrive on a fresh turn object, and the rule is one correction per
+   * Turn, not one per object.
+   */
+  const memorySaveByTurn = new Map<string, ReturnType<typeof memorySaveCounter>>();
   /*
    * One reply gate per thread, so the shape rule compares a reply with the one before it. It is
    * fed every tool result that returns, which is what a finished claim is held to.
@@ -1357,6 +1364,12 @@ export function createAgentRuntime(dependencies: {
           await readFirst();
         });
       const produced: OutputEvidence[] = [];
+      /*
+       * Whether the memory tool actually ran this turn, and how many times the reply gate already
+       * refused a save request. The model says it saved without calling the tool, so the gate needs
+       * its own record rather than the reply's wording.
+       */
+      let memorySave: 'none' | 'saved' | 'failed' = 'none';
       const shared = {
         context: {
           ...context,
@@ -1439,6 +1452,19 @@ export function createAgentRuntime(dependencies: {
         confirm,
         evidence: () => produced,
         checkReply: (text: string) => {
+          let counter = memorySaveByTurn.get(context.turnId);
+          if (!counter) {
+            counter = memorySaveCounter();
+            memorySaveByTurn.set(context.turnId, counter);
+          }
+          const memory = counter.check({
+            ownerText: context.prompt,
+            saved: memorySave === 'saved',
+            failed: memorySave === 'failed',
+            ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
+          });
+          if (memory.refuse) throw new Error(memory.instruction);
+          if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
           try {
@@ -1779,6 +1805,11 @@ export function createAgentRuntime(dependencies: {
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
+          if (
+            name === 'memory' &&
+            (params as { action?: string } | undefined)?.action === 'memory_learn'
+          )
+            memorySave = (result as { error?: unknown } | undefined)?.error ? 'failed' : 'saved';
           gateFor(context.threadId)?.record(name, result);
           return result;
         },
