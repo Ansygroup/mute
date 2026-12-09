@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  askedToRemember,
+  memoryInstruction,
+  memorySaveGate,
+} from '../src/shared/memory-save-gate.ts';
+
+test('a save request with no memory call is refused once with an instruction', () => {
+  const verdict = memorySaveGate({
+    ownerText: 'احفظ ده في الذاكرة الدائمة عندك: مشروعي اسمه نيلو',
+    saved: false,
+    failed: false,
+    attempts: 0,
+  });
+  assert.equal(verdict.refuse, true);
+  assert.equal(verdict.instruction, memoryInstruction);
+  assert.equal(verdict.attempts, 1);
+});
+
+test('a second attempt goes through with a note instead of looping', () => {
+  const verdict = memorySaveGate({
+    ownerText: 'remember this: the project is called Nilo',
+    saved: false,
+    failed: false,
+    attempts: 1,
+  });
+  assert.equal(verdict.refuse, false);
+  assert.match(verdict.note ?? '', /did not complete/);
+});
+
+test('the note is in the reply language when the runtime knows it', () => {
+  const verdict = memorySaveGate({
+    ownerText: 'احفظ ده',
+    saved: false,
+    failed: false,
+    attempts: 1,
+    replyLanguage: 'Arabic',
+  });
+  assert.match(verdict.note ?? '', /[\u0600-\u06FF]/);
+});
+
+test('a save that ran is never refused, and a failed save still gets the truth note', () => {
+  const saved = memorySaveGate({ ownerText: 'احفظ ده', saved: true, failed: false, attempts: 0 });
+  assert.deepEqual(saved, { refuse: false, attempts: 0 });
+  const failed = memorySaveGate({ ownerText: 'احفظ ده', saved: false, failed: true, attempts: 0 });
+  assert.equal(failed.refuse, true);
+});
+
+test('an ordinary message that asks for nothing is untouched', () => {
+  assert.equal(askedToRemember('إيه حالة المشروع النهاردة؟'), false);
+  assert.equal(askedToRemember('what is the weather in Cairo?'), false);
+  assert.deepEqual(
+    memorySaveGate({
+      ownerText: 'what is the weather in Cairo?',
+      saved: false,
+      failed: false,
+      attempts: 0,
+    }),
+    { refuse: false, attempts: 0 },
+  );
+});

@@ -1,0 +1,64 @@
+/**
+ * A save request is only honoured when the memory tool actually ran. Measured on the local server:
+ * the model answered "I will save it" and closed the turn without calling memory_learn, so the note
+ * was never written. The reply gate refuses that message once with an instruction, and on the second
+ * attempt it lets the message through with a line that tells the owner the truth instead of looping.
+ */
+export const memoryInstruction =
+  'Call memory_learn first, or say in your reply that you cannot save.';
+
+const arabic = /[\u0600-\u06FF]/;
+
+export interface MemorySaveInput {
+  ownerText: string;
+  /** The memory tool returned without an error this turn. */
+  saved: boolean;
+  /** The memory tool ran and returned an error this turn. */
+  failed: boolean;
+  /** How many times this turn has already been refused for this. */
+  attempts: number;
+  /** The language of the reply, when the runtime knows it. */
+  replyLanguage?: string;
+}
+
+export interface MemorySaveVerdict {
+  refuse: boolean;
+  instruction?: string;
+  /** A line appended to a message that is allowed through because the save did not happen. */
+  note?: string;
+  attempts: number;
+}
+
+const saveIntent = [
+  /\bremember (?:this|that|it)\b/i,
+  /\bsave (?:this|that|it)\b[^.\n]{0,60}\bmemory\b/i,
+  /\b(?:store|keep|note) (?:this|that|it)\b[^.\n]{0,60}\bmemory\b/i,
+  /\b(?:permanent|long[- ]term) memory\b/i,
+  /\u0627\u062d\u0641\u0638/,
+  /\u0627\u0641\u062a\u0643\u0631/,
+  /\u0633\u062c\u0644 \u062f\u0647/,
+  /\u0630\u0627\u0643\u0631\u0629 \u062f\u0627\u0626\u0645\u0629/,
+];
+
+/** The owner asked for something to be kept, in either language the product speaks. */
+export function askedToRemember(text: string): boolean {
+  return saveIntent.some((pattern) => pattern.test(text));
+}
+
+function truthNote(replyLanguage?: string) {
+  const arabicReply = replyLanguage
+    ? arabic.test(replyLanguage) || /arab/i.test(replyLanguage)
+    : false;
+  return arabicReply
+    ? '\u0645\u0644\u0627\u062d\u0638\u0629: \u0627\u0644\u062d\u0641\u0638 \u0641\u064a \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0644\u0645 \u064a\u0643\u062a\u0645\u0644.'
+    : 'Note: the save to memory did not complete.';
+}
+
+export function memorySaveGate(input: MemorySaveInput): MemorySaveVerdict {
+  if (input.saved || !askedToRemember(input.ownerText))
+    return { refuse: false, attempts: input.attempts };
+  // One correction only. A second pass goes through with the truth, because a stuck turn is worse
+  // Than a reply that says the save did not happen.
+  if (input.attempts < 1) return { refuse: true, instruction: memoryInstruction, attempts: 1 };
+  return { refuse: false, note: truthNote(input.replyLanguage), attempts: input.attempts };
+}

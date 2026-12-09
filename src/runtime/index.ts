@@ -1,5 +1,6 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
+import { memorySaveGate } from '../shared/memory-save-gate.ts';
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -1357,6 +1358,13 @@ export function createAgentRuntime(dependencies: {
           await readFirst();
         });
       const produced: OutputEvidence[] = [];
+      /*
+       * Whether the memory tool actually ran this turn, and how many times the reply gate already
+       * refused a save request. The model says it saved without calling the tool, so the gate needs
+       * its own record rather than the reply's wording.
+       */
+      let memorySave: 'none' | 'saved' | 'failed' = 'none';
+      let memoryAttempts = 0;
       const shared = {
         context: {
           ...context,
@@ -1439,6 +1447,16 @@ export function createAgentRuntime(dependencies: {
         confirm,
         evidence: () => produced,
         checkReply: (text: string) => {
+          const memory = memorySaveGate({
+            ownerText: context.prompt,
+            saved: memorySave === 'saved',
+            failed: memorySave === 'failed',
+            attempts: memoryAttempts,
+            ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
+          });
+          memoryAttempts = memory.attempts;
+          if (memory.refuse) throw new Error(memory.instruction);
+          if (memory.note) text = `${text}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
           try {
@@ -1779,6 +1797,11 @@ export function createAgentRuntime(dependencies: {
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
+          if (
+            name === 'memory' &&
+            (params as { action?: string } | undefined)?.action === 'memory_learn'
+          )
+            memorySave = (result as { error?: unknown } | undefined)?.error ? 'failed' : 'saved';
           gateFor(context.threadId)?.record(name, result);
           return result;
         },
