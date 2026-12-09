@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { freeTierChain } from '../src/server/free-tier/providers.ts';
-import { freeTierDefaultModel, freeTierDefaults } from '../src/shared/free-tier.ts';
+import {
+  freeTierDefaultModel,
+  freeTierDefaults,
+  freeTierModelsFor,
+  freeTierPromptTokens,
+} from '../src/shared/free-tier.ts';
 
 test('a tier that trains on prompts is never the default model', () => {
   const gemini = freeTierChain.find((provider) => provider.name === 'gemini');
@@ -15,17 +20,19 @@ test('a tier that trains on prompts is never the default model', () => {
 });
 
 test('the default is the model the free tier documents, when the connection has it', () => {
+  // Groq left the chain on 2026-12-09 and the table entry that documented its two models
+  // Left with it. The ordering is still the table's rule, so it is checked on the rule.
+  assert.deepEqual(freeTierModelsFor({ model: 'strong', fallback: 'small' }), ['strong', 'small']);
   assert.equal(
-    freeTierDefaultModel('groq', ['qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b']),
-    'openai/gpt-oss-120b',
-    'the stronger model wins when the connection offers both',
+    freeTierDefaultModel('openrouter', ['other', 'meta/muse-ember-1.1:free']),
+    'meta/muse-ember-1.1:free',
   );
+  assert.equal(freeTierDefaultModel('openrouter', ['other']), undefined);
   assert.equal(
-    freeTierDefaultModel('groq', ['openai/gpt-oss-20b']),
-    'openai/gpt-oss-20b',
-    'the smaller model is the default only when it is all the connection has',
+    freeTierDefaultModel('gemini', ['gemini-flash-lite-latest']),
+    undefined,
+    'a tier that trains on prompts is never a default',
   );
-  assert.equal(freeTierDefaultModel('groq', ['qwen/qwen3.8-27b']), undefined);
   assert.equal(freeTierDefaultModel('openai', ['gpt-6.1-sol']), undefined);
 });
 
@@ -40,4 +47,13 @@ test('the shared table matches the provider chain it mirrors', () => {
       `${entry.provider} training flag drifted`,
     );
   }
+});
+
+test('a provider that is not a hop has no row and no cap in the table', () => {
+  assert.equal(
+    freeTierDefaults.some((entry) => entry.provider === 'groq'),
+    false,
+    'groq has a table row while it is not a hop',
+  );
+  assert.equal(freeTierPromptTokens('groq'), undefined);
 });

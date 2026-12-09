@@ -323,6 +323,17 @@ export function registerFreeTierGateway(
 
   const cacheKey = (raw: string) => createHash('sha256').update(raw).digest('hex');
 
+  // How replies walked the chain, counted since this server started. A reply that needed a
+  // Second provider is the number that explains a slow answer, and the per-provider counts
+  // Say which hop it fell to. The payload is owner-side only, under the same status path.
+  const hopStats = {
+    since: Date.now(),
+    requests: 0,
+    attempts: 0,
+    multiHop: 0,
+    byProvider: new Map<string, number>(),
+  };
+
   // A compatible connection asks the endpoint what it serves before it can be selected.
   // Without this list the app reads the connection as having no usable model at all, and
   // Every turn stops before it is sent.
@@ -362,6 +373,7 @@ export function registerFreeTierGateway(
     const fitting = chain.filter((provider) => !requestFit(provider, size));
 
     const attempted: string[] = [];
+    hopStats.requests++;
     for (;;) {
       const ownerContent =
         typeof body.has_owner_content === 'boolean'
@@ -376,6 +388,13 @@ export function registerFreeTierGateway(
         return reply.code(503).type('application/json').send(unavailableBody());
       }
       attempted.push(route.provider.name);
+      hopStats.attempts++;
+      hopStats.byProvider.set(
+        route.provider.name,
+        (hopStats.byProvider.get(route.provider.name) ?? 0) + 1,
+      );
+      // The second attempt is the first time this reply left the provider it started with.
+      if (attempted.length === 2) hopStats.multiHop++;
       let status = 0;
       let timedOut = false;
       let text = '';
@@ -512,6 +531,13 @@ export function registerFreeTierGateway(
         totals[row.health] = (totals[row.health] ?? 0) + 1;
         return totals;
       }, {}),
+      chain: {
+        since: new Date(hopStats.since).toISOString(),
+        requests: hopStats.requests,
+        attempts: hopStats.attempts,
+        multiHop: hopStats.multiHop,
+        byProvider: Object.fromEntries(hopStats.byProvider),
+      },
       lastProbe: history[0]?.at ? new Date(history[0].at).toISOString() : null,
       probeIntervalMs: PROBE_INTERVAL_MS,
       history: history.map((probe) => ({

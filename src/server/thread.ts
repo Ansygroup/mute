@@ -115,13 +115,26 @@ const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
 const turnMaxWallClockMs = 30 * 60_000;
 // A transient model failure is retried a few times, with a growing delay between attempts.
-const readOnlyRetryDelaysMs = [2_000, 6_000, 15_000];
-const maxReadOnlyRetries = readOnlyRetryDelaysMs.length;
+const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
+
+// The delays between attempts, read from NOD_RETRY_DELAYS_MS when the operator set one.
+// A test sets it to zero to run the retry path without waiting the real delays out.
+function retryDelaysMs() {
+  const raw = process.env.NOD_RETRY_DELAYS_MS;
+  if (raw === undefined || raw.trim() === '') return defaultRetryDelaysMs;
+  const parsed = raw.split(',').map((part) => Number(part.trim()));
+  if (parsed.some((ms) => !Number.isFinite(ms) || ms < 0))
+    throw new Error('NOD_RETRY_DELAYS_MS must list non-negative milliseconds, comma separated.');
+  return parsed;
+}
+
+const maxReadOnlyRetries = defaultRetryDelaysMs.length;
 
 // The delay before attempt `attempt` runs again, in milliseconds.
 export function transientRetryDelayMs(attempt: number) {
-  const index = Math.min(Math.max(Math.trunc(attempt), 0), readOnlyRetryDelaysMs.length - 1);
-  return readOnlyRetryDelaysMs[index]!;
+  const delays = retryDelaysMs();
+  const index = Math.min(Math.max(Math.trunc(attempt), 0), delays.length - 1);
+  return delays[index]!;
 }
 
 // Failures a provider can recover from on its own, and failures it cannot.
@@ -2093,7 +2106,7 @@ export async function sweepExpiredTurns({
 }
 
 export async function reconcileQueuedTurns() {
-  if (stopping) return;
+  if (stopping) return [];
   const { rows } = await pool.query<{ thread_id: string }>(
     `SELECT DISTINCT u.thread_id FROM turns u JOIN threads th ON th.id=u.thread_id
      WHERE u.owner_id=$1 AND th.archived_at IS NULL AND u.status='queued'
@@ -2109,6 +2122,7 @@ export async function reconcileQueuedTurns() {
     [ownerId],
   );
   for (const row of rows) await sendDrain(undefined, row.thread_id);
+  return rows.map((row) => row.thread_id);
 }
 
 export async function sweepTurns({
@@ -2118,7 +2132,11 @@ export async function sweepTurns({
   await sweepExpiredTurns({ present, desktop }).catch((error) =>
     logFailure('turn_lease_sweep', error),
   );
-  await reconcileQueuedTurns().catch((error) => logFailure('thread_drain_failed', error));
+  const drained = await reconcileQueuedTurns().catch((error) => {
+    logFailure('thread_drain_failed', error);
+    return [] as string[];
+  });
+  return { drained };
 }
 
 async function takeQueuedMessages(turnId: string, sessionId: string, channel: string) {

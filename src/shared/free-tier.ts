@@ -85,15 +85,6 @@ export const freeTierDefaults: ReadonlyArray<{
   requestTokens?: number;
 }> = [
   {
-    provider: 'groq',
-    model: 'openai/gpt-oss-120b',
-    fallback: 'openai/gpt-oss-20b',
-    trainsOnPrompts: false,
-    // Groq refuses a request above 8,000 tokens per minute and counts the reply in that
-    // Number, so the prompt stops at 6,500 and leaves the rest for the answer.
-    requestTokens: 6_500,
-  },
-  {
     provider: 'gemini',
     model: 'gemini-flash-lite-latest',
     fallback: undefined,
