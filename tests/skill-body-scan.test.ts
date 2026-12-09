@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scanSkill } from '../src/shared/skill-scan.ts';
+import { knownToolsFor, scanSkill } from '../src/shared/skill-scan.ts';
 import { alwaysTaskTools, toolDefinitions } from '../src/runtime/tools.ts';
 
 const knownTools = new Set<string>([...Object.keys(toolDefinitions), ...alwaysTaskTools, 'nod']);
@@ -34,4 +34,14 @@ test('a clean skill passes', () => {
   const clean =
     'Read the file with `read`, run the project check with `bash`, then report what it printed.';
   assert.deepEqual(scanSkill(clean, knownTools), []);
+});
+
+test('a skill that declares the tool it calls passes, and the same skill without the declaration fails', () => {
+  const body = '# Notes\n\nSave the page with `notion_put_page`, then report the link.\n';
+  const declared = `---\nname: notes\ntools:\n  - notion_put_page\n---\n${body}`;
+  assert.deepEqual(scanSkill(declared, knownToolsFor(knownTools, declared)), []);
+  assert.deepEqual(
+    scanSkill(body, knownTools).map((finding) => finding.excerpt),
+    ['notion_put_page'],
+  );
 });

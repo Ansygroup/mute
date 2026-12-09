@@ -97,6 +97,32 @@ function lineOf(text: string, index: number) {
   return text.slice(0, index).split('\n').length;
 }
 
+/**
+ * The tools a skill says it uses. An app or MCP tool is not in this build's registry, so a skill
+ * that calls one declares it in frontmatter `tools:`; without the declaration the call is a
+ * finding, which is the point: the reader can see what the skill asks for.
+ */
+export function declaredTools(text: string): string[] {
+  const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (!frontmatter) return [];
+  const block = /^tools:[ \t]*(\[[^\]]*\]|(?:\r?\n[ \t]*-[^\n]*)+)/m.exec(frontmatter[1]);
+  if (!block) return [];
+  return block[1]
+    .split(/\r?\n|,/)
+    .map((entry) =>
+      entry
+        .replace(/^[ \t]*-/, '')
+        .trim()
+        .replace(/^['"]|['"]$/g, ''),
+    )
+    .filter(Boolean);
+}
+
+/** The known set for one skill: this build's tools plus whatever that skill declares. */
+export function knownToolsFor(base: Set<string>, text: string) {
+  return new Set<string>([...base, ...declaredTools(text)]);
+}
+
 /** Tool names the body names that the runtime does not have. */
 export function unknownToolNames(text: string, tools: Set<string>) {
   const findings: SkillFinding[] = [];

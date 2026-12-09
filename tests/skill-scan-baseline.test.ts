@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { scanSkill } from '../src/shared/skill-scan.ts';
+import { knownToolsFor, scanSkill } from '../src/shared/skill-scan.ts';
 import { alwaysTaskTools, toolDefinitions } from '../src/runtime/tools.ts';
 
 // Every skill installed before the body scan existed, with the number of findings it carried
@@ -19,7 +19,8 @@ const skills = readdirSync(runtimeSkills, { withFileTypes: true })
 
 test('a new or changed skill carries no new finding', () => {
   const failures = skills.flatMap(({ name, path }) => {
-    const count = scanSkill(readFileSync(path, 'utf8'), knownTools).length;
+    const text = readFileSync(path, 'utf8');
+    const count = scanSkill(text, knownToolsFor(knownTools, text)).length;
     const allowed = baseline[name] ?? 0;
     return count > allowed ? [`${name}: ${count} findings, baseline ${allowed}`] : [];
   });
