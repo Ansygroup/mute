@@ -153,6 +153,7 @@ import { createProjectMemory } from './project-memory.ts';
 import { createCodeGraph } from './code-graph.ts';
 import { useCodeGraph } from './code-graph-tool.ts';
 import { typescriptCodeGraphParser } from '../providers/typescript/code-graph-parser.ts';
+import { reviewTaskClose } from './task-review.ts';
 import {
   recordTaskExtraction,
   recordTaskHandoff,
@@ -1441,6 +1442,7 @@ async function initializeApplication(
       if (options.workers !== false) void procedureCurator.enqueue(taskId);
       void recordTaskHandoff(pool, ownerId, projectMemory, taskId)
         .then(() => recordTaskExtraction(pool, ownerId, projectMemory, taskId))
+        .then(() => reviewTaskClose(pool, ownerId, taskId))
         .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }))
         .then(() => projectResume?.settle());
     },
