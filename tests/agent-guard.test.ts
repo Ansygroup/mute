@@ -3972,6 +3972,12 @@ test('memory planning bounds pasted requests and recent owner messages', async (
   });
   const path = await memory.add({ area: 'preferences', text: 'Prefers synthetic amber light.' });
   const inputs: object[] = [];
+  const queries: string[] = [];
+  const find = memory.find.bind(memory);
+  memory.find = async (raw: unknown) => {
+    queries.push((raw as { query: string }).query);
+    return find(raw);
+  };
   const recall = createMemoryRecall({
     pool,
     ownerId: 'synthetic-owner',
@@ -3997,32 +4003,14 @@ test('memory planning bounds pasted requests and recent owner messages', async (
     signal: new AbortController().signal,
   } as Parameters<typeof recall.prepare>[0]);
   assert.equal(brief?.facts[0]?.path, path);
-  assert.equal(inputs.length, 2);
-  const input = inputs[0] as { request: string; recent: Array<{ text: string }> };
-  const ranking = inputs[1] as { request: string; mode: string; notes: Array<{ path: string }> };
-  assert.ok(input.request.length <= 4_000);
-  assert.equal(input.recent.length, 3);
-  assert.ok(input.recent.every(({ text }) => text.length <= 1_200));
-  assert.ok(input.recent.every((message) => !('audioCaption' in message)));
-  assert.ok(input.request.startsWith('Current question: '));
-  assert.ok(input.request.endsWith(' Current closing question.'));
-  assert.ok(input.request.includes('\n[Middle of message omitted]\n'));
-  for (const message of input.recent) {
-    assert.ok(message.text.includes('\n[Middle of message omitted]\n'));
-  }
-  for (const message of input.recent.slice(0, 2)) {
-    assert.ok(message.text.startsWith('Earlier request: '));
-    assert.ok(message.text.endsWith(' Earlier closing request.'));
-  }
-  assert.ok(input.recent[2].text.startsWith('Audio caption: '));
-  assert.ok(input.recent[2].text.endsWith(' Audio closing transcript.'));
-  assert.ok(!JSON.stringify(input).includes('MIDDLE_'));
-  assert.equal(ranking.request, input.request);
-  assert.equal(ranking.mode, 'recall');
-  assert.deepEqual(
-    ranking.notes.map(({ path: notePath }) => notePath),
-    [path],
-  );
+  assert.equal(inputs.length, 0, 'recall asks no model');
+  assert.equal(queries.length, 1);
+  const [query] = queries;
+  assert.ok(query.length <= 4_000);
+  assert.ok(query.startsWith('Current question: '));
+  assert.ok(query.endsWith(' Current closing question.'));
+  assert.ok(query.includes('\n[Middle of message omitted]\n'));
+  assert.ok(!query.includes('MIDDLE_'));
 });
 
 test('memory selection spend reaches the session check-in before the agent opens', async () => {
