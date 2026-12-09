@@ -28,28 +28,45 @@ function run(
     const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     const chunks: Buffer[] = [];
     const errors: Buffer[] = [];
+    let settled = false;
+    // The failure that stopped the run, kept until the process itself has exited.
+    let stopped: Error | undefined;
     const finish = (error: Error | null, out?: Buffer) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
       if (error) reject(error);
       else resolve(out!);
     };
-    const onAbort = () => {
+    // Stopping a run kills the process and settles on its own exit, so no callback outlives
+    // The reply, and a child that spawned children of its own cannot hold the caller either.
+    const stop = (error: Error) => {
+      if (stopped) return;
+      stopped = error;
       child.kill('SIGKILL');
-      finish(new DOMException('The operation was cancelled.', 'AbortError'));
+      setTimeout(() => finish(stopped!), 2_000).unref();
     };
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL');
-      finish(new SpeechProviderError(`${command} took too long. Try a shorter input.`));
-    }, timeoutMs);
+    const onAbort = () => stop(new DOMException('The operation was cancelled.', 'AbortError'));
+    const timer = setTimeout(
+      () => stop(new SpeechProviderError(`${command} took too long. Try a shorter input.`)),
+      timeoutMs,
+    );
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) return onAbort();
     child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
     child.stderr.on('data', (chunk: Buffer) => errors.push(chunk));
-    child.once('error', (error) =>
-      finish(new SpeechProviderError(`${command} failed: ${error.message}`)),
-    );
+    // A process that never started has no exit to wait for, so its error settles at once.
+    child.once('error', (error) => {
+      stopped ??= new SpeechProviderError(`${command} failed: ${error.message}`);
+      finish(stopped);
+    });
+    // The child's own exit, which a killed process reports even while its pipes stay open.
+    child.once('exit', () => {
+      if (stopped) finish(stopped);
+    });
     child.once('close', (code) => {
+      if (stopped) return finish(stopped);
       if (code === 0) return finish(null, Buffer.concat(chunks));
       const detail =
         Buffer.concat(errors).toString('utf8').trim().split('\n').pop() ?? `exit ${code}`;
