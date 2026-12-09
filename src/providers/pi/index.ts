@@ -1458,16 +1458,20 @@ export function createPiAgent(options: {
        * something first holds its reply tool out of the request, and gets it back the moment the
        * save lands, so the withheld set is read again before every model call.
        */
-      const offerable = session.getActiveToolNames();
+      const heldOut = new Set<string>();
       const offer = () => {
         const held = new Set(input.withheldTools?.() ?? []);
-        const wanted = offerable.filter((name) => !held.has(name));
-        if (input.withheldTools)
-          console.log(`[offer] withheld=${[...held].join(',')} offered=${wanted.join(',')}`);
         const current = session.getActiveToolNames();
-        if (wanted.length === current.length && wanted.every((name, at) => name === current[at]))
+        const next = current.filter((name) => !held.has(name));
+        // Only the withheld names change hands; a tool loaded later or kept by the budget survives.
+        for (const name of heldOut) if (!held.has(name) && !next.includes(name)) next.push(name);
+        for (const name of held) if (current.includes(name)) heldOut.add(name);
+        for (const name of heldOut) if (!held.has(name)) heldOut.delete(name);
+        if (input.withheldTools)
+          console.log(`[offer] withheld=${[...held].join(',')} offered=${next.join(',')}`);
+        if (next.length === current.length && next.every((name, at) => name === current[at]))
           return;
-        session.setActiveToolsByName(wanted);
+        session.setActiveToolsByName(next);
       };
       offer();
       if (disposed) {
