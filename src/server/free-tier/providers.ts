@@ -38,6 +38,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: '@cf/openai/gpt-oss-120b',
     keyEnv: 'CLOUDFLARE_WORKERS_AI_API_KEY',
     needs: ['CLOUDFLARE_ACCOUNT_ID'],
+    // The only provider whose terms allow the owner's own content: Cloudflare states it does
+    // Not use Customer Content to train, and keeps no data for ordinary requests.
+    ownerContent: true,
     // Measured 2026-12-09 on this account: 0.35-0.68 s to first token. The free plan allows
     // 10,000 Neurons a day. `@cf/zai-org/glm-5.3` answers 403 "not available on the Workers
     // Free plan", so a model here has to be answered before it is trusted.
@@ -59,7 +62,24 @@ export const freeTierChain: readonly FreeProvider[] = [
     // One of the slugs whose providers all answer "does not train" in OpenRouter's own table.
     // The two controls below are sent with every request rather than trusted to the account.
     trainsOnPrompts: false,
-    requestExtras: { provider: { data_collection: 'deny', zdr: true } },
+    // `zdr: true` only inherits the account's safety-retention setting (OpenRouter's own docs),
+    // So the request names the providers it may use instead: each one answers "does not train"
+    // In OpenRouter's table, and `data_collection: 'deny'` keeps a retaining provider out.
+    requestExtras: {
+      provider: {
+        data_collection: 'deny',
+        only: [
+          'nvidia',
+          'google',
+          'particle-ai',
+          'meta',
+          'cloudflare',
+          'groq',
+          'deepinfra',
+          'fireworks',
+        ],
+      },
+    },
   },
   {
     name: 'gemini',

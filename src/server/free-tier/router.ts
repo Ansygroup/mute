@@ -29,6 +29,12 @@ export interface FreeProvider {
   /** True when the provider's terms allow it to train on what is sent to it. */
   trainsOnPrompts?: boolean;
   /**
+   * True only for a provider whose terms allow the owner's own content: zero retention and no
+   * training, stated by the provider itself. Owner content goes nowhere else, and when no such
+   * provider can serve, the request fails instead of falling back.
+   */
+  ownerContent?: boolean;
+  /**
    * Fields this provider needs in the request body on every call, such as the privacy
    * controls OpenRouter accepts. Merged before the model, so they can never replace it.
    */
