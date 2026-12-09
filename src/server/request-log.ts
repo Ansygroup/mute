@@ -1,12 +1,15 @@
 import {
   ProviderBusy,
   paceDelay,
+  paceInterval,
   providerWaitLimitMs,
   retryBackoffMs,
   serialHosts,
   serialized,
   turnWouldOverrun,
 } from './request-queue.ts';
+import { freeTierChain } from './free-tier/providers.ts';
+import { providerConfigured } from './free-tier/router.ts';
 
 /**
  * Measures what an outgoing model request actually carries, before it is sent.
@@ -415,12 +418,19 @@ export function instrumentFetch(
     }
     if (serialHosts.has(provider)) {
       const now = Date.now();
+      // A host that answers one request at a time only needs its own interval kept when no
+      // Other provider can take the call; otherwise a short gap is enough and the router
+      // Moves on when the host refuses.
+      const hasAlternative = freeTierChain.some(
+        (entry) => entry.name !== provider && providerConfigured(entry),
+      );
+      const interval = paceInterval(hasAlternative);
       const startedAt = turnStartedAt.get(provider) ?? now;
       if (now - startedAt > providerWaitLimitMs) {
         turnStartedAt.set(provider, now);
       }
       const turnStart = turnStartedAt.get(provider) ?? now;
-      const wait = paceDelay(lastCallAt.get(provider) ?? 0, now);
+      const wait = paceDelay(lastCallAt.get(provider) ?? 0, now, interval);
       if (wait > 0 && turnWouldOverrun(turnStart, now, wait)) {
         tally.failed += 1;
         tally.rejected += 1;

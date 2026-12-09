@@ -10,14 +10,26 @@
 export const serialHosts: ReadonlySet<string> = new Set(['text.pollinations.ai']);
 
 /**
- * The shortest gap a free provider leaves between two replies from one address.
+ * The gap this app leaves between two calls to the same host when another provider can
+ * take the request instead. It only keeps a burst off one address; when the host answers
+ * 402 or 429 the router moves to the next provider rather than waiting out the window.
+ */
+export const minimumProviderIntervalMs = 1_500;
+
+/**
+ * The gap kept when no other provider can take the request.
  *
  * Measured 2026-12-09 against text.pollinations.ai: a 200, a 3,000 and a 12,000 character
  * request all answered 402 FREE_LIMIT "Free limit reached: 1 reply every 45 seconds per IP",
- * so the ceiling is the clock, not the size. A ladder of 2/4/8/16/30 seconds lands inside
- * that window every time: the request is refused for being early, not for being big.
+ * so the ceiling is the clock, not the size. With nowhere to fail over to, waiting is the
+ * only way the second call of a turn can succeed at all.
  */
-export const minimumProviderIntervalMs = 45_000;
+export const soleProviderIntervalMs = 45_000;
+
+/** The interval to keep: short when another provider can serve, the host's own when none can. */
+export function paceInterval(hasAlternative: boolean): number {
+  return hasAlternative ? minimumProviderIntervalMs : soleProviderIntervalMs;
+}
 
 /** How long to wait before each retry: never sooner than the provider's own interval. */
 export const retryBackoffMs = [45_000, 60_000] as const;

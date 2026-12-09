@@ -344,6 +344,7 @@ export function registerFreeTierGateway(
       let timedOut = false;
       let text = '';
       let retryAfterMs: number | undefined;
+      const callStartedAt = Date.now();
       try {
         const upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
@@ -378,6 +379,16 @@ export function registerFreeTierGateway(
         cooldownUntil: route.state.cooldownUntil || undefined,
         at,
       });
+      // One line per attempt: which provider served, how long it took, and why it did not.
+      const elapsedMs = at - callStartedAt;
+      if (ok)
+        console.info(
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms`,
+        );
+      else
+        console.warn(
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${route.state.lastReason ?? (timedOut ? 'timeout' : 'unknown')}`,
+        );
       if (ok) {
         const answer = sanitizeAnswer(text, body.model);
         if (cacheOn) {

@@ -29,6 +29,12 @@ export interface FreeProvider {
   /** True when the provider's terms allow it to train on what is sent to it. */
   trainsOnPrompts?: boolean;
   /**
+   * False when the endpoint cannot stream: a caller that needs tokens as they arrive
+   * must not pick it. Absent means it streams, which every OpenAI-compatible endpoint in
+   * the chain does.
+   */
+  streaming?: boolean;
+  /**
    * True when the provider is not part of the default route: it is only used when
    * the caller asks for it explicitly (`allowOptIn`), so content that belongs to the
    * owner's work never reaches a provider that may train on it by default.
