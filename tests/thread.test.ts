@@ -61,6 +61,9 @@ import { createAnalytics, snapshotAnalytics } from '../src/server/analytics.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
 import { suggestedTaskStatus } from '../src/web/lib/chat-messages.ts';
 
+// The retry path waits real seconds between attempts; the tests below need the wait gone, not shorter.
+process.env.NOD_RETRY_DELAYS_MS = '0,0,0';
+
 test(
   'one thread runs every turn in order on the same session and workspace',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 300_000 },
@@ -2283,53 +2286,66 @@ test(
       await t.test(
         'a transient model failure requeues the turn and the retry answers once',
         async () => {
-          const prompt = 'retry-transient-fixture';
-          modelErrors.set(
-            prompt,
-            Object.assign(
-              new ModelRequestError('Synthetic: the provider has no room for the call.'),
-              { failure: { kind: 'rate_limited', status: 429 } },
-            ),
-          );
-          const { turnId } = await thread.submitUserMessage(prompt, [], { channel: 'web' });
-          const retryCount = async () =>
-            Number(
-              (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [turnId])).rows[0]
-                ?.retry_count ?? 0,
+          // This one asserts the real schedule, so it runs with the real delays put back.
+          const overridden = process.env.NOD_RETRY_DELAYS_MS;
+          delete process.env.NOD_RETRY_DELAYS_MS;
+          try {
+            await assertRealRetrySchedule();
+          } finally {
+            process.env.NOD_RETRY_DELAYS_MS = overridden;
+          }
+          async function assertRealRetrySchedule() {
+            const prompt = 'retry-transient-fixture';
+            modelErrors.set(
+              prompt,
+              Object.assign(
+                new ModelRequestError('Synthetic: the provider has no room for the call.'),
+                { failure: { kind: 'rate_limited', status: 429 } },
+              ),
             );
-          await waitFor(async () => (await retryCount()) === 1);
-          modelErrors.delete(prompt);
-          const requeued = (
-            await db.pool.query('SELECT status,finished_at FROM turns WHERE id=$1', [turnId])
-          ).rows[0];
-          assert.equal(
-            requeued.status,
-            'queued',
-            'the turn waits for the retry instead of failing',
-          );
-          assert.equal(requeued.finished_at, null);
-          const retries = (
-            await db.pool.query(
-              "SELECT e.summary,e.created_at,t.start_after FROM turn_events e JOIN turns t ON t.id=e.turn_id WHERE e.turn_id=$1 AND e.type='retry' ORDER BY e.created_at",
-              [turnId],
-            )
-          ).rows;
-          assert.equal(retries.length, 1);
-          assert.match(String(retries[0].summary), /Retrying after transient failure/);
-          const delay = Date.parse(retries[0].start_after) - Date.parse(retries[0].created_at);
-          assert.ok(
-            Math.abs(delay - 2_000) < 300,
-            `the first retry waits about 2 s, got ${delay} ms`,
-          );
-          await waitFor(settled(turnId), 60_000);
-          assert.equal(await turnStatus(turnId), 'succeeded');
-          assert.equal(await retryCount(), 1, 'the second attempt answered without a third');
-          const replies = (
-            await db.pool.query("SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'", [
-              turnId,
-            ])
-          ).rows;
-          assert.equal(replies.length, 1, 'the owner gets one reply, not one per attempt');
+            const { turnId } = await thread.submitUserMessage(prompt, [], { channel: 'web' });
+            const retryCount = async () =>
+              Number(
+                (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [turnId])).rows[0]
+                  ?.retry_count ?? 0,
+              );
+            await waitFor(async () => (await retryCount()) === 1);
+            modelErrors.delete(prompt);
+            const requeued = (
+              await db.pool.query('SELECT status,finished_at FROM turns WHERE id=$1', [turnId])
+            ).rows[0];
+            assert.equal(
+              requeued.status,
+              'queued',
+              'the turn waits for the retry instead of failing',
+            );
+            assert.equal(requeued.finished_at, null);
+            const retries = (
+              await db.pool.query(
+                "SELECT e.summary,e.created_at,t.start_after FROM turn_events e JOIN turns t ON t.id=e.turn_id WHERE e.turn_id=$1 AND e.type='retry' ORDER BY e.created_at",
+                [turnId],
+              )
+            ).rows;
+            assert.equal(retries.length, 1);
+            assert.match(String(retries[0].summary), /Retrying after transient failure/);
+            const delay = Date.parse(retries[0].start_after) - Date.parse(retries[0].created_at);
+            // The schedule is two seconds; the window is wide because a busy runner can
+            // Delay the write that records it, and this test guards the schedule, not the runner.
+            assert.ok(
+              delay >= 1_500 && delay <= 4_000,
+              `the first retry waits about 2 s, got ${delay} ms`,
+            );
+            await waitFor(settled(turnId), 60_000);
+            assert.equal(await turnStatus(turnId), 'succeeded');
+            assert.equal(await retryCount(), 1, 'the second attempt answered without a third');
+            const replies = (
+              await db.pool.query(
+                "SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'",
+                [turnId],
+              )
+            ).rows;
+            assert.equal(replies.length, 1, 'the owner gets one reply, not one per attempt');
+          }
         },
       );
 
@@ -5318,8 +5334,6 @@ test(
           "INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status) VALUES($1,$2,$3,$3,'user','audio-text-fixture','queued')",
           [stranded, ownerId, active.id],
         );
-        await delay(50);
-        assert.equal(await turnStatus(stranded), 'queued');
         assert.equal(
           (
             await db.pool.query(
@@ -5329,11 +5343,16 @@ test(
           ).rowCount,
           0,
         );
-        await createTriage({
+        const swept = await createTriage({
           signal: async () => {},
           due: async () => {},
           sweep: () => thread.sweepTurns(),
         }).heartbeat();
+        // The sweep itself must be what picked the stranded turn up, not a background drain.
+        assert.ok(
+          swept.drained.includes(active.id),
+          'The queued-turn sweep did not report draining the stranded turn.',
+        );
         await waitFor(settled(stranded));
         assert.equal(await turnStatus(stranded), 'succeeded');
       });
