@@ -100,6 +100,7 @@ import { createDiscoveredConnections } from './discovered-connections.ts';
 import { bundledApps } from './app-catalog.ts';
 import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
+import { createTranslatorMode } from './translator-mode.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
@@ -1659,6 +1660,10 @@ async function initializeApplication(
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const unrestricted = adapters.unrestricted?.enabled === true;
   const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
+  const translatorMode = createTranslatorMode(
+    (text, values) => pool.query(text, values as unknown[]),
+    ownerId,
+  );
   const localFiles = createLocalFiles(pool, ownerId, {
     dataRoot,
     home: adapters.localFilesHome,
@@ -3473,6 +3478,7 @@ async function initializeApplication(
   integrations.registerRoutes(app);
   localFiles.registerRoutes(app);
   computerUse.registerRoutes(app);
+  translatorMode.registerRoutes(app);
   personal.registerRoutes(app);
   scheduleIdeas.registerRoutes(app);
   phoneOffer.registerRoutes(app);
