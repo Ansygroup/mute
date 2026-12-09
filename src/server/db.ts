@@ -143,6 +143,7 @@ export async function initializeDatabase() {
       name text NOT NULL, arguments_chars integer NOT NULL, result_chars integer NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE tool_usage ADD COLUMN IF NOT EXISTS paths text[];
     CREATE INDEX IF NOT EXISTS tool_usage_age ON tool_usage(created_at);
     CREATE INDEX IF NOT EXISTS tool_usage_name ON tool_usage(owner_id,name,created_at);
     CREATE TABLE IF NOT EXISTS messages (

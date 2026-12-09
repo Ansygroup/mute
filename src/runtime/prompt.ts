@@ -342,6 +342,13 @@ export function previousFailureForRequest(error: string) {
   return untrustedBlock('previous turn error', shorten(error, PREVIOUS_FAILURE_CHARS));
 }
 
+// The project's brief reaches the request as data: its entries are written by tasks and
+// Reflections, so it can never read as the owner's words.
+function taskForRequest(task: RuntimeContext['taskContext']) {
+  if (!task?.projectBrief) return task ?? null;
+  return { ...task, projectBrief: untrustedBlock('project brief', task.projectBrief) };
+}
+
 function requestParts(
   context: RuntimeContext,
   resumed: boolean,
@@ -361,7 +368,7 @@ function requestParts(
   const silence = mode === 'background' && !context.proactivity ? unanswered(context) : '';
   const data = {
     mode,
-    task: context.taskContext ?? null,
+    task: taskForRequest(context.taskContext),
     taskLedger: taskLedger(context.tasks ?? []),
     ...(context.approvals?.length ? { approvals: context.approvals } : {}),
     channel: context.channel || 'web',
