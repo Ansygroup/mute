@@ -16,10 +16,13 @@ on:
       - '!**/*.md'
       - 'src/**/*.md'
 
-# A new push to the same branch makes the previous run pointless: cancel it.
+# A new push to a pull request makes the previous run pointless: cancel it, one group per branch.
+# A push to main is not that: two merges that land seconds apart are two different commits, and the
+# first one still needs its own full check. Keying main on the ref cancelled it, so a commit could
+# reach main with no run of its own ever finishing. Main is keyed on the commit instead.
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
