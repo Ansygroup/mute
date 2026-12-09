@@ -36,6 +36,14 @@ const freeTierPatterns = [
 ] as const;
 
 /**
+ * The local gateway the app itself calls: `<loopback>:<port>/v1/free-tier`. Measured 2026-12-09
+ * on a live app turn: the connection pointed here, this list did not recognise it, and the turn
+ * carried full declarations, `send_message` alone 16,262 characters of a 47,445-character request.
+ * A loopback host serves the owner's own machine, so it carries no provider quota to protect.
+ */
+const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
  * Whether an endpoint is a free-tier endpoint. Compares host and path after
  * normalisation (lowercase host, trailing slashes removed) and requires a full
  * match, so a paid endpoint that merely shares a prefix is never treated as free.
@@ -56,6 +64,7 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
   const parsed = new URL(value);
   const host = parsed.host.toLowerCase();
   const path = parsed.pathname.replace(/\/+$/, '');
+  if (loopbackHosts.has(parsed.hostname.toLowerCase()) && path === '/v1/free-tier') return true;
   return freeTierPatterns.some((pattern) => pattern.host === host && pattern.path.test(path));
 }
 
