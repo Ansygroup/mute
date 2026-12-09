@@ -1453,6 +1453,23 @@ export function createPiAgent(options: {
         ['mute_tool_search', 'send_message', 'apps'],
       );
       if (contextBudget.dropped.length) session.setActiveToolsByName(contextBudget.kept);
+      /*
+       * The tools this turn may offer once nothing is being held back. A turn that has to save
+       * something first holds its reply tool out of the request, and gets it back the moment the
+       * save lands, so the withheld set is read again before every model call.
+       */
+      const offerable = session.getActiveToolNames();
+      const offer = () => {
+        const held = new Set(input.withheldTools?.() ?? []);
+        const wanted = offerable.filter((name) => !held.has(name));
+        if (input.withheldTools)
+          console.log(`[offer] withheld=${[...held].join(',')} offered=${wanted.join(',')}`);
+        const current = session.getActiveToolNames();
+        if (wanted.length === current.length && wanted.every((name, at) => name === current[at]))
+          return;
+        session.setActiveToolsByName(wanted);
+      };
+      offer();
       if (disposed) {
         session.dispose();
         throw new Error('The agent service has stopped.');
@@ -1460,6 +1477,7 @@ export function createPiAgent(options: {
 
       const prepare = session.agent.prepareRequest;
       session.agent.prepareRequest = async (request, signal) => {
+        offer();
         for (const { sourceEntry, messages } of manager.buildSessionProjection().entries) {
           if (messages.length !== 1) continue;
           const message = messages[0]!;
