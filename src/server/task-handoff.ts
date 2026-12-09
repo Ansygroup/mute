@@ -9,7 +9,7 @@ import {
 } from './project-memory.ts';
 import { checkProjectWiki, projectWiki } from './project-wiki.ts';
 import { projectBrief } from './project-brief.ts';
-import { extractionFrom, recordExtraction } from './project-extract.ts';
+import { extractionFrom, orderPaths, recordExtraction } from './project-extract.ts';
 
 const line = z.string().trim().min(1).max(200);
 const lines = z.array(line).max(20);
@@ -120,11 +120,15 @@ export async function recordTaskExtraction(
     )
   ).rows;
   const paths = (
-    await pool.query<{ path: string }>(
-      `SELECT DISTINCT p AS path FROM tool_usage tu
+    await pool.query<{ path: string; edited: boolean; uses: number }>(
+      `SELECT p AS path,
+         bool_or(tu.name ~* '(write|edit|create|patch|apply|rename|move)') AS edited,
+         count(*)::int AS uses
+       FROM tool_usage tu
        JOIN turns u ON u.id=tu.turn_id AND u.owner_id=tu.owner_id
        CROSS JOIN LATERAL unnest(tu.paths) AS p
-       WHERE u.task_id=$1 AND u.owner_id=$2 AND tu.paths IS NOT NULL LIMIT 20`,
+       WHERE u.task_id=$1 AND u.owner_id=$2 AND tu.paths IS NOT NULL
+       GROUP BY p ORDER BY edited DESC, uses DESC, p LIMIT 40`,
       [taskId, ownerId],
     )
   ).rows;
@@ -135,7 +139,7 @@ export async function recordTaskExtraction(
     extractionFrom({
       note: row.result,
       messages: messages.map((message) => message.text),
-      paths: paths.map((path) => path.path),
+      paths: orderPaths(paths),
     }),
   );
 }

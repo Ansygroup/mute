@@ -27,6 +27,23 @@ const ruleArabic =
   /^(?:ممنوع|بلاش|لازم|عايز|عاوز|متنساش|متنسى|متلمس|متعمل|متبعت|متكلم|متغير|متضيف|متفتح|متكتب|متحاول|متفكر)/;
 const question = /[?؟]\s*$/;
 
+export type PathUse = { path: string; edited: boolean; uses: number };
+
+/*
+ * The file map is a map, not an archive: where the work lives, not everything the task opened.
+ * A path a write, edit, create or patch named comes first, then one the task read more than once,
+ * then a single read, and only what is left over after twenty is dropped.
+ */
+export function orderPaths(rows: readonly PathUse[], limit = fileLimit) {
+  return [...rows]
+    .sort(
+      (a, b) =>
+        Number(b.edited) - Number(a.edited) || b.uses - a.uses || a.path.localeCompare(b.path),
+    )
+    .map((row) => row.path)
+    .slice(0, limit);
+}
+
 export type Extraction = { decisions: string[]; rules: string[]; files: string[] };
 
 function clean(text: string, limit = 200) {

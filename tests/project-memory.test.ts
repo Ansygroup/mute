@@ -35,7 +35,12 @@ import { nodTools } from '../src/runtime/tools.ts';
 import type { Turn } from '../src/runtime/turn.ts';
 import { reviewCount, reviewFinish, reviewWork } from '../src/server/project-review.ts';
 import { useProjectMemory } from '../src/server/task-handoff.ts';
-import { extractionFrom, fileMapTitle, recordExtraction } from '../src/server/project-extract.ts';
+import {
+  extractionFrom,
+  fileMapTitle,
+  orderPaths,
+  recordExtraction,
+} from '../src/server/project-extract.ts';
 
 describe('project memory', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }, () => {
   async function fixture() {
@@ -1286,6 +1291,21 @@ describe('memory extraction', () => {
       paths: ['src/from-a-call.ts'],
     });
     assert.deepEqual(extraction.files, ['src/from-a-call.ts', 'src/named.ts']);
+  });
+
+  test('an edited path comes first, then a file read twice, then a single read', () => {
+    const paths = orderPaths([
+      { path: 'src/read-once.ts', edited: false, uses: 1 },
+      { path: 'src/read-twice.ts', edited: false, uses: 3 },
+      { path: 'src/edited.ts', edited: true, uses: 1 },
+    ]);
+    assert.deepEqual(paths, ['src/edited.ts', 'src/read-twice.ts', 'src/read-once.ts']);
+    const many = Array.from({ length: 25 }, (_, index) => ({
+      path: `src/f${index}.ts`,
+      edited: true,
+      uses: 1,
+    }));
+    assert.equal(orderPaths(many).length, 20, 'twenty, and the tail goes');
   });
 
   test('the file map is one entry updated in place, and nothing is written twice', async () => {

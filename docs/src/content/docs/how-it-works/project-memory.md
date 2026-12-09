@@ -97,7 +97,8 @@ costs nothing and cannot invent an entry. What it writes is a fact or a decision
 idea, so text that arrives during a task cannot turn into work by itself. Every entry passes the
 same gate check the tool uses, and a line that would touch the gates is dropped. The file map is one
 entry, titled `Files the work touched`, that is updated in place, so a project does not grow an entry
-per pass.
+per pass. It is a map, not an archive: a file a write or edit touched comes first, then one the task
+read more than once, then a single read, and the tail after twenty is dropped.
 
 ## Self review
 
