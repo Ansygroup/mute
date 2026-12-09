@@ -26,9 +26,10 @@ test('a refusal to run two requests at once is tried again and then succeeds', a
   try {
     const response = await globalThis.fetch('https://text.pollinations.ai/openai', {});
     assert.equal(response.status, 200);
-    // The provider answers one reply every 45 seconds, so the first retry waits that long.
+    // A 429 is what moves the router to the next provider, so the retry here is short and
+    // Never waits out the host's own 45-second window.
     assert.ok(
-      log.some((line) => line.startsWith('[retry] text.pollinations.ai attempt=1 waited=45000ms')),
+      log.some((line) => line.startsWith('[retry] text.pollinations.ai attempt=1 waited=2000ms')),
       log.join(' | '),
     );
   } finally {

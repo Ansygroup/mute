@@ -320,6 +320,11 @@ export function registerFreeTierGateway(
 
   const cacheKey = (raw: string) => createHash('sha256').update(raw).digest('hex');
 
+  app.get('/v1/models', async () => ({
+    object: 'list',
+    data: [{ id: 'free-tier', object: 'model', created: 0, owned_by: 'mute' }],
+  }));
+
   app.post('/v1/chat/completions', async (request, reply) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     const raw = JSON.stringify(body);
@@ -374,6 +379,7 @@ export function registerFreeTierGateway(
           headers: authHeaders(route.key.secret),
           body: JSON.stringify({
             ...body,
+            ...route.provider.requestExtras,
             model: route.provider.model,
             ...(wantsStream ? { stream: true } : {}),
           }),

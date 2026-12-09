@@ -1,126 +1,113 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import Fastify from 'fastify';
 import {
-  blockedMessage,
-  hasFileContent,
-  providerDecision,
-  trainsOnPrompts,
-} from '../src/shared/no-training.ts';
-import { createRouterState, pickRoute, type FreeProvider } from '../src/server/free-tier/router.ts';
+  createRouterState,
+  pickRoute as rawPickRoute,
+  type FreeProvider,
+} from '../src/server/free-tier/router.ts';
+import { registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
+import { freeTierChain } from '../src/server/free-tier/providers.ts';
+import { isFreeTierBaseUrl } from '../src/shared/free-tier.ts';
 
-const attachment = { role: 'user', content: [{ type: 'image' }, { type: 'text', text: 'look' }] };
-const plain = { role: 'user', content: [{ type: 'text', text: 'مرحبا' }] };
-const fileResult = { role: 'toolResult', toolName: 'read', content: [{ type: 'text', text: 'x' }] };
+// The owner decided on 2026-12-09: "خليها بتدرّب على البيانات، ما يهمني. أي برنامج أي حد
+// يديك API، يتدرّب ما يتدرّب، مش مهم" (let it train on the data, I don't care; any program
+// That gives you an API, training or not, doesn't matter). The training gate that used to
+// Live here is gone, so these tests hold the new rule: every configured provider serves any
+// Content, and the one thing still closed is a secret reaching a prompt.
 
-test('the endpoints that may train on content are named exactly, not by prefix', () => {
-  assert.equal(trainsOnPrompts('https://generativelanguage.googleapis.com/v1beta'), true);
-  assert.equal(trainsOnPrompts('https://generativelanguage.googleapis.com/v1beta/openai/'), true);
-  assert.equal(trainsOnPrompts('https://openrouter.ai/api/v1'), true);
-  assert.equal(trainsOnPrompts('https://api.groq.com/openai/v1'), false);
-  assert.equal(
-    trainsOnPrompts('https://aiplatform.googleapis.com/v1'),
-    false,
-    'paid Vertex is not unpaid Gemini',
-  );
-  assert.equal(
-    trainsOnPrompts('https://openrouter.ai.example.com/v1'),
-    false,
-    'a look-alike host is not OpenRouter',
-  );
-  assert.equal(trainsOnPrompts(undefined), false);
+const pickRoute = (
+  chain: Parameters<typeof rawPickRoute>[0],
+  state: Parameters<typeof rawPickRoute>[1],
+  now?: number,
+) => rawPickRoute(chain, state, now, {});
+
+const keyless: FreeProvider = { name: 'keyless', baseUrl: 'http://a', model: 'a-1' };
+const mayTrain: FreeProvider = {
+  name: 'may-train',
+  baseUrl: 'http://t',
+  model: 't-1',
+  keyEnv: 'T_KEY',
+  trainsOnPrompts: true,
+  optIn: true,
+};
+const noTraining: FreeProvider = {
+  name: 'no-training',
+  baseUrl: 'http://n',
+  model: 'n-1',
+  keyEnv: 'N_KEY',
+  trainsOnPrompts: false,
+};
+
+test('owner content is served by a provider with no key', () => {
+  const route = pickRoute([keyless], createRouterState());
+  assert.equal(route?.provider.name, 'keyless');
 });
 
-test('file content means an attached file or a result from a file tool', () => {
-  assert.equal(hasFileContent([plain]), false, 'a typed message is not file content');
-  assert.equal(hasFileContent([attachment]), true);
-  assert.equal(hasFileContent([plain, fileResult]), true);
-  assert.equal(hasFileContent([]), false);
+test('a provider that may train on content is not skipped', () => {
+  process.env.T_KEY = 'train-key';
+  const route = pickRoute([mayTrain], createRouterState());
+  assert.equal(route?.provider.name, 'may-train');
+  delete process.env.T_KEY;
 });
 
-test('a file request does not go to a provider that may train on it', () => {
-  const decision = providerDecision('https://generativelanguage.googleapis.com/v1beta', [
-    attachment,
-  ]);
-  assert.equal(decision.allowed, false);
-  if (decision.allowed === false) {
-    assert.match(decision.reason, /generativelanguage\.googleapis\.com/);
-    assert.match(decision.reason, /Groq/);
+test('the chain still puts the no-training provider first when it is listed first', () => {
+  process.env.T_KEY = 'train-key';
+  process.env.N_KEY = 'plain-key';
+  const route = pickRoute([noTraining, mayTrain], createRouterState());
+  assert.equal(route?.provider.name, 'no-training');
+  delete process.env.T_KEY;
+  delete process.env.N_KEY;
+});
+
+test('NVIDIA NIM is in the chain and its endpoint is a free-tier endpoint', () => {
+  const nvidia = freeTierChain.find((provider) => provider.name === 'nvidia');
+  assert.ok(nvidia);
+  assert.equal(nvidia.baseUrl, 'https://integrate.api.nvidia.com/v1');
+  assert.equal(nvidia.keyEnv, 'NVIDIA_API_KEY');
+  assert.equal(isFreeTierBaseUrl(nvidia.baseUrl), true);
+  // A reasoning model with thinking on spends its whole budget before any content, so the
+  // Entry turns thinking off for every request rather than trusting a caller to do it.
+  assert.deepEqual(nvidia.requestExtras, { chat_template_kwargs: { enable_thinking: false } });
+});
+
+test('a slug that answers with no content is not in the default route', () => {
+  // `liquid/lfm-3-1.7b:free` was fast and empty: 40 completion tokens, all reasoning, content
+  // Null. It stays out of the chain until a budget that reaches a real reply is measured.
+  const models = freeTierChain.map((provider) => provider.model);
+  assert.equal(models.includes('liquid/lfm-3-1.7b:free'), false);
+  assert.ok(models.includes('meta/muse-ember-1.1:free'));
+});
+
+test('no provider entry carries a training gate any more', () => {
+  for (const provider of freeTierChain) {
+    assert.equal('ownerContent' in provider, false, provider.name);
+    assert.equal('optIn' in provider, false, provider.name);
   }
 });
 
-test('the same provider still serves a plain typed message', () => {
-  assert.deepEqual(providerDecision('https://generativelanguage.googleapis.com/v1beta', [plain]), {
-    allowed: true,
+test('a provider key is sent as a header and never lands in the prompt', async () => {
+  process.env.N_KEY = 'plain-key-value-1234567890';
+  let seen: { body: string; authorization: string | null } | undefined;
+  const fetchFn = (async (_url: string, init: RequestInit) => {
+    const headers = new Headers(init.headers);
+    seen = { body: String(init.body ?? ''), authorization: headers.get('authorization') };
+    return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, { chain: [noTraining], fetchFn, probe: false });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'mute', messages: [{ role: 'user', content: 'hello' }] },
   });
-});
-
-test('a provider that does not train keeps file requests', () => {
-  assert.deepEqual(providerDecision('https://api.groq.com/openai/v1', [attachment, fileResult]), {
-    allowed: true,
-  });
-});
-
-test('the refusal names the host and says what to switch to', () => {
-  const message = blockedMessage('https://openrouter.ai/api/v1');
-  assert.match(message, /openrouter\.ai/);
-  assert.match(message, /was not sent your files/);
-});
-
-test('the default route never picks a provider that may train on content', async () => {
-  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
-  process.env.GEMINI_API_KEY = 'gemini-key';
-  process.env.GROQ_API_KEY = 'groq-key';
-  process.env.OPENROUTER_API_KEY = 'openrouter-key';
-  const state = createRouterState();
-  const route = pickRoute(freeTierChain, state);
-  assert.ok(route, 'the default route still finds a provider');
-  assert.equal(route.provider.trainsOnPrompts, undefined, `picked ${route.provider.name}`);
-  assert.equal(route.provider.name, 'groq', 'the first no-training keyed provider serves');
-
-  const opted = pickRoute(freeTierChain, createRouterState(), Date.now(), {
-    allowOptIn: true,
-    ownerContent: false,
-  });
-  assert.equal(opted?.provider.name, 'gemini', 'an explicit opt-in still reaches Gemini');
-  delete process.env.GEMINI_API_KEY;
-  delete process.env.GROQ_API_KEY;
-  delete process.env.OPENROUTER_API_KEY;
-});
-
-test('an opt-in provider is skipped when it is the only one left', () => {
-  const optIn: FreeProvider = {
-    name: 'trains',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'm',
-    keyEnv: 'OPENROUTER_API_KEY',
-    trainsOnPrompts: true,
-    optIn: true,
-  };
-  process.env.OPENROUTER_API_KEY = 'openrouter-key';
-  assert.equal(pickRoute([optIn], createRouterState()), undefined);
-  assert.equal(
-    pickRoute([optIn], createRouterState(), Date.now(), { allowOptIn: true, ownerContent: false })
-      ?.provider.name,
-    'trains',
-  );
-  delete process.env.OPENROUTER_API_KEY;
-});
-
-test('a message that reads a file with no marker still picks a keyed, no-training provider', async () => {
-  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
-  process.env.GEMINI_API_KEY = 'gemini-key';
-  process.env.GROQ_API_KEY = 'groq-key';
-  const messages = [
-    { role: 'user', content: [{ type: 'text', text: 'read src/app.ts' }] },
-    { role: 'toolResult', toolName: 'read', content: [{ type: 'text', text: 'export {}' }] },
-  ];
-  assert.equal(hasFileContent(messages), true, 'a file read counts as owner content');
-  const route = pickRoute(freeTierChain, createRouterState());
-  assert.equal(
-    route?.provider.name,
-    'groq',
-    'the default route stays on a keyed, no-training provider',
-  );
-  delete process.env.GEMINI_API_KEY;
-  delete process.env.GROQ_API_KEY;
+  assert.equal(res.statusCode, 200);
+  assert.ok(seen);
+  assert.equal(seen.body.includes('plain-key-value-1234567890'), false);
+  assert.equal(seen.authorization?.includes('plain-key-value-1234567890'), true);
+  handle.close();
+  delete process.env.N_KEY;
 });
