@@ -30,7 +30,7 @@ const dangerous: Array<{ rule: string; pattern: RegExp }> = [
 
 const snakeTool = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
 // A skill carries JSON field names and shell variables that look like tools. A name ending in
-// one of these is data, not a tool call, and counting it would bury the real findings.
+// One of these is data, not a tool call, and counting it would bury the real findings.
 const fieldSuffixes = [
   '_id',
   '_at',
