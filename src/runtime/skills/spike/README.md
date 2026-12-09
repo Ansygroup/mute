@@ -4,4 +4,4 @@ Source: [androoAGI/starnet](https://github.com/androoAGI/starnet) at commit `9e6
 
 License: MIT, as declared by the upstream repository. The recipe was re-voiced upstream and carries no separate license field.
 
-Upstream credit: gsd-build, *get-shit-done* (MIT), credited upstream in `NOTICE.md`.
+Upstream credit: gsd-build, _get-shit-done_ (MIT), credited upstream in `NOTICE.md`.

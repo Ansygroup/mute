@@ -4,4 +4,4 @@ Source: [androoAGI/starnet](https://github.com/androoAGI/starnet) at commit `9e6
 
 License: MIT, as declared by the upstream repository. The recipe was re-voiced upstream and carries no separate license field.
 
-Upstream credit: Willard Moore, *one-three-one-rule* (MIT), credited upstream in `NOTICE.md`.
+Upstream credit: Willard Moore, _one-three-one-rule_ (MIT), credited upstream in `NOTICE.md`.
