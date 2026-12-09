@@ -1,0 +1,10 @@
+import pg from 'pg';
+const c=new pg.Client({connectionString:'postgresql://nod@/nod_test?host=/tmp/pg&port=5433'});
+await c.connect();
+const t=await c.query("SELECT status,started_at,finished_at FROM turns WHERE id=$1",['f8edac2c-a8f4-4dc7-8ee7-5462614b61ee']);
+console.log('TURN',JSON.stringify(t.rows));
+const u=await c.query("SELECT created_at,details->>'operation' op,details->>'status' st FROM model_usage WHERE turn_id=$1 ORDER BY created_at",['f8edac2c-a8f4-4dc7-8ee7-5462614b61ee']);
+for(const r of u.rows) console.log('CALL',r.created_at.toISOString().slice(11,19),r.op,r.st);
+const e=await c.query("SELECT type,summary FROM turn_events WHERE turn_id=$1 AND type IN ('tool_start','tool_complete') ORDER BY created_at",['f8edac2c-a8f4-4dc7-8ee7-5462614b61ee']);
+for(const r of e.rows) console.log('EV',r.type,'|',(r.summary||'').slice(0,60));
+await c.end();
