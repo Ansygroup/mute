@@ -13,6 +13,7 @@ import type {
   SpeechReplyMode,
 } from '../shared/contracts.ts';
 import type { ProactiveIssue } from '../shared/proactivity.ts';
+import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
@@ -168,6 +169,8 @@ export interface RuntimeContext {
     owner?: { at: string; text: string };
     nod?: { at: string; text: string };
   };
+  /** The language of the owner's own message, detected from its letters, never inferred. */
+  replyLanguage?: ReplyLanguage;
   memory?: string;
   memoryBrief?: MemoryBrief;
   learnedSkills?: Array<{ name: string; description: string }>;

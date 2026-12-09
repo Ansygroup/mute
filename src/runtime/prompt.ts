@@ -12,6 +12,7 @@ import {
   conversationStyle,
   sourceWording,
 } from '../shared/conversation-style.ts';
+import { replyLanguageLine } from '../shared/language.ts';
 import { alwaysTaskTools, mcpToolNames } from './tools.ts';
 import { userFormat } from './time-context.ts';
 
@@ -466,7 +467,7 @@ function requestParts(
     preamble: `${silence && !context.scheduleCache ? `${silence}\n` : ''}${context.proactivity ? `Respond to currentInstruction. notificationRule is optional owner guidance for private preparation and interruptions. This restricted private worker can only read, prepare private work, and notify. It cannot change connected apps. It supersedes older notification preferences in the request or history. An empty rule means automatic private preparation from registered sources. Use current evidence, relevant owner goals, and preferences to choose useful work. It does not suppress direct replies or requested scheduled deliveries. quietHours true means the user is in their quiet hours. Private proactive work waits for server delivery controls. ${requestDataGuide}\n` : ''}${context.withdrawnRequest ? 'withdrawnRequest: your previous request in this session ended unfinished because the user stopped it (stopped) or its model request failed (failed). Do not continue it unless the user asks again; steps it completed still happened.\n' : ''}${context.confirmedActions?.length ? 'confirmedActions holds the outcome of actions the user confirmed in work that stopped before it finished.\n' : ''}${context.approvals?.length ? 'approvals lists recent actions that needed the owner’s confirmation in this chat, newest first. pending waits for the owner; expired closed unanswered when the owner sent another message and nothing ran; declined and cancelled did not run; completed ran; confirmed was approved and has not run yet. executing and uncertain may or may not have taken effect: call that outcome unknown and check the connected app before saying whether it happened, and never repeat the action. Answer other status questions about them from this list without reading connected apps, and ask again only when the owner still wants the action.\n' : ''}Request data (JSON):\n`,
     stable,
     volatile,
-    guide: `${context.scheduleCache && silence ? `\n\n${silence}` : ''}${mode === 'conversation' && context.firstConversationTurn ? `\n\n${firstConversationGuide}` : ''}${context.spendingLimitReached ? `\n\n${spendingLimitGuide}` : ''}`,
+    guide: `${context.scheduleCache && silence ? `\n\n${silence}` : ''}${mode === 'conversation' && context.firstConversationTurn ? `\n\n${firstConversationGuide}` : ''}${context.spendingLimitReached ? `\n\n${spendingLimitGuide}` : ''}${context.replyLanguage ? `\n\n${replyLanguageLine(context.replyLanguage)}` : ''}`,
   };
 }
 

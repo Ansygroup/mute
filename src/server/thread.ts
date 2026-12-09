@@ -23,6 +23,7 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory } from '../shared/history-cap.ts';
+import { detectReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
@@ -2339,6 +2340,8 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
           .catch(() => [])
       : [];
   const timeZone: string | undefined = preference?.time_zone || undefined;
+  const replyLanguage =
+    turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined;
   return {
     sourceMessageId,
     ...source,
@@ -2382,6 +2385,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
         : {}),
       ...(related.length ? { relatedConversation: related } : {}),
       conversationLanguage: language,
+      ...(replyLanguage ? { replyLanguage } : {}),
       ...(learnedSkills?.length ? { learnedSkills } : {}),
       ...(connectedApps ? { connectedApps } : {}),
       ...(dependencies.localFiles ? { localFiles: true } : {}),
@@ -2785,6 +2789,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     await ensureCurrent();
     const loaded = await loadTurnContext(turn, dependencies);
     conversationLanguageText = loaded.context.conversationLanguage?.owner?.text ?? '';
+    console.log(
+      `[language] turn=${turnId} detected=${loaded.context.replyLanguage ?? 'none'} required=${loaded.context.replyLanguage ?? 'none'} regenerated=no`,
+    );
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {
