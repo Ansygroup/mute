@@ -1,5 +1,13 @@
+import {
+  isStandardSystemPrompt,
+  liteSystemPrompt,
+  standardPromptPrefix,
+} from '../src/shared/prompt-profile.ts';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { z } from 'zod';
+import { cardTypeValues } from '../src/shared/presentation.ts';
+import { toolDefinitions } from '../src/runtime/tools.ts';
 import {
   compactDeclaration,
   declarationsOverBudget,
@@ -34,6 +42,35 @@ describe('tool declarations', () => {
     const compact = compactDeclaration(tool);
     assert.ok(compact.description!.length <= 161);
     assert.ok(compact.description!.endsWith('…'));
+  });
+});
+
+describe('the free-tier system prompt', () => {
+  test('it fits in the room a free-tier request has left', () => {
+    const prompt = liteSystemPrompt();
+    assert.ok(prompt.length <= 1_400, `the lite prompt is ${prompt.length} characters`);
+  });
+
+  test('it keeps the rules a wrong answer would break', () => {
+    const prompt = liteSystemPrompt();
+    for (const rule of [
+      'authorize',
+      'not verified',
+      'never stated as fact',
+      'share_file',
+      'too long to send',
+    ])
+      assert.ok(prompt.includes(rule), `the lite prompt dropped: ${rule}`);
+  });
+});
+
+describe('telling the standard prompt from a task prompt', () => {
+  test('the standard prompt is recognised by its first line', () => {
+    assert.equal(isStandardSystemPrompt(`${standardPromptPrefix} Anything after it.`), true);
+  });
+
+  test('a task or proactive prompt is not', () => {
+    assert.equal(isStandardSystemPrompt('Watch the inbox and report a change.'), false);
   });
 });
 
@@ -120,5 +157,33 @@ describe('free-tier declaration budget', () => {
   test('a declaration that still fits after the kept set is not hidden', () => {
     const declared = [entry('mute_tool_search', 10), entry('skills', 10), entry('task', 900)];
     assert.deepEqual(declarationsOverBudget(declared, freeTierDeclaredTools, 200), ['task']);
+  });
+});
+
+describe('the compact card declaration', () => {
+  const types = cardTypeValues();
+  const shallow = JSON.stringify(shallowDeclaration(toolDefinitions.send_message, types));
+
+  test('it costs 3,000 characters or less on the free-tier path', () => {
+    assert.ok(
+      shallow.length <= 3_000,
+      `the compact send_message declares ${shallow.length} characters`,
+    );
+  });
+
+  test('every card the validator accepts is still offered by name', () => {
+    assert.ok(types.length >= 8, `the validator offers only ${types.length} card types`);
+    for (const type of types)
+      assert.ok(shallow.includes(`"${type}"`), `the compact declaration dropped the ${type} card`);
+  });
+
+  test('the full declaration still carries every card field', () => {
+    const full = JSON.stringify(toolDefinitions.send_message);
+    for (const field of ['"sub"', '"status"', '"compare"', '"facts"'])
+      assert.ok(full.includes(field), `the full declaration lost ${field}`);
+    assert.ok(
+      full.length > shallow.length * 3,
+      'the full declaration is no longer the detailed one',
+    );
   });
 });
