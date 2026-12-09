@@ -153,7 +153,12 @@ import { createProjectMemory } from './project-memory.ts';
 import { createCodeGraph } from './code-graph.ts';
 import { useCodeGraph } from './code-graph-tool.ts';
 import { typescriptCodeGraphParser } from '../providers/typescript/code-graph-parser.ts';
-import { recordTaskHandoff, taskProject, useProjectMemory } from './task-handoff.ts';
+import {
+  recordTaskExtraction,
+  recordTaskHandoff,
+  taskProject,
+  useProjectMemory,
+} from './task-handoff.ts';
 import { projectBriefText, projectTaskContext } from './project-brief.ts';
 import {
   createIdeaSeeker,
@@ -1434,16 +1439,15 @@ async function initializeApplication(
     },
     onTaskDone: (taskId) => {
       if (options.workers !== false) void procedureCurator.enqueue(taskId);
-      if (!projectResume) return;
       void recordTaskHandoff(pool, ownerId, projectMemory, taskId)
+        .then(() => recordTaskExtraction(pool, ownerId, projectMemory, taskId))
         .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }))
         .then(() => projectResume?.settle());
     },
     onTaskCancelled: (taskId) => {
-      if (!projectResume) return;
-      void recordTaskHandoff(pool, ownerId, projectMemory, taskId).catch((error: unknown) =>
-        logFailure('project_task_handoff', error, { taskId }),
-      );
+      void recordTaskHandoff(pool, ownerId, projectMemory, taskId)
+        .then(() => recordTaskExtraction(pool, ownerId, projectMemory, taskId))
+        .catch((error: unknown) => logFailure('project_task_handoff', error, { taskId }));
     },
     ...(adapters.models
       ? { validateModel: (choice: ModelSelection) => adapters.models!.validateChoice(choice) }

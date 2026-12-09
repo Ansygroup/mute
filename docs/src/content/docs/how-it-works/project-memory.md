@@ -79,6 +79,21 @@ whether or not `NOD_PROJECT_RESUME=on`, and the switch decides only whether Mute
 own. Memory is not an optional feature: a task that cannot record what it learned leaves the next
 one to start from zero.
 
+## How the memory fills itself
+
+Nobody has to write the project's memory by hand. When a task on a project item closes, one step
+reads the finish note and the owner's own lines during that task and saves the part worth keeping:
+the files the work touched, the decisions the note marks with `Decision:` or `قرار:`, and a line the
+owner wrote that states a standing rule. It runs on the same close for every project task, with the
+resume loop on or off.
+
+There is no model call in that step. It reads the note and the messages with fixed patterns, so it
+costs nothing and cannot invent an entry. What it writes is a fact or a decision, never a task or an
+idea, so text that arrives during a task cannot turn into work by itself. Every entry passes the
+same gate check the tool uses, and a line that would touch the gates is dropped. The file map is one
+entry, titled `Files the work touched`, that is updated in place, so a project does not grow an entry
+per pass.
+
 ## Self review
 
 When an item finishes, one check runs before it counts as done. A note that says a change landed,

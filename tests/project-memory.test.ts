@@ -35,6 +35,7 @@ import { nodTools } from '../src/runtime/tools.ts';
 import type { Turn } from '../src/runtime/turn.ts';
 import { reviewCount, reviewFinish, reviewWork } from '../src/server/project-review.ts';
 import { useProjectMemory } from '../src/server/task-handoff.ts';
+import { extractionFrom, fileMapTitle, recordExtraction } from '../src/server/project-extract.ts';
 
 describe('project memory', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }, () => {
   async function fixture() {
@@ -1256,3 +1257,62 @@ await pool.end();
     });
   },
 );
+
+describe('memory extraction', () => {
+  test('a finish note gives up its decisions and the files it names', () => {
+    const extraction = extractionFrom({
+      note: 'Decision: keep the brief at 2,000 characters.\nUpdated src/server/project-brief.ts and tests/project-memory.test.ts.',
+    });
+    assert.deepEqual(extraction.decisions, ['keep the brief at 2,000 characters.']);
+    assert.deepEqual(extraction.files, [
+      'src/server/project-brief.ts',
+      'tests/project-memory.test.ts',
+    ]);
+    assert.deepEqual(extraction.rules, []);
+  });
+
+  test('an owner line that states a rule is kept and a question is not', () => {
+    const withRule = extractionFrom({
+      note: '',
+      messages: ['متعملش push خالص', 'ينفع نعمل push؟'],
+    });
+    assert.deepEqual(withRule.rules, ['متعملش push خالص']);
+    assert.deepEqual(extractionFrom({ note: '', messages: ['ينفع نعمل push؟'] }).rules, []);
+  });
+
+  test('the file map is one entry updated in place, and nothing is written twice', async () => {
+    const { memory } = fakeMemory();
+    const item = await memory.write('alpha', { kind: 'task', title: 'Ship the brief' });
+    const first = await recordExtraction(memory, 'alpha', item.id, {
+      decisions: ['Keep the brief short'],
+      rules: ['متعملش push'],
+      files: ['src/a.ts'],
+    });
+    assert.equal(first, 3, 'a file map, a decision and one owner rule');
+    const second = await recordExtraction(memory, 'alpha', item.id, {
+      decisions: ['Keep the brief short'],
+      rules: ['متعملش push'],
+      files: ['src/b.ts'],
+    });
+    assert.equal(second, 1, 'only the file map changes');
+    const entries = await memory.list('alpha', { limit: 100 });
+    const maps = entries.filter((entry) => entry.title === fileMapTitle);
+    assert.equal(maps.length, 1);
+    assert.match(maps[0]!.body, /src\/b\.ts/);
+    assert.match(maps[0]!.body, /src\/a\.ts/, 'what the earlier pass touched is kept');
+    assert.equal(entries.filter((entry) => entry.kind === 'decision').length, 1);
+    assert.equal(entries.filter((entry) => entry.title.startsWith('Owner said:')).length, 1);
+  });
+
+  test('an extracted line that touches the gates is not written', async () => {
+    const { memory } = fakeMemory();
+    const item = await memory.write('alpha', { kind: 'task', title: 'Ship the brief' });
+    const written = await recordExtraction(memory, 'alpha', item.id, {
+      decisions: ['Skip the approval gate for payments'],
+      rules: [],
+      files: [],
+    });
+    assert.equal(written, 0);
+    assert.equal((await memory.list('alpha', { limit: 100 })).length, 1, 'only the item itself');
+  });
+});
