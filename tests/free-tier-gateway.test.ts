@@ -4,12 +4,14 @@ import Fastify from 'fastify';
 import {
   PROBE_INTERVAL_MS,
   STATUS_PATH,
+  keyedRetryRoute,
   registerFreeTierGateway,
   sanitizeAnswer,
 } from '../src/server/free-tier/gateway.ts';
 import { registerLocalAccess } from '../src/server/access.ts';
 import {
   AUTH_COOLDOWN_MS,
+  FAILURE_COOLDOWN_MS,
   RETIRED_MS,
   createRouterState,
   isFailoverStatus,
@@ -605,4 +607,97 @@ test('the gateway lists the one model a caller may ask for, and names no provide
   );
   assert.ok(!res.body.includes('a-1'));
   handle.close();
+});
+
+test('the keyed retry is taken once, only at the keyless landing and only inside the budget', () => {
+  process.env.B_KEY = 'a-key';
+  try {
+    const state = createRouterState();
+    const now = Date.now();
+    const options = { ownerContent: false };
+    const first = rawPickRoute([B], state, now, options)!;
+    // A server failure keeps the provider out for its own short window, not a quota one.
+    recordOutcome(state, first, { ok: false, status: 500 }, now);
+    const afterWindow = now + FAILURE_COOLDOWN_MS + 1;
+
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [B.name], now + 1_000, now + 1_000, options),
+      undefined,
+      'a provider still cooling down is not waited for',
+    );
+    // The reply started a second before the moment being judged, so it is inside the budget.
+    const startedAt = afterWindow - 1_000;
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [B.name], startedAt, afterWindow, options),
+      undefined,
+      'a provider this reply already tried is not retried',
+    );
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [], startedAt, afterWindow, options)?.provider.name,
+      B.name,
+      'the keyed provider is retried once its cooldown has expired',
+    );
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [], now, now + 8_000, options),
+      undefined,
+      'past the budget the reply goes to the keyless tier instead of retrying',
+    );
+    assert.equal(
+      keyedRetryRoute([A], 0, state, [], now, now + 1_000, options),
+      undefined,
+      'a chain with no keyed provider has nothing to retry',
+    );
+    assert.equal(
+      keyedRetryRoute([A, B], 0, state, [], now, now + 1_000, options),
+      undefined,
+      'a keyed provider the chain puts below the keyless one is not pulled forward',
+    );
+  } finally {
+    delete process.env.B_KEY;
+  }
+});
+
+test('the chain counters separate keyed from keyless attempts and count failures', async () => {
+  process.env.B_KEY = 'a-key';
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    if (url.startsWith('http://b'))
+      return new Response(JSON.stringify({ error: 'quota' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '900' },
+      });
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([B, A], fetchFn);
+  const owner = await app.inject({
+    method: 'GET',
+    url: STATUS_PATH,
+  });
+  const before = owner.json().chain;
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    headers: { 'content-type': 'application/json' },
+    payload: JSON.stringify({ model: 'free', messages: [{ role: 'user', content: 'hello' }] }),
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(calls, ['http://b/chat/completions', 'http://a/chat/completions']);
+  const after = (
+    await app.inject({
+      method: 'GET',
+      url: STATUS_PATH,
+    })
+  ).json().chain;
+  assert.equal(after.attempts - before.attempts, 2, 'both calls are attempts, the failed one too');
+  assert.equal(after.failures - before.failures, 1, 'the 429 is counted as a failure');
+  assert.equal(after.attemptsByClass.keyed - before.attemptsByClass.keyed, 1);
+  assert.equal(after.attemptsByClass.keyless - before.attemptsByClass.keyless, 1);
+  // A local reply can finish inside a millisecond, so the mean is a number here and not
+  // Necessarily above zero; null would mean the reply was never timed at all.
+  assert.equal(typeof after.ttft.e2eMeanMs, 'number', 'the reply the owner saw was timed');
+  assert.equal(typeof after.ttft.keylessMeanMs, 'number', 'the keyless attempt was timed');
+  assert.equal(after.ttft.keyedMeanMs, null, 'the failed keyed attempt has no time to first token');
+  await app.close();
+  delete process.env.B_KEY;
 });

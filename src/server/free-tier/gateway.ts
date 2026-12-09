@@ -15,6 +15,7 @@ import {
   recordTokens,
   setLocalAvailable,
   type FreeProvider,
+  type Route,
   type RouterState,
 } from './router.ts';
 import { freeTierChain } from './providers.ts';
@@ -185,6 +186,52 @@ export function sanitizeAnswer(text: string, alias: unknown): string {
   return JSON.stringify(answer);
 }
 
+/**
+ * A mean that reports nothing, rather than zero, before the first sample arrives.
+ * Zero would read as an instant reply in the status payload.
+ */
+function mean(sumMs: number, count: number): number | null {
+  return count === 0 ? null : Math.round(sumMs / count);
+}
+
+/**
+ * Which tier an attempt belongs to. A provider with a key environment variable is a keyed
+ * attempt even when the key is a free one; the keyless tier is the one that answers without
+ * a key at all, and it is the tier a slow reply falls back to.
+ */
+function attemptClass(provider: FreeProvider): 'keyed' | 'keyless' {
+  return provider.keyEnv ? 'keyed' : 'keyless';
+}
+
+/** How long a reply may run before the keyed retry stops being worth its own latency. */
+const KEYED_RETRY_BUDGET_MS = 8_000;
+
+/**
+ * The keyed provider to retry at the moment a reply would land on the keyless tier, or
+ * undefined when the retry must not be taken. The rules are the owner's: one retry per
+ * reply, never a provider this reply already tried, never one still inside a cooldown (the
+ * wait would be the owner's latency, and a 429 re-asked at once is a 429 again), and never
+ * once the reply has already spent the budget.
+ */
+export function keyedRetryRoute(
+  chain: readonly FreeProvider[],
+  landing: number,
+  state: RouterState,
+  attempted: readonly string[],
+  requestStartedAt: number,
+  now = Date.now(),
+  options: { allowOptIn?: boolean; ownerContent?: boolean } = {},
+): Route | undefined {
+  if (now - requestStartedAt >= KEYED_RETRY_BUDGET_MS) return undefined;
+  // Only the keyed providers the chain puts above the keyless one it is about to use: the
+  // Order the chain states is the owner's, and the retry restores that order, it does not
+  // Override it.
+  const keyed = chain
+    .slice(0, Math.max(0, landing))
+    .filter((provider) => attemptClass(provider) === 'keyed' && !attempted.includes(provider.name));
+  return pickRoute(keyed, state, now, options);
+}
+
 export function registerFreeTierGateway(
   app: FastifyInstance,
   options: {
@@ -330,8 +377,18 @@ export function registerFreeTierGateway(
     since: Date.now(),
     requests: 0,
     attempts: 0,
+    failures: 0,
     multiHop: 0,
     byProvider: new Map<string, number>(),
+    attemptsByClass: { keyed: 0, keyless: 0 },
+    ttft: {
+      keyedSumMs: 0,
+      keyedCount: 0,
+      keylessSumMs: 0,
+      keylessCount: 0,
+      e2eSumMs: 0,
+      e2eCount: 0,
+    },
   };
 
   // A compatible connection asks the endpoint what it serves before it can be selected.
@@ -373,22 +430,43 @@ export function registerFreeTierGateway(
     const fitting = chain.filter((provider) => !requestFit(provider, size));
 
     const attempted: string[] = [];
+    const requestStartedAt = Date.now();
+    // One keyed retry at most per reply, taken only at the moment the reply would land on
+    // The keyless tier, and only inside the budget: a provider still cooling down is not
+    // Waited for, because that wait is the owner's latency, and a 429 re-asked at once is
+    // A 429 again.
+    let keyedRetryTaken = false;
     hopStats.requests++;
     for (;;) {
       const ownerContent =
         typeof body.has_owner_content === 'boolean'
           ? body.has_owner_content
           : (options.ownerContent ?? true);
-      const route = pickRoute(fitting, state, Date.now(), {
-        allowOptIn: options.allowOptIn,
-        ownerContent,
-      });
+      const pickOptions = { allowOptIn: options.allowOptIn, ownerContent };
+      let route = pickRoute(fitting, state, Date.now(), pickOptions);
+      if (route && attemptClass(route.provider) === 'keyless' && !keyedRetryTaken) {
+        const keyed = keyedRetryRoute(
+          fitting,
+          fitting.indexOf(route.provider),
+          state,
+          attempted,
+          requestStartedAt,
+          Date.now(),
+          pickOptions,
+        );
+        if (keyed) {
+          keyedRetryTaken = true;
+          route = keyed;
+        }
+      }
       if (!route) {
         console.warn(`[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}`);
         return reply.code(503).type('application/json').send(unavailableBody());
       }
       attempted.push(route.provider.name);
+      const tier = attemptClass(route.provider);
       hopStats.attempts++;
+      hopStats.attemptsByClass[tier]++;
       hopStats.byProvider.set(
         route.provider.name,
         (hopStats.byProvider.get(route.provider.name) ?? 0) + 1,
@@ -429,6 +507,16 @@ export function registerFreeTierGateway(
       // Cached, because a stream is not a body that can be replayed.
       if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
         const streamedAt = Date.now();
+        const firstTokenMs = streamedAt - callStartedAt;
+        if (tier === 'keyed') {
+          hopStats.ttft.keyedSumMs += firstTokenMs;
+          hopStats.ttft.keyedCount++;
+        } else {
+          hopStats.ttft.keylessSumMs += firstTokenMs;
+          hopStats.ttft.keylessCount++;
+        }
+        hopStats.ttft.e2eSumMs += streamedAt - requestStartedAt;
+        hopStats.ttft.e2eCount++;
         recordOutcome(state, route, { ok: true, status }, streamedAt);
         store.attempt({
           provider: route.provider.name,
@@ -455,6 +543,23 @@ export function registerFreeTierGateway(
       const ok = status >= 200 && status < 300;
       const tokens = ok ? tokensFrom(text) : 0;
       const at = Date.now();
+      // A failed call is the cost this counter exists for: it is a request that was spent
+      // And an attempt the owner waited on, whether or not the chain moved afterwards.
+      if (!ok) hopStats.failures++;
+      else {
+        // A reply that is not a stream arrives whole, so the first token is available when
+        // The body is, and that moment is what the owner waited for.
+        const firstTokenMs = at - callStartedAt;
+        if (tier === 'keyed') {
+          hopStats.ttft.keyedSumMs += firstTokenMs;
+          hopStats.ttft.keyedCount++;
+        } else {
+          hopStats.ttft.keylessSumMs += firstTokenMs;
+          hopStats.ttft.keylessCount++;
+        }
+        hopStats.ttft.e2eSumMs += at - requestStartedAt;
+        hopStats.ttft.e2eCount++;
+      }
       recordOutcome(state, route, { ok, status, retryAfterMs, detail: text, timedOut }, at);
       recordTokens(state, route, tokens, at);
       store.attempt({
@@ -535,8 +640,15 @@ export function registerFreeTierGateway(
         since: new Date(hopStats.since).toISOString(),
         requests: hopStats.requests,
         attempts: hopStats.attempts,
+        failures: hopStats.failures,
         multiHop: hopStats.multiHop,
         byProvider: Object.fromEntries(hopStats.byProvider),
+        attemptsByClass: { ...hopStats.attemptsByClass },
+        ttft: {
+          keyedMeanMs: mean(hopStats.ttft.keyedSumMs, hopStats.ttft.keyedCount),
+          keylessMeanMs: mean(hopStats.ttft.keylessSumMs, hopStats.ttft.keylessCount),
+          e2eMeanMs: mean(hopStats.ttft.e2eSumMs, hopStats.ttft.e2eCount),
+        },
       },
       lastProbe: history[0]?.at ? new Date(history[0].at).toISOString() : null,
       probeIntervalMs: PROBE_INTERVAL_MS,
