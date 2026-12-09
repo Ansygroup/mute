@@ -24,7 +24,12 @@ import {
   type ResumeTimers,
   type StartOutcome,
 } from '../src/server/project-resume.ts';
-import { projectBrief, projectBriefField, projectBriefFor } from '../src/server/project-brief.ts';
+import {
+  projectBrief,
+  projectBriefFor,
+  projectBriefText,
+  projectTaskContext,
+} from '../src/server/project-brief.ts';
 import { firstInstruction } from '../src/runtime/prompt.ts';
 import { reviewCount, reviewFinish, reviewWork } from '../src/server/project-review.ts';
 import { useProjectMemory } from '../src/server/task-handoff.ts';
@@ -970,24 +975,38 @@ describe('project brief', () => {
     assert.equal(projectBrief('alpha', []), 'Project alpha: 0 entries, 0 open, 0 blocked.');
   });
 
-  test('the brief rides in the context of a project task, started by the owner or by the loop', async () => {
+  test('a project task carries the brief with the resume loop on and with it off', async () => {
     const { memory } = fakeMemory();
     await memory.write('alpha', {
       kind: 'decision',
       title: 'A brief beats re-reading every entry',
     });
-    const field = await projectBriefField(memory, 'alpha');
-    assert.match(field.projectBrief ?? '', /A brief beats re-reading every entry/);
+    const brief = await projectBriefText(memory, 'alpha');
+    const task = { id: 'task-1', project: 'alpha' };
+    const off = projectTaskContext(task, brief, { resume: false, codeGraph: true });
+    assert.match(off.projectBrief ?? '', /A brief beats re-reading every entry/);
+    assert.equal(off.project, undefined, 'no project key without the tool that reads it');
+    assert.equal(off.codeGraph, undefined);
+    const on = projectTaskContext(task, brief, { resume: true, codeGraph: true });
+    assert.match(on.projectBrief ?? '', /A brief beats re-reading every entry/);
+    assert.equal(on.project, 'alpha');
+    assert.equal(on.codeGraph, true);
+  });
+
+  test('a project whose memory cannot be read still starts its task', async () => {
     const unreadable = {
       async list() {
         throw new Error('the database is down');
       },
-    } as unknown as Parameters<typeof projectBriefField>[0];
-    assert.deepEqual(
-      await projectBriefField(unreadable, 'alpha'),
-      {},
-      'a brief that cannot be read leaves the task running without it',
-    );
+    } as unknown as Parameters<typeof projectBriefText>[0];
+    const brief = await projectBriefText(unreadable, 'alpha');
+    assert.equal(brief, '');
+    const task = projectTaskContext({ id: 'task-1', project: 'alpha' }, brief, {
+      resume: true,
+      codeGraph: false,
+    });
+    assert.equal(task.projectBrief, undefined);
+    assert.equal(task.project, 'alpha');
   });
 
   test('the request carries the brief as data, not as the owner words', () => {

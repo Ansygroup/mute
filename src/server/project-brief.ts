@@ -99,9 +99,26 @@ export async function projectBriefFor(
   return projectBrief(project, await memory.list(project, { limit: 1000 }), options);
 }
 
-// The field a project task's context carries. An owner-started task reads it the same way a
-// Resumed one does, and a brief that cannot be read leaves the task running without it.
-export async function projectBriefField(memory: Pick<ProjectMemory, 'list'>, project: string) {
-  const brief = await projectBriefFor(memory, project).catch(() => '');
-  return brief ? { projectBrief: brief } : {};
+export type ProjectTaskContext = { project?: string; codeGraph?: boolean; projectBrief?: string };
+
+// The brief text, or nothing when the project memory cannot be read: a task still runs.
+export async function projectBriefText(memory: Pick<ProjectMemory, 'list'>, project: string) {
+  return projectBriefFor(memory, project).catch(() => '');
+}
+
+// The context a project task runs with. The brief is memory, not an optional feature, so a project
+// Task keeps it whether or not the resume loop is on. The project key and the code graph go with
+// The tools they enable, so with the loop off the task keeps the memory and not a tool it cannot
+// Use.
+export function projectTaskContext<T extends ProjectTaskContext>(
+  task: T,
+  brief: string,
+  options: { resume: boolean; codeGraph: boolean },
+): T & { projectBrief?: string } {
+  return {
+    ...task,
+    project: options.resume ? task.project : undefined,
+    codeGraph: options.resume && options.codeGraph ? true : undefined,
+    projectBrief: brief || undefined,
+  };
 }

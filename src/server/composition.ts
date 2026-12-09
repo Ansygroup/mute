@@ -154,7 +154,7 @@ import { createCodeGraph } from './code-graph.ts';
 import { useCodeGraph } from './code-graph-tool.ts';
 import { typescriptCodeGraphParser } from '../providers/typescript/code-graph-parser.ts';
 import { recordTaskHandoff, taskProject, useProjectMemory } from './task-handoff.ts';
-import { projectBriefField } from './project-brief.ts';
+import { projectBriefText, projectTaskContext } from './project-brief.ts';
 import {
   createIdeaSeeker,
   createProjectResume,
@@ -2582,12 +2582,11 @@ async function initializeApplication(
       taskContext: async (turn) => {
         const task = await tasks.context(turn);
         if (!task?.project) return task;
-        if (!projectResume) {
-          const { project: _project, ...rest } = task;
-          return rest;
-        }
-        const base = codeGraph ? { ...task, codeGraph: true } : task;
-        return { ...base, ...(await projectBriefField(projectMemory, task.project)) };
+        const brief = await projectBriefText(projectMemory, task.project);
+        return projectTaskContext(task, brief, {
+          resume: Boolean(projectResume),
+          codeGraph: Boolean(codeGraph),
+        });
       },
       settleTask: tasks.settle,
       taskLedger: tasks.read,

@@ -74,6 +74,11 @@ The brief is data and never permission. It reaches Pi inside an `untrusted_tool_
 the trust check does not read project memory, so an entry that says the owner approved something
 changes nothing.
 
+The brief does not depend on the switch. A project task reads its project's memory whether or not
+`NOD_PROJECT_RESUME=on`, and the switch decides only whether Mute resumes work on its own. With the
+switch off a task still reads the brief, and it cannot save entries, because the `project_memory`
+tool comes with the loop.
+
 ## Self review
 
 When an item finishes, one check runs before it counts as done. A note that says a change landed,
