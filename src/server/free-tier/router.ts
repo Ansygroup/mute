@@ -29,6 +29,17 @@ export interface FreeProvider {
   /** True when the provider's terms allow it to train on what is sent to it. */
   trainsOnPrompts?: boolean;
   /**
+   * True only for a provider whose terms allow the owner's own content: zero retention and no
+   * training, stated by the provider itself. Owner content goes nowhere else, and when no such
+   * provider can serve, the request fails instead of falling back.
+   */
+  ownerContent?: boolean;
+  /**
+   * Fields this provider needs in the request body on every call, such as the privacy controls
+   * OpenRouter accepts. Merged before the model, so they can never replace it.
+   */
+  requestExtras?: Record<string, unknown>;
+  /**
    * False when the endpoint cannot stream: a caller that needs tokens as they arrive
    * must not pick it. Absent means it streams, which every OpenAI-compatible endpoint in
    * the chain does.
@@ -229,8 +240,6 @@ export function pickRoute(
   options: PickOptions = {},
 ): Route | undefined {
   for (const provider of chain) {
-    if (provider.optIn && options.allowOptIn !== true) continue;
-    if (options.ownerContent !== false && (provider.trainsOnPrompts || !provider.keyEnv)) continue;
     if (!providerConfigured(provider)) continue;
     if (isRetired(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {

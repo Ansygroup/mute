@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { prepareSentMemory } from '../src/runtime/prompt.ts';
+import { memoryItemTextCap, memoryMaxItems, prepareSentMemory } from '../src/runtime/prompt.ts';
 import type { MemoryBrief } from '../src/ports/memory-recall.ts';
 import type { MemoryNote } from '../src/shared/memory.ts';
 
@@ -35,15 +35,19 @@ function brief(messages: ReturnType<typeof message>[]): MemoryBrief {
 
 const long = (label: string) => `${label} `.padEnd(400, 'x');
 
-test('the first request of a turn carries at most four history messages', () => {
+test('the first request of a turn carries at most three items of 120 characters', () => {
   const prepared = prepareSentMemory(
     'session-first',
     brief(Array.from({ length: 10 }, (_, index) => message(`m${index}`, long(`message ${index}`)))),
     'record',
     new Map(),
   );
-  assert.ok(prepared.brief.messages.length <= 4, `sent ${prepared.brief.messages.length}`);
-  assert.equal(prepared.brief.messages[0].text.length <= 250, true);
+  assert.ok(
+    prepared.brief.messages.length <= memoryMaxItems,
+    `sent ${prepared.brief.messages.length}`,
+  );
+  for (const message of prepared.brief.messages)
+    assert.ok(message.text.length <= memoryItemTextCap, `${message.id} is ${message.text.length}`);
 });
 
 test('the first request of a turn keeps every fact untouched', () => {
@@ -57,7 +61,7 @@ test('the first request of a turn keeps every fact untouched', () => {
   assert.equal(prepared.brief.facts[0].text, 'The owner works on a project named Nilo from Cairo.');
 });
 
-test('a later request in the same turn is not capped at four messages', () => {
+test('a later request in the same turn carries the same three-item shape', () => {
   const store = new Map();
   const first = prepareSentMemory(
     'session-later',
@@ -74,5 +78,6 @@ test('a later request in the same turn is not capped at four messages', () => {
     'reuse',
     store,
   );
-  assert.equal(later.brief.messages.length, 5);
+  assert.ok(later.brief.messages.length >= 1, 'a later request still carries evidence');
+  assert.ok(later.brief.messages.length <= memoryMaxItems);
 });

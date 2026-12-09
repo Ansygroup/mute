@@ -15,6 +15,7 @@ import {
 import { replyLanguageLine } from '../shared/language.ts';
 import { alwaysTaskTools, mcpToolNames } from './tools.ts';
 import { userFormat } from './time-context.ts';
+import { detectReplyLanguage } from '../shared/language.ts';
 
 export const coreSkills = ['connected-apps', 'schedules-and-watches', 'artifacts', 'video-links'];
 
@@ -92,50 +93,70 @@ export function compactMemory(brief: MemoryBrief) {
 export const requestMemoryBudget = 2_500;
 
 /**
- * The most the injected memory block may cost a single request, wrapper included. Measured
- * 2026-12-09 on a live app turn: `memoryForThisRequest` was 1,587 of that turn's 2,330 characters,
- * 68% of the whole turn message, and it is injected again on every turn, so the same 1.5k rides
- * along through the whole conversation. The block carries the top items only; a fact left out of
- * this request comes back in the next one if it is still the most relevant.
+ * The most one memory block may cost a request, wrapper included. Measured 2026-12-09: the injected
+ * block was 1,587 of a 2,330-character turn message (68%) and rides on every turn. The shape cap
+ * (three items, 120 characters each) decides what goes; this is the safety net.
  */
-export const memoryRequestBlockBudget = 400;
+export const memoryRequestBlockBudget = 500;
 
-/** The memory block for one request: at most two items, at most `memoryRequestBlockBudget` characters, nothing when empty. */
+/** The most items a block carries, and the most text one item carries before it is shortened. */
+export const memoryMaxItems = 3;
+export const memoryItemTextCap = 120;
+
+/**
+ * The JSON the block may carry, so the whole block stays inside `memoryRequestBlockBudget`: the
+ * untrusted wrapper is 83 characters and the separators are 4.
+ */
+export const memoryRequestJsonBudget = memoryRequestBlockBudget - 87;
+
+/** One item's text, shortened with a visible marker rather than dropped. */
+function cappedText(text: string): string {
+  return text.length <= memoryItemTextCap ? text : `${text.slice(0, memoryItemTextCap - 1)}…`;
+}
+
+/**
+ * The items a request carries: the top three, each with at most 120 characters of text.
+ * Measured 2026-12-09: the injected memory block was 1,587 of a 2,330-character turn message (68%),
+ * and it rides on every turn. The character cap is the safety net; this is the shape.
+ */
+export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryBrief['messages']) {
+  // Facts are the knowledge a request carries, so three is the shape. Messages are the conversation
+  // window and keep their own rule (`firstRequestMessages`); only their text is capped here.
+  const keptFacts = facts
+    .slice(0, memoryMaxItems)
+    .map((note) => ({ ...note, text: cappedText(note.text) }));
+  const keptMessages = messages.map((message) => ({ ...message, text: cappedText(message.text) }));
+  return { facts: keptFacts, messages: keptMessages };
+}
+
+/** The memory block one request carries, or nothing when the brief has no items. */
 export function memoryBlockForRequest(brief: MemoryBrief): string {
-  const facts = brief.facts ?? [];
-  const messages = brief.messages ?? [];
-  const total = facts.length + messages.length;
-  if (!total) return '';
-  for (let count = Math.min(2, total); count >= 1; count -= 1) {
-    const picked = {
-      mode: brief.mode,
-      // A slim item: the path and the text are what the model acts on. The untrusted wrapper costs
-      // 255 characters by itself, so status, fact and sources are what a 400-character block cannot
-      // afford; the path names the note and the next request can carry the rest.
-      facts: facts.slice(0, Math.min(count, facts.length)).map((note) => ({
-        path: note.path,
-        text: note.text,
-      })),
-      messages: (facts.length >= count ? [] : messages.slice(0, count - facts.length)).map(
-        (message) => ({ role: message.role, text: message.text }),
-      ),
-    };
-    // A long note is shortened to fit rather than dropped: the first item still names the fact.
-    for (let trim = 0; trim < 6; trim += 1) {
-      const block = untrustedBlock(memoryEvidenceSource, JSON.stringify(picked));
-      if (block.length <= memoryRequestBlockBudget) return block;
-      const excess = block.length - memoryRequestBlockBudget;
-      let shortened = false;
-      for (const item of [...picked.facts, ...picked.messages]) {
-        const text = String((item as { text?: unknown }).text ?? '');
-        if (text.length <= 80) continue;
-        (item as { text: string }).text = text.slice(0, Math.max(80, text.length - excess - 8));
-        shortened = true;
-      }
-      if (!shortened) break;
-    }
-  }
-  return '';
+  const capped = cappedMemoryItems(brief.facts ?? [], brief.messages ?? []);
+  if (!capped.facts.length && !capped.messages.length) return '';
+  const budget = brief.alreadyInConversation
+    ? memoryRequestJsonBudget - alreadyInConversationReserve
+    : memoryRequestJsonBudget;
+  const trimmed = memoryForPrompt({ ...brief, ...capped }, budget) as MemoryBrief & {
+    alreadyInConversation?: number;
+  };
+  // `memoryForPrompt` rebuilds the payload when it has to trim, so the count the request uses to say
+  // how much it left out is carried over by hand.
+  const payload = brief.alreadyInConversation
+    ? { ...trimmed, alreadyInConversation: brief.alreadyInConversation }
+    : trimmed;
+  return untrustedBlock(memoryEvidenceSource, JSON.stringify(payload));
+}
+
+/**
+ * The language the owner is writing in, as a tag instead of the samples it was detected from.
+ * Measured 2026-12-09 on live turns: the samples cost 171 to 431 characters of every request, and
+ * the model needs the answer, not the evidence. The line that carries the rule is the reply-language
+ * line at the end of the request; this tag names the language in under 40 characters.
+ */
+export function languageTag(hint: { owner?: { text?: string } }): string {
+  const text = hint.owner?.text?.trim() ?? '';
+  const language = text ? detectReplyLanguage(text) : undefined;
+  return language ? `owner writes ${language}` : 'owner language changed';
 }
 /**
  * The first request of a turn carries a short window of earlier messages. Measured 2026-12-09:
@@ -182,10 +203,16 @@ export function prepareSentMemory(
         text: message.text.slice(0, firstRequestMessageCharacters),
         shortened: message.shortened || message.text.length > firstRequestMessageCharacters,
       }));
+  // What the shape cap drops counts as omitted, exactly like evidence the session already saw, so the
+  // request says how much it left out; what the character cap drops is simply not recorded as sent, so
+  // a later turn offers it again.
   const omitted = brief.facts.length - facts.length + brief.messages.length - messages.length;
+  // The shape first (three items, 120 characters each), then the character cap: the record of what
+  // was sent is decided here, so the block and the record cannot disagree.
+  const capped = cappedMemoryItems(facts, messages);
   const result = memoryForPrompt(
-    { ...brief, facts, messages },
-    omitted ? requestMemoryBudget - alreadyInConversationReserve : requestMemoryBudget,
+    { ...brief, ...capped },
+    omitted ? memoryRequestJsonBudget - alreadyInConversationReserve : memoryRequestJsonBudget,
   ) as MemoryBrief;
   const added: string[] = [];
   for (const note of result.facts) {
@@ -483,7 +510,9 @@ function requestParts(
         }
       : {}),
     workspaceAttachments: workspaceAttachments(context.attachments, omittedImages),
-    ...(context.conversationLanguage ? { conversationLanguage: context.conversationLanguage } : {}),
+    ...(context.conversationLanguage
+      ? { conversationLanguage: languageTag(context.conversationLanguage) }
+      : {}),
     currentInstruction: context.prompt,
     ...(imageAnalysis ? { imageAnalysis } : {}),
   };

@@ -126,6 +126,28 @@ function dropRepeatedPairs(messages: Array<Record<string, unknown>>): {
  * if the request is still too large the largest remaining message is cut, so a single
  * huge tool result cannot hold the whole request over the budget.
  */
+/**
+ * The character budget a request is held to before it is sent.
+ *
+ * A loopback endpoint is our own gateway, not a provider: the gateway applies each provider's
+ * own ceiling itself (`requestFit`), and a second cap out here refuses the request before the
+ * gateway can route it. Measured 2026-12-09: a 46,810-character turn was refused at 16,000
+ * for `127.0.0.1:3000`, which is the gateway's own address.
+ */
+export function requestLimitFor(url: string): number {
+  try {
+    const { hostname } = new URL(url);
+    if (
+      hostname === '127.0.0.1' ||
+      hostname === 'localhost' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    )
+      return Number.POSITIVE_INFINITY;
+  } catch {}
+  return REQUEST_HARD_LIMIT;
+}
+
 export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequest {
   const unchanged: FittedRequest = {
     body,
@@ -383,11 +405,12 @@ export function instrumentFetch(
     if (enabled && typeof body === 'string')
       for (const line of describeRequest(url, body)) log(line);
     let send = init;
-    if (typeof body === 'string' && size > REQUEST_HARD_LIMIT) {
-      const fitted = fitRequest(body);
+    const limit = requestLimitFor(url);
+    if (typeof body === 'string' && size > limit) {
+      const fitted = fitRequest(body, limit);
       if (fitted.trimmed) {
         log(
-          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT} fits=${fitted.fits ? 'yes' : 'no'}`,
+          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} providerChars=${fitted.providerCharacters} limit=${limit} fits=${fitted.fits ? 'yes' : 'no'}`,
         );
         send = { ...init, body: fitted.body };
       }
@@ -395,9 +418,9 @@ export function instrumentFetch(
         tally.failed += 1;
         tally.rejected += 1;
         log(
-          `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT}`,
+          `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${limit}`,
         );
-        const message = `This turn needs ${fitted.dropped} messages dropped to fit ${REQUEST_HARD_LIMIT} characters, and a turn may lose ${fitted.allowedDrop}. It stops here with its conversation intact; start a new turn to continue.`;
+        const message = `This turn needs ${fitted.dropped} messages dropped to fit ${limit} characters, and a turn may lose ${fitted.allowedDrop}. It stops here with its conversation intact; start a new turn to continue.`;
         return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
           status: 413,
           headers: { 'content-type': 'application/json' },
@@ -407,9 +430,9 @@ export function instrumentFetch(
         tally.failed += 1;
         tally.rejected += 1;
         log(
-          `[trim] ${provider} refused providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT} dropped=${fitted.dropped}`,
+          `[trim] ${provider} refused providerChars=${fitted.providerCharacters} limit=${limit} dropped=${fitted.dropped}`,
         );
-        const message = `The request is ${fitted.providerCharacters} characters counted over messages and tools, and the provider takes ${REQUEST_HARD_LIMIT}. Dropping ${fitted.dropped} earlier message${fitted.dropped === 1 ? '' : 's'} did not bring it under, so the turn stops here instead of failing at the provider.`;
+        const message = `The request is ${fitted.providerCharacters} characters counted over messages and tools, and the provider takes ${limit}. Dropping ${fitted.dropped} earlier message${fitted.dropped === 1 ? '' : 's'} did not bring it under, so the turn stops here instead of failing at the provider.`;
         return new Response(JSON.stringify({ error: { message, code: 'request_too_large' } }), {
           status: 413,
           headers: { 'content-type': 'application/json' },
@@ -421,8 +444,11 @@ export function instrumentFetch(
       // A host that answers one request at a time only needs its own interval kept when no
       // Other provider can take the call; otherwise a short gap is enough and the router
       // Moves on when the host refuses.
+      // A keyless provider is not an alternative worth dropping the wait for: the two in the
+      // Chain are the anonymous tier that answers one request at a time and a local model that
+      // May not be running. Only a provider with a key configured can take the call instead.
       const hasAlternative = freeTierChain.some(
-        (entry) => entry.name !== provider && providerConfigured(entry),
+        (entry) => entry.name !== provider && entry.keyEnv && providerConfigured(entry),
       );
       const interval = paceInterval(hasAlternative);
       const startedAt = turnStartedAt.get(provider) ?? now;
