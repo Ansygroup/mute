@@ -77,13 +77,44 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     }
     if (!cut) break;
   }
-  while (middle.length > 0 && sizeOf() > limit) {
-    middle = middle.slice(1);
-    dropped += 1;
+  // A call and its result are one unit.
+  // Dropping half a pair makes a provider answer "No tool call found for function call output".
+  // That ends the turn with nothing to show, so a pair is dropped whole or kept whole.
+  const units: Array<Array<Record<string, unknown>>> = [];
+  for (const message of middle) {
+    const unit = units[units.length - 1];
+    const head = unit?.[0];
+    if (
+      message.role === 'tool' &&
+      unit &&
+      head?.role === 'assistant' &&
+      Array.isArray(head.tool_calls)
+    ) {
+      unit.push(message);
+      continue;
+    }
+    units.push([message]);
+  }
+  while (units.length > 0 && sizeOf() > limit) {
+    const [removed] = units.splice(0, 1);
+    dropped += removed?.length ?? 0;
     trimmed = true;
   }
+  middle = units.flat();
   const fitted = [keepFirst, ...middle, keepLast];
-  const out = JSON.stringify({ ...parsed, messages: fitted });
+  // The newest message is never dropped, so a pair can still be split at the end.
+  // A tool result whose call is gone is dropped here rather than sent as an orphan.
+  const called = new Set<string>();
+  for (const message of fitted)
+    for (const entry of (message.tool_calls as Array<{ id?: string }> | undefined) ?? [])
+      if (entry?.id) called.add(entry.id);
+  const paired = fitted.filter(
+    (message) =>
+      message.role !== 'tool' ||
+      typeof message.tool_call_id !== 'string' ||
+      called.has(message.tool_call_id),
+  );
+  const out = JSON.stringify({ ...parsed, messages: paired });
   return { body: out, before: body.length, after: out.length, dropped, trimmed };
 }
 
