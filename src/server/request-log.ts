@@ -11,6 +11,82 @@ export type RequestPart = { role: string; characters: number; head: string };
 /** The size a request body may not pass without the server log naming it. */
 export const REQUEST_SIZE_LIMIT = 15_500;
 
+/** The most a request may carry to a provider that refuses a body over its budget. */
+export const REQUEST_HARD_LIMIT = 16_000;
+
+/** What fitting one request came to: the body to send and the size it started at. */
+export type FittedRequest = {
+  body: string;
+  before: number;
+  after: number;
+  dropped: number;
+  trimmed: boolean;
+};
+
+/**
+ * Fits a request inside a provider's character budget before it is sent.
+ *
+ * The system message and the newest message are never dropped: the first carries the
+ * instructions and the second is what the turn is about. Older messages go first, and
+ * if the request is still too large the largest remaining message is cut, so a single
+ * huge tool result cannot hold the whole request over the budget.
+ */
+export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequest {
+  const unchanged: FittedRequest = {
+    body,
+    before: body.length,
+    after: body.length,
+    dropped: 0,
+    trimmed: false,
+  };
+  if (body.length <= limit) return unchanged;
+  let parsed: { messages?: Array<Record<string, unknown>> };
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return unchanged;
+  }
+  const messages = parsed.messages;
+  if (!Array.isArray(messages) || messages.length < 2) return unchanged;
+  const keepFirst = messages[0];
+  const keepLast = messages[messages.length - 1];
+  let middle = messages.slice(1, -1);
+  let dropped = 0;
+  let trimmed = false;
+  const sizeOf = () =>
+    JSON.stringify({ ...parsed, messages: [keepFirst, ...middle, keepLast] }).length;
+  // Cut a message bigger than half the budget instead of dropping it.
+  for (let pass = 0; pass < 4 && sizeOf() > limit; pass += 1) {
+    const marker = '\n[truncated to fit the provider budget]';
+    const candidates = [keepLast, ...middle]
+      .filter(
+        (message) => typeof message.content === 'string' && message.content.length > limit / 2,
+      )
+      .sort((a, b) => JSON.stringify(b).length - JSON.stringify(a).length);
+    if (candidates.length === 0) break;
+    let cut = false;
+    for (const message of candidates) {
+      const content = message.content as string;
+      const overflow = sizeOf() - limit;
+      if (overflow <= 0) break;
+      const keep = Math.max(0, content.length - overflow - marker.length - 64);
+      if (keep >= content.length) continue;
+      message.content = content.slice(0, keep) + marker;
+      trimmed = true;
+      cut = true;
+    }
+    if (!cut) break;
+  }
+  while (middle.length > 0 && sizeOf() > limit) {
+    middle = middle.slice(1);
+    dropped += 1;
+    trimmed = true;
+  }
+  const fitted = [keepFirst, ...middle, keepLast];
+  const out = JSON.stringify({ ...parsed, messages: fitted });
+  return { body: out, before: body.length, after: out.length, dropped, trimmed };
+}
+
 /** What one provider's requests came to, counted without writing a log line each. */
 export type RequestTally = {
   requests: number;
@@ -114,7 +190,17 @@ export function instrumentFetch(
     }
     if (enabled && typeof body === 'string')
       for (const line of describeRequest(url, body)) log(line);
-    const response = await original(input as never, init as never);
+    let send = init;
+    if (typeof body === 'string' && size > REQUEST_HARD_LIMIT) {
+      const fitted = fitRequest(body);
+      if (fitted.trimmed) {
+        log(
+          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped}`,
+        );
+        send = { ...init, body: fitted.body };
+      }
+    }
+    const response = await original(input as never, send as never);
     if (!response.ok) {
       tally.failed += 1;
       if (response.status === 413) tally.rejected += 1;
