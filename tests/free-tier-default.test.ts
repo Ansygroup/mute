@@ -5,6 +5,7 @@ import {
   freeTierDefaultModel,
   freeTierDefaults,
   freeTierModelsFor,
+  freeTierPromptTokens,
 } from '../src/shared/free-tier.ts';
 
 test('a tier that trains on prompts is never the default model', () => {
@@ -46,4 +47,13 @@ test('the shared table matches the provider chain it mirrors', () => {
       `${entry.provider} training flag drifted`,
     );
   }
+});
+
+test('a provider that is not a hop has no row and no cap in the table', () => {
+  assert.equal(
+    freeTierDefaults.some((entry) => entry.provider === 'groq'),
+    false,
+    'groq has a table row while it is not a hop',
+  );
+  assert.equal(freeTierPromptTokens('groq'), undefined);
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { estimateConversationTokens, fitConversation } from '../src/providers/pi/compression.ts';
 import { freeTierPromptTokens } from '../src/shared/free-tier.ts';
+import { freeTierChain } from '../src/server/free-tier/providers.ts';
 
 type Message = { role: string; content: string };
 
@@ -45,7 +46,12 @@ test('the last message stays even when it alone is larger than the budget', () =
 });
 
 test('the free tier carries a request budget and a paid provider does not', () => {
-  assert.equal(freeTierPromptTokens('groq'), 6_500);
+  // Pollinations is the tier still in the chain that caps one request, and its cap is in
+  // Characters, so it is read from the chain the router actually walks. A paid provider
+  // Declares no cap at all, and the token table speaks only for the tiers that list one.
+  const pollinations = freeTierChain.find((provider) => provider.name === 'pollinations');
+  assert.equal(pollinations?.requestChars, 16_000);
+  assert.equal(freeTierPromptTokens('pollinations'), undefined);
   assert.equal(freeTierPromptTokens('google'), undefined);
   assert.equal(freeTierPromptTokens('openai'), undefined);
 });
