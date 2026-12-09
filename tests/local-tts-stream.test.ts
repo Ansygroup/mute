@@ -46,7 +46,8 @@ test('the preview route starts sending audio before the clip is finished', async
   assert.equal(response.headers.get('content-type'), 'audio/wav');
   const reader = response.body!.getReader();
   const first = await reader.read();
-  const firstByteMs = Math.round(performance.now() - started);
+  const firstByteAt = performance.now() - started;
+  const firstByteMs = Math.round(firstByteAt);
   let bytes = first.value?.length ?? 0;
   assert.ok(bytes > 44, 'the first read carries a WAV header and samples');
   assert.equal(Buffer.from(first.value!).toString('latin1', 0, 4), 'RIFF');
@@ -55,12 +56,15 @@ test('the preview route starts sending audio before the clip is finished', async
     if (done) break;
     bytes += value?.length ?? 0;
   }
-  const totalMs = Math.round(performance.now() - started);
-  // The header and the first sentence are out while the second is still being
-  // Synthesized, so the player starts on a clip that is not finished yet.
+  const totalAt = performance.now() - started;
+  const totalMs = Math.round(totalAt);
+  /* The header and the first sentence are out while the second is still being synthesized, so the
+     player starts on a clip that is not finished yet. Both instants are compared at full
+     resolution, because rounding them to whole milliseconds made a correct stream fail when both
+     landed in the same millisecond. */
   assert.ok(
-    firstByteMs < totalMs,
-    `the first byte (${firstByteMs} ms) should arrive before the end (${totalMs} ms)`,
+    firstByteAt < totalAt,
+    `the first byte (${firstByteAt.toFixed(3)} ms) should arrive before the end (${totalAt.toFixed(3)} ms)`,
   );
   assert.ok(bytes > 48000, `a full preview arrived, ${bytes} bytes`);
   console.log(
@@ -103,7 +107,8 @@ test('a spoken reply is made while it plays', async (t) => {
   assert.equal(response.headers.get('content-type'), 'audio/wav');
   const reader = response.body!.getReader();
   const first = await reader.read();
-  const firstByteMs = Math.round(performance.now() - started);
+  const firstByteAt = performance.now() - started;
+  const firstByteMs = Math.round(firstByteAt);
   assert.equal(Buffer.from(first.value!).toString('latin1', 0, 4), 'RIFF');
   let bytes = first.value?.length ?? 0;
   for (;;) {
@@ -111,8 +116,12 @@ test('a spoken reply is made while it plays', async (t) => {
     if (done) break;
     bytes += value?.length ?? 0;
   }
-  const totalMs = Math.round(performance.now() - started);
-  assert.ok(firstByteMs < totalMs, `first byte ${firstByteMs} ms of ${totalMs} ms`);
+  const totalAt = performance.now() - started;
+  const totalMs = Math.round(totalAt);
+  assert.ok(
+    firstByteAt < totalAt,
+    `first byte ${firstByteAt.toFixed(3)} ms of ${totalAt.toFixed(3)} ms`,
+  );
   console.log(
     `reply route: first audio ${firstByteMs} ms, whole reply ${totalMs} ms, ${bytes} bytes`,
   );
