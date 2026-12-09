@@ -29,6 +29,8 @@ export interface ModelUsageObservation {
   cacheWriteTokens: number;
   cacheWrite1hTokens?: number;
   totalTokens: number;
+  /** Characters the request for this call carried, measured where it was built. */
+  requestCharacters?: number;
   costUsd: number | null;
   estimateUsd?: number | null;
   pricingSignature?: string;
