@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   askedToRemember,
   memoryInstruction,
+  memorySaveCounter,
   memorySaveGate,
   withoutSaveClaim,
 } from '../src/shared/memory-save-gate.ts';
@@ -69,4 +70,29 @@ test('a claim that the save will happen is removed when it did not', () => {
     'Your project is Nilo.',
   );
   assert.equal(withoutSaveClaim('حفظت الملاحظة.'), '');
+});
+
+test('two sends in one turn: the first is refused and the second goes through with the note', () => {
+  const counter = memorySaveCounter();
+  const first = counter.check({
+    ownerText: 'احفظ ده في الذاكرة الدائمة',
+    saved: false,
+    failed: false,
+  });
+  assert.equal(first.refuse, true);
+  const second = counter.check({
+    ownerText: 'احفظ ده في الذاكرة الدائمة',
+    saved: false,
+    failed: false,
+  });
+  assert.equal(second.refuse, false);
+  assert.ok(second.note);
+  assert.equal(counter.attempts, 1);
+});
+
+test('a turn where the memory tool ran is never refused, however many sends', () => {
+  const counter = memorySaveCounter();
+  const verdict = counter.check({ ownerText: 'احفظ ده', saved: true, failed: false });
+  assert.equal(verdict.refuse, false);
+  assert.equal(counter.attempts, 0);
 });

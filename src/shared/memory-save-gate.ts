@@ -84,3 +84,21 @@ export function memorySaveGate(input: MemorySaveInput): MemorySaveVerdict {
   if (input.attempts < 1) return { refuse: true, instruction: memoryInstruction, attempts: 1 };
   return { refuse: false, note: truthNote(input.replyLanguage), attempts: input.attempts };
 }
+
+/**
+ * The gate as a turn holds it: one correction per turn, counted here rather than in a closure, so a
+ * retried send on a fresh object still sees the attempt that already happened.
+ */
+export function memorySaveCounter() {
+  let attempts = 0;
+  return {
+    check(input: Omit<MemorySaveInput, 'attempts'>): MemorySaveVerdict {
+      const verdict = memorySaveGate({ ...input, attempts });
+      attempts = verdict.attempts;
+      return verdict;
+    },
+    get attempts() {
+      return attempts;
+    },
+  };
+}

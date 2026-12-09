@@ -1,6 +1,6 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
-import { memorySaveGate, withoutSaveClaim } from '../shared/memory-save-gate.ts';
+import { memorySaveCounter, withoutSaveClaim } from '../shared/memory-save-gate.ts';
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -394,6 +394,12 @@ export function createAgentRuntime(dependencies: {
    * supersedes that evidence forces a correction sentence before the next message can leave.
    */
   const claimsByThread = new Map<string, Claim[]>();
+  /*
+   * How many times a turn already refused a reply for a save that never ran. It is keyed by turn
+   * Because a retried send can arrive on a fresh turn object, and the rule is one correction per
+   * Turn, not one per object.
+   */
+  const memorySaveByTurn = new Map<string, ReturnType<typeof memorySaveCounter>>();
   /*
    * One reply gate per thread, so the shape rule compares a reply with the one before it. It is
    * fed every tool result that returns, which is what a finished claim is held to.
@@ -1364,7 +1370,6 @@ export function createAgentRuntime(dependencies: {
        * its own record rather than the reply's wording.
        */
       let memorySave: 'none' | 'saved' | 'failed' = 'none';
-      let memoryAttempts = 0;
       const shared = {
         context: {
           ...context,
@@ -1447,14 +1452,17 @@ export function createAgentRuntime(dependencies: {
         confirm,
         evidence: () => produced,
         checkReply: (text: string) => {
-          const memory = memorySaveGate({
+          let counter = memorySaveByTurn.get(context.turnId);
+          if (!counter) {
+            counter = memorySaveCounter();
+            memorySaveByTurn.set(context.turnId, counter);
+          }
+          const memory = counter.check({
             ownerText: context.prompt,
             saved: memorySave === 'saved',
             failed: memorySave === 'failed',
-            attempts: memoryAttempts,
             ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
           });
-          memoryAttempts = memory.attempts;
           if (memory.refuse) throw new Error(memory.instruction);
           if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
