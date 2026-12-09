@@ -60,3 +60,4 @@ test('the live browser tests stay out of the shards and still exist', () => {
     assert.ok(existsSync(live), `${live} is listed as live but is missing from the tree`);
   }
 });
+// Trial run for the four-job check layout: this line goes away with the trial pull request.
