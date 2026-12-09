@@ -1,3 +1,5 @@
+import { serialHosts, serialized } from './request-queue.ts';
+
 /**
  * Measures what an outgoing model request actually carries, before it is sent.
  *
@@ -98,7 +100,7 @@ export function instrumentFetch(
   log: (line: string) => void = (line) => console.log(line),
 ): () => void {
   const original = globalThis.fetch;
-  globalThis.fetch = (async (input: unknown, init?: { body?: unknown }) => {
+  const handle = async (input: unknown, init?: { body?: unknown }) => {
     const url = String(input);
     const body = init?.body;
     const provider = providerOf(url);
@@ -121,6 +123,16 @@ export function instrumentFetch(
       log(`[request] ${provider} failed ${response.status} at ${size} characters`);
     }
     return response;
+  };
+  globalThis.fetch = ((input: unknown, init?: { body?: unknown }) => {
+    const host = providerOf(String(input));
+    if (!serialHosts.has(host)) return handle(input, init);
+    const started = Date.now();
+    return serialized(host, () => handle(input, init)).then((response) => {
+      const waited = Date.now() - started;
+      if (waited > 50) log(`[queue] ${host} waited=${waited}ms`);
+      return response;
+    });
   }) as typeof globalThis.fetch;
   return () => {
     globalThis.fetch = original;
