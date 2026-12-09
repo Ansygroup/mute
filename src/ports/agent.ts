@@ -435,6 +435,11 @@ export interface AgentSessionOptions extends ExecutionScope {
   replyLanguage?: ReplyLanguage;
   compactInstructions?: { systemPrompt: string; ownerContext?: string };
   tools: AgentTool[];
+  /**
+   * Tools this request must not offer yet, asked again before every model call in the turn so a
+   * tool can come back once the work that has to precede it is done.
+   */
+  withheldTools?(): readonly string[];
   workspace: WorkspaceSession;
   timeZone?: string;
   runTool(

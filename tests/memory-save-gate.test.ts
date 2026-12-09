@@ -7,6 +7,7 @@ import {
   memoryFirstLine,
   memorySaveCounter,
   memorySaveGate,
+  withheldForSave,
   withoutSaveClaim,
 } from '../src/shared/memory-save-gate.ts';
 
@@ -108,4 +109,16 @@ test('a turn that asks for a save carries the save-first line before the model i
 
 test('an ordinary turn carries no save-first line', () => {
   assert.equal(memoryFirstInstruction('ايه حالة الـCI النهاردة؟'), '');
+});
+
+test('a turn that asks for a save is not offered the reply tool', () => {
+  assert.deepEqual(withheldForSave(true, false), ['send_message']);
+});
+
+test('the reply tool comes back once the save has run', () => {
+  assert.deepEqual(withheldForSave(true, true), []);
+});
+
+test('an ordinary turn withholds nothing', () => {
+  assert.deepEqual(withheldForSave(false, false), []);
 });

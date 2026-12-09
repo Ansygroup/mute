@@ -1,8 +1,10 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
+  askedToRemember,
   memoryFirstInstruction,
   memorySaveCounter,
+  withheldForSave,
   withoutSaveClaim,
 } from '../shared/memory-save-gate.ts';
 import { pathsFromArguments } from '../shared/tool-paths.ts';
@@ -1345,6 +1347,7 @@ export function createAgentRuntime(dependencies: {
             };
           });
       const saveFirst = memoryFirstInstruction(context.prompt);
+      const saveAsked = askedToRemember(context.prompt);
       const baseSystem =
         context.proactivity?.instructions ??
         systemPrompt(workspace, dependencies.skills, context.taskContext, context.background);
@@ -1782,6 +1785,9 @@ export function createAgentRuntime(dependencies: {
         systemPrompt: system,
         ownerContext: ownerContext(context),
         ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
+        ...(saveAsked
+          ? { withheldTools: () => withheldForSave(saveAsked, memorySave === 'saved') }
+          : {}),
         compactInstructions,
         tools,
         workspace,

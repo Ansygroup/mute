@@ -115,3 +115,13 @@ export const memoryFirstLine =
 export function memoryFirstInstruction(ownerText: string): string {
   return askedToRemember(ownerText) ? memoryFirstLine : '';
 }
+
+/**
+ * A save request has to be the model's first move, and a prompt line alone does not make it one:
+ * measured on the local server, a turn that asked for a save opened with bash while the line sat
+ * at the top of the system prompt. So the reply tool is not offered at all until the save ran, and
+ * the model cannot spend the turn on sends it will only have to correct.
+ */
+export function withheldForSave(asked: boolean, saved: boolean): string[] {
+  return asked && !saved ? ['send_message'] : [];
+}
