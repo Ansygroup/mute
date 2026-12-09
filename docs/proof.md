@@ -117,3 +117,35 @@ GitHub Models was the candidate for a second free path and cannot be used: no ke
 it exists in the vault, and this repository already records that GitHub retired its
 inference API on 2026-07-30 (`src/server/free-tier/providers.ts:22`). The Google AI
 Studio free tier is not used: its terms allow training on what is submitted.
+
+## Model calls per turn
+
+The number that decides whether a turn can run on a provider that serves one request at
+a time. Counted from the usage rows a turn writes, on 2026-12-09:
+
+| Turn       | Model calls | What it was                                                      |
+| ---------- | ----------- | ---------------------------------------------------------------- |
+| `b99e573b` | 5           | the first turn that ever succeeded on the free endpoint          |
+| `b2652ff5` | 28          | a turn that fought the one-request-at-a-time refusal and retried |
+
+Recompute it with the usage rows for one turn:
+
+```
+select count(*) from model_usage where turn_id = '<turn id>';
+```
+
+**The target is 1.** A turn should be one model call. Today the minimum observed is 5:
+the turn itself, a context summarisation before it, a memory recall, and the retries
+that follow a refusal. On a provider that answers one request at a time those calls
+queue behind each other and the turn either waits for all of them or fails, which is
+what the 429 measurements above show.
+
+The work this number sets, in the order it has to happen:
+
+- Memory recall stops being a model call: a local text search returns rows that go
+  into the system or user message with no generation step (`src/server/memory-recall.ts`).
+- Summarisation stops running before the turn: it runs after the reply, in idle time,
+  or when the context passes a set size, and it is the only call at that moment
+  (`src/providers/pi/memory-curator.ts`).
+- The counter itself is reported per turn, so a turn that takes more than one call
+  says so instead of hiding it.
