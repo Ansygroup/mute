@@ -74,7 +74,7 @@ jobs:
   # file at a time because each file boots its own server, so the way to shorten it is to run three
   # jobs side by side. Each shard gets its own postgres service, so no two shards share a database,
   # and each shard keeps --test-concurrency=1 inside it.
-  check:
+  check-shard:
     needs: fast
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -84,7 +84,7 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3]
-    name: check (${{ matrix.shard }}/3)
+    name: check-shard (${{ matrix.shard }}/3)
     services:
       postgres:
         image: postgres:17-alpine
@@ -149,7 +149,7 @@ jobs:
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
   check-skipped:
-    needs: check
+    needs: check-shard
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -164,6 +164,27 @@ jobs:
           skipped=$(cat shards/*/test-results.tap | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
           echo "skipped across the shards: $skipped (limit $MAX_SKIPPED)"
           if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
+
+  # The required status check on main is the single context `check`. The shards report under
+  # `check-shard (n/3)`, and this job keeps the name main already requires, so branch protection
+  # does not have to change: it fails when any shard failed, and a failed job blocks the merge.
+  # `if: always()` is what makes that true. Without it a failed shard would skip this job, and a
+  # skipped required check counts as acceptable, so a red shard could reach main.
+  check:
+    if: always()
+    needs: [check-shard, check-skipped]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard and the skip ceiling must have passed
+        env:
+          SHARDS: ${{ needs.check-shard.result }}
+          SKIPPED: ${{ needs.check-skipped.result }}
+        run: |
+          echo "check-shard: $SHARDS"
+          echo "check-skipped: $SKIPPED"
+          if [ "$SHARDS" != "success" ]; then echo "::error::a test shard did not pass"; exit 1; fi
+          if [ "$SKIPPED" != "success" ]; then echo "::error::the skip ceiling did not pass"; exit 1; fi
 
   audio:
     # Its own job: building a speech-to-text binary and downloading a model is slow, and the
