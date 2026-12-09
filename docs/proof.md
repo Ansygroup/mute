@@ -69,3 +69,18 @@ CI durations are read from the GitHub API (`/repos/Ansygroup/mute/actions/runs`,
 ## Keeping this page current
 
 A number here is stale the moment the commit it names stops being the tip of main. When a row is re-measured, change the commit, the value and the date together. When a row cannot be re-measured, write **not measured** rather than leaving an old value in place.
+
+## The free tier counts the whole conversation, not the message
+
+Measured 2026-12-09 on a build at `3dcdadba5`. A request whose new prompt was 1,880
+characters failed with HTTP 413 and the provider's own text: "Prompt too long for
+the free Classic API: 16,000 characters max (about 4,000 tokens), counting
+messages and tools". The same prompt succeeded on a conversation with no history.
+
+Recompute it by sending a message on any conversation whose stored messages plus
+tool definitions exceed 16,000 characters: the turn fails with 413 and that
+sentence, and the failure is recorded on the turn, not on the message.
+
+What follows from the number: on this tier one conversation carries one task. A
+conversation that keeps growing stops answering, so a long-running test has to be
+a series of short conversations rather than one long one.
