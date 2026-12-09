@@ -38,6 +38,7 @@ Act as a senior creative director and brand strategist.
 ## Output
 
 Produce a concise creative-direction brief with:
+
 - chosen direction and rationale
 - audience and business objective
 - design principles (5–8)

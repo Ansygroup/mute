@@ -8,6 +8,7 @@ description: Designs polished, original, responsive website interfaces with stro
 ## Design system first
 
 Define tokens before styling:
+
 - color roles (canvas, surface, text, muted, border, primary, accent, success, warning, danger)
 - typography families, weights, fluid scale, line heights, and measure
 - spacing scale and section rhythm
