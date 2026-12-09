@@ -349,7 +349,11 @@ export function registerFreeTierGateway(
         const upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: authHeaders(route.key.secret),
-          body: JSON.stringify({ ...body, model: route.provider.model }),
+          body: JSON.stringify({
+            ...body,
+            ...route.provider.requestExtras,
+            model: route.provider.model,
+          }),
           signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         status = upstream.status;

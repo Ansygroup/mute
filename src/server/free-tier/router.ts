@@ -29,6 +29,11 @@ export interface FreeProvider {
   /** True when the provider's terms allow it to train on what is sent to it. */
   trainsOnPrompts?: boolean;
   /**
+   * Fields this provider needs in the request body on every call, such as the privacy
+   * controls OpenRouter accepts. Merged before the model, so they can never replace it.
+   */
+  requestExtras?: Record<string, unknown>;
+  /**
    * False when the endpoint cannot stream: a caller that needs tokens as they arrive
    * must not pick it. Absent means it streams, which every OpenAI-compatible endpoint in
    * the chain does.

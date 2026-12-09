@@ -92,7 +92,7 @@ export const freeTierDefaults: ReadonlyArray<{
     provider: 'openrouter',
     model: 'meta/muse-ember-1.1:free',
     fallback: undefined,
-    trainsOnPrompts: true,
+    trainsOnPrompts: false,
   },
 ];
 

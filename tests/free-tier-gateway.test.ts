@@ -535,3 +535,25 @@ test('a provider that hangs costs the attempt ceiling, not the request', async (
   handle.close();
   delete process.env.B_KEY;
 });
+
+test('a provider request carries its own privacy controls and still sets the model', async () => {
+  let sent: Record<string, unknown> = {};
+  const extras: FreeProvider = {
+    ...A,
+    name: 'a-extras',
+    requestExtras: { provider: { data_collection: 'deny', zdr: true } },
+  };
+  const fetchFn = (async (_url: string, init: RequestInit) => {
+    sent = JSON.parse(String(init.body)) as Record<string, unknown>;
+    return okResponse('a-extras');
+  }) as unknown as typeof fetch;
+  const { app } = gateway([extras], fetchFn);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/chat/completions',
+    payload: { model: 'x', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(sent.provider, { data_collection: 'deny', zdr: true });
+  assert.equal(sent.model, 'a-1', 'the model is never replaced by a request extra');
+});
