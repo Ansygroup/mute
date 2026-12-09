@@ -19,7 +19,7 @@ import {
   type Presentation,
 } from '../shared/presentation.ts';
 import { appPagePath } from '../shared/app-links.ts';
-import { skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
+import { compactSkillCatalog, skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
@@ -1817,7 +1817,7 @@ export function nodTools(
       : []),
     {
       ...bind(toolDefinitions.skills, async (p) => {
-        if (p.action === 'list') return skills?.catalog ?? [];
+        if (p.action === 'list') return compactSkillCatalog(skills?.catalog ?? []);
         if (p.action === 'read') {
           const guide = mcpNamespaces(context.mcpServers ?? []).find(
             ({ namespace }) => p.name === `mcp__${namespace}`,
