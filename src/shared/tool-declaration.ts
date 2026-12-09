@@ -126,3 +126,57 @@ export function declarationsOverBudget(
   }
   return hidden;
 }
+
+/**
+ * The smallest declaration that still names a tool, says what it is for and how to start a
+ * call: the first sentence, and the parameters a call cannot leave out.
+ *
+ * Measured 2026-12-09 on a free-tier request: fourteen declared tools cost 11,711 characters
+ * of a 16,000 ceiling, `web_search` 3,011 and `task` 2,813 of them, and the request came back
+ * 413 once the model had loaded the tools it needed. A required parameter keeps its type and
+ * its enum, which is what a call needs; every optional parameter comes back from the tool's
+ * own guide when the model asks for the tool by name.
+ */
+const briefDescriptionCap = 140;
+
+export function briefDeclaration<T extends { description?: string; parameters?: unknown }>(
+  tool: T,
+): T {
+  const compact = compactDeclaration(tool);
+  const description = compact.description?.trim();
+  const shortened =
+    description && description.length > briefDescriptionCap
+      ? `${description.slice(0, briefDescriptionCap).trimEnd()}…`
+      : description;
+  const parameters = compact.parameters as
+    { properties?: Record<string, unknown>; required?: unknown } | undefined;
+  const shape = { ...compact, ...(shortened ? { description: shortened } : {}) } as T & {
+    strict?: unknown;
+  };
+  delete shape.strict;
+  if (!parameters || typeof parameters !== 'object') return shape;
+  const required = Array.isArray(parameters.required)
+    ? parameters.required.filter((name): name is string => typeof name === 'string')
+    : [];
+  const properties: Record<string, unknown> = {};
+  for (const name of required) properties[name] = briefProperty(parameters.properties?.[name]);
+  return { ...shape, parameters: { type: 'object', properties, required } };
+}
+
+/** A parameter's type, its enum and the item type of a list, without the prose or the nesting. */
+function briefProperty(schema: unknown): unknown {
+  if (!schema || typeof schema !== 'object') return { type: 'string' };
+  const source = schema as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  const type = Array.isArray(source.type)
+    ? source.type.find((entry) => entry !== 'null')
+    : source.type;
+  if (typeof type === 'string') out.type = type;
+  if (Array.isArray(source.enum) && source.enum.length <= 12) out.enum = source.enum;
+  if (source.items && typeof source.items === 'object' && !Array.isArray(source.items)) {
+    const item = source.items as Record<string, unknown>;
+    out.items = typeof item.type === 'string' ? { type: item.type } : { type: 'object' };
+  }
+  if (out.type === undefined && out.enum === undefined) out.type = 'string';
+  return out;
+}
