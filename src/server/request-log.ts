@@ -24,6 +24,15 @@ export const REQUEST_SIZE_LIMIT = 15_500;
 /** The most a request may carry to a provider that refuses a body over its budget. */
 export const REQUEST_HARD_LIMIT = 16_000;
 
+/**
+ * The share of a request's messages a guard may drop before it refuses the turn.
+ *
+ * Measured 2026-12-09: one free-tier turn carried 103,797 characters and the guard removed
+ * 420 messages in a single request. A turn that loses that much of its conversation is not
+ * being protected, it is being erased, and the model answers as if the work never happened.
+ */
+export const dropShare = 0.2;
+
 /** What fitting one request came to: the body to send and the size it started at. */
 export type FittedRequest = {
   body: string;
@@ -36,6 +45,10 @@ export type FittedRequest = {
   providerCharacters: number;
   /** Whether a provider that counts messages and tools will take the fitted body. */
   fits: boolean;
+  /** Whether the request needed more dropped than a turn may lose, so it is not sent. */
+  refused: boolean;
+  /** How many messages this request was allowed to drop. */
+  allowedDrop: number;
 };
 
 /**
@@ -113,6 +126,8 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     trimmed: false,
     providerCharacters: body.length,
     fits: body.length <= limit,
+    refused: false,
+    allowedDrop: 0,
   };
   let parsed: { messages?: Array<Record<string, unknown>>; tools?: unknown };
   try {
@@ -138,8 +153,11 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       trimmed: true,
       providerCharacters: dedupedCharacters,
       fits: dedupedCharacters <= limit,
+      refused: false,
+      allowedDrop: 0,
     };
   }
+  const allowedDrop = Math.max(1, Math.floor(messages.length * dropShare));
   const keepFirst = messages[0];
   const keepLast = messages[messages.length - 1];
   let middle = messages.slice(1, -1);
@@ -187,10 +205,27 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     }
     units.push([message]);
   }
-  while (units.length > 0 && sizeOf() > limit) {
+  while (units.length > 0 && sizeOf() > limit && dropped + (units[0]?.length ?? 0) <= allowedDrop) {
     const [removed] = units.splice(0, 1);
     dropped += removed?.length ?? 0;
     trimmed = true;
+    // The size is measured on what is left, so the loop stops as soon as the request fits.
+    middle = units.flat();
+  }
+  // More than a fifth of the conversation is a different turn, so this one is not sent.
+  if (sizeOf() > limit) {
+    return {
+      body,
+      before: body.length,
+      after: body.length,
+      dropped,
+      deduped,
+      trimmed,
+      providerCharacters: providerCharactersOf({ ...parsed, messages }),
+      fits: false,
+      refused: true,
+      allowedDrop,
+    };
   }
   middle = units.flat();
   const fitted = [keepFirst, ...middle, keepLast];
@@ -217,6 +252,8 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     trimmed,
     providerCharacters,
     fits: providerCharacters <= limit,
+    refused: false,
+    allowedDrop,
   };
 }
 
@@ -337,6 +374,18 @@ export function instrumentFetch(
           `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT} fits=${fitted.fits ? 'yes' : 'no'}`,
         );
         send = { ...init, body: fitted.body };
+      }
+      if (fitted.refused) {
+        tally.failed += 1;
+        tally.rejected += 1;
+        log(
+          `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${REQUEST_HARD_LIMIT}`,
+        );
+        const message = `This turn needs ${fitted.dropped} messages dropped to fit ${REQUEST_HARD_LIMIT} characters, and a turn may lose ${fitted.allowedDrop}. It stops here with its conversation intact; start a new turn to continue.`;
+        return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
+          status: 413,
+          headers: { 'content-type': 'application/json' },
+        });
       }
       if (!fitted.fits) {
         tally.failed += 1;
