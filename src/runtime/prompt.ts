@@ -143,15 +143,15 @@ export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryB
 }
 
 /** The memory block one request carries, or nothing when the brief has no items. */
-export function memoryBlockForRequest(brief: MemoryBrief): string {
+export function memoryBlockForRequest(
+  brief: MemoryBrief & { alreadyInConversation?: number },
+): string {
   const capped = cappedMemoryItems(brief.facts ?? [], brief.messages ?? []);
   if (!capped.facts.length && !capped.messages.length) return '';
   const budget = brief.alreadyInConversation
     ? memoryRequestJsonBudget - alreadyInConversationReserve
     : memoryRequestJsonBudget;
-  const trimmed = memoryForPrompt({ ...brief, ...capped }, budget) as MemoryBrief & {
-    alreadyInConversation?: number;
-  };
+  const trimmed = memoryForPrompt({ ...brief, ...capped }, budget) as MemoryBrief;
   // `memoryForPrompt` rebuilds the payload when it has to trim, so the count the request uses to say
   // how much it left out is carried over by hand.
   const payload = brief.alreadyInConversation
