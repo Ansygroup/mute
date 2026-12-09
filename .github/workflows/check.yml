@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A body edit can add the evidence the gates job asks for, so it re-runs the gate.
+    types: [opened, synchronize, reopened, edited]
     # A docs-only change cannot break the build; it should not take a runner slot.
     # Markdown under src/ is not docs: a skill's SKILL.md is product content, gated by
     # tests/skill-compat.test.ts, so it has to run the checks it is tested by.
@@ -51,6 +53,22 @@ jobs:
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+
+  # A gate is only real when it refuses a case that skipped it. This one runs before the slow
+  # Jobs and refuses a pull request whose body carries no evidence that the change was checked.
+  gates:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - run: node --experimental-transform-types scripts/pr-evidence.ts
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
 
   check:
     needs: fast
