@@ -119,11 +119,24 @@ export async function recordTaskExtraction(
       [taskId, ownerId],
     )
   ).rows;
+  const paths = (
+    await pool.query<{ path: string }>(
+      `SELECT DISTINCT p AS path FROM tool_usage tu
+       JOIN turns u ON u.id=tu.turn_id AND u.owner_id=tu.owner_id
+       CROSS JOIN LATERAL unnest(tu.paths) AS p
+       WHERE u.task_id=$1 AND u.owner_id=$2 AND tu.paths IS NOT NULL LIMIT 20`,
+      [taskId, ownerId],
+    )
+  ).rows;
   return recordExtraction(
     memory,
     target.project,
     target.id,
-    extractionFrom({ note: row.result, messages: messages.map((message) => message.text) }),
+    extractionFrom({
+      note: row.result,
+      messages: messages.map((message) => message.text),
+      paths: paths.map((path) => path.path),
+    }),
   );
 }
 

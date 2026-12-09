@@ -82,10 +82,15 @@ one to start from zero.
 ## How the memory fills itself
 
 Nobody has to write the project's memory by hand. When a task on a project item closes, one step
-reads the finish note and the owner's own lines during that task and saves the part worth keeping:
-the files the work touched, the decisions the note marks with `Decision:` or `قرار:`, and a line the
-owner wrote that states a standing rule. It runs on the same close for every project task, with the
-resume loop on or off.
+reads the finish note, the paths that task's tool calls named and the owner's own lines, then saves
+the part worth keeping: the files the work touched, the decisions the note marks with `Decision:` or
+`قرار:`, and a line the owner wrote that states a standing rule. It runs on the same close for every
+project task, with the resume loop on or off.
+
+The paths come from the call itself and never from its arguments: a tool call stores its name, two
+character counts and the path-shaped strings it named, up to ten. A string that looks like a token,
+a password or a key is dropped instead of stored, so the record of what the work touched never
+becomes a record of what the work carried.
 
 There is no model call in that step. It reads the note and the messages with fixed patterns, so it
 costs nothing and cannot invent an entry. What it writes is a fact or a decision, never a task or an

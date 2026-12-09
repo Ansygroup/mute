@@ -1280,6 +1280,14 @@ describe('memory extraction', () => {
     assert.deepEqual(extractionFrom({ note: '', messages: ['ينفع نعمل push؟'] }).rules, []);
   });
 
+  test('the paths the tool calls named reach the extraction before the ones the note names', () => {
+    const extraction = extractionFrom({
+      note: 'Updated src/named.ts.',
+      paths: ['src/from-a-call.ts'],
+    });
+    assert.deepEqual(extraction.files, ['src/from-a-call.ts', 'src/named.ts']);
+  });
+
   test('the file map is one entry updated in place, and nothing is written twice', async () => {
     const { memory } = fakeMemory();
     const item = await memory.write('alpha', { kind: 'task', title: 'Ship the brief' });

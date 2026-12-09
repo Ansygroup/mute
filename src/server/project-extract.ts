@@ -3,8 +3,9 @@ import type { ProjectMemory } from './project-memory.ts';
 
 /*
  * Memory feeds itself: when a task on a project item closes, this reads what actually happened and
- * writes the part worth keeping into the project's memory. No model call: the finish note and the
- * owner's own lines carry the signal, and the rules below are cheap and testable.
+ * writes the part worth keeping into the project's memory. No model call: the finish note, the
+ * paths its tool calls named and the owner's own lines carry the signal, and the rules below are
+ * cheap and testable.
  *
  * What it writes is a fact or a decision, never a task or an idea, so nothing that arrives as text
  * can turn into work by itself. Every entry passes the same gate check the tool uses, and the file
@@ -33,15 +34,18 @@ function clean(text: string, limit = 200) {
   return one.length > limit ? `${one.slice(0, limit - 1)}…` : one;
 }
 
-export function extractionFrom(input: { note: string; messages?: readonly string[] }): Extraction {
+export function extractionFrom(input: {
+  note: string;
+  messages?: readonly string[];
+  paths?: readonly string[];
+}): Extraction {
   const decisions = [
     ...new Set(
       [...input.note.matchAll(decisionLine)].map((match) => clean(match[1]!)).filter(Boolean),
     ),
   ].slice(0, decisionLimit);
-  const files = [
-    ...new Set([...input.note.matchAll(filePath)].map((match) => clean(match[1]!, 200))),
-  ].slice(0, fileLimit);
+  const named = [...input.note.matchAll(filePath)].map((match) => clean(match[1]!, 200));
+  const files = [...new Set([...(input.paths ?? []), ...named])].slice(0, fileLimit);
   const rule = [...(input.messages ?? [])]
     .reverse()
     .map((message) => clean(message.split('\n')[0] ?? ''))

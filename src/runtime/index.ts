@@ -1,5 +1,6 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
+import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
 import { judgeReply } from '../shared/action-claims.ts';
@@ -357,12 +358,17 @@ export function createAgentRuntime(dependencies: {
   };
   /*
    * Counts which tools a turn actually used, so what stays always-on is chosen from data.
-   * It keeps names and sizes only: never arguments, results or message text.
+   * It keeps names, sizes and the paths a call named: never arguments, results or message text.
    */
   toolUsage?: {
     record(
       turnId: string,
-      entry: { name: string; argumentCharacters: number; resultCharacters: number },
+      entry: {
+        name: string;
+        argumentCharacters: number;
+        resultCharacters: number;
+        paths?: readonly string[];
+      },
     ): void;
   };
   keepWarm?(threadId: string): Promise<boolean>;
@@ -886,6 +892,7 @@ export function createAgentRuntime(dependencies: {
             name,
             argumentCharacters: JSON.stringify(params ?? null).length,
             resultCharacters: JSON.stringify(fields.output ?? fields.error ?? null).length,
+            paths: pathsFromArguments(params),
           });
           return observe({
             execution: source,
