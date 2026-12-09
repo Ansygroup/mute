@@ -122,11 +122,24 @@ function cappedText(text: string): string {
 export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryBrief['messages']) {
   // Facts are the knowledge a request carries, so three is the shape. Messages are the conversation
   // window and keep their own rule (`firstRequestMessages`); only their text is capped here.
-  const keptFacts = facts
-    .slice(0, memoryMaxItems)
-    .map((note) => ({ ...note, text: cappedText(note.text) }));
-  const keptMessages = messages.map((message) => ({ ...message, text: cappedText(message.text) }));
-  return { facts: keptFacts, messages: keptMessages };
+  const keptFacts = facts.slice(0, memoryMaxItems).map((note) => ({
+    // The injected block carries the note's file name, its text and its status. The full path, the
+    // structured `fact` and the `sources` stay in the tool: measured 2026-12-09, they cost about 180
+    // characters per note, which is the room a history message needs.
+    path: note.path.split('/').pop() ?? note.path,
+    text: cappedText(note.text),
+    status: note.status,
+  }));
+  // A message travels as its id and its text; `role`, `at` and `shortened` cost about 60 characters
+  // per message and the request already knows the conversation.
+  const keptMessages = messages.map((message) => ({
+    id: message.id,
+    text: cappedText(message.text),
+  }));
+  return {
+    facts: keptFacts as unknown as MemoryBrief['facts'],
+    messages: keptMessages as unknown as MemoryBrief['messages'],
+  };
 }
 
 /** The memory block one request carries, or nothing when the brief has no items. */
@@ -215,8 +228,9 @@ export function prepareSentMemory(
     omitted ? memoryRequestJsonBudget - alreadyInConversationReserve : memoryRequestJsonBudget,
   ) as MemoryBrief;
   const added: string[] = [];
+  const byName = new Map(facts.map((note) => [note.path.split('/').pop() ?? note.path, note]));
   for (const note of result.facts) {
-    const original = facts.find(({ path }) => path === note.path);
+    const original = byName.get(note.path);
     if (original) added.push(factKey(original));
   }
   for (const message of result.messages) added.push(`m|${message.id}`);
@@ -373,16 +387,11 @@ function memoryForPrompt(brief: MemoryBrief, budget: number) {
       path: note.path,
       text: note.text,
       status: note.status,
-      fact: note.fact,
-      sources: note.sources.map(({ id, at }) => ({ id, at })),
+      ...(note.fact ? { fact: note.fact } : {}),
     });
   }
   for (const message of brief.messages) {
-    keep(result.messages, {
-      ...message,
-      text: message.text.slice(0, 400),
-      shortened: message.shortened || message.text.length > 400,
-    });
+    keep(result.messages, { id: message.id, text: message.text.slice(0, 400) });
   }
   for (const search of brief.searches) keep(result.searches, search);
   return result;
