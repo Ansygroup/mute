@@ -421,8 +421,11 @@ export function instrumentFetch(
       // A host that answers one request at a time only needs its own interval kept when no
       // Other provider can take the call; otherwise a short gap is enough and the router
       // Moves on when the host refuses.
+      // A keyless provider is not an alternative worth dropping the wait for: the two in the
+      // Chain are the anonymous tier that answers one request at a time and a local model that
+      // May not be running. Only a provider with a key configured can take the call instead.
       const hasAlternative = freeTierChain.some(
-        (entry) => entry.name !== provider && providerConfigured(entry),
+        (entry) => entry.name !== provider && entry.keyEnv && providerConfigured(entry),
       );
       const interval = paceInterval(hasAlternative);
       const startedAt = turnStartedAt.get(provider) ?? now;
