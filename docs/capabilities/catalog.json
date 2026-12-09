@@ -89,7 +89,7 @@
       "test": "approvals (4), permission-rules",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 46
+      "testCount": 51
     },
     {
       "name": "Spend limits",
