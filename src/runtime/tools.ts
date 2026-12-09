@@ -40,6 +40,7 @@ import {
   type BrowserObservation,
 } from '../ports/computer.ts';
 import { fileBytes, fileMimeType } from '../shared/files.ts';
+import { docxText } from '../shared/docx-text.ts';
 import { pdfText } from '../shared/pdf-text.ts';
 import { parseIndex, projectSlug, renderIndex, searchIndex } from './project-registry.ts';
 import { basename } from 'node:path';
@@ -2254,7 +2255,11 @@ export function nodTools(
         throw new Error(
           `workspace_read reads text files and PDFs, and ${basename(path)} is neither.`,
         );
-      const content = pdf ? await pdfText(bytes) : new TextDecoder().decode(bytes);
+      const content = pdf
+        ? await pdfText(bytes)
+        : basename(path).toLowerCase().endsWith('.docx')
+          ? await docxText(bytes)
+          : new TextDecoder().decode(bytes);
       const file = basename(path);
       const mimeType = fileMimeType(file);
       const parts = skillParts(content);
