@@ -24,6 +24,9 @@ import type { FreeProvider } from './router.ts';
 export const freeTierChain: readonly FreeProvider[] = [
   {
     name: 'freellmapi',
+    // Unknown, not no: the sidecar forwards to whichever provider it holds, and its own terms
+    // Are not recorded here, so nothing claims it is safe for owner content.
+    trainingPolicy: 'unknown',
     // Optional sidecar: FreeLLMAPI runs its own multi-key router and answers
     // OpenAI-compatible requests with model "auto". When the service is down or
     // FREELLMAPI_KEY is unset, the chain moves straight to the providers below.
@@ -33,6 +36,8 @@ export const freeTierChain: readonly FreeProvider[] = [
   },
   {
     name: 'cloudflare',
+    // Unknown: no statement about training on Workers AI prompts is recorded in this repo.
+    trainingPolicy: 'unknown',
     // Workers AI through its OpenAI-compatible path; the account id is part of the URL.
     baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? 'missing'}/ai/v1`,
     model: '@cf/openai/gpt-oss-120b',
@@ -45,6 +50,8 @@ export const freeTierChain: readonly FreeProvider[] = [
   },
   {
     name: 'openrouter',
+    // No: every provider behind this slug answers "does not train" in OpenRouter's own table.
+    trainingPolicy: 'no',
     baseUrl: 'https://openrouter.ai/api/v1',
     // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
     // Slug is one of the twelve marked `:free`.
@@ -60,6 +67,9 @@ export const freeTierChain: readonly FreeProvider[] = [
   },
   {
     name: 'nvidia',
+    // Unknown: the API Trial Terms leave open whether User Content may be used, so the entry
+    // Cannot claim either way until someone reads them and records the answer with its source.
+    trainingPolicy: 'unknown',
     // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed per
     // Token: NVIDIA's FAQ says up to 40 requests per minute for most models with no per-token
     // Billing. Measured 2026-12-09 from the sandbox with thinking off: TTFT 0.20-0.32 s and a
@@ -85,6 +95,7 @@ export const freeTierChain: readonly FreeProvider[] = [
   //   RequestsPerMinute 20, requestsPerDay 50, streaming true.
   {
     name: 'gemini',
+    trainingPolicy: 'yes',
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     // Measured 2026-12-09 on this key: gemini-flash-lite-latest answered in 3.05 / 0.77 /
     // 1.81 s to first token, three calls 3 s apart, all 200. 2.5 Flash was the earlier pick,
@@ -96,7 +107,6 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Products and machine learning technologies, that human reviewers may read it,
     // And not to submit confidential or personal information. Read 2026-12-07 at
     // https://ai.google.dev/gemini-api/terms.
-    trainsOnPrompts: true,
     // Free tier is per-project and per-model.
     // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
     // Uses 2.5 Flash, which answered 200.
@@ -145,16 +155,18 @@ export const freeTierChain: readonly FreeProvider[] = [
   // In `freeTierBaseUrls` (src/shared/free-tier.ts).
   {
     name: 'zai',
+    trainingPolicy: 'no',
     baseUrl: 'https://api.z.ai/api/paas/v4',
     // GLM-4.7-Flash is listed as free on Z.ai's own pricing table; not measured on this
     // Account yet, so it is not a default route and nothing should rely on it before a run.
     model: 'glm-4.7-flash',
     keyEnv: 'ZAI_API_KEY',
     // Their API terms for the Business Services say prompts are not used for training.
-    trainsOnPrompts: false,
   },
   {
     name: 'ollama',
+    // No: it runs on the user's own machine, so nothing reaches a third party at all.
+    trainingPolicy: 'no',
     baseUrl: 'http://127.0.0.1:11434/v1',
     model: process.env.FREE_TIER_OLLAMA_MODEL || 'qwen3:0.6b',
     local: true,
@@ -162,6 +174,8 @@ export const freeTierChain: readonly FreeProvider[] = [
   },
   {
     name: 'pollinations',
+    // Unknown: the anonymous tier's terms are not recorded here.
+    trainingPolicy: 'unknown',
     baseUrl: 'https://text.pollinations.ai/openai',
     model: 'openai-fast',
     // Documented anonymous-tier estimate, unverified.

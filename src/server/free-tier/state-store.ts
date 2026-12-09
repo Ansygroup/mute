@@ -144,7 +144,7 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
         for (const row of windows.rows) {
           const entry = keyState(
             state,
-            { name: row.provider, model: row.model, baseUrl: '' },
+            { name: row.provider, model: row.model },
             { id: row.key_id },
             now,
           );
@@ -180,7 +180,7 @@ export function createPostgresStore(pool: Pool): FreeTierStore {
           }
           const entry = keyState(
             state,
-            { name: row.provider, model: row.model, baseUrl: '' },
+            { name: row.provider, model: row.model },
             { id: row.key_id },
             now,
           );

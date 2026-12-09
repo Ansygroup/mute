@@ -9,8 +9,18 @@ import Fastify from 'fastify';
 import { STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import type { FreeProvider } from '../src/server/free-tier/router.ts';
 
-const first: FreeProvider = { name: 'first', baseUrl: 'http://first', model: 'first-1' };
-const second: FreeProvider = { name: 'second', baseUrl: 'http://second', model: 'second-1' };
+const first: FreeProvider = {
+  name: 'first',
+  baseUrl: 'http://first',
+  model: 'first-1',
+  trainingPolicy: 'no',
+};
+const second: FreeProvider = {
+  name: 'second',
+  baseUrl: 'http://second',
+  model: 'second-1',
+  trainingPolicy: 'no',
+};
 
 const ok = (name: string) =>
   new Response(JSON.stringify({ choices: [{ message: { content: `ok from ${name}` } }] }), {

@@ -33,12 +33,24 @@ const pickRoute = (
   now?: number,
 ) => rawPickRoute(chain, state, now, { ownerContent: false });
 
-const A: FreeProvider = { name: 'a-keyless', baseUrl: 'http://a', model: 'a-1' };
-const B: FreeProvider = { name: 'b-keyed', baseUrl: 'http://b', model: 'b-1', keyEnv: 'B_KEY' };
+const A: FreeProvider = {
+  name: 'a-keyless',
+  baseUrl: 'http://a',
+  model: 'a-1',
+  trainingPolicy: 'no',
+};
+const B: FreeProvider = {
+  name: 'b-keyed',
+  baseUrl: 'http://b',
+  model: 'b-1',
+  keyEnv: 'B_KEY',
+  trainingPolicy: 'no',
+};
 const C: FreeProvider = {
   name: 'c-quota',
   baseUrl: 'http://c',
   model: 'c-1',
+  trainingPolicy: 'no',
   requestsPerMinute: 2,
   requestsPerDay: 3,
 };
@@ -47,6 +59,7 @@ const N: FreeProvider = {
   baseUrl: 'http://n',
   model: 'n-1',
   keyEnv: 'N_KEY',
+  trainingPolicy: 'no',
   needs: ['N_ACCOUNT'],
 };
 
@@ -143,6 +156,7 @@ test('token limits are counted from what a request used', () => {
     baseUrl: 'http://d',
     model: 'd-1',
     tokensPerDay: 100,
+    trainingPolicy: 'no',
   };
   const state = createRouterState();
   const now = Date.now();
