@@ -161,8 +161,7 @@ export function briefDeclaration<T extends { description?: string; parameters?: 
     : [];
   const properties: Record<string, unknown> = {};
   for (const name of required) properties[name] = briefProperty(parameters.properties?.[name]);
-  // A card is how an answer is shown, so its shape stays even though it is optional: the
-  // version and the list of card types. Everything else about it comes back with the guide.
+  // A card is how an answer is shown, so its version and type list stay even though it is optional.
   const presentation = parameters.properties?.presentation;
   if (presentation && cardTypes.length) {
     const compacted = compactCard({ type: 'object', properties: { presentation } }, cardTypes) as {
