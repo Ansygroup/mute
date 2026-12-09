@@ -9,8 +9,38 @@
  */
 export const serialHosts: ReadonlySet<string> = new Set(['text.pollinations.ai']);
 
-/** How long to wait before each retry: doubling from two seconds, and never past two minutes in all. */
-export const retryBackoffMs = [2_000, 4_000, 8_000, 16_000, 30_000, 60_000] as const;
+/**
+ * The shortest gap a free provider leaves between two replies from one address.
+ *
+ * Measured 2026-12-09 against text.pollinations.ai: a 200, a 3,000 and a 12,000 character
+ * request all answered 402 FREE_LIMIT "Free limit reached: 1 reply every 45 seconds per IP",
+ * so the ceiling is the clock, not the size. A ladder of 2/4/8/16/30 seconds lands inside
+ * that window every time: the request is refused for being early, not for being big.
+ */
+export const minimumProviderIntervalMs = 45_000;
+
+/** How long to wait before each retry: never sooner than the provider's own interval. */
+export const retryBackoffMs = [45_000, 60_000] as const;
+
+/** How long a caller still has to wait before the host will answer it again. */
+export function paceDelay(
+  lastCallAt: number,
+  now: number,
+  interval = minimumProviderIntervalMs,
+): number {
+  if (!lastCallAt) return 0;
+  return Math.max(0, interval - (now - lastCallAt));
+}
+
+/** Whether waiting for the host would take a turn past the time it may spend. */
+export function turnWouldOverrun(
+  startedAt: number,
+  now: number,
+  wait: number,
+  budget = providerWaitLimitMs,
+): boolean {
+  return now + wait - startedAt > budget;
+}
 
 /** The longest a caller may wait for the line, and the longest a single request may hang. */
 export const providerWaitLimitMs = 120_000;
