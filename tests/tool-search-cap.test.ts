@@ -5,6 +5,7 @@ import {
   forgetLoadedTools,
   loadedIdleTurns,
   loadedToolsFor,
+  markLoadedToolsUsed,
   rememberLoadedTools,
   searchLoadCap,
 } from '../src/providers/pi/loaded-tools.ts';
@@ -38,4 +39,25 @@ test('a tool survives its idle turns and then leaves', () => {
   assert.ok(loadedToolsFor('cap-three').has('workspace_read'));
   advanceLoadedTurn('cap-three');
   assert.equal(loadedToolsFor('cap-three').has('workspace_read'), false);
+});
+
+// A call on the turn the tool would have left renews it for a full run of idle turns.
+test('a tool called on its last idle turn stays', () => {
+  forgetLoadedTools('cap-four');
+  rememberLoadedTools('cap-four', ['workspace_read']);
+  for (let turn = 0; turn < loadedIdleTurns; turn += 1) advanceLoadedTurn('cap-four');
+  markLoadedToolsUsed('cap-four', ['workspace_read']);
+  advanceLoadedTurn('cap-four');
+  assert.ok(loadedToolsFor('cap-four').has('workspace_read'));
+  for (let turn = 0; turn < loadedIdleTurns; turn += 1) advanceLoadedTurn('cap-four');
+  assert.equal(loadedToolsFor('cap-four').has('workspace_read'), false);
+});
+
+test('a tool that left can be loaded again', () => {
+  forgetLoadedTools('cap-five');
+  rememberLoadedTools('cap-five', ['task']);
+  for (let turn = 0; turn <= loadedIdleTurns; turn += 1) advanceLoadedTurn('cap-five');
+  assert.equal(loadedToolsFor('cap-five').has('task'), false);
+  rememberLoadedTools('cap-five', ['task']);
+  assert.ok(loadedToolsFor('cap-five').has('task'));
 });

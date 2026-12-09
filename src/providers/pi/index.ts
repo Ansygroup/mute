@@ -20,6 +20,7 @@ import {
 import {
   advanceLoadedTurn,
   loadedToolsFor,
+  markLoadedToolsUsed,
   rememberLoadedTools,
   searchLoadCap,
 } from './loaded-tools.ts';
@@ -1686,6 +1687,10 @@ export function createPiAgent(options: {
           toolCallCount = Math.max(
             1,
             event.message.content.filter((part) => part.type === 'toolCall').length,
+          );
+          markLoadedToolsUsed(
+            input.sessionId,
+            event.message.content.flatMap((part) => (part.type === 'toolCall' ? [part.name] : [])),
           );
           if (
             event.message.stopReason === 'error' &&

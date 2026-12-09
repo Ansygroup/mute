@@ -44,6 +44,13 @@ export function advanceLoadedTurn(sessionId: string): void {
   if (entry) entry.turn += 1;
 }
 
+/** A tool the model just called keeps its place for another full run of idle turns. */
+export function markLoadedToolsUsed(sessionId: string, names: Iterable<string>): void {
+  const entry = loaded.get(sessionId);
+  if (!entry) return;
+  for (const name of names) if (entry.names.has(name)) entry.names.set(name, entry.turn);
+}
+
 export function loadedToolsFor(sessionId: string): Set<string> {
   const entry = loaded.get(sessionId);
   if (!entry) return new Set<string>();
