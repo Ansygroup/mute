@@ -32,7 +32,14 @@ export function assignShards(files: TestFile[], shards: number): string[][] {
  * Out of resources (`os error 11`, EAGAIN) on the first sharded run. They run in their own job after
  * The shards finish, so the daemon starts once instead of three times.
  */
-export const liveTests = ['tests/browser-live.test.ts'];
+export const liveTests = [
+  'tests/browser-live.test.ts',
+  'tests/browser-sign-in.test.ts',
+  'tests/download-delivery.test.ts',
+  'tests/downloads.test.ts',
+  'tests/integrations.test.ts',
+  'tests/url-guards.test.ts',
+];
 
 /** Every `tests/*.test.ts` file with its size, which is what the dealing is based on. */
 export function testFiles(directory = 'tests'): TestFile[] {
@@ -47,6 +54,10 @@ export function testFiles(directory = 'tests'): TestFile[] {
 }
 
 function main(argv: string[]): number {
+  if (argv.includes('--live')) {
+    process.stdout.write(`${liveTests.join(' ')}\n`);
+    return 0;
+  }
   const shard = Number(argv[argv.indexOf('--shard') + 1]);
   const shards = Number(argv[argv.indexOf('--shards') + 1]);
   if (!Number.isInteger(shard) || !Number.isInteger(shards) || shard < 1 || shard > shards) {
