@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { readTranslatorMode, writeTranslatorMode } from '../src/server/translator-mode.ts';
+import {
+  createTranslatorMode,
+  readTranslatorMode,
+  writeTranslatorMode,
+} from '../src/server/translator-mode.ts';
 
 // The mode is a setting the owner turns on before a call, so a bad value must be refused when it is
 // Saved rather than discovered in the middle of a conversation. The one that matters most: two sides
@@ -103,4 +107,50 @@ test('the twelve cases a settings form can send are decided, and none is silentl
     assert.equal(writeTranslatorMode(entry).ok, entry.ok, JSON.stringify(entry));
   }
   assert.equal(accepted, 7);
+});
+
+test('the stored mode is written once and read back, and a same-language mode is refused', async () => {
+  const calls: Array<{ text: string; values?: unknown[] }> = [];
+  let row: Record<string, unknown> = {};
+  const database = async (text: string, values?: unknown[]) => {
+    calls.push({ text, values });
+    if (text.startsWith('INSERT')) row = { translator_mode: String(values?.[1]) };
+    return { rows: text.startsWith('SELECT') ? [row] : [] };
+  };
+  const mode = createTranslatorMode(database, 'owner-1');
+  assert.deepEqual(await mode.read(), {
+    enabled: false,
+    ownerLanguage: 'ar',
+    clientLanguage: 'en',
+  });
+  const written = await mode.save({ enabled: true, ownerLanguage: 'ar-EG', clientLanguage: 'en' });
+  assert.deepEqual(written, {
+    ok: true,
+    state: '{"enabled":true,"ownerLanguage":"ar-EG","clientLanguage":"en"}',
+  });
+  assert.deepEqual(calls.at(-1)?.values, [
+    'owner-1',
+    '{"enabled":true,"ownerLanguage":"ar-EG","clientLanguage":"en"}',
+  ]);
+  assert.deepEqual(await mode.read(), {
+    enabled: true,
+    ownerLanguage: 'ar-EG',
+    clientLanguage: 'en',
+  });
+
+  const before = calls.length;
+  const refused = await mode.save({ enabled: true, ownerLanguage: 'ar', clientLanguage: 'ar-EG' });
+  assert.equal(refused.ok, false);
+  assert.match((refused as { reason: string }).reason, /same language/);
+  assert.equal(calls.length, before, 'a refused mode wrote nothing');
+});
+
+test('a stored value that no longer makes sense reads as off', async () => {
+  const database = async () => ({
+    rows: [{ translator_mode: '{"enabled":true,"ownerLanguage":"ar","clientLanguage":"ar"}' }],
+  });
+  const mode = createTranslatorMode(database, 'owner-1');
+  const read = await mode.read();
+  assert.equal(read.enabled, false);
+  assert.equal(read.ownerLanguage, 'ar');
 });
