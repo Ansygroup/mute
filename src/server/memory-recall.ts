@@ -152,13 +152,32 @@ export function createMemoryRecall(options: {
     const searches: MemoryBrief['searches'] = [];
     let truncated = false;
     const queries = [...new Set([request, ...plan.queries])].slice(0, 5);
-    const collect = (query: string, result: Awaited<ReturnType<typeof search>>) => {
-      for (const message of result.messages) {
+    signal.throwIfAborted();
+    const results = await Promise.all(queries.map((query) => search({ query })));
+    for (let index = 0; index < queries.length; index++) {
+      const result = results[index];
+      searches.push({
+        query: queries[index],
+        totalMatches: result.totalMatches,
+        complete: result.complete,
+        nextCursor: result.nextCursor,
+      });
+    }
+    // Best match of every query first, then the second best of every query, and so on: the
+    // Question itself keeps its own top hit inside the bound instead of the bound filling up
+    // With the long tail of whichever query ran first.
+    for (let rank = 0; messages.size < 5; rank++) {
+      let seen = false;
+      for (const result of results) {
+        const message = result.messages[rank];
+        if (!message) continue;
+        seen = true;
         if (message.id === context.currentMessageId || unsafe(message.text)) continue;
-        if (messages.size >= 100 && !messages.has(message.id)) {
+        if (messages.size >= 100) {
           truncated = true;
           continue;
         }
+        if (messages.has(message.id)) continue;
         messages.set(message.id, {
           id: message.id,
           role: message.role,
@@ -167,16 +186,8 @@ export function createMemoryRecall(options: {
           shortened: message.shortened || message.text.length > 1200,
         });
       }
-      searches.push({
-        query,
-        totalMatches: result.totalMatches,
-        complete: result.complete,
-        nextCursor: result.nextCursor,
-      });
-    };
-    signal.throwIfAborted();
-    const results = await Promise.all(queries.map((query) => search({ query })));
-    for (let index = 0; index < queries.length; index++) collect(queries[index], results[index]);
+      if (!seen) break;
+    }
     // The best matches only: a question with common words can match a hundred messages, and
     // The brief is meant to carry what answers it, not the whole record.
     const candidates = [...messages.values()].slice(0, 5);
