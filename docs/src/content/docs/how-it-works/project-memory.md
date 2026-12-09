@@ -119,11 +119,16 @@ run again only when the workspace's own `package.json` names a test script, so n
 task that never claimed one. Every check that fails becomes a `Review:` line in the next pass's
 brief, so the next pass knows exactly what had no evidence behind it.
 
-The same check runs for every other task when it closes. A note that claims work and names nothing
-that shows it reopens the task once, with the defect added to the task's brief as a `Review:` line,
-so the next pass starts knowing what was missing. The limits are two reviews and thirty minutes: a
-task that still has not landed is recorded as `failed`, stays closed and is not reopened again. A
-task on a project item is left to the project review above, so one task never runs two loops.
+The same check runs for every other task when it closes. A note that names something a machine can
+check, and the check finds nothing behind it, reopens the task once with the defect added to its
+brief as a `Review:` line, so the next pass starts knowing what was missing. The limits are two
+reviews and thirty minutes: a task that still has not landed is recorded as `failed`, stays closed
+and is not reopened again.
+
+A note that claims work and names nothing at all is recorded as `failed` and left closed. Reopening
+it would repeat the action it already took, and an errand the owner asked for once is not an errand
+to run twice. A task on a project item is left to the project review above, so one task never runs
+two loops.
 
 The brief is in `src/server/project-brief.ts` and the review in `src/server/project-review.ts`.
 

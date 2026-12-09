@@ -72,43 +72,46 @@ describe(
         }>('SELECT state,review_count,review_verdict,brief FROM tasks WHERE id=$1', [id])
       ).rows[0]!;
 
-    test('a claim with nothing behind it gets one more pass, then the verdict is failed', async (t) => {
+    const missingFile = async () => [
+      { code: 'file-missing', detail: 'src/server/thing.ts is not there.' },
+    ];
+
+    test('a note that claims work and names nothing is recorded and left closed', async (t) => {
       const pool = await schema(t);
       const id = await task(pool, { result: 'Integrated the change.' });
-      const first = await reviewTaskClose(pool, 'owner-a', id);
+      const review = await reviewTaskClose(pool, 'owner-a', id);
+      assert.equal(review.verdict, 'failed');
+      assert.equal(review.reopened, false, 'an errand is not run twice');
+      const after = await row(pool, id);
+      assert.equal(after.state, 'done');
+      assert.equal(after.review_count, 1);
+      assert.equal(after.review_verdict, 'failed');
+      assert.match(after.brief, /Review: /);
+    });
+
+    test('a check that finds nothing reopens once, then the verdict is failed', async (t) => {
+      const pool = await schema(t);
+      const id = await task(pool, { result: 'Added src/server/thing.ts and tests pass 48.' });
+      const first = await reviewTaskClose(pool, 'owner-a', id, { verify: missingFile });
       assert.equal(first.verdict, 'needs-work');
       assert.equal(first.reopened, true);
       const after = await row(pool, id);
       assert.equal(after.state, 'open');
       assert.equal(after.review_count, 1);
-      assert.equal(after.review_verdict, 'needs-work');
-      assert.match(after.brief, /Review: /);
+      assert.match(after.brief, /Review: src\/server\/thing\.ts is not there\./);
       await pool.query(`UPDATE tasks SET state='done',closed_at=now() WHERE id=$1`, [id]);
-      const second = await reviewTaskClose(pool, 'owner-a', id);
+      const second = await reviewTaskClose(pool, 'owner-a', id, { verify: missingFile });
       assert.equal(second.verdict, 'failed');
       assert.equal(second.reopened, false);
       const closed = await row(pool, id);
       assert.equal(closed.state, 'done', 'a task that never lands is left alone');
-      assert.equal(closed.review_verdict, 'failed');
       assert.equal(closed.review_count, 2);
-    });
-
-    test('a check that finds nothing behind the words reopens the task with its line', async (t) => {
-      const pool = await schema(t);
-      const id = await task(pool, { result: 'Added src/server/thing.ts and tests pass 48.' });
-      const review = await reviewTaskClose(pool, 'owner-a', id, {
-        verify: async () => [{ code: 'file-missing', detail: 'src/server/thing.ts is not there.' }],
-      });
-      assert.equal(review.verdict, 'needs-work');
-      assert.equal(review.reopened, true);
-      const after = await row(pool, id);
-      assert.match(after.brief, /Review: src\/server\/thing\.ts is not there\./);
     });
 
     test('a note that names what changed is left alone and nothing is written', async (t) => {
       const pool = await schema(t);
       const id = await task(pool, { result: 'Added src/server/task-review.ts and tests pass 48.' });
-      const review = await reviewTaskClose(pool, 'owner-a', id);
+      const review = await reviewTaskClose(pool, 'owner-a', id, { verify: async () => [] });
       assert.equal(review.verdict, 'done');
       const after = await row(pool, id);
       assert.equal(after.review_count, 0);
@@ -119,10 +122,10 @@ describe(
     test('a task past the window is failed instead of reopened', async (t) => {
       const pool = await schema(t);
       const id = await task(pool, {
-        result: 'Integrated the change.',
+        result: 'Added src/server/thing.ts.',
         created_at: new Date(Date.now() - 2 * 60 * 60_000),
       });
-      const review = await reviewTaskClose(pool, 'owner-a', id);
+      const review = await reviewTaskClose(pool, 'owner-a', id, { verify: missingFile });
       assert.equal(review.verdict, 'failed');
       assert.equal(review.reopened, false);
       assert.equal((await row(pool, id)).state, 'done');

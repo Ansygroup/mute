@@ -74,26 +74,33 @@ export async function reviewTaskClose(
         .catch(() => [] as ClaimDefect[])
     : [];
   const defects = [...wording.map((defect) => defect.detail), ...checked.map((one) => one.detail)];
-  const verdict = taskVerdict({
-    defects: defects.length,
-    reviews: row.review_count,
-    elapsedMs: now - row.created_at.getTime(),
-    ...(options.limit === undefined ? {} : { limit: options.limit }),
-    ...(options.windowMs === undefined ? {} : { windowMs: options.windowMs }),
-  });
-  if (verdict === 'done') return none;
-  if (verdict === 'failed') {
-    await pool.query(
-      `UPDATE tasks SET review_count=review_count+1,review_verdict='failed',updated_at=now()
-       WHERE id=$1 AND owner_id=$2 AND state='done'`,
-      [taskId, ownerId],
-    );
-    return { verdict, defects, reopened: false };
-  }
+  if (defects.length === 0) return none;
+  // Only a claim a machine could check is worth a second pass. A note that says it did something
+  // and names nothing is recorded as failed and left closed: reopening an errand would repeat the
+  // action it already took, and the owner never asked for that.
+  const verdict =
+    checked.length === 0
+      ? 'failed'
+      : taskVerdict({
+          defects: defects.length,
+          reviews: row.review_count,
+          elapsedMs: now - row.created_at.getTime(),
+          ...(options.limit === undefined ? {} : { limit: options.limit }),
+          ...(options.windowMs === undefined ? {} : { windowMs: options.windowMs }),
+        });
   const note = defects
     .slice(0, 5)
     .map((defect) => `Review: ${defect}`.slice(0, 300))
     .join('\n');
+  if (verdict === 'failed') {
+    await pool.query(
+      `UPDATE tasks SET review_count=review_count+1,review_verdict='failed',
+         brief=left(brief || E'\n' || $3,20000),updated_at=now()
+       WHERE id=$1 AND owner_id=$2 AND state='done'`,
+      [taskId, ownerId, note],
+    );
+    return { verdict, defects, reopened: false };
+  }
   const reopened = await pool.query(
     `UPDATE tasks SET review_count=review_count+1,review_verdict='needs-work',state='open',
        closed_at=NULL,next_check=now(),revision=revision+1,brief=left(brief || E'\\n' || $3,20000),
