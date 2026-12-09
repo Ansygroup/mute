@@ -93,6 +93,75 @@ export function compactMemory(brief: MemoryBrief) {
 export const requestMemoryBudget = 2_500;
 
 /**
+ * The most one memory block may cost a request, wrapper included. Measured 2026-12-09: the injected
+ * block was 1,587 of a 2,330-character turn message (68%) and rides on every turn. The shape cap
+ * (three items, 120 characters each) decides what goes; this is the safety net.
+ */
+export const memoryRequestBlockBudget = 500;
+
+/** The most items a block carries, and the most text one item carries before it is shortened. */
+export const memoryMaxItems = 3;
+export const memoryItemTextCap = 120;
+
+/**
+ * The JSON the block may carry, so the whole block stays inside `memoryRequestBlockBudget`: the
+ * untrusted wrapper is 83 characters and the separators are 4.
+ */
+export const memoryRequestJsonBudget = memoryRequestBlockBudget - 87;
+
+/** One item's text, shortened with a visible marker rather than dropped. */
+function cappedText(text: string): string {
+  return text.length <= memoryItemTextCap ? text : `${text.slice(0, memoryItemTextCap - 1)}…`;
+}
+
+/**
+ * The items a request carries: the top three, each with at most 120 characters of text.
+ * Measured 2026-12-09: the injected memory block was 1,587 of a 2,330-character turn message (68%),
+ * and it rides on every turn. The character cap is the safety net; this is the shape.
+ */
+export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryBrief['messages']) {
+  // Facts are the knowledge a request carries, so three is the shape.
+  // Messages are the conversation window and keep their own rule (`firstRequestMessages`).
+  // Only their text is capped here.
+  const keptFacts = facts.slice(0, memoryMaxItems).map((note) => ({
+    // The injected block carries the note's file name, its text and its status.
+    // The full path, the structured `fact` and the `sources` stay in the tool.
+    // Measured 2026-12-09: they cost about 180 characters per note, the room a history message needs.
+    path: note.path.split('/').pop() ?? note.path,
+    text: cappedText(note.text),
+    status: note.status,
+  }));
+  // A message travels as its id and its text.
+  // `role`, `at` and `shortened` cost about 60 characters each and the request knows the conversation.
+  const keptMessages = messages.map((message) => ({
+    id: message.id,
+    text: cappedText(message.text),
+  }));
+  return {
+    facts: keptFacts as unknown as MemoryBrief['facts'],
+    messages: keptMessages as unknown as MemoryBrief['messages'],
+  };
+}
+
+/** The memory block one request carries, or nothing when the brief has no items. */
+export function memoryBlockForRequest(
+  brief: MemoryBrief & { alreadyInConversation?: number },
+): string {
+  const capped = cappedMemoryItems(brief.facts ?? [], brief.messages ?? []);
+  if (!capped.facts.length && !capped.messages.length) return '';
+  const budget = brief.alreadyInConversation
+    ? memoryRequestJsonBudget - alreadyInConversationReserve
+    : memoryRequestJsonBudget;
+  const trimmed = memoryForPrompt({ ...brief, ...capped }, budget) as MemoryBrief;
+  // `memoryForPrompt` rebuilds the payload when it has to trim.
+  // The count the request uses to say how much it left out is carried over by hand.
+  const payload = brief.alreadyInConversation
+    ? { ...trimmed, alreadyInConversation: brief.alreadyInConversation }
+    : trimmed;
+  return untrustedBlock(memoryEvidenceSource, JSON.stringify(payload));
+}
+
+/**
  * The language the owner is writing in, as a tag instead of the samples it was detected from.
  * Measured 2026-12-09 on live turns: the samples cost 171 to 431 characters of every request, and
  * the model needs the answer, not the evidence. The line that carries the rule is the reply-language
@@ -148,14 +217,21 @@ export function prepareSentMemory(
         text: message.text.slice(0, firstRequestMessageCharacters),
         shortened: message.shortened || message.text.length > firstRequestMessageCharacters,
       }));
+  // What the shape cap drops counts as omitted, exactly like evidence the session already saw.
+  // The request says how much it left out.
+  // What the character cap drops is simply not recorded as sent, so a later turn offers it again.
   const omitted = brief.facts.length - facts.length + brief.messages.length - messages.length;
+  // The shape first (three items, 120 characters each), then the character cap.
+  // The record of what was sent is decided here, so the block and the record cannot disagree.
+  const capped = cappedMemoryItems(facts, messages);
   const result = memoryForPrompt(
-    { ...brief, facts, messages },
-    omitted ? requestMemoryBudget - alreadyInConversationReserve : requestMemoryBudget,
+    { ...brief, ...capped },
+    omitted ? memoryRequestJsonBudget - alreadyInConversationReserve : memoryRequestJsonBudget,
   ) as MemoryBrief;
   const added: string[] = [];
+  const byName = new Map(facts.map((note) => [note.path.split('/').pop() ?? note.path, note]));
   for (const note of result.facts) {
-    const original = facts.find(({ path }) => path === note.path);
+    const original = byName.get(note.path);
     if (original) added.push(factKey(original));
   }
   for (const message of result.messages) added.push(`m|${message.id}`);
@@ -312,16 +388,11 @@ function memoryForPrompt(brief: MemoryBrief, budget: number) {
       path: note.path,
       text: note.text,
       status: note.status,
-      fact: note.fact,
-      sources: note.sources.map(({ id, at }) => ({ id, at })),
+      ...(note.fact ? { fact: note.fact } : {}),
     });
   }
   for (const message of brief.messages) {
-    keep(result.messages, {
-      ...message,
-      text: message.text.slice(0, 400),
-      shortened: message.shortened || message.text.length > 400,
-    });
+    keep(result.messages, { id: message.id, text: message.text.slice(0, 400) });
   }
   for (const search of brief.searches) keep(result.searches, search);
   return result;
@@ -398,6 +469,7 @@ function requestParts(
   }));
   const mode = context.taskContext ? 'task' : context.background ? 'background' : 'conversation';
   const silence = mode === 'background' && !context.proactivity ? unanswered(context) : '';
+  const memoryBlock = context.memoryBrief ? memoryBlockForRequest(context.memoryBrief) : '';
   const data = {
     mode,
     task: taskForRequest(context.taskContext),
@@ -432,14 +504,7 @@ function requestParts(
     ...(context.background && !context.proactivity
       ? { connectedApps: context.connectedApps ?? [] }
       : {}),
-    ...(context.memoryBrief
-      ? {
-          memoryForThisRequest: untrustedBlock(
-            memoryEvidenceSource,
-            JSON.stringify(memoryForPrompt(context.memoryBrief, requestMemoryBudget)),
-          ),
-        }
-      : {}),
+    ...(memoryBlock ? { memoryForThisRequest: memoryBlock } : {}),
     recentConversation,
     ...(context.relatedConversation?.length
       ? {

@@ -4667,32 +4667,32 @@ describe('memory evidence resend through the runtime', () => {
 
   test('the omitted count survives the final budget when the block is nearly full', async (t) => {
     const { turn } = await harness(t);
-    // The cap is the runtime's own number, so this test cannot drift from it.
-    const budget = requestMemoryBudget;
+    // The shape is the runtime's own numbers, so this test cannot drift from them: three items of
+    // 120 characters cannot all fit one block, so at least one is dropped by the final budget.
     const wide = (id: string): Message => ({ ...message(id), text: 'x'.repeat(500) });
     const name = (index: number) => `m${String(index).padStart(3, '0')}`;
-    const shortLength = (items: Message[]) =>
-      JSON.stringify({
-        mode: 'recall',
-        shortened: true,
-        facts: [],
-        messages: items.map((item) => ({
-          ...item,
-          text: item.text.slice(0, 400),
-          shortened: true,
-        })),
-        searches: [],
-      }).length;
-    const items: Message[] = [];
-    while (shortLength([...items, wide(name(items.length))]) <= budget)
-      items.push(wide(name(items.length)));
-    if (budget - shortLength(items) < 10) items.pop();
-    const last = items.at(-1)!;
-    last.id += 'p'.repeat(budget - shortLength(items) - 10);
+    const items = [wide(name(0)), wide(name(1)), wide(name(2)), wide(name(3)), wide(name(4))];
     const everything = [message('a'), ...items];
     await turn({ ids: [], messages: [message('a')], resumed: false });
     const second = await turn({ ids: [], messages: everything });
-    assert.equal(memory(second)?.alreadyInConversation, 1);
-    assert.deepEqual(ids(await turn({ ids: [], messages: everything })), [last.id]);
+    const sent = ids(second) ?? [];
+    assert.ok(sent.length >= 1, 'the block carries at least one item');
+    assert.ok(sent.length < items.length, 'the block cannot carry all of them');
+    assert.equal(
+      memory(second)?.alreadyInConversation,
+      1,
+      'only the evidence already seen is counted',
+    );
+    // What the character cap dropped is not recorded as sent, so later turns offer it again.
+    // The evidence is spread over turns instead of lost.
+    const seen = new Set(sent);
+    for (let round = 0; round < items.length + 2; round += 1) {
+      const next = ids(await turn({ ids: [], messages: everything })) ?? [];
+      for (const id of next) {
+        assert.ok(!seen.has(id), `${id} is offered only once`);
+        seen.add(id);
+      }
+    }
+    assert.ok(seen.size > sent.length, 'a later turn carries evidence the cap dropped');
   });
 });
