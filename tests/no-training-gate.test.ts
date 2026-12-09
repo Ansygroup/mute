@@ -66,6 +66,9 @@ test('NVIDIA NIM is in the chain and its endpoint is a free-tier endpoint', () =
   assert.equal(nvidia.baseUrl, 'https://integrate.api.nvidia.com/v1');
   assert.equal(nvidia.keyEnv, 'NVIDIA_API_KEY');
   assert.equal(isFreeTierBaseUrl(nvidia.baseUrl), true);
+  // A reasoning model with thinking on spends its whole budget before any content, so the
+  // Entry turns thinking off for every request rather than trusting a caller to do it.
+  assert.deepEqual(nvidia.requestExtras, { chat_template_kwargs: { enable_thinking: false } });
 });
 
 test('a slug that answers with no content is not in the default route', () => {

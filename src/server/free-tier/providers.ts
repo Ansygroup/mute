@@ -60,14 +60,20 @@ export const freeTierChain: readonly FreeProvider[] = [
   },
   {
     name: 'nvidia',
-    // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed
-    // Per token: NVIDIA's FAQ says up to 40 requests per minute for most models with no
-    // Per-token billing. Measured from this account once the key was allowed.
+    // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed per
+    // Token: NVIDIA's FAQ says up to 40 requests per minute for most models with no per-token
+    // Billing. Measured 2026-12-09 from the sandbox with thinking off: TTFT 0.20-0.32 s and a
+    // Whole answer in 0.22-0.48 s, content non-empty on 3 of 3 calls.
     baseUrl: 'https://integrate.api.nvidia.com/v1',
     model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
     keyEnv: 'NVIDIA_API_KEY',
     requestsPerMinute: 40,
     streaming: true,
+    // This model is a reasoning model: with a small token budget every token goes to
+    // `reasoning_content` and `content` comes back null with finish_reason "length", which is
+    // The same trap as a fast empty answer. Thinking off is the fastest setting and the one
+    // Measured, so it is sent with every request rather than left to the caller.
+    requestExtras: { chat_template_kwargs: { enable_thinking: false } },
   },
   // Experimental only, not a default route: `liquid/lfm-3-1.7b:free` answered in 0.40 / 1.54 /
   // 0.83 s but with `content: null` every time, all of its 40 completion tokens spent on
