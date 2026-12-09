@@ -439,10 +439,25 @@ function taskLedger(tasks: NonNullable<RuntimeContext['tasks']>) {
  * against a 7,000 ceiling. The head names the cause; the rest is the provider's
  * own account of itself.
  */
-export const PREVIOUS_FAILURE_CHARS = 600;
+/**
+ * The most a previous failure may cost a request. Measured 2026-12-09 on a stored request from session
+ * c6e0f64c: `previousFailure` was 734 characters, larger than the memory block beside it, and most of
+ * it was stack frames the model cannot act on. The error line and the first frame are what name the
+ * failure; the rest of the stack stays in the log.
+ */
+export const PREVIOUS_FAILURE_CHARS = 300;
 
 export function previousFailureForRequest(error: string) {
-  return untrustedBlock('previous turn error', shorten(error, PREVIOUS_FAILURE_CHARS));
+  return untrustedBlock(
+    'previous turn error',
+    shorten(previousFailureText(error), PREVIOUS_FAILURE_CHARS),
+  );
+}
+
+function previousFailureText(error: string) {
+  const [first = '', ...rest] = error.split('\n');
+  const frame = rest.find((line) => /^\s+at\s/.test(line));
+  return frame ? `${first}\n${frame.trim()}` : first;
 }
 
 // The project's brief reaches the request as data: its entries are written by tasks and
@@ -450,6 +465,32 @@ export function previousFailureForRequest(error: string) {
 function taskForRequest(task: RuntimeContext['taskContext']) {
   if (!task?.projectBrief) return task ?? null;
   return { ...task, projectBrief: untrustedBlock('project brief', task.projectBrief) };
+}
+
+/**
+ * The older messages a request carries. Measured 2026-12-09 on a stored request from session c6e0f64c:
+ * `relatedConversation` was 459 characters beside a memory block that had just been cut to 458, so it
+ * gets the same shape: three items, 120 characters each, with a marker where a message was cut.
+ * `history_search` still reads a shortened message whole.
+ */
+export const relatedConversationItems = 3;
+export const relatedConversationItemChars = 120;
+
+export function relatedConversationForRequest(
+  items: NonNullable<RuntimeContext['relatedConversation']>,
+) {
+  return items
+    .slice(0, relatedConversationItems)
+    .map(({ id, role, text, shortened, createdAt }) => ({
+      ...(id ? { id } : {}),
+      role,
+      text:
+        text.length <= relatedConversationItemChars
+          ? text
+          : `${text.slice(0, relatedConversationItemChars - 1)}…`,
+      ...(shortened || text.length > relatedConversationItemChars ? { shortened: true } : {}),
+      ...(createdAt ? { createdAt: new Date(createdAt).toISOString() } : {}),
+    }));
 }
 
 function requestParts(
@@ -507,17 +548,7 @@ function requestParts(
     ...(memoryBlock ? { memoryForThisRequest: memoryBlock } : {}),
     recentConversation,
     ...(context.relatedConversation?.length
-      ? {
-          relatedConversation: context.relatedConversation.map(
-            ({ id, role, text, shortened, createdAt }) => ({
-              ...(id ? { id } : {}),
-              role,
-              text,
-              ...(shortened ? { shortened } : {}),
-              ...(createdAt ? { createdAt: new Date(createdAt).toISOString() } : {}),
-            }),
-          ),
-        }
+      ? { relatedConversation: relatedConversationForRequest(context.relatedConversation) }
       : {}),
     workspaceAttachments: workspaceAttachments(context.attachments, omittedImages),
     ...(context.conversationLanguage
