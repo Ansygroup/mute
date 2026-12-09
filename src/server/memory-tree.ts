@@ -406,7 +406,8 @@ export function indexLines(tree: Tree, options: { tentative?: boolean } = {}) {
       // A tentative note keeps a marker of its own, because "mentioned once" is not the same as
       // "stated" and the cap would otherwise drop the word that says so.
       const marked = tentative ? `${line}?` : line;
-      const marker = tentative ? '?…' : '…';
+      // A cut tentative line keeps the marker last, so it survives the cut and still reads tentative.
+      const marker = tentative ? '…?' : '…';
       all.push(
         marked.length <= indexLineChars
           ? marked

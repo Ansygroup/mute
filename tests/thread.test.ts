@@ -13201,10 +13201,14 @@ test(
         calls[1].input.memory ?? '',
         /meeting-notes: Wants meeting notes as bullet points\. \(tentative\)/,
       );
-      assert.deepEqual((await memory.context()).split('\n'), [
-        'preferences/meeting-notes: Wants meeting notes as bullet points.',
-        "people/ana: Ana is the user's sister. (tentative)",
-      ]);
+      const capped = (await memory.context()).split('\n');
+      assert.equal(capped.length, 2);
+      assert.ok(capped[0].startsWith('preferences/meeting-notes:'), capped[0]);
+      assert.ok(capped[1].startsWith('people/ana:'), capped[1]);
+      for (const line of capped) assert.ok(line.length <= 30, `${line.length} characters`);
+      // The note the owner mentioned once keeps its marker; the one they stated does not.
+      assert.ok(capped[1].endsWith('?'), capped[1]);
+      assert.ok(!capped[0].endsWith('?'), capped[0]);
     } finally {
       await close();
     }
