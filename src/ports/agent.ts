@@ -173,6 +173,8 @@ export interface RuntimeContext {
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
+  /** How many older messages were left out of the history this request carries. */
+  historyOmitted?: number;
   withdrawnRequest?: 'stopped' | 'failed';
   confirmedActions?: string[];
   approvals?: Array<{ title: string; status: string; createdAt: string }>;
@@ -186,6 +188,7 @@ export interface RuntimeContext {
     tools?: string[];
     project?: string;
     codeGraph?: boolean;
+    projectBrief?: string;
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;
@@ -197,6 +200,8 @@ export interface RuntimeContext {
     mimeType: string;
     workspaceFile?: string;
     source?: Artifact['source'];
+    /** What a speech-to-text pass returned for this file, when the model cannot listen to it. */
+    transcript?: string;
   }>;
   emit(type: string, summary: string, event?: ExecutionEvent): Promise<void>;
   reply(
@@ -239,6 +244,8 @@ export interface RuntimeContext {
     signal: AbortSignal,
   ): Promise<Uint8Array>;
   readWorkspaceFile?(path: string, maxBytes: number): Promise<Uint8Array>;
+  readProjectIndex?(): Promise<string>;
+  readProjectFile?(slug: string): Promise<string | null>;
   publishScreenshot?(bytes: Uint8Array, name?: string): Promise<Artifact>;
   publishBrowserFile?(file: {
     bytes: Uint8Array;
@@ -306,6 +313,17 @@ export interface RuntimeResult {
   result?: string;
   spokenReply?: string;
   completed?: string;
+  /** The turn dropped older messages to keep the request inside the plan's ceiling. */
+  trimmedContext?: boolean;
+  /** The trim could not leave half the ceiling for the conversation, so the reply ran on little context. */
+  starvedContext?: boolean;
+  /** Tool calls that succeeded in this turn, so a reader can see whether work happened. */
+  toolsRan?: number;
+  /**
+   * The reply claimed a completed action and no tool call in the turn succeeded, so nothing
+   * behind that claim is confirmed. The reply is still delivered, with a marker after it.
+   */
+  unverifiedClaim?: { claims: string[]; toolCalls: number };
 }
 export interface AgentImage {
   type: 'image';
@@ -365,6 +383,14 @@ export type AgentEvent =
   | { type: 'thinking'; title: string }
   | { type: 'retry'; model: string; attempt: number; attempts: number }
   | { type: 'fallback'; from: string; to: string }
+  | {
+      type: 'context_trimmed';
+      dropped: number;
+      before: number;
+      after: number;
+      /** The kept part could not reach half the budget, so the reply ran on little context. */
+      starved: boolean;
+    }
   | { type: 'final'; text: string }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
@@ -417,6 +443,11 @@ export interface AgentSessionOptions extends ExecutionScope {
 }
 export interface AgentSession {
   resumed: boolean;
+  /**
+   * Declare one more tool for this session and say whether the session had it. Used to recover
+   * from a provider that refused a turn because the model called a tool the request did not offer.
+   */
+  activateTool?(name: string): boolean;
   readsImages?: boolean;
   readsAudio?: boolean;
   compactContext?: boolean;
