@@ -444,6 +444,13 @@ const compactToolDeclarations = true;
  * block is bounded rather than left to grow with whatever the last turn loaded.
  */
 const freeTierDeclarationBudget = 4_000;
+/**
+ * The most tools a free-tier turn declares at once.
+ *
+ * Measured 2026-12-09: nine declarations at 2,944 characters put one request at 16,391
+ * characters, 391 over the provider's ceiling, and the turn had nothing left to drop.
+ */
+const freeTierDeclaredCount = 6;
 
 const ownerContextType = 'nod-owner-context';
 
@@ -1065,6 +1072,10 @@ export function createPiAgent(options: {
                                     ...loadedToolsFor(input.sessionId),
                                   ]),
                                   freeTierDeclarationBudget,
+                                  {
+                                    countCap: freeTierDeclaredCount,
+                                    preferred: loadedToolsFor(input.sessionId),
+                                  },
                                 )
                               : []),
                           ],
