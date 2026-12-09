@@ -84,3 +84,36 @@ sentence, and the failure is recorded on the turn, not on the message.
 What follows from the number: on this tier one conversation carries one task. A
 conversation that keeps growing stops answering, so a long-running test has to be
 a series of short conversations rather than one long one.
+
+## The free provider serves one request per IP, and no client change removes that
+
+Measured 2026-12-09. The anonymous tier answers one request at a time and refuses the
+next while it considers the first still running: "Your previous request is still
+running. The Classic API answers 1 request at a time per IP".
+
+What the measurements say, in order:
+
+- Before any change: 6 refusals in one window, on requests of 13,459 and 1,783
+  characters. None of them was over the size budget; they collided.
+- After serialising our own requests, so that only one is ever in flight: 9 refusals.
+  The queue was working (waits of 314, 315 and 383 ms were logged) and the refusals
+  did not fall.
+- After adding a retry ladder of 2 s, 4 s, 8 s and 16 s: 11 refusals and 10 retries,
+  every one of them on a 15,425-character request, which is under the 16,000-character
+  cap. No reply arrived in 72.3 seconds.
+
+The reading: the provider counts per IP and keeps a request marked as running past the
+point where ours returned, so the wait belongs to the provider, not to us. This is a
+limit of that provider, not a defect a queue can fix. What it means for design:
+
+- Assume one request in flight per process, and design a long queue rather than
+  parallel calls.
+- A turn that fans out into a summarisation call, a memory call and the turn itself
+  cannot run on this tier.
+- A provider with a working key is the only way to run concurrent work; a queue is
+  what keeps a single-agent path alive.
+
+GitHub Models was the candidate for a second free path and cannot be used: no key for
+it exists in the vault, and this repository already records that GitHub retired its
+inference API on 2026-07-30 (`src/server/free-tier/providers.ts:22`). The Google AI
+Studio free tier is not used: its terms allow training on what is submitted.
