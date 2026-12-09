@@ -26,6 +26,10 @@ column does not start it at all. Both stay inside the lines in
 - Reads an attached text file or PDF from the workspace in process, with no computer and no
   shell tool, and can be asked for one section of a long file.
 - Runs a task with tools, reports steps as it goes, and resumes after an interruption.
+- Keeps a project's own memory (open work, decisions, facts, reflections) in Postgres and starts a
+  resumed task with a brief of it, so the next session continues instead of beginning again.
+- Reviews a finished item before it counts as done: a note that claims a change and names nothing
+  that shows it reopens the item, twice at most, and the defect stays in the project's record.
 - Measures itself on a GitHub Actions runner and records the row in `docs/measure.md`.
 
 ## What comes next
@@ -35,13 +39,14 @@ measured number.
 
 1. Skills: skill files with steps, a procedure and when to use them, read when needed rather
    than sent with every message.
-2. Long memory built from conversations and files, including the project it is working on, so a
-   new session continues where the last one stopped.
+2. Long memory built from conversations and files. A project's own memory and its brief are in;
+   conversation and file memory are not.
 3. Open requests stay recorded, come back on their own, and are chased until they close.
 4. Parallel agents and delegation: a lead splits the work, each agent returns a report, the lead
    decides.
 5. A box and a browser per agent, isolated.
-6. Self review: it finds its own mistake, fixes it and reruns the work without being told.
+6. Self review: it finds its own mistake, fixes it and reruns the work without being told. The
+   project loop reviews a finished item; work outside a project is not reviewed yet.
 7. Permissions and limits: money and privacy need the owner's approval, the rest stays open.
 8. Providers and fallback: it rotates across free providers, a strong model for planning and a
    cheap one for small work.

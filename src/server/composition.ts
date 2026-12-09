@@ -1644,6 +1644,7 @@ async function initializeApplication(
           ...createResumeStarter({
             pool,
             ownerId,
+            memory: projectMemory,
             paused: async () =>
               (await preparationPause()) ??
               ((await ledger.reachedLimit()) ? 'the spending limit is reached' : undefined),

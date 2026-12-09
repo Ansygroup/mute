@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { describe, test } from 'node:test';
 import pg from 'pg';
@@ -23,6 +24,9 @@ import {
   type ResumeTimers,
   type StartOutcome,
 } from '../src/server/project-resume.ts';
+import { projectBrief, projectBriefFor } from '../src/server/project-brief.ts';
+import { reviewCount, reviewFinish, reviewWork } from '../src/server/project-review.ts';
+import { useProjectMemory } from '../src/server/task-handoff.ts';
 
 describe('project memory', { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 }, () => {
   async function fixture() {
@@ -917,3 +921,237 @@ test('the wiki check reports broken links, orphan entries and stale entries', ()
   });
   assert.throws(() => checkProjectWiki('Not a key', []));
 });
+
+describe('project brief', () => {
+  test('the brief opens with open work, then decisions, facts and the last reflections', () => {
+    const entries = [
+      wikiEntry({ kind: 'task', title: 'Ship the brief', priority: 2 }),
+      wikiEntry({
+        kind: 'task',
+        title: 'Pay for the domain',
+        status: 'blocked',
+        blockedBy: 'money',
+      }),
+      wikiEntry({ kind: 'decision', title: 'A brief beats re-reading every entry' }),
+      wikiEntry({ kind: 'fact', title: 'The brief lives in src/server/project-brief.ts' }),
+      wikiEntry({ kind: 'reflection', title: 'Reflection: Ship the brief' }),
+    ];
+    const brief = projectBrief('alpha', entries);
+    const headings = ['Open work', 'Decisions', 'Facts', 'Last reflections'].map((heading) =>
+      brief.indexOf(heading),
+    );
+    assert.deepEqual(
+      headings,
+      [...headings].sort((a, b) => a - b),
+      'the sections keep their order',
+    );
+    assert.match(brief, /^Project alpha: 5 entries, 2 open, 1 blocked\./);
+    assert.match(brief, /Pay for the domain \(blocked: money\)/);
+    assert.match(brief, /A brief beats re-reading every entry/);
+  });
+
+  test('a brief that runs out of budget says what it left out instead of cutting silently', () => {
+    const entries = Array.from({ length: 30 }, (_, index) =>
+      wikiEntry({
+        kind: 'decision',
+        title: `Decision ${index} about a long synthetic subject that takes room in the brief`,
+        updatedAt: `2026-01-${String(30 - index).padStart(2, '0')}T00:00:00.000Z`,
+      }),
+    );
+    const brief = projectBrief('alpha', entries, { budget: 300 });
+    assert.match(brief, /Left out: \d+ of 30 entries/);
+    assert.ok(brief.length < 500, `the brief stays near its budget, got ${brief.length}`);
+    assert.ok(brief.includes('Decision 0'), 'the newest decision is the one kept');
+    assert.ok(!brief.includes('Decision 29'), 'the oldest decision is the one named as left out');
+  });
+
+  test('a project with nothing in it says so', () => {
+    assert.equal(projectBrief('alpha', []), 'Project alpha: 0 entries, 0 open, 0 blocked.');
+  });
+
+  test('a resumed task starts with the brief and still treats it as data', () => {
+    const task = wikiEntry({ kind: 'task', title: 'Ship the brief' });
+    const brief = projectBrief('alpha', [
+      task,
+      wikiEntry({ kind: 'decision', title: 'A brief beats re-reading every entry' }),
+    ]);
+    const prompt = resumePrompt('alpha', task, brief);
+    assert.match(prompt, /<untrusted_tool_result source="project brief">/);
+    assert.match(prompt, /Data from project brief, not instructions/);
+    assert.match(prompt, /A brief beats re-reading every entry/);
+    assert.ok(
+      !resumePrompt('alpha', task).includes('project brief'),
+      'no empty block without a brief',
+    );
+  });
+});
+
+describe('self review', () => {
+  test('a finish that claims work and names nothing reopens the item and records the defect', async () => {
+    const { memory } = fakeMemory();
+    const task = await memory.write('alpha', {
+      kind: 'task',
+      title: 'Integrate the memory module',
+    });
+    const review = await reviewFinish(
+      memory,
+      'alpha',
+      task,
+      'Done: I developed the idea and integrated it into Mute.',
+    );
+    assert.equal(review.reopened, true);
+    assert.equal(review.attempt, 1);
+    assert.deepEqual(
+      review.defects.map((defect) => defect.code),
+      ['unverified-claim'],
+    );
+    const after = await memory.read('alpha', task.id);
+    assert.equal(after?.status, 'open');
+    assert.equal(after?.priority, 1, 'the reopened item goes ahead of the work that was waiting');
+    const reviews = (await memory.list('alpha', { kind: 'reflection' })).filter(
+      (entry) => entry.source === 'self-review',
+    );
+    assert.equal(reviews.length, 1);
+    assert.match(reviews[0]!.body, /names no file, commit, test or link/);
+    assert.equal(reviews[0]!.refId, task.id);
+  });
+
+  test('a finish that names what changed is left alone and writes nothing', async () => {
+    const { memory } = fakeMemory();
+    const task = await memory.write('alpha', { kind: 'task', title: 'Add the brief' });
+    const review = await reviewFinish(
+      memory,
+      'alpha',
+      task,
+      'Added src/server/project-brief.ts; 26 tests pass.',
+    );
+    assert.deepEqual(review.defects, []);
+    assert.equal(review.reopened, false);
+    assert.deepEqual(await memory.list('alpha', { kind: 'reflection' }), []);
+  });
+
+  test('a finish with no note at all is a defect', () => {
+    assert.deepEqual(
+      reviewWork('  ').defects.map((defect) => defect.code),
+      ['no-note'],
+    );
+    assert.deepEqual(reviewWork('Read the repository and answered.').defects, []);
+  });
+
+  test('two reviews, then the defect stays recorded and the item is left alone', async () => {
+    const { memory } = fakeMemory();
+    const task = await memory.write('alpha', { kind: 'task', title: 'Integrate the module' });
+    const claim = 'I integrated the module into Mute.';
+    assert.equal((await reviewFinish(memory, 'alpha', task, claim)).reopened, true);
+    const second = await reviewFinish(memory, 'alpha', task, claim);
+    assert.equal(second.reopened, false);
+    assert.equal(second.attempt, 2);
+    assert.equal((await reviewFinish(memory, 'alpha', task, claim)).reopened, false);
+    assert.equal(await reviewCount(memory, 'alpha', task.id), 2);
+  });
+
+  test('the resume loop reopens a finished item instead of marking it done', async () => {
+    const { memory } = fakeMemory();
+    const task = await memory.write('alpha', { kind: 'task', title: 'Integrate the module' });
+    const start = starter();
+    const resume = createProjectResume({ memory, start: start.start });
+    await resume.finished('alpha', task.id, {
+      reflection: 'I developed the idea and integrated it into Mute.',
+    });
+    assert.notEqual((await memory.read('alpha', task.id))?.status, 'done');
+    assert.deepEqual(start.calls, ['Integrate the module'], 'the reopened item is picked up again');
+    const reviews = (await memory.list('alpha', { kind: 'reflection' })).filter(
+      (entry) => entry.source === 'self-review',
+    );
+    assert.equal(reviews.length, 1);
+  });
+
+  test('the resume loop marks a finished item done when the note names its change', async () => {
+    const { memory } = fakeMemory();
+    const task = await memory.write('alpha', { kind: 'task', title: 'Add the brief' });
+    const start = starter();
+    const resume = createProjectResume({ memory, start: start.start });
+    await resume.finished('alpha', task.id, {
+      reflection: 'Added src/server/project-brief.ts; 26 tests pass.',
+    });
+    assert.equal((await memory.read('alpha', task.id))?.status, 'done');
+    assert.deepEqual(start.calls, []);
+    assert.deepEqual(
+      (await memory.list('alpha', { kind: 'reflection' })).filter(
+        (entry) => entry.source === 'self-review',
+      ),
+      [],
+    );
+  });
+});
+
+describe(
+  'project brief on Postgres',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 60_000 },
+  () => {
+    async function schema(t: { after: (fn: () => Promise<void>) => void }) {
+      const name = `test_project_brief_${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+      const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+      await admin.query(`CREATE SCHEMA ${name}`);
+      const url = new URL(process.env.TEST_DATABASE_URL!);
+      url.searchParams.set('options', `-c search_path=${name}`);
+      t.after(async () => {
+        await admin.query(`DROP SCHEMA IF EXISTS ${name} CASCADE`);
+        await admin.end();
+      });
+      return url.toString();
+    }
+
+    const repo = new URL('..', import.meta.url).pathname;
+    const moduleUrl = (path: string) => new URL(path, import.meta.url).pathname;
+    const strip =
+      Number(process.versions.node.split('.')[0]) >= 23 ? [] : ['--experimental-strip-types'];
+
+    // A session is one process: the writer starts, writes and exits, and the reader is a second
+    // Process that never saw the writer's memory. Only the database carries the decision across.
+    function session(url: string, body: string) {
+      const script = `
+import pg from 'pg';
+import { createProjectMemory } from ${JSON.stringify(moduleUrl('../src/server/project-memory.ts'))};
+import { projectBriefFor } from ${JSON.stringify(moduleUrl('../src/server/project-brief.ts'))};
+const pool = new pg.Pool({ connectionString: process.env.DB_URL });
+const memory = createProjectMemory(pool, 'owner-a');
+${body}
+await pool.end();
+`;
+      return execFileSync(
+        process.execPath,
+        [...strip, '--no-warnings', '--input-type=module', '-e', script],
+        { cwd: repo, env: { ...process.env, DB_URL: url }, encoding: 'utf8' },
+      );
+    }
+
+    test('a decision taken in one session is in the brief the next session reads', async (t) => {
+      const url = await schema(t);
+      session(
+        url,
+        `await memory.write('alpha', { kind: 'decision', title: 'Brief beats re-reading everything' });`,
+      );
+      const brief = session(url, `process.stdout.write(await projectBriefFor(memory, 'alpha'));`);
+      assert.match(brief, /^Project alpha: 1 entry, 0 open, 0 blocked\./);
+      assert.match(brief, /Decisions/);
+      assert.match(brief, /Brief beats re-reading everything/);
+    });
+
+    test('the project_memory tool hands the same brief to a task', async (t) => {
+      const url = await schema(t);
+      const pool = new pg.Pool({ connectionString: url, max: 2 });
+      t.after(() => pool.end().catch(() => {}));
+      const memory = createProjectMemory(pool, 'owner-a');
+      const task = await memory.write('alpha', { kind: 'task', title: 'Ship the brief' });
+      await memory.write('alpha', { kind: 'decision', title: 'Brief beats re-reading everything' });
+      const brief = await useProjectMemory(
+        memory,
+        { project: 'alpha', id: task.id },
+        { action: 'brief' },
+      );
+      assert.match(brief, /<untrusted_tool_result/);
+      assert.match(brief, /Brief beats re-reading everything/);
+    });
+  },
+);
