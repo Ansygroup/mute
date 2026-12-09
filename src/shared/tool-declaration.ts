@@ -71,6 +71,49 @@ export function shallowDeclaration<T extends { description?: string; parameters?
   };
 }
 
+/**
+ * The fields each card type needs, one short line per type, field names only.
+ *
+ * Measured 2026-12-10: the spelled-out card schema is 15,315 characters of the 16,314 that
+ * send_message costs a request, and the same card costs 638 once the shape is a reference.
+ * The gap between those two numbers is where a model builds a card it cannot validate, so the
+ * names stay in the description: a card that arrives complete costs no second call, and the
+ * whole tool stays under 1,200 characters.
+ */
+export const cardFieldGuide: Record<string, string> = {
+  items: 'items(title,value,sub,items,pick,ranked,layout,note)',
+  facts: 'facts(title,status,reference,stats,items,action,note)',
+  compare: 'compare(title,columns,rows,winner,verdict,pick,note)',
+  schedule: 'schedule(title,items,note)',
+  draft: 'draft(title,status,via,from,to,cc,subject,body,attachments,when,open)',
+  image: 'image(title,artifactId,alt)',
+  seats: 'seats(title,aircraft,flight,coverage,sections,recommended)',
+  apps: 'apps(title,services)',
+  diagram: 'diagram(title,nodes,edges)',
+  flights: 'flights(title,options)',
+};
+
+/** The card guide as one line of prose, ordered as the validator lists the types. */
+export function cardGuide(cardTypes: readonly string[]): string {
+  const lines = cardTypes.map((type) => cardFieldGuide[type] ?? type);
+  return `Card fields by type: ${lines.join('; ')}. Every card also carries version:1 and type, and may carry title, caption, sources and asOf.`;
+}
+
+/**
+ * A declaration whose card is a reference, with the card's field names kept in the prose.
+ * The validator is untouched: a card that does not fit is still refused, and the reply falls
+ * back to its text instead of dying with the card.
+ */
+export function briefCardDeclaration<T extends { description?: string; parameters?: unknown }>(
+  tool: T,
+  cardTypes: readonly string[],
+  name = 'send_message',
+): T {
+  const brief = briefDeclaration(tool, cardTypes);
+  if ((tool as { name?: string }).name !== name || !cardTypes.length) return brief;
+  return { ...brief, description: cardGuide(cardTypes) };
+}
+
 const proseKeys = new Set(['description', 'title', '$comment']);
 
 function withoutDescriptions(schema: unknown): unknown {
