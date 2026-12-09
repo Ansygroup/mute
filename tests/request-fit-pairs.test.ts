@@ -50,16 +50,17 @@ test('a request that must drop one message never drops a call and keeps its resu
   });
 });
 
-test('a request that must drop many messages keeps every call and result together', () => {
+test('a request that would have to drop many messages is refused whole', () => {
   const fitted = fitRequest(body, Math.floor(body.length / 3));
-  assert.ok(fitted.dropped > 2);
+  assert.equal(fitted.refused, true);
+  assert.equal(fitted.body, body);
   assert.deepEqual(orphans(JSON.parse(fitted.body).messages as Message[]), {
     orphanResults: [],
     unanswered: [],
   });
 });
 
-test('fitting still keeps the system message and the newest message', () => {
+test('a refused request still carries the system message and the newest message', () => {
   const fitted = fitRequest(body, Math.floor(body.length / 3));
   const messages = JSON.parse(fitted.body).messages as Message[];
   assert.equal(messages[0]?.role, 'system');
