@@ -108,11 +108,16 @@ export function declarationsOverBudget(
   declared: ReadonlyArray<{ name: string }>,
   keep: ReadonlySet<string>,
   budget: number,
+  options: { countCap?: number; preferred?: ReadonlySet<string> } = {},
 ): string[] {
   const size = (entry: { name: string }) => JSON.stringify(entry).length;
-  let total = declared
-    .filter((entry) => keep.has(entry.name))
-    .reduce((sum, entry) => sum + size(entry), 0);
+  const kept: string[] = [];
+  let total = 0;
+  for (const entry of declared) {
+    if (!keep.has(entry.name)) continue;
+    kept.push(entry.name);
+    total += size(entry);
+  }
   const hidden: string[] = [];
   const optional = declared
     .filter((entry) => !keep.has(entry.name))
@@ -120,9 +125,23 @@ export function declarationsOverBudget(
   for (const entry of optional) {
     if (total + size(entry) <= budget) {
       total += size(entry);
+      kept.push(entry.name);
       continue;
     }
     hidden.push(entry.name);
+  }
+  // A turn short of room declares the tools it asked for first, then what a call needs to start.
+  const cap = options.countCap;
+  if (cap !== undefined && kept.length > cap) {
+    const preferred = options.preferred ?? new Set<string>();
+    const order = kept
+      .map((name, index) => ({ name, index }))
+      .sort(
+        (left, right) =>
+          Number(preferred.has(right.name)) - Number(preferred.has(left.name)) ||
+          left.index - right.index,
+      );
+    for (const entry of order.slice(cap)) hidden.push(entry.name);
   }
   return hidden;
 }
