@@ -112,6 +112,13 @@ After two reviews the defect stays recorded and the item is left alone, because 
 reopening the same item spends tokens and never lands. The review changes no text: it reopens the
 item or leaves it done, and it never edits the note.
 
+Words are not proof, so the check also looks at what a machine can see. A file the note names has to
+exist and to have been touched during the task, or to be a path one of the task's own tool calls
+touched. A commit the note names has to answer `git cat-file -e`. A note that says the tests ran is
+run again only when the workspace's own `package.json` names a test script, so no suite runs for a
+task that never claimed one. Every check that fails becomes a `Review:` line in the next pass's
+brief, so the next pass knows exactly what had no evidence behind it.
+
 The same check runs for every other task when it closes. A note that claims work and names nothing
 that shows it reopens the task once, with the defect added to the task's brief as a `Review:` line,
 so the next pass starts knowing what was missing. The limits are two reviews and thirty minutes: a

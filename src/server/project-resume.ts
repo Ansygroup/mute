@@ -70,6 +70,11 @@ export function createProjectResume(options: {
   start: (project: string, entry: ProjectMemoryEntry) => Promise<StartOutcome>;
   check?: (project: string, entry: ProjectMemoryEntry) => Promise<StartOutcome | undefined>;
   seekIdeas?: (project: string, entry: ProjectMemoryEntry, note: string) => Promise<void>;
+  verify?: (input: {
+    project: string;
+    entry: ProjectMemoryEntry;
+    result: string;
+  }) => Promise<Array<{ code: string; detail: string }>>;
   evaluate?: (input: {
     outcome: 'worked' | 'failed';
     summary: string;
@@ -140,7 +145,12 @@ export function createProjectResume(options: {
       refId: id,
     });
     // Review before done: a note that claims work and names nothing that shows it reopens the item.
-    const review = await reviewFinish(memory, project, entry, done.reflection);
+    const checked = options.verify
+      ? await options.verify({ project, entry, result: done.reflection }).catch(() => [])
+      : [];
+    const review = await reviewFinish(memory, project, entry, done.reflection, {
+      defects: checked,
+    });
     if (review.reopened) {
       await trace(
         'finished',

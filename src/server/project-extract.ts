@@ -27,6 +27,14 @@ const ruleArabic =
   /^(?:ممنوع|بلاش|لازم|عايز|عاوز|متنساش|متنسى|متلمس|متعمل|متبعت|متكلم|متغير|متضيف|متفتح|متكتب|متحاول|متفكر)/;
 const question = /[?؟]\s*$/;
 
+/** The paths a piece of text names, in the order it names them. */
+export function pathsInText(text: string, limit = fileLimit) {
+  return [...new Set([...text.matchAll(filePath)].map((match) => clean(match[1]!, 200)))].slice(
+    0,
+    limit,
+  );
+}
+
 export type PathUse = { path: string; edited: boolean; uses: number };
 
 /*
@@ -61,7 +69,7 @@ export function extractionFrom(input: {
       [...input.note.matchAll(decisionLine)].map((match) => clean(match[1]!)).filter(Boolean),
     ),
   ].slice(0, decisionLimit);
-  const named = [...input.note.matchAll(filePath)].map((match) => clean(match[1]!, 200));
+  const named = pathsInText(input.note);
   const files = [...new Set([...(input.paths ?? []), ...named])].slice(0, fileLimit);
   const rule = [...(input.messages ?? [])]
     .reverse()

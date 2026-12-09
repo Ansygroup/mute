@@ -93,6 +93,18 @@ describe(
       assert.equal(closed.review_count, 2);
     });
 
+    test('a check that finds nothing behind the words reopens the task with its line', async (t) => {
+      const pool = await schema(t);
+      const id = await task(pool, { result: 'Added src/server/thing.ts and tests pass 48.' });
+      const review = await reviewTaskClose(pool, 'owner-a', id, {
+        verify: async () => [{ code: 'file-missing', detail: 'src/server/thing.ts is not there.' }],
+      });
+      assert.equal(review.verdict, 'needs-work');
+      assert.equal(review.reopened, true);
+      const after = await row(pool, id);
+      assert.match(after.brief, /Review: src\/server\/thing\.ts is not there\./);
+    });
+
     test('a note that names what changed is left alone and nothing is written', async (t) => {
       const pool = await schema(t);
       const id = await task(pool, { result: 'Added src/server/task-review.ts and tests pass 48.' });

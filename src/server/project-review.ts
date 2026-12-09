@@ -20,7 +20,7 @@ const namedEvidence =
 const completion =
   /\b(added|built|committed|created|deployed|developed|fixed|implemented|integrated|landed|merged|migrated|published|refactored|removed|renamed|replaced|updated|wired)\b/i;
 
-export type ReviewDefect = { code: 'no-note' | 'unverified-claim'; detail: string };
+export type ReviewDefect = { code: string; detail: string };
 
 function sentences(text: string) {
   return text
@@ -70,9 +70,9 @@ export async function reviewFinish(
   project: string,
   entry: ProjectMemoryEntry,
   result: string,
-  options: { limit?: number } = {},
+  options: { limit?: number; defects?: readonly { code: string; detail: string }[] } = {},
 ): Promise<ReviewOutcome> {
-  const { defects } = reviewWork(result);
+  const defects: ReviewDefect[] = [...reviewWork(result).defects, ...(options.defects ?? [])];
   if (defects.length === 0) return { reopened: false, attempt: 0, defects };
   const attempt = (await reviewCount(memory, project, entry.id)) + 1;
   const limit = options.limit ?? reviewLimit;
