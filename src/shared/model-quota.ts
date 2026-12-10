@@ -269,8 +269,6 @@ export function requestTooLong(text: string): string | undefined {
 }
 
 export function modelFailureReason(text: string): string {
-  const plain = requestTooLong(text);
-  if (plain) return plain;
   const { start, end, reasons } = readFailure(text);
   if (start === -1 || end <= start) return text;
   const rest = reasons.reduce(

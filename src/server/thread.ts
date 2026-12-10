@@ -1789,7 +1789,9 @@ function failureParts(error: unknown) {
           detail: redactSecretText(text).slice(0, 2_000),
         }),
       );
-    text = modelFailureReason(text);
+    // The owner reads one plain sentence for a size refusal; the provider's own words stay in
+    // The log line above, and in every structured field that records them.
+    text = requestTooLong(text) ?? modelFailureReason(text);
   }
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);

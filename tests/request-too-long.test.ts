@@ -17,8 +17,11 @@ test('the plain sentence names no connection, model, host or paid plan', () => {
   assert.match(REQUEST_TOO_LONG, /shorten/i);
 });
 
-test('every caller of the failure text gets the plain sentence', () => {
-  assert.equal(modelFailureReason(measured), REQUEST_TOO_LONG);
+test('the display path gets the plain sentence, and the reason keeps the provider words', () => {
+  // The owner-facing text is built in src/server/thread.ts, which asks requestTooLong first.
+  assert.equal(requestTooLong(measured), REQUEST_TOO_LONG);
+  // modelFailureReason stays the record of what the provider said, for the log.
+  assert.notEqual(modelFailureReason(measured), REQUEST_TOO_LONG);
 });
 
 test('a rate limit is left to the quota path', () => {
