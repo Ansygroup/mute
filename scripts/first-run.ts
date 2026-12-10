@@ -5,8 +5,9 @@
  * tells him nothing he can act on.
  */
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { constants } from 'node:fs';
+import { access, copyFile, mkdir, stat } from 'node:fs/promises';
+import { delimiter, join } from 'node:path';
 
 export const dockerHelpUrl = 'https://docs.docker.com/get-docker/';
 
@@ -25,6 +26,27 @@ export function dockerReason(code: unknown, message = ''): string {
   if (code === 1 || /cannot connect|is the docker daemon running/i.test(message))
     return 'Docker is installed but not running. Start Docker Desktop and wait until it says Running.';
   return 'Docker did not answer.';
+}
+
+/**
+ * Whether this machine has a Docker to talk to at all. A machine without the binary reports the
+ * same `EACCES` a closed socket does, so the code alone sends the user to the wrong fix: he is told
+ * to open a socket instead of installing Docker. The binary is looked for before the error is read.
+ */
+export async function dockerInstalled(
+  path = process.env.PATH ?? '',
+  names: readonly string[] = process.platform === 'win32' ? ['docker.exe'] : ['docker'],
+  executable: (candidate: string) => Promise<boolean> = (candidate) =>
+    access(candidate, constants.X_OK).then(
+      () => true,
+      () => false,
+    ),
+): Promise<boolean> {
+  for (const entry of path.split(delimiter)) {
+    if (!entry) continue;
+    for (const name of names) if (await executable(join(entry, name))) return true;
+  }
+  return false;
 }
 
 /**
@@ -61,6 +83,7 @@ export async function dockerPreflight(
     args: string[],
     callback: (error: NodeJS.ErrnoException | null, stdout: string) => void,
   ) => unknown = execFile as never,
+  installed: () => Promise<boolean> = dockerInstalled,
 ): Promise<{ cpus: number; memory: number }> {
   const info = (format: string) =>
     new Promise<string>((resolve, reject) => {
@@ -78,7 +101,12 @@ export async function dockerPreflight(
     return { cpus, memory: Number.isFinite(memory) ? memory : 0 };
   } catch (error) {
     const failure = error as NodeJS.ErrnoException;
-    const reason = dockerReason(failure?.code, String(failure?.message ?? ''));
+    const message = String(failure?.message ?? '');
+    const spawnFailure = failure?.code === 'ENOENT' || failure?.code === 'EACCES';
+    const reason =
+      spawnFailure && !(await installed())
+        ? dockerReason('ENOENT')
+        : dockerReason(failure?.code, message);
     throw Object.assign(new Error(`${dockerLine}\n${reason}\n${dockerHelpUrl}`), { reason });
   }
 }
