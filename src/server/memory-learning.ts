@@ -75,8 +75,8 @@ const rememberRef = z.union([
       content: z.string().optional(),
     })
     .strict()
-    // A model writes `content` as naturally as `text`, so the two are the same field under two
-    // names: one of them names the message, both at once or neither is refused by name.
+    // A model writes `content` as naturally as `text`, so the two are one field under two names.
+    // One of them names the message; both at once, or neither, is refused by name.
     .transform((value, ctx) => {
       if (value.text !== undefined && value.content !== undefined) {
         ctx.addIssue({
