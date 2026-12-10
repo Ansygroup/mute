@@ -1779,7 +1779,9 @@ export function createPiAgent(options: {
           modelCalls += 1;
           for (const part of event.message.content)
             if (part.type === 'toolCall') calledTools.push(part.name);
-          const cap = turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin));
+          const cap = turnCallCap(
+            isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
+          );
           const asked = event.message.content.flatMap((part) =>
             part.type === 'toolCall' ? [part.name] : [],
           );
