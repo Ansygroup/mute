@@ -360,11 +360,15 @@ function Startup() {
       const value = await action();
       if (value) setStatus(value);
     } catch (cause) {
+      // Read outside the state updater: the compiler reads a variable captured inside it as a
+      // Context reference, and refuses to optimise the component when the same name is a local
+      // At the catch site.
+      const failure = cause instanceof Error ? cause.message : 'Mute could not start. Try again.';
       setStatus((previous) => ({
         ...previous,
         phase: 'error',
         unlockingKeys: false,
-        error: cause instanceof Error ? cause.message : 'Mute could not start. Try again.',
+        error: failure,
       }));
     } finally {
       recoveryPending.current = false;
