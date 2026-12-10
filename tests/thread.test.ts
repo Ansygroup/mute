@@ -672,6 +672,9 @@ test(
           await context.reply('Synthetic long paragraph. '.repeat(200));
           return { status: 'succeeded' };
         }
+        // A model that returns nothing at all: no reply text, no tool output.
+        if (context.prompt === 'empty-reply-fixture')
+          return { status: 'succeeded', spokenReply: '' };
         if (['presentation-source-fixture', 'presentation-text-fixture'].includes(context.prompt)) {
           const text =
             context.prompt === 'presentation-text-fixture'
@@ -4082,6 +4085,22 @@ test(
           }
         },
       );
+
+      await t.test('an empty reply with no tool output fails the turn', async () => {
+        const failed = await thread.submitUserMessage('empty-reply-fixture');
+        await waitFor(settled(failed.turnId));
+        const turn = (
+          await db.pool.query('SELECT status,error,retry_count FROM turns WHERE id=$1', [
+            failed.turnId,
+          ])
+        ).rows[0];
+        assert.deepEqual(turn, {
+          status: 'failed',
+          error:
+            'The turn ended with an empty reply: nothing reached the owner. The reply failed and your message was not answered. Send it again.',
+          retry_count: 0,
+        });
+      });
 
       await t.test('an exhausted tool refusal reports the cause without a bug report', async () => {
         const drafts = (await db.pool.query('SELECT count(*) FROM feedback_drafts')).rows[0].count;

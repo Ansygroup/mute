@@ -2582,6 +2582,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       return call(...args);
     };
   const replies: Array<{ id: string; text: string; source: string }> = [];
+  let attachmentsStored = 0;
   let replyCommitted = false;
   let taskStarted = false;
   let explicitAudio = false;
@@ -3004,6 +3005,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       source?: Artifact['source'],
     ) => {
       const artifact = await current(async (client) => {
+        attachmentsStored += 1;
         const artifact = {
           ...(await artifacts.storeArtifact(Buffer.from(bytes), name, mimeType, threadId, client)),
           ...(source ? { source } : {}),
@@ -3447,6 +3449,29 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         ? await dependencies.taskContext?.(ref)
         : undefined;
     if (opened) await dependencies.settleTask?.(ref, replies.at(-1)?.text.trim() || opened.title);
+    // Nothing reached the owner and nothing took the work over: an empty reply writes no message,
+    // So the turn would settle succeeded with an empty screen. That is a failure, not a success.
+    // A handover is recorded rather than inferred: a task this run opened, a child turn that
+    // Carries the work on, or a reply posted as a handoff.
+    if (
+      result.status === 'succeeded' &&
+      turn.source === 'user' &&
+      !turn.background &&
+      replies.length === 0 &&
+      shared.length === 0 &&
+      published.size === 0 &&
+      attachmentsStored === 0 &&
+      !result.spokenReply?.trim() &&
+      !opened &&
+      !plainReplies.some(({ handoff }) => handoff) &&
+      !(
+        await pool.query('SELECT 1 FROM turns WHERE owner_id=$1 AND parent_turn_id=$2 LIMIT 1', [
+          ownerId,
+          turnId,
+        ])
+      ).rowCount
+    )
+      throw new Error('The turn ended with an empty reply: nothing reached the owner.');
     if (shared.length && (result.status === 'succeeded' || !result.message))
       await post('', shared.splice(0));
     const finalReply = result.spokenReply
