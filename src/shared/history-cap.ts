@@ -1,18 +1,14 @@
-import { requestPartBudget } from './request-ceiling.ts';
+import { historyBudget, requestPartBudget } from './request-ceiling.ts';
 
 /**
- * How many characters of earlier conversation one request carries.
+ * The provider ceiling the history window is not.
  *
- * The thread loads its last 30 messages and every one of them used to go into
- * the request whole. Measured on the 15 real sessions of 2026-12-07: 6 of them
- * carried a history window over 16,000 characters, the largest 59,529, and the
- * three that died on a 413 did so with the whole window in the body.
- *
- * 16,000 is the one provider cap measured directly rather than guessed: the
- * Pollinations free tier answers over it with "Prompt too long for the free
- * Classic API: 16,000 characters max ... counting messages and tools". The
- * window is measured with the row as it will be rendered, which over-counts a
- * little, so the cut is conservative.
+ * A thread used to load its history against this same 16,000 number, so one figure stood for two
+ * different things: the most a provider accepts, and how much of it the earlier conversation may
+ * take. Measured 2026-12-10 on a real turn (main `0609df32`): the declared tools were 9,948
+ * characters and the system message 6,114, so the fixed parts alone came to 16,062 and the
+ * history budget was zero. The window is `historyWindowChars`, which is what the fitted request
+ * leaves; the ceiling is only the point where the provider refuses.
  */
 export const HISTORY_CHARS = 16_000;
 
@@ -23,7 +19,12 @@ export const HISTORY_CHARS = 16_000;
  * memory block are never dropped, so the window the thread loads is what is left. Measured
  * 2026-12-10: a 32,837-character request carried 30,382 characters of history, 92% of the body.
  */
-export const historyWindowChars = requestPartBudget.history;
+export const historyWindowChars = historyBudget({
+  system: requestPartBudget.system,
+  tools: requestPartBudget.tools,
+  memory: requestPartBudget.memory,
+  message: 0,
+});
 
 export interface CappedHistory<T> {
   rows: T[];
