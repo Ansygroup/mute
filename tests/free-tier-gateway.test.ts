@@ -238,9 +238,25 @@ test('gateway answers one product message when nothing can serve', async () => {
   });
   assert.equal(res.statusCode, 503);
   const body = res.json();
-  assert.match(body.error.message, /unavailable right now/);
+  assert.match(body.error.message, /Nothing could answer this message/);
+  assert.match(body.error.message, /Add a free provider key in Settings/);
+  assert.match(body.error.message, /mark this conversation as not sensitive/);
   assert.equal(JSON.stringify(body).includes('b-keyed'), false, 'no provider name leaks');
   handle.close();
+});
+
+test('a provider that may serve gets an answer, not the refusal sentence', async () => {
+  process.env.B_KEY = 'secret';
+  const { app, handle } = gateway([B], (async () => okResponse('b')) as unknown as typeof fetch);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'x', messages: [] },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(String(res.body).includes('Nothing could answer this message'), false);
+  handle.close();
+  delete process.env.B_KEY;
 });
 
 test('no response that leaves the gateway names a provider, model, status or quota', async () => {
