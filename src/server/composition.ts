@@ -3360,6 +3360,7 @@ async function initializeApplication(
     submitMessage: userMessages.submit,
     reactToMessage,
     speech,
+    translatorMode: () => translatorMode.read(),
     attributeAudioUsage: ledger.attributeMediaUsage,
     verification: chatVerification,
     taskLedger: tasks.read,

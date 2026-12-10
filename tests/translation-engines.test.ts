@@ -13,6 +13,7 @@ import { engineFor } from '../src/ports/translator.ts';
 interface Captured {
   url: string;
   body: Record<string, unknown>;
+  headers: Record<string, string>;
   signal?: AbortSignal;
 }
 
@@ -33,6 +34,7 @@ function recorder(answer: () => Response | Promise<Response>) {
     calls.push({
       url: String(url),
       body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>,
+      headers: (init?.headers ?? {}) as Record<string, string>,
       signal: init?.signal ?? undefined,
     });
     return answer();
@@ -55,6 +57,18 @@ test('one line is one request through the free-tier chain', async () => {
   assert.equal(result.model, 'gemini-2.5-flash');
   assert.equal(result.promptTokens, 41);
   assert.equal(result.completionTokens, 12);
+});
+
+test('the access the app requires travels on the self call', async () => {
+  const { calls, fetchFn } = recorder(() => reply('Hello.'));
+  const engines = createFreeTierTranslationEngines({
+    origin: 'http://127.0.0.1:3000',
+    fetchFn,
+    headers: { cookie: 'nod_access=secret-value' },
+  });
+  await engines.chat({ text: 'أهلاً', from: 'ar', to: 'en' });
+  assert.equal(calls[0].headers.cookie, 'nod_access=secret-value');
+  assert.equal(calls[0].headers['content-type'], 'application/json');
 });
 
 test('the prompt asks for the translation and forbids anything else', () => {
@@ -87,10 +101,7 @@ test('an empty reply and a refused request both fail instead of speaking nothing
     origin: 'http://local',
     fetchFn: recorder(() => reply('   ')).fetchFn,
   });
-  await assert.rejects(
-    () => empty.chat({ text: 'أهلاً', from: 'ar', to: 'en' }),
-    /came back empty/,
-  );
+  await assert.rejects(() => empty.chat({ text: 'أهلاً', from: 'ar', to: 'en' }), /came back empty/);
 
   const refused = createFreeTierTranslationEngines({
     origin: 'http://local',

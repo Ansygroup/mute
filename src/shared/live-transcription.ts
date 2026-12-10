@@ -16,7 +16,9 @@ export interface TranscriptLine {
 export type TranscriptEvent =
   | { type: 'line'; line: TranscriptLine }
   | { type: 'status'; state: 'listening' | 'stopped'; at: string }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  /** A line the translator spoke into the room, and how far behind the speaker it was. */
+  | { type: 'translation'; direction: 'client' | 'owner'; text: string; lagMs: number };
 
 export interface TranscriptWindow {
   startMs: number;
