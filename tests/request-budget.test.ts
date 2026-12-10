@@ -17,13 +17,19 @@ const body = (messages: unknown[], tools?: unknown[]) =>
 test('a host with a measured ceiling is recognised, and only that host', () => {
   assert.equal(requestCharacterCeiling('https://text.pollinations.ai/openai'), 16_000);
   assert.equal(requestCharacterCeiling('https://gen.pollinations.ai/v1/chat/completions'), 16_000);
-  assert.equal(requestCharacterCeiling('https://api.groq.com/openai/v1/chat/completions'), undefined);
+  assert.equal(
+    requestCharacterCeiling('https://api.groq.com/openai/v1/chat/completions'),
+    undefined,
+  );
   assert.equal(requestCharacterCeiling('https://notpollinations.ai.example/v1'), undefined);
   assert.equal(requestCharacterCeiling('not a url'), undefined);
 });
 
 test('a body already under the ceiling is left alone', () => {
-  assert.equal(fitRequestBody(body([message('user', 100)]), MEASURED_REQUEST_CHARACTERS), undefined);
+  assert.equal(
+    fitRequestBody(body([message('user', 100)]), MEASURED_REQUEST_CHARACTERS),
+    undefined,
+  );
 });
 
 test('the measured failing turn is trimmed under the ceiling', () => {
@@ -82,16 +88,17 @@ test('the wrapper sends the trimmed body and records the trim', async () => {
   globalThis.fetch = stub;
   const logged: string[] = [];
   const restore = enforceRequestBudget((line) => logged.push(line));
-  const oversized = body(
-    [
-      message('system', 8_001),
-      message('user', 2_000),
-      message('user', 2_000),
-      message('user', 2_000),
-      message('user', 2_000),
-    ],
-  );
-  await globalThis.fetch('https://text.pollinations.ai/openai', { method: 'POST', body: oversized });
+  const oversized = body([
+    message('system', 8_001),
+    message('user', 2_000),
+    message('user', 2_000),
+    message('user', 2_000),
+    message('user', 2_000),
+  ]);
+  await globalThis.fetch('https://text.pollinations.ai/openai', {
+    method: 'POST',
+    body: oversized,
+  });
   restore();
   assert.equal(sent.length, 1);
   assert.ok(sent[0].length < oversized.length);
@@ -104,7 +111,8 @@ test('the wrapper sends the trimmed body and records the trim', async () => {
 });
 
 test('a body still over the cap after every drop is refused, never sent', async () => {
-  const { enforceRequestBudget, REQUEST_OVER_BUDGET } = await import('../src/shared/request-budget.ts');
+  const { enforceRequestBudget, REQUEST_OVER_BUDGET } =
+    await import('../src/shared/request-budget.ts');
   const sent: string[] = [];
   globalThis.fetch = (async (_input: unknown, init?: { body?: string }) => {
     sent.push(String(init?.body));
@@ -151,7 +159,14 @@ test('loaded tools go before any message, and tool search is never dropped', () 
   });
   const oversized = body(
     [message('system', 9_000), message('user', 1_000), { role: 'user', content: 'z'.repeat(500) }],
-    [big('mute_tool_search', 200), big('task', 3_209), big('flights', 1_214), big('skills', 903), big('sign_in', 687), big('memory', 629)],
+    [
+      big('mute_tool_search', 200),
+      big('task', 3_209),
+      big('flights', 1_214),
+      big('skills', 903),
+      big('sign_in', 687),
+      big('memory', 629),
+    ],
   );
   assert.ok(oversized.length > MEASURED_REQUEST_CHARACTERS, `sized ${oversized.length}`);
   const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
