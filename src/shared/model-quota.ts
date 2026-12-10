@@ -263,8 +263,16 @@ export const REQUEST_TOO_LONG =
 const oversizeFailure =
   /\b413\b|PAYLOAD_TOO_LARGE|prompt too long|request (?:is )?too (?:long|large)|maximum context length|context_length_exceeded|string too long/i;
 
+/**
+ * A per-minute token quota arrives with a 413 too, but it is a rate limit: the provider is asking
+ * for a smaller request this minute, not telling the owner their message is too long. The reason
+ * and the code stay, and the quota path answers it.
+ */
+const rateLimitFailure = /rate_limit_exceeded|tokens per minute|\bTPM\b/i;
+
 /** The plain sentence when this failure is a request the provider refused for its size. */
 export function requestTooLong(text: string): string | undefined {
+  if (rateLimitFailure.test(text)) return undefined;
   return oversizeFailure.test(text) ? REQUEST_TOO_LONG : undefined;
 }
 
