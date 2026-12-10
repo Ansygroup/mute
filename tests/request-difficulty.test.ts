@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { asksIn, requestDifficulty } from '../src/shared/request-difficulty.ts';
+import { asksIn, normaliseText, requestDifficulty } from '../src/shared/request-difficulty.ts';
 
 interface Labelled {
   id: string;
@@ -123,4 +123,31 @@ test('a single short draft stays light; a draft plus another ask is standard', (
   assert.equal(requestDifficulty('write me a one-line note to the team').difficulty, 'light');
   assert.equal(requestDifficulty('اكتبلي رسالة قصيرة أبعتها لفريقي النهاردة.').difficulty, 'light');
   assert.equal(requestDifficulty('draft the note and send it to Rana').difficulty, 'standard');
+});
+
+// Arabic is written with and without the hamza, and the owner writes both. The patterns read one
+// Form of the word, so the text is normalised before any pattern sees it.
+test('hamza and letter forms are folded before matching', () => {
+  assert.equal(normaliseText('أعمل'), 'اعمل');
+  assert.equal(normaliseText('إيه'), 'ايه');
+  assert.equal(normaliseText('صلّح'), 'صلح');
+  assert.equal(normaliseText('ذكرى'), 'ذكري');
+  assert.equal(requestDifficulty('أعمل إيه عشان أزوّد الأداء؟').signals.length > 0, true);
+});
+
+test('a plan is standard on its own and hard with risks or a rollback', () => {
+  assert.equal(
+    requestDifficulty('Make a simple plan for cleaning out my inbox.').difficulty,
+    'standard',
+  );
+  assert.equal(
+    requestDifficulty('اعمل خطة نقل قاعدة البيانات، واذكر مخاطر فقدان البيانات، وخطوات الرجوع')
+      .difficulty,
+    'hard',
+  );
+});
+
+test('a reason asked about the same deliverable is not a second ask', () => {
+  assert.equal(asksIn('الموقع بيرجع 500، صلحه وقوللي السبب'), 1);
+  assert.equal(requestDifficulty('الموقع بيرجع 500، صلحه وقوللي السبب').difficulty, 'hard');
 });
