@@ -31,5 +31,8 @@ test('a quota error that mentions the context window is quota, not an overflow',
 });
 
 test('a plain prompt-length error is still an overflow', () => {
-  assert.equal(isContextOverflow(failed('prompt is too long: 200000 tokens > 100000 maximum')), true);
+  assert.equal(
+    isContextOverflow(failed('prompt is too long: 200000 tokens > 100000 maximum')),
+    true,
+  );
 });
