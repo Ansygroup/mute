@@ -10,7 +10,11 @@ import {
   dockerReason,
 } from '../scripts/first-run.ts';
 
-const exists = (path: string) => stat(path).then(() => true, () => false);
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  );
 
 test('a first run finds .env and its data folder before anything can fail', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mute-first-run-'));
@@ -59,13 +63,21 @@ test('a Docker that never answers reaches the user as the shared line, never a r
 });
 
 test('a Docker that answers reports its CPUs and memory', async () => {
-  const run = ((_file: string, args: string[], callback: (error: unknown, stdout: string) => void) =>
-    callback(undefined, args.includes('{{.NCPU}}') ? '6\n' : '8589934592\n')) as never;
+  const run = ((
+    _file: string,
+    args: string[],
+    callback: (error: unknown, stdout: string) => void,
+  ) => callback(undefined, args.includes('{{.NCPU}}') ? '6\n' : '8589934592\n')) as never;
   assert.deepEqual(await dockerPreflight(run), { cpus: 6, memory: 8589934592 });
 });
 
 test('a Docker that answers with no CPU count is a failure, not a zero', async () => {
-  const run = ((_file: string, _args: string[], callback: (error: unknown, stdout: string) => void) =>
-    callback(undefined, '\n')) as never;
-  await assert.rejects(dockerPreflight(run), (error: Error) => error.message.startsWith(dockerLine));
+  const run = ((
+    _file: string,
+    _args: string[],
+    callback: (error: unknown, stdout: string) => void,
+  ) => callback(undefined, '\n')) as never;
+  await assert.rejects(dockerPreflight(run), (error: Error) =>
+    error.message.startsWith(dockerLine),
+  );
 });

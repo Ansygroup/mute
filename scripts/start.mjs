@@ -1,8 +1,8 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseEnv, promisify } from 'node:util';
+import { parseEnv } from 'node:util';
 import {
   localDatabaseEnvironment,
   prepareLocalDirectories,
@@ -32,9 +32,8 @@ const run = (command, args, env = process.env) =>
 try {
   const [major, minor] = process.versions.node.split('.').map(Number);
   if (major < 24 || (major === 24 && minor < 21)) throw new Error('Use Node.js 24.21.0 or newer.');
-  // Before anything can fail: the user should find `.env` and his data folder even when the
-  // install below does not finish, and Docker has to answer before a build starts rather than
-  // Surfacing as a raw spawn error from deep inside the database step.
+  // The user should find `.env` and his data folder even when the install below does not finish.
+  // Docker has to answer here, before a build starts, instead of surfacing as a raw spawn error.
   const firstRun = await bootstrapLocalFiles(process.cwd());
   if (firstRun.createdEnv) console.log('\nCreated .env from .env.example. Edit it any time.\n');
   const docker = await dockerPreflight();

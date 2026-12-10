@@ -33,10 +33,11 @@ export function dockerReason(code: unknown, message = ''): string {
  */
 export async function bootstrapLocalFiles(
   root: string,
-  exists: (path: string) => Promise<boolean> = (path) => stat(path).then(
-    () => true,
-    () => false,
-  ),
+  exists: (path: string) => Promise<boolean> = (path) =>
+    stat(path).then(
+      () => true,
+      () => false,
+    ),
 ) {
   const envPath = join(root, '.env');
   const example = join(root, '.env.example');
