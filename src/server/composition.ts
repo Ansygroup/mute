@@ -136,6 +136,7 @@ import { createGoogleFlights } from '../providers/google-flights.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
 import { coreSkills } from '../runtime/prompt.ts';
+import { cardStats } from '../runtime/card-stats.ts';
 import { createApp } from './app.ts';
 import { traceKey } from './access.ts';
 import { createWorkAdmission, createWorkConsumers } from './work-admission.ts';
@@ -3359,6 +3360,7 @@ async function initializeApplication(
     planningTasks: onboardingSuggestions.planning,
     phoneOffer: phoneOffer.pending,
     hangupCalls: () => voiceCalls.hangup(),
+    cardStats,
     computer,
     saveLogin: (login) => vault.saveLogin(login),
     configuration: () => {

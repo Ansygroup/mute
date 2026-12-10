@@ -299,6 +299,10 @@ export interface AppDependencies {
   planningTasks?: () => string | undefined;
   phoneOffer?: () => Promise<PhoneOffer | undefined>;
   hangupCalls?: () => Promise<unknown>;
+  cardStats?: () => Record<
+    string,
+    { ok: number; card_failed: number; card_failed_recovered: number }
+  >;
   rateLimit?: boolean;
 }
 
@@ -417,6 +421,11 @@ export async function createApp(dependencies: AppDependencies = {}) {
   await app.register(multipart, { limits: { fileSize: fileBytes, files: 1, fields: 5 } });
   const audioMessages = registerAudioMessages(app, dependencies);
   mountLiveTranscription(app, { speech: dependencies.speech });
+  // The merge of #560 (995dfbc8, merged 2026-12-09T23:21:15Z), the change that made a card a
+  // Reference instead of a spelled-out schema. A reading split here compares replies that paid
+  // For the full schema with replies that only name the card type. A turn running while that
+  // Merge was picked up can fall on either side, so the split is a boundary, not a clean cut.
+  const CARD_REFERENCE_AT = '2026-12-09T23:21:15Z';
   app.get('/api/health', async () => {
     await pool.query('SELECT 1');
     return { ok: true };
@@ -448,6 +457,61 @@ export async function createApp(dependencies: AppDependencies = {}) {
       )
     ).rows;
     return { since, ...turnTimings(rows), rows };
+  });
+
+  // What the card declaration costs, read in one request: the counter lives in this process, so
+  // Only the process itself can report it, and the timing slices come from the turns table that
+  // Already records every reply. The boundary is the commit that made the card a reference.
+  app.get('/api/card-stats', async (request) => {
+    const query = z
+      .object({ boundary: z.iso.datetime({ offset: true }).optional() })
+      .parse(request.query);
+    const boundary = query.boundary ?? CARD_REFERENCE_AT;
+    const slice = async (before: boolean) => {
+      const rows = (
+        await pool.query(
+          `SELECT t.id,t.source,t.channel,t.status,
+                  COALESCE(t.received_at,t.created_at) AS received_at,
+                  t.started_at,t.first_token_at,t.first_send_at,
+                  COALESCE(t.complete_at,t.finished_at) AS complete_at
+             FROM turns t
+            WHERE t.owner_id=$1 AND COALESCE(t.received_at,t.created_at) ${before ? '<' : '>='} $2
+            ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT 500`,
+          [ownerId, boundary],
+        )
+      ).rows;
+      return turnTimings(rows);
+    };
+    const recent = (
+      await pool.query(
+        `SELECT t.id,t.source,t.channel,t.status,
+                COALESCE(t.received_at,t.created_at) AS received_at,
+                t.started_at,t.first_token_at,t.first_send_at,
+                COALESCE(t.complete_at,t.finished_at) AS complete_at
+           FROM turns t
+          WHERE t.owner_id=$1
+          ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT 20`,
+        [ownerId],
+      )
+    ).rows;
+    const byType = dependencies.cardStats?.() ?? {};
+    const totals = Object.values(byType).reduce(
+      (sum, tally) => ({
+        ok: sum.ok + tally.ok,
+        card_failed: sum.card_failed + tally.card_failed,
+        card_failed_recovered: sum.card_failed_recovered + tally.card_failed_recovered,
+      }),
+      { ok: 0, card_failed: 0, card_failed_recovered: 0 },
+    );
+    return {
+      cards: { byType, totals },
+      ttft: {
+        boundary,
+        before: await slice(true),
+        after: await slice(false),
+        last20: turnTimings(recent),
+      },
+    };
   });
 
   if (desktopAccess)
