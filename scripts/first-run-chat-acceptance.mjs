@@ -70,11 +70,112 @@ try {
   const sent = await browser.submitMessage();
   record('message-sent', { via: sent });
 
-  const answered = await browser.waitForText(expected, 'synthetic reply');
+  // Does the reply stay on screen, and is it a visible bubble? Sampled rather than assumed: each
+  // Sample records whether the sentence is in the DOM, whether its element has a real box, and the
+  // Background of the nearest element that paints one (the bubble). The check waits for the page to
+  // Settle, meaning the reply is present, visible, in a painted bubble, and unchanged across three
+  // Samples, and only then takes the picture. Run 48657686800 passed on a read of `innerText` while
+  // Its screenshot showed `Picking a path...` instead of the reply, so the read and the picture are
+  // Now both recorded with their times and the timeline between them.
+  const sentAt = Date.now();
+  const timeline = [];
+  let firstSeenAt = null;
+  let settledAt = null;
+  let previous = null;
+  let stable = 0;
+  const deadline = Date.now() + 60_000;
+  let sample = null;
+  while (Date.now() < deadline) {
+    sample = await browser.evaluate(`(() => {
+      const needle = ${JSON.stringify(expected)};
+      const nodes = [...document.querySelectorAll('body *')].filter(
+        (node) =>
+          (node.textContent || '').includes(needle) &&
+          ![...node.children].some((child) => (child.textContent || '').includes(needle)),
+      );
+      const node = nodes.at(-1);
+      const box = node?.getBoundingClientRect();
+      let bubble = null;
+      for (let current = node; current && current !== document.body; current = current.parentElement) {
+        const background = getComputedStyle(current).backgroundColor;
+        if (background && background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent') {
+          bubble = background;
+          break;
+        }
+      }
+      return {
+        inDom: Boolean(node),
+        visible: Boolean(node) && box.width > 0 && box.height > 0,
+        box: box ? [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)] : null,
+        bubble,
+      };
+    })()`);
+    const at = Date.now() - sentAt;
+    const shaped = `${sample.inDom}|${sample.visible}|${sample.bubble}|${JSON.stringify(sample.box)}`;
+    if (shaped !== previous) {
+      timeline.push({ at, ...sample });
+      previous = shaped;
+    }
+    if (sample.inDom && firstSeenAt === null) firstSeenAt = at;
+    const ready = sample.inDom && sample.visible && Boolean(sample.bubble);
+    stable = ready ? stable + 1 : 0;
+    if (stable >= 3) {
+      settledAt = at;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  const readAt = Date.now();
   await browser.shot('03-reply-visible.png');
+  const shotAt = Date.now();
+
+  // Keep watching after the picture: if the reply is taken off the screen and replaced by a working
+  // State, the timeline says so, and that is a defect in the app rather than a picture taken early.
+  const afterShotUntil = Date.now() + 2_500;
+  while (Date.now() < afterShotUntil) {
+    const later = await browser.evaluate(`(() => {
+      const needle = ${JSON.stringify(expected)};
+      const nodes = [...document.querySelectorAll('body *')].filter(
+        (node) =>
+          (node.textContent || '').includes(needle) &&
+          ![...node.children].some((child) => (child.textContent || '').includes(needle)),
+      );
+      const node = nodes.at(-1);
+      const box = node?.getBoundingClientRect();
+      return {
+        inDom: Boolean(node),
+        visible: Boolean(node) && box.width > 0 && box.height > 0,
+        box: box ? [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)] : null,
+        bubble: node ? getComputedStyle(node).backgroundColor : null,
+      };
+    })()`);
+    const at = Date.now() - sentAt;
+    const shaped = `after:${later.inDom}|${later.visible}|${JSON.stringify(later.box)}`;
+    if (shaped !== previous) {
+      timeline.push({ at, afterShot: true, ...later });
+      previous = shaped;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  record('reply-timeline', {
+    firstSeenMs: firstSeenAt,
+    settledMs: settledAt,
+    readAtMs: readAt - sentAt,
+    shotAtMs: shotAt - sentAt,
+    samples: timeline,
+  });
+  if (settledAt === null)
+    throw new Error(
+      `the reply never settled as a visible bubble: ${JSON.stringify(timeline).slice(0, 600)}`,
+    );
   record('reply-visible', {
     replyVisible: true,
-    text: redact(answered.slice(-400)),
+    settledMs: settledAt,
+    bubble: sample.bubble,
+    box: sample.box,
+    text: redact(expected),
   });
 } finally {
   browser.close();
