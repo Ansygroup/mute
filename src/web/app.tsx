@@ -170,6 +170,7 @@ function Workspace({
     streams,
     pendingTurns,
     trimmedTurns,
+    trimStarved,
     error,
     connected,
     refresh,
@@ -308,6 +309,7 @@ function Workspace({
                   streams={streams}
                   pendingTurns={pendingTurns}
                   trimmedTurns={trimmedTurns}
+                  trimStarved={trimStarved}
                   connected={connected}
                   refresh={refresh}
                   initialFocusMessageId={pendingMessageFocus}

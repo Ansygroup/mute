@@ -12,14 +12,17 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { answerChoiceInputSchema, answerChoicesSchema } from '../shared/answer-choices.ts';
 import {
+  cardShape,
+  cardTypeValues,
   flightItems,
   presentationInputSchema,
   presentationPick,
   presentationSchema,
   type Presentation,
 } from '../shared/presentation.ts';
+import { recordCard } from './card-stats.ts';
 import { appPagePath } from '../shared/app-links.ts';
-import { skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
+import { compactSkillCatalog, skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
@@ -40,6 +43,7 @@ import {
   type BrowserObservation,
 } from '../ports/computer.ts';
 import { fileBytes, fileMimeType } from '../shared/files.ts';
+import { docxText } from '../shared/docx-text.ts';
 import { pdfText } from '../shared/pdf-text.ts';
 import { parseIndex, projectSlug, renderIndex, searchIndex } from './project-registry.ts';
 import { basename } from 'node:path';
@@ -416,8 +420,23 @@ const outline = (schema: unknown, names = false): unknown =>
           ),
         )
       : schema;
+/**
+ * The card a message can carry, declared small on purpose.
+ *
+ * Measured 2026-12-10: the full declaration of every card shape was 16,028 characters of the
+ * 16,262 the whole send_message declaration cost, in a request whose ceiling is 16,000. The
+ * shape of one card is still available on request: skills read visual-replies carries the
+ * validator's own schema, and a refused card comes back with the shape it needed. The server
+ * validates every card through the same registry either way, so nothing is accepted here that
+ * was refused before.
+ */
 const presentation = Type.Unsafe<Presentation>({
-  ...(outline({ oneOf: [...presentationJsonSchema.oneOf!, flightCard] }) as object),
+  type: 'object',
+  description:
+    "A card shown with the message. Pick type from the listed card types, and read that card's full shape with skills read visual-replies before building one: the server validates every card and refuses one that does not match.",
+  properties: { type: { type: 'string', enum: cardTypeValues() } },
+  required: ['type'],
+  additionalProperties: true,
   [Kind]: 'NodPresentation',
 });
 
@@ -776,7 +795,7 @@ export const toolDefinitions = {
   workspace_read: defineTool(
     toolClassifications.workspace_read,
     'workspace_read',
-    "Read the text of a file in the workspace, such as an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters: the file's opening block plus the text of a section the request names, cut to fit with sectionsCut naming it. A request that names no section gets a one-line index of every section instead, never another section's text; ask for one with {path, section} and it comes back whole. sectionsOmitted names every section left out. A file with no headings comes back as its first 4,000 characters. Text files only.",
+    "Read a file from the workspace; use it instead of bash for any file read, including PDF and Word files. It takes an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters: the file's opening block plus the text of a section the request names, cut to fit with sectionsCut naming it. A request that names no section gets a one-line index of every section instead, never another section's text; ask for one with {path, section} and it comes back whole. sectionsOmitted names every section left out. A file with no headings comes back as its first 4,000 characters. Text, PDF and Word (.docx) files only.",
     Type.Object({
       path: Type.String({ minLength: 1, maxLength: 1024 }),
       request: Type.Optional(Type.String({ maxLength: 2_000 })),
@@ -1816,7 +1835,7 @@ export function nodTools(
       : []),
     {
       ...bind(toolDefinitions.skills, async (p) => {
-        if (p.action === 'list') return skills?.catalog ?? [];
+        if (p.action === 'list') return compactSkillCatalog(skills?.catalog ?? []);
         if (p.action === 'read') {
           const guide = mcpNamespaces(context.mcpServers ?? []).find(
             ({ namespace }) => p.name === `mcp__${namespace}`,
@@ -1874,15 +1893,34 @@ export function nodTools(
           : [],
     },
     bind(toolDefinitions.send_message, async (p) => {
+      const cardType =
+        typeof (p.presentation as { type?: unknown } | undefined)?.type === 'string'
+          ? String((p.presentation as { type?: unknown }).type)
+          : 'none';
+      // A card the validator refuses must not take the reply with it: the text still goes out and
+      // The refusal is counted as `card_failed`, so the cost of a referenced card shape is visible
+      // Instead of silent. A card with no text beside it has nothing left to send, and is refused.
       const visual =
         p.presentation === undefined
           ? undefined
           : await withFlights(p.presentation)
-              .then((card) => presentationInputSchema.parse(normalizePresentationInput(card)))
+              .then((card) => {
+                const parsed = presentationInputSchema.parse(normalizePresentationInput(card));
+                recordCard(cardType, 'ok');
+                return parsed;
+              })
               .catch((error: unknown) => {
+                // Counted here, then refused as before: the turn already answers a refused card by
+                // Sending its text, and by naming the problems once so the next card can be right.
+                recordCard(cardType, 'card_failed');
+                const detail = error instanceof Error ? error.message : String(error);
+                const shape = cardShape(cardType);
+                console.warn(`[card] ${cardType} card_failed: ${detail}`);
+                // The correction is the one place that pays for detail: it names the problems and
+                // Carries the shape of this card type alone, so the retry does not have to guess.
                 throw new MessageRejectedError(
                   'invalid_presentation',
-                  error instanceof Error ? error.message : String(error),
+                  shape ? `${detail}\nA ${cardType} card has this shape: ${shape}` : detail,
                   { cause: error },
                 );
               });
@@ -2250,11 +2288,17 @@ export function nodTools(
       const pdf = new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
       if (pdf && !new TextDecoder().decode(bytes.subarray(-1_024)).includes('%%EOF'))
         bytes = await context.readWorkspaceFile(path, 16 * 1024 * 1024);
-      if (!pdf && bytes.subarray(0, 8_192).includes(0))
+      // A Word file is a zip, so its zero bytes are expected and its own branch reads it.
+      const word = basename(path).toLowerCase().endsWith('.docx');
+      if (!pdf && !word && bytes.subarray(0, 8_192).includes(0))
         throw new Error(
           `workspace_read reads text files and PDFs, and ${basename(path)} is neither.`,
         );
-      const content = pdf ? await pdfText(bytes) : new TextDecoder().decode(bytes);
+      const content = pdf
+        ? await pdfText(bytes)
+        : word
+          ? await docxText(bytes)
+          : new TextDecoder().decode(bytes);
       const file = basename(path);
       const mimeType = fileMimeType(file);
       const parts = skillParts(content);

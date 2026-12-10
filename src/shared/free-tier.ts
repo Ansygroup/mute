@@ -11,6 +11,7 @@ export const freeTierBaseUrls = [
   'http://127.0.0.1:11434/v1',
   // Local free-tier gateway.
   'http://127.0.0.1:3001/v1',
+  'http://127.0.0.1:3000/v1/free-tier',
   // Keyed free providers.
   'https://api.groq.com/openai/v1',
   // Cloudflare Workers AI and Regolo are free-tier endpoints even though neither
@@ -24,6 +25,7 @@ export const freeTierBaseUrls = [
   'https://generativelanguage.googleapis.com/v1beta',
   'https://generativelanguage.googleapis.com/v1beta/openai',
   'https://openrouter.ai/api/v1',
+  'https://integrate.api.nvidia.com/v1',
 ] as const;
 
 /**
@@ -34,6 +36,14 @@ const freeTierPatterns = [
   // Cloudflare Workers AI: `/accounts/<id>/ai/v1`.
   { host: 'api.cloudflare.com', path: /^\/client\/v4\/accounts\/[^/]+\/ai\/v1$/ },
 ] as const;
+
+/**
+ * The local gateway the app itself calls: `<loopback>:<port>/v1/free-tier`. Measured 2026-12-09
+ * on a live app turn: the connection pointed here, this list did not recognise it, and the turn
+ * carried full declarations, `send_message` alone 16,262 characters of a 47,445-character request.
+ * A loopback host serves the owner's own machine, so it carries no provider quota to protect.
+ */
+const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /**
  * Whether an endpoint is a free-tier endpoint. Compares host and path after
@@ -56,6 +66,7 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
   const parsed = new URL(value);
   const host = parsed.host.toLowerCase();
   const path = parsed.pathname.replace(/\/+$/, '');
+  if (loopbackHosts.has(parsed.hostname.toLowerCase()) && path === '/v1/free-tier') return true;
   return freeTierPatterns.some((pattern) => pattern.host === host && pattern.path.test(path));
 }
 
@@ -74,19 +85,16 @@ export const freeTierDefaults: ReadonlyArray<{
   requestTokens?: number;
 }> = [
   {
-    provider: 'groq',
-    model: 'openai/gpt-oss-120b',
-    fallback: 'openai/gpt-oss-20b',
-    trainsOnPrompts: false,
-    // Groq refuses a request above 8,000 tokens per minute and counts the reply in that
-    // Number, so the prompt stops at 6,500 and leaves the rest for the answer.
-    requestTokens: 6_500,
-  },
-  {
     provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-flash-lite-latest',
     fallback: undefined,
     trainsOnPrompts: true,
+  },
+  {
+    provider: 'openrouter',
+    model: 'meta/muse-ember-1.1:free',
+    fallback: undefined,
+    trainsOnPrompts: false,
   },
 ];
 

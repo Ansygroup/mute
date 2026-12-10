@@ -42,7 +42,7 @@ pnpm run test:integration
 pnpm run build
 ```
 
-`pnpm run check` checks types, lint rules, import boundaries, and formatting. `pnpm run typecheck` uses the pinned Bun type checker. `pnpm run lint` runs Oxlint, the import checks, and the capability catalog check. A new test changes a capability's count: `pnpm run check:capabilities` regenerates `docs/capabilities/catalog.json` and fails when it had drifted, so commit the regenerated file with the test. `pnpm install` installs both tools. The application and its tests still run on Node.js. `pnpm test` runs deterministic tests and skips database cases without `TEST_DATABASE_URL`. The integration command runs every test in Linux with disposable PostgreSQL and Chromium fixtures. The build command checks types and builds the app.
+`pnpm run check` checks types, lint rules, import boundaries, and formatting. Formatting covers the files a change touches, measured from its base commit, so a file the change does not touch is left alone; `pnpm run format` writes every file. `pnpm run typecheck` uses the pinned Bun type checker. `pnpm run lint` runs Oxlint, the import checks, and the capability catalog check. A new test changes a capability's count: `pnpm run check:capabilities` regenerates `docs/capabilities/catalog.json` and fails when it had drifted, so commit the regenerated file with the test. `pnpm install` installs both tools. The application and its tests still run on Node.js. `pnpm test` runs deterministic tests and skips database cases without `TEST_DATABASE_URL`. The integration command runs every test in Linux with disposable PostgreSQL and Chromium fixtures. The build command checks types and builds the app.
 
 ## Git hooks
 
@@ -222,6 +222,8 @@ pnpm exec tsx scripts/eval-rtk.ts --smoke
 To compare with an image built without RTK, run `--phase baseline --baseline <commit> --image <baseline-image>` with the same case version and repetition count. Then run `node scripts/eval-rtk-report.mjs` for the chart and summary.
 
 ## What CI checks
+
+This fork runs two workflows: `check.yml` (`fast`, `check`, `compose`) and `capabilities.yml` (`catalog`). It has no check-selection step and no required **Checks, tests and build** result, so the selection rules and merge queue behaviour below describe upstream and are not configured here.
 
 CI reads the changed files on pull requests, merge queue checks and pushes to `main`. Formatting, CI selection tests and secret scanning always run. Formatting checks changed files. A change to formatter settings or root dependencies checks all files. The run summary lists the selected checks and the number of integration test files.
 

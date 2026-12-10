@@ -1,0 +1,89 @@
+#!/usr/bin/env node
+// Prints the test files one shard of the pull request runs.
+//
+// The suite is the slowest step of the check job, and it has to run one file at a time because each
+// File boots its own server. Splitting the files across three jobs keeps that rule inside each job
+// And still cuts the wall time. Files are dealt largest first to the shard that is behind, so the
+// Three finish close together, and every file lands in exactly one shard.
+
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+export interface TestFile {
+  path: string;
+  bytes: number;
+}
+
+/** Deals files into `shards` groups, largest first, so the groups end up close in size. */
+export function assignShards(files: TestFile[], shards: number): string[][] {
+  const groups = Array.from({ length: shards }, () => ({ bytes: 0, files: [] as string[] }));
+  const ordered = [...files].sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path));
+  for (const file of ordered) {
+    const smallest = groups.reduce((best, group) => (group.bytes < best.bytes ? group : best));
+    smallest.files.push(file.path);
+    smallest.bytes += file.bytes;
+  }
+  return groups.map((group) => group.files.sort());
+}
+
+/**
+ * Tests that start a browser daemon. Three shards running at once start three of them, and one ran
+ * Out of resources (`os error 11`, EAGAIN) on the first sharded run. They run in their own job after
+ * The shards finish, so the daemon starts once instead of three times.
+ */
+export const liveTests = [
+  'tests/browser-live.test.ts',
+  'tests/browser-sign-in.test.ts',
+  'tests/download-delivery.test.ts',
+  'tests/downloads.test.ts',
+  'tests/integrations.test.ts',
+  'tests/url-guards.test.ts',
+];
+
+/** Every `tests/*.test.ts` file with its size, which is what the dealing is based on. */
+export function testFiles(directory = 'tests'): TestFile[] {
+  return readdirSync(directory)
+    .filter((name) => name.endsWith('.test.ts'))
+    .filter((name) => !liveTests.includes(join(directory, name)))
+    .map((name) => {
+      const path = join(directory, name);
+      return { path, bytes: statSync(path).size };
+    })
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** The files each shard will run, with their sizes, so one log records what ran where. */
+export function manifest(groups: string[][], files: TestFile[]): string {
+  const sizes = new Map(files.map((file) => [file.path, file.bytes]));
+  const lines: string[] = [];
+  groups.forEach((group, index) => {
+    const bytes = group.reduce((sum, path) => sum + (sizes.get(path) ?? 0), 0);
+    lines.push(`shard ${index + 1}/${groups.length}: ${group.length} files, ${bytes} bytes`);
+    for (const path of group) lines.push(`  ${String(sizes.get(path) ?? 0).padStart(8)} ${path}`);
+  });
+  return lines.join('\n');
+}
+
+function main(argv: string[]): number {
+  if (argv.includes('--live')) {
+    process.stdout.write(`${liveTests.join(' ')}\n`);
+    return 0;
+  }
+  const shard = Number(argv[argv.indexOf('--shard') + 1]);
+  const shards = Number(argv[argv.indexOf('--shards') + 1]);
+  if (!Number.isInteger(shard) || !Number.isInteger(shards) || shard < 1 || shard > shards) {
+    console.error('usage: node scripts/test-shard.mjs --shard <n> --shards <total>');
+    return 2;
+  }
+  const files = testFiles();
+  const groups = assignShards(files, shards);
+  // The manifest goes to stderr so the file list on stdout stays clean for the caller.
+  if (argv.includes('--manifest')) process.stderr.write(`${manifest(groups, files)}\n`);
+  process.stdout.write(`${groups[shard - 1].join(' ')}\n`);
+  return 0;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exit(main(process.argv));
+}

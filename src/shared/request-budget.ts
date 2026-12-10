@@ -46,9 +46,8 @@ function hostOf(url: string): string {
 export function requestCharacterCeiling(url: string): number | undefined {
   const host = hostOf(url);
   if (!host) return undefined;
-  return characterCeilings.find(
-    (entry) => host === entry.host || host.endsWith(`.${entry.host}`),
-  )?.characters;
+  return characterCeilings.find((entry) => host === entry.host || host.endsWith(`.${entry.host}`))
+    ?.characters;
 }
 
 /**
@@ -141,9 +140,8 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
     next = size([...leading, ...kept]);
   }
   if (dropped === 0 && droppedTools.length === 0) {
-    // Nothing could be dropped and the body is over the cap. Saying so is the point: a
-    // caller that treats this as "no trim needed" sends a body the provider has already
-    // promised to refuse.
+    // Nothing could be dropped and the body is over the cap, so saying so is the point.
+    // A caller that reads this as "no trim needed" sends a body the provider refuses.
     return {
       body,
       cap,

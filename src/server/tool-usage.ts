@@ -12,12 +12,14 @@ export type ToolUse = {
   name: string;
   argumentCharacters: number;
   resultCharacters: number;
+  paths?: readonly string[];
 };
 
 /**
- * Counts tool calls per turn. It stores the tool name and two character counts, so the
- * always-on set can be chosen from data. Arguments, results and message text are never
- * stored, not even truncated.
+ * Counts tool calls per turn. It stores the tool name, two character counts and the paths the
+ * call named, so the always-on set can be chosen from data and a project remembers the files its
+ * work touched. Arguments, results and message text are never stored, not even truncated, and a
+ * string that looks like a secret is dropped before the paths are kept.
  */
 export function createToolUsage(options: { pool: Pool; ownerId: string }) {
   const { pool, ownerId } = options;
@@ -39,8 +41,8 @@ export function createToolUsage(options: { pool: Pool; ownerId: string }) {
       prune();
       void pool
         .query(
-          `INSERT INTO tool_usage(id,owner_id,turn_id,name,arguments_chars,result_chars)
-           SELECT $1,$2,$3,$4,$5,$6 WHERE EXISTS (SELECT 1 FROM turns WHERE id=$3 AND owner_id=$2)`,
+          `INSERT INTO tool_usage(id,owner_id,turn_id,name,arguments_chars,result_chars,paths)
+           SELECT $1,$2,$3,$4,$5,$6,$7::text[] WHERE EXISTS (SELECT 1 FROM turns WHERE id=$3 AND owner_id=$2)`,
           [
             crypto.randomUUID(),
             ownerId,
@@ -48,6 +50,7 @@ export function createToolUsage(options: { pool: Pool; ownerId: string }) {
             entry.name,
             entry.argumentCharacters,
             entry.resultCharacters,
+            entry.paths?.length ? entry.paths : null,
           ],
         )
         .catch((error) => logFailure('tool_usage_record', error));

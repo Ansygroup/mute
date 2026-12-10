@@ -20,7 +20,7 @@ const actionSuggestions = [
 
 function describe(rule: PermissionRule) {
   const scope = rule.action === 'any' ? 'Any action' : rule.action;
-  return rule.qualifier ? `${scope} matching "${rule.qualifier}"` : scope;
+  return rule.qualifier ? `${scope} for the command "${rule.qualifier}"` : scope;
 }
 
 export function RulesSettings() {
@@ -150,13 +150,13 @@ export function RulesSettings() {
             ))}
           </datalist>
         </Field>
-        <Field label="Only when the arguments contain (optional)">
+        <Field label="Only for this exact command (optional)">
           <Input
             id={`${id}-qualifier`}
             value={qualifier}
             disabled={busy}
             maxLength={500}
-            placeholder="e.g. a recipient, site or folder"
+            placeholder="e.g. git status"
             onChange={(event) => setQualifier(event.target.value)}
           />
         </Field>

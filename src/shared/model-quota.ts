@@ -119,8 +119,7 @@ export function describeModelFailure(text: string): ModelFailureSummary | undefi
     return {
       kind: 'tpm_limit',
       title: 'Tokens-per-minute limit exceeded',
-      guidance:
-        'The request is longer than the plan’s token limit even after the context was cut.',
+      guidance: 'The request is longer than the plan’s token limit even after the context was cut.',
       model,
       status,
       details,
@@ -153,7 +152,10 @@ export function isQuotaRefusal(text: string) {
   if (/\brequest too large\b/i.test(normalized)) return true;
   if (/\bprompt too long\b/i.test(normalized)) return true;
   if (/\btokens per minute\b|\b(?:I?TPM)\b/.test(normalized)) return true;
-  return /\b(?:rate[_-]?limit(?:ed)?|too many requests|quota (?:exceeded|exhausted))\b/i.test(
+  // A provider writes its own code for this, and some of them carry the word inside a
+  // Longer identifier: "rate_limit_error", "ratelimited". A trailing \b cannot match
+  // There, because an underscore is a word character, so the code is matched whole.
+  return /\b(?:rate[ _-]?limit(?:ed|_error|_exceeded)?|too many requests|quota (?:exceeded|exhausted))\b/i.test(
     normalized,
   );
 }
@@ -254,4 +256,35 @@ export function modelFailureReason(text: string): string {
     ? `${text.slice(0, start)}${[...new Set(reasons)].join('; ')}`
     : text.slice(0, end + 1);
   return `${head}${modelFailureReason(rest)}`;
+}
+
+/** The wait a provider states when it refuses on its own allowance, in milliseconds. */
+export function statedRetryWindowMs(text: string) {
+  const normalized = text.replace(/["']/g, '');
+  for (const pattern of [
+    /\bretryDelay:\s*(\d+(?:\.\d+)?)s\b/i,
+    /\bretry(?:\s+after)?\s*:?\s*(\d+(?:\.\d+)?)\s*s\b/i,
+    /\btry again in\s+(\d+(?:\.\d+)?)\s*s\b/i,
+  ]) {
+    const found = pattern.exec(normalized);
+    if (!found) continue;
+    const ms = Number(found[1]) * 1000;
+    if (ms > 0 && ms <= 7 * 86400_000) return Math.ceil(ms);
+  }
+  return undefined;
+}
+
+/** The longest a turn waits inside itself for a stated window to open. */
+export const maxStatedHoldMs = 90_000;
+
+/**
+ * How long to hold a turn before sending again, when the provider said when its allowance
+ * frees up. One hold per turn and 90 seconds at most: a refusal with no stated window, a
+ * window past the ceiling, or a second hold all fall back to the retry ladder.
+ */
+export function statedRetryHoldMs(reason: string, attempt: number) {
+  if (attempt > 0) return undefined;
+  const window = statedRetryWindowMs(reason);
+  if (window === undefined || window > maxStatedHoldMs) return undefined;
+  return Math.min(window + 1_000, maxStatedHoldMs);
 }

@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+# Measures the numbers the owner asked for on a CI runner:
+#   1. boot to first message
+#   2. idle RSS after 5 minutes
+#   3. peak RAM and CPU during a real task
+#   4. what the idle RSS is made of (Node's own report: heap, malloced, handles)
+#   5. every error, by severity
+# Writes measure/numbers.json and keeps measure/server.log as the evidence.
+set -u
+
+# Two modes, two rows, two baselines. A bare `tsx src/server/index.ts` used to start the Vite
+# dev bundler because NODE_ENV was unset, so the run measured a development server and was
+# read as production: 2,664 file watchers looked like a leak in the product. The mode is now
+# named on the command line, sets NODE_ENV, and is checked against its own baseline.
+mode="${1:-production}"
+case "$mode" in
+  production | development) ;;
+  *)
+    echo "run.sh: the mode must be production or development, not '$mode'" >&2
+    exit 2
+    ;;
+esac
+export NODE_ENV="$mode"
+
+out="${GITHUB_WORKSPACE:-$PWD}/measure"
+probe="$(cd "$(dirname "$0")" && pwd)/handle-probe.mjs"
+baselines="$(cd "$(dirname "$0")" && pwd)/baselines.json"
+mkdir -p "$out"
+base="http://127.0.0.1:4310"
+log="$out/server-$mode.log"
+steps="$out/steps-$mode.txt"
+token="${NOD_AUTH_TOKEN:-measuretoken0123456789abcdefghijklmnopqrstuvwxyz}"
+task_text="${MEASURE_TASK:-Reply with the single word: ready}"
+
+rss_kb() { # the server and its direct children
+  ps -o rss= -p "$1" $(pgrep -P "$1" 2>/dev/null | tr '\n' ' ') 2>/dev/null |
+    awk '{s+=$1} END {print s+0}'
+}
+
+cpu_pct() {
+  ps -o %cpu= -p "$1" $(pgrep -P "$1" 2>/dev/null | tr '\n' ' ') 2>/dev/null |
+    awk '{s+=$1} END {printf "%.1f", s+0}'
+}
+
+say() { echo "$1" | tee -a "$steps"; }
+
+say "mode: $mode (NODE_ENV=$NODE_ENV)"
+say "hardware: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//') | $(nproc) cpus | $(awk '/MemTotal/{printf "%.1f GB", $2/1048576}' /proc/meminfo)"
+
+# --- 1. boot -----------------------------------------------------------------
+start=$(date +%s%3N)
+# --import loads the probe before the server, so every file watcher is counted with the
+# stack that asked for it. The report's `fs_event` count says how many, never who.
+node --experimental-transform-types --report-on-signal --report-signal=SIGUSR2 \
+  --report-directory="$out" --import "$probe" \
+  src/server/index.ts >"$log" 2>&1 &
+server=$!
+say "server pid $server"
+
+ready_ms=""
+for _ in $(seq 1 180); do
+  if grep -qi "Mute is ready" "$log"; then
+    ready_ms=$(($(date +%s%3N) - start))
+    break
+  fi
+  if ! kill -0 "$server" 2>/dev/null; then
+    say "server exited during boot"
+    tail -20 "$log" >"$out/boot-failure.txt" 2>/dev/null
+    break
+  fi
+  sleep 1
+done
+say "ready after ${ready_ms:-?} ms"
+
+first_message_ms=""
+reply=""
+task_peak_rss=""
+task_peak_cpu=""
+turn_status=""
+
+if [ "$mode" != production ]; then
+  say "development mode: the task numbers belong to the production row and are not measured here"
+elif [ -n "${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
+  auth="Authorization: Bearer $token"
+  curl -s -o /dev/null -X POST -H "$auth" -H 'content-type: application/json' \
+    --data "$(jq -nc --arg k "$GROQ_API_KEY" '{provider:"groq",key:$k}')" "$base/api/models/keys"
+  connection=""
+  if command -v psql >/dev/null 2>&1; then
+    connection=$(psql "$DATABASE_URL" -tA -c \
+      "select id from model_connections where provider='groq' order by created_at desc limit 1" 2>/dev/null)
+  fi
+  if [ -n "$connection" ]; then
+    curl -s -o /dev/null -X PUT -H "$auth" -H 'content-type: application/json' \
+      --data "{\"connectionId\":\"$connection\",\"modelId\":\"llama-3.3-70b-versatile\",\"effort\":\"off\"}" \
+      "$base/api/models/selection"
+
+    # --- 3. peak RAM and CPU while a real task runs -------------------------
+    first=$(date +%s%3N)
+    turn=$(curl -s -X POST -H "$auth" -H 'content-type: application/json' \
+      --data "$(jq -nc --arg t "$task_text" '{text:$t}')" "$base/api/messages" | jq -r '.turnId // empty')
+    peak_rss=0
+    peak_cpu=0
+    for _ in $(seq 1 2400); do
+      r=$(rss_kb "$server")
+      c=$(cpu_pct "$server")
+      [ "$r" -gt "$peak_rss" ] 2>/dev/null && peak_rss=$r
+      awk -v a="$c" -v b="$peak_cpu" 'BEGIN{exit !(a>b)}' && peak_cpu=$c
+      turn_status=$(psql "$DATABASE_URL" -tA -c "select status from turns where id='$turn'" 2>/dev/null | tr -d '[:space:]')
+      case "$turn_status" in succeeded | failed | error | cancelled) break ;; esac
+      sleep 0.5
+    done
+    task_peak_rss=$peak_rss
+    task_peak_cpu=$peak_cpu
+    if [ -n "$turn_status" ]; then
+      first_message_ms=$(($(date +%s%3N) - first))
+      reply=$(psql "$DATABASE_URL" -tA -c \
+        "select left(replace(coalesce(text,''),E'\n',' '),120) from messages where role='assistant' order by created_at desc limit 1" 2>/dev/null)
+    fi
+  else
+    say "no groq connection row; the task numbers are not measured"
+  fi
+else
+  say "no GROQ_API_KEY in this run; the task numbers are not measured"
+fi
+
+# --- the idle memory report ------------------------------------------------
+# This is a helper, and it is defined here because the timeline calls it: bash runs a
+# script top to bottom, so a function defined after its call does not exist yet, and the
+# first run recorded a null breakdown for exactly that reason.
+# Node writes its own report on SIGUSR2: heap, malloced memory and libuv handles, and
+# each handle carries its own type. The report also carries the process environment, so
+# only the numbers are kept and the report itself is deleted before anything is uploaded.
+samples="$out/memory-$mode.json"
+printf '[]\n' >"$samples"
+
+memory_sample() { # label
+  kill -USR2 "$server" 2>/dev/null || return 0
+  report=""
+  for _ in $(seq 1 20); do
+    report=$(ls -t "$out"/report.*.json 2>/dev/null | head -1)
+    [ -n "$report" ] && break
+    sleep 0.5
+  done
+  [ -n "$report" ] || return 0
+  sample=$(jq -s --arg sample_label "$1" --argjson sample_at "$(($(date +%s%3N) - start))" '.[-1] | {
+      "label": $sample_label,
+      "at_ms": $sample_at,
+      "rss_kb": ((.resourceUsage.rss // 0) / 1024 | floor),
+      "peak_rss_kb": ((.resourceUsage.maxRss // 0) / 1024 | floor),
+      "heap_total_kb": (.javascriptHeap.totalMemory / 1024 | floor),
+      "heap_used_kb": (.javascriptHeap.usedMemory / 1024 | floor),
+      "heap_committed_kb": (.javascriptHeap.totalCommittedMemory / 1024 | floor),
+      "malloced_kb": (.javascriptHeap.mallocedMemory / 1024 | floor),
+      "libuv_handles": ((.libuv // []) | length),
+      "handle_types": ((.libuv // []) | group_by(.type) | map({key: (.[0].type // "unknown"), value: length}) | from_entries),
+      "workers": ((.workers // []) | length)
+    }' "$report")
+  rm -f "$report"
+  [ -n "$sample" ] || return 0
+  jq --argjson sample "$sample" '. + [$sample]' "$samples" >"$samples.next" && mv "$samples.next" "$samples"
+  # The types by name, not just the total: a thousand sockets and a thousand watchers are
+  # two different problems, and the total alone cannot tell them apart.
+  say "handles $1: $(jq -c '.handle_types' <<<"$sample")"
+  say "watchers $1: $(grep -o '\[watch-probe\] summary.*' "$log" | tail -1)"
+}
+
+# --- 2. idle memory over time ------------------------------------------------
+# One sample proves nothing: a number at six seconds cannot tell a leak from a warm-up.
+# Three samples on an idle server can. If the handle count climbs while nothing is being
+# asked of it, that is a leak with numbers attached, and the handle types say who owns it.
+if [ -n "$ready_ms" ]; then
+  memory_sample boot
+  sleep 300
+  idle_rss=$(rss_kb "$server")
+  memory_sample after_5min
+  # The second idle sample is for a leak: it costs ten minutes and only the production row
+  # needs it, so the development row stops at five.
+  if [ "$mode" = production ]; then
+    sleep 600
+    memory_sample after_15min
+  fi
+else
+  idle_rss=""
+fi
+
+# --- the baseline for this mode --------------------------------------------
+# A number without an expectation beside it cannot be read: 1,209 watchers is normal for a
+# bundler and a defect for a server. Each mode carries its own line in baselines.json.
+boot_fs_event=$(jq -r '[.[] | select(.label == "boot")][0].handle_types.fs_event // 0' "$samples" 2>/dev/null || echo 0)
+boot_handles=$(jq -r '[.[] | select(.label == "boot")][0].libuv_handles // 0' "$samples" 2>/dev/null || echo 0)
+fs_max=$(jq -r --arg m "$mode" '.[$m].fs_event_max // 0' "$baselines")
+handles_max=$(jq -r --arg m "$mode" '.[$m].libuv_handles_max // 0' "$baselines")
+within_baseline=true
+[ "${boot_fs_event:-0}" -le "$fs_max" ] 2>/dev/null || within_baseline=false
+[ "${boot_handles:-0}" -le "$handles_max" ] 2>/dev/null || within_baseline=false
+say "baseline $mode: fs_event ${boot_fs_event:-?} (max $fs_max), handles ${boot_handles:-?} (max $handles_max): $within_baseline"
+
+# --- 5. every error, by severity --------------------------------------------
+# Words alone miss the structured signals: the first run reported "none" while the
+# log carried {"event":"browser_bridge_failed"} and "Some application resources
+# could not close." Count both shapes, words and events, and never print "none"
+# without having looked for the second.
+{
+  grep -oE '\b(ERROR|WARN|WARNING|FATAL|CRITICAL|error|warn|fatal)\b' "$log" 2>/dev/null |
+    tr '[:lower:]' '[:upper:]' | sed 's/WARNING/WARN/;s/CRITICAL/FATAL/' | sort | uniq -c |
+    awk '{printf "%s=%s ", $2, $1}'
+  grep -oE '"event":"[^"]+"' "$log" 2>/dev/null | sort | uniq -c |
+    awk -F'"' '{printf "%s=%s ", $4, $1}'
+  grep -icE 'could not close|failed to|unhandled|exception' "$log" 2>/dev/null |
+    awk '$1>0 {printf "failed_lines=%s ", $1}'
+} >"$out/errors.txt"
+[ -s "$out/errors.txt" ] || echo "none" >"$out/errors.txt"
+grep -iE '\b(error|fatal|unhandled|exception)\b|"event":"[^"]+"|could not close' "$log" 2>/dev/null |
+  head -40 >"$out/error-lines.txt"
+
+kill "$server" 2>/dev/null || true
+wait "$server" 2>/dev/null || true
+
+jq -n \
+  --arg ready "$ready_ms" \
+  --arg first "$first_message_ms" \
+  --arg idle "$idle_rss" \
+  --arg peakrss "$task_peak_rss" \
+  --arg peakcpu "$task_peak_cpu" \
+  --arg turn "$turn_status" \
+  --arg reply "$reply" \
+  --arg errors "$(cat "$out/errors.txt")" \
+  --arg cpu "$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ *//')" \
+  --arg cpus "$(nproc)" \
+  --arg mem "$(awk '/MemTotal/{printf "%.1f", $2/1048576}' /proc/meminfo)" \
+  --arg samples "$(cat "$samples" 2>/dev/null || echo '[]')" \
+  --arg mode "$mode" \
+  --arg fs_event "$boot_fs_event" \
+  --arg handles "$boot_handles" \
+  --arg fs_max "$fs_max" \
+  --arg handles_max "$handles_max" \
+  --arg within "$within_baseline" \
+  '{
+    measured_on: "a GitHub Actions runner, not the owner device",
+    mode: $mode,
+    fs_event_at_boot: ($fs_event | tonumber? // null),
+    libuv_handles_at_boot: ($handles | tonumber? // null),
+    baseline: {
+      fs_event_max: ($fs_max | tonumber? // null),
+      libuv_handles_max: ($handles_max | tonumber? // null),
+      within: ($within == "true")
+    },
+    runner_cpu: $cpu,
+    runner_cpus: ($cpus | tonumber),
+    runner_memory_gb: ($mem | tonumber),
+    boot_to_ready_ms: ($ready | tonumber? // null),
+    boot_to_first_message_ms: ($first | tonumber? // null),
+    idle_rss_kb_after_5min: ($idle | tonumber? // null),
+    task_peak_rss_kb: ($peakrss | tonumber? // null),
+    task_peak_cpu_percent: ($peakcpu | tonumber? // null),
+    task_turn_status: (if $turn == "" then null else $turn end),
+    task_reply: (if $reply == "" then null else $reply end),
+    errors_by_severity: $errors,
+    idle_memory_breakdown: (($samples | fromjson) | map(select(."label" == "after_5min"))[0] // null),
+    memory_samples: (if $samples == "" then [] else ($samples | fromjson) end)
+  }' >"$out/numbers-$mode.json"
+
+# The record step reads numbers.json, and the production row is the product's row.
+[ "$mode" = production ] && cp "$out/numbers-$mode.json" "$out/numbers.json"
+cat "$out/numbers-$mode.json"
+# A missing secret or a failed boot is a measurement to report, never a red run.
+exit 0

@@ -4,6 +4,8 @@ import type { ModelUsageObservation } from '../../ports/agent.ts';
 import type { ProviderUsageEvent } from '../../ports/provider-usage.ts';
 import type { Usage } from '@earendil-works/pi-ai';
 
+import { requestCharactersFor } from './request-size.ts';
+
 function tokenCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
@@ -105,6 +107,7 @@ export function createPiUsageTracker(options: {
     const sum = tokens.reduce((result, value) => result + value, 0);
     const metrics = piUsageMetrics(usage);
     const costUsd = metrics.costUsd ?? null;
+    const characters = requestCharactersFor(options.sessionId);
     seen.add(key);
     const timestamp =
       typeof message.timestamp === 'number' &&
@@ -133,6 +136,7 @@ export function createPiUsageTracker(options: {
           ? sum
           : 0,
       costUsd,
+      ...(characters === undefined ? {} : { requestCharacters: characters }),
       costSource: costUsd === null ? 'unavailable' : 'sdk_estimate',
       createdAt: new Date(timestamp).toISOString(),
     };

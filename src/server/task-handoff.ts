@@ -8,6 +8,8 @@ import {
   type ProjectMemoryEntry,
 } from './project-memory.ts';
 import { checkProjectWiki, projectWiki } from './project-wiki.ts';
+import { projectBrief } from './project-brief.ts';
+import { extractionFrom, orderPaths, recordExtraction } from './project-extract.ts';
 
 const line = z.string().trim().min(1).max(200);
 const lines = z.array(line).max(20);
@@ -96,6 +98,52 @@ export async function recordTaskHandoff(
   return recordHandoff(memory, row.activity_key, row.handoff, cancelled);
 }
 
+export async function recordTaskExtraction(
+  pool: Pick<Pool, 'query'>,
+  ownerId: string,
+  memory: Pick<ProjectMemory, 'list' | 'write' | 'update'>,
+  taskId: string,
+) {
+  const row = (
+    await pool.query<{ activity_key: string | null; result: string }>(
+      'SELECT activity_key,result FROM tasks WHERE id=$1 AND owner_id=$2',
+      [taskId, ownerId],
+    )
+  ).rows[0];
+  const target = projectOfKey(row?.activity_key);
+  if (!row || !target) return 0;
+  const messages = (
+    await pool.query<{ text: string }>(
+      `SELECT m.text FROM messages m JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
+       WHERE u.task_id=$1 AND u.owner_id=$2 AND m.role='user' ORDER BY m.created_at`,
+      [taskId, ownerId],
+    )
+  ).rows;
+  const paths = (
+    await pool.query<{ path: string; edited: boolean; uses: number }>(
+      `SELECT p AS path,
+         bool_or(tu.name ~* '(write|edit|create|patch|apply|rename|move)') AS edited,
+         count(*)::int AS uses
+       FROM tool_usage tu
+       JOIN turns u ON u.id=tu.turn_id AND u.owner_id=tu.owner_id
+       CROSS JOIN LATERAL unnest(tu.paths) AS p
+       WHERE u.task_id=$1 AND u.owner_id=$2 AND tu.paths IS NOT NULL
+       GROUP BY p ORDER BY edited DESC, uses DESC, p LIMIT 40`,
+      [taskId, ownerId],
+    )
+  ).rows;
+  return recordExtraction(
+    memory,
+    target.project,
+    target.id,
+    extractionFrom({
+      note: row.result,
+      messages: messages.map((message) => message.text),
+      paths: orderPaths(paths),
+    }),
+  );
+}
+
 export async function taskProject(pool: Pick<Pool, 'query'>, ownerId: string, turnId: string) {
   const row = (
     await pool.query<{ activity_key: string | null }>(
@@ -126,6 +174,7 @@ const memoryToolInput = z.discriminatedUnion('action', [
       kind: z.enum(projectMemoryKinds).optional(),
     })
     .strict(),
+  z.object({ action: z.literal('brief') }).strict(),
   z.object({ action: z.literal('read'), id: z.string().trim().min(1).max(200) }).strict(),
   z.object({ action: z.literal('export') }).strict(),
   z.object({ action: z.literal('check') }).strict(),
@@ -151,6 +200,8 @@ export async function useProjectMemory(
     return untrustedBlock('project memory', JSON.stringify({ ...shown(entry), body: entry.body }));
   }
   const existing = await memory.list(project, { limit: 1000 });
+  if (input.action === 'brief')
+    return untrustedBlock('project brief', projectBrief(project, existing));
   if (input.action === 'export')
     return untrustedBlock(
       'project wiki',

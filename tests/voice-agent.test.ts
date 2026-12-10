@@ -362,7 +362,7 @@ test(
       await admin.query(`DROP SCHEMA ${schema} CASCADE`);
       await admin.end();
     });
-    await pool.query(`CREATE TABLE turns (id uuid PRIMARY KEY, owner_id text NOT NULL);
+    await pool.query(`CREATE TABLE turns (id uuid PRIMARY KEY, owner_id text NOT NULL, started_at timestamptz, first_token_at timestamptz);
       CREATE TABLE messages (id uuid PRIMARY KEY, owner_id text NOT NULL, role text NOT NULL, text text NOT NULL);
       CREATE TABLE approvals (
         id uuid PRIMARY KEY, owner_id text NOT NULL, execution_turn_id uuid REFERENCES turns(id),

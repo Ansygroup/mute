@@ -1,5 +1,11 @@
 import './native-browser-env.ts';
 import assert from 'node:assert/strict';
+import { BrowserActionError } from '../src/ports/computer.ts';
+import {
+  browserRestartStats,
+  recordBrowserRestart,
+  resetBrowserRestartStats,
+} from '../src/providers/agent-browser/restarts.ts';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer as createHttpServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -330,9 +336,18 @@ test(
     });
     const controller = new AbortController();
     try {
-      await computer.act('live-size', {
-        action: 'open',
-        url: `http://127.0.0.1:${address.port}/`,
+      // A restart is the browser repairing itself, and the open it interrupted is worth one more
+      // Try: measured 2026-12-10 on main, this open failed with `browser_restarted` and the detail
+      // "Resource temporarily unavailable (os error 11)" while the same commit passed on its PR.
+      const open = () =>
+        computer.act('live-size', {
+          action: 'open',
+          url: `http://127.0.0.1:${address.port}/`,
+        });
+      await open().catch((error: unknown) => {
+        if (error instanceof BrowserActionError && error.code === 'browser_restarted')
+          return open();
+        throw error;
       });
       const started = Date.now();
       setTimeout(() => controller.abort(), 10_000).unref();
@@ -364,3 +379,13 @@ test(
     }
   },
 );
+
+test('a browser restart is counted, so a retry cannot hide a browser that keeps dying', () => {
+  resetBrowserRestartStats();
+  recordBrowserRestart('about:blank');
+  recordBrowserRestart('about:blank');
+  recordBrowserRestart('navigate');
+  assert.deepEqual(browserRestartStats(), { 'about:blank': 2, navigate: 1 });
+  resetBrowserRestartStats();
+  assert.deepEqual(browserRestartStats(), {});
+});

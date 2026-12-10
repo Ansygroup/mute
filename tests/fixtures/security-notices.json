@@ -1,0 +1,37 @@
+[
+  {
+    "id": "msg-1",
+    "provider": "google",
+    "receivedAt": "2026-12-06T08:12:00Z",
+    "subject": "New sign-in on Chrome",
+    "body": "Your Google Account was just signed in to from Cairo on Chrome on macOS. If this was you, no action is needed."
+  },
+  {
+    "id": "msg-2",
+    "provider": "github",
+    "receivedAt": "2026-12-06T21:40:00Z",
+    "subject": "Your password was changed",
+    "body": "Your password was changed from Lagos, ip 198.51.100.7, on Firefox. If you did not make this change, secure your account."
+  },
+  {
+    "id": "msg-3",
+    "provider": "apple",
+    "receivedAt": "2026-12-07T07:02:00Z",
+    "subject": "New sign-in to your Apple Account",
+    "body": "Your Apple Account was used to sign in from Cairo on iPhone 15."
+  },
+  {
+    "id": "msg-4",
+    "provider": "google",
+    "receivedAt": "2026-12-07T22:15:00Z",
+    "subject": "Recovery phone added",
+    "body": "A recovery phone was added to your account from Lagos."
+  },
+  {
+    "id": "msg-5",
+    "provider": "microsoft",
+    "receivedAt": "2026-12-08T05:00:00Z",
+    "subject": "Your verification code",
+    "body": "Use this one-time code to finish signing in. Never share it."
+  }
+]
