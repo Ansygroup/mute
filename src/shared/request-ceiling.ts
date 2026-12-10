@@ -61,5 +61,27 @@ export const requestPartBudget = {
   history: 5_100,
 } as const;
 
+/**
+ * The characters the earlier conversation may carry, once the parts that are never dropped
+ * are counted.
+ *
+ * The ceiling is not a history cap. Measured 2026-12-10 on a real turn (main `0609df32`): the
+ * declared tools were 9,948 characters and the system message 6,114 against the 16,000
+ * ceiling, so the fixed parts alone came to 16,062 and the history budget was zero. History
+ * gets what is left of the fitted size after the system message, the declared tools, the
+ * memory block and the message being answered, and never less than zero.
+ */
+export function historyBudget(parts: {
+  system: number;
+  tools: number;
+  message: number;
+  memory?: number;
+}): number {
+  const fixed = parts.system + parts.tools + parts.message + (parts.memory ?? 0);
+  // The fitted total, not the ceiling: the gap between them is the headroom a turn needs for a
+  // Tool result it adds after the body is built.
+  return Math.max(0, requestPartsTotal - fixed);
+}
+
 /** What the four parts may add up to: the size a request is fitted to. */
 export const requestPartsTotal = Object.values(requestPartBudget).reduce((a, b) => a + b, 0);
