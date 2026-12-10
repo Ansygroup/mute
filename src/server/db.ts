@@ -73,6 +73,7 @@ export async function initializeDatabase() {
     ALTER TABLE threads ADD COLUMN IF NOT EXISTS observer_session_id uuid NOT NULL DEFAULT gen_random_uuid();
     ALTER TABLE threads ADD COLUMN IF NOT EXISTS chat_restarted_at timestamptz;
     ALTER TABLE threads ADD COLUMN IF NOT EXISTS chat_cleared_at timestamptz;
+    ALTER TABLE threads ADD COLUMN IF NOT EXISTS trimmed_noticed_at timestamptz;
     CREATE TABLE IF NOT EXISTS turns (
       id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),
       session_id uuid NOT NULL, source text NOT NULL, source_id text, message_id uuid, prompt text NOT NULL,
@@ -86,11 +87,17 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS start_after timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS withdrawn boolean NOT NULL DEFAULT false;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS context_exhausted boolean NOT NULL DEFAULT false;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS unverified_claim text;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS outside_action_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS lease_expires_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS fence_token integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS retry_count integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS restart_resumes integer NOT NULL DEFAULT 0;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS received_at timestamptz;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_send_at timestamptz;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS complete_at timestamptz;
+    CREATE INDEX IF NOT EXISTS turns_received ON turns(owner_id,received_at) WHERE received_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS turns_running_lease ON turns(owner_id,lease_expires_at) WHERE status='running';
     CREATE INDEX IF NOT EXISTS turns_withdrawn_message ON turns(message_id) WHERE withdrawn;
     CREATE INDEX IF NOT EXISTS turns_reaction_message ON turns(owner_id,message_id) WHERE starts_with(source_id,'reaction-reply:');
@@ -104,12 +111,17 @@ export async function initializeDatabase() {
     CREATE UNIQUE INDEX IF NOT EXISTS turns_owner_source ON turns(owner_id,source_id) WHERE source_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS turns_thread_queue ON turns(thread_id,status,created_at,id);
     CREATE INDEX IF NOT EXISTS turns_owner_time ON turns(owner_id,created_at,id);
+    CREATE INDEX IF NOT EXISTS turns_owner_session_time ON turns(owner_id,session_id,created_at DESC,id DESC);
+    CREATE INDEX IF NOT EXISTS turns_parent ON turns(owner_id,parent_turn_id) WHERE parent_turn_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS turns_owner_started ON turns(owner_id,started_at DESC,id DESC) WHERE started_at IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS turns_owner_active ON turns(owner_id) WHERE status IN ('queued','running','waiting');
     CREATE UNIQUE INDEX IF NOT EXISTS turns_proactive_queued ON turns(owner_id,thread_id) WHERE proactive AND source='event' AND status='queued';
     CREATE TABLE IF NOT EXISTS turn_events (
       id uuid PRIMARY KEY, turn_id uuid NOT NULL REFERENCES turns(id), type text NOT NULL,
       summary text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
     );
     CREATE INDEX IF NOT EXISTS turn_events_turn_time ON turn_events(turn_id,created_at);
+    CREATE INDEX IF NOT EXISTS turn_events_type_time ON turn_events(type,created_at DESC);
     CREATE INDEX IF NOT EXISTS turn_events_progress ON turn_events(turn_id,created_at,id) WHERE type IN ('step','steered');
     ALTER TABLE turn_events ADD COLUMN IF NOT EXISTS run_id uuid;
     ALTER TABLE turn_events ADD COLUMN IF NOT EXISTS parent_run_id uuid;
@@ -131,6 +143,7 @@ export async function initializeDatabase() {
       name text NOT NULL, arguments_chars integer NOT NULL, result_chars integer NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE tool_usage ADD COLUMN IF NOT EXISTS paths text[];
     CREATE INDEX IF NOT EXISTS tool_usage_age ON tool_usage(created_at);
     CREATE INDEX IF NOT EXISTS tool_usage_name ON tool_usage(owner_id,name,created_at);
     CREATE TABLE IF NOT EXISTS messages (
@@ -156,6 +169,7 @@ export async function initializeDatabase() {
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS answer_choices jsonb;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS question_answer jsonb;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS card_choice boolean NOT NULL DEFAULT false;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS delivered_at timestamptz;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS approval_answer boolean;
     CREATE INDEX IF NOT EXISTS messages_question_answer_reply ON messages(reply_to_message_id) WHERE question_answer IS NOT NULL;
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS delivered_channel text;
@@ -226,6 +240,7 @@ export async function initializeDatabase() {
     ALTER TABLE preferences ALTER COLUMN proactive_paused SET DEFAULT true;
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS local_keep_out text[] NOT NULL DEFAULT '{}';
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS local_files_enabled boolean NOT NULL DEFAULT false;
+    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS translator_mode text;
     CREATE TABLE IF NOT EXISTS permission_rules (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
       effect text NOT NULL CHECK (effect IN ('allow','ask')),
@@ -240,6 +255,9 @@ export async function initializeDatabase() {
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS phone_offer_turn uuid REFERENCES turns(id) ON DELETE SET NULL;
     CREATE INDEX IF NOT EXISTS messages_owner_time ON messages(owner_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_thread_time ON messages(thread_id,created_at);
+    CREATE INDEX IF NOT EXISTS messages_thread_visible_owner ON messages(owner_id,thread_id) WHERE hidden_at IS NULL;
+    CREATE INDEX IF NOT EXISTS messages_thread_visible_time ON messages(owner_id,thread_id,created_at,id) WHERE hidden_at IS NULL;
+    CREATE INDEX IF NOT EXISTS messages_thread_visible_ms ON messages(owner_id,thread_id,date_trunc('milliseconds',created_at AT TIME ZONE 'UTC') DESC,id DESC) WHERE hidden_at IS NULL;
     DROP TABLE IF EXISTS draft_instructions;
     DROP TABLE IF EXISTS browser_connections;
     DROP TABLE IF EXISTS credential_requests, credential_account_selections, password_manager_accounts;

@@ -1,0 +1,10 @@
+{
+  "production": {
+    "fs_event_max": 0,
+    "libuv_handles_max": 60
+  },
+  "development": {
+    "fs_event_max": 1300,
+    "libuv_handles_max": 1400
+  }
+}

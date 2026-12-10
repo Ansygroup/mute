@@ -19,7 +19,7 @@ export function createTriage(options: {
   heartbeatKey?: string;
   signal(sourceId: string, client: PoolClient, summary: string): Promise<void>;
   due(): Promise<unknown>;
-  sweep?(): Promise<void>;
+  sweep?(): Promise<{ drained?: string[] } | void>;
 }) {
   const heartbeatMinute =
     createHash('sha256')
@@ -38,8 +38,9 @@ export function createTriage(options: {
         properties: { started_today: today === startedOn },
       });
     }
-    await options.sweep?.();
+    const swept = await options.sweep?.();
     await options.due().catch((error: unknown) => logFailure('proactive_due', error));
+    return { drained: swept?.drained ?? [] };
   }
   async function recordEvent(
     summary: string,

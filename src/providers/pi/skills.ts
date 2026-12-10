@@ -50,6 +50,17 @@ export function createSkillLibrary(
         .join('')}.`,
     );
   const enabled = skills.filter((skill) => !skill.disableModelInvocation);
+  // A skill copied from another project carries its provenance in VENDOR.json, so the catalog says
+  // Where the guide came from without the copied guide itself being edited.
+  const vendorNote = (dir: string) => {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(resolve(dir, 'VENDOR.json'), 'utf8'));
+      const note = (parsed as { note?: unknown }).note;
+      return typeof note === 'string' ? note.trim() : '';
+    } catch {
+      return '';
+    }
+  };
   const byName = new Map(enabled.map((skill) => [skill.name, skill.baseDir]));
   const toolsOf = (path: string) =>
     [parseFrontmatter(readFileSync(path, 'utf8')).frontmatter.tools]
@@ -67,7 +78,10 @@ export function createSkillLibrary(
   ]);
   return {
     core: excluded,
-    catalog: enabled.map(({ name, description }) => ({ name, description: description.trim() })),
+    catalog: enabled.map(({ name, description, baseDir }) => {
+      const note = vendorNote(baseDir);
+      return { name, description: note ? `${description.trim()} ${note}` : description.trim() };
+    }),
     read(name: string, file = 'SKILL.md') {
       const base =
         byName.get(name) ?? (excluded.includes(name) ? resolve(roots[0], name) : undefined);

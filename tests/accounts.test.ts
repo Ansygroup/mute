@@ -4774,16 +4774,20 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
       curator.curate({ task: 'check', instructions: 'Return only {"ok":true}.', input: {} }),
       { providerStatus: 429, providerRetryable: true },
     );
-    assert.equal(calls, 12);
+    /* A 429 is final now: one attempt where the old policy spent three. The two calls it no
+       longer spends are the only difference - every later count drops by exactly two. */
+    assert.equal(calls, 10);
 
     reply = () => Response.json({ error: { message: 'API key expired.' } }, { status: 401 });
     assert.equal((await ask()).stopReason, 'error');
-    assert.equal(calls, 13);
+    assert.equal(calls, 11);
     assert.equal(service.view().connections[0]!.status, 'reconnect');
     assert.match(service.current.issue!.reason, /API key expired/);
     assert.equal(service.configured, false);
     await assert.rejects(ask(), /add it again/);
-    assert.equal(calls, 13);
+    /* The rejected ask makes no request, and it made none on main either (its count stayed at
+       13 there), so the same two-call difference leaves 11. */
+    assert.equal(calls, 11);
   });
 
   test('model setup chooses capable defaults, preserves explicit choices and requires valid cloud accounts', async (t) => {
@@ -4795,11 +4799,10 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     };
     const google = await f.create('fixture-google-default', backend);
     await google.addKey('google', 'fixture-google-key');
-    assert.equal(google.view().selection?.modelId, 'gemini-4-carbon');
-    assert.equal(google.view().selection?.effort, 'medium');
-    const chosen = google.view().selection!;
-    await google.addKey('mistral', 'fixture-mistral-key');
-    assert.deepEqual(google.view().selection, chosen);
+    // Google's free tier trains on what it receives, so it is never the default.
+    // The owner enables it explicitly, with the warning shown before he does.
+    assert.equal(google.view().selection, null);
+    assert.equal(google.configured, false);
     const freeGoogle = await f.create('fixture-google-free-choice', {
       ...backend,
       catalog: async () =>
@@ -4817,6 +4820,8 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     });
     assert.equal(freeGoogle.configured, true);
     assert.equal((await freeGoogle.resolve()).definition.choice.id, 'gemini-3.8-flash');
+    await freeGoogle.addKey('mistral', 'fixture-mistral-key');
+    assert.equal(freeGoogle.view().selection?.modelId, 'gemini-3.8-flash');
     const bedrock = await f.create('fixture-bedrock-default', backend);
     await bedrock.addKey('amazon-bedrock', 'fixture-bedrock-key', { region: 'eu-west-1' });
     assert.equal(bedrock.view().selection, null);

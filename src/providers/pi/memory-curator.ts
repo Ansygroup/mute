@@ -80,6 +80,69 @@ function json(text: string) {
   return parse(text) ?? parse(/```(?:json)?\s*([\s\S]*)```/.exec(text)?.[1] ?? '');
 }
 
+/** A refusal that waiting cannot lift: 429 and the rate-limit wording providers use for it.
+ *  That attempt is final. A 502, a 503 and a dropped connection keep the retry they had
+ *  before, because a server that is briefly down does answer on the next try. */
+function transientFailure(reply: AssistantMessage): boolean {
+  const said = reply.errorMessage ?? '';
+  if (/\bHTTP\s+429\b/.test(said)) return false;
+  if (/rate[ _-]?limit|too many requests/i.test(said)) return false;
+  return isRetryableAssistantError(reply);
+}
+
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 300);
+
+/** The models one memory call may use, in order: the memory model first, then the agent
+ *  model of the same provider. A model the caller chose is used alone. */
+export function memoryModelCandidates(provider: string, model?: string): string[] {
+  if (model) return [model];
+  const ids = [
+    memoryModels[provider as keyof typeof memoryModels],
+    agentModels[provider as keyof typeof agentModels],
+  ];
+  return ids
+    .flatMap((id) => (id ? [id] : []))
+    .filter((id, index, all) => all.indexOf(id) === index);
+}
+
+/** A provider that just refused is not tried again before a provider that has not: the first
+ *  candidate keeps its place, then every other provider, then the rest of the first provider. */
+export function providerOrder(accessList: ModelAccess[]): ModelAccess[] {
+  const [first, ...rest] = accessList;
+  if (!first) return accessList;
+  return [
+    first,
+    ...rest.filter((access) => access.provider !== first.provider),
+    ...rest.filter((access) => access.provider === first.provider),
+  ];
+}
+
+/** A provider refusing the call: 429, 502 or 503, or the wording providers use for it. */
+export function refusedByProvider(error: unknown): boolean {
+  const status = (error as { providerStatus?: number }).providerStatus;
+  if (status === 429 || status === 502 || status === 503) return true;
+  return /\bHTTP\s+(?:429|50[23])\b|high demand|overloaded|temporarily unavailable|service unavailable|rate[ _-]?limit|too many requests/i.test(
+    String((error as Error)?.message ?? error),
+  );
+}
+
+/** Wait out the retry backoff. Stop during the wait ends it: the answer is then the first
+ *  failure, not a second call. Always resolves, so the curator promise always settles. */
+function pause(ms: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export function createPiMemoryCurator(options: {
   provider: string;
   resolve?: () => Promise<ModelAccess | ModelAccess[] | undefined>;
@@ -149,11 +212,13 @@ export function createPiMemoryCurator(options: {
     ) {
       signal?.throwIfAborted();
       const candidates = await options.resolve?.();
-      if (Array.isArray(candidates) && candidates.length > 1)
-        for (const [index, access] of candidates.entries()) {
-          const last = index === candidates.length - 1;
+      const accessList = providerOrder([candidates ?? []].flat() as ModelAccess[]);
+      if (accessList.length > 1) {
+        let failedAccess: string | undefined;
+        for (const [index, access] of accessList.entries()) {
+          const last = index === accessList.length - 1;
           try {
-            return await createPiMemoryCurator({
+            const answer = await createPiMemoryCurator({
               ...options,
               resolve: async () => access,
               retry: last,
@@ -162,11 +227,45 @@ export function createPiMemoryCurator(options: {
               signal,
               report,
             );
+            if (failedAccess)
+              console.warn(
+                `[memory-model] ${access.provider}/${access.definition.choice.id} answered the ${task} call after ${failedAccess} refused it`,
+              );
+            return answer;
           } catch (error) {
             if (last || signal?.aborted || (error as { movesOn?: boolean }).movesOn === false)
               throw error;
+            failedAccess = `${access.provider}/${access.definition.choice.id}`;
           }
         }
+      }
+      const access = accessList[0];
+      const models = memoryModelCandidates(options.provider, options.model);
+      if (!access && models.length > 1) {
+        let failed: string | undefined;
+        for (const [index, id] of models.entries()) {
+          try {
+            const answer = await createPiMemoryCurator({
+              ...options,
+              model: id,
+              retry: false,
+            }).curate(
+              { task, instructions, input, responseSchema, images, automatic },
+              signal,
+              report,
+            );
+            if (failed)
+              console.warn(
+                `[memory-model] ${options.provider}/${id} answered the ${task} call after ${failed} refused it`,
+              );
+            return answer;
+          } catch (error) {
+            if (!refusedByProvider(error) || signal?.aborted) throw error;
+            failed = `${options.provider}/${id}`;
+            if (index === models.length - 1) throw error;
+          }
+        }
+      }
       const traceTurnId = crypto.randomUUID();
       const bounded = task === 'classify' || task === 'attention' || task === 'activity';
       const turnBound =
@@ -322,12 +421,15 @@ export function createPiMemoryCurator(options: {
         capturePiModelCall(options.traces, call, { source: 'curator', task });
         return reply;
       };
-      const retryOptions = {
-        enabled: options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded,
-        maxRetries: 2,
-        baseDelayMs: 250,
-      };
+      // A provider that answers 502, 503 or 429 is refusing, not stalling. Measured on
+      // 2026-12-07. Repeating that call bought three 20-second waits and a failed write.
+      // One attempt, one warning line, and the turn fallback moves on.
+      const mayRetry = options.retry !== false && task !== 'vision' && task !== 'ideas' && !bounded;
+      const retryOptions = { enabled: false, maxRetries: 0, baseDelayMs: 250 };
       let reply = await retryAssistantCall(() => complete(), retryOptions, signal);
+      if (mayRetry && reply.stopReason === 'error' && transientFailure(reply) && !signal?.aborted)
+        if (await pause(250, signal))
+          reply = await retryAssistantCall(() => complete(), retryOptions, signal);
       let retriedAfterLength = false;
       if (
         reply.stopReason === 'length' &&
@@ -356,6 +458,12 @@ export function createPiMemoryCurator(options: {
                 : task === 'check'
                   ? 'The selected model is unavailable.'
                   : 'The memory model is unavailable.';
+        if (reply.stopReason === 'error')
+          console.warn(
+            `[memory-model] ${options.provider}/${model.id} refused the ${task} call: ${oneLine(
+              reply.errorMessage ?? 'no reason',
+            )}`,
+          );
         const retryNote = retriedAfterLength
           ? ' Retried at lightest reasoning effort after stopping at the token limit.'
           : '';

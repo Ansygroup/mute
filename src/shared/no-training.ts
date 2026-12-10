@@ -33,16 +33,28 @@ export const trainingBaseUrls = [
 
 export type ProviderDecision = { allowed: true } | { allowed: false; reason: string };
 
-/** Tools whose results carry the owner's files, projects or machine state. */
+/**
+ * Tools whose results carry the owner's files, projects or machine state.
+ *
+ * A result counts only when the tool reads the machine or runs something: the file
+ * tools, the shell, the browser, the screen and code execution. A memory, search or
+ * calendar tool returns text the owner typed into Mute, and stays plain content. A
+ * shell command that prints a file is still a shell result, which is why the shell
+ * is in this set and a tool's own name is never the only test.
+ */
 const fileTools = new Set([
   'read',
   'write',
   'edit',
+  'workspace_read',
   'bash',
   'share_file',
   'browser',
   'nod_browser',
   'mute_tool_search',
+  'codemode',
+  'apps',
+  'computer',
 ]);
 
 function normalize(value: string): string | undefined {
@@ -67,8 +79,11 @@ function partHasFile(part: unknown): boolean {
   const record = part as Record<string, unknown>;
   const type = typeof record.type === 'string' ? record.type : '';
   if (type === 'image' || type === 'file' || type === 'document' || type === 'audio') return true;
-  if (type === 'toolResult' || type === 'tool_result') return true;
-  return false;
+  if (type !== 'toolResult' && type !== 'tool_result') return false;
+  // A tool result carries the machine's state only when the tool reads the machine.
+  // A result with no tool name is treated as file content: the gate fails closed.
+  const toolName = typeof record.toolName === 'string' ? record.toolName : undefined;
+  return toolName === undefined ? true : fileTools.has(toolName);
 }
 
 /**
@@ -81,7 +96,19 @@ export function hasFileContent(messages: readonly unknown[]): boolean {
     if (message === null || typeof message !== 'object') continue;
     const record = message as Record<string, unknown>;
     const toolName = typeof record.toolName === 'string' ? record.toolName : undefined;
-    if (toolName !== undefined && fileTools.has(toolName)) return true;
+    const role =
+      typeof record.role === 'string'
+        ? record.role
+        : typeof record.type === 'string'
+          ? record.type
+          : '';
+    if (role === 'toolResult' || role === 'tool_result') {
+      // The gate fails closed when the tool cannot be named, and stays open for a tool
+      // That only returns text the owner already typed into Mute.
+      if (toolName === undefined) return true;
+      if (fileTools.has(toolName)) return true;
+      continue;
+    }
     const content = record.content;
     if (Array.isArray(content) && content.some(partHasFile)) return true;
     if (partHasFile(record)) return true;

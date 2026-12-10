@@ -22,14 +22,21 @@ import {
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
-import { modelFailureAdvice, modelFailureReason } from '../shared/model-quota.ts';
+import { capHistory } from '../shared/history-cap.ts';
+import { detectReplyLanguage } from '../shared/language.ts';
+import {
+  modelFailureAdvice,
+  modelFailureReason,
+  statedRetryHoldMs,
+} from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
+import { humanFailureText, presentedFailureText } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, join, posix } from 'node:path';
 import { PgBoss } from 'pg-boss';
 import type { Pool, PoolClient } from 'pg';
@@ -45,7 +52,7 @@ import {
   taskMessageSql,
 } from './turn-chain.ts';
 import { dataRoot, databaseUrl, ownerId } from './config.ts';
-import { delta, refresh, working } from './events.ts';
+import { ack, delta, refresh, trimmed, working } from './events.ts';
 import {
   artifactView,
   localArtifacts,
@@ -108,13 +115,26 @@ const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
 const turnMaxWallClockMs = 30 * 60_000;
 // A transient model failure is retried a few times, with a growing delay between attempts.
-const readOnlyRetryDelaysMs = [2_000, 6_000, 15_000];
-const maxReadOnlyRetries = readOnlyRetryDelaysMs.length;
+const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
+
+// The delays between attempts, read from NOD_RETRY_DELAYS_MS when the operator set one.
+// A test sets it to zero to run the retry path without waiting the real delays out.
+function retryDelaysMs() {
+  const raw = process.env.NOD_RETRY_DELAYS_MS;
+  if (raw === undefined || raw.trim() === '') return defaultRetryDelaysMs;
+  const parsed = raw.split(',').map((part) => Number(part.trim()));
+  if (parsed.some((ms) => !Number.isFinite(ms) || ms < 0))
+    throw new Error('NOD_RETRY_DELAYS_MS must list non-negative milliseconds, comma separated.');
+  return parsed;
+}
+
+const maxReadOnlyRetries = defaultRetryDelaysMs.length;
 
 // The delay before attempt `attempt` runs again, in milliseconds.
 export function transientRetryDelayMs(attempt: number) {
-  const index = Math.min(Math.max(Math.trunc(attempt), 0), readOnlyRetryDelaysMs.length - 1);
-  return readOnlyRetryDelaysMs[index]!;
+  const delays = retryDelaysMs();
+  const index = Math.min(Math.max(Math.trunc(attempt), 0), delays.length - 1);
+  return delays[index]!;
 }
 
 // Failures a provider can recover from on its own, and failures it cannot.
@@ -240,6 +260,19 @@ export const stopSignal = () => {
   chatIntakes.set(signal, chatStop.signal);
   return signal;
 };
+
+// The first token a turn streams is the earliest point a reply could be read.
+// It is written once per turn, without blocking the stream, and a failed write
+// Costs the mark, never the turn.
+const firstTokenMarked = new Set<string>();
+export function markFirstToken(turnId: string) {
+  if (firstTokenMarked.has(turnId)) return;
+  if (firstTokenMarked.size > 5000) firstTokenMarked.clear();
+  firstTokenMarked.add(turnId);
+  void pool
+    .query('UPDATE turns SET first_token_at=now() WHERE id=$1 AND first_token_at IS NULL', [turnId])
+    .catch(() => undefined);
+}
 
 const burstCoalesceMs = (() => {
   const raw = process.env.NOD_BURST_COALESCE_MS;
@@ -423,7 +456,8 @@ export interface ThreadDependencies {
   taskLedger?: (threadId: string) => Promise<NonNullable<RuntimeContext['tasks']>>;
   startTurn?: (turn: TurnRef) => Promise<void>;
   runTurn: (context: RuntimeContext) => Promise<RuntimeResult>;
-  speech: Pick<SpeechService, 'synthesize'> & Partial<Pick<SpeechService, 'configured'>>;
+  speech: Pick<SpeechService, 'synthesize'> &
+    Partial<Pick<SpeechService, 'configured' | 'transcribe' | 'transcriptionConfigured'>>;
   audioReplies?: () => Promise<SpeechReplyMode>;
   requestCredential: (
     turn: TurnRef,
@@ -735,6 +769,20 @@ export async function insertAssistantMessage(
       choices ? JSON.stringify(choices) : null,
     ],
   );
+  // The first outbound message of a turn is the first thing the owner can read.
+  await client.query(
+    'UPDATE turns SET first_send_at=COALESCE(first_send_at,now()) WHERE id=$1 AND owner_id=$2',
+    [turn.turnId, ownerId],
+  );
+  // A web message is delivered by being written: the web client reads this row.
+  // A channel message is delivered by its channel send, which marks it there.
+  await client.query(
+    `UPDATE messages m SET delivered_at=now()
+       FROM turns t
+      WHERE m.id=$1 AND m.owner_id=$2 AND m.delivered_at IS NULL
+        AND t.id=m.turn_id AND t.owner_id=m.owner_id AND COALESCE(t.channel,'web')='web'`,
+    [id, ownerId],
+  );
   if (analytics) {
     const kinds = new Map<NonNullable<ReturnType<typeof attachmentKind>> | 'file', number>();
     for (const attachment of new Map(attachments.map((item) => [item.id, item])).values()) {
@@ -797,8 +845,8 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
       : options.sessionId;
     const id = randomUUID();
     const inserted = await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),$13)
+      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after,received_at)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),$13,now())
        ON CONFLICT (owner_id,source_id) WHERE source_id IS NOT NULL DO NOTHING RETURNING id`,
       [
         id,
@@ -1119,8 +1167,8 @@ export async function submitUserMessage(
       !String(options.sourceId ?? '').startsWith('reaction-reply:');
     const startAfter = coalesce ? new Date(Date.now() + burstCoalesceMs) : null;
     await client.query(
-      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after)
-       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',$12)`,
+      `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
+       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',$12,now())`,
       [
         turnId,
         ownerId,
@@ -1174,6 +1222,7 @@ export async function submitUserMessage(
     );
     if (live) await sendDrain(client, thread.id, startAfter ?? undefined);
     markInserted();
+    ack({ ownerId, threadId: thread.id, turnId });
     return { threadId: thread.id, turnId, messageId };
   };
   let result: SubmitUserMessageResult;
@@ -1606,10 +1655,11 @@ async function finishTurn(
     error?: string;
     handoffBrowserId?: string;
     contextExhausted?: boolean;
+    unverifiedClaim?: string;
   } = {},
 ) {
   const updated = await client.query(
-    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now() WHERE id=$1 AND status='running' RETURNING id",
+    "UPDATE turns SET status=$2,waiting_reason=$3,error=$4,handoff_browser_id=$5,context_exhausted=$6,unverified_claim=COALESCE($7,unverified_claim),lease_expires_at=NULL,fence_token=fence_token+1,finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=$1 AND status='running' RETURNING id",
     [
       turnId,
       status,
@@ -1617,6 +1667,7 @@ async function finishTurn(
       fields.error ?? null,
       fields.handoffBrowserId ?? null,
       fields.contextExhausted ?? false,
+      fields.unverifiedClaim ?? null,
     ],
   );
   if (updated.rowCount)
@@ -1625,7 +1676,9 @@ async function finishTurn(
       turnId,
       status,
       status === 'succeeded'
-        ? 'Turn finished.'
+        ? fields.unverifiedClaim
+          ? 'Turn finished without a confirmed action.'
+          : 'Turn finished.'
         : status === 'waiting'
           ? 'Waiting for your input.'
           : (fields.error ?? status),
@@ -1723,13 +1776,18 @@ async function scheduleRunNotice(
   });
 }
 
-function failureText(error: unknown) {
+function failureParts(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
   if (error instanceof ModelRequestError) text = modelFailureReason(text);
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
-  if (!advice || safe.length + advice.length >= 2_000) return safe || 'Unknown error.';
-  return `${safe} ${advice}`;
+  if (!advice || safe.length + advice.length >= 2_000)
+    return { text: safe || 'Unknown error.', advised: false };
+  return { text: `${safe} ${advice}`, advised: true };
+}
+
+function failureText(error: unknown) {
+  return failureParts(error).text;
 }
 
 function hostFailure(error: unknown) {
@@ -2048,7 +2106,7 @@ export async function sweepExpiredTurns({
 }
 
 export async function reconcileQueuedTurns() {
-  if (stopping) return;
+  if (stopping) return [];
   const { rows } = await pool.query<{ thread_id: string }>(
     `SELECT DISTINCT u.thread_id FROM turns u JOIN threads th ON th.id=u.thread_id
      WHERE u.owner_id=$1 AND th.archived_at IS NULL AND u.status='queued'
@@ -2064,6 +2122,7 @@ export async function reconcileQueuedTurns() {
     [ownerId],
   );
   for (const row of rows) await sendDrain(undefined, row.thread_id);
+  return rows.map((row) => row.thread_id);
 }
 
 export async function sweepTurns({
@@ -2073,7 +2132,11 @@ export async function sweepTurns({
   await sweepExpiredTurns({ present, desktop }).catch((error) =>
     logFailure('turn_lease_sweep', error),
   );
-  await reconcileQueuedTurns().catch((error) => logFailure('thread_drain_failed', error));
+  const drained = await reconcileQueuedTurns().catch((error) => {
+    logFailure('thread_drain_failed', error);
+    return [] as string[];
+  });
+  return { drained };
 }
 
 async function takeQueuedMessages(turnId: string, sessionId: string, channel: string) {
@@ -2098,7 +2161,7 @@ async function takeQueuedMessages(turnId: string, sessionId: string, channel: st
       [turnId, ids, ownerId],
     );
     await client.query(
-      "UPDATE turns SET status='succeeded',finished_at=now() WHERE id=ANY($1::uuid[])",
+      "UPDATE turns SET status='succeeded',finished_at=now(),complete_at=COALESCE(complete_at,now()) WHERE id=ANY($1::uuid[])",
       [ids],
     );
     for (const row of taken) {
@@ -2286,6 +2349,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, threadId],
     ),
   ]);
+  const cappedHistory = capHistory(history.rows);
   const preference = preferences.rows[0];
   const related =
     !turn.background && sourceMessageId && dependencies.recall
@@ -2294,13 +2358,16 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
           .catch(() => [])
       : [];
   const timeZone: string | undefined = preference?.time_zone || undefined;
+  const replyLanguage =
+    turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined;
   return {
     sourceMessageId,
     ...source,
-    history: history.rows,
+    history: cappedHistory.rows,
     context: {
       ...(restarted?.rows[0]?.at ? { contextRestart: restarted.rows[0].at.toISOString() } : {}),
       firstConversationTurn: source.firstConversationTurn,
+      ...(cappedHistory.omitted ? { historyOmitted: cappedHistory.omitted } : {}),
       timeZone,
       locale: preference?.locale || formattingLocale(timeZone ? timeZoneRegion(timeZone) : null),
       hourCycle: preference?.hour_cycle || defaultPreferences.hourCycle,
@@ -2336,6 +2403,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
         : {}),
       ...(related.length ? { relatedConversation: related } : {}),
       conversationLanguage: language,
+      ...(replyLanguage ? { replyLanguage } : {}),
       ...(learnedSkills?.length ? { learnedSkills } : {}),
       ...(connectedApps ? { connectedApps } : {}),
       ...(dependencies.localFiles ? { localFiles: true } : {}),
@@ -2421,6 +2489,8 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       properties: { ...analyticsProperties, ...work },
     });
   const turnId = turn.id as string;
+  // The conversation's language, kept for the failure text if the model call fails.
+  let conversationLanguageText = '';
   const fenceToken = typeof turn.fence_token === 'number' ? turn.fence_token : undefined;
   const threadId = turn.thread_id as string;
   const ref: TurnRef = { threadId, turnId, browserId: turn.session_id };
@@ -2736,6 +2806,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     if (confirmed) turn.prompt = confirmed.prompt;
     await ensureCurrent();
     const loaded = await loadTurnContext(turn, dependencies);
+    conversationLanguageText = loaded.context.conversationLanguage?.owner?.text ?? '';
+    console.log(
+      `[language] turn=${turnId} detected=${loaded.context.replyLanguage ?? 'none'} required=${loaded.context.replyLanguage ?? 'none'} regenerated=no`,
+    );
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {
@@ -2776,6 +2850,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     const stageUploads = async (
       items: StoredAttachment[],
       inputAttachments: StoredAttachment[] = [],
+      options: { transcribeAudio?: boolean } = {},
     ) => {
       const ids = items.map((item) => String(item?.id ?? '')).filter(Boolean);
       const uploads = ids.length
@@ -2807,6 +2882,23 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           ...(name ? { workspaceFile: `/workspace/${threadId}/${name}` } : {}),
           ...(source ? { source } : {}),
         });
+      }
+      // A voice note is transcribed before it reaches a turn; a file attached as audio was not,
+      // So a model that cannot listen to it saw only the file name.
+      if (options.transcribeAudio === false) return staged;
+      for (const item of staged) {
+        if (!item.id || !item.mimeType.startsWith('audio/')) continue;
+        if (!dependencies.speech.transcriptionConfigured || !dependencies.speech.transcribe) break;
+        try {
+          const bytes = await artifacts.readArtifact(item.id);
+          const text = await dependencies.speech.transcribe(
+            { bytes, mimeType: item.mimeType, name: basename(item.path) },
+            signal,
+          );
+          if (text.trim()) item.transcript = text.trim();
+        } catch (error) {
+          logFailure('attachment_transcription_skipped', error, { threadId, turnId });
+        }
       }
       return staged;
     };
@@ -2841,7 +2933,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       await ensureCurrent();
       return bytes;
     };
-    const attachments = await stageUploads(loaded.uploads, loaded.inputAttachments);
+    const attachments = await stageUploads(loaded.uploads, loaded.inputAttachments, {
+      transcribeAudio: loaded.audioCaption === undefined,
+    });
     const describe = ({
       attachments,
       presentation,
@@ -3009,8 +3103,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       recordToolResult: (tool, output) => replyGate.record(tool, output),
       delta: (text, streamId, done) => {
-        if (!signal.aborted && !turn.background && turn.channel === 'web')
+        if (!signal.aborted) markFirstToken(turnId);
+        if (!signal.aborted && !turn.background && turn.channel === 'web') {
           delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
+        }
       },
       reactToMessage:
         reactToMessage &&
@@ -3183,7 +3279,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
                   ...(loadedMessage.audioCaption !== undefined
                     ? { audioCaption: loadedMessage.audioCaption }
                     : {}),
-                  attachments: await stageUploads(uploads, loadedMessage.inputAttachments),
+                  attachments: await stageUploads(uploads, loadedMessage.inputAttachments, {
+                    transcribeAudio: loadedMessage.audioCaption === undefined,
+                  }),
                   ...(replyTo ? { replyTo: describe(replyTo) } : {}),
                 });
               }
@@ -3232,6 +3330,20 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         shared.push(artifact);
         return artifact;
       },
+      readProjectIndex: async () => {
+        try {
+          return await readFile(join(dataRoot, 'projects', 'index.md'), 'utf8');
+        } catch {
+          return '';
+        }
+      },
+      readProjectFile: async (slug: string) => {
+        try {
+          return await readFile(join(dataRoot, 'projects', `${slug}.md`), 'utf8');
+        } catch {
+          return null;
+        }
+      },
       readWorkspaceFile:
         dependencies.readArtifact &&
         fenced(async (path, maxBytes) => {
@@ -3261,6 +3373,19 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       },
       publishBrowserFile: attachFile,
     });
+    if (result.trimmedContext && turn.channel === 'web' && !turn.background) {
+      const noticed = await pool.query(
+        'UPDATE threads SET trimmed_noticed_at = now() WHERE id = $1 AND trimmed_noticed_at IS NULL RETURNING id',
+        [threadId],
+      );
+      if (noticed.rowCount)
+        trimmed({
+          ownerId,
+          threadId,
+          turnId,
+          ...(result.starvedContext ? { starved: true } : {}),
+        });
+    }
     if (!['succeeded', 'waiting_credentials', 'waiting_user'].includes(result.status))
       throw new Error('Invalid turn result.');
     if (taskContext && result.status === 'succeeded' && result.result)
@@ -3345,7 +3470,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     await current(async (client) => {
       if (result.status === 'succeeded') {
         await cardInteractions.fulfillSession(client, turn.session_id);
-        return finishTurn(client, turnId, 'succeeded');
+        return finishTurn(client, turnId, 'succeeded', {
+          ...(result.unverifiedClaim
+            ? { unverifiedClaim: JSON.stringify(result.unverifiedClaim) }
+            : {}),
+        });
       }
       const waiting = await finishTurn(client, turnId, 'waiting', {
         waitingReason:
@@ -3461,13 +3590,17 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         modelFailure = { kind: output };
       }
       const host = failure === 'unknown' ? hostFailure(error) : undefined;
-      const text = offline
-        ? `${offline.reason} (${offline.code}).`
-        : (host?.text ?? failureText(error));
+      const composed = host ? { text: host.text, advised: false } : failureParts(error);
+      const reasonText = offline ? `${offline.reason} (${offline.code}).` : composed.text;
+      // The product speaks one language. A failure line is product text, not a translation of the
+      // Owner's message, so it is English whatever language the conversation is in.
+      const text = humanFailureText(reasonText, composed.advised);
+      const presented = presentedFailureText(text, replyCommitted);
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
       logFailure('turn_failed', error, {
+        message: redactSecretText(error instanceof Error ? error.message : String(error)),
         threadId,
         turnId,
         sessionId: turn.session_id,
@@ -3503,8 +3636,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             [turnId, ownerId, threadId, fenceToken ?? null],
           );
           if (!safe.rowCount) return false;
+          // A refusal that states when the provider's allowance frees up is held until then.
+          // One hold per turn, 90 seconds at most, instead of retrying inside the closed window.
+          const hold = statedRetryHoldMs(reasonText, Number(turn.retry_count ?? 0));
           const retryAt = new Date(
-            Date.now() + transientRetryDelayMs(Number(turn.retry_count ?? 0)),
+            Date.now() + (hold ?? transientRetryDelayMs(Number(turn.retry_count ?? 0))),
           );
           await client.query(
             `UPDATE turns SET status='queued',retry_count=retry_count+1,started_at=NULL,
@@ -3522,7 +3658,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           return;
         }
       }
-      await failTurn(turnId, dependencies.present, text, {
+      await failTurn(turnId, dependencies.present, presented, {
         failure,
         expected:
           error instanceof ToolFailureError || error instanceof OutputLimitError || host?.expected,

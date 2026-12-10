@@ -31,6 +31,7 @@ import {
   type CredentialInput,
 } from '../src/ports/computer.ts';
 import { authenticatorKey } from '../src/shared/authenticator-key.ts';
+import { busyLine } from '../src/shared/failure-text.ts';
 import { authenticatorCode } from '../src/server/authenticator.ts';
 import { transaction } from '../src/server/transaction.ts';
 import { createChannels } from '../src/server/channels.ts';
@@ -2538,10 +2539,10 @@ export const approvalCases = inParts(
                 await waitFor(turn, 'succeeded|failed');
                 const saved = (await pool.query('SELECT error FROM turns WHERE id=$1', [turn]))
                   .rows[0];
-                assert.match(
-                  JSON.stringify(results.get(turn)) ?? saved.error,
-                  /installation_busy.*HTTP 429/,
-                );
+                // The owner reads the busy line, not the provider's own words.
+                const failure = String(JSON.stringify(results.get(turn)) ?? saved.error);
+                assert.ok(failure.includes(busyLine), failure);
+                assert.doesNotMatch(failure, /installation_busy|HTTP 429|rate_limit/);
                 assert.equal(appSessions, before);
                 assert.deepEqual(await approvalsFor(turn), []);
               }

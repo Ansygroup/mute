@@ -7,6 +7,7 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 - Do not push, deploy or publish without explicit authorization.
 - Never edit this repository through the GitHub web editor; changes land through git and a reviewed commit.
 - Project notes live in the private vault repository `Ansygroup/mute-vault`; keep them there, never in this public repository.
+- Before a pull request merges, list the files it changes and compare them with its title. A change that touches files its title does not name is split into separate pull requests, not merged.
 - Keep keys, credentials and private user content out of Git, logs, prompts, test fixtures and client configuration.
 - Comments explain why, never what. Allowed: one short comment where the reason for a line is not visible in the code (a constraint, a surprising ordering, a workaround). A workaround comment names its cause, so the next person knows when it can go. Not allowed: commented-out code, a comment that restates the line below it, JSDoc that repeats the signature, and TODO notes without a linked issue. Start each line of a multi-line comment with a capital (oxlint capitalized-comments checks it). No test enforces the rest of this rule; review does.
 - Errors state what failed and keep the service's specific reason, status and useful details. Never replace a specific cause with a generic warning or infer a billing problem from a quota or rate limit. Remove secrets before an error is shown or stored.
@@ -42,6 +43,8 @@ How Nod works is in the docs site, whose pages live in `docs/src/content/docs` (
 ## Validation
 
 Run only the checks needed for the files and behaviour changed. Documentation and media changes need formatting, link and visual checks, not application lint, tests or builds. Build the docs site when its pages, configuration or code change.
+
+Typecheck with `pnpm run typecheck`, which runs `bun check --no-script`. Do not typecheck with a bare `tsc -p tsconfig.json`: it reads a different file set and misses errors CI fails on. Measured on 2026-12-08, `tsc --noEmit -p tsconfig.json` passed on a commit whose `bun check` reported `TS2322` in `src/providers/pi/index.ts`, and that error failed the fast job. `bun check` is also the faster of the two, 2.6 s against 20 s.
 
 For application changes, start with focused tests and run broader checks only when the change affects shared behaviour. For capability eval changes, run `pnpm --dir evals run check` and `pnpm --dir evals test`; the evals themselves call live models, so run them manually (see [evals](docs/src/content/docs/contribute/evals.mdx)). Report fixtures, UI checks and live checks separately.
 

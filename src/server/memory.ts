@@ -15,6 +15,7 @@ import {
   freeSlug,
   id,
   indexLayout,
+  indexLines,
   isEmpty,
   line,
   lines,
@@ -125,9 +126,7 @@ export function createMemoryService(options: {
     return [
       ...(tree.enabled ? [] : ['savingEnabled: false']),
       ...(tree.sensitive ? ['sensitiveTopics: allowed'] : []),
-      ...Object.entries(indexLayout(tree, { tentative: true })).flatMap(([area, rows]) =>
-        rows.map((row) => `${area}/${row}`.replaceAll('\n', '\n  ')),
-      ),
+      ...indexLines(tree, { tentative: true }),
     ].join('\n');
   }
 
@@ -157,7 +156,10 @@ export function createMemoryService(options: {
     const mark = await watermark(client);
     const result = await edit(
       (tree) => {
-        const before = { enabled: tree.enabled };
+        const before = {
+          enabled: tree.enabled,
+          notes: tree.entries.length + tree.archive.length,
+        };
         const invalidate =
           input.clear || (input.enabled !== undefined && input.enabled !== tree.enabled);
         if (input.enabled !== undefined) tree.enabled = input.enabled;
@@ -169,14 +171,27 @@ export function createMemoryService(options: {
         }
         tree.reflected = mark;
         tree.retries = 0;
-        return { before, after: { enabled: tree.enabled }, cleared: input.clear };
+        return {
+          before,
+          after: { enabled: tree.enabled },
+          cleared: input.clear,
+          notesRemoved: input.clear ? before.notes : 0,
+          generation: tree.generation,
+        };
       },
       { allowDisabled: true, client },
     );
     captureSettingChanges(capture, 'agent', result.before, result.after, {
       enabled: 'memory_enabled',
     });
-    return { ...result.after, cleared: result.cleared };
+    return {
+      enabled: result.after.enabled,
+      was: result.before.enabled,
+      changed: result.before.enabled !== result.after.enabled,
+      cleared: result.cleared,
+      notesRemoved: result.notesRemoved,
+      generation: result.generation,
+    };
   }
 
   function noteText(tree: Tree, target: string) {

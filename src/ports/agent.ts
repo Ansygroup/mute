@@ -13,6 +13,7 @@ import type {
   SpeechReplyMode,
 } from '../shared/contracts.ts';
 import type { ProactiveIssue } from '../shared/proactivity.ts';
+import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
@@ -29,6 +30,8 @@ export interface ModelUsageObservation {
   cacheWriteTokens: number;
   cacheWrite1hTokens?: number;
   totalTokens: number;
+  /** Characters the request for this call carried, measured where it was built. */
+  requestCharacters?: number;
   costUsd: number | null;
   estimateUsd?: number | null;
   pricingSignature?: string;
@@ -166,6 +169,8 @@ export interface RuntimeContext {
     owner?: { at: string; text: string };
     nod?: { at: string; text: string };
   };
+  /** The language of the owner's own message, detected from its letters, never inferred. */
+  replyLanguage?: ReplyLanguage;
   memory?: string;
   memoryBrief?: MemoryBrief;
   learnedSkills?: Array<{ name: string; description: string }>;
@@ -173,6 +178,8 @@ export interface RuntimeContext {
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;
+  /** How many older messages were left out of the history this request carries. */
+  historyOmitted?: number;
   withdrawnRequest?: 'stopped' | 'failed';
   confirmedActions?: string[];
   approvals?: Array<{ title: string; status: string; createdAt: string }>;
@@ -186,6 +193,7 @@ export interface RuntimeContext {
     tools?: string[];
     project?: string;
     codeGraph?: boolean;
+    projectBrief?: string;
   };
   tasks?: import('../shared/contracts.ts').Task[];
   workspacePath: string;
@@ -197,6 +205,8 @@ export interface RuntimeContext {
     mimeType: string;
     workspaceFile?: string;
     source?: Artifact['source'];
+    /** What a speech-to-text pass returned for this file, when the model cannot listen to it. */
+    transcript?: string;
   }>;
   emit(type: string, summary: string, event?: ExecutionEvent): Promise<void>;
   reply(
@@ -239,6 +249,8 @@ export interface RuntimeContext {
     signal: AbortSignal,
   ): Promise<Uint8Array>;
   readWorkspaceFile?(path: string, maxBytes: number): Promise<Uint8Array>;
+  readProjectIndex?(): Promise<string>;
+  readProjectFile?(slug: string): Promise<string | null>;
   publishScreenshot?(bytes: Uint8Array, name?: string): Promise<Artifact>;
   publishBrowserFile?(file: {
     bytes: Uint8Array;
@@ -306,6 +318,17 @@ export interface RuntimeResult {
   result?: string;
   spokenReply?: string;
   completed?: string;
+  /** The turn dropped older messages to keep the request inside the plan's ceiling. */
+  trimmedContext?: boolean;
+  /** The trim could not leave half the ceiling for the conversation, so the reply ran on little context. */
+  starvedContext?: boolean;
+  /** Tool calls that succeeded in this turn, so a reader can see whether work happened. */
+  toolsRan?: number;
+  /**
+   * The reply claimed a completed action and no tool call in the turn succeeded, so nothing
+   * behind that claim is confirmed. The reply is still delivered, with a marker after it.
+   */
+  unverifiedClaim?: { claims: string[]; toolCalls: number };
 }
 export interface AgentImage {
   type: 'image';
@@ -365,6 +388,14 @@ export type AgentEvent =
   | { type: 'thinking'; title: string }
   | { type: 'retry'; model: string; attempt: number; attempts: number }
   | { type: 'fallback'; from: string; to: string }
+  | {
+      type: 'context_trimmed';
+      dropped: number;
+      before: number;
+      after: number;
+      /** The kept part could not reach half the budget, so the reply ran on little context. */
+      starved: boolean;
+    }
   | { type: 'final'; text: string }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
@@ -397,9 +428,23 @@ export interface AgentSessionOptions extends ExecutionScope {
   contextRestart?: string;
   keepWarm?(): Promise<boolean>;
   systemPrompt: string;
+  /** Answer this attempt under the lite prompt: the fallback after a size or quota refusal. */
+  litePrompt?: boolean;
   ownerContext?: string;
+  /** The language the owner's message is in, so the reply can be checked before it is shown. */
+  replyLanguage?: ReplyLanguage;
   compactInstructions?: { systemPrompt: string; ownerContext?: string };
   tools: AgentTool[];
+  /**
+   * Tools this request must not offer yet, asked again before every model call in the turn so a
+   * tool can come back once the work that has to precede it is done.
+   */
+  withheldTools?(): readonly string[];
+  /**
+   * Tools this turn declares from its first call even when the tier would leave them to the tool
+   * search, so the model does not spend a call looking for the one it has to use.
+   */
+  preferTools?: readonly string[];
   workspace: WorkspaceSession;
   timeZone?: string;
   runTool(
@@ -417,6 +462,11 @@ export interface AgentSessionOptions extends ExecutionScope {
 }
 export interface AgentSession {
   resumed: boolean;
+  /**
+   * Declare one more tool for this session and say whether the session had it. Used to recover
+   * from a provider that refused a turn because the model called a tool the request did not offer.
+   */
+  activateTool?(name: string): boolean;
   readsImages?: boolean;
   readsAudio?: boolean;
   compactContext?: boolean;

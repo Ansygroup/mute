@@ -160,6 +160,7 @@ export function useAppState(accountId?: string) {
             streamId?: string;
             done?: boolean;
             items?: Activity[];
+            starved?: boolean;
           };
           if (data.type === 'activity' && Array.isArray(data.items)) {
             const activity = data.items;
@@ -178,6 +179,26 @@ export function useAppState(accountId?: string) {
           if (data.type === 'refresh') {
             pageDataCache.revalidateActive();
             void refresh();
+          }
+          if (
+            data.type === 'ack' &&
+            typeof data.threadId === 'string' &&
+            typeof data.turnId === 'string'
+          ) {
+            if (!threadId.current || data.threadId === threadId.current)
+              dispatchStream({ type: 'ack', turnId: data.turnId, threadId: data.threadId });
+          } else if (
+            data.type === 'trimmed' &&
+            typeof data.threadId === 'string' &&
+            typeof data.turnId === 'string'
+          ) {
+            if (!threadId.current || data.threadId === threadId.current)
+              dispatchStream({
+                type: 'trimmed',
+                turnId: data.turnId,
+                threadId: data.threadId,
+                starved: data.starved === true,
+              });
           }
           if (
             data.type === 'delta' &&
@@ -227,5 +248,15 @@ export function useAppState(accountId?: string) {
   const streams = Object.fromEntries(
     Object.entries(streamState.active).map(([id, stream]) => [id, stream.text]),
   );
-  return { state, streams, error, connected, refresh, resetConversation };
+  return {
+    state,
+    streams,
+    pendingTurns: streamState.pending,
+    trimmedTurns: streamState.trimmed,
+    trimStarved: streamState.trimStarved,
+    error,
+    connected,
+    refresh,
+    resetConversation,
+  };
 }

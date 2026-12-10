@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { browserGuideline, declaredTools, toolExposure } from '../src/providers/pi/index.ts';
+
+const core = new Set(['send_message', 'read', 'bash', 'edit', 'write', 'react_to_message']);
+const base = { freeTier: false, freeTierCore: core, restricted: false, compact: false };
+
+test('a free-tier request declares only its core tools', () => {
+  assert.equal(
+    toolExposure({ name: 'send_message', eager: true }, { ...base, freeTier: true }),
+    'direct',
+  );
+  assert.equal(
+    toolExposure({ name: 'browser', eager: true }, { ...base, freeTier: true }),
+    'deferred',
+  );
+});
+
+test('a compact budget and a restricted request defer the rest', () => {
+  assert.equal(
+    toolExposure({ name: 'browser', eager: true }, { ...base, compact: true }),
+    'deferred',
+  );
+  assert.equal(toolExposure({ name: 'browser' }, base), 'deferred');
+  assert.equal(toolExposure({ name: 'browser', eager: true }, base), 'direct');
+  // A restricted request is narrowed by its allow list, not by deferring what is left.
+  assert.equal(toolExposure({ name: 'browser' }, { ...base, restricted: true }), 'direct');
+});
+
+test('an allow list exposes exactly what it allows', () => {
+  const allowTool = (name: string) => name === 'browser';
+  assert.equal(toolExposure({ name: 'browser' }, { ...base, allowTool }), 'direct');
+  assert.equal(
+    toolExposure({ name: 'browser' }, { ...base, allowTool, freeTier: true }),
+    'deferred',
+    'the free tier still wins over an allow list',
+  );
+});
+
+test('the prompt never tells the model to call a tool the request does not offer', () => {
+  // Policy change, disclosed in the pull request.
+  // The guideline used to name the browser tool by its internal id.
+  // That id reached the owner's reply as an internal string.
+  // The test now proves the guideline says which tool to use, naming none.
+  const exposed = browserGuideline({ exposed: true, offered: true });
+  assert.match(exposed ?? '', /^Use the browser tool for browser calls/);
+  assert.doesNotMatch(exposed ?? '', /nod_browser|mute_tool_search|\w+_\w+/);
+
+  const deferred = browserGuideline({ exposed: false, offered: true });
+  assert.match(deferred ?? '', /load it with the tool search first/);
+  assert.doesNotMatch(deferred ?? '', /^Use the browser tool for browser calls/);
+  assert.doesNotMatch(deferred ?? '', /nod_browser|mute_tool_search|\w+_\w+/);
+
+  assert.equal(browserGuideline({ exposed: false, offered: false }), undefined);
+});
+
+test('the heaviest schemas are deferred even in a compact budget', () => {
+  for (const name of ['task', 'nod_browser']) {
+    assert.equal(toolExposure({ name, eager: true }, { ...base, compact: true }), 'deferred', name);
+    assert.equal(toolExposure({ name, eager: true }, base), 'deferred', name);
+  }
+  assert.equal(toolExposure({ name: 'read', eager: true }, base), 'direct');
+  // Codemode stays declared: its tests drive it as a tool the session already has.
+  assert.equal(toolExposure({ name: 'codemode', eager: true }, base), 'direct');
+  // A task-scoped turn still gets the tool it was scoped to.
+  const allowTool = (name: string) => name === 'task';
+  assert.equal(toolExposure({ name: 'task' }, { ...base, allowTool }), 'direct');
+});
+
+test('a deferred heavy tool is declared only after the conversation loaded it', () => {
+  const tools = [
+    { name: 'read', exposure: 'direct' as const },
+    { name: 'task', exposure: 'deferred' as const },
+  ];
+  assert.deepEqual(declaredTools(tools, new Set(), false), ['read']);
+  assert.deepEqual(
+    declaredTools(tools, new Set(), true),
+    ['read'],
+    'a compact budget keeps it out',
+  );
+  // Loading it through mute_tool_search is what makes it stay declared.
+  assert.deepEqual(declaredTools(tools, new Set(['task']), false), ['read', 'task']);
+});

@@ -9,6 +9,8 @@ const browserErrors = {
     'A JavaScript dialog blocks the page, so the action did not run. Take a snapshot to read it, then use accept_dialog or dismiss_dialog.',
   browser_not_open: 'No page is open in the browser. Open the website first.',
   browser_start_failed: 'The workspace browser could not start, so no page opened.',
+  browser_restarted:
+    'The workspace browser stopped answering, so Mute restarted it and no page opened. Open the website again.',
   browser_observation_failed:
     'The browser could not read the updated page. Take a fresh screenshot before requesting another snapshot. Keep the current page open and check its state before repeating any click or submission.',
   browser_snapshot_scope_missing:
@@ -38,8 +40,12 @@ const browserErrors = {
   browser_target_changed:
     'Mute could not confirm it was still on the page and control it checked, so nothing was done. Take a fresh snapshot and choose the control again.',
   browser_script_writes: 'This script changes the page, so it needs a check before it runs.',
+  browser_account_in_use:
+    'This account is already signed in from another session, so Mute did not sign in again. Wait for that session to finish: a second sign-in can get the account locked.',
   browser_download_control:
     'This control is not a download link. Click it, then download without a selector to save the file it starts.',
+  browser_sessions_busy:
+    'The browser sessions are busy, so no page opened. Finish an open browser task and retry.',
 } as const;
 
 export type BrowserErrorCode = keyof typeof browserErrors;

@@ -8,6 +8,7 @@ description: Evaluates and builds optional 3D/WebGL website experiences with Thr
 ## Gate before using 3D
 
 Use 3D only when it helps users:
+
 - understand a physical or spatial product
 - configure or inspect an object
 - explore a meaningful spatial story

@@ -1,4 +1,6 @@
 name: nod-local
+# pnpm start lowers both memory limits to an eighth of the Docker daemon's memory when that is
+# smaller; direct Compose runs use the defaults below.
 services:
   postgres:
     image: postgres:17-alpine
@@ -28,7 +30,7 @@ services:
     security_opt: [no-new-privileges:true]
     read_only: true
     pids_limit: 4096
-    mem_limit: 8g
+    mem_limit: ${NOD_BROWSER_MEMORY:-8g}
     cpus: ${NOD_BROWSER_CPUS:-6}
     shm_size: 1g
     networks: [browser]
@@ -59,7 +61,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 4096
-    mem_limit: 8g
+    mem_limit: ${NOD_WORKSPACE_MEMORY:-8g}
     cpus: ${NOD_WORKSPACE_CPUS:-4}
     volumes:
       - ${NOD_DATA_ROOT:-./.local}/workspaces:/workspace

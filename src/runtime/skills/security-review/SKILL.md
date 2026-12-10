@@ -1,28 +1,40 @@
 ---
 name: security-review
-description: Reviews frontend and web application security risks including secrets exposure, unsafe rendering, dependency risks, forms, authentication boundaries, and third-party scripts. Use before production deployment and when adding integrations.
+description: security-review skill.
 ---
 
-# Security Review
+# Security review
 
-## Review
+Answers one question the owner asks: did anyone break into my accounts? Read only.
 
-- Search for secrets, tokens, private keys, and credentials in source and build output.
-- Confirm server-only secrets are not exposed to client bundles.
-- Review dependencies, lockfiles, known vulnerabilities, and package provenance.
-- Avoid unsafe HTML injection; sanitize untrusted HTML when rendering is unavoidable.
-- Validate and authorize sensitive operations on the server.
-- Protect forms and APIs against abuse using appropriate server-side controls.
-- Configure secure cookies and session handling through the chosen backend/auth provider.
-- Apply a suitable Content Security Policy and security headers.
-- Review external scripts, embeds, analytics, and supply-chain exposure.
-- Avoid leaking personal or confidential data in logs and analytics.
-- Ensure error messages do not expose stack traces or secrets.
+## Method
 
-## Rules
+1. Pull every security and access notice from connected mail over a window (default 14 days): new sign-in, password changed, phone or email added, account locked, recovery codes, app grants, API keys created, verification codes.
+2. Build one chronological timeline across every provider, never a list per provider. Each row: time, provider, event, location, IP, device, message id.
+3. Match each access event against the known-devices file. A match is normal and says why.
+4. Everything unmatched is flagged and ordered: password or recovery change from an unknown source, then phone or email added, then an unknown new login, then the rest.
+5. Say what mail can and cannot prove, in the output, every time.
+6. Never open a link in a security email and never use a code from one. Read only, report only.
 
-Never run unknown install scripts or copy-paste unreviewed shell commands from repositories. Inspect license and maintenance status before adopting code. Do not claim a formal penetration test unless one was actually performed.
+## The known-devices file
+
+`~/.mute/known-devices.json`, filled once by the owner. It is the whole value of this skill: without it every real sign-in looks hostile.
+
+```json
+{
+  "cities": ["Cairo", "Giza"],
+  "phones": ["iPhone 15"],
+  "browsers": ["Safari", "Chrome on macOS"],
+  "egress": ["203.0.113.10"]
+}
+```
+
+## Run it
+
+- `node /opt/mute/scripts/security-review.mjs --mail <fixture-or-export.json> --devices ~/.mute/known-devices.json --days 14`
+- `--json` for machine use. `--now <iso>` pins the window for tests.
+- With no mailbox connected it says it cannot tell you whether anything happened. It never reports a clean bill of health from silence.
 
 ## Output
 
-List findings by severity, affected asset, evidence, remediation, and residual risk.
+A short verdict, then the timeline, then the limits of what mail proves.

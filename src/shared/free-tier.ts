@@ -11,12 +11,39 @@ export const freeTierBaseUrls = [
   'http://127.0.0.1:11434/v1',
   // Local free-tier gateway.
   'http://127.0.0.1:3001/v1',
+  'http://127.0.0.1:3000/v1/free-tier',
   // Keyed free providers.
   'https://api.groq.com/openai/v1',
+  // Cloudflare Workers AI and Regolo are free-tier endpoints even though neither
+  // Is in `freeTierChain` today (both are out for reasons recorded in
+  // `src/server/free-tier/providers.ts`). A free-tier endpoint this list does not
+  // Recognise misses the compact tool schema and runs into the provider's
+  // Per-minute token cap, so a provider coming back should not also have to
+  // Remember this list. Cloudflare's path carries an account id, so it is matched
+  // By the pattern below instead of a fixed URL.
+  'https://api.regolo.ai/v1',
   'https://generativelanguage.googleapis.com/v1beta',
   'https://generativelanguage.googleapis.com/v1beta/openai',
   'https://openrouter.ai/api/v1',
+  'https://integrate.api.nvidia.com/v1',
 ] as const;
+
+/**
+ * Endpoints whose path carries an account id, so no fixed URL can name them. Each
+ * pattern still has to match the whole host and the whole path.
+ */
+const freeTierPatterns = [
+  // Cloudflare Workers AI: `/accounts/<id>/ai/v1`.
+  { host: 'api.cloudflare.com', path: /^\/client\/v4\/accounts\/[^/]+\/ai\/v1$/ },
+] as const;
+
+/**
+ * The local gateway the app itself calls: `<loopback>:<port>/v1/free-tier`. Measured 2026-12-09
+ * on a live app turn: the connection pointed here, this list did not recognise it, and the turn
+ * carried full declarations, `send_message` alone 16,262 characters of a 47,445-character request.
+ * A loopback host serves the owner's own machine, so it carries no provider quota to protect.
+ */
+const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
 
 /**
  * Whether an endpoint is a free-tier endpoint. Compares host and path after
@@ -35,5 +62,79 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
   };
   const target = normalize(value);
   if (target === undefined) return false;
-  return freeTierBaseUrls.some((known) => normalize(known) === target);
+  if (freeTierBaseUrls.some((known) => normalize(known) === target)) return true;
+  const parsed = new URL(value);
+  const host = parsed.host.toLowerCase();
+  const path = parsed.pathname.replace(/\/+$/, '');
+  if (loopbackHosts.has(parsed.hostname.toLowerCase()) && path === '/v1/free-tier') return true;
+  return freeTierPatterns.some((pattern) => pattern.host === host && pattern.path.test(path));
+}
+
+/**
+ * The model each free tier documents for chat, and whether that tier uses what it
+ * receives to train. Kept here rather than in the router so the web client can name
+ * the same default the server picks; `tests/free-tier-default.test.ts` fails if this
+ * drifts from `freeTierChain`.
+ */
+export const freeTierDefaults: ReadonlyArray<{
+  provider: string;
+  model: string;
+  fallback?: string;
+  trainsOnPrompts: boolean;
+  /** The most one request may carry, in tokens, when the tier documents a cap. */
+  requestTokens?: number;
+}> = [
+  {
+    provider: 'gemini',
+    model: 'gemini-flash-lite-latest',
+    fallback: undefined,
+    trainsOnPrompts: true,
+  },
+  {
+    provider: 'openrouter',
+    model: 'meta/muse-ember-1.1:free',
+    fallback: undefined,
+    trainsOnPrompts: false,
+  },
+];
+
+/** Connection providers that serve a tier under another name. */
+const freeTierAliases: Record<string, string> = { google: 'gemini', 'google-vertex': 'gemini' };
+
+/**
+ * The model to pick by default on a connection, or undefined when the provider must
+ * not be a default at all. A tier that trains on prompts is never chosen for the
+ * owner: it stays an explicit choice with the warning shown before it is enabled.
+ */
+export function freeTierDefaultModel(provider: string, available: readonly string[]) {
+  const name = freeTierAliases[provider] ?? provider;
+  const entry = freeTierDefaults.find((item) => item.provider === name);
+  if (!entry || entry.trainsOnPrompts) return undefined;
+  return freeTierModelsFor(entry).find((model) => available.includes(model));
+}
+
+/** The models a tier offers, strongest first, from the entry that documents them. */
+export function freeTierModelsFor(entry: { model: string; fallback?: string }): string[] {
+  return [entry.model, entry.fallback].filter(
+    (model): model is string => typeof model === 'string',
+  );
+}
+
+/** Every model a silent fallback may use on a provider, strongest first. */
+export function freeTierFallbackModels(provider: string): string[] {
+  const name = freeTierAliases[provider] ?? provider;
+  const entry = freeTierDefaults.find((item) => item.provider === name);
+  return entry && !entry.trainsOnPrompts ? freeTierModelsFor(entry) : [];
+}
+
+/** Whether a provider's free tier uses the conversation for training. */
+export function freeTierTrainsOnPrompts(provider: string) {
+  const name = freeTierAliases[provider] ?? provider;
+  return freeTierDefaults.some((item) => item.provider === name && item.trainsOnPrompts);
+}
+
+/** The most one request may carry on this provider's free tier, in tokens, when it caps one. */
+export function freeTierPromptTokens(provider: string) {
+  const name = freeTierAliases[provider] ?? provider;
+  return freeTierDefaults.find((item) => item.provider === name)?.requestTokens;
 }

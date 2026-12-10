@@ -23,7 +23,7 @@ const utc = (column: string) =>
 const ownerText = `SELECT m.id,m.text,${utc('m.created_at')} AS at,(SELECT time_zone FROM preferences p WHERE p.owner_id=m.owner_id) AS zone FROM messages m
   WHERE m.owner_id=$1 AND m.role='user' AND m.approval_answer IS NULL AND length(m.text)<=4000 AND NOT EXISTS (
     SELECT 1 FROM messages offer, jsonb_array_elements(offer.suggestions->'tasks') task
-    WHERE offer.owner_id=m.owner_id AND offer.thread_id=m.thread_id AND task->>'title'=m.text)`;
+    WHERE offer.owner_id=m.owner_id AND offer.thread_id=m.thread_id AND offer.suggestions IS NOT NULL AND task->>'title'=m.text)`;
 export const learnableText = `${ownerText} AND m.attachments='[]'::jsonb AND NOT ${withdrawnSql('m')}
   AND m.created_at<=now()-interval '10 minutes'
   AND NOT EXISTS (SELECT 1 FROM approvals a WHERE a.owner_id=m.owner_id AND a.source_message_id=m.id AND a.action='NOD_memory_save')`;
@@ -74,9 +74,26 @@ const rememberRef = z.union([
       text: z.string().optional(),
       content: z.string().optional(),
     })
-    .transform((value) => value.text ?? value.content ?? ''),
+    .strict()
+    // A model writes `content` as naturally as `text`, so the two are the same field under two
+    // names: one of them names the message, both at once or neither is refused by name.
+    .transform((value, ctx) => {
+      if (value.text !== undefined && value.content !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Give the message text once: text or content, not both.',
+        });
+        return z.NEVER;
+      }
+      const text = value.text ?? value.content;
+      if (text === undefined) {
+        ctx.addIssue({ code: 'custom', message: 'A message reference needs text or content.' });
+        return z.NEVER;
+      }
+      return text;
+    }),
 ]);
-const rememberInput = z
+export const rememberInput = z
   .object({
     messages: z
       .array(rememberRef)
@@ -84,6 +101,17 @@ const rememberInput = z
       .optional(),
   })
   .strict();
+/** A model sometimes sends the message itself instead of its id, as {role,text}. Resolve those
+ *  against the owner messages already read, so the call saves instead of failing validation. */
+export const messageIds = (
+  entries: readonly (string | { text: string })[],
+  messages: readonly { id: string; text: string }[],
+) =>
+  entries.map((entry) =>
+    typeof entry === 'string'
+      ? entry
+      : (messages.find((message) => message.text === entry.text)?.id ?? ''),
+  );
 
 /** The references a memory_learn call names: message ids, and messages given as objects. */
 export function rememberRefs(raw: unknown): string[] {

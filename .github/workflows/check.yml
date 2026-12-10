@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A body edit can add the evidence the gates job asks for, so it re-runs the gate.
+    types: [opened, synchronize, reopened, edited]
     # A docs-only change cannot break the build; it should not take a runner slot.
     # Markdown under src/ is not docs: a skill's SKILL.md is product content, gated by
     # tests/skill-compat.test.ts, so it has to run the checks it is tested by.
@@ -14,10 +16,13 @@ on:
       - '!**/*.md'
       - 'src/**/*.md'
 
-# A new push to the same branch makes the previous run pointless: cancel it.
+# A new push to a pull request makes the previous run pointless: cancel it, one group per branch.
+# A push to main is not that: two merges that land seconds apart are two different commits, and the
+# first one still needs its own full check. Keying main on the ref cancelled it, so a commit could
+# reach main with no run of its own ever finishing. Main is keyed on the commit instead.
 concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
+  group: check-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -35,6 +40,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The format check diffs against the base commit, so it needs the history.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
@@ -44,10 +52,42 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run lint
+      - run: pnpm run format:check
+        env:
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
 
-  check:
+  # A gate is only real when it refuses a case that skipped it. This one runs before the slow
+  # Jobs and refuses a pull request whose body carries no evidence that the change was checked.
+  gates:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - run: node --experimental-transform-types scripts/pr-evidence.ts
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+
+  # The suite is 94% of this job, measured 2026-12-09: 15m41s of the 16m42s the job took. It runs one
+  # file at a time because each file boots its own server, so the way to shorten it is to run three
+  # jobs side by side. Each shard gets its own postgres service, so no two shards share a database,
+  # and each shard keeps --test-concurrency=1 inside it.
+  check-shard:
     needs: fast
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # One red shard must not hide the other two: the pull request needs all three, and a cancelled
+      # shard would tell us nothing about the files in it.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    name: check-shard (${{ matrix.shard }}/3)
     services:
       postgres:
         image: postgres:17-alpine
@@ -71,29 +111,182 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Local voice runtime
-        run: node scripts/local-voice-runtime.mjs
-      - name: Tests with database
+      - name: Cache the local voice runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mute-voice-runtime
+          key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
+      - name: Tests with database (shard ${{ matrix.shard }} of 3)
+        timeout-minutes: 20
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
-          MAX_SKIPPED: '20'
         run: |
-          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap tests/*.test.ts
+          files=$(pnpm exec tsx scripts/test-shard.ts --shard ${{ matrix.shard }} --shards 3 --manifest)
+          echo "shard ${{ matrix.shard }} runs $(echo "$files" | wc -w) test files"
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=test-results.tap $files
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
-          skipped=$(sed -n 's/^# skipped //p' test-results.tap)
-          if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
+      - name: Keep this shard's summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.shard }}
+          path: test-results.tap
+          if-no-files-found: warn
       - name: Eval harness tests
         # These ran nowhere: `tests/*.test.ts` does not cover evals/, so a break there
-        # reached main unseen. They need no database and no Docker.
+        # reached main unseen. They need no database and no Docker, so one shard runs them.
+        if: matrix.shard == 1
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=eval-results.tap evals/tests/*.test.ts
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' eval-results.tap
 
       - name: Shell tests
+        if: matrix.shard == 1
         env:
           JOBS: '2'
         run: bash scripts/test-parallel.sh
-      - run: node scripts/perf-report.mjs --runs 1
+      - if: matrix.shard == 1
+        run: node scripts/perf-report.mjs --runs 1
+
+  # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
+  # would allow sixty. This adds up what the shards reported and refuses the pull request above the
+  # one limit.
+  check-skipped:
+    needs: [check-shard, check-live]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-results-*
+          path: shards
+      - name: Add up the skipped tests
+        env:
+          MAX_SKIPPED: '20'
+        run: |
+          skipped=$(cat shards/*/test-results.tap | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
+          echo "skipped across the shards: $skipped (limit $MAX_SKIPPED)"
+          if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
+
+  # The required status check on main is the single context `check`. The shards report under
+  # `check-shard (n/3)`, and this job keeps the name main already requires, so branch protection
+  # does not have to change: it fails when any shard failed, and a failed job blocks the merge.
+  # `if: always()` is what makes that true. Without it a failed shard would skip this job, and a
+  # skipped required check counts as acceptable, so a red shard could reach main.
+  check:
+    if: always()
+    needs: [check-shard, check-skipped, check-live]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every shard, the live browser tests and the skip ceiling must have passed
+        env:
+          SHARDS: ${{ needs.check-shard.result }}
+          LIVE: ${{ needs.check-live.result }}
+          SKIPPED: ${{ needs.check-skipped.result }}
+        run: |
+          echo "check-shard: $SHARDS"
+          echo "check-live: $LIVE"
+          echo "check-skipped: $SKIPPED"
+          if [ "$SHARDS" != "success" ]; then echo "::error::a test shard did not pass"; exit 1; fi
+          if [ "$LIVE" != "success" ]; then echo "::error::the live browser tests did not pass"; exit 1; fi
+          if [ "$SKIPPED" != "success" ]; then echo "::error::the skip ceiling did not pass"; exit 1; fi
+
+  # The live browser tests start a browser daemon. Inside three shards that meant three daemons at
+  # Once, and on the first sharded run one of them ran out of resources (`os error 11`, EAGAIN) and
+  # Failed a test that passes on its own. They run here, once, after the shards, so the daemon starts
+  # One time. The test still runs and still blocks the merge when the code is broken.
+  check-live:
+    needs: check-shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nod
+          POSTGRES_PASSWORD: nod_ci
+          POSTGRES_DB: nod_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nod -d nod_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Live browser tests
+        timeout-minutes: 20
+        env:
+          TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
+        run: |
+          files=$(pnpm exec tsx scripts/test-shard.ts --live)
+          echo "live tests: $(echo "$files" | wc -w) files, one at a time"
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=live-results.tap $files
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' live-results.tap
+      - name: Keep the live summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-live
+          path: live-results.tap
+          if-no-files-found: warn
+
+  audio:
+    # Its own job: building a speech-to-text binary and downloading a model is slow, and the
+    # Checks every pull request runs stay quick. Numbers come from here, not from a comment.
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache the speech-to-text runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/whisper
+          key: whisper-runtime-${{ runner.os }}-v1.9.5-static-small
+      - name: Speech-to-text runtime
+        run: |
+          set -euo pipefail
+          if [ -x "$RUNNER_TEMP/whisper/whisper-cli" ] && [ -f "$RUNNER_TEMP/whisper/ggml-small.bin" ]; then
+            echo "The speech-to-text runtime came from the cache."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/whisper"
+          fetch() {
+            curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o "$2" "$1" || {
+              echo "::error::Infrastructure: could not download $1 after four attempts. This is not a code failure."
+              exit 1
+            }
+          }
+          sudo apt-get update -qq || { echo "::error::Infrastructure: apt-get update failed."; exit 1; }
+          sudo apt-get install -y -qq cmake || { echo "::error::Infrastructure: cmake install failed."; exit 1; }
+          fetch https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz /tmp/whisper.tar.gz
+          tar xzf /tmp/whisper.tar.gz -C /tmp
+          cmake -S /tmp/whisper.cpp-1.9.5 -B /tmp/whisper-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
+          cmake --build /tmp/whisper-build -j4 --target whisper-cli
+          cp /tmp/whisper-build/bin/whisper-cli "$RUNNER_TEMP/whisper/"
+          fetch https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin "$RUNNER_TEMP/whisper/ggml-small.bin"
+      - name: Measure real recordings
+        env:
+          NOD_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
+          NOD_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
+        run: pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout tests/audio/*.test.ts
 
   compose:
     # A type or lint error fails `fast` in about a minute; booting the whole

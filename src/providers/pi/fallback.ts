@@ -14,7 +14,9 @@ import { estimateTokens } from '@earendil-works/pi-coding-agent';
 import type { ModelAccess } from '../../ports/models.ts';
 import type { createPiModelRuntime } from './models.ts';
 import { hasNativeAudio, readsNativeAudio } from './audio.ts';
+import { isQuotaRefusal } from '../../shared/model-quota.ts';
 import { modelContext } from './context.ts';
+import { providerTokenCeiling } from '../../shared/provider-limits.ts';
 
 type Connection = Awaited<ReturnType<typeof createPiModelRuntime>>;
 type Stream = Connection['runtime']['streamSimple'];
@@ -23,7 +25,7 @@ export function modelKey(access: ModelAccess) {
   return `${access.connectionId ?? access.provider}/${access.method}/${access.definition.choice.id}`;
 }
 
-function fits(choice: ModelAccess['definition']['choice'], context: Context) {
+function fits(choice: ModelAccess['definition']['choice'], context: Context, provider: string) {
   const images = context.messages.some(
     (message) =>
       Array.isArray(message.content) && message.content.some((part) => part.type === 'image'),
@@ -32,6 +34,10 @@ function fits(choice: ModelAccess['definition']['choice'], context: Context) {
   const tokens =
     context.messages.reduce((total, message) => total + estimateTokens(message as never), 0) +
     (context.systemPrompt?.length ?? 0) / 4;
+  // A provider's per-minute ceiling refuses the request before the model reads it, so a
+  // Request above it must skip this provider instead of coming back as a 413.
+  const ceiling = providerTokenCeiling(provider, choice.id);
+  if (ceiling !== undefined && tokens >= ceiling) return false;
   return !choice.contextWindow || tokens < choice.contextWindow * 0.9;
 }
 
@@ -58,6 +64,25 @@ function failedRequest(
     errorMessage: error instanceof Error ? error.message : String(error),
     timestamp: Date.now(),
   };
+}
+
+/**
+ * Whether the chain should try the next candidate instead of ending the turn.
+ * A quota refusal always moves: the provider's allowance is what ran out, so a
+ * retry on the same model can only fail the same way, and the owner would get
+ * no reply at all. Everything else keeps the retry budget it had.
+ */
+export function shouldMoveToNext(input: {
+  failedBeforeAnswer: boolean;
+  notPrimary: boolean;
+  contextOverflow: boolean;
+  quotaRefusal: boolean;
+  retryable: boolean;
+  retrying: boolean;
+}) {
+  if (!input.failedBeforeAnswer) return false;
+  if (!input.notPrimary && input.contextOverflow) return false;
+  return input.quotaRefusal || !input.retryable || !input.retrying;
 }
 
 export function failedBeforeAnswer(message: AssistantMessage, phase: string | undefined) {
@@ -96,6 +121,8 @@ export function createTurnFallback(options: {
   automatic: boolean;
   connect(access: ModelAccess): Promise<Connection>;
   retrying(): boolean;
+  /** A reason this candidate must not receive the request, or undefined when it may. */
+  refuse?(access: ModelAccess, context: Context): string | undefined;
   shared(): number;
   switched(at: number): void;
   moved(from: number, to: number): void;
@@ -123,16 +150,18 @@ export function createTurnFallback(options: {
     context: Context,
     streamOptions: SimpleStreamOptions | undefined,
   ) {
+    const refusal = options.refuse?.(candidates[index]!.access, context);
+    if (refusal !== undefined) throw new Error(refusal);
+    const candidate = candidates[index]!;
+    const { choice } = candidate.access.definition;
+    if (!fits(choice, context, candidate.access.provider))
+      throw new Error(`${choice.name} can't take this conversation, so Mute didn't try it.`);
     if (index === 0)
       return {
         connection: options.primary.connection,
         model: target,
         upstream: options.primary.stream(target, context, streamOptions),
       };
-    const candidate = candidates[index]!;
-    const { choice } = candidate.access.definition;
-    if (!fits(choice, context))
-      throw new Error(`${choice.name} can't take this conversation, so Mute didn't try it.`);
     candidate.connection ??= options.connect(candidate.access);
     const connection = await candidate.connection;
     ready.set(index, connection);
@@ -150,9 +179,17 @@ export function createTurnFallback(options: {
   }
 
   const movesOn = (message: AssistantMessage, index: number, connection: Connection) =>
-    failedBeforeAnswer(message, connection.requestFacts?.(message)?.requestPhase) &&
-    (index > 0 || !isContextOverflow(message, connection.model.contextWindow ?? 0)) &&
-    (!isRetryableAssistantError(message) || !options.retrying());
+    shouldMoveToNext({
+      failedBeforeAnswer: failedBeforeAnswer(
+        message,
+        connection.requestFacts?.(message)?.requestPhase,
+      ),
+      notPrimary: index > 0,
+      contextOverflow: isContextOverflow(message, connection.model.contextWindow ?? 0),
+      quotaRefusal: isQuotaRefusal(message.errorMessage ?? ''),
+      retryable: isRetryableAssistantError(message),
+      retrying: options.retrying(),
+    });
 
   return {
     stream(target: Model<Api>, context: Context, streamOptions?: SimpleStreamOptions) {

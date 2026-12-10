@@ -44,3 +44,21 @@ test('the same message named twice is one message', () => {
     [older],
   );
 });
+
+// A model writes `content` as naturally as `text`. Both name the message, exactly one of them,
+// and the refusal names the fields so the next call can fix itself.
+test('a message names its text as text or as content, never both and never neither', () => {
+  assert.deepEqual(rememberRefs({ messages: [{ text: 'Call me after 6.' }] }), [
+    'Call me after 6.',
+  ]);
+  assert.deepEqual(rememberRefs({ messages: [{ content: 'Call me after 6.' }] }), [
+    'Call me after 6.',
+  ]);
+  assert.throws(
+    () => rememberRefs({ messages: [{ text: 'Call me after 6.', content: 'Call me after 6.' }] }),
+    /text or content, not both/,
+  );
+  assert.throws(() => rememberRefs({ messages: [{}] }), /needs text or content/);
+  assert.throws(() => rememberRefs({ messages: [{ role: 'user' }] }), /needs text or content/);
+  assert.throws(() => rememberRefs({ messages: [{ text: 'x', extra: 1 }] }), /unrecognized|extra/i);
+});

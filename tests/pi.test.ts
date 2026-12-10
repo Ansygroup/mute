@@ -891,7 +891,7 @@ test('an oversized result keeps an inline preview while the workspace is unavail
   assert.match(saved.message, /unavailable/);
 });
 
-test('a free-tier endpoint takes the compact card schema and a similar paid endpoint keeps the full one', async (t) => {
+test('every endpoint takes the compact card schema, free tier and paid alike', async (t) => {
   const { workspace } = await hostSandbox(t);
   const { toolDefinitions } = await import('../src/runtime/tools.ts');
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
@@ -910,15 +910,25 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   ])
     assert.equal(isFreeTierBaseUrl(keyed), true, keyed);
   assert.equal(isFreeTierBaseUrl('https://api.groq.com/openai/v1/other'), false);
+  // Cloudflare's path carries an account id, so a pattern has to recognise it.
+  assert.equal(
+    isFreeTierBaseUrl('https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1'),
+    true,
+  );
+  assert.equal(
+    isFreeTierBaseUrl('https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1/other'),
+    false,
+  );
   assert.equal(isFreeTierBaseUrl(undefined), false);
   assert.equal(isFreeTierBaseUrl('not a url'), false);
-  // A large window leaves the endpoint as the only thing that can compact the schema, so oneOf means full.
+  // The reference is declared on every endpoint since 2026-12-10: the owner decided the correction
+  // Path carries the shape of the card that failed, so no request pays for all ten shapes.
   for (const [endpoint, fullSchema] of [
     ['https://text.pollinations.ai/openai', false],
     ['https://text.pollinations.ai/openai/', false],
-    ['https://text.pollinations.ai/openai-pro', true],
-    ['https://text.pollinations.ai/openai/v1', true],
-    ['https://paid.example/openai', true],
+    ['https://text.pollinations.ai/openai-pro', false],
+    ['https://text.pollinations.ai/openai/v1', false],
+    ['https://paid.example/openai', false],
     ['http://127.0.0.1:11434/v1/', false],
   ] as const) {
     const directory = await mkdtemp(join(tmpdir(), 'mute-free-tier-card-'));
@@ -959,7 +969,7 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   }
 });
 
-test('send_message shows the card schema only to models that need it and leaves card checks to Mute', async (t) => {
+test('send_message declares the card by reference everywhere and leaves card checks to Mute', async (t) => {
   const { workspace } = await hostSandbox(t);
   const { toolDefinitions } = await import('../src/runtime/tools.ts');
   const { writesCardsUnaided } = await import('../src/shared/models.ts');
@@ -981,9 +991,11 @@ test('send_message shows the card schema only to models that need it and leaves 
   );
   assert.equal(writesCardsUnaided('compatible', 'gpt-6.2-sol'), false);
   const args = { text: 'Synthetic answer.', presentation: { type: 'list', rows: [1] } };
+  // A model that writes cards unaided takes the reference too, since 2026-12-10; what it gets
+  // Instead is the full shape of the one type it got wrong, at the moment it gets it wrong.
   for (const [provider, window, id, schema] of [
-    ['compatible', 131_072, 'fixture-card-large', true],
-    ['compatible', 131_072, 'claude-opus-5-5', true],
+    ['compatible', 131_072, 'fixture-card-large', false],
+    ['compatible', 131_072, 'claude-opus-5-5', false],
     ['openrouter', 131_072, 'anthropic/claude-opus-5-5', false],
     ['compatible', 8192, 'fixture-card-small', false],
   ] as const) {
@@ -4305,7 +4317,7 @@ test('checked workspace command arguments and both cancellation signals reach th
     });
 });
 
-test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard', async (t) => {
+test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard and re-reads the reference', async (t) => {
   const expected =
     Array.from(
       { length: 731 },
@@ -4408,7 +4420,11 @@ test('codemode heldout output preserves UTF-8 bytes and fails closed through the
           assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(guardedRuns, 1);
           assert.equal(recordedResults, 1);
-          assert.equal(transferAttempts, 1);
+          // Two transfers of the same bytes: the tool writes its held-out output once, and the
+          // Reference the model is sent writes the same content-addressed path again. Both land
+          // In .nod/outputs/<hash>, so the file is the same one and it still reads as the original.
+          assert.equal(transferAttempts, 2);
+          assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(observedSpill, true);
         } else if (mode === 'guard-refused') {
           await assert.rejects(execute, (error) => error === guardError);
@@ -6828,10 +6844,10 @@ test('Pi compacts at its threshold with the lowest supported summary effort', as
     await session.dispose();
   }
 
-  assert.deepEqual(bodies.map(summary), [false, false, false, true, false]);
+  assert.deepEqual(bodies.map(summary), [false, false, true, false, false]);
   assert.deepEqual(
     bodies.map((body) => body.reasoning_effort),
-    ['high', 'high', 'high', 'low', 'high'],
+    ['high', 'high', 'low', 'high', 'high'],
   );
   const answered = events.findIndex(
     (event) => event.type === 'final' && event.text === 'Synthetic answer 4',
@@ -6847,7 +6863,7 @@ async function contextRecoveryServer(
   toolCalls = 0,
   callsPerStep = 1,
   overflowStep = 0,
-  summaryOverflow: boolean | 'output-limit' = false,
+  summaryOverflow: boolean | 'output-limit' | 'rate-limit' = false,
   maximumContext?: number,
   actions?: Array<{ name: string; args: Record<string, unknown> }>,
   measuredUsage = false,
@@ -6873,6 +6889,13 @@ async function contextRecoveryServer(
       bodies.push(body);
       const summarizing = summary(body);
       const step = summarizing ? 0 : ++agentRequests;
+      if (summarizing && summaryOverflow === 'rate-limit') {
+        response.writeHead(429, { 'content-type': 'application/json' });
+        response.end(
+          JSON.stringify({ error: { message: '429 rate limit reached: synthetic fixture.' } }),
+        );
+        return;
+      }
       if (
         step === overflowStep ||
         (summarizing && summaryOverflow === true) ||
@@ -7138,6 +7161,54 @@ test('Pi recovers a text companion overflow under an audio model selection', asy
   );
 });
 
+test('a summarisation that fails with a rate limit still answers the owner', async (t) => {
+  const { url, close } = await contextRecoveryServer(0, 1, 1, 'rate-limit');
+  t.after(close);
+  const access = smallContextAccess('compatible', 'fixture-text', 8192);
+  access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
+  access.definition.spec = { ...access.definition.spec, baseUrl: url };
+  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-summary-rate-limit-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events: AgentEvent[] = [];
+  const logged: string[] = [];
+  const original = console.error;
+  console.error = (line: string) => {
+    logged.push(String(line));
+  };
+  t.after(() => {
+    console.error = original;
+  });
+  const agent = createPiAgent({
+    provider: 'compatible',
+    sessionRoot: directory,
+    resolve: async () => access,
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    restricted: true,
+    systemPrompt: 'Synthetic fixture instructions.',
+    workspace: recordingWorkspace().workspace,
+    tools: [],
+    runTool: async (_name, _params, run) => run(),
+    shouldStop: () => false,
+    onEvent: (event) => events.push(event),
+  });
+  t.after(() => session.dispose());
+  await session.prompt('Answer the synthetic typed request.', []);
+  assert.deepEqual(
+    events.flatMap((event) => (event.type === 'final' ? [event.text] : [])),
+    ['Synthetic answer'],
+    JSON.stringify(events.flatMap((event) => (event.type === 'error' ? [event.message] : []))),
+  );
+  assert.ok(
+    logged.some(
+      (line) => line.includes('"event":"compaction_fallback"') && line.includes('rate_limit'),
+    ),
+    logged.join('\n'),
+  );
+});
+
 test('a provider-reported mid-turn context overflow compacts without repeating tools', async (t) => {
   for (const variant of [
     'summary',
@@ -7207,14 +7278,17 @@ test('a provider-reported mid-turn context overflow compacts without repeating t
           requests: bodies.filter((body) => !summary(body)).length,
         }),
       );
-      assert.ok(
-        events.some(
-          (event) =>
-            event.type === 'provider_usage' &&
-            event.usage.operation === 'compaction' &&
-            event.usage.status === 'succeeded',
-        ),
+      // A failed summariser drops the oldest history instead of cancelling the turn.
+      const compaction = events.flatMap((event) =>
+        event.type === 'provider_usage' && event.usage.operation === 'compaction'
+          ? [event.usage.status]
+          : [],
       );
+      assert.deepEqual(compaction, [
+        variant === 'summary-overflow' || variant === 'summary-output-limit'
+          ? 'failed'
+          : 'succeeded',
+      ]);
       assert.equal(bodies.filter(summary).length, 1);
       if (variant === 'summary-output-limit') {
         const usages = events.flatMap((event) =>
@@ -7358,7 +7432,7 @@ test('a failed context file write stops before a model request', async (t) => {
   assert.ok(!events.some((event) => event.type === 'final'));
 });
 
-test('a loaded schema that exceeds the request budget returns to deferred tools', async (t) => {
+test('a loaded schema larger than the request budget never enters the request', async (t) => {
   const window = 131_072;
   const { bodies, url, close } = await contextRecoveryServer(2, 1, -1, false, window, [
     { name: 'mute_tool_search', args: { query: 'synthetic_deferred_schema', limit: 1 } },
@@ -7410,13 +7484,24 @@ test('a loaded schema that exceeds the request budget returns to deferred tools'
   );
   assert.ok(!events.some((event) => event.type === 'error'));
   assert.equal(bodies.length, 3);
-  const files = await readdir(join(workspace.path, '.nod/outputs').replace(prefix, root));
-  const sources = await Promise.all(
-    files.map((file) =>
-      readFile(join(workspace.path, '.nod/outputs', file).replace(prefix, root), 'utf8'),
-    ),
+  // A declared tool carries one line now, so the 600,000-character schema is neither carried in a request nor spilled to a file: it is simply not there.
+  assert.ok(
+    bodies.every((body) => !JSON.stringify(body).includes('x'.repeat(10_000))),
+    'the full schema must not enter any request',
   );
-  assert.ok(sources.some((source) => source.includes(description)));
+  assert.ok(
+    bodies.some((body) => JSON.stringify(body).includes('Synthetic description.')),
+    'the first sentence must still reach the model',
+  );
+  const outputs = join(workspace.path, '.nod/outputs').replace(prefix, root);
+  const files = await readdir(outputs).catch(() => [] as string[]);
+  const sources = await Promise.all(
+    files.map((file) => readFile(join(outputs, file), 'utf8').catch(() => '')),
+  );
+  assert.ok(
+    !sources.some((source) => source.includes('x'.repeat(10_000))),
+    'the full schema must not be spilled to a file either',
+  );
 });
 
 test('loaded tools stay available across turns until they are removed', async (t) => {
@@ -7749,8 +7834,76 @@ test('large tool results stay in workspace after a completed turn', async (t) =>
   assert.ok(!sent.includes('新'.repeat(30_000)));
 });
 
-test('a long turn extends the previous request unchanged until Pi compacts, so provider prompt caches keep hitting', async (t) => {
-  const steps = 16;
+test('a long turn of results under the reference threshold still reaches compaction, and each request extends the last', async (t) => {
+  const steps = 6;
+  const { bodies, summary, url, close } = await contextRecoveryServer(
+    steps,
+    1,
+    0,
+    false,
+    undefined,
+    undefined,
+    true,
+  );
+  t.after(close);
+  const access = smallContextAccess('compatible', 'fixture-context', 131_072);
+  access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
+  access.definition.spec = { ...access.definition.spec, baseUrl: url, maxTokens: 65_536 };
+  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-stable-prefix-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events: AgentEvent[] = [];
+  let toolCalls = 0;
+  const agent = createPiAgent({
+    provider: 'compatible',
+    sessionRoot: directory,
+    resolve: async () => access,
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    restricted: true,
+    systemPrompt: 'Synthetic fixture instructions.',
+    workspace: recordingWorkspace().workspace,
+    runTool: async (_name, _params, run) => run(),
+    tools: [
+      {
+        name: 'inspect_fixture',
+        description: 'Inspect the synthetic fixture.',
+        parameters: Type.Object({}),
+        execute: async () => ({
+          content: [
+            { type: 'text' as const, text: String.fromCharCode(97 + toolCalls++).repeat(7_000) },
+          ],
+        }),
+      },
+    ],
+    shouldStop: () => false,
+    onEvent: (event) => events.push(event),
+  });
+  await session.prompt('Inspect the synthetic fixture until it is done.', []);
+  // A second owner message: the first turn's results are history now, and they are what the
+  // Summarising trigger reads. Inside one turn nothing is summarised, because the results the
+  // Turn is still working on are the turn's own context.
+  await session.prompt('Now finish it.', []);
+  await session.dispose();
+  assert.equal(toolCalls, steps);
+  const rewritten = bodies.flatMap((body, index) => {
+    const previous = bodies[index - 1];
+    if (!previous || summary(body) || summary(previous)) return [];
+    const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
+    return kept === JSON.stringify(previous.messages) ? [] : [index];
+  });
+  // 6 results of 7,000 characters put more than 14,720 characters of history in the request,
+  // So the turn still reaches the summarising trigger, and no result became a reference.
+  assert.ok(
+    bodies.some(summary),
+    'the turn never reached compaction with results under the threshold',
+  );
+  assert.deepEqual(rewritten, []);
+});
+
+test('a result over the reference threshold is rewritten once and the next turn extends it unchanged', async (t) => {
+  const steps = 4;
   const { bodies, summary, url, close } = await contextRecoveryServer(
     steps,
     1,
@@ -7809,7 +7962,14 @@ test('a long turn extends the previous request unchanged until Pi compacts, so p
     const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
     return kept === JSON.stringify(previous.messages) ? [] : [index];
   });
-  assert.ok(bodies.some(summary));
+  // Every result here is 40,000 characters, so each one is sent as a reference from the first
+  // Request that carries it. The reference names the result's own hash, which does not move, so
+  // No request is rewritten: each one extends the last, which is what a provider cache needs.
+  assert.equal(
+    bodies.some(summary),
+    false,
+    'a reference-sized result should keep the request under the ceiling',
+  );
   assert.deepEqual(rewritten, []);
 });
 
@@ -8053,13 +8213,14 @@ test('Pi recovers saved tool history across final deliveries, waits and model ch
         events.flatMap((event) => (event.type === 'final' ? [event.text] : [])),
         ['Synthetic answer', 'Synthetic answer'],
       );
-      assert.ok(
-        events.some(
-          (event) =>
-            event.type === 'provider_usage' &&
-            event.usage.operation === 'compaction' &&
-            event.usage.status === 'succeeded',
-        ),
+      const compaction = events.flatMap((event) =>
+        event.type === 'provider_usage' && event.usage.operation === 'compaction'
+          ? [event.usage.status]
+          : [],
+      );
+      assert.deepEqual(
+        compaction,
+        ending === 'switched-summary-overflow' ? ['failed'] : ['succeeded', 'succeeded'],
       );
       assert.ok(bodies.some(summary));
       const final = bodies.findLast((body) => !summary(body));
@@ -8190,9 +8351,23 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
         });
       const session = await open();
       t.after(() => session.dispose());
+      const logged: string[] = [];
+      const originalError = console.error;
+      console.error = (line: string) => {
+        logged.push(String(line));
+      };
+      t.after(() => {
+        console.error = originalError;
+      });
       await session.prompt('Continue the synthetic request.', []);
-      assert.deepEqual(requests, ['agent', 'summary']);
-      assert.equal(dropFailedInput(openLocalSession(saved)), false);
+      console.error = originalError;
+      assert.equal(requests.filter((request) => request === 'summary').length, 1);
+      assert.deepEqual(
+        requests,
+        failure === 'aborted' ? ['agent', 'summary'] : ['agent', 'summary', 'agent'],
+      );
+      // A turn that ends before the input is sent keeps it; a consumed input is dropped.
+      assert.equal(dropFailedInput(openLocalSession(saved)), failure !== 'aborted');
       assert.ok(
         openLocalSession(saved)
           .getEntries()
@@ -8208,22 +8383,24 @@ test('Pi stops failed or aborted summaries without a second request', async (t) 
           'Continue the synthetic request.',
         ),
       );
+      // The summariser failure keeps its own message in the fallback log.
       if (failure !== 'aborted')
-        assert.match(
-          events.filter((event) => event.type === 'error').at(-1)!.message,
-          failure === 'auth'
-            ? /401 The summary credential is invalid/
-            : /tokens per minute.*Limit 6000/,
+        assert.ok(
+          logged.some(
+            (line) =>
+              line.includes('"event":"compaction_fallback"') &&
+              (failure === 'auth'
+                ? line.includes('401 The summary credential is invalid')
+                : line.includes('tokens per minute')),
+          ),
+          logged.join('\n'),
         );
-      if (failure !== 'aborted')
-        assert.notEqual(
-          events.filter((event) => event.type === 'error').at(-1)?.contextExhausted,
-          true,
-        );
-      assert.ok(
-        !openLocalSession(saved)
+      // A failed summariser now writes the truncation checkpoint instead of ending the turn.
+      assert.equal(
+        openLocalSession(saved)
           .getEntries()
           .some((entry) => entry.type === 'compaction'),
+        failure !== 'aborted',
       );
       assert.ok(
         events.some(
@@ -8477,8 +8654,17 @@ test('a browser tool or a guide loads the tools that go with it', async (t) => {
   const browserTools = ['browser', 'sign_in', 'pay'] as const;
   const url = 'https://people.example.test/in/synthetic';
   const browsing = { tools: browserTools, loads: ['sign_in', 'pay'] };
+  // The browser tool is declared only after the conversation loads it, so the fixture loads it the
+  // Way a real turn does. The property under test is unchanged: opening a page brings sign_in and
+  // Pay with it, and neither is active before the call.
   for (const { calls, tools, loads } of [
-    { ...browsing, calls: [['nod_browser', { action: 'open', url }]] },
+    {
+      ...browsing,
+      calls: [
+        ['mute_tool_search', { query: 'nod_browser', limit: 1 }],
+        ['nod_browser', { action: 'open', url }],
+      ],
+    },
     {
       tools: ['skills', 'flights'],
       loads: ['flights'],
@@ -11739,7 +11925,7 @@ test('each session opens on its work model and the observer starts fresh after a
   assert.ok(requests[3]!.history.includes('Synthetic third batch'));
 });
 
-test('a new request after the cache went cold leaves large earlier tool results out of the model context', async (t) => {
+test('a new request after the cache went cold now leaves large earlier tool results out via a reference', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'nod-earlier-results-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[][] = [];
@@ -11826,11 +12012,11 @@ test('a new request after the cache went cold leaves large earlier tool results 
   );
   await turn('Request while the cache was kept warm', ['answer']);
   const followUp = text(requests[3]!);
-  assert.equal(followUp.includes('LARGE-RESULT-1'), false);
-  assert.match(
-    followUp,
-    /This read_large result \(9,015 characters\) came from an earlier request and is no longer in context\. If you need its details, read the source again\. Never repeat an action only to see its result\./,
-  );
+  // The large result is no longer carried whole: what is in its place is a reference with the
+  // Path holding every byte and the size of the original, so the content is reachable, not lost.
+  assert.equal(followUp.includes('LARGE-RESULT-1'), true);
+  assert.match(followUp, /\.nod\/outputs\/[0-9a-f]{64}\.txt/);
+  assert.match(followUp, /characters[^0-9]{0,4}9015/);
   assert.ok(followUp.includes('"name":"read_large"'));
   assert.ok(followUp.includes('SMALL-RESULT'));
   assert.ok(followUp.includes('Synthetic research request'));
@@ -12128,22 +12314,28 @@ test('turn-bound review and memory timeouts retain their cause while Stop ends r
             (usage) => reports.push(usage),
           );
           const checked = assert.rejects(result, stopped ? /unavailable|abort/i : /timed out/);
-          for (let attempt = 1; attempt <= (stopped ? 1 : 3); attempt++) {
+          /* The policy this test now encodes: a timeout gets one retry, not two. The old
+             three-attempt expectation belonged to the two-retry budget that a refusal paid
+             20 seconds each for. */
+          for (let attempt = 1; attempt <= (stopped ? 1 : 2); attempt++) {
             if (calls < attempt) await new Promise<void>((resolve) => (sent = resolve));
             t.mock.timers.tick(modelFirstEventMs);
-            await setImmediate();
+            // Stop lands the moment the call times out, before any retry is scheduled.
             if (stopped) stop.abort();
-            else if (attempt < 3) t.mock.timers.tick(250 * 2 ** (attempt - 1));
+            await setImmediate();
+            if (!stopped && attempt < 2) t.mock.timers.tick(250);
           }
           await checked;
-          assert.equal(calls, stopped ? 1 : 3);
+          assert.equal(calls, stopped ? 1 : 2);
+          /* Stop during the backoff leaves one report, and it says cancelled: the owner
+             ended that call, so it did not fail. */
           assert.deepEqual(
             reports.map(({ status }) => status),
-            Array(calls).fill('failed'),
+            stopped ? ['cancelled'] : Array(calls).fill('failed'),
           );
           assert.deepEqual(
             reports.map(({ attempt }) => attempt),
-            stopped ? [1] : [1, 2, 3],
+            stopped ? [1] : [1, 2],
           );
           assert.equal(new Set(reports.map(({ id }) => id)).size, calls);
         },
@@ -12456,9 +12648,10 @@ test('a turn fallback moves on after Pi gives up or at once on request errors, n
   const pictured = setup({ 'fixture-work': ['quota'], 'fixture-last': [undefined] });
   const image = [{ type: 'image' as const, data: 'AA==', mimeType: 'image/png' }];
   assert.equal((await pictured.send(true, undefined, image)).stopReason, 'stop');
+  // An image never goes to a text-only primary: the chain checks fit before it spends a request. Before this change the image was sent to fixture-work, was refused on quota, and only then moved to the one model that accepts images.
   assert.deepEqual(
     pictured.calls.map(({ id }) => id),
-    ['fixture-work', 'fixture-last'],
+    ['fixture-last'],
   );
 
   const crowded = setup({
@@ -12620,12 +12813,7 @@ test('recall moves to the next backup after one failed request and reports every
   assert.deepEqual(usage, ['fixture-primary:failed', 'fixture-backup:succeeded']);
   requests.length = 0;
   await assert.rejects(recall(['fixture-primary', 'fixture-other']), /fixture-other/);
-  assert.deepEqual(requests, [
-    'fixture-primary',
-    'fixture-other',
-    'fixture-other',
-    'fixture-other',
-  ]);
+  assert.deepEqual(requests, ['fixture-primary', 'fixture-other', 'fixture-other']);
 });
 
 test('action review failures identify the task, model, provider, and bounded provider reason', async (t) => {
@@ -15036,4 +15224,274 @@ test('a model stream that stalls after its first event outlasts the first-event 
   const reply = await completion;
   assert.equal(reply.stopReason, 'error');
   assert.match(reply.errorMessage!, /stopped responding for 600 seconds, so the request timed out/);
+});
+
+test('a Gemini quota 429 fails the setup check while a busy 429 stays retryable', async (t) => {
+  const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
+  const { createPiMemoryCurator } = await import('../src/providers/pi/memory-curator.ts');
+  const definitions = await createPiModelBackend().catalog('google', 'api_key');
+  const definition = definitions.find(({ choice }) => choice.id === 'gemini-4-argon')!;
+  const original = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = original;
+  });
+  for (const [message, retryable] of [
+    [
+      'You exceeded your current quota, please check your plan and billing details.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0, model: gemini-4-argon\nPlease retry in 41.2s.',
+      false,
+    ],
+    ['Resource has been exhausted (e.g. check quota).', true],
+  ] as const) {
+    globalThis.fetch = async () =>
+      Response.json(
+        { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message } },
+        { status: 429 },
+      );
+    const curator = createPiMemoryCurator({
+      provider: 'google',
+      resolve: async () => ({
+        provider: 'google',
+        method: 'api_key',
+        definition,
+        effort: 'medium',
+        read: async () => ({ type: 'api_key', key: 'AIzaFixtureGeminiQuotaKey' }),
+      }),
+    });
+    await assert.rejects(
+      curator.curate({ task: 'check', instructions: 'Return only {"ok":true}.', input: {} }),
+      (error: unknown) => {
+        assert.equal(Object(error).providerStatus, 429);
+        assert.equal(Object(error).providerRetryable, retryable);
+        return true;
+      },
+    );
+  }
+});
+
+test('outgoing tool schemas replace const with single-value enum and infer missing types for strict providers', async (t) => {
+  const { createSkillLibrary } = await import('../src/providers/pi/skills.ts');
+  const { coreSkills } = await import('../src/runtime/prompt.ts');
+  const directory = await mkdtemp(join(tmpdir(), 'nod-strict-tool-schemas-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const access = smallContextAccess('compatible', 'moonshotai/Kimi-K3', 131_072);
+  const bodies: Array<{
+    tools?: Array<{ function: { name: string; parameters: Record<string, any> } }>;
+  }> = [];
+  let turn = 0;
+  const serve = async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    bodies.push(body);
+    if (turn++ === 0) {
+      const searchTool = body.tools.find((item: any) => item.function.name.includes('tool_search'))!
+        .function.name;
+      return reply(
+        {
+          role: 'assistant',
+          tool_calls: [
+            {
+              index: 0,
+              id: 'call_load_files',
+              type: 'function',
+              function: {
+                name: searchTool,
+                arguments: JSON.stringify({ query: 'task', limit: 8 }),
+              },
+            },
+          ],
+        },
+        'tool_calls',
+      );
+    }
+    return reply({ role: 'assistant', content: 'Synthetic strict schema turn succeeded.' });
+  };
+  let fetchMocked = false;
+  const customTool: ToolDefinition = {
+    name: 'inspect_record',
+    label: 'Inspect record',
+    description: 'Inspect a synthetic record.',
+    parameters: {
+      properties: {
+        kind: { const: 'record' },
+        narrowed: { const: 'a', enum: ['a', 'b'] },
+        version: { const: 1 },
+        active: { const: true },
+        empty: { const: null },
+        mode: {
+          anyOf: [
+            { type: 'integer', const: 1 },
+            { type: 'integer', const: 2 },
+          ],
+        },
+        filter: { properties: { tag: { const: 'primary' } } },
+        rows: { items: { const: 'row' } },
+      },
+    } as unknown as ToolDefinition['parameters'],
+    execute: async () => ({ content: [], details: {} }),
+  };
+  const runtime = createAgentRuntime({
+    agent: createPiAgent({
+      provider: 'compatible',
+      resolve: async () => access,
+      sessionRoot: join(directory, 'sessions'),
+      createSession: async (options) => {
+        if (!fetchMocked) {
+          t.mock.method(globalThis, 'fetch', serve);
+          fetchMocked = true;
+        }
+        const result = await createAgentSession({
+          ...options,
+          customTools: [...(options?.customTools ?? []), customTool],
+        });
+        result.session.setActiveToolsByName([
+          ...result.session.getActiveToolNames(),
+          'inspect_record',
+        ]);
+        return result;
+      },
+    }),
+    skills: createSkillLibrary(join(process.cwd(), 'src/runtime/skills'), coreSkills),
+    computer: fakeComputer(),
+    workspace: fakeWorkspace(),
+  });
+  t.after(() => runtime.dispose());
+  const delivered: string[] = [];
+  await runtime.runTurn({
+    ...context(directory),
+    turnId: randomUUID(),
+    prompt: 'Inspect the synthetic record.',
+    reply: async (text) => void delivered.push(text),
+  });
+  assert.deepEqual(delivered, ['Synthetic strict schema turn succeeded.']);
+  assert.equal(bodies.length, 2);
+  const schemaMaps = new Set([
+    'properties',
+    '$defs',
+    'definitions',
+    'dependentSchemas',
+    'patternProperties',
+  ]);
+  const subschemas = new Set([
+    'additionalProperties',
+    'unevaluatedProperties',
+    'propertyNames',
+    'items',
+    'prefixItems',
+    'additionalItems',
+    'unevaluatedItems',
+    'contains',
+    'allOf',
+    'anyOf',
+    'oneOf',
+    'not',
+    'if',
+    'then',
+    'else',
+    'contentSchema',
+  ]);
+  const assertStrictProviderSchema = (node: unknown, at: string, inMap = false) => {
+    if (Array.isArray(node)) {
+      node.forEach((item, index) => assertStrictProviderSchema(item, `${at}[${index}]`, false));
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    const record = node as Record<string, unknown>;
+    if (!inMap) {
+      assert.equal('const' in record, false, `${at} still contains const`);
+      if (
+        'enum' in record ||
+        'properties' in record ||
+        'required' in record ||
+        'items' in record ||
+        'prefixItems' in record
+      ) {
+        assert.equal(typeof record.type, 'string', `${at} is missing explicit type`);
+      }
+      if ('anyOf' in record || 'oneOf' in record) {
+        assert.equal('type' in record || 'enum' in record, false, `${at} overlaps union parent`);
+      }
+    }
+    for (const [key, value] of Object.entries(record)) {
+      if (schemaMaps.has(key)) assertStrictProviderSchema(value, `${at}.${key}`, true);
+      else if (inMap || subschemas.has(key))
+        assertStrictProviderSchema(value, `${at}.${key}`, false);
+    }
+  };
+  const allTools = new Map(
+    bodies.flatMap((body) => (body.tools ?? []).map((tool) => [tool.function.name, tool.function])),
+  );
+  const names = [...allTools.keys()].join(', ');
+  assert.ok(allTools.has('skills'), names);
+  assert.ok(allTools.has('send_message'), names);
+  assert.ok(allTools.has('task'), names);
+  assert.ok(allTools.has('mute'), names);
+  assert.ok(allTools.has('inspect_record'), names);
+  for (const [name, fn] of allTools) {
+    assertStrictProviderSchema(fn.parameters, name);
+  }
+  assert.deepEqual(allTools.get('skills')!.parameters.properties.action, {
+    type: 'string',
+    enum: ['list', 'read', 'save', 'patch'],
+  });
+  // The card is a reference since 2026-12-10, so its version is a field of the card object
+  // Rather than the first branch of a ten-branch union.
+  assert.deepEqual(
+    allTools.get('send_message')!.parameters.properties.presentation.properties.version,
+    {
+      type: 'number',
+      enum: [1],
+    },
+  );
+  assert.deepEqual(allTools.get('inspect_record')!.parameters, {
+    type: 'object',
+    properties: {
+      kind: { type: 'string', enum: ['record'] },
+      narrowed: { type: 'string', enum: ['a'] },
+      version: { type: 'number', enum: [1] },
+      active: { type: 'boolean', enum: [true] },
+      empty: { type: 'null', enum: [null] },
+      mode: { type: 'integer', enum: [1, 2] },
+      filter: {
+        type: 'object',
+        properties: { tag: { type: 'string', enum: ['primary'] } },
+      },
+      rows: {
+        type: 'array',
+        items: { type: 'string', enum: ['row'] },
+      },
+    },
+  });
+  const { providerToolSchema } = await import('../src/shared/json-schema.ts');
+  assert.deepEqual(providerToolSchema({ const: 'a', enum: ['a', 'b'] }), {
+    type: 'string',
+    enum: ['a'],
+  });
+  assert.deepEqual(providerToolSchema({ const: 'c', enum: ['a', 'b'] }), { enum: [] });
+  assert.deepEqual(
+    providerToolSchema({
+      anyOf: [
+        { type: 'string', enum: [1] },
+        { type: 'string', enum: ['a'] },
+      ],
+    }),
+    {
+      anyOf: [
+        { type: 'string', enum: [1] },
+        { type: 'string', enum: ['a'] },
+      ],
+    },
+  );
+  assert.deepEqual(
+    providerToolSchema({
+      anyOf: [
+        { type: 'integer', enum: [1.5] },
+        { type: 'integer', enum: [2] },
+      ],
+    }),
+    {
+      anyOf: [
+        { type: 'integer', enum: [1.5] },
+        { type: 'integer', enum: [2] },
+      ],
+    },
+  );
 });

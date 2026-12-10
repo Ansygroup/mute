@@ -284,6 +284,8 @@ export interface ModelsResponse {
   selectionIssue?: ModelIssue;
   routes: ModelRoutes;
   backups: ModelSelection[];
+  /** Connections where the owner accepted a tier that trains on his messages. */
+  trainingAck?: string[];
   light: ModelSelection | null;
   unpricedPreparationModel?: string;
 }

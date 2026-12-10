@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "note": "Ten requests a real reader would send with a long note attached, and the section of the note that answers each one. The document is generated from these sections so the fixture stays readable in review; every section repeats its own words, so a section can only be matched by a request that asks about it.",
+  "document": {
+    "title": "Product notes",
+    "intro": [
+      "These notes describe the product for a reader who has not seen it yet.",
+      "They are kept in one file so a search finds every part of the story."
+    ],
+    "sectionChars": 17000,
+    "sections": [
+      {
+        "heading": "Overview",
+        "body": [
+          "The product is a small workshop that keeps a household organized.",
+          "It has one window, a few buttons and a single list of open jobs.",
+          "Everything it shows comes from what the household typed in itself."
+        ],
+        "filler": "overview paragraph {n}: the household opens the workshop and reads the list of open jobs in the one window."
+      },
+      {
+        "heading": "Pricing",
+        "body": [
+          "The pricing page lists three plans for a household.",
+          "A yearly plan is invoiced up front, and a monthly plan is invoiced on the first day.",
+          "An invoice is sent to the billing address on file, and the pricing page shows the amount before tax."
+        ],
+        "filler": "pricing paragraph {n}: the invoice for the yearly plan shows the amount on the pricing page before tax."
+      },
+      {
+        "heading": "Seats and limits",
+        "body": [
+          "A seat is counted per adult, and a child seat is free on every plan.",
+          "The household plan includes four seats, and an extra seat costs the same on every plan.",
+          "A limit on stored photos applies to every seat, not to the household."
+        ],
+        "filler": "seat paragraph {n}: one more seat is added to the household plan and the seat limit is unchanged."
+      },
+      {
+        "heading": "Deployment",
+        "body": [
+          "A deployment copies the workshop into one container on one machine.",
+          "The installer writes a line into the log for every step of the container start.",
+          "A second machine is only used when the household asks for a standby container."
+        ],
+        "filler": "deployment step {n}: the installer writes this line into the log so the reader can follow the container start."
+      },
+      {
+        "heading": "Rollback",
+        "body": [
+          "A rollback restores the copy taken before the last deployment.",
+          "The old copy is kept for seven days, then it is dropped.",
+          "A rollback never touches the photos the household uploaded."
+        ],
+        "filler": "rollback step {n}: the old copy is restored and the deployment log keeps a line for the rollback."
+      },
+      {
+        "heading": "Backups",
+        "body": [
+          "A backup is taken every night at two in the morning, local time.",
+          "Every backup is encrypted and stored in a second region.",
+          "The last thirty backups are kept, and a backup older than thirty days is dropped."
+        ],
+        "filler": "backup {n}: the nightly backup is encrypted, stored in the second region, and kept for thirty days."
+      },
+      {
+        "heading": "Security",
+        "body": [
+          "Every photo and every note is encrypted at rest with a key held by the household.",
+          "A session token expires after thirty days, and a password change ends every session.",
+          "Nobody at the company can read an encrypted photo without the household key."
+        ],
+        "filler": "security note {n}: encryption at rest, an expiring session token, and a key held by the household."
+      },
+      {
+        "heading": "Integrations",
+        "body": [
+          "A calendar integration is supported out of the box, and a mail integration is supported out of the box.",
+          "A spreadsheet integration exports the list of open jobs once a day.",
+          "An integration the household writes itself runs only when it is asked to."
+        ],
+        "filler": "integration {n}: the calendar, mail and spreadsheet integrations are supported out of the box."
+      },
+      {
+        "heading": "Support hours",
+        "body": [
+          "Support answers on weekdays between nine and six, local time.",
+          "An urgent incident is answered at any hour, and the reply comes within one hour.",
+          "A billing question waits for the next weekday."
+        ],
+        "filler": "support note {n}: an urgent incident is answered within one hour, at any hour of the day."
+      },
+      {
+        "heading": "Refunds",
+        "body": [
+          "A refund is offered inside the first month, before the second invoice.",
+          "A refund covers the amount on the last invoice and is paid back to the same card.",
+          "A refund is not offered on a plan that was invoiced more than a month ago."
+        ],
+        "filler": "refund note {n}: a refund inside the first month is paid back to the same card as the invoice."
+      },
+      {
+        "heading": "Data retention",
+        "body": [
+          "The account keeps every note for as long as the household keeps the account open.",
+          "After an account is closed, the notes are kept for thirty days, then deleted for good.",
+          "A deleted note is gone from every backup within thirty days."
+        ],
+        "filler": "retention note {n}: a closed account keeps its notes for thirty days, then deletes them for good."
+      },
+      {
+        "heading": "Appendix",
+        "body": [
+          "The glossary explains the words used above.",
+          "Links to the handbook and to the changelog live at the end of the file.",
+          "Nothing in the appendix changes a rule stated in an earlier section."
+        ],
+        "filler": "appendix entry {n}: the glossary defines a word used earlier and links to the changelog."
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "seats",
+      "request": "How many seats does the household plan include before we pay for an extra one?",
+      "section": "Seats and limits"
+    },
+    {
+      "id": "refund",
+      "request": "Can we still get a refund if we cancel inside the first month?",
+      "section": "Refunds"
+    },
+    {
+      "id": "retention",
+      "request": "How long are our notes kept after we close the account?",
+      "section": "Data retention"
+    },
+    {
+      "id": "rollback",
+      "request": "What is the procedure to undo a bad deployment?",
+      "section": "Rollback"
+    },
+    {
+      "id": "integrations",
+      "request": "Which integrations are supported out of the box?",
+      "section": "Integrations"
+    },
+    {
+      "id": "support",
+      "request": "What are the support hours for an urgent incident?",
+      "section": "Support hours"
+    },
+    {
+      "id": "backups",
+      "request": "How often is a backup taken and where is it stored?",
+      "section": "Backups"
+    },
+    {
+      "id": "security",
+      "request": "Is our data encrypted at rest, and who holds the key?",
+      "section": "Security"
+    },
+    {
+      "id": "deployment",
+      "request": "How is a container deployment rolled out to one machine?",
+      "section": "Deployment"
+    },
+    {
+      "id": "pricing",
+      "request": "What does the pricing page say about the yearly plan and its invoice?",
+      "section": "Pricing"
+    }
+  ]
+}
