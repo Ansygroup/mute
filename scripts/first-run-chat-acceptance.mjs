@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+// Does a new person reach a chat thread and see an answer?
+//
+// The first-run report stops short of that: onboarding stalled and no conversation ever opened.
+// This drives the browser past the email step into a chat thread, sends one synthetic message,
+// And waits for the reply the synthetic model server returns. It is local coverage only: the
+// Model is the stub in `scripts/synthetic-model-server.mjs`, so a green run proves the app can
+// Carry a message to a compatible endpoint and render the answer. It proves nothing about a real
+// Model, a desktop build, or a connected account, and none of those happen here.
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
+
+const origin = process.env.FIRST_RUN_ORIGIN ?? 'http://127.0.0.1:4310';
+const outDir =
+  process.env.FIRST_RUN_OUT ?? path.join(process.env.TMPDIR ?? '/tmp', 'first-run-chat');
+const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
+const prompt = process.env.SYNTHETIC_CHAT_PROMPT ?? 'Say hello to prove the first run works.';
+const expected = process.env.SYNTHETIC_MODEL_REPLY ?? 'Synthetic local reply: the first run works.';
+
+const key = accessKeyFrom(logPath);
+const { redact, carries, encoded } = redactor(key);
+
+mkdirSync(outDir, { recursive: true });
+const browser = await openBrowser({ outDir, redact, carries });
+const steps = [];
+const record = (step, detail) => {
+  steps.push({ step, ...detail });
+  console.log(JSON.stringify({ step, ...detail }));
+};
+
+try {
+  await browser.navigate(`${origin}/#access=${key}`);
+
+  // The walk reads the step the page marks itself with and presses whichever control moves that
+  // Step on, so it follows the journey instead of a list of labels that the screens can rename. It
+  // Stops when the composer is on screen, which is the thread itself.
+  const walk = await browser.walkSteps({
+    until: async () => Boolean(await browser.composer()),
+    timeoutMs: 120_000,
+  });
+  if (!walk.reached) {
+    await browser.shot('01-no-chat.png');
+    record('chat-not-reached', {
+      steps: walk.steps,
+      presses: walk.presses,
+      ...(await browser.diagnostics()),
+    });
+    throw new Error(
+      `chat thread: no composer after the steps ${walk.steps.join(' -> ') || 'none'}. Visible text: ${
+        (await browser.visibleText()).slice(0, 200) || 'nothing on screen'
+      }`,
+    );
+  }
+  record('onboarding-walked', { steps: walk.steps, presses: walk.presses });
+  const chat = await browser.visibleText();
+  await browser.shot('01-chat-thread.png');
+  record('chat-opened', { composerVisible: true, text: redact(chat.slice(0, 300)) });
+
+  // The composer is a contenteditable element on this build, so typing goes in as browser text
+  // Input after focusing it, and the message goes out on Enter: both are what a person does, and
+  // Neither depends on a button label.
+  const composer = await browser.typeMessage(prompt);
+  await browser.shot('02-message-typed.png');
+  const typed = await browser.evaluate(
+    "document.querySelector('[contenteditable=\"true\"], textarea')?.innerText?.slice(0, 120) ?? ''",
+  );
+  record('message-typed', { composer, typed: redact(typed) });
+  const sent = await browser.submitMessage();
+  record('message-sent', { via: sent });
+
+  // Does the reply stay on screen, and is it a visible bubble? Sampled rather than assumed: each
+  // Sample records whether the sentence is in the DOM, whether its element has a real box, and the
+  // Background of the nearest element that paints one (the bubble). The check waits for the page to
+  // Settle, meaning the reply is present, visible, in a painted bubble, and unchanged across three
+  // Samples, and only then takes the picture. Run 48657686800 passed on a read of `innerText` while
+  // Its screenshot showed `Picking a path...` instead of the reply, so the read and the picture are
+  // Now both recorded with their times and the timeline between them.
+  const sentAt = Date.now();
+  const timeline = [];
+  let firstSeenAt = null;
+  let settledAt = null;
+  let previous = null;
+  let stable = 0;
+  const deadline = Date.now() + 60_000;
+  let sample = null;
+  while (Date.now() < deadline) {
+    sample = await browser.evaluate(`(() => {
+      const needle = ${JSON.stringify(expected)};
+      const nodes = [...document.querySelectorAll('body *')].filter(
+        (node) =>
+          (node.textContent || '').includes(needle) &&
+          ![...node.children].some((child) => (child.textContent || '').includes(needle)),
+      );
+      const node = nodes.at(-1);
+      const box = node?.getBoundingClientRect();
+      let bubble = null;
+      for (let current = node; current && current !== document.body; current = current.parentElement) {
+        const background = getComputedStyle(current).backgroundColor;
+        if (background && background !== 'rgba(0, 0, 0, 0)' && background !== 'transparent') {
+          bubble = background;
+          break;
+        }
+      }
+      return {
+        inDom: Boolean(node),
+        visible: Boolean(node) && box.width > 0 && box.height > 0,
+        box: box ? [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)] : null,
+        bubble,
+      };
+    })()`);
+    const at = Date.now() - sentAt;
+    const shaped = `${sample.inDom}|${sample.visible}|${sample.bubble}|${JSON.stringify(sample.box)}`;
+    if (shaped !== previous) {
+      timeline.push({ at, ...sample });
+      previous = shaped;
+    }
+    if (sample.inDom && firstSeenAt === null) firstSeenAt = at;
+    const ready = sample.inDom && sample.visible && Boolean(sample.bubble);
+    stable = ready ? stable + 1 : 0;
+    if (stable >= 3) {
+      settledAt = at;
+      break;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  const readAt = Date.now();
+  await browser.shot('03-reply-visible.png');
+  const shotAt = Date.now();
+
+  // Keep watching after the picture: if the reply is taken off the screen and replaced by a working
+  // State, the timeline says so, and that is a defect in the app rather than a picture taken early.
+  const afterShotUntil = Date.now() + 2_500;
+  while (Date.now() < afterShotUntil) {
+    const later = await browser.evaluate(`(() => {
+      const needle = ${JSON.stringify(expected)};
+      const nodes = [...document.querySelectorAll('body *')].filter(
+        (node) =>
+          (node.textContent || '').includes(needle) &&
+          ![...node.children].some((child) => (child.textContent || '').includes(needle)),
+      );
+      const node = nodes.at(-1);
+      const box = node?.getBoundingClientRect();
+      return {
+        inDom: Boolean(node),
+        visible: Boolean(node) && box.width > 0 && box.height > 0,
+        box: box ? [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)] : null,
+        bubble: node ? getComputedStyle(node).backgroundColor : null,
+      };
+    })()`);
+    const at = Date.now() - sentAt;
+    const shaped = `after:${later.inDom}|${later.visible}|${JSON.stringify(later.box)}`;
+    if (shaped !== previous) {
+      timeline.push({ at, afterShot: true, ...later });
+      previous = shaped;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  record('reply-timeline', {
+    firstSeenMs: firstSeenAt,
+    settledMs: settledAt,
+    readAtMs: readAt - sentAt,
+    shotAtMs: shotAt - sentAt,
+    samples: timeline,
+  });
+  if (settledAt === null)
+    throw new Error(
+      `the reply never settled as a visible bubble: ${JSON.stringify(timeline).slice(0, 600)}`,
+    );
+  record('reply-visible', {
+    replyVisible: true,
+    settledMs: settledAt,
+    bubble: sample.bubble,
+    box: sample.box,
+    text: redact(expected),
+  });
+} finally {
+  browser.close();
+  const report = JSON.stringify({ steps }, null, 2);
+  if (report.includes(key) || report.includes(encoded))
+    throw new Error('the report carries the access key, so nothing is written');
+  writeFileSync(path.join(outDir, 'report.json'), report);
+}
