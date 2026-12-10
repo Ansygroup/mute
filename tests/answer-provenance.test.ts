@@ -13,7 +13,7 @@ const variants: Array<[string, Args[2], boolean]> = [
 
 test('every prompt variant carries the verified-vs-unverified reporting rule', () => {
   for (const [name, task, background] of variants) {
-    const prompt = systemPrompt(workspace, undefined, task, background, false);
+    const prompt = systemPrompt(workspace, undefined, task, background);
     assert.ok(prompt.includes('carries its source'), `${name} variant misses the source rule`);
     assert.ok(prompt.includes('"not verified"'), `${name} variant misses the label`);
     assert.ok(
@@ -24,6 +24,6 @@ test('every prompt variant carries the verified-vs-unverified reporting rule', (
 });
 
 test('the reporting rule requires a source for every number, quote, date or status claim', () => {
-  const prompt = systemPrompt(workspace, undefined, undefined, false, false);
+  const prompt = systemPrompt(workspace, undefined, undefined, false);
   assert.match(prompt, /Every number, quote, date or status claim in a report carries its source/);
 });
