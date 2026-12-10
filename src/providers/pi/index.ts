@@ -81,7 +81,11 @@ import {
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import { historyCharacters, rememberRequestCharacters, requestCharacters } from './request-size.ts';
-import { needsSummary, summariseAtCharacters } from '../../shared/request-ceiling.ts';
+import {
+  needsSummary,
+  summariseAtCharacters,
+  toolResultReferenceCharacters,
+} from '../../shared/request-ceiling.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
 import { classificationFor } from '../../shared/tool-classification.ts';
 import { agentModels } from '../../shared/model-defaults.ts';
@@ -760,6 +764,7 @@ export function createPiAgent(options: {
           ? Math.max(0, model.contextWindow - budget.margin - contextUsed)
           : Infinity;
         if (
+          text.length <= toolResultReferenceCharacters &&
           Buffer.byteLength(text) <= budget.toolOutput.maxBytes / toolCallCount &&
           estimateTokens({
             role: 'toolResult',
