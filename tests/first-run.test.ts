@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   bootstrapLocalFiles,
   dockerLine,
+  dockerInstalled,
   dockerPreflight,
   dockerReason,
 } from '../scripts/first-run.ts';
@@ -80,4 +81,41 @@ test('a Docker that answers with no CPU count is a failure, not a zero', async (
   await assert.rejects(dockerPreflight(run), (error: Error) =>
     error.message.startsWith(dockerLine),
   );
+});
+
+test('a machine with no Docker binary is told to install it, not to fix a socket', async () => {
+  const run = ((_file: string, _args: string[], callback: (error: unknown) => void) =>
+    callback(Object.assign(new Error('spawn docker EACCES'), { code: 'EACCES' }))) as never;
+  await assert.rejects(
+    dockerPreflight(run, async () => false),
+    (error: Error) => {
+      assert.match(error.message, /Docker is not installed on this machine\./);
+      assert.doesNotMatch(error.message, /socket/);
+      return true;
+    },
+  );
+});
+
+test('an installed Docker that refuses the socket keeps the socket sentence', async () => {
+  const run = ((_file: string, _args: string[], callback: (error: unknown) => void) =>
+    callback(Object.assign(new Error('spawn docker EACCES'), { code: 'EACCES' }))) as never;
+  await assert.rejects(
+    dockerPreflight(run, async () => true),
+    (error: Error) => {
+      assert.match(error.message, /cannot open the Docker socket/);
+      return true;
+    },
+  );
+});
+
+test('dockerInstalled reads the binary off PATH and nothing else', async () => {
+  const found = await dockerInstalled(
+    '/nowhere/docker',
+    ['docker'],
+    async (candidate) => candidate === '/nowhere/docker/docker',
+  );
+  assert.equal(found, true);
+  const missing = await dockerInstalled('/nowhere', ['docker'], async () => false);
+  assert.equal(missing, false);
+  assert.equal(await dockerInstalled('', ['docker'], async () => true), false);
 });
