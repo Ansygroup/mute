@@ -6,7 +6,7 @@ import {
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { z } from 'zod';
-import { cardTypeValues } from '../src/shared/presentation.ts';
+import { cardShape, cardTypeValues } from '../src/shared/presentation.ts';
 import { toolDefinitions } from '../src/runtime/tools.ts';
 import {
   compactDeclaration,
@@ -177,13 +177,17 @@ describe('the compact card declaration', () => {
       assert.ok(shallow.includes(`"${type}"`), `the compact declaration dropped the ${type} card`);
   });
 
-  test('the full declaration still carries every card field', () => {
-    const full = JSON.stringify(toolDefinitions.send_message);
+  test('the card fields live in the shape a card reads on request', () => {
+    // The declaration carries the card types and no longer their fields: the full shape of one
+    // Card is read on request, and a refused card comes back with the shape it needed.
     for (const field of ['"sub"', '"status"', '"compare"', '"facts"'])
-      assert.ok(full.includes(field), `the full declaration lost ${field}`);
+      assert.ok(
+        types.some((type) => cardShape(type)?.includes(field)),
+        `no card shape carries ${field}`,
+      );
     assert.ok(
-      full.length > shallow.length * 3,
-      'the full declaration is no longer the detailed one',
+      shallow.length <= JSON.stringify(toolDefinitions.send_message).length + 1,
+      'the declaration is smaller than the free-tier shallow one, which cannot be',
     );
   });
 });

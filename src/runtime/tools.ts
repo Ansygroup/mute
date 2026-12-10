@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { answerChoiceInputSchema, answerChoicesSchema } from '../shared/answer-choices.ts';
 import {
   cardShape,
+  cardTypeValues,
   flightItems,
   presentationInputSchema,
   presentationPick,
@@ -419,8 +420,23 @@ const outline = (schema: unknown, names = false): unknown =>
           ),
         )
       : schema;
+/**
+ * The card a message can carry, declared small on purpose.
+ *
+ * Measured 2026-12-10: the full declaration of every card shape was 16,028 characters of the
+ * 16,262 the whole send_message declaration cost, in a request whose ceiling is 16,000. The
+ * shape of one card is still available on request: skills read visual-replies carries the
+ * validator's own schema, and a refused card comes back with the shape it needed. The server
+ * validates every card through the same registry either way, so nothing is accepted here that
+ * was refused before.
+ */
 const presentation = Type.Unsafe<Presentation>({
-  ...(outline({ oneOf: [...presentationJsonSchema.oneOf!, flightCard] }) as object),
+  type: 'object',
+  description:
+    "A card shown with the message. Pick type from the listed card types, and read that card's full shape with skills read visual-replies before building one: the server validates every card and refuses one that does not match.",
+  properties: { type: { type: 'string', enum: cardTypeValues() } },
+  required: ['type'],
+  additionalProperties: true,
   [Kind]: 'NodPresentation',
 });
 
