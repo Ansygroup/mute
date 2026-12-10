@@ -10,273 +10,82 @@
 // Never written to the report, and every screenshot is taken only after the page is proven not to
 // Contain it. No model call and no account linking happen here.
 
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
 
 const origin = process.env.FIRST_RUN_ORIGIN ?? 'http://127.0.0.1:4310';
-const outDir = process.env.FIRST_RUN_OUT ?? path.join(tmpdir(), 'first-run-acceptance');
+const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TMPDIR ?? '/tmp', 'first-run');
 const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
-const chromeBin =
-  process.env.CHROME_BIN ??
-  ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium'].find(
-    (candidate) => existsSync(candidate),
-  );
-if (!chromeBin) throw new Error('no Chrome binary found; set CHROME_BIN');
 
-function accessKey() {
-  if (process.env.FIRST_RUN_ACCESS_KEY) return process.env.FIRST_RUN_ACCESS_KEY.trim();
-  const log = readFileSync(logPath, 'utf8');
-  const match = /#access=([^\s]+)/.exec(log);
-  if (!match) throw new Error(`no #access= line in ${logPath}, so this run cannot open the app`);
-  return match[1];
-}
+const key = accessKeyFrom(logPath);
+const { redact, carries, encoded } = redactor(key);
 
-const key = accessKey();
-const encodedKey = encodeURIComponent(key);
-// The key can reach text in three shapes: the raw value, its encoded form, and any URL that
-// Carries it as an access value. All three are removed before anything is written or uploaded.
-const redact = (text) =>
-  text
-    .split(key)
-    .join('REDACTED')
-    .split(encodedKey)
-    .join('REDACTED')
-    .replace(/([#?&])access=[^&\s"']*/g, '$1access=REDACTED');
+mkdirSync(outDir, { recursive: true });
+const browser = await openBrowser({ outDir, redact, carries });
+const steps = [];
+const record = (step, detail) => {
+  steps.push({ step, ...detail });
+  console.log(JSON.stringify({ step, ...detail }));
+};
 
-class Cdp {
-  #socket;
-  #pending = new Map();
-  #next = 1;
+try {
+  // Screen 1: the bare origin, which is what a person types.
+  await browser.navigate(origin);
+  const tokenScreen = await browser.waitForText('Connect to Mute', 'screen 1');
+  const explains = /terminal|prints|access link|restart|troubleshooting/i.test(tokenScreen);
+  await browser.shot('01-token-screen.png');
+  record('screen-1-token', {
+    rendered: true,
+    explainsWhereTheTokenComesFrom: explains,
+    text: redact(tokenScreen.slice(0, 400)),
+  });
 
-  static async open(port, browserPath) {
-    const socket = new WebSocket(`ws://127.0.0.1:${port}${browserPath}`);
-    await new Promise((resolve, reject) => {
-      socket.addEventListener('open', resolve, { once: true });
-      socket.addEventListener('error', () => reject(new Error('the browser socket refused')), {
-        once: true,
-      });
-    });
-    const cdp = new Cdp();
-    cdp.#socket = socket;
-    socket.addEventListener('message', (event) => {
-      const message = JSON.parse(String(event.data));
-      const waiter = cdp.#pending.get(message.id);
-      if (!waiter) return;
-      cdp.#pending.delete(message.id);
-      if (message.error) waiter.reject(new Error(`${message.error.message} (${waiter.method})`));
-      else waiter.resolve(message.result);
-    });
-    return cdp;
-  }
+  // Screen 2: the access link the server prints, which is the documented path. A fresh load,
+  // Because a same-document hash change would not run the app's start-up again.
+  await browser.navigate('about:blank');
+  await browser.navigate(`${origin}/#access=${key}`);
+  const onboarding = await browser.waitForText('Skip for now', 'screen 2');
+  const errorNotice = /could not|failed|error|went wrong/i.test(onboarding);
+  await browser.shot('02-onboarding-email.png');
+  record('screen-2-email', {
+    rendered: true,
+    errorNoticeVisible: errorNotice,
+    text: redact(onboarding.slice(0, 400)),
+  });
 
-  send(method, params = {}, sessionId) {
-    const id = this.#next++;
-    const payload = { id, method, params };
-    if (sessionId) payload.sessionId = sessionId;
-    this.#socket.send(JSON.stringify(payload));
-    return new Promise((resolve, reject) => {
-      this.#pending.set(id, { resolve, reject, method });
-      setTimeout(() => {
-        if (!this.#pending.has(id)) return;
-        this.#pending.delete(id);
-        reject(new Error(`${method} timed out`));
-      }, 30_000);
-    });
-  }
-
-  close() {
-    this.#socket.close();
-  }
-}
-
-async function main() {
-  mkdirSync(outDir, { recursive: true });
-  const profile = mkdtempSync(path.join(tmpdir(), 'first-run-profile-'));
-  const chrome = spawn(
-    chromeBin,
-    [
-      '--headless=new',
-      '--no-sandbox',
-      '--disable-gpu',
-      '--disable-dev-shm-usage',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--remote-debugging-port=0',
-      '--remote-allow-origins=*',
-      `--user-data-dir=${profile}`,
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-  let chromeError = '';
-  chrome.stderr.on('data', (chunk) => (chromeError += String(chunk)));
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  let port;
-  let browserPath;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      const [first, second] = readFileSync(portFile, 'utf8').split('\n');
-      port = Number(first);
-      browserPath = second?.trim();
-      if (port && browserPath) break;
-    } catch {
-      // The file appears once the browser is listening.
+  // Screen 3: the flow has to move on by itself, not stall.
+  const before = (await browser.visibleText()).slice(0, 120);
+  await browser.clickText('Skip for now');
+  let moved = false;
+  for (let attempt = 0; attempt < 150; attempt++) {
+    const now = (await browser.visibleText()).slice(0, 120);
+    if (now !== before) {
+      moved = true;
+      break;
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  if (!port || !browserPath) {
-    chrome.kill('SIGKILL');
-    throw new Error(`the browser never reported a debugging port: ${chromeError.slice(0, 400)}`);
-  }
-
-  const cdp = await Cdp.open(port, browserPath);
-  const steps = [];
-  const record = (step, detail) => {
-    steps.push({ step, ...detail });
-    console.log(JSON.stringify({ step, ...detail }));
-  };
-
-  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
-  const send = (method, params) => cdp.send(method, params, sessionId);
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Emulation.setDeviceMetricsOverride', {
-    width: 1440,
-    height: 900,
-    deviceScaleFactor: 1,
-    mobile: false,
+  await browser.shot('03-after-email-skip.png');
+  const afterSkip = await browser.visibleText();
+  record('screen-3-progress', {
+    advanced: moved,
+    freeTierOffered: afterSkip.includes('Free, no key needed'),
+    text: redact(afterSkip.slice(0, 400)),
   });
 
-  async function evaluate(expression) {
-    const result = await send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true,
-    });
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');
-    return result.result.value;
-  }
-
-  async function navigate(url) {
-    await send('Page.navigate', { url });
-    for (let attempt = 0; attempt < 150; attempt++) {
-      const ready = await evaluate("document.readyState === 'complete'");
-      if (ready) return;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    throw new Error(`the page never finished loading: ${redact(url)}`);
-  }
-
-  async function visibleText() {
-    return evaluate('document.body ? document.body.innerText : ""');
-  }
-
-  async function waitForText(needle, label) {
-    for (let attempt = 0; attempt < 200; attempt++) {
-      const text = await visibleText();
-      if (text.includes(needle)) return text;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
+  if (!moved)
     throw new Error(
-      `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 400))}`,
+      'onboarding did not move past the email step, which is the stall in the report',
     );
-  }
-
-  async function clickText(label) {
-    const clicked = await evaluate(`(() => {
-      const wanted = ${JSON.stringify(label)};
-      const nodes = [...document.querySelectorAll('button, a, [role="button"]')];
-      const hit = nodes.find((node) => (node.innerText || '').trim() === wanted)
-        ?? nodes.find((node) => (node.innerText || '').includes(wanted));
-      if (!hit) return false;
-      hit.click();
-      return true;
-    })()`);
-    if (!clicked) throw new Error(`no control labelled "${label}" on screen`);
-  }
-
-  async function shot(name) {
-    const text = await visibleText();
-    if (text.includes(key) || text.includes(encodedKey))
-      throw new Error(`${name}: the access key is on screen, refusing to capture`);
-    const { data } = await send('Page.captureScreenshot', {
-      format: 'png',
-      captureBeyondViewport: false,
-    });
-    writeFileSync(path.join(outDir, name), Buffer.from(data, 'base64'));
-  }
-
-  try {
-    // Screen 1: the bare origin, which is what a person types.
-    await navigate(origin);
-    const tokenScreen = await waitForText('Connect to Mute', 'screen 1');
-    const explains = /terminal|prints|access link|restart|troubleshooting/i.test(tokenScreen);
-    await shot('01-token-screen.png');
-    record('screen-1-token', {
-      rendered: true,
-      explainsWhereTheTokenComesFrom: explains,
-      text: redact(tokenScreen.slice(0, 400)),
-    });
-
-    // Screen 2: the access link the server prints, which is the documented path. A fresh load,
-    // Because a same-document hash change would not run the app's start-up again.
-    await navigate('about:blank');
-    await navigate(`${origin}/#access=${key}`);
-    const onboarding = await waitForText('Skip for now', 'screen 2');
-    const errorNotice = /could not|failed|error|went wrong/i.test(onboarding);
-    await shot('02-onboarding-email.png');
-    record('screen-2-email', {
-      rendered: true,
-      errorNoticeVisible: errorNotice,
-      text: redact(onboarding.slice(0, 400)),
-    });
-
-    // Screen 3: the flow has to move on by itself, not stall.
-    const before = (await visibleText()).slice(0, 120);
-    await clickText('Skip for now');
-    let moved = false;
-    for (let attempt = 0; attempt < 150; attempt++) {
-      const now = (await visibleText()).slice(0, 120);
-      if (now !== before) {
-        moved = true;
-        break;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    await shot('03-after-email-skip.png');
-    const afterSkip = await visibleText();
-    record('screen-3-progress', {
-      advanced: moved,
-      freeTierOffered: afterSkip.includes('Free, no key needed'),
-      text: redact(afterSkip.slice(0, 400)),
-    });
-
-    if (!moved)
-      throw new Error(
-        'onboarding did not move past the email step, which is the stall in the report',
-      );
-    if (!explains) {
-      console.error(
-        '::warning::the token screen does not say where the token comes from, which is screen 1 of the first-run report',
-      );
-    }
-  } finally {
-    cdp.close();
-    chrome.kill('SIGKILL');
-    rmSync(profile, { recursive: true, force: true });
-    const report = JSON.stringify({ steps }, null, 2);
-    if (report.includes(key) || report.includes(encodedKey))
-      throw new Error('the report carries the access key, so nothing is written');
-    writeFileSync(path.join(outDir, 'report.json'), report);
-  }
+  if (!explains)
+    console.error(
+      '::warning::the token screen does not say where the token comes from, which is screen 1 of the first-run report',
+    );
+} finally {
+  browser.close();
+  const report = JSON.stringify({ steps }, null, 2);
+  if (report.includes(key) || report.includes(encoded))
+    throw new Error('the report carries the access key, so nothing is written');
+  writeFileSync(path.join(outDir, 'report.json'), report);
 }
-
-main().catch((error) => {
-  console.error(`first-run-acceptance: ${String(error.message ?? error)}`);
-  process.exit(1);
-});
