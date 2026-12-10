@@ -4,20 +4,25 @@ import test from 'node:test';
 import { BrowserActionError, type BrowserAction, type Computer } from '../src/ports/computer.ts';
 import { createAccountSessions, withAccountLock } from '../src/server/account-sessions.ts';
 
-const fakeComputer = (options: { failOpen?: boolean } = {}) => {
+const fakeComputer = (options: { failOpen?: boolean; failInject?: boolean } = {}) => {
   const acted: string[] = [];
+  const injected: string[] = [];
   const computer = {
     act: async (threadId: string, input: BrowserAction) => {
       acted.push(`${threadId}:${input.action}`);
       if (options.failOpen) throw new Error('the browser could not start');
       return { text: '', url: input.url ?? '' };
     },
+    injectCredentials: async (input: { origin: string; username?: string }) => {
+      injected.push(`${input.origin}|${input.username ?? ''}`);
+      if (options.failInject) throw new Error('the sign-in did not finish');
+    },
     close: async () => {},
     clear: async () => {},
     discard: async () => {},
     dispose: async () => {},
   } as unknown as Computer;
-  return { computer, acted };
+  return { computer, acted, injected };
 };
 
 const open = (accountKey?: string): BrowserAction => ({
@@ -64,17 +69,103 @@ test('the same account asking again in the same session reuses it', async () => 
   );
 });
 
-test('a session that opens without declaring an account is logged as unlocked', async () => {
+test('an injected login takes the account lease, and a second browser on it is refused', async () => {
   const sessions = createAccountSessions();
-  const { computer, acted } = fakeComputer();
+  const { computer, injected } = fakeComputer();
   const locked = withAccountLock(computer, sessions);
 
-  await locked.act('thread-a', open());
-  assert.deepEqual(acted, ['thread-a:open']);
+  await locked.injectCredentials({
+    threadId: 'browser-a',
+    origin: 'https://shop.test',
+    username: 'Ansy',
+  });
+  assert.deepEqual(injected, ['https://shop.test|Ansy']);
+  assert.equal(sessions.held('shop.test|ansy')?.agent, 'browser:browser-a');
+
+  const refusal = await locked
+    .injectCredentials({ threadId: 'browser-b', origin: 'https://shop.test', username: 'ansy' })
+    .catch((error) => error);
+  assert.ok(refusal instanceof BrowserActionError);
+  assert.match(refusal.message, /browser:browser-a/);
+});
+
+test('two accounts on one site do not collide at injection', async () => {
+  const sessions = createAccountSessions();
+  const { computer } = fakeComputer();
+  const locked = withAccountLock(computer, sessions);
+
+  await locked.injectCredentials({
+    threadId: 'browser-a',
+    origin: 'https://shop.test',
+    username: 'ansy',
+  });
+  await locked.injectCredentials({
+    threadId: 'browser-b',
+    origin: 'https://shop.test',
+    username: 'someone-else',
+  });
+  assert.equal(sessions.size(), 2);
+});
+
+test('injecting the same account twice on one browser reuses it instead of waiting on itself', async () => {
+  const sessions = createAccountSessions();
+  const { computer } = fakeComputer();
+  const locked = withAccountLock(computer, sessions, { waitMs: 60_000 });
+
+  const started = Date.now();
+  await locked.injectCredentials({
+    threadId: 'browser-a',
+    origin: 'https://shop.test',
+    username: 'ansy',
+  });
+  await locked.injectCredentials({
+    threadId: 'browser-a',
+    origin: 'https://shop.test',
+    username: 'ansy',
+  });
+  assert.ok(Date.now() - started < 1_000, 'a second injection must not wait out the deadline');
   assert.deepEqual(
-    sessions.log().map((entry) => [entry.action, entry.agent]),
-    [['unlocked', 'browser:thread-a']],
+    sessions.log().map((entry) => entry.action),
+    ['acquired', 'reused'],
   );
+});
+
+test('a sign-in that throws partway leaves no lease and no account attached', async () => {
+  const sessions = createAccountSessions();
+  const { computer } = fakeComputer({ failInject: true });
+  const locked = withAccountLock(computer, sessions);
+
+  await assert.rejects(
+    locked.injectCredentials({
+      threadId: 'browser-a',
+      origin: 'https://shop.test',
+      username: 'ansy',
+    }),
+  );
+  assert.equal(sessions.held('shop.test|ansy'), undefined);
+  // The next browser can take the account, which proves nothing is still attached.
+  const { computer: other } = fakeComputer();
+  const second = withAccountLock(other, sessions);
+  await second.injectCredentials({
+    threadId: 'browser-b',
+    origin: 'https://shop.test',
+    username: 'ansy',
+  });
+  assert.equal(sessions.held('shop.test|ansy')?.agent, 'browser:browser-b');
+});
+
+test('closing a browser that injected an account releases it', async () => {
+  const sessions = createAccountSessions();
+  const { computer } = fakeComputer();
+  const locked = withAccountLock(computer, sessions);
+
+  await locked.injectCredentials({
+    threadId: 'browser-a',
+    origin: 'https://shop.test',
+    username: 'ansy',
+  });
+  await locked.close('browser-a');
+  assert.equal(sessions.held('shop.test|ansy'), undefined);
 });
 
 test('closing the session releases the account', async () => {

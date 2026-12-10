@@ -12,7 +12,12 @@
  * default path rather than a fresh sign-in.
  */
 
-import { BrowserActionError, type BrowserAction, type Computer } from '../ports/computer.ts';
+import {
+  BrowserActionError,
+  type BrowserAction,
+  type Computer,
+  type CredentialInput,
+} from '../ports/computer.ts';
 
 export type AccountSessionEntry = {
   at: number;
@@ -104,14 +109,8 @@ export function createAccountSessions(options: { logLimit?: number; now?: () => 
     }
   }
 
-  /** A session that opened without declaring its account. Recorded so the omission shows. */
-  function noteUnlocked(agent: string, detail?: string) {
-    record({ at: now(), account: '', agent, action: 'unlocked', detail });
-  }
-
   return {
     acquire,
-    noteUnlocked,
     held: heldBy,
     log: () => entries.slice(),
     size: () => held.size,
@@ -123,12 +122,15 @@ export type AccountSessions = ReturnType<typeof createAccountSessions>;
 /**
  * Put the account lock in front of a browser.
  *
- * An `open` that carries an accountKey takes the lease before the page opens and keeps it
- * until that session closes, so a second agent on the same account is refused instead of
- * signing in again. Every way a session ends releases the lease: close, clear, discard,
- * dispose, an abort, and an open that throws. An open with no accountKey still runs, and is
- * logged as unlocked, so an account-touching session that forgot to declare itself is
- * visible afterwards rather than silent.
+ * The account identity exists when a login is injected, not when the page opens: an open
+ * carries no account, and resolving the vault before the open would put the vault on the
+ * critical path of every plain page. So the lease is taken in `injectCredentials`, keyed by
+ * the site and username being injected, and it is held until that session ends.
+ *
+ * Every way a session ends releases the lease: close, clear, discard, dispose, a sign-in that
+ * throws partway, and an `open` that carries an `accountKey` and then fails. An `open` with no
+ * account attached runs as a plain page, which is harmless because no account-scoped action
+ * can run in it yet.
  */
 export function withAccountLock(
   computer: Computer,
@@ -137,6 +139,8 @@ export function withAccountLock(
 ): Computer {
   const agentFor = options.agentFor ?? ((browserId: string) => `browser:${browserId}`);
   const leases = new Map<string, Map<string, AccountSessionLease>>();
+  // The account the injected login attached to this browser. One identity, read by both the lease and the label, so the lock never keys on a second derivation of the same login.
+  const attached = new Map<string, string>();
   const heldByBrowser = (browserId: string) => {
     const current = leases.get(browserId) ?? new Map<string, AccountSessionLease>();
     leases.set(browserId, current);
@@ -144,34 +148,76 @@ export function withAccountLock(
   };
   const releaseBrowser = (browserId: string) => {
     const current = leases.get(browserId);
-    if (!current) return;
-    for (const lease of current.values()) lease.release();
-    leases.delete(browserId);
+    if (current) {
+      for (const lease of current.values()) lease.release();
+      leases.delete(browserId);
+    }
+    attached.delete(browserId);
+  };
+  const takeLease = async (browserId: string, accountKey: string, signal?: AbortSignal) => {
+    const current = heldByBrowser(browserId);
+    const held = current.get(accountKey);
+    // The same browser asking again is the reuse path inside `acquire`: it returns the lease it
+    // already holds for this agent instead of queueing behind itself, and records the reuse.
+    const result = await sessions.acquire(accountKey, agentFor(browserId), {
+      waitMs: options.waitMs ?? 0,
+      signal,
+    });
+    if (!result.ok) throw new BrowserActionError('browser_account_in_use', result.reason);
+    if (!held) current.set(accountKey, result.lease);
+    return { lease: result.lease, reused: held !== undefined || result.lease.reused };
+  };
+  const dropLease = (browserId: string, accountKey: string, lease: AccountSessionLease) => {
+    lease.release();
+    const current = leases.get(browserId);
+    current?.delete(accountKey);
+    if (current && current.size === 0) leases.delete(browserId);
+  };
+  // The identity of a login that is about to be injected: the site plus the username it uses, which is what the vault-less case has and what two accounts on one site differ by.
+  const accountKeyFor = (input: CredentialInput) => {
+    let host = input.origin;
+    try {
+      host = new URL(input.origin).host.toLowerCase();
+    } catch {
+      // An origin that does not parse is still an identity; keep it as given.
+    }
+    const username = (input.username ?? '').trim().toLowerCase();
+    return username ? `${host}|${username}` : host;
   };
 
   return {
     ...computer,
     async act(browserId: string, input: BrowserAction, signal?: AbortSignal) {
       if (input.action !== 'open') return computer.act(browserId, input, signal);
-      const accountKey = input.accountKey;
-      if (!accountKey) {
-        sessions.noteUnlocked(agentFor(browserId), input.url);
-        return computer.act(browserId, input, signal);
-      }
-      const result = await sessions.acquire(accountKey, agentFor(browserId), {
-        waitMs: options.waitMs ?? 0,
-        signal,
-      });
-      if (!result.ok) throw new BrowserActionError('browser_account_in_use', result.reason);
-      const current = heldByBrowser(browserId);
-      const previous = current.get(accountKey);
-      if (previous && previous.since !== result.lease.since) previous.release();
-      current.set(accountKey, result.lease);
+      const accountKey = input.accountKey ?? attached.get(browserId);
+      if (!accountKey) return computer.act(browserId, input, signal);
+      const { lease, reused } = await takeLease(browserId, accountKey, signal);
       try {
         return await computer.act(browserId, input, signal);
       } catch (error) {
-        result.lease.release();
-        current.delete(accountKey);
+        if (!reused) dropLease(browserId, accountKey, lease);
+        throw error;
+      }
+    },
+    async injectCredentials(input: CredentialInput, signal?: AbortSignal) {
+      // The browser this login belongs to travels inside the input, under the protocol's own name
+      // for it: `threadId` on CredentialInput is the browser id, the same id every other method
+      // on this port takes as its first argument.
+      const accountKey = accountKeyFor(input);
+      const previous = attached.get(input.threadId);
+      if (previous !== undefined && previous !== accountKey) {
+        // A different account takes over this browser: the old lease ends with the old session.
+        const stale = leases.get(input.threadId)?.get(previous);
+        if (stale) dropLease(input.threadId, previous, stale);
+      }
+      const { lease, reused } = await takeLease(input.threadId, accountKey, signal);
+      attached.set(input.threadId, accountKey);
+      try {
+        return await computer.injectCredentials(input, signal);
+      } catch (error) {
+        // A sign-in that fails partway leaves no account attached, and no lease behind it.
+        if (!reused) dropLease(input.threadId, accountKey, lease);
+        if (attached.get(input.threadId) === accountKey) attached.delete(input.threadId);
         throw error;
       }
     },
