@@ -66,30 +66,63 @@ const notSaved = (rejected: Rejection[]) =>
       return `${rejections[reason]}${count > 1 ? ` (${count})` : ''}`;
     })
     .join('; ')}.`;
+const rememberRef = z.union([
+  z.string(),
+  z
+    .object({
+      role: z.string().optional(),
+      text: z.string().optional(),
+      content: z.string().optional(),
+    })
+    .strict()
+    // A model writes `content` as naturally as `text`, so the two are one field under two names.
+    // One of them names the message; both at once, or neither, is refused by name.
+    .transform((value, ctx) => {
+      if (value.text !== undefined && value.content !== undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Give the message text once: text or content, not both.',
+        });
+        return z.NEVER;
+      }
+      const text = value.text ?? value.content;
+      if (text === undefined) {
+        ctx.addIssue({ code: 'custom', message: 'A message reference needs text or content.' });
+        return z.NEVER;
+      }
+      return text;
+    }),
+]);
 export const rememberInput = z
   .object({
     messages: z
-      .array(
-        z.union([
-          z.string(),
-          z.object({ role: z.string().optional(), text: z.string() }).strict(),
-        ]),
-      )
+      .array(rememberRef)
       .max(batchSize - recentMessages)
       .optional(),
   })
   .strict();
-/** A model sometimes sends the message itself instead of its id, as {role,text}. Resolve those
- *  against the owner messages already read, so the call saves instead of failing validation. */
-export const messageIds = (
-  entries: readonly (string | { text: string })[],
-  messages: readonly { id: string; text: string }[],
-) =>
-  entries.map((entry) =>
-    typeof entry === 'string'
-      ? entry
-      : (messages.find((message) => message.text === entry.text)?.id ?? ''),
+/** The references a memory_learn call names: message ids, and messages given as objects. */
+export function rememberRefs(raw: unknown): string[] {
+  return rememberInput.parse(raw).messages ?? [];
+}
+
+/** The owner messages a set of references names: a message id names itself, and any other
+ *  string names the owner message whose text it repeats exactly. A reference that names no
+ *  message is reported back so the call can refuse it instead of guessing. */
+export function resolveMessageRefs(
+  refs: readonly string[],
+  candidates: readonly { id: string; text: string }[],
+): { ids: string[]; unmatched: string[] } {
+  const resolved = refs.map((ref) =>
+    z.uuid().safeParse(ref).success
+      ? ref
+      : candidates.find((candidate) => candidate.text === ref)?.id,
   );
+  return {
+    ids: [...new Set(resolved.filter((id): id is string => Boolean(id)))],
+    unmatched: refs.filter((_, index) => !resolved[index]),
+  };
+}
 
 export function createMemoryLearning(options: {
   pool: Pool;
@@ -176,15 +209,30 @@ export function createMemoryLearning(options: {
     signal?: AbortSignal,
   ) {
     signal?.throwIfAborted();
-    const input = rememberInput.parse(raw);
+    const refs = rememberRefs(raw);
     if (!sourceMessageId) throw new Error('Only a message from the owner can save to memory.');
     if (!options.curator.configured) throw new Error('Saving to memory needs the memory model.');
     const tree = await options.memory.load();
     if (!tree.enabled) throw new Error('Memory is turned off.');
-    const requested = input.messages ?? [];
-    const ids = [
-      ...new Set(requested.filter((entry): entry is string => typeof entry === 'string')),
-    ].filter((id) => id !== sourceMessageId && z.uuid().safeParse(id).success);
+    const candidates = refs.some((ref) => !z.uuid().safeParse(ref).success)
+      ? (
+          await options.pool.query(
+            `WITH source AS (SELECT thread_id FROM messages WHERE id=$2 AND owner_id=$1 AND role='user')
+             SELECT m.id,m.text FROM messages m, source
+             WHERE m.owner_id=$1 AND m.role='user' AND NOT ${withdrawnSql('m')}
+               AND m.thread_id IS NOT DISTINCT FROM source.thread_id
+             ORDER BY m.created_at DESC,m.id DESC LIMIT 50`,
+            [options.ownerId, sourceMessageId],
+          )
+        ).rows
+      : [];
+    const resolved = resolveMessageRefs(refs, candidates);
+    if (resolved.unmatched.length)
+      throw new Error(
+        `memory_learn could not use ${resolved.unmatched.length} of the given messages. Pass the id of an older owner message, or its text exactly as the owner wrote it. memory_learn already reads the current message and the owner's last ${recentMessages} messages in this conversation, so call it without messages for those. Nothing was saved.`,
+      );
+    const named = resolved.ids.filter((id) => id !== sourceMessageId);
+    const ids = named;
     const required = [...ids, sourceMessageId];
     const { rows } = await options.pool.query(
       `WITH source AS (SELECT thread_id,created_at FROM messages WHERE id=$3 AND owner_id=$1 AND role='user'),
@@ -196,9 +244,6 @@ export function createMemoryLearning(options: {
       [options.ownerId, required, sourceMessageId],
     );
     const messages: OwnerText[] = rows.filter((row) => !unsafe(row.text));
-    const named = [...new Set(messageIds(requested, messages))].filter(
-      (id) => id && id !== sourceMessageId,
-    );
     const clicked = await options.pool.query(
       'SELECT 1 FROM messages WHERE id=$2 AND owner_id=$1 AND approval_answer IS NOT NULL',
       [options.ownerId, sourceMessageId],
@@ -261,12 +306,13 @@ export function createMemoryLearning(options: {
       ),
     );
     report(changes, 'agent');
-    return {
-      saved: changes.flatMap(({ operation, path, text }) =>
-        operation === 'save' ? [{ path, text }] : [],
-      ),
-      archived: changes.flatMap(({ operation, path }) => (operation === 'archive' ? [path] : [])),
-    };
+    const saved = changes.flatMap(({ operation, path, text }) =>
+      operation === 'save' ? [{ path, text }] : [],
+    );
+    const archived = changes.flatMap(({ operation, path }) =>
+      operation === 'archive' ? [path] : [],
+    );
+    return { saved, archived };
   }
 
   async function reflect() {
