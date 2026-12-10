@@ -18,6 +18,9 @@ export interface TranslationEngineResult {
   text: string;
   /** The model that produced it, for the log line. */
   model: string;
+  /** What the request cost, when the engine reports it, so a line's price is a number. */
+  promptTokens?: number;
+  completionTokens?: number;
 }
 
 export type TranslationEngineRun = (
