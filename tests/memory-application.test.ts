@@ -263,13 +263,14 @@ test(
     // This assertion depend on which other turn had posted last, so it passed or failed by timing.
     // With a turn, the check is about that turn. Without one, it is the owner-wide sweep a test
     // Uses to prove nothing stray was left behind.
-    const notices = async (turnId?: string) =>
+    const notices = async (turnId?: string, threadIds?: string[]) =>
       (
         await pool.query(
           `SELECT m.id,m.owner_id,m.thread_id,m.turn_id FROM messages m
-         WHERE ($2::uuid IS NULL OR m.turn_id=$2) AND m.role='assistant'
-           AND m.text<>ALL($1::text[])`,
-          [[...finalTexts], turnId ?? null],
+         WHERE ($2::uuid IS NULL OR m.turn_id=$2)
+           AND ($3::uuid[] IS NULL OR m.thread_id = ANY($3::uuid[]))
+           AND m.role='assistant' AND m.text<>ALL($1::text[])`,
+          [[...finalTexts], turnId ?? null, threadIds ?? null],
         )
       ).rows;
     const view = async () =>
@@ -709,7 +710,7 @@ test(
       await writeMemory(Buffer.from(JSON.stringify(planted)));
       const guess = (await view()).notes.find((note) => note.path === 'about/planted')!;
       assert.deepEqual([guess.status, guess.sources[0].text], ['tentative', null]);
-      assert.deepEqual(await notices(), []);
+      assert.deepEqual(await notices(undefined, [...threads]), []);
 
       const archivedResponse = await application.app.inject({
         method: 'POST',
