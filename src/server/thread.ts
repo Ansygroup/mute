@@ -95,7 +95,7 @@ import {
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
-import { deferredReply } from '../shared/deferred-reply.ts';
+import { deferredReply, unfinishedReply } from '../shared/deferred-reply.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
 import {
   runCeilingCalls,
@@ -3419,6 +3419,15 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           new Error(`The turn ended with a promise instead of a result: ${deferred}`),
           { deferred: true },
         );
+    }
+    // A turn that stopped at the model-call cap ran tools, so it passes the check above, and it
+    // Still ended with the work open: the reply says so, and the record must say it too.
+    if (result.status === 'succeeded') {
+      const unfinished = unfinishedReply(result.spokenReply ?? '');
+      if (unfinished)
+        throw Object.assign(new Error(`The turn ended unfinished: ${unfinished}`), {
+          deferred: true,
+        });
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));

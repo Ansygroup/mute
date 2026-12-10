@@ -39,3 +39,11 @@ test('the turn record fails a deferred reply, and only when no tool succeeded', 
   assert.match(thread, /result\.status === 'succeeded' && !result\.toolsRan/);
   assert.match(thread, /deferredReply\(result\.spokenReply \?\? ''\)/);
 });
+
+test('a turn stopped at the model-call cap is unfinished, not a result', async () => {
+  const { unfinishedReply } = await import('../src/shared/deferred-reply.ts');
+  const capped =
+    'Done so far: workspace_read, bash ran. I made 4 model calls, the most one turn takes on the free tier, and the request is not finished. Still open: the steps after those. Send "continue" and I will carry on from here.';
+  assert.equal(unfinishedReply(capped), 'stopped at the model-call cap');
+  assert.equal(unfinishedReply('The heading is Example Domain.'), undefined);
+});
