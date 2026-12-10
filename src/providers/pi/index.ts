@@ -442,7 +442,7 @@ function stableRequestCache(
                 const declared = rest as typeof tool & { function?: { description?: string } };
                 return declared.function
                   ? { ...declared, function: requestTool(declared.function) }
-                  : requestTool(declared);
+                  : requestTool(declared as { description?: string; detail?: string });
               }),
             }
           : {}),
@@ -524,8 +524,8 @@ function normalizeToolSchemas(pi: ExtensionAPI) {
       message.role === 'system' && message.toolsAdded
         ? {
             ...message,
-            // A tool announced after it was loaded carries its declaration only: the guidance
-            // behind it belongs to the search index and the mute tool, never to a request.
+            // A tool announced after it was loaded carries its declaration only.
+            // The guidance belongs to the search index and the mute tool, not to a request.
             toolsAdded: message.toolsAdded.map((tool) => ({
               ...requestTool(tool),
               parameters: providerToolSchema(tool.parameters) as typeof tool.parameters,
