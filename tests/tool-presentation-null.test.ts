@@ -4,7 +4,7 @@ import Ajv from 'ajv';
 import { openSchema } from '../src/providers/pi/index.ts';
 
 // The declaration a provider sees for an argument it must not validate. Measured 2026-12-10:
-// groq answered `presentation: null` and the turn failed with
+// Groq answered `presentation: null` and the turn failed with
 // "parameters for tool send_message did not match schema: errors: ['/presentation': expected object, but got null]".
 const validate = new Ajv({ strict: false }).compile(openSchema);
 
