@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { readFile, stat, statfs } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -75,7 +76,7 @@ async function portFree(port: number): Promise<boolean> {
 
 const info = await packageInfo();
 const dataRoot = resolve(process.env.NOD_DATA_ROOT || resolve(root, '.local'));
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 4310);
 const facts: DoctorFacts = {
   node: process.versions.node,
   nodeRequired: info.nodeRequired,
@@ -88,7 +89,7 @@ const facts: DoctorFacts = {
   channels: { state: 'unknown' },
   disk: await freeSpace(dataRoot),
   port: { port, free: await portFree(port) },
-  build: { present: existsSync(resolve(root, 'dist', 'index.html')) },
+  build: { present: existsSync(resolve(root, 'dist', 'web')) },
 };
 
 const { checks, ok } = doctorReport(facts);
@@ -96,7 +97,8 @@ const width = Math.max(...checks.map((check) => check.title.length));
 for (const check of checks) {
   const mark = check.state === 'ok' ? 'ok  ' : check.state === 'fail' ? 'FAIL' : check.state;
   console.log(`${mark.padEnd(5)} ${check.title.padEnd(width)}  ${check.detail}`);
-  if (check.state === 'fail' && check.next) console.log(`${' '.repeat(6)}${' '.repeat(width)}  -> ${check.next}`);
+  if (check.state === 'fail' && check.next)
+    console.log(`${' '.repeat(6)}${' '.repeat(width)}  -> ${check.next}`);
 }
 console.log('');
 console.log(doctorSummary(facts, checks));

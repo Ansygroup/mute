@@ -13,17 +13,19 @@ To run Mute on a VPS, cloud VM, or Mac mini and reach it from other devices, use
 
 ## Requirements
 
-| You need         | Version or detail                                                                                                                                                    |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js          | 24.21.0 or newer                                                                                                                                                     |
-| pnpm             | 10.34.5, enabled through Corepack                                                                                                                                    |
-| Docker           | With Compose v2 and the Buildx plugin, running. For a Docker VM such as Colima, start with two CPUs and 8 GB of memory.                                              |
-| Git              | Any recent version                                                                                                                                                   |
-| Model connection | A [supported model service](/connect/models/) with its required credentials, a ChatGPT plan that supports sign-in, or a [local model](/connect/local-models/) server |
+| You need         | Version or detail                                                                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js          | 24.21.0 or newer                                                                                                                                                                                                                                                     |
+| pnpm             | 10.34.5, enabled through Corepack                                                                                                                                                                                                                                    |
+| Docker           | With Compose v2 and the Buildx plugin, running. For a Docker VM such as Colima, start with two CPUs and 8 GB of memory.                                                                                                                                              |
+| Git              | Any recent version                                                                                                                                                                                                                                                   |
+| Model connection | Nothing at all if you want the free tier: the first run offers "Free, no key needed". Otherwise a [supported model service](/connect/models/) with its required credentials, a ChatGPT plan that supports sign-in, or a [local model](/connect/local-models/) server |
 
 ## What `pnpm start` runs
 
-`pnpm start` installs dependencies when they changed, builds the web app and starts four Docker containers: PostgreSQL, the workspace, the workspace's firewall and the browser. Then it starts the Mute server, which serves the web app on `127.0.0.1`.
+On the first run, before it does anything else, `pnpm start` creates `.env` from `.env.example` and the data folder `.local/`, so both are there even if the install stops. Then it checks Docker: if Docker is not running, it stops and prints the same sentence every time ("Mute needs Docker running. Install Docker Desktop and start it, then run pnpm start again.") with the download link, instead of a raw `spawn docker` error.
+
+With Docker running, `pnpm start` installs dependencies when they changed, builds the web app and starts four Docker containers: PostgreSQL, the workspace, the workspace's firewall and the browser. Then it starts the Mute server, which serves the web app on `127.0.0.1:4310`, or `PORT` if you set one.
 
 ```mermaid
 flowchart LR

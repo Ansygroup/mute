@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Configuration, Connection } from '../../../../shared/contracts';
 import {
+  connectionsUnavailable,
   onboardingCalendarProviders,
   onboardingEmailProviders,
   reconnectable,
@@ -102,7 +103,7 @@ export function PersonalConnection({
     : !configuration.data || !apps.data
       ? 'Couldn’t check your app connections.'
       : !configuration.data.integrationsReady
-        ? `${kind === 'email' ? 'Email' : 'Calendar'} connections aren’t available right now.`
+        ? connectionsUnavailable(kind)
         : '';
   const canConnect = (slug: PersonalProvider) => {
     const entry = providers.find((item) => item.slug === slug)!;
@@ -302,7 +303,7 @@ export function PersonalConnection({
             );
           })}
         </div>
-        {!connected && <p className="ob-personal-muted">{note}</p>}
+        {!connected && !unavailable && <p className="ob-personal-muted">{note}</p>}
         {unavailable && (
           <div className="ob-personal-retry">
             <p className="ob-personal-muted">{unavailable}</p>
