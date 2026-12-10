@@ -23,6 +23,12 @@ import { logFailure } from './failure-log.ts';
 import type { createAppGrantVault } from './vault-app-grants.ts';
 import type { TurnRef } from './thread.ts';
 import { isIntegrationFile } from './integration-files.ts';
+import {
+  craftBridge,
+  craftBridgeTools,
+  craftToolAllowed,
+  isCraftBridgeEndpoint,
+} from './craft-bridge.ts';
 import { redactSecretText } from './redaction.ts';
 import { connectedCliArgv } from './cli-argv-policy.ts';
 import type { AnalyticsEvent, CaptureAnalytics } from './analytics.ts';
@@ -1533,21 +1539,34 @@ export async function createDiscoveredConnections(
         [owner],
       )
     ).rows;
+    // The bridge is started the first time a connection points at it, and stays up.
+    if (
+      rows.some((row) =>
+        row.paths.some((path) => path.kind === 'mcp' && isCraftBridgeEndpoint(path.endpoint)),
+      )
+    )
+      craftBridge.start();
     const loaded = await Promise.all(
       rows.flatMap((row) =>
         row.paths.flatMap((path) =>
           path.kind === 'mcp'
             ? [
                 catalog(row, path, AbortSignal.timeout(20_000), true).then(
-                  ({ tools, instructions }): ConnectedMcpServer => ({
-                    connectionId: row.id,
-                    pathId: path.id,
-                    service: row.service,
-                    name: row.display_name ?? row.name,
-                    accountName: row.account_name,
-                    ...(instructions ? { instructions } : {}),
-                    tools,
-                  }),
+                  ({ tools, instructions }): ConnectedMcpServer => {
+                    // The bridge runs its server with --allow-run, so the app is the gate:
+                    // Only the tools in craftBridgeTools are ever offered to the model.
+                    const craft = isCraftBridgeEndpoint(path.endpoint);
+                    return {
+                      connectionId: row.id,
+                      pathId: path.id,
+                      service: row.service,
+                      name: row.display_name ?? row.name,
+                      accountName: row.account_name,
+                      ...(instructions ? { instructions } : {}),
+                      tools: craft ? tools.filter((tool) => craftToolAllowed(tool.name)) : tools,
+                      ...(craft ? { allowlist: [...craftBridgeTools] } : {}),
+                    };
+                  },
                   () => undefined,
                 ),
               ]
@@ -1793,11 +1812,23 @@ export async function createDiscoveredConnections(
               /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`,
             )
             .pipe(z.url({ protocol: /^https?$/ }).max(2048)),
-          auth: z.enum(['oauth', 'bearer', 'x-api-key']),
+          // `none` is only for a server on this machine: loopback has no network in front of it.
+          auth: z.enum(['oauth', 'bearer', 'x-api-key', 'none']),
           clientIdRequired: z.boolean().optional(),
         })
         .strict()
         .refine((value) => !value.clientIdRequired || value.auth === 'oauth')
+        .refine(
+          (value) =>
+            value.auth !== 'none' ||
+            ['127.0.0.1', 'localhost', '[::1]'].includes(
+              new URL(
+                /^[a-z][a-z0-9+.-]*:\/\//i.test(value.endpoint)
+                  ? value.endpoint
+                  : `https://${value.endpoint}`,
+              ).hostname,
+            ),
+        )
         .safeParse(request.body);
       if (!parsed.success) {
         const field = parsed.error.issues[0]?.path[0];

@@ -1438,13 +1438,15 @@ export function mcpToolNames(servers: NonNullable<RuntimeContext['mcpServers']>)
   return mcpNamespaces(servers).map(({ server, namespace }) => ({
     server,
     namespace,
-    tools: server.tools.map((tool) => {
-      const base = `mcp__${namespace}__${mcpPart(tool.name)}`.slice(0, 60);
-      let name = base;
-      for (let count = 2; names.has(name); count++) name = `${base}_${count}`;
-      names.add(name);
-      return { tool, name };
-    }),
+    tools: server.tools
+      .filter((tool) => !server.allowlist || server.allowlist.includes(tool.name))
+      .map((tool) => {
+        const base = `mcp__${namespace}__${mcpPart(tool.name)}`.slice(0, 60);
+        let name = base;
+        for (let count = 2; names.has(name); count++) name = `${base}_${count}`;
+        names.add(name);
+        return { tool, name };
+      }),
   }));
 }
 

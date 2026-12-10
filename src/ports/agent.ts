@@ -80,6 +80,8 @@ export interface ConnectedMcpServer {
   accountName: string;
   instructions?: string;
   tools: DiscoveredTool[];
+  /** When set, only these tool names are offered to the model. */
+  allowlist?: string[];
 }
 
 export interface RuntimeContext {
