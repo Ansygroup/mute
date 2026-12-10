@@ -21,7 +21,7 @@
     },
     "icon": {
       "type": "string",
-      "pattern": "^\\.\\/io\\.n8n\\.nod\\/(?:[a-zA-Z0-9_-]+\\/)*[a-zA-Z0-9_-]+\\.(?:svg|png|webp)$"
+      "pattern": "^\\.\\/io\\.mute\\.mute\\/(?:[a-zA-Z0-9_-]+\\/)*[a-zA-Z0-9_-]+\\.(?:svg|png|webp)$"
     },
     "categories": {
       "default": [],

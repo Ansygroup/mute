@@ -22,7 +22,7 @@ export function integrationNotice(brokerOrigin: string, app?: string) {
   const label = app?.trim();
   const name = label ? escapeHtml(label) : undefined;
   const managed = brokerOrigin === defaultConnectionService;
-  const service = managed ? 'n8n' : escapeHtml(new URL(brokerOrigin).host);
+  const service = managed ? 'automation' : escapeHtml(new URL(brokerOrigin).host);
   const kept = managed
     ? 'Composio can keep a copy for up to a year.'
     : 'That service sets what Composio keeps.';

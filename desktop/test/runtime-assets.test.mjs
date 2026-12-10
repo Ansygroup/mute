@@ -938,8 +938,8 @@ async function releaseFixture(
     join(scripts, 'prepare-desktop-release.mjs'),
   );
   await mkdir(join(root, 'deployment/n8n'), { recursive: true });
-  await writeFile(join(root, 'deployment/n8n/install.sh'), 'exit 0\n');
-  await writeFile(join(root, 'deployment/n8n/install.ps1'), 'Write-Output "Synthetic"\n');
+  await writeFile(join(root, 'deployment/release/install.sh'), 'exit 0\n');
+  await writeFile(join(root, 'deployment/release/install.ps1'), 'Write-Output "Synthetic"\n');
   if (plan) {
     const { runtimeInputs } = await import('../scripts/runtime-inputs.mjs');
     const input = await runtimeInputs();
@@ -1202,7 +1202,7 @@ save();
   await writeFile(
     network,
     String.raw`import { readFileSync, writeFileSync } from 'node:fs';
-import { checkRedirect, checkRequest, releaseResponse } from ${JSON.stringify(new URL('../../deployment/n8n/desktop-releases.mjs', import.meta.url).href)};
+import { checkRedirect, checkRequest, releaseResponse } from ${JSON.stringify(new URL('../../deployment/release/desktop-releases.mjs', import.meta.url).href)};
 const broker = (state, url, source) => {
   const path = url.pathname.slice(new URL(source).pathname.length + 1).split('/');
   const params = path[0] === 'tags' ? { tag: path[1] } : Object.fromEntries([['releaseId', path[1]], ['assetId', path[3]], ['filename', path[4]]].filter(([, value]) => value !== undefined));

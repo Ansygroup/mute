@@ -3,7 +3,7 @@
 Reading a reference site's design system, measured on three of our own demo sites.
 The reader is `designlang` (npm `designlang@13.4.1`, MIT, no account, no API key). It reaches the
 conversation as a bundled CLI app at `src/apps/designlang`, the same shape as every other app in
-the catalog: `plugin.json`, `io.n8n.nod/app.json`, a read-only JSON contract and an icon. The
+the catalog: `plugin.json`, `io.mute.mute/app.json`, a read-only JSON contract and an icon. The
 catalog required at least one environment variable for a CLI app until this change, which no
 unauthenticated CLI can honestly declare, so an empty environment is now accepted only when the
 contract declares `credentials: "none"`, and a contract that declares none beside a declared

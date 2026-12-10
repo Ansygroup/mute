@@ -7451,7 +7451,8 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
     update: { file: `nod-${arch}.zip`, bytes: 1000, sha256: 'e'.repeat(64) },
   };
   const base = sourceUrl || 'https://github.com/Ansygroup/mute/releases';
-  const direct = (tag, file) => `https://github.com/Ansygroup/mute/releases/download/${tag}/${file}`;
+  const direct = (tag, file) =>
+    `https://github.com/Ansygroup/mute/releases/download/${tag}/${file}`;
   const alias = `https://github.com/Ansygroup/mute/releases/latest/download/${name('release')}`;
   const redirects = new Map([[alias, direct(release.tag_name, name('release'))]]);
   const feed = { url: direct(release.tag_name, `nod-${arch}.zip`), name: 'Nod 0.2.0' };
@@ -7577,7 +7578,9 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   const macUpdate = await mac.source.latest('0.1.0');
   assert(mac.calls.includes(mac.alias));
   assert(
-    mac.calls.includes('https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/release.json'),
+    mac.calls.includes(
+      'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/release.json',
+    ),
   );
   assert(
     mac.calls.some((url) =>
@@ -12255,7 +12258,7 @@ test('startup bug reports open without the engine and refuse other renderer fram
     startupFeedbackAction: async (message) => {
       calls.push(message);
       return message.action === 'context'
-        ? { enabled: true, recipient: 'n8n', pending: null }
+        ? { enabled: true, recipient: 'automation', pending: null }
         : null;
     },
   });
@@ -12282,7 +12285,7 @@ test('startup bug reports open without the engine and refuse other renderer fram
   );
   assert.throws(() => action({ ...event, sender: {} }, 'context'), /unavailable/);
   assert.throws(() => action(event, 'initialize', {}), /unavailable/);
-  assert.equal((await action(event, 'context')).recipient, 'n8n');
+  assert.equal((await action(event, 'context')).recipient, 'automation');
   assert.equal(f.children.length, 0);
   assert.equal(f.helpers.length, 1);
   assert.equal(f.helpers[0].options.env.NOD_FEEDBACK_TOKEN, 'synthetic-feedback-token');
@@ -12364,7 +12367,7 @@ test('the built startup report form requires exact review and keeps uncertain se
   let refuseRepair;
   let failOpening = true;
   let allowRecovery = false;
-  let contextValue = { enabled: true, recipient: 'n8n', pending: null };
+  let contextValue = { enabled: true, recipient: 'automation', pending: null };
   let retries = 0;
   let closes = 0;
   const reportId = randomUUID();
@@ -12409,7 +12412,7 @@ test('the built startup report form requires exact review and keeps uncertain se
         assert.equal(input.confirm, true);
         if (!allowRecovery)
           throw new page.window.Error('EIO: Synthetic status preservation failed.');
-        contextValue = { enabled: true, recipient: 'n8n', pending: null };
+        contextValue = { enabled: true, recipient: 'automation', pending: null };
         return null;
       }
       if (action === 'review')
@@ -12417,7 +12420,7 @@ test('the built startup report form requires exact review and keeps uncertain se
           reviewId: reportId,
           feedback: input.feedback,
           content: input.includeReport ? '{"synthetic":true}' : null,
-          recipient: 'n8n',
+          recipient: 'automation',
         };
       if (action === 'send')
         return new Promise((resolve, reject) => {
@@ -12585,7 +12588,7 @@ test('the built startup report form requires exact review and keeps uncertain se
   await settle(() => closes === 1 && !page.window.document.querySelector('[role="dialog"]'));
   contextValue = {
     enabled: true,
-    recipient: 'n8n',
+    recipient: 'automation',
     pending: null,
     recovery: { message: 'Synthetic invalid saved status.', canPreserve: true },
   };
@@ -12795,7 +12798,7 @@ test('startup report helper keeps prose out of facts and returns bounded local f
     createStartupFeedback,
     createFeedbackDelivery: () => ({
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       submit: () => assert.fail('Review cannot submit.'),
       status: () => assert.fail('No receipt is saved.'),
     }),
@@ -12861,7 +12864,7 @@ test('startup report facts survive retry and disk failure without keeping diagno
     startupFeedbackAction: async (message) => {
       calls.push(message);
       return message.action === 'context'
-        ? { enabled: true, recipient: 'n8n', pending: null }
+        ? { enabled: true, recipient: 'automation', pending: null }
         : null;
     },
   });
@@ -12941,7 +12944,7 @@ test('startup reports do not wait for a stalled disk log write', async (t) => {
     startupFeedbackAction: async (message) => {
       calls.push(message);
       return message.action === 'context'
-        ? { enabled: true, recipient: 'n8n', pending: null }
+        ? { enabled: true, recipient: 'automation', pending: null }
         : null;
     },
   });
@@ -13026,7 +13029,7 @@ test('startup status hides environment credentials before preparation errors and
         startupFeedbackAction: async (message) => {
           calls.push(message);
           return message.action === 'context'
-            ? { enabled: true, recipient: 'n8n', pending: null }
+            ? { enabled: true, recipient: 'automation', pending: null }
             : null;
         },
       });
@@ -13057,7 +13060,7 @@ test('startup status hides environment credentials before preparation errors and
         ...initial,
         delivery: {
           configured: true,
-          recipient: 'n8n',
+          recipient: 'automation',
           submit: () => assert.fail('A review must not send the report.'),
           status: () => assert.fail('An unsent report has no receipt.'),
         },
@@ -13102,7 +13105,7 @@ test('startup status masks overlapping credentials and private roots in one pass
     startupFeedbackAction: async (message) => {
       calls.push(message);
       return message.action === 'context'
-        ? { enabled: true, recipient: 'n8n', pending: null }
+        ? { enabled: true, recipient: 'automation', pending: null }
         : null;
     },
   });
@@ -13144,7 +13147,7 @@ test('startup status masks overlapping credentials and private roots in one pass
     ...initial,
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       submit: () => assert.fail('Review cannot send.'),
       status: () => assert.fail('No receipt is expected.'),
     },

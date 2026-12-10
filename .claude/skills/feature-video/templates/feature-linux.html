@@ -1242,7 +1242,7 @@
         return keys[keys.length - 1].slice(1);
       }
 
-      const hookCmd = 'flatpak run io.n8n.Nod';
+      const hookCmd = 'flatpak run io.mute.mute';
       function renderA(t) {
         show('A', t, 0, 4.01);
         if (t >= 4.01) return;
@@ -1323,7 +1323,7 @@
           html: 'Installing… <span class="bar"><i id="C_bar"></i></span><span id="C_pct">0%</span>',
         },
         { at: 10.3, html: '<span class="ok">Installation complete.</span>' },
-        { at: 10.95, prompt: 1, type: ['flatpak run io.n8n.Nod', 11.1, 11.75] },
+        { at: 10.95, prompt: 1, type: ['flatpak run io.mute.mute', 11.1, 11.75] },
       ];
       const lineEls = lines.map((l) => {
         const d = document.createElement('span');

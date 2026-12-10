@@ -257,10 +257,10 @@ Mute is free and open source. You bring your own model provider, which bills you
 </details>
 
 <details>
-<summary><strong>Do I need n8n?</strong></summary>
+<summary><strong>Do I need another automation service?</strong></summary>
 <br />
 
-No. Mute is a fork of Nod by [n8n](https://n8n.io), under the Apache-2.0 license. It runs on its own and is not the n8n AI Assistant.
+No. Mute is a modified fork of Nod, under the Apache-2.0 license. It runs on its own. The upstream copyright notice and the list of changes are in [NOTICE](NOTICE).
 
 </details>
 
@@ -268,7 +268,7 @@ No. Mute is a fork of Nod by [n8n](https://n8n.io), under the Apache-2.0 license
 <summary><strong>Where does my data go?</strong></summary>
 <br />
 
-Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs. App connections stay off unless a server or source install sets `NOD_COMPOSIO_PROXY_URL` to a connection service you trust; there is no built-in default. Usage analytics are off unless `NOD_ANALYTICS_ENABLED=true` is set. If you set it, usage data goes to the Mute team's PostHog project at n8n, and each owner can turn it off with **Share usage data** in **Settings → Privacy & data**. Conversation traces, onboarding email and bug reports send nothing until their service URLs are configured. The desktop app checks GitHub releases for updates.
+Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs. App connections stay off unless a server or source install sets `NOD_COMPOSIO_PROXY_URL` to a connection service you trust; there is no built-in default. Usage analytics are off unless `NOD_ANALYTICS_ENABLED=true` is set. If you set it, usage data goes to the Mute team's PostHog project, and each owner can turn it off with **Share usage data** in **Settings → Privacy & data**. Conversation traces, onboarding email and bug reports send nothing until their service URLs are configured. The desktop app checks GitHub releases for updates.
 
 </details>
 

@@ -58,7 +58,7 @@ const limits: Record<DataKind, number> = {
   archive: 100_000_000,
   'n8n-workflow': textPreviewBytes,
 };
-const WorkflowCanvas = lazy(() => import('./n8n-canvas'));
+const WorkflowCanvas = lazy(() => import('./mute-canvas'));
 const numberLike = /^[-+(]?[$€£¥]?\s?\d[\d,.\s]*%?\)?(?:\s?[$€£¥]|\s?[A-Z]{3})?$/;
 
 export function PreviewUnavailable({

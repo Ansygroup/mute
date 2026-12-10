@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { buildApiAnythingReadSet } from '../src/shared/api-anything-read-set.ts';
 
 // Regenerates src/shared/api-anything-read-set.json from an installed api-anything package.
-// Run it whenever the pinned version in src/apps/api-anything/io.n8n.nod/app.json changes, with the
+// Run it whenever the pinned version in src/apps/api-anything/io.mute.mute/app.json changes, with the
 // Installed package directory, such as node_modules/api-anything, as its one argument.
 const args = process.argv.slice(2);
 const check = args.includes('--check');

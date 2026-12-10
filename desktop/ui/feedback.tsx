@@ -107,7 +107,7 @@ export function StartupFeedback({
           <p>
             Recipient:{' '}
             <strong>
-              {context.recipient === 'n8n'
+              {context.recipient === 'automation'
                 ? 'The Nod team at n8n'
                 : context.recipient || 'Reports are turned off'}
             </strong>

@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const appSchemaId = 'https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json';
 export const appContractSchemaId = 'https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json';
 
-export const appExtensionSchema = z.strictObject({ app: z.literal('./io.n8n.nod/app.json') });
+export const appExtensionSchema = z.strictObject({ app: z.literal('./io.mute.mute/app.json') });
 
 const text = (max: number) =>
   z
@@ -194,7 +194,7 @@ export const appDefinitionSchema = z.strictObject({
   displayName: name(80),
   icon: z
     .string()
-    .regex(/^\.\/io\.n8n\.nod\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:svg|png|webp)$/)
+    .regex(/^\.\/io\.mute\.mute\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:svg|png|webp)$/)
     .optional(),
   categories: z.array(text(50)).max(10).default([]),
   prompts: z.array(text(240)).min(2).max(4),
@@ -267,7 +267,7 @@ export interface AppManifest {
   repository?: string;
   license?: string;
   keywords?: string[];
-  extensions: { 'io.n8n.nod': z.output<typeof appExtensionSchema> } & Record<
+  extensions: { 'io.mute.mute': z.output<typeof appExtensionSchema> } & Record<
     string,
     Record<string, unknown>
   >;

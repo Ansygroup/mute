@@ -74,7 +74,7 @@ synthetic = f'api_key = "{candidate}"'
 for filename in [
     "tests/app.test.ts",
     "desktop/test/app.test.mjs",
-    "deployment/n8n/app.test.mjs",
+    "deployment/release/app.test.mjs",
     "tests/fixtures/app.json",
     "evals/src/world/app.ts",
 ]:

@@ -8681,7 +8681,7 @@ test('startup reports require review and keep exact redacted content through sen
     },
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       async submit(envelope: import('../src/ports/feedback.ts').FeedbackEnvelope) {
         submitted.push(envelope);
         dispatchReady();
@@ -8696,7 +8696,7 @@ test('startup reports require review and keep exact redacted content through sen
     },
   };
   const service = createStartupFeedback(options);
-  assert.equal((await service.context()).recipient, 'n8n');
+  assert.equal((await service.context()).recipient, 'automation');
   assert.equal(submitted.length, 0);
   await assert.rejects(service.send(randomUUID()), /Review the report again/);
   const first = await service.review({
@@ -8809,7 +8809,7 @@ test('startup status keeps its original submission while a newer send runs or fi
         status: { phase: 'error' },
         delivery: {
           configured: true,
-          recipient: 'n8n',
+          recipient: 'automation',
           async submit(envelope) {
             if (++submits === 1)
               return { submissionId: envelope.submissionId, status: 'submitted' };
@@ -8885,7 +8885,7 @@ test('startup reports omit unavailable event snapshots and refuse invalid input 
     status: { phase: 'error' },
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       async submit(envelope: import('../src/ports/feedback.ts').FeedbackEnvelope) {
         sends++;
         return { submissionId: envelope.submissionId, status: 'submitted' as const };
@@ -8997,7 +8997,7 @@ test(
           },
           delivery: {
             configured: true,
-            recipient: 'n8n',
+            recipient: 'automation',
             async submit(envelope: import('../src/ports/feedback.ts').FeedbackEnvelope) {
               sends++;
               return { submissionId: envelope.submissionId, status: 'submitted' as const };
@@ -9104,7 +9104,7 @@ test('startup reports never open log paths and use only current desktop events',
     },
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       async submit(envelope: import('../src/ports/feedback.ts').FeedbackEnvelope) {
         return { submissionId: envelope.submissionId, status: 'submitted' as const };
       },
@@ -9250,7 +9250,7 @@ test('startup status recovery preserves corrupt bytes before a fresh reviewed su
     },
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       async submit(value: import('../src/ports/feedback.ts').FeedbackEnvelope) {
         sent.push(value);
         return { submissionId: value.submissionId, status: 'submitted' as const };
@@ -9324,7 +9324,7 @@ test('startup recovery refuses a failed durable backup and retries a recovered s
     },
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       async submit(value: import('../src/ports/feedback.ts').FeedbackEnvelope) {
         submits++;
         return { submissionId: value.submissionId, status: 'submitted' as const };
@@ -9437,7 +9437,7 @@ test(
       },
       delivery: {
         configured: true,
-        recipient: 'n8n',
+        recipient: 'automation',
         async submit(value: import('../src/ports/feedback.ts').FeedbackEnvelope) {
           submits++;
           return { submissionId: value.submissionId, status: 'submitted' as const };
@@ -9570,7 +9570,7 @@ test('startup exports and receipts hide original overlapping private spans befor
         },
         delivery: {
           configured: true,
-          recipient: 'n8n',
+          recipient: 'automation',
           async submit(envelope) {
             exported = Buffer.from(envelope.report!.data, 'base64').toString('utf8');
             return {
@@ -9626,7 +9626,7 @@ test('startup attachment repair keeps the original ID and bytes and never repeat
     },
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       async submit(
         value: import('../src/ports/feedback.ts').FeedbackEnvelope,
       ): Promise<import('../src/shared/feedback.ts').FeedbackReceipt> {
@@ -9725,7 +9725,7 @@ test('startup not-sent evidence binds an expired review and survives a clock cha
     },
     delivery: {
       configured: true,
-      recipient: 'n8n',
+      recipient: 'automation',
       submit: async (value) => {
         submits++;
         return { submissionId: value.submissionId, status: 'submitted' };

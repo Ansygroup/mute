@@ -43,7 +43,7 @@ All methods use this layout. Only fixed MCP apps include `mcp.json`:
 src/apps/my-app/
   plugin.json
   mcp.json
-  io.n8n.nod/
+  io.mute.mute/
     app.json
     contract.json
 ```
@@ -54,7 +54,7 @@ The command refuses to replace an existing directory. The generated placeholders
 
 Set the maintainer, description, and version in `plugin.json`. Keep its Mute reference unchanged.
 
-Edit `io.n8n.nod/app.json`:
+Edit `io.mute.mute/app.json`:
 
 1. Set the display name.
 2. Add concrete example requests in `prompts`.
@@ -62,7 +62,7 @@ Edit `io.n8n.nod/app.json`:
 4. State unsupported behavior in `limitations`.
 5. Complete the typed connection fields for the selected method. Add OAuth scopes only when the provider requires them.
 
-For an icon, add `io.n8n.nod/icon.svg` and set `icon` to `./io.n8n.nod/icon.svg`. PNG and WebP are also supported. Keep the image under 128 KB. Use letters, digits, underscores, or hyphens in asset names.
+For an icon, add `io.mute.mute/icon.svg` and set `icon` to `./io.mute.mute/icon.svg`. PNG and WebP are also supported. Keep the image under 128 KB. Use letters, digits, underscores, or hyphens in asset names.
 
 Keep the generated `$schema` values. Editors that support JSON Schema use them for field completion and error checks. CI uses the same definitions.
 
@@ -70,7 +70,7 @@ Do not put tokens, passwords, private server addresses, or customer data in thes
 
 ## Complete the required fixture
 
-Edit `io.n8n.nod/contract.json`. Set `source` to the provider documentation. Complete the read tool, HTTP request, or CLI argument array. Use synthetic response data.
+Edit `io.mute.mute/contract.json`. Set `source` to the provider documentation. Complete the read tool, HTTP request, or CLI argument array. Use synthetic response data.
 
 API and CLI apps use this same read operation to verify access during setup. The offline framework uses synthetic responses or a controlled child process. It never calls the real provider. See [Test the app](/contribute/apps/test/).
 

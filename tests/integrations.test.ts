@@ -139,13 +139,13 @@ test('app folders reject escaped paths, incomplete contracts, and unsupported se
     },
   );
   const missing = await fixture('missing');
-  await rm(join(missing, 'linear/io.n8n.nod/contract.json'));
+  await rm(join(missing, 'linear/io.mute.mute/contract.json'));
   assert.throws(() => loadAppCatalog(missing), /contract.json/);
   const escaped = await fixture('escaped');
-  await rm(join(escaped, 'linear/io.n8n.nod/icon.svg'));
+  await rm(join(escaped, 'linear/io.mute.mute/icon.svg'));
   await symlink(
-    join(valid, 'linear/io.n8n.nod/icon.svg'),
-    join(escaped, 'linear/io.n8n.nod/icon.svg'),
+    join(valid, 'linear/io.mute.mute/icon.svg'),
+    join(escaped, 'linear/io.mute.mute/icon.svg'),
   );
   assert.throws(() => loadAppCatalog(escaped), /leaves the app directory/);
   const linked = join(root, 'linked');
@@ -203,7 +203,7 @@ test('app folders reject escaped paths, incomplete contracts, and unsupported se
     ],
     [
       'server',
-      'io.n8n.nod/app.json',
+      'io.mute.mute/app.json',
       (value) => {
         value.connection.server = 'missing';
       },
@@ -211,7 +211,7 @@ test('app folders reject escaped paths, incomplete contracts, and unsupported se
     ],
     [
       'placeholder',
-      'io.n8n.nod/contract.json',
+      'io.mute.mute/contract.json',
       (value) => {
         value.tool.name = 'replace_with_read_tool';
       },
@@ -231,7 +231,7 @@ test('app folders reject escaped paths, incomplete contracts, and unsupported se
     );
   }
   const invalidInput = await fixture('input');
-  await change(invalidInput, 'io.n8n.nod/contract.json', (value) => {
+  await change(invalidInput, 'io.mute.mute/contract.json', (value) => {
     value.input = { query: 42 };
   });
   await assert.rejects(
@@ -239,18 +239,18 @@ test('app folders reject escaped paths, incomplete contracts, and unsupported se
     /does not match/,
   );
   const patternInput = await fixture('pattern-input');
-  await change(patternInput, 'io.n8n.nod/contract.json', (value) => {
+  await change(patternInput, 'io.mute.mute/contract.json', (value) => {
     value.tool.inputSchema.properties.query.pattern = '^allowed_';
   });
   await assert.rejects(
     checkAppContract(loadAppCatalog(patternInput).get('linear')!),
     /does not match/,
   );
-  await change(patternInput, 'io.n8n.nod/contract.json', (value) => {
+  await change(patternInput, 'io.mute.mute/contract.json', (value) => {
     value.input.query = 'allowed_synthetic_query';
   });
   await checkAppContract(loadAppCatalog(patternInput).get('linear')!);
-  await change(patternInput, 'io.n8n.nod/contract.json', (value) => {
+  await change(patternInput, 'io.mute.mute/contract.json', (value) => {
     value.tool.inputSchema.required = 'query';
   });
   await assert.rejects(
@@ -292,13 +292,13 @@ test('app scaffolding refuses replacement and requires contributors to complete 
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   manifest.author.name = 'Synthetic maintainer';
   await writeFile(manifestPath, JSON.stringify(manifest));
-  const appPath = join(directory, 'synthetic-app/io.n8n.nod/app.json');
+  const appPath = join(directory, 'synthetic-app/io.mute.mute/app.json');
   const app = JSON.parse(await readFile(appPath, 'utf8'));
   app.requirements = ['A disposable account with read access.'];
   app.limitations = ['Automatic monitoring is not supported.'];
   await writeFile(appPath, JSON.stringify(app));
   await writeFile(
-    join(directory, 'synthetic-app/io.n8n.nod/contract.json'),
+    join(directory, 'synthetic-app/io.mute.mute/contract.json'),
     JSON.stringify(bundledApps.get('linear')!.contract),
   );
   await checkAppContract(loadAppCatalog(directory).get('synthetic-app')!);
@@ -408,12 +408,12 @@ async function completedCommunityApp(
   const manifest = JSON.parse(await readFile(join(base, 'plugin.json'), 'utf8'));
   manifest.author.name = 'Synthetic maintainer';
   await writeFile(join(base, 'plugin.json'), JSON.stringify(manifest));
-  const definition = JSON.parse(await readFile(join(base, 'io.n8n.nod/app.json'), 'utf8'));
+  const definition = JSON.parse(await readFile(join(base, 'io.mute.mute/app.json'), 'utf8'));
   definition.requirements = ['An account with read access.'];
   definition.limitations = ['No automatic background checks.'];
   if (fixture.slug === 'sample-api-key') definition.connection.apiKeyHeader = 'X-Access-Key';
-  await writeFile(join(base, 'io.n8n.nod/app.json'), JSON.stringify(definition));
-  await writeFile(join(base, 'io.n8n.nod/contract.json'), JSON.stringify(fixture.contract));
+  await writeFile(join(base, 'io.mute.mute/app.json'), JSON.stringify(definition));
+  await writeFile(join(base, 'io.mute.mute/contract.json'), JSON.stringify(fixture.contract));
   return loadAppCatalog(directory).get(fixture.slug)!;
 }
 
@@ -430,7 +430,7 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
   for (const fixture of communityAccessCases) {
     const app = await completedCommunityApp(directory, fixture);
     await checkAppContract(app);
-    const path = join(directory, fixture.slug, 'io.n8n.nod/app.json');
+    const path = join(directory, fixture.slug, 'io.mute.mute/app.json');
     const definition: Record<string, any> = JSON.parse(await readFile(path, 'utf8'));
     assert(editor.Check(definition));
     assert(editorContract.Check(fixture.contract));
@@ -473,7 +473,7 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
       assert.throws(() => loadAppCatalog(directory), /public HTTPS/);
     }
     await writeFile(path, saved);
-    const contractPath = join(directory, fixture.slug, 'io.n8n.nod/contract.json');
+    const contractPath = join(directory, fixture.slug, 'io.mute.mute/contract.json');
     await writeFile(contractPath, JSON.stringify(bundledApps.get('linear')!.contract));
     assert.throws(() => loadAppCatalog(directory), /connection type/);
     await writeFile(contractPath, JSON.stringify(fixture.contract));
@@ -485,7 +485,7 @@ test('an empty environment is accepted only when the contract declares no creden
   t.after(() => rm(directory, { recursive: true, force: true }));
   const fixture = communityAccessCases.find((item) => item.options.type === 'cli')!;
   await completedCommunityApp(directory, fixture);
-  const base = join(directory, fixture.slug, 'io.n8n.nod');
+  const base = join(directory, fixture.slug, 'io.mute.mute');
   const definitionPath = join(base, 'app.json');
   const contractPath = join(base, 'contract.json');
   const definition = JSON.parse(await readFile(definitionPath, 'utf8'));
@@ -879,7 +879,7 @@ test(
           },
         };
         await completedCommunityApp(directory, fixture);
-        const path = join(directory, fixture.slug, 'io.n8n.nod/app.json');
+        const path = join(directory, fixture.slug, 'io.mute.mute/app.json');
         const config = JSON.parse(await readFile(path, 'utf8'));
         config.connection.scopes = ['records:read'];
         config.connection.oauth = {
@@ -1207,10 +1207,13 @@ test('published app schemas reject unsupported definitions with the runtime vali
     appSchemaFiles['contract.schema.json'] as Parameters<typeof Compile>[0],
   );
   const app = JSON.parse(
-    await readFile(new URL('../src/apps/linear/io.n8n.nod/app.json', import.meta.url), 'utf8'),
+    await readFile(new URL('../src/apps/linear/io.mute.mute/app.json', import.meta.url), 'utf8'),
   );
   const instance = JSON.parse(
-    await readFile(new URL('../src/apps/n8n/io.n8n.nod/app.json', import.meta.url), 'utf8'),
+    await readFile(
+      new URL('../src/apps/automation/io.mute.mute/app.json', import.meta.url),
+      'utf8',
+    ),
   );
   assert(editorApp.Check(app));
   assert(editorApp.Check(instance));
@@ -1318,7 +1321,7 @@ for (const authentication of ['oauth2', 'bearer', 'x-api-key'] as const)
       const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
       manifest.name = 'community-fixture';
       await writeFile(manifestPath, JSON.stringify(manifest));
-      const appPath = join(directory, 'community-fixture/io.n8n.nod/app.json');
+      const appPath = join(directory, 'community-fixture/io.mute.mute/app.json');
       const app = JSON.parse(await readFile(appPath, 'utf8'));
       app.displayName = 'Community fixture';
       app.connection.authentication = [authentication];
@@ -6717,7 +6720,7 @@ test(
           assert.equal(new URL(stale.headers.location!).searchParams.get('connection'), 'expired');
           assert.equal(new URL(stale.headers.location!).searchParams.get('desktop'), null);
           await complete(restarted.json().attempt, returnTo, 'notion');
-          const addressed = await post('/api/apps/n8n/connect', { returnTo });
+          const addressed = await post('/api/apps/automation/connect', { returnTo });
           const proposalId = new URL(addressed.json().url, baseUrl).searchParams.get('connect');
           rejection = new Error('Synthetic metadata not found.');
           const refused = await post(`/api/apps/discovery/${proposalId}/instance`, {
@@ -6732,7 +6735,7 @@ test(
             returnTo,
           });
           assert.equal(instance.statusCode, 200, instance.body);
-          await complete(instance.json().attempt, returnTo, 'n8n');
+          await complete(instance.json().attempt, returnTo, 'automation');
         }
         const cancelled = await post('/api/apps/notion/connect', { returnTo: 'desktop' });
         assert.equal(cancelled.statusCode, 200, cancelled.body);
@@ -8055,12 +8058,12 @@ test(
       assert.equal(response.statusCode, 200, response.body);
       return response.json();
     };
-    assert.equal((await form('n8n')).localAddress, 'http://localhost:5678');
+    assert.equal((await form('automation')).localAddress, 'http://localhost:5678');
     assert.deepEqual(probes, [
       'http://localhost:5678 http://localhost:5678/.well-known/oauth-protected-resource/mcp-server/http',
     ]);
     answer = undefined;
-    const unanswered = await form('n8n');
+    const unanswered = await form('automation');
     assert.equal(unanswered.needsAddress, true);
     assert.equal(unanswered.localAddress, undefined);
     answer = { resource: 'http://localhost:5678/mcp-server/http' };

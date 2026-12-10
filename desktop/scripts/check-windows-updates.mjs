@@ -54,8 +54,8 @@ let certificates = [];
 let failure;
 const fixtureSigning = [
   "$ErrorActionPreference = 'Stop'",
-  "foreach ($name in 'foreign', 'n8n') {",
-  "  $usage = if ($name -eq 'n8n') { $env:NOD_PUBLISHER_PROFILE } else { '1.3.6.1.4.1.311.97.1.0' }",
+  "foreach ($name in 'foreign', 'automation') {",
+  "  $usage = if ($name -eq 'automation') { $env:NOD_PUBLISHER_PROFILE } else { '1.3.6.1.4.1.311.97.1.0' }",
   "  $certificate = New-SelfSignedCertificate -Type Custom -Subject 'CN=n8n GmbH' -KeyUsage DigitalSignature -KeyAlgorithm RSA -KeyLength 2048 -TextExtension @(\"2.5.29.37={text}1.3.6.1.5.5.7.3.3,$usage\") -CertStoreLocation 'Cert:\\CurrentUser\\My' -NotAfter (Get-Date).AddHours(2)",
   '  $certificate.Thumbprint',
   '  $public = Join-Path $env:NOD_SIGNATURES "$name.cer"',
@@ -306,7 +306,7 @@ app.whenReady().then(async () => {
   receipt.stage = 'checking update signatures';
   const signatures = join(root, 'signatures');
   await mkdir(signatures);
-  for (const name of ['unsigned', 'foreign', 'n8n'])
+  for (const name of ['unsigned', 'foreign', 'automation'])
     await copyFile(installers['1.0.1'], join(signatures, `${name}.exe`));
   certificates = (
     await run(powershell, ['-NoProfile', '-NonInteractive', '-Command', fixtureSigning], {
@@ -323,7 +323,7 @@ app.whenReady().then(async () => {
   for (const [name, accepted] of [
     ['unsigned', false],
     ['foreign', false],
-    ['n8n', true],
+    ['automation', true],
   ]) {
     const bytes = await readFile(join(signatures, `${name}.exe`));
     const staged = stageWindowsUpdate(

@@ -563,7 +563,7 @@ export function AppDiscoveryDialog({
                   required
                   maxLength={2048}
                   placeholder={
-                    discovery.service === 'n8n'
+                    discovery.service === 'automation'
                       ? 'https://you.app.n8n.cloud'
                       : 'https://app.example.com'
                   }

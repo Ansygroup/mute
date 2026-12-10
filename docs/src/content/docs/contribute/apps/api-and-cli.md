@@ -11,7 +11,7 @@ The examples use fictional provider data. Replace it with a real provider contra
 
 ## API with a private key
 
-In `io.n8n.nod/app.json`, set:
+In `io.mute.mute/app.json`, set:
 
 ```json
 {
@@ -26,7 +26,7 @@ This object is the `connection` field. Use the provider's exact header name. `ap
 
 For bearer tokens, use `"authentication": ["bearer"]` and omit `apiKeyHeader`. Mute sends `Authorization: Bearer <token>`. The user enters the value in private setup.
 
-Add this `io.n8n.nod/contract.json`:
+Add this `io.mute.mute/contract.json`:
 
 ```json
 {
@@ -88,7 +88,7 @@ After sign-in, Mute runs the API read check before it saves the connected accoun
 
 ## CLI with private credentials
 
-In `io.n8n.nod/app.json`, set:
+In `io.mute.mute/app.json`, set:
 
 ```json
 {

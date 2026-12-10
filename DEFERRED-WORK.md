@@ -14,7 +14,7 @@ There is no published desktop build, and no signing identity of this project's o
 
 ## The installer scripts download upstream releases
 
-`deployment/n8n/install.sh` and `deployment/n8n/install.ps1` fetch
+`deployment/release/install.sh` and `deployment/release/install.ps1` fetch
 `https://github.com/n8n-io/nod/releases`, so anyone running them installs the
 upstream build rather than this one. They stay as they are until this
 repository publishes its own releases: pointing them at `Ansygroup/mute` now

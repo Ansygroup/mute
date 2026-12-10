@@ -28,7 +28,7 @@ export const integrationServices: Record<
   slack: { name: 'Slack', description: 'Find conversations and keep up with your team.' },
   notion: { name: 'Notion', description: 'Find and work with your pages and databases.' },
   linear: { name: 'Linear', description: 'Find and work with your projects and issues.' },
-  n8n: { name: 'n8n', description: 'Build, test and run your workflows and agents.' },
+  n8n: { name: 'automation', description: 'Build, test and run your workflows and agents.' },
   outlook: { name: 'Outlook', description: 'Read email and plan your calendar.' },
 };
 

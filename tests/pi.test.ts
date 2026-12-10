@@ -6144,7 +6144,7 @@ test('dev turn traces replay the system prompt and tools once and scrub secret f
 test('agent and curator traces share analytics IDs across parallel turns and separate consent switches', async (t) => {
   const { createAnalytics } = await import('../src/server/analytics.ts');
   const { createModelTraces } = await import('../src/server/traces.ts');
-  const { createN8nTraces } = await import('../src/providers/n8n/traces.ts');
+  const { createN8nTraces } = await import('../src/providers/webhooks/traces.ts');
   const { piModelTrace } = await import('../src/providers/pi/traces.ts');
   type PiModelCall = import('../src/providers/pi/traces.ts').PiModelCall;
   const sent: Array<{

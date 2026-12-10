@@ -33,7 +33,7 @@ import {
 import type { ProductAnalytics } from '../ports/analytics.ts';
 import { createPostHogAnalytics } from '../providers/posthog/analytics.ts';
 import type { OnboardingEmailDelivery } from '../ports/onboarding-email.ts';
-import { createN8nOnboardingEmail } from '../providers/n8n/onboarding-email.ts';
+import { createN8nOnboardingEmail } from '../providers/webhooks/onboarding-email.ts';
 import {
   analyticsEnabled,
   analyticsEnvironment,
@@ -78,7 +78,7 @@ import type { LinkPreviewProvider } from '../ports/link-preview.ts';
 import type { WeatherProvider } from '../ports/weather.ts';
 import type { FeedbackDelivery } from '../ports/feedback.ts';
 import { createFeedbackDelivery } from './feedback-delivery.ts';
-import { createN8nTraces } from '../providers/n8n/traces.ts';
+import { createN8nTraces } from '../providers/webhooks/traces.ts';
 import { createOtlpTelemetry } from '../providers/otlp/telemetry.ts';
 import type { UsageTelemetry } from '../ports/provider-usage.ts';
 import { agentModels, defaultEffort, defaultModel } from '../shared/model-defaults.ts';

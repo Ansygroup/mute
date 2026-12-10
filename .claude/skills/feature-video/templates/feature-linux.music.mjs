@@ -1,5 +1,5 @@
 const penta = [880, 987.8, 1174.7, 1318.5, 1568, 1760];
-const hook = 'flatpak run io.n8n.Nod';
+const hook = 'flatpak run io.mute.mute';
 export default {
   duration: 27.5,
   chords: {

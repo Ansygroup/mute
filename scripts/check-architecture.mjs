@@ -62,7 +62,10 @@ for (const file of await files(sourceRoot)) {
         }[layer];
         if (
           !allowed?.includes(target) &&
-          !(name === 'server/feedback-delivery.ts' && dependency === '../providers/n8n/feedback.ts')
+          !(
+            name === 'server/feedback-delivery.ts' &&
+            dependency === '../providers/webhooks/feedback.ts'
+          )
         )
           problem(`Import of ${dependency} crosses the ${layer} boundary.`);
       }

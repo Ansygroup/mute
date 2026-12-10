@@ -145,16 +145,16 @@ export function loadAppCatalog(directory = fileURLToPath(new URL('../apps/', imp
       manifest.description.length > 1000
     )
       throw new Error(`App ${entry.name}: add a description of up to 1,000 characters.`);
-    const extension = appExtensionSchema.safeParse(manifest.extensions?.['io.n8n.nod']);
+    const extension = appExtensionSchema.safeParse(manifest.extensions?.['io.mute.mute']);
     if (!extension.success)
       throw new Error(
-        `App ${entry.name}: invalid io.n8n.nod reference: ${extension.error.message}`,
+        `App ${entry.name}: invalid io.mute.mute reference: ${extension.error.message}`,
       );
-    const parsed = appDefinitionSchema.safeParse(json('io.n8n.nod/app.json'));
+    const parsed = appDefinitionSchema.safeParse(json('io.mute.mute/app.json'));
     if (!parsed.success)
       throw new Error(`App ${entry.name}: invalid app.json: ${parsed.error.message}`);
     const app = parsed.data;
-    const contract = appContractSchema.safeParse(json('io.n8n.nod/contract.json'));
+    const contract = appContractSchema.safeParse(json('io.mute.mute/contract.json'));
     if (!contract.success)
       throw new Error(`App ${entry.name}: invalid contract.json: ${contract.error.message}`);
     if (
@@ -300,8 +300,8 @@ export function loadAppCatalog(directory = fileURLToPath(new URL('../apps/', imp
     })();
     let icon: BundledApp['icon'];
     if (app.icon) {
-      if (!app.icon.startsWith('./io.n8n.nod/'))
-        throw new Error(`App ${entry.name}: keep the icon in ./io.n8n.nod/.`);
+      if (!app.icon.startsWith('./io.mute.mute/'))
+        throw new Error(`App ${entry.name}: keep the icon in ./io.mute.mute/.`);
       const mimeType = { '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' }[
         extname(app.icon)
       ];
