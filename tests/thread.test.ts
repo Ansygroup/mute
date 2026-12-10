@@ -2390,6 +2390,39 @@ test(
         },
       );
 
+      await t.test(
+        'a message sent while the session waits for a provider window waits with it',
+        async () => {
+          // Measured 2026-12-10: 5.4 turns a minute produced 16 provider refusals over 9 turns,
+          // And 15 s between turns produced none. A hold the session already carries is what a
+          // New message joins, so it does not fire into the closed window on its own.
+          const first = await thread.submitUserMessage('hold-inherit-fixture', [], {
+            channel: 'web',
+          });
+          const hold = new Date(Date.now() + 5_000);
+          await db.pool.query('UPDATE turns SET status=$2,start_after=$3 WHERE id=$1', [
+            first.turnId,
+            'queued',
+            hold,
+          ]);
+          const second = await thread.submitUserMessage('hold-inherit-next-fixture', [], {
+            channel: 'web',
+          });
+          const row = (
+            await db.pool.query('SELECT start_after FROM turns WHERE id=$1', [second.turnId])
+          ).rows[0] as { start_after: Date | null };
+          assert.notEqual(row.start_after, null, 'the new turn waits with the one already held');
+          const wait = Date.parse(String(row.start_after)) - Date.now();
+          // Release the session before the next test uses it: the hold is what this test
+          // Asserts, and leaving it in place would delay the turns that follow.
+          await db.pool.query(
+            "UPDATE turns SET start_after=NULL,status='cancelled',finished_at=now() WHERE id = ANY($1::uuid[])",
+            [[first.turnId, second.turnId]],
+          );
+          assert.ok(wait > 3_000 && wait <= 5_000, `waits the rest of the window, got ${wait} ms`);
+        },
+      );
+
       await t.test('web paste keeps model text separate from display Markdown', async () => {
         const text = [
           '  [',
