@@ -24,6 +24,7 @@ import {
   credentialOrigin,
   sealCredential,
 } from '../src/server/vault.ts';
+import { createVaultAccess } from '../src/server/vault-access.ts';
 import type { VaultCardEntry, VaultLoginEntry } from '../src/shared/contracts.ts';
 import { parsePasswordCsv } from '../src/shared/password-import.ts';
 import { createPayments } from '../src/server/payments.ts';
@@ -982,6 +983,31 @@ test(
     try {
       await save('First');
       await save('Second');
+
+      await t.test('a wrong vault key cannot open a saved login', async () => {
+        const entry = await save('Wrong key');
+        const previous = app;
+        app = await start(async () => randomBytes(32));
+        try {
+          const response = await read(entry.id, 'password');
+          assert.notEqual(response.statusCode, 200);
+          assert.equal(response.body.includes('Wrong key-secret'), false);
+        } finally {
+          await app.close();
+          app = previous;
+        }
+      });
+
+      await t.test('a saved password is never returned without the owner session', async () => {
+        const entry = await save('Owner only');
+        const response = await app.inject({
+          method: 'POST',
+          url: `/api/vault/${entry.id}/password`,
+          payload: {},
+        });
+        assert.notEqual(response.statusCode, 200);
+        assert.equal(response.body.includes('Owner only-secret'), false);
+      });
 
       await t.test(
         'saved website URLs keep the exact origin and reject unsafe addresses',
@@ -3443,3 +3469,49 @@ test('route analytics stay in the consent period that accepted the request', asy
     await analytics.shutdown();
   }
 });
+
+test(
+  'an owner reveal is recorded in the vault activity, with no secret in the row',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
+  async (t) => {
+    const schema = `test_vault_activity_${randomUUID().replaceAll('-', '')}`;
+    const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    await admin.query(`CREATE SCHEMA ${schema}`);
+    const pool = new pg.Pool({
+      connectionString: process.env.TEST_DATABASE_URL,
+      options: `-c search_path=${schema}`,
+    });
+    t.after(async () => {
+      await pool.end();
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+    });
+    const access = await createVaultAccess(pool, {
+      ownerId: 'owner',
+      check: async () => ({ confirm: false, basis: 'said_yes' as never }),
+    });
+    const itemId = randomUUID();
+    await access.ownerUse({
+      action: 'reveal',
+      origin: 'https://accounts.example.test',
+      itemId,
+      itemKind: 'login',
+    });
+    const rows = (
+      await pool.query(
+        'SELECT action,origin,item_id,item_kind,reason,task FROM vault_activity ORDER BY action',
+      )
+    ).rows;
+    assert.deepEqual(rows, [
+      {
+        action: 'reveal',
+        origin: 'https://accounts.example.test',
+        item_id: itemId,
+        item_kind: 'login',
+        reason: 'owner',
+        task: '',
+      },
+    ]);
+    assert.equal(JSON.stringify(rows).includes('password'), false);
+  },
+);

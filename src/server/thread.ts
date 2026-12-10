@@ -22,7 +22,7 @@ import {
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
-import { capHistory } from '../shared/history-cap.ts';
+import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
 import { detectReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
@@ -95,6 +95,7 @@ import {
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
+import { deferredReply, unfinishedReply } from '../shared/deferred-reply.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
 import {
   runCeilingCalls,
@@ -177,10 +178,20 @@ export function retriesTransientFailure(input: {
   ownerMessageCount: number;
   error: unknown;
   attempt: number;
+  /**
+   * The model's own output was unusable: a tool call that did not parse or did not fit its schema.
+   * Such a turn is not repeated. Upstream stopped retrying unclassified model errors and turns
+   * whose model output failed (n8n-io/nod #2059), and the same rule holds here: sending the same
+   * request to a model that just produced an unusable tool call buys another unusable tool call.
+   * Measured 2026-12-10 on 0.10.9: after the declaration stopped refusing `presentation: null`
+   * (#622), 10 real turns at a 15 s gap produced no model-output failure at all.
+   */
+  output?: ReturnType<typeof modelOutputFailure>;
 }) {
   return (
     (input.failure === 'offline' ||
       (input.failure === 'model' && transientProviderFailure(input.error))) &&
+    input.output === undefined &&
     !input.replyCommitted &&
     !input.taskStarted &&
     input.ownerMessageCount <= 1 &&
@@ -854,7 +865,8 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
     const id = randomUUID();
     const inserted = await client.query(
       `INSERT INTO turns(id,owner_id,thread_id,source,source_id,prompt,channel,background,channel_source_id,session_id,parent_turn_id,proactive,start_after,received_at)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),$13,now())
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12,(SELECT proactive FROM turns WHERE id=$11 AND owner_id=$2),false),
+         COALESCE($13::timestamptz,(SELECT max(t.start_after) FROM turns t WHERE t.owner_id=$2 AND t.session_id=$10 AND t.start_after>now())),now())
        ON CONFLICT (owner_id,source_id) WHERE source_id IS NOT NULL DO NOTHING RETURNING id`,
       [
         id,
@@ -1176,7 +1188,8 @@ export async function submitUserMessage(
     const startAfter = coalesce ? new Date(Date.now() + burstCoalesceMs) : null;
     await client.query(
       `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
-       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',$12,now())`,
+       VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',
+         COALESCE($12,(SELECT max(t.start_after) FROM turns t WHERE t.owner_id=$2 AND t.session_id=$8 AND t.start_after>now())),now())`,
       [
         turnId,
         ownerId,
@@ -2370,7 +2383,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, threadId],
     ),
   ]);
-  const cappedHistory = capHistory(history.rows);
+  const cappedHistory = capHistory(history.rows, historyWindowChars);
   const preference = preferences.rows[0];
   const related =
     !turn.background && sourceMessageId && dependencies.recall
@@ -2909,7 +2922,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       if (options.transcribeAudio === false) return staged;
       for (const item of staged) {
         if (!item.id || !item.mimeType.startsWith('audio/')) continue;
-        if (!dependencies.speech.transcriptionConfigured || !dependencies.speech.transcribe) break;
+        if (!dependencies.speech.transcriptionConfigured || !dependencies.speech.transcribe) {
+          item.transcriptError = 'no speech-to-text is set up on this device';
+          continue;
+        }
         try {
           const bytes = await artifacts.readArtifact(item.id);
           const text = await dependencies.speech.transcribe(
@@ -2919,6 +2935,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           if (text.trim()) item.transcript = text.trim();
         } catch (error) {
           logFailure('attachment_transcription_skipped', error, { threadId, turnId });
+          item.transcriptError = 'the speech-to-text pass failed';
         }
       }
       return staged;
@@ -3409,6 +3426,25 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (!['succeeded', 'waiting_credentials', 'waiting_user'].includes(result.status))
       throw new Error('Invalid turn result.');
+    // A reply that only promises the work is not a result: the turn is recorded as failed with
+    // The phrase that gave it away, so no later measurement counts it as a capability that worked.
+    if (result.status === 'succeeded' && !result.toolsRan) {
+      const deferred = deferredReply(result.spokenReply ?? '');
+      if (deferred)
+        throw Object.assign(
+          new Error(`The turn ended with a promise instead of a result: ${deferred}`),
+          { deferred: true },
+        );
+    }
+    // A turn that stopped at the model-call cap ran tools, so it passes the check above, and it
+    // Still ended with the work open: the reply says so, and the record must say it too.
+    if (result.status === 'succeeded') {
+      const unfinished = unfinishedReply(result.spokenReply ?? '');
+      if (unfinished)
+        throw Object.assign(new Error(`The turn ended unfinished: ${unfinished}`), {
+          deferred: true,
+        });
+    }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
     if (taskContext && result.completed) await dependencies.settleTask?.(ref, result.completed);
@@ -3645,6 +3681,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         ownerMessageCount: ownerMessageIds.length,
         error,
         attempt: Number(turn.retry_count ?? 0),
+        output,
       });
       if (retryableReadOnly) {
         const requeued = await transaction(async (client) => {

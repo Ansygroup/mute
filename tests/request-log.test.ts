@@ -5,6 +5,7 @@ import {
   REQUEST_SIZE_LIMIT,
   describeRequest,
   instrumentFetch,
+  rateLimitCounts,
   requestLimitFor,
   requestTallies,
 } from '../src/server/request-log.ts';
@@ -30,9 +31,10 @@ test('a request breakdown names the parts that decide whether the budget fits', 
     lines[0],
     `[body] https://example.test/v1/chat/completions ${body.length} characters training=no`,
   );
-  const parts = lines[1]!.match(/total=(\d+) messages=(\d+) tools=(\d+) count=(\d+)/)!;
+  const parts = lines[1]!.match(/total=(\d+) messages=(\d+) tools=(\d+) count=(\d+) msgs=(\d+)/)!;
   assert.equal(Number(parts[1]), body.length);
   assert.equal(Number(parts[4]), 2);
+  assert.equal(Number(parts[5]), 2);
   assert.ok(Number(parts[2]) > 300 && Number(parts[2]) < 400);
   assert.ok(Number(parts[3]) > 200);
   assert.ok(lines[2]!.startsWith('[tools] send_message:'));
@@ -192,4 +194,69 @@ test('a real provider still refuses a body over its budget', async () => {
   assert.equal(refused.status, 413);
   restore();
   globalThis.fetch = original;
+});
+
+test('a provider 429 is counted, and the line says how many that provider has taken', async () => {
+  const lines: string[] = [];
+  rateLimitCounts.clear();
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response('{}', { status: calls < 3 ? 429 : 200 });
+  }) as typeof globalThis.fetch;
+  const restore = instrumentFetch(false, (line) => lines.push(line));
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1)
+      await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        body: '{"messages":[]}',
+      });
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(
+    lines.filter((line) => line.startsWith('[provider]')),
+    ['[provider] api.groq.com 429 n=1', '[provider] api.groq.com 429 n=2'],
+  );
+  assert.equal(rateLimitCounts.get('api.groq.com'), 2);
+});
+
+test('a successful answer logs the token counts it was billed', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify({ usage: { prompt_tokens: 8123, completion_tokens: 41 } }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })) as typeof globalThis.fetch;
+  const logged: string[] = [];
+  const restore = instrumentFetch(true, (line) => logged.push(line));
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  await new Promise((resolve) => setImmediate(resolve));
+  restore();
+  globalThis.fetch = original;
+  assert.ok(logged.some((line) => line === '[usage] example.test prompt=8123 completion=41'));
+});
+
+test('a 429 logs the token limit, what is left, and the wait it asks for', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response('{}', {
+      status: 429,
+      headers: {
+        'x-ratelimit-limit-tokens': '8000',
+        'x-ratelimit-remaining-tokens': '120',
+        'retry-after': '7',
+      },
+    })) as typeof globalThis.fetch;
+  const logged: string[] = [];
+  const restore = instrumentFetch(true, (line) => logged.push(line));
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  restore();
+  globalThis.fetch = original;
+  assert.ok(
+    logged.includes('[limit] example.test tokens=8000 remaining=120 retry_after=7'),
+    logged.join('\n'),
+  );
 });

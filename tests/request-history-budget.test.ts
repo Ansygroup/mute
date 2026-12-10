@@ -89,3 +89,14 @@ test('a turn with no room for history is refused with the fixed part and the tar
     globalThis.fetch = original;
   }
 });
+
+test('the history window keeps the request under the fitted size, not the provider ceiling', async () => {
+  const { capHistory, historyWindowChars } = await import('../src/shared/history-cap.ts');
+  assert.equal(historyWindowChars, 5_100);
+  const rows = Array.from({ length: 40 }, (_, index) => ({ text: 'x'.repeat(400), index }));
+  const capped = capHistory(rows);
+  const used = capped.rows.reduce((sum, row) => sum + JSON.stringify(row).length, 0);
+  assert.ok(used <= 5_100, `history used ${used}`);
+  assert.ok(capped.omitted > 0, 'older rows are dropped');
+  assert.equal(capped.rows.at(-1)?.index, 39, 'the newest row always stays');
+});

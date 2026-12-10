@@ -282,6 +282,8 @@ const safeActionUrl = (value: unknown) => {
 };
 const internalApiPathPattern = /^\/api(?:\/|$)/i;
 export const normalizePresentationInput = (value: unknown) => {
+  // `null` means this reply has no card, which is a reply, not a malformed card.
+  if (value === null) return undefined;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
   const record = { ...(value as Record<string, unknown>) };
   if (!('sources' in record)) record.sources = [];
@@ -433,7 +435,11 @@ const outline = (schema: unknown, names = false): unknown =>
  * was refused before.
  */
 const presentation = Type.Unsafe<Presentation>({
-  type: 'object',
+  // Null is in the list because a model with nothing to show writes `presentation: null`, and an
+  // Object-only declaration failed the whole turn: measured 2026-12-10, Groq answered
+  // "parameters for tool send_message did not match schema: errors: ['/presentation': expected
+  // Object, but got null]" and the owner's message went unanswered.
+  type: ['object', 'null'],
   description:
     "A card shown with the message. Pick type from the listed card types, and read that card's full shape with skills read visual-replies before building one: the server validates every card and refuses one that does not match.",
   properties: { type: { type: 'string', enum: cardTypeValues() } },
@@ -1905,6 +1911,8 @@ export function nodTools(
             skills?.catalog.some((skill) => skill.name === p.name)
           ) {
             const guide = skills.read(p.name, p.file);
+            // The runtime reads a library guide itself, so the load is reported here to be counted.
+            void context.manage('skill_used', { name: p.name }).catch(() => {});
             const excerpt = p.section
               ? {
                   content: skillSection(guide.content, p.section) ?? guide.content,

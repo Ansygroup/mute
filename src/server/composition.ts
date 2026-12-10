@@ -224,6 +224,7 @@ import {
   environmentSecrets,
 } from './redaction.ts';
 import { createSkillOutcomes } from './skill-outcomes.ts';
+import { recordSkillRun } from './skill-runs.ts';
 import { createLedger, limitsInput } from './ledger.ts';
 import { createLanes, laneAgent, laneComputer, liveCallLane, type Lane } from './lanes.ts';
 import { createActivityLog } from './activity-log.ts';
@@ -1273,7 +1274,7 @@ async function initializeApplication(
     redact: createErrorRedactor(secrets),
     consumers,
   });
-  const skillOutcomes = createSkillOutcomes(learnedSkills.recordOutcome);
+  const skillOutcomes = createSkillOutcomes(learnedSkills.recordOutcome, recordSkillRun);
   let retireScheduleConfirmations:
     | ((client: import('pg').PoolClient, id: string, waitForSend: boolean) => Promise<void>)
     | undefined;
@@ -3044,6 +3045,11 @@ async function initializeApplication(
           const result = await learnedSkills.read(name);
           skillOutcomes.use(turn.turnId, name);
           return result;
+        }
+        // A library guide is read by the runtime, so it reports the load here to be counted.
+        if (action === 'skill_used') {
+          skillOutcomes.use(turn.turnId, String(args.name), 'library');
+          return { loaded: true };
         }
         if (action === 'skill_overlays') {
           const overlays = await learnedSkills.overlayFor(String(args.name));

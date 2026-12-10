@@ -1,5 +1,6 @@
 import { ContextLimitError, ModelRequestError, OutputLimitError } from '../ports/agent.ts';
 import { spendingLimitReached } from './ledger.ts';
+import { recordSkillRun, type SkillRun, type SkillSource } from './skill-runs.ts';
 
 // A failure caused by the model service, a limit or the owner stopping the turn says nothing
 // About the skill, so only the other failures count against it.
@@ -14,27 +15,47 @@ export function transientFailure(error: unknown, aborted?: boolean) {
   );
 }
 
-export function createSkillOutcomes(record: (name: string, succeeded: boolean) => unknown) {
-  const used = new Map<string, Set<string>>();
+type Loaded = { source: SkillSource; startedAt: number };
+
+export function createSkillOutcomes(
+  record: (name: string, succeeded: boolean) => unknown,
+  onRun: (run: SkillRun) => unknown = (run) => recordSkillRun(run),
+  now: () => number = () => Date.now(),
+) {
+  const used = new Map<string, Map<string, Loaded>>();
+  // The turn's loaded guides are taken once: a second end for the same turn writes nothing.
+  function take(turnId: string) {
+    const loaded = used.get(turnId);
+    used.delete(turnId);
+    return loaded;
+  }
+  function emit(loaded: Map<string, Loaded>, succeeded: boolean) {
+    const finishedAt = now();
+    for (const [name, { source, startedAt }] of loaded)
+      void onRun({ name, source, succeeded, durationMs: finishedAt - startedAt });
+  }
   return {
-    use(turnId: string, name: string) {
-      let names = used.get(turnId);
-      if (!names) {
-        names = new Set();
-        used.set(turnId, names);
+    use(turnId: string, name: string, source: SkillSource = 'learned') {
+      let loaded = used.get(turnId);
+      if (!loaded) {
+        loaded = new Map();
+        used.set(turnId, loaded);
       }
-      names.add(name);
+      // The first load of a guide in a turn is when its run started.
+      if (!loaded.has(name)) loaded.set(name, { source, startedAt: now() });
     },
     succeeded(turnId: string) {
-      const names = used.get(turnId);
-      used.delete(turnId);
-      for (const name of names ?? []) void record(name, true);
+      const loaded = take(turnId);
+      if (!loaded?.size) return;
+      for (const name of loaded.keys()) void record(name, true);
+      emit(loaded, true);
     },
     failed(turnId: string, error: unknown, aborted?: boolean) {
-      const names = used.get(turnId);
-      used.delete(turnId);
-      if (!transientFailure(error, aborted))
-        for (const name of names ?? []) void record(name, false);
+      const loaded = take(turnId);
+      if (!loaded?.size) return;
+      if (transientFailure(error, aborted)) return;
+      for (const name of loaded.keys()) void record(name, false);
+      emit(loaded, false);
     },
   };
 }

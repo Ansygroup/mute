@@ -257,7 +257,13 @@ function webParameters<T>(schema: T): T {
   } as T;
 }
 
-const openSchema = { type: 'object', additionalProperties: true };
+/**
+ * What a tool argument the provider must not validate is declared as. `null` is in the list
+ * because a model with nothing to show writes `presentation: null`, and an object-only schema
+ * failed the whole turn: measured 2026-12-10, "parameters for tool send_message did not match
+ * schema: errors: ['/presentation': expected object, but got null]".
+ */
+export const openSchema = { type: ['object', 'null'], additionalProperties: true };
 const asideCard = 'nodCard';
 
 function setCardAside(args: unknown) {
@@ -286,6 +292,21 @@ function validPatterns(value: unknown): unknown {
       return [[key, validPatterns(item)]];
     }),
   );
+}
+
+/**
+ * The card argument's declaration, once per turn, at the level every run already logs.
+ * Measured 2026-12-10: a model wrote `presentation: null` and the turn failed on a declaration
+ * that only allowed an object. If a third shape turns up, this line is where it is read, instead
+ * of the source being re-derived by hand.
+ */
+function logSendMessageDeclaration<T>(name: string, parameters: T): T {
+  if (name === 'send_message') {
+    const presentation = (parameters as { properties?: { presentation?: unknown } }).properties
+      ?.presentation;
+    console.error(JSON.stringify({ event: 'tool_schema', tool: name, presentation }));
+  }
+  return parameters;
 }
 
 function toolSchema(schema: unknown) {
@@ -1002,17 +1023,23 @@ export function createPiAgent(options: {
           name: tool.name === 'browser' ? 'nod_browser' : tool.name,
           label: tool.name.replaceAll('_', ' '),
           description: tool.description,
-          parameters: (tool.name === 'send_message' &&
-          (budget.compact ||
-            writesCardsUnaided(model.provider, model.id) ||
-            isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin))
-            ? {
-                ...tool.parameters,
-                properties: { ...(tool.parameters.properties as object), presentation: openSchema },
-              }
-            : tool.deferred
-              ? toolSchema(tool.parameters)
-              : tool.parameters) as ToolDefinition['parameters'],
+          parameters: logSendMessageDeclaration(
+            tool.name,
+            (tool.name === 'send_message' &&
+            (budget.compact ||
+              writesCardsUnaided(model.provider, model.id) ||
+              isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin))
+              ? {
+                  ...tool.parameters,
+                  properties: {
+                    ...(tool.parameters.properties as object),
+                    presentation: openSchema,
+                  },
+                }
+              : tool.deferred
+                ? toolSchema(tool.parameters)
+                : tool.parameters) as ToolDefinition['parameters'],
+          ),
           ...(exposureOf({ ...tool, name: tool.name === 'browser' ? 'nod_browser' : tool.name }) ===
           'deferred'
             ? {

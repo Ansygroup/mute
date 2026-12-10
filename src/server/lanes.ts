@@ -13,6 +13,7 @@ import {
   type LaneRequest,
   type QueueState,
 } from '../shared/lane-limits.ts';
+import { browserSessionBudget } from '../shared/browser-budget.ts';
 import { lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
 
@@ -44,7 +45,8 @@ function laneCap(value: string | undefined, fallback: number, name: string) {
 
 export function laneCaps(env: Record<string, string | undefined> = process.env): LaneCaps {
   return {
-    browser: laneCap(env.NOD_LANE_BROWSER_SLOTS, 2, 'NOD_LANE_BROWSER_SLOTS'),
+    // The browser's own live-session budget is the one number: the lane reads it here.
+    browser: browserSessionBudget(env),
     live_call: laneCap(env.NOD_LANE_LIVE_CALLS, 1, 'NOD_LANE_LIVE_CALLS'),
     model: laneCap(env.NOD_LANE_MODEL_CONCURRENCY, 4, 'NOD_LANE_MODEL_CONCURRENCY'),
   };

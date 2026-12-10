@@ -81,11 +81,11 @@ export const requestMemoryBudget = 2_500;
  * block was 1,587 of a 2,330-character turn message (68%) and rides on every turn. The shape cap
  * (three items, 120 characters each) decides what goes; this is the safety net.
  */
-export const memoryRequestBlockBudget = 500;
+export const memoryRequestBlockBudget = 900;
 
 /** The most items a block carries, and the most text one item carries before it is shortened. */
-export const memoryMaxItems = 3;
-export const memoryItemTextCap = 120;
+export const memoryMaxItems = 5;
+export const memoryItemTextCap = 160;
 
 /**
  * The JSON the block may carry, so the whole block stays inside `memoryRequestBlockBudget`: the
@@ -640,6 +640,9 @@ export function workspaceAttachments(
     ...(item.source ? { source: item.source } : {}),
     ...(item.workspaceFile ? { workspaceFile: item.workspaceFile } : {}),
     ...(item.transcript ? { transcript: item.transcript } : {}),
+    // An audio file that could not be transcribed carries the reason, so the reply says what
+    // Happened instead of describing a file the model never heard.
+    ...(item.transcriptError ? { audioNotTranscribed: item.transcriptError } : {}),
     ...(omittedImages.has(item.path) ? { imagePreview: 'omitted' } : {}),
   }));
 }
