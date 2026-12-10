@@ -4317,7 +4317,7 @@ test('checked workspace command arguments and both cancellation signals reach th
     });
 });
 
-test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard', async (t) => {
+test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard and re-reads the reference', async (t) => {
   const expected =
     Array.from(
       { length: 731 },
@@ -4420,7 +4420,11 @@ test('codemode heldout output preserves UTF-8 bytes and fails closed through the
           assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(guardedRuns, 1);
           assert.equal(recordedResults, 1);
-          assert.equal(transferAttempts, 1);
+          // Two transfers of the same bytes: the tool writes its held-out output once, and the
+          // Reference the model is sent writes the same content-addressed path again. Both land
+          // In .nod/outputs/<hash>, so the file is the same one and it still reads as the original.
+          assert.equal(transferAttempts, 2);
+          assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(observedSpill, true);
         } else if (mode === 'guard-refused') {
           await assert.rejects(execute, (error) => error === guardError);
@@ -7830,8 +7834,76 @@ test('large tool results stay in workspace after a completed turn', async (t) =>
   assert.ok(!sent.includes('新'.repeat(30_000)));
 });
 
-test('a long turn extends the previous request unchanged until Pi compacts, so provider prompt caches keep hitting', async (t) => {
-  const steps = 16;
+test('a long turn of results under the reference threshold still reaches compaction, and each request extends the last', async (t) => {
+  const steps = 6;
+  const { bodies, summary, url, close } = await contextRecoveryServer(
+    steps,
+    1,
+    0,
+    false,
+    undefined,
+    undefined,
+    true,
+  );
+  t.after(close);
+  const access = smallContextAccess('compatible', 'fixture-context', 131_072);
+  access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
+  access.definition.spec = { ...access.definition.spec, baseUrl: url, maxTokens: 65_536 };
+  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-stable-prefix-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events: AgentEvent[] = [];
+  let toolCalls = 0;
+  const agent = createPiAgent({
+    provider: 'compatible',
+    sessionRoot: directory,
+    resolve: async () => access,
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    restricted: true,
+    systemPrompt: 'Synthetic fixture instructions.',
+    workspace: recordingWorkspace().workspace,
+    runTool: async (_name, _params, run) => run(),
+    tools: [
+      {
+        name: 'inspect_fixture',
+        description: 'Inspect the synthetic fixture.',
+        parameters: Type.Object({}),
+        execute: async () => ({
+          content: [
+            { type: 'text' as const, text: String.fromCharCode(97 + toolCalls++).repeat(7_000) },
+          ],
+        }),
+      },
+    ],
+    shouldStop: () => false,
+    onEvent: (event) => events.push(event),
+  });
+  await session.prompt('Inspect the synthetic fixture until it is done.', []);
+  // A second owner message: the first turn's results are history now, and they are what the
+  // Summarising trigger reads. Inside one turn nothing is summarised, because the results the
+  // Turn is still working on are the turn's own context.
+  await session.prompt('Now finish it.', []);
+  await session.dispose();
+  assert.equal(toolCalls, steps);
+  const rewritten = bodies.flatMap((body, index) => {
+    const previous = bodies[index - 1];
+    if (!previous || summary(body) || summary(previous)) return [];
+    const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
+    return kept === JSON.stringify(previous.messages) ? [] : [index];
+  });
+  // 6 results of 7,000 characters put more than 14,720 characters of history in the request,
+  // So the turn still reaches the summarising trigger, and no result became a reference.
+  assert.ok(
+    bodies.some(summary),
+    'the turn never reached compaction with results under the threshold',
+  );
+  assert.deepEqual(rewritten, []);
+});
+
+test('a result over the reference threshold is rewritten once and the next turn extends it unchanged', async (t) => {
+  const steps = 4;
   const { bodies, summary, url, close } = await contextRecoveryServer(
     steps,
     1,
@@ -7890,7 +7962,14 @@ test('a long turn extends the previous request unchanged until Pi compacts, so p
     const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
     return kept === JSON.stringify(previous.messages) ? [] : [index];
   });
-  assert.ok(bodies.some(summary));
+  // Every result here is 40,000 characters, so each one is sent as a reference from the first
+  // Request that carries it. The reference names the result's own hash, which does not move, so
+  // No request is rewritten: each one extends the last, which is what a provider cache needs.
+  assert.equal(
+    bodies.some(summary),
+    false,
+    'a reference-sized result should keep the request under the ceiling',
+  );
   assert.deepEqual(rewritten, []);
 });
 
@@ -11846,7 +11925,7 @@ test('each session opens on its work model and the observer starts fresh after a
   assert.ok(requests[3]!.history.includes('Synthetic third batch'));
 });
 
-test('a new request after the cache went cold leaves large earlier tool results out of the model context', async (t) => {
+test('a new request after the cache went cold now leaves large earlier tool results out via a reference', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'nod-earlier-results-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[][] = [];
@@ -11933,11 +12012,11 @@ test('a new request after the cache went cold leaves large earlier tool results 
   );
   await turn('Request while the cache was kept warm', ['answer']);
   const followUp = text(requests[3]!);
-  assert.equal(followUp.includes('LARGE-RESULT-1'), false);
-  assert.match(
-    followUp,
-    /This read_large result \(9,015 characters\) came from an earlier request and is no longer in context\. If you need its details, read the source again\. Never repeat an action only to see its result\./,
-  );
+  // The large result is no longer carried whole: what is in its place is a reference with the
+  // Path holding every byte and the size of the original, so the content is reachable, not lost.
+  assert.equal(followUp.includes('LARGE-RESULT-1'), true);
+  assert.match(followUp, /\.nod\/outputs\/[0-9a-f]{64}\.txt/);
+  assert.match(followUp, /characters[^0-9]{0,4}9015/);
   assert.ok(followUp.includes('"name":"read_large"'));
   assert.ok(followUp.includes('SMALL-RESULT'));
   assert.ok(followUp.includes('Synthetic research request'));

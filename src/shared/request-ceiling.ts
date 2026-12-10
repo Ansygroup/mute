@@ -35,3 +35,14 @@ export function needsSummary(characters: number | undefined): boolean {
     characters !== undefined && Number.isFinite(characters) && characters > summariseAtCharacters
   );
 }
+
+/**
+ * The characters a tool result may carry before it is sent as a reference instead of whole.
+ *
+ * The request ceiling is 16,000 characters, so one result larger than half of it can fill the
+ * request by itself and leave no room for the system prompt or the reply. A result over this
+ * number goes to the model as its first characters, its full size and a workspace path holding
+ * every byte, which the model can read when the answer needs it. One number, one place: the
+ * provider decides with it and the reference is written by the same rule.
+ */
+export const toolResultReferenceCharacters = 8_000;
