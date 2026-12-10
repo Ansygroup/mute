@@ -261,12 +261,15 @@ test(
         .rows[0].id as string;
     // Scoped to one turn: the fixture runs many turns for one owner, and an owner-wide read made
     // This assertion depend on which other turn had posted last, so it passed or failed by timing.
-    const notices = async (turnId: string) =>
+    // With a turn, the check is about that turn. Without one, it is the owner-wide sweep a test
+    // Uses to prove nothing stray was left behind.
+    const notices = async (turnId?: string) =>
       (
         await pool.query(
           `SELECT m.id,m.owner_id,m.thread_id,m.turn_id FROM messages m
-         WHERE m.turn_id=$2 AND m.role='assistant' AND m.text<>ALL($1::text[])`,
-          [[...finalTexts], turnId],
+         WHERE ($2::uuid IS NULL OR m.turn_id=$2) AND m.role='assistant'
+           AND m.text<>ALL($1::text[])`,
+          [[...finalTexts], turnId ?? null],
         )
       ).rows;
     const view = async () =>
