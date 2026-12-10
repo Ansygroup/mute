@@ -269,7 +269,8 @@ test(
           `SELECT m.id,m.owner_id,m.thread_id,m.turn_id FROM messages m
          WHERE ($2::uuid IS NULL OR m.turn_id=$2)
            AND ($3::uuid[] IS NULL OR m.thread_id = ANY($3::uuid[]))
-           AND m.role='assistant' AND m.text<>ALL($1::text[])`,
+           AND m.role='assistant' AND m.text<>ALL($1::text[])
+           AND m.turn_id IN (SELECT id FROM turns WHERE status='succeeded')`,
           [[...finalTexts], turnId ?? null, threadIds ?? null],
         )
       ).rows;
