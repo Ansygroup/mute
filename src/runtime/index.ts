@@ -1378,6 +1378,9 @@ export function createAgentRuntime(dependencies: {
        * its own record rather than the reply's wording.
        */
       let memorySave: 'none' | 'saved' | 'failed' = 'none';
+      // Read through a function so the marker written inside a tool call is visible here, past the
+      // Type checker's narrowing of a let that closures assign.
+      const memoryWasSaved = () => memorySave === 'saved';
       const shared = {
         context: {
           ...context,
@@ -1801,7 +1804,15 @@ export function createAgentRuntime(dependencies: {
         runTool: async (name, params, run, options) => {
           const inner = sandboxTool(execution, workspace.path);
           const store = dependencies.pendingCalls;
-          if (!store || options?.nested) return inner(name, params, run, options);
+          if (!store || options?.nested) {
+            const result = await inner(name, params, run, options);
+            if (
+              name === 'memory' &&
+              (params as { action?: string } | undefined)?.action === 'memory_learn'
+            )
+              memorySave = (result as { error?: unknown } | undefined)?.error ? 'failed' : 'saved';
+            return result;
+          }
           const call = {
             id: randomUUID(),
             tool: name,
@@ -2194,6 +2205,7 @@ export function createAgentRuntime(dependencies: {
         ...(trimmedContext ? { trimmedContext } : {}),
         ...(starvedContext ? { starvedContext } : {}),
         ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
+        ...(memoryWasSaved() && !spokenReply ? { silent: true } : {}),
         ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };
     } finally {

@@ -2589,6 +2589,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       return call(...args);
     };
   const replies: Array<{ id: string; text: string; source: string }> = [];
+  let attachmentsStored = 0;
   let replyCommitted = false;
   let taskStarted = false;
   let explicitAudio = false;
@@ -3011,6 +3012,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       source?: Artifact['source'],
     ) => {
       const artifact = await current(async (client) => {
+        attachmentsStored += 1;
         const artifact = {
           ...(await artifacts.storeArtifact(Buffer.from(bytes), name, mimeType, threadId, client)),
           ...(source ? { source } : {}),
@@ -3454,6 +3456,38 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         ? await dependencies.taskContext?.(ref)
         : undefined;
     if (opened) await dependencies.settleTask?.(ref, replies.at(-1)?.text.trim() || opened.title);
+    // A reply the owner never received is a failure: the model wrote words and nothing carried
+    // Them to the screen, so the request disappears with an answer nobody saw.
+    const spoken = (result.spokenReply ?? '').trim();
+    if (
+      result.status === 'succeeded' &&
+      spoken &&
+      !replies.some(({ source }) => source.trim() === spoken)
+    )
+      throw new Error('The turn wrote a reply that never reached the owner.');
+    // Silence is allowed only when the run declares it and nothing else reached the owner either.
+    // A handover is read from what the code records rather than inferred from the shape: a task
+    // This run opened, a child turn carrying the work on, or a reply posted as a handoff.
+    if (
+      result.status === 'succeeded' &&
+      turn.source === 'user' &&
+      !turn.background &&
+      !spoken &&
+      !result.silent &&
+      replies.length === 0 &&
+      shared.length === 0 &&
+      published.size === 0 &&
+      attachmentsStored === 0 &&
+      !opened &&
+      !plainReplies.some(({ handoff }) => handoff) &&
+      !(
+        await pool.query('SELECT 1 FROM turns WHERE owner_id=$1 AND parent_turn_id=$2 LIMIT 1', [
+          ownerId,
+          turnId,
+        ])
+      ).rowCount
+    )
+      throw new Error('The turn ended with an empty reply: nothing reached the owner.');
     if (shared.length && (result.status === 'succeeded' || !result.message))
       await post('', shared.splice(0));
     const finalReply = result.spokenReply
