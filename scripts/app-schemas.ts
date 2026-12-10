@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import { format, resolveConfig } from 'prettier';
 import { z } from 'zod';
 import {
   appDefinitionSchema,
@@ -32,6 +31,7 @@ export const appSchemaDirectory = fileURLToPath(
  * that every pull request runs. `JSON.stringify` alone expands every array, and Prettier does not.
  */
 export async function writeGenerated(path: string, text: string): Promise<void> {
+  const { format, resolveConfig } = await import('prettier');
   const config = await resolveConfig(path);
   await writeFile(path, await format(text, { ...config, filepath: path }));
 }

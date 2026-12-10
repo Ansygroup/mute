@@ -3,7 +3,6 @@
 // From docs/capabilities/catalog.json, so the two cannot drift. --write regenerates the page.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { format, resolveConfig } from 'prettier';
 
 const HEADINGS = ['## Inputs', '## Outputs', '## Rules', '## Rejections', '## Measurement'];
 const STATUSES = ['working', 'partial', 'planned'];
@@ -120,6 +119,9 @@ for (const capability of capabilities) {
  * that every pull request runs.
  */
 async function writeGenerated(target, text) {
+  // Imported here, not at the top: the check itself runs in CI with no install, and this file has
+  // To keep working there. Only --write needs Prettier.
+  const { format, resolveConfig } = await import('prettier');
   const path = target instanceof URL ? fileURLToPath(target) : target;
   const config = await resolveConfig(path);
   writeFileSync(path, await format(text, { ...config, filepath: path }));
