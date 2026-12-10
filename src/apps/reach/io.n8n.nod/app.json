@@ -1,6 +1,6 @@
 {
   "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json",
-  "displayName": "API Anything",
+  "displayName": "Reach",
   "prompts": [
     "Search Hacker News for stories about SQLite and list the top five titles with links.",
     "Get the Wikipedia summary for the Rosetta Stone.",

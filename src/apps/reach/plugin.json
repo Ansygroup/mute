@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "api-anything",
+  "name": "reach",
   "version": "0.1.0",
   "description": "Read public website data as structured results through the MIT-licensed api-anything CLI, limited by Mute to the reads pinned in 0.5.0: read-only, plain HTTP, local-only.",
   "license": "Apache-2.0",
