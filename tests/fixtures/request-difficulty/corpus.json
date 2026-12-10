@@ -1,0 +1,122 @@
+[
+  {
+    "id": "01-greeting",
+    "text": "hey, you around?",
+    "label": "light",
+    "why": "one line, nothing to work out"
+  },
+  {
+    "id": "02-single-fact",
+    "text": "what's the capital of Portugal?",
+    "label": "light",
+    "why": "one fact, one lookup"
+  },
+  {
+    "id": "03-time",
+    "text": "remind me to call the dentist tomorrow at 5",
+    "label": "light",
+    "why": "one action with a known shape"
+  },
+  {
+    "id": "04-thanks",
+    "text": "thanks, that worked",
+    "label": "light",
+    "why": "no request at all"
+  },
+  {
+    "id": "05-one-edit",
+    "text": "change the title of the file to 'Q3 plan' please",
+    "label": "light",
+    "why": "one small edit"
+  },
+  {
+    "id": "06-short-answer",
+    "text": "is 17 a prime number?",
+    "label": "light",
+    "why": "one question with a yes or no answer"
+  },
+  {
+    "id": "07-two-steps",
+    "text": "find the invoice from Acme and tell me the total",
+    "label": "standard",
+    "why": "a search then a read, two steps, one ask"
+  },
+  {
+    "id": "08-summarise-thread",
+    "text": "summarise what happened in the last email thread with Sam and tell me what he wants me to do",
+    "label": "standard",
+    "why": "a read and a judgement, still one thread"
+  },
+  {
+    "id": "09-compare-prices",
+    "text": "compare the three hotel options I sent and tell me which one is cheapest for the dates",
+    "label": "standard",
+    "why": "a comparison across three items with one criterion"
+  },
+  {
+    "id": "10-reschedule",
+    "text": "move my 3pm to Thursday and tell the two people on it",
+    "label": "standard",
+    "why": "a change plus a message, two actions, no reasoning"
+  },
+  {
+    "id": "11-arithmetic",
+    "text": "if I save 450 a month at 6% a year, what do I have after 4 years?",
+    "label": "standard",
+    "why": "one calculation, a formula"
+  },
+  {
+    "id": "12-draft",
+    "text": "draft a short reply to Rana saying I can do Tuesday but not Wednesday",
+    "label": "light",
+    "why": "one draft, no lookup and no judgement: the rubric names a single short draft as light"
+  },
+  {
+    "id": "13-multi-part-brief",
+    "text": "I need a brief on the three vendors: their prices, what each one is weak at, and which one I should pick for a team of five. Include the source for every number.",
+    "label": "hard",
+    "why": "three parts, each needing its own research, plus a recommendation"
+  },
+  {
+    "id": "14-debug",
+    "text": "this test fails only in CI and passes locally:\n```\nexpected 200 got 500\n```\nwhat is the cause and what should I change?",
+    "label": "hard",
+    "why": "a code block, a diagnosis, and a change"
+  },
+  {
+    "id": "15-plan",
+    "text": "plan the migration of our database from one provider to another over a weekend, with the order of steps, what can go wrong at each step, and how we roll back",
+    "label": "hard",
+    "why": "a plan with steps, risks and a rollback"
+  },
+  {
+    "id": "16-refactor",
+    "text": "refactor this function so it does not read the file twice, keep the tests passing, and tell me what changed",
+    "label": "hard",
+    "why": "a change plus a constraint plus a report"
+  },
+  {
+    "id": "17-why",
+    "text": "why did the build start failing after my last two commits? check both of them and tell me which one broke it.",
+    "label": "hard",
+    "why": "two commits to compare, a cause to find"
+  },
+  {
+    "id": "18-list-of-work",
+    "text": "here is what I need before Friday:\n- the contract signed\n- the invoice sent\n- the client told the new date\n- the deck updated with the new numbers\nwho do I chase first and what do I say?",
+    "label": "hard",
+    "why": "four items, a priority decision and a message"
+  },
+  {
+    "id": "19-research-compare",
+    "text": "which of these two phones is better for me if I mostly take photos at night and care about battery? give me the numbers and where you got them.",
+    "label": "hard",
+    "why": "a comparison against two personal criteria with sources"
+  },
+  {
+    "id": "20-audit",
+    "text": "audit the last 30 days of spend in the workspace, group it by tool, and tell me the three largest and whether each one is worth it",
+    "label": "hard",
+    "why": "a read across many records, a grouping, and a judgement"
+  }
+]
