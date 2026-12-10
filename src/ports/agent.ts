@@ -329,6 +329,11 @@ export interface RuntimeResult {
   /** Tool calls that succeeded in this turn, so a reader can see whether work happened. */
   toolsRan?: number;
   /**
+   * The run says nothing on purpose: the turn applied the owner's memory and answered no text, so
+   * An empty turn is a success. Only the memory path sets it, and only when no text was spoken.
+   */
+  silent?: boolean;
+  /**
    * The reply claimed a completed action and no tool call in the turn succeeded, so nothing
    * behind that claim is confirmed. The reply is still delivered, with a marker after it.
    */
