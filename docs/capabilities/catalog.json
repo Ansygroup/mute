@@ -233,7 +233,7 @@
       "test": "vault-chat-code, vault",
       "measurement": "50 payment assertions in vault.test.ts and 9 in vault-chat-code.test.ts; card entry goes through the vault",
       "spec": null,
-      "testCount": 24
+      "testCount": 25
     },
     {
       "name": "Vault and secrets",
@@ -242,7 +242,7 @@
       "test": "vault",
       "measurement": "22 tests in vault.test.ts",
       "spec": null,
-      "testCount": 24
+      "testCount": 25
     },
     {
       "name": "Authenticator codes",
@@ -251,7 +251,7 @@
       "test": "vault",
       "measurement": "23 references in vault.test.ts; no dedicated test file yet",
       "spec": null,
-      "testCount": 24
+      "testCount": 25
     },
     {
       "name": "Voice calls",
