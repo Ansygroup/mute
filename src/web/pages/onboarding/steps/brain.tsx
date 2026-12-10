@@ -46,6 +46,11 @@ import { pageDataCache } from '../../../lib/page-data-cache';
 import type { StepProps } from '..';
 import { Rise } from '../../../components/motion';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
+import {
+  freeChoice,
+  modelStepContinue,
+  pickProviderHint,
+} from '../../../../shared/onboarding-model';
 
 const sequence: RevealStep[] = [{ typing: 450 }, { wait: 200 }, { wait: 300 }];
 
@@ -618,6 +623,7 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
   const { revealed, typing, done, skip } = useReveal(sequence, { enabled: arrived === 'forward' });
   const c = useConnect();
   const [picked, setPicked] = useState<ModelProvider>();
+  const [free, setFree] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [search, setSearch] = useState('');
   const [restore, setRestore] = useState<ModelProvider>();
@@ -672,6 +678,29 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
           onClear={() => setSearch('')}
         />
       )}
+      <button
+        type="button"
+        className="ob-brain-provider ob-brain-free"
+        data-free="true"
+        aria-pressed={free}
+        disabled={c.locked}
+        onClick={() => {
+          c.clearError();
+          setPicked(undefined);
+          setFree(true);
+        }}
+      >
+        <span className="ob-brain-provider-name">
+          {freeChoice.name}
+          <span className="ob-brain-provider-hint">{freeChoice.hint}</span>
+        </span>
+        {free && (
+          <span className="ob-brain-check" role="img" aria-label="Chosen">
+            <Check size={12} aria-hidden="true" />
+          </span>
+        )}
+        <ChevronRight size={12} aria-hidden="true" />
+      </button>
       <ul className="ob-brain-providers" aria-label="AI providers">
         {visible.map((item) => {
           const existing = c.existing(item.provider);
@@ -687,6 +716,7 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
                 disabled={c.locked}
                 onClick={() => {
                   c.clearError();
+                  setFree(false);
                   if (existing) c.open(existing.id);
                   else setPicked(item.provider);
                 }}
@@ -831,13 +861,21 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
           </>
         )}
       </Rise>
+      {modelStepContinue({ connected: c.ready, free }).hint && (
+        <p className="ob-brain-note ob-brain-pick">{pickProviderHint}</p>
+      )}
       <Footer
         show={revealed >= 3}
         onBack={view === 'setup' ? back : (keepCurrent ?? onBack)}
         backLabel={keepCurrent ? 'Keep current' : 'Back'}
         busy={c.locked}
         onNext={onNext}
-        nextDisabled={!c.ready || c.models.busy || c.checking || c.signingIn}
+        nextDisabled={
+          modelStepContinue({ connected: c.ready, free }).disabled ||
+          c.models.busy ||
+          c.checking ||
+          c.signingIn
+        }
       />
     </section>
   );

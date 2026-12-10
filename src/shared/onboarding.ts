@@ -115,3 +115,11 @@ export type TaskSuggestions = {
   tasks: SuggestedTask[];
   apps?: string[];
 };
+
+/**
+ * What the email or calendar step says when the connection service is not set up. The step stays
+ * Skippable, so the sentence has to say so instead of reading like an error.
+ */
+export function connectionsUnavailable(kind: 'email' | 'calendar'): string {
+  return `${kind === 'email' ? 'Email' : 'Calendar'} connections aren’t available right now. You can add one later in Settings.`;
+}
