@@ -138,6 +138,57 @@ export function defaultBackupDirectory(dataRoot: string) {
   return dataRoot ? join(dataRoot, 'backups') : join(homedir(), '.mute', 'backups');
 }
 
+/** A port nothing is listening on, for the throwaway cluster that proves a copy opens. */
+function freePort(from: number) {
+  for (let port = from; port < from + 200; port += 1) {
+    try {
+      execFileSync(
+        'psql',
+        [
+          '-h',
+          '127.0.0.1',
+          '-p',
+          String(port),
+          '-U',
+          'postgres',
+          '-d',
+          'postgres',
+          '-tAc',
+          'select 1',
+        ],
+        {
+          stdio: 'pipe',
+        },
+      );
+    } catch {
+      return port;
+    }
+  }
+  throw new Error('No free port for the verification cluster.');
+}
+
+/**
+ * Copies a running cluster and proves the copy opens. Postgres recovers a copy that was taken
+ * While it ran, so a copy that reaches ready is a copy of a whole database, taken with no stop.
+ */
+function copyRunningCluster(pgData: string, pgCtl: string, port: number, into: string) {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    rmSync(into, { recursive: true, force: true });
+    cpSync(pgData, into, {
+      recursive: true,
+      filter: (source) => !source.endsWith('postmaster.pid'),
+    });
+    const checkPort = freePort(port + 1);
+    try {
+      cluster(checkPort, pgCtl, into, 'start');
+      return checkPort;
+    } catch {
+      if (attempt === 2) throw new Error('The copied cluster did not open, so it is not a backup.');
+    }
+  }
+  throw new Error('The copied cluster did not open, so it is not a backup.');
+}
+
 function run() {
   const pgData = argument('pg-data');
   const pgCtl = argument('pg-ctl');
@@ -147,19 +198,33 @@ function run() {
   const keep = Number(argument('keep', '7'));
   const maxAgeDays = Number(argument('max-age-days', '30'));
   const database = argument('database', 'mute24');
+  const online = process.argv.includes('--online');
   mkdirSync(out, { recursive: true });
   const created = new Date();
   const name = backupName(created);
   const archivePath = join(out, name);
   const work = mkdtempSync(join(tmpdir(), 'mute-backup-'));
   let stopped = false;
+  let checkPort: number | undefined;
   try {
-    const before = counts(port, database);
-    cluster(port, pgCtl, pgData, 'stop');
-    stopped = true;
-    cpSync(pgData, join(work, basename(pgData)), { recursive: true });
-    cluster(port, pgCtl, pgData, 'start');
-    stopped = false;
+    let before: { tables: number; rows: number };
+    if (online) {
+      // No stop: the copy is taken from the running cluster and counted from the copy itself.
+      checkPort = copyRunningCluster(pgData, pgCtl, port, join(work, basename(pgData)));
+      before = counts(checkPort, database);
+      // The verification cluster writes its own postmaster.pid into the copy, and an archive
+      // That carries one cannot be started as a restore.
+      cluster(checkPort, pgCtl, join(work, basename(pgData)), 'stop');
+      rmSync(join(work, basename(pgData), 'postmaster.pid'), { force: true });
+      checkPort = undefined;
+    } else {
+      before = counts(port, database);
+      cluster(port, pgCtl, pgData, 'stop');
+      stopped = true;
+      cpSync(pgData, join(work, basename(pgData)), { recursive: true });
+      cluster(port, pgCtl, pgData, 'start');
+      stopped = false;
+    }
     const files = backedUpDirectories
       .filter((directory) => dataRoot && existsSync(join(dataRoot, directory)))
       .map((directory) => {
@@ -202,6 +267,7 @@ function run() {
     );
   } finally {
     if (stopped) cluster(port, pgCtl, pgData, 'start');
+    if (checkPort !== undefined) cluster(checkPort, pgCtl, join(work, basename(pgData)), 'stop');
     rmSync(work, { recursive: true, force: true });
   }
 }
@@ -271,7 +337,19 @@ function prune() {
 }
 
 const command = process.argv[2];
-if (command === 'run') run();
+const everyHours = Number(argument('every-hours', '0'));
+if (command === 'run' && everyHours > 0) {
+  // A backup that only runs when someone remembers is not a backup schedule.
+  const tick = () => {
+    try {
+      run();
+    } catch (error) {
+      console.error(JSON.stringify({ event: 'backup_failed', message: String(error) }));
+    }
+    setTimeout(tick, everyHours * 3_600_000).unref();
+  };
+  tick();
+} else if (command === 'run') run();
 else if (command === 'restore') restore();
 else if (command === 'prune') prune();
 else throw new Error('Use run, restore or prune.');
