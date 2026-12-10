@@ -438,7 +438,7 @@ function stableRequestCache(
         ...(request.tools
           ? {
               tools: request.tools.map(({ cache_control: _, ...tool }) => {
-                const { detail: _, ...rest } = tool as { detail?: string } & typeof tool;
+                const { detail: _detail, ...rest } = tool as { detail?: string } & typeof tool;
                 const declared = rest as typeof tool & { function?: { description?: string } };
                 return declared.function
                   ? { ...declared, function: withoutDetail(declared.function) }
@@ -1092,13 +1092,14 @@ export function createPiAgent(options: {
                         prepareLoadout: ({ declared }) => ({
                           hiddenDeclarations: [
                             ...declared
+                              .map(withoutDetail)
                               .filter(
                                 (entry) => JSON.stringify(entry).length > model.contextWindow * 2,
                               )
                               .map((entry) => entry.name),
                             ...(freeTier
                               ? declarationsOverBudget(
-                                  declared,
+                                  declared.map(withoutDetail),
                                   // A tool the session just loaded is what the model asked for.
                                   // Hiding it again is what sends the model back to the search.
                                   new Set([

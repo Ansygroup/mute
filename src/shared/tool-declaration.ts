@@ -282,12 +282,13 @@ function briefProperty(schema: unknown): unknown {
 export const detailMarker = '\n\n';
 
 /** What a request ships: the declaration without the guidance behind it. */
-export function withoutDetail<T extends { description?: string }>(tool: T): T {
-  const description = tool.description;
-  if (!description) return tool;
+export function withoutDetail<T extends { description?: string; detail?: string }>(tool: T): T {
+  const { detail: _detail, ...rest } = tool;
+  const description = rest.description;
+  if (!description) return rest as T;
   const cut = description.indexOf(detailMarker);
-  if (cut < 0) return tool;
-  return { ...tool, description: description.slice(0, cut) };
+  if (cut < 0) return rest as T;
+  return { ...(rest as T), description: description.slice(0, cut) };
 }
 
 /** What the search index reads: the declaration with the guidance behind it. */
