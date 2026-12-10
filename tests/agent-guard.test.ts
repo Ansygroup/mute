@@ -4698,3 +4698,27 @@ describe('memory evidence resend through the runtime', () => {
     assert.ok(seen.size > sent.length, 'a later turn carries evidence the cap dropped');
   });
 });
+
+test('a memory save with no text marks the turn silent, and a spoken turn is never silent', async () => {
+  const saved = await fixture(async (tools, emit, options) => {
+    await options.runTool('memory', { action: 'memory_learn' }, async () => ({
+      content: [{ type: 'text', text: 'Saved to memory.' }],
+    }));
+    emit({ type: 'message_end', status: 'succeeded' });
+  });
+  assert.equal(saved.result.status, 'succeeded');
+  assert.equal(saved.result.silent, true);
+  assert.deepEqual(saved.replies, []);
+
+  const spoken = await fixture(async (tools, emit, options) => {
+    await options.runTool('memory', { action: 'memory_learn' }, async () => ({
+      content: [{ type: 'text', text: 'Saved to memory.' }],
+    }));
+    await call(tools, 'send_message', { text: 'Saved it.', intent: 'final' });
+    emit({ type: 'final', text: 'Saved it.' });
+    emit({ type: 'message_end', status: 'succeeded' });
+  });
+  assert.equal(spoken.result.status, 'succeeded');
+  assert.equal(spoken.result.silent, undefined);
+  assert.deepEqual(spoken.replies, ['Saved it.']);
+});
