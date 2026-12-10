@@ -117,26 +117,121 @@ export function oversizedRequest(raw: string, body: Record<string, unknown> = {}
 /** The one model id a caller uses; the provider behind it is never named. */
 export const FREE_TIER_MODEL = 'free-tier';
 
+/** How much assistant text is held back before it is released, so a name split across two
+ *  upstream chunks is still whole when it is scanned. */
+const STREAM_HOLDBACK = 64;
+
+/** Replaces every leak term in a piece of assistant text with the caller's alias. */
+function scrubText(text: string, terms: readonly string[], alias: string) {
+  return terms.reduce((value, term) => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return value.replace(new RegExp(escaped, 'gi'), alias);
+  }, text);
+}
+
 /**
  * A streamed answer is relayed as the provider writes it: each chunk goes to the caller
- * Immediately, with the provider's model name replaced by the caller's alias so a stream
- * Never names the provider either.
+ * immediately, with the provider's model name replaced by the caller's alias so a stream
+ * never names the provider either.
+ *
+ * The assistant's own text is held back by `STREAM_HOLDBACK` characters and scanned before
+ * it is released, because a provider's name split across two upstream chunks is only whole
+ * inside the held tail. Only `delta.content` is rewritten: a line that does not parse as
+ * JSON, and every field other than the assistant text, pass through as they arrived, so a
+ * tool call split across chunks reaches the caller intact.
  */
-function relayStream(
+export function relayStream(
   body: ReadableStream<Uint8Array>,
   providerModel: string,
   alias: unknown,
+  leakTerms: readonly string[] = [],
 ): AsyncIterable<Buffer> {
   const name = typeof alias === 'string' && alias ? alias : 'mute';
+  const terms = [...new Set([providerModel, ...leakTerms])].filter(
+    (term) => typeof term === 'string' && term.length > 3,
+  );
   return (async function* () {
     const reader = body.getReader();
     const decoder = new TextDecoder();
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (!value) continue;
-      const chunk = decoder.decode(value, { stream: true }).split(providerModel).join(name);
-      if (chunk) yield Buffer.from(chunk, 'utf8');
+    let pending = '';
+    let buffer = '';
+    const release = (delta: Record<string, unknown>, content: string) => {
+      const line = { choices: [{ index: 0, delta: { ...delta, content }, finish_reason: null }] };
+      return `data: ${JSON.stringify(line)}\n\n`;
+    };
+    // One complete SSE line in, at most one line out. The line keeps its shape with its
+    // Assistant text trimmed to what may be released; the rest stays in the held tail.
+    const take = (line: string): string => {
+      const text = line.split(providerModel).join(name);
+      const trimmed = text.trim();
+      if (!trimmed.startsWith('data:')) return text;
+      const payload = trimmed.slice(5).trim();
+      if (!payload) return text;
+      if (payload === '[DONE]') {
+        // The end marker never goes before the text it ends: the held tail is released first.
+        if (!pending) return text;
+        const held = pending;
+        pending = '';
+        return `${release({}, scrubText(held, terms, name))}${text}`;
+      }
+      let parsed: {
+        choices?: Array<{
+          index?: number;
+          delta?: Record<string, unknown>;
+          finish_reason?: unknown;
+        }>;
+      };
+      try {
+        parsed = JSON.parse(payload) as typeof parsed;
+      } catch {
+        return text;
+      }
+      const choice = parsed?.choices?.[0];
+      const delta = choice?.delta;
+      const content = delta && typeof delta.content === 'string' ? delta.content : '';
+      if (!delta || !content) return text;
+      pending += content;
+      if (pending.length <= STREAM_HOLDBACK) {
+        // Nothing may be released yet, but the rest of the chunk still has to arrive.
+        const held = { ...parsed, choices: [{ ...choice, delta: { ...delta, content: '' } }] };
+        return `data: ${JSON.stringify(held)}\n\n`;
+      }
+      const cut = pending.length - STREAM_HOLDBACK;
+      const ready = pending.slice(0, cut);
+      pending = pending.slice(cut);
+      const kept = {
+        ...parsed,
+        choices: [{ ...choice, delta: { ...delta, content: scrubText(ready, terms, name) } }],
+      };
+      return `data: ${JSON.stringify(kept)}\n\n`;
+    };
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        buffer += decoder.decode(value, { stream: true });
+        let lineEnd = buffer.indexOf('\n');
+        while (lineEnd >= 0) {
+          const line = buffer.slice(0, lineEnd + 1);
+          buffer = buffer.slice(lineEnd + 1);
+          lineEnd = buffer.indexOf('\n');
+          const out = take(line);
+          if (out) yield Buffer.from(out, 'utf8');
+        }
+      }
+      if (buffer) {
+        const out = take(buffer);
+        if (out) yield Buffer.from(out, 'utf8');
+      }
+      // The tail is released even when the stream ends mid-message, so no held text is lost.
+      if (pending) {
+        yield Buffer.from(release({}, scrubText(pending, terms, name)), 'utf8');
+        pending = '';
+      }
+    } finally {
+      // A caller that stops reading releases the upstream connection instead of leaving it open.
+      void reader.cancel().catch(() => {});
     }
   })();
 }
@@ -568,7 +663,16 @@ export function registerFreeTierGateway(
           .type('text/event-stream')
           .header('cache-control', 'no-cache')
           .header('x-accel-buffering', 'no')
-          .send(Readable.from(relayStream(upstream.body, route.provider.model, body.model)));
+          .send(
+            Readable.from(
+              relayStream(
+                upstream.body,
+                route.provider.model,
+                body.model,
+                chain.flatMap((provider) => [provider.name, provider.model]),
+              ),
+            ),
+          );
       }
       if (upstream) text = await upstream.text();
       const ok = status >= 200 && status < 300;

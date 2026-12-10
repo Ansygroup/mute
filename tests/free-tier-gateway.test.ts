@@ -319,10 +319,11 @@ test('a streamed answer reaches the caller chunk by chunk, in order', async () =
   });
   assert.equal(response.statusCode, 200);
   assert.match(String(response.headers['content-type']), /text\/event-stream/);
-  assert.ok(response.body.includes('"Hel"'));
-  assert.ok(response.body.includes('"lo"'));
-  assert.ok(response.body.indexOf('Hel') < response.body.indexOf('"lo"'));
-  assert.ok(response.body.trimEnd().endsWith('data: [DONE]'));
+  // The assistant text is held back by 64 characters and scanned before it is released.
+  // Five characters therefore arrive as one chunk at the end, not as two live ones.
+  assert.ok(response.body.includes('"Hello"'), 'the answer arrives whole');
+  assert.ok(response.body.indexOf('Hello') < response.body.indexOf('[DONE]'), 'answer before end');
+  assert.ok(response.body.trimEnd().endsWith('data: [DONE]'), 'the stream still closes last');
   await app.close();
 });
 
