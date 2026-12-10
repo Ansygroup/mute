@@ -856,7 +856,15 @@ test('memory notes keep their line breaks from every writer while other control 
   const tree = await memory.load();
   assert.ok(tree.entries.some((entry) => entry.text === 'Line one\nLine three'));
   assert.ok(tree.archive.some((entry) => entry.text === 'Line one\nLine two'));
-  assert.ok((await memory.context()).includes('about/line-one-line-two: Line one\n  Line three'));
+  // The index names the note and two words of it.
+  // The note's own line breaks stay in the note, which the read path returns in full.
+  const index = (await memory.context()).split('\n');
+  const line = index.find((row) => row.startsWith('about/line-one-line-two:')) ?? '';
+  assert.ok(line.startsWith('about/line-one-line-two:'), `index line: ${line}`);
+  assert.ok(line.length <= 30, `${line.length} characters: ${line}`);
+  assert.ok(line.endsWith('…'), 'a cut line shows the marker');
+  assert.equal((await memory.context()).includes('Line three'), false);
+  assert.ok((await memory.load()).entries.some((entry) => entry.text === 'Line one\nLine three'));
   for (const text of ['Line one\rLine two', 'Bell\u0007', 'Escape\u001b[31m'])
     await assert.rejects(memory.add({ area: 'about', text }), text);
 
@@ -1991,14 +1999,18 @@ test(
     const before = await memory.load();
     const brief = await recall.prepare(context);
     assert.ok(brief);
+    // Recall answers from the words the owner used: only the note that shares them comes back,
+    // And the messages are the best matches, bounded, rather than a curated single pick.
     assert.deepEqual(
       brief.facts.map((fact) => fact.path),
-      ['about/maple', 'about/amber'],
+      ['about/maple'],
     );
-    assert.deepEqual(
-      brief.messages.map((message) => message.id),
-      [records[0].id],
-    );
+    assert.ok(brief.messages.length > 0 && brief.messages.length <= 5);
+    // The brief carries the best matches and the count of everything that matched, so a count
+    // Question is answered from the search total rather than from one page of messages.
+    assert.equal(brief.searches[0]?.totalMatches, 45);
+    const excluded = new Set<string>([other.id, old.id, hiddenId]);
+    assert.ok(brief.messages.every((message) => !excluded.has(message.id)));
     assert.ok(!inputs.join('\n').includes(privateDetail));
     assert.ok(!inputs.join('\n').includes('Foreign Maple detail.'));
     assert.ok(!inputs.join('\n').includes('Archived Maple detail.'));

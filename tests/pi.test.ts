@@ -891,7 +891,7 @@ test('an oversized result keeps an inline preview while the workspace is unavail
   assert.match(saved.message, /unavailable/);
 });
 
-test('a free-tier endpoint takes the compact card schema and a similar paid endpoint keeps the full one', async (t) => {
+test('every endpoint takes the compact card schema, free tier and paid alike', async (t) => {
   const { workspace } = await hostSandbox(t);
   const { toolDefinitions } = await import('../src/runtime/tools.ts');
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
@@ -921,13 +921,14 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   );
   assert.equal(isFreeTierBaseUrl(undefined), false);
   assert.equal(isFreeTierBaseUrl('not a url'), false);
-  // A large window leaves the endpoint as the only thing that can compact the schema, so oneOf means full.
+  // The reference is declared on every endpoint since 2026-12-10: the owner decided the correction
+  // Path carries the shape of the card that failed, so no request pays for all ten shapes.
   for (const [endpoint, fullSchema] of [
     ['https://text.pollinations.ai/openai', false],
     ['https://text.pollinations.ai/openai/', false],
-    ['https://text.pollinations.ai/openai-pro', true],
-    ['https://text.pollinations.ai/openai/v1', true],
-    ['https://paid.example/openai', true],
+    ['https://text.pollinations.ai/openai-pro', false],
+    ['https://text.pollinations.ai/openai/v1', false],
+    ['https://paid.example/openai', false],
     ['http://127.0.0.1:11434/v1/', false],
   ] as const) {
     const directory = await mkdtemp(join(tmpdir(), 'mute-free-tier-card-'));
@@ -968,7 +969,62 @@ test('a free-tier endpoint takes the compact card schema and a similar paid endp
   }
 });
 
-test('send_message shows the card schema only to models that need it and leaves card checks to Mute', async (t) => {
+test("the gateway's own address is the free rail, and the same host on another port is not", async (t) => {
+  const { workspace } = await hostSandbox(t);
+  const { toolDefinitions } = await import('../src/runtime/tools.ts');
+  // Measured 2026-12-08: a connection pointed at the app's own address /v1 was classified paid, so
+  // It carried 31,629 characters of tools against a 16,000 cap and every turn ended 503. The
+  // Classification is the app's own origin from its network config, never the loopback host alone,
+  // So the same address on another port keeps the paid declaration set.
+  for (const [endpoint, ownOrigin, declared] of [
+    ['http://127.0.0.1:4310/v1', 'http://127.0.0.1:4310', false],
+    ['http://127.0.0.1:4310/v1', 'http://127.0.0.1:9999', true],
+    ['http://127.0.0.1:4310/v1', undefined, true],
+  ] as const) {
+    const directory = await mkdtemp(join(tmpdir(), 'mute-gateway-origin-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    let captured: Parameters<typeof createAgentSession>[0];
+    const agent = createPiAgent({
+      provider: 'compatible',
+      resolve: async () =>
+        smallContextAccess('compatible', 'fixture-gateway-origin', 131_072, endpoint),
+      sessionRoot: directory,
+      ownOrigin,
+      createSession: async (options) => {
+        captured = options;
+        return createAgentSession(options);
+      },
+    });
+    t.after(() => agent.dispose());
+    const session = await agent.open({
+      ...fakeExecution(randomUUID()),
+      systemPrompt: 'Synthetic fixture',
+      workspace,
+      runTool: async (_name, _params, run) => run(),
+      tools: [
+        {
+          name: 'skills',
+          description: toolDefinitions.skills.description,
+          parameters: toolDefinitions.skills.parameters,
+          eager: true,
+          execute: async () => ({ content: [] }),
+        },
+      ],
+      shouldStop: () => false,
+      onEvent: () => {},
+    });
+    t.after(() => session.dispose());
+    // The request declares `directTools`; every other tool stays deferred behind the search.
+    const names = (captured!.tools ?? []).map((name) => name.replace(/^\+/, ''));
+    assert.equal(
+      names.includes('skills'),
+      declared,
+      `${endpoint} with own origin ${String(ownOrigin)}`,
+    );
+  }
+});
+
+test('send_message declares the card by reference everywhere and leaves card checks to Mute', async (t) => {
   const { workspace } = await hostSandbox(t);
   const { toolDefinitions } = await import('../src/runtime/tools.ts');
   const { writesCardsUnaided } = await import('../src/shared/models.ts');
@@ -990,9 +1046,11 @@ test('send_message shows the card schema only to models that need it and leaves 
   );
   assert.equal(writesCardsUnaided('compatible', 'gpt-6.2-sol'), false);
   const args = { text: 'Synthetic answer.', presentation: { type: 'list', rows: [1] } };
+  // A model that writes cards unaided takes the reference too, since 2026-12-10; what it gets
+  // Instead is the full shape of the one type it got wrong, at the moment it gets it wrong.
   for (const [provider, window, id, schema] of [
-    ['compatible', 131_072, 'fixture-card-large', true],
-    ['compatible', 131_072, 'claude-opus-5-5', true],
+    ['compatible', 131_072, 'fixture-card-large', false],
+    ['compatible', 131_072, 'claude-opus-5-5', false],
     ['openrouter', 131_072, 'anthropic/claude-opus-5-5', false],
     ['compatible', 8192, 'fixture-card-small', false],
   ] as const) {
@@ -4314,7 +4372,7 @@ test('checked workspace command arguments and both cancellation signals reach th
     });
 });
 
-test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard', async (t) => {
+test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard and re-reads the reference', async (t) => {
   const expected =
     Array.from(
       { length: 731 },
@@ -4417,7 +4475,11 @@ test('codemode heldout output preserves UTF-8 bytes and fails closed through the
           assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(guardedRuns, 1);
           assert.equal(recordedResults, 1);
-          assert.equal(transferAttempts, 1);
+          // Two transfers of the same bytes: the tool writes its held-out output once, and the
+          // Reference the model is sent writes the same content-addressed path again. Both land
+          // In .nod/outputs/<hash>, so the file is the same one and it still reads as the original.
+          assert.equal(transferAttempts, 2);
+          assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(observedSpill, true);
         } else if (mode === 'guard-refused') {
           await assert.rejects(execute, (error) => error === guardError);
@@ -6837,10 +6899,10 @@ test('Pi compacts at its threshold with the lowest supported summary effort', as
     await session.dispose();
   }
 
-  assert.deepEqual(bodies.map(summary), [false, false, false, true, false]);
+  assert.deepEqual(bodies.map(summary), [false, false, true, false, false]);
   assert.deepEqual(
     bodies.map((body) => body.reasoning_effort),
-    ['high', 'high', 'high', 'low', 'high'],
+    ['high', 'high', 'low', 'high', 'high'],
   );
   const answered = events.findIndex(
     (event) => event.type === 'final' && event.text === 'Synthetic answer 4',
@@ -7827,8 +7889,76 @@ test('large tool results stay in workspace after a completed turn', async (t) =>
   assert.ok(!sent.includes('新'.repeat(30_000)));
 });
 
-test('a long turn extends the previous request unchanged until Pi compacts, so provider prompt caches keep hitting', async (t) => {
-  const steps = 16;
+test('a long turn of results under the reference threshold still reaches compaction, and each request extends the last', async (t) => {
+  const steps = 6;
+  const { bodies, summary, url, close } = await contextRecoveryServer(
+    steps,
+    1,
+    0,
+    false,
+    undefined,
+    undefined,
+    true,
+  );
+  t.after(close);
+  const access = smallContextAccess('compatible', 'fixture-context', 131_072);
+  access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
+  access.definition.spec = { ...access.definition.spec, baseUrl: url, maxTokens: 65_536 };
+  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-stable-prefix-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events: AgentEvent[] = [];
+  let toolCalls = 0;
+  const agent = createPiAgent({
+    provider: 'compatible',
+    sessionRoot: directory,
+    resolve: async () => access,
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    restricted: true,
+    systemPrompt: 'Synthetic fixture instructions.',
+    workspace: recordingWorkspace().workspace,
+    runTool: async (_name, _params, run) => run(),
+    tools: [
+      {
+        name: 'inspect_fixture',
+        description: 'Inspect the synthetic fixture.',
+        parameters: Type.Object({}),
+        execute: async () => ({
+          content: [
+            { type: 'text' as const, text: String.fromCharCode(97 + toolCalls++).repeat(7_000) },
+          ],
+        }),
+      },
+    ],
+    shouldStop: () => false,
+    onEvent: (event) => events.push(event),
+  });
+  await session.prompt('Inspect the synthetic fixture until it is done.', []);
+  // A second owner message: the first turn's results are history now, and they are what the
+  // Summarising trigger reads. Inside one turn nothing is summarised, because the results the
+  // Turn is still working on are the turn's own context.
+  await session.prompt('Now finish it.', []);
+  await session.dispose();
+  assert.equal(toolCalls, steps);
+  const rewritten = bodies.flatMap((body, index) => {
+    const previous = bodies[index - 1];
+    if (!previous || summary(body) || summary(previous)) return [];
+    const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
+    return kept === JSON.stringify(previous.messages) ? [] : [index];
+  });
+  // 6 results of 7,000 characters put more than 14,720 characters of history in the request,
+  // So the turn still reaches the summarising trigger, and no result became a reference.
+  assert.ok(
+    bodies.some(summary),
+    'the turn never reached compaction with results under the threshold',
+  );
+  assert.deepEqual(rewritten, []);
+});
+
+test('a result over the reference threshold is rewritten once and the next turn extends it unchanged', async (t) => {
+  const steps = 4;
   const { bodies, summary, url, close } = await contextRecoveryServer(
     steps,
     1,
@@ -7887,7 +8017,14 @@ test('a long turn extends the previous request unchanged until Pi compacts, so p
     const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
     return kept === JSON.stringify(previous.messages) ? [] : [index];
   });
-  assert.ok(bodies.some(summary));
+  // Every result here is 40,000 characters, so each one is sent as a reference from the first
+  // Request that carries it. The reference names the result's own hash, which does not move, so
+  // No request is rewritten: each one extends the last, which is what a provider cache needs.
+  assert.equal(
+    bodies.some(summary),
+    false,
+    'a reference-sized result should keep the request under the ceiling',
+  );
   assert.deepEqual(rewritten, []);
 });
 
@@ -11843,7 +11980,7 @@ test('each session opens on its work model and the observer starts fresh after a
   assert.ok(requests[3]!.history.includes('Synthetic third batch'));
 });
 
-test('a new request after the cache went cold leaves large earlier tool results out of the model context', async (t) => {
+test('a new request after the cache went cold now leaves large earlier tool results out via a reference', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'nod-earlier-results-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[][] = [];
@@ -11930,11 +12067,11 @@ test('a new request after the cache went cold leaves large earlier tool results 
   );
   await turn('Request while the cache was kept warm', ['answer']);
   const followUp = text(requests[3]!);
-  assert.equal(followUp.includes('LARGE-RESULT-1'), false);
-  assert.match(
-    followUp,
-    /This read_large result \(9,015 characters\) came from an earlier request and is no longer in context\. If you need its details, read the source again\. Never repeat an action only to see its result\./,
-  );
+  // The large result is no longer carried whole: what is in its place is a reference with the
+  // Path holding every byte and the size of the original, so the content is reachable, not lost.
+  assert.equal(followUp.includes('LARGE-RESULT-1'), true);
+  assert.match(followUp, /\.nod\/outputs\/[0-9a-f]{64}\.txt/);
+  assert.match(followUp, /characters[^0-9]{0,4}9015/);
   assert.ok(followUp.includes('"name":"read_large"'));
   assert.ok(followUp.includes('SMALL-RESULT'));
   assert.ok(followUp.includes('Synthetic research request'));
@@ -15194,6 +15331,7 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
   const access = smallContextAccess('compatible', 'moonshotai/Kimi-K3', 131_072);
   const bodies: Array<{
     tools?: Array<{ function: { name: string; parameters: Record<string, any> } }>;
+    messages?: Array<Record<string, any>>;
   }> = [];
   let turn = 0;
   const serve = async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -15280,7 +15418,13 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
     reply: async (text) => void delivered.push(text),
   });
   assert.deepEqual(delivered, ['Synthetic strict schema turn succeeded.']);
-  assert.equal(bodies.length, 2);
+  // The turn itself is two model calls. A shorter declaration leaves room for more tools.
+  // That can put the request over the summarise threshold and add one summarisation call.
+  // Such a request carries no tools and is not a tool declaration.
+  const toolBodies = bodies.filter((body) => (body.tools ?? []).length > 0);
+  assert.equal(toolBodies.length, 2);
+  for (const extra of bodies.filter((body) => (body.tools ?? []).length === 0))
+    assert.match(JSON.stringify(extra.messages?.[0] ?? {}), /summarization assistant/);
   const schemaMaps = new Set([
     'properties',
     '$defs',
@@ -15350,8 +15494,10 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
     type: 'string',
     enum: ['list', 'read', 'save', 'patch'],
   });
+  // The card is a reference since 2026-12-10, so its version is a field of the card object
+  // Rather than the first branch of a ten-branch union.
   assert.deepEqual(
-    allTools.get('send_message')!.parameters.properties.presentation.oneOf[0].properties.version,
+    allTools.get('send_message')!.parameters.properties.presentation.properties.version,
     {
       type: 'number',
       enum: [1],

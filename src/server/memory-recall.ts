@@ -95,34 +95,51 @@ export function createMemoryRecall(options: {
     // Nothing to search: a first-time owner would otherwise pay three model calls to be
     // Told that memory cannot help.
     if (!notes.length && !context.relatedConversation?.length) return;
-    const planDeadline = AbortSignal.timeout(1_000);
-    const parsed = planSchema.safeParse(
-      options.curator.configured && canContinue()
-        ? await ask(
-            planInstructions,
-            {
-              request,
-              today,
-              timeZone: context.timeZone,
-              recent,
-              notes: notes.map(({ path, text, status, fact }) => ({ path, text, status, fact })),
-            },
-            signal,
-            planDeadline,
-          )
-        : undefined,
-    );
-    const plan = parsed.success
-      ? parsed.data
-      : {
-          mode: 'recall' as const,
-          paths: (await options.memory.find({ query: context.prompt })).map((note) => note.path),
-          queries: [],
-        };
-    if (plan.mode === 'none') return;
-    const selected = new Set(plan.paths.slice(0, plan.mode === 'aggregate' ? 100 : 12));
+    // Recall answers from the notes and the record, never from a model call. A model call here
+    // Is a second request on a provider that answers one at a time, so it costs a whole pacing
+    // Slot (45 seconds on the free tier) on every turn, and it can still pick the wrong note.
+    // Saved notes are found by keyword, in the order the store returns them. When nothing
+    // Matches the words the owner used, the notes themselves are the answer, newest first.
+    const found = (await options.memory.find({ query: request })).map((note) => note.path);
+    const plan = {
+      mode: 'recall' as const,
+      paths: found.length
+        ? found
+        : [...notes]
+            .sort((left, right) => (right.updated ?? '').localeCompare(left.updated ?? ''))
+            .map((note) => note.path),
+      queries: [] as string[],
+    };
+    // A keyword search is blind to a question that shares no word with what is saved, so when
+    // Nothing matched the owner's words, one ranking call picks the notes and the queries.
+    // This is the only model call recall can make, and it does not happen on an ordinary turn.
+    const asked: object[] = [];
+    if (!found.length && options.curator.configured && canContinue()) {
+      const parsed = planSchema.safeParse(
+        await ask(
+          planInstructions,
+          {
+            request,
+            today,
+            timeZone: context.timeZone,
+            recent,
+            notes: notes.map(({ path, text, status, fact }) => ({ path, text, status, fact })),
+          },
+          signal,
+          // The plan must never hold the turn: a second and the notes answer instead.
+          AbortSignal.timeout(1_000),
+        ),
+      );
+      if (parsed.success) {
+        plan.paths = parsed.data.paths;
+        plan.queries = parsed.data.queries;
+        if (parsed.data.mode === 'none') return;
+      }
+    }
+    if (!plan.paths.length && !context.relatedConversation?.length && !notes.length) return;
+    const selected = new Set(plan.paths.slice(0, 12));
     const noteByPath = new Map(notes.map((note) => [note.path, note]));
-    let facts = [...selected]
+    const facts = [...selected]
       .flatMap((path) => noteByPath.get(path) ?? [])
       .map((note) => ({
         ...note,
@@ -134,15 +151,33 @@ export function createMemoryRecall(options: {
     const messages = new Map<string, MemoryBrief['messages'][number]>();
     const searches: MemoryBrief['searches'] = [];
     let truncated = false;
-    const queries = [...new Set([context.prompt.slice(0, 4000), ...plan.queries])].slice(0, 5);
-    const collect = (query: string, result: Awaited<ReturnType<typeof search>>) => {
-      for (const message of result.messages) {
+    const queries = [...new Set([request, ...plan.queries])].slice(0, 5);
+    signal.throwIfAborted();
+    const results = await Promise.all(queries.map((query) => search({ query })));
+    for (let index = 0; index < queries.length; index++) {
+      const result = results[index];
+      searches.push({
+        query: queries[index],
+        totalMatches: result.totalMatches,
+        complete: result.complete,
+        nextCursor: result.nextCursor,
+      });
+    }
+    // Best match of every query first, then the second best of every query, and so on: the
+    // Question itself keeps its own top hit inside the bound instead of the bound filling up
+    // With the long tail of whichever query ran first.
+    for (let rank = 0; messages.size < 5; rank++) {
+      let seen = false;
+      for (const result of results) {
+        const message = result.messages[rank];
+        if (!message) continue;
+        seen = true;
         if (message.id === context.currentMessageId || unsafe(message.text)) continue;
-        if (plan.mode === 'personalize' && message.role !== 'user') continue;
-        if (messages.size >= 100 && !messages.has(message.id)) {
+        if (messages.size >= 100) {
           truncated = true;
           continue;
         }
+        if (messages.has(message.id)) continue;
         messages.set(message.id, {
           id: message.id,
           role: message.role,
@@ -151,53 +186,11 @@ export function createMemoryRecall(options: {
           shortened: message.shortened || message.text.length > 1200,
         });
       }
-      if (searches.at(-1)?.query === query) searches.pop();
-      searches.push({
-        query,
-        totalMatches: result.totalMatches,
-        complete: result.complete,
-        nextCursor: result.nextCursor,
-      });
-    };
-    if (plan.mode === 'aggregate') {
-      for (const query of queries) {
-        let cursor: string | undefined;
-        for (let page = 0; page < 5; page++) {
-          signal.throwIfAborted();
-          const result = await search({ query, cursor });
-          collect(query, result);
-          if (!result.nextCursor || messages.size >= 100) break;
-          cursor = result.nextCursor;
-        }
-        if (messages.size >= 100) break;
-      }
-    } else {
-      signal.throwIfAborted();
-      const results = await Promise.all(queries.map((query) => search({ query })));
-      for (let index = 0; index < queries.length; index++) {
-        collect(queries[index], results[index]);
-      }
+      if (!seen) break;
     }
-    let candidates = [...messages.values()];
-    const rankDeadline = AbortSignal.timeout(1_000);
-    const ranked = rankSchema.safeParse(
-      options.curator.configured && canContinue() && (facts.length || candidates.length)
-        ? await ask(
-            rankInstructions,
-            { request, mode: plan.mode, notes: facts, messages: candidates },
-            signal,
-            rankDeadline,
-          )
-        : undefined,
-    );
-    if (ranked.success) {
-      const paths = new Set(ranked.data.paths);
-      const ids = new Set(ranked.data.messages);
-      const noteByPath = new Map(facts.map((note) => [note.path, note]));
-      const messageById = new Map(candidates.map((message) => [message.id, message]));
-      facts = [...paths].flatMap((path) => noteByPath.get(path) ?? []);
-      candidates = [...ids].flatMap((id) => messageById.get(id) ?? []);
-    }
+    // The best matches only: a question with common words can match a hundred messages, and
+    // The brief is meant to carry what answers it, not the whole record.
+    const candidates = [...messages.values()].slice(0, 5);
     if (!facts.length && !candidates.length) return;
     signal.throwIfAborted();
     return {

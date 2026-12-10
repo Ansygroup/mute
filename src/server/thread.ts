@@ -23,9 +23,11 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory } from '../shared/history-cap.ts';
+import { detectReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
+  requestTooLong,
   statedRetryHoldMs,
 } from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -114,13 +116,26 @@ const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
 const turnMaxWallClockMs = 30 * 60_000;
 // A transient model failure is retried a few times, with a growing delay between attempts.
-const readOnlyRetryDelaysMs = [2_000, 6_000, 15_000];
-const maxReadOnlyRetries = readOnlyRetryDelaysMs.length;
+const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
+
+// The delays between attempts, read from NOD_RETRY_DELAYS_MS when the operator set one.
+// A test sets it to zero to run the retry path without waiting the real delays out.
+function retryDelaysMs() {
+  const raw = process.env.NOD_RETRY_DELAYS_MS;
+  if (raw === undefined || raw.trim() === '') return defaultRetryDelaysMs;
+  const parsed = raw.split(',').map((part) => Number(part.trim()));
+  if (parsed.some((ms) => !Number.isFinite(ms) || ms < 0))
+    throw new Error('NOD_RETRY_DELAYS_MS must list non-negative milliseconds, comma separated.');
+  return parsed;
+}
+
+const maxReadOnlyRetries = defaultRetryDelaysMs.length;
 
 // The delay before attempt `attempt` runs again, in milliseconds.
 export function transientRetryDelayMs(attempt: number) {
-  const index = Math.min(Math.max(Math.trunc(attempt), 0), readOnlyRetryDelaysMs.length - 1);
-  return readOnlyRetryDelaysMs[index]!;
+  const delays = retryDelaysMs();
+  const index = Math.min(Math.max(Math.trunc(attempt), 0), delays.length - 1);
+  return delays[index]!;
 }
 
 // Failures a provider can recover from on its own, and failures it cannot.
@@ -1764,7 +1779,20 @@ async function scheduleRunNotice(
 
 function failureParts(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
-  if (error instanceof ModelRequestError) text = modelFailureReason(text);
+  if (error instanceof ModelRequestError) {
+    // A size refusal names the connection, the model behind it and a paid upsell. The
+    // Owner reads one plain sentence; the provider's own words go to the log.
+    if (requestTooLong(text))
+      console.error(
+        JSON.stringify({
+          event: 'request_over_provider_limit',
+          detail: redactSecretText(text).slice(0, 2_000),
+        }),
+      );
+    // The owner reads one plain sentence for a size refusal; the provider's own words stay in
+    // The log line above, and in every structured field that records them.
+    text = requestTooLong(text) ?? modelFailureReason(text);
+  }
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
   if (!advice || safe.length + advice.length >= 2_000)
@@ -2092,7 +2120,7 @@ export async function sweepExpiredTurns({
 }
 
 export async function reconcileQueuedTurns() {
-  if (stopping) return;
+  if (stopping) return [];
   const { rows } = await pool.query<{ thread_id: string }>(
     `SELECT DISTINCT u.thread_id FROM turns u JOIN threads th ON th.id=u.thread_id
      WHERE u.owner_id=$1 AND th.archived_at IS NULL AND u.status='queued'
@@ -2108,6 +2136,7 @@ export async function reconcileQueuedTurns() {
     [ownerId],
   );
   for (const row of rows) await sendDrain(undefined, row.thread_id);
+  return rows.map((row) => row.thread_id);
 }
 
 export async function sweepTurns({
@@ -2117,7 +2146,11 @@ export async function sweepTurns({
   await sweepExpiredTurns({ present, desktop }).catch((error) =>
     logFailure('turn_lease_sweep', error),
   );
-  await reconcileQueuedTurns().catch((error) => logFailure('thread_drain_failed', error));
+  const drained = await reconcileQueuedTurns().catch((error) => {
+    logFailure('thread_drain_failed', error);
+    return [] as string[];
+  });
+  return { drained };
 }
 
 async function takeQueuedMessages(turnId: string, sessionId: string, channel: string) {
@@ -2339,6 +2372,8 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
           .catch(() => [])
       : [];
   const timeZone: string | undefined = preference?.time_zone || undefined;
+  const replyLanguage =
+    turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined;
   return {
     sourceMessageId,
     ...source,
@@ -2382,6 +2417,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
         : {}),
       ...(related.length ? { relatedConversation: related } : {}),
       conversationLanguage: language,
+      ...(replyLanguage ? { replyLanguage } : {}),
       ...(learnedSkills?.length ? { learnedSkills } : {}),
       ...(connectedApps ? { connectedApps } : {}),
       ...(dependencies.localFiles ? { localFiles: true } : {}),
@@ -2785,6 +2821,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     await ensureCurrent();
     const loaded = await loadTurnContext(turn, dependencies);
     conversationLanguageText = loaded.context.conversationLanguage?.owner?.text ?? '';
+    console.log(
+      `[language] turn=${turnId} detected=${loaded.context.replyLanguage ?? 'none'} required=${loaded.context.replyLanguage ?? 'none'} regenerated=no`,
+    );
     const proactivity = await dependencies.proactivity?.(ref, signal);
     sourceMessageId = loaded.sourceMessageId;
     if (sourceMessageId) {

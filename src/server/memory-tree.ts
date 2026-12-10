@@ -372,6 +372,54 @@ export function indexLayout(tree: Tree, options: { tentative?: boolean } = {}) {
   return index;
 }
 
+/**
+ * The memory index the owner context carries, one line per note. Measured 2026-12-09: a line cost
+ * about 55 characters because it carried the note's whole text, so 300 notes cost 16,500 characters
+ * on every turn. A line now names the note and two words of it, at most 30 characters, and the index
+ * stops at 40 lines with one line saying how many it left out. Nothing is lost: the memory tool still
+ * reads a note in full, and the overflow line tells the model to search for the rest.
+ */
+export const indexLineChars = 30;
+export const indexLineLimit = 40;
+
+export function indexLines(tree: Tree, options: { tentative?: boolean } = {}) {
+  const all: string[] = [];
+  for (const target of areas) {
+    const rows = tree.entries
+      .filter(
+        (entry) => entry.area === target && (options.tentative || statusOf(entry) !== 'tentative'),
+      )
+      .toSorted(
+        (a, b) =>
+          Number(statusOf(b) === 'stated') - Number(statusOf(a) === 'stated') || bySlug(a, b),
+      );
+    for (const entry of rows) {
+      const words = entry.text
+        .replace(/\s+/g, ' ')
+        .trim()
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .join(' ');
+      const tentative = statusOf(entry) === 'tentative';
+      const line = words ? `${entry.area}/${entry.slug}: ${words}` : `${entry.area}/${entry.slug}`;
+      // A tentative note keeps a marker of its own, because "mentioned once" is not the same as
+      // "stated" and the cap would otherwise drop the word that says so.
+      const marked = tentative ? `${line}?` : line;
+      // A cut tentative line keeps the marker last, so it survives the cut and still reads tentative.
+      const marker = tentative ? '…?' : '…';
+      all.push(
+        marked.length <= indexLineChars
+          ? marked
+          : `${marked.slice(0, indexLineChars - marker.length)}${marker}`,
+      );
+    }
+  }
+  const kept = all.slice(0, indexLineLimit);
+  const rest = all.length - kept.length;
+  return rest > 0 ? [...kept, `+${rest} more, use search`] : kept;
+}
+
 const matches = (tokens: string[], term: string) =>
   tokens.some(
     (token) => token === term || ((term.length > 2 || cjk.test(term)) && token.startsWith(term)),

@@ -34,9 +34,11 @@ npx modern-web-guidance@latest install
 The second command may require Node.js 22 or later. Confirm current prerequisites in the upstream repository before running. Do not run both installers blindly or install duplicate copies.
 
 For a project that uses Playwright:
+
 ```bash
 npm init playwright@latest
 ```
+
 Use the package manager and version already selected by the project if it exists.
 
 ## Smoke test prompt

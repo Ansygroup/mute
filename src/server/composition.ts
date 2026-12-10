@@ -86,6 +86,7 @@ import { createChatSdkTransport } from '../providers/chat-sdk/index.ts';
 import { combineMessagingTransports } from '../providers/chat-sdk/combined.ts';
 import { createChatSdkSetupVerifier } from '../providers/chat-sdk/settings.ts';
 import { createContainerBrowserComputer } from '../providers/container-browser/index.ts';
+import { createAccountSessions, withAccountLock } from './account-sessions.ts';
 import { createComposioProvider } from '../providers/composio/integrations.ts';
 import { createComposioProxy } from '../providers/composio/proxy.ts';
 import {
@@ -100,6 +101,7 @@ import { createDiscoveredConnections } from './discovered-connections.ts';
 import { bundledApps } from './app-catalog.ts';
 import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
+import { createTranslatorMode } from './translator-mode.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
@@ -135,6 +137,7 @@ import { createGoogleFlights } from '../providers/google-flights.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
 import { coreSkills } from '../runtime/prompt.ts';
+import { cardStats } from '../runtime/card-stats.ts';
 import { createApp } from './app.ts';
 import { traceKey } from './access.ts';
 import { createWorkAdmission, createWorkConsumers } from './work-admission.ts';
@@ -590,6 +593,7 @@ export function createDefaultAdapters(
       model,
       sessionRoot: join(dataRoot, 'sessions'),
       configRoot: join(dataRoot, 'pi'),
+      ownOrigin: publicOrigin,
       traces,
     }),
     computer: createContainerBrowserComputer({
@@ -1028,7 +1032,13 @@ async function initializeApplication(
   };
   const lanes = options.workers === false ? undefined : createLanes(pool, ownerId);
   const { workspace } = adapters;
-  const computer = lanes ? laneComputer(adapters.computer, lanes, laneClassOf) : adapters.computer;
+  // One live session per account: the lock wraps the browser the runtime actually calls, so a
+  // Second agent cannot sign in to an account another one is using.
+  const accountSessions = createAccountSessions();
+  const computer = withAccountLock(
+    lanes ? laneComputer(adapters.computer, lanes, laneClassOf) : adapters.computer,
+    accountSessions,
+  );
   const curator = ledger.curator(memoryCurator);
   const taskClassification = createTaskClassification({
     pool,
@@ -1659,6 +1669,10 @@ async function initializeApplication(
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const unrestricted = adapters.unrestricted?.enabled === true;
   const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
+  const translatorMode = createTranslatorMode(
+    (text, values) => pool.query(text, values as unknown[]),
+    ownerId,
+  );
   const localFiles = createLocalFiles(pool, ownerId, {
     dataRoot,
     home: adapters.localFilesHome,
@@ -3354,6 +3368,7 @@ async function initializeApplication(
     planningTasks: onboardingSuggestions.planning,
     phoneOffer: phoneOffer.pending,
     hangupCalls: () => voiceCalls.hangup(),
+    cardStats,
     computer,
     saveLogin: (login) => vault.saveLogin(login),
     configuration: () => {
@@ -3473,6 +3488,7 @@ async function initializeApplication(
   integrations.registerRoutes(app);
   localFiles.registerRoutes(app);
   computerUse.registerRoutes(app);
+  translatorMode.registerRoutes(app);
   personal.registerRoutes(app);
   scheduleIdeas.registerRoutes(app);
   phoneOffer.registerRoutes(app);

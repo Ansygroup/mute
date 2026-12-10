@@ -71,6 +71,49 @@ export function shallowDeclaration<T extends { description?: string; parameters?
   };
 }
 
+/**
+ * The fields each card type needs, one short line per type, field names only.
+ *
+ * Measured 2026-12-10: the spelled-out card schema is 15,315 characters of the 16,314 that
+ * send_message costs a request, and the same card costs 638 once the shape is a reference.
+ * The gap between those two numbers is where a model builds a card it cannot validate, so the
+ * names stay in the description: a card that arrives complete costs no second call, and the
+ * whole tool stays under 1,200 characters.
+ */
+export const cardFieldGuide: Record<string, string> = {
+  items: 'items(title,value,sub,items,pick,ranked,layout,note)',
+  facts: 'facts(title,status,reference,stats,items,action,note)',
+  compare: 'compare(title,columns,rows,winner,verdict,pick,note)',
+  schedule: 'schedule(title,items,note)',
+  draft: 'draft(title,status,via,from,to,cc,subject,body,attachments,when,open)',
+  image: 'image(title,artifactId,alt)',
+  seats: 'seats(title,aircraft,flight,coverage,sections,recommended)',
+  apps: 'apps(title,services)',
+  diagram: 'diagram(title,nodes,edges)',
+  flights: 'flights(title,options)',
+};
+
+/** The card guide as one line of prose, ordered as the validator lists the types. */
+export function cardGuide(cardTypes: readonly string[]): string {
+  const lines = cardTypes.map((type) => cardFieldGuide[type] ?? type);
+  return `Card fields by type: ${lines.join('; ')}. Every card also carries version:1 and type, and may carry title, caption, sources and asOf.`;
+}
+
+/**
+ * A declaration whose card is a reference, with the card's field names kept in the prose.
+ * The validator is untouched: a card that does not fit is still refused, and the reply falls
+ * back to its text instead of dying with the card.
+ */
+export function briefCardDeclaration<T extends { description?: string; parameters?: unknown }>(
+  tool: T,
+  cardTypes: readonly string[],
+  name = 'send_message',
+): T {
+  const brief = briefDeclaration(tool, cardTypes);
+  if ((tool as { name?: string }).name !== name || !cardTypes.length) return brief;
+  return { ...brief, description: cardGuide(cardTypes) };
+}
+
 const proseKeys = new Set(['description', 'title', '$comment']);
 
 function withoutDescriptions(schema: unknown): unknown {
@@ -95,6 +138,22 @@ export const freeTierDeclaredTools: ReadonlySet<string> = new Set([
   'write',
   'edit',
   'bash',
+  'workspace_read',
+]);
+
+/**
+ * The tools a free-tier turn declares from its first call. `workspace_read` is in it because a
+ * model that has to search for the tool that reads a file spends one of its few calls on the
+ * search: measured 2026-12-09, a read of a Word file ended on the search and never read it.
+ */
+export const freeTierCoreTools: ReadonlySet<string> = new Set([
+  'send_message',
+  'read',
+  'bash',
+  'edit',
+  'write',
+  'react_to_message',
+  'workspace_read',
 ]);
 
 /**
@@ -108,11 +167,16 @@ export function declarationsOverBudget(
   declared: ReadonlyArray<{ name: string }>,
   keep: ReadonlySet<string>,
   budget: number,
+  options: { countCap?: number; preferred?: ReadonlySet<string> } = {},
 ): string[] {
   const size = (entry: { name: string }) => JSON.stringify(entry).length;
-  let total = declared
-    .filter((entry) => keep.has(entry.name))
-    .reduce((sum, entry) => sum + size(entry), 0);
+  const kept: string[] = [];
+  let total = 0;
+  for (const entry of declared) {
+    if (!keep.has(entry.name)) continue;
+    kept.push(entry.name);
+    total += size(entry);
+  }
   const hidden: string[] = [];
   const optional = declared
     .filter((entry) => !keep.has(entry.name))
@@ -120,9 +184,116 @@ export function declarationsOverBudget(
   for (const entry of optional) {
     if (total + size(entry) <= budget) {
       total += size(entry);
+      kept.push(entry.name);
       continue;
     }
     hidden.push(entry.name);
   }
+  // A turn short of room declares the tools it asked for first, then what a call needs to start.
+  const cap = options.countCap;
+  if (cap !== undefined && kept.length > cap) {
+    const preferred = options.preferred ?? new Set<string>();
+    const order = kept
+      .map((name, index) => ({ name, index }))
+      .sort(
+        (left, right) =>
+          Number(preferred.has(right.name)) - Number(preferred.has(left.name)) ||
+          left.index - right.index,
+      );
+    for (const entry of order.slice(cap)) hidden.push(entry.name);
+  }
   return hidden;
+}
+
+/**
+ * The smallest declaration that still names a tool, says what it is for and how to start a
+ * call: the first sentence, and the parameters a call cannot leave out.
+ *
+ * Measured 2026-12-09 on a free-tier request: fourteen declared tools cost 11,711 characters
+ * of a 16,000 ceiling, `web_search` 3,011 and `task` 2,813 of them, and the request came back
+ * 413 once the model had loaded the tools it needed. A required parameter keeps its type and
+ * its enum, which is what a call needs; every optional parameter comes back from the tool's
+ * own guide when the model asks for the tool by name.
+ */
+const briefDescriptionCap = 140;
+
+export function briefDeclaration<T extends { description?: string; parameters?: unknown }>(
+  tool: T,
+  cardTypes: readonly string[] = [],
+): T {
+  const compact = compactDeclaration(tool);
+  const description = compact.description?.trim();
+  const shortened =
+    description && description.length > briefDescriptionCap
+      ? `${description.slice(0, briefDescriptionCap).trimEnd()}…`
+      : description;
+  const parameters = compact.parameters as
+    { properties?: Record<string, unknown>; required?: unknown } | undefined;
+  const shape = { ...compact, ...(shortened ? { description: shortened } : {}) } as T & {
+    strict?: unknown;
+    detail?: unknown;
+  };
+  delete shape.strict;
+  // The guidance behind a declaration is what the request is being spared, so it never ships.
+  delete shape.detail;
+  if (!parameters || typeof parameters !== 'object') return shape;
+  const required = Array.isArray(parameters.required)
+    ? parameters.required.filter((name): name is string => typeof name === 'string')
+    : [];
+  const properties: Record<string, unknown> = {};
+  for (const name of required) properties[name] = briefProperty(parameters.properties?.[name]);
+  // A card is how an answer is shown, so its version and type list stay even though it is optional.
+  const presentation = parameters.properties?.presentation;
+  if (presentation && cardTypes.length) {
+    const compacted = compactCard({ type: 'object', properties: { presentation } }, cardTypes) as {
+      properties: Record<string, unknown>;
+    };
+    properties.presentation = compacted.properties.presentation;
+  }
+  return { ...shape, parameters: { type: 'object', properties, required } };
+}
+
+/** A parameter's type, its enum and the item type of a list, without the prose or the nesting. */
+function briefProperty(schema: unknown): unknown {
+  if (!schema || typeof schema !== 'object') return { type: 'string' };
+  const source = schema as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  const type = Array.isArray(source.type)
+    ? source.type.find((entry) => entry !== 'null')
+    : source.type;
+  if (typeof type === 'string') out.type = type;
+  if (Array.isArray(source.enum) && source.enum.length <= 12) out.enum = source.enum;
+  if (source.items && typeof source.items === 'object' && !Array.isArray(source.items)) {
+    const item = source.items as Record<string, unknown>;
+    out.items = typeof item.type === 'string' ? { type: item.type } : { type: 'object' };
+  }
+  if (out.type === undefined && out.enum === undefined) out.type = 'string';
+  return out;
+}
+
+/**
+ * The marker between the description a request ships and the guidance behind it.
+ *
+ * A request pays for every character of a tool declaration against the provider's character
+ * ceiling, so the declaration keeps the part that decides whether the tool is the right one and
+ * the rest sits in `detail`. The search index reads the two together, so a word that left the
+ * declaration still finds its tool, and `mute tool {name}` returns the detail in full.
+ */
+export const detailMarker = '\n\n';
+
+/** What a request ships: the declaration without the guidance behind it. */
+export function withoutDetail<T extends { description?: string; detail?: string }>(tool: T): T {
+  const { detail: _detail, ...rest } = tool;
+  const description = rest.description;
+  if (!description) return rest as T;
+  const cut = description.indexOf(detailMarker);
+  if (cut < 0) return rest as T;
+  return { ...(rest as T), description: description.slice(0, cut) };
+}
+
+/** What the search index reads: the declaration with the guidance behind it. */
+export function withDetail<T extends { description?: string; detail?: string }>(tool: T): T {
+  const { detail, ...rest } = tool;
+  if (!detail) return tool;
+  return { ...(rest as T), description: `${tool.description ?? ''}${detailMarker}${detail}` };
 }

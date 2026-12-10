@@ -11,6 +11,7 @@ export const freeTierBaseUrls = [
   'http://127.0.0.1:11434/v1',
   // Local free-tier gateway.
   'http://127.0.0.1:3001/v1',
+  'http://127.0.0.1:3000/v1/free-tier',
   // Keyed free providers.
   'https://api.groq.com/openai/v1',
   // Cloudflare Workers AI and Regolo are free-tier endpoints even though neither
@@ -24,6 +25,7 @@ export const freeTierBaseUrls = [
   'https://generativelanguage.googleapis.com/v1beta',
   'https://generativelanguage.googleapis.com/v1beta/openai',
   'https://openrouter.ai/api/v1',
+  'https://integrate.api.nvidia.com/v1',
 ] as const;
 
 /**
@@ -36,11 +38,19 @@ const freeTierPatterns = [
 ] as const;
 
 /**
+ * The local gateway the app itself calls: `<loopback>:<port>/v1/free-tier`. Measured 2026-12-09
+ * on a live app turn: the connection pointed here, this list did not recognise it, and the turn
+ * carried full declarations, `send_message` alone 16,262 characters of a 47,445-character request.
+ * A loopback host serves the owner's own machine, so it carries no provider quota to protect.
+ */
+const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
  * Whether an endpoint is a free-tier endpoint. Compares host and path after
  * normalisation (lowercase host, trailing slashes removed) and requires a full
  * match, so a paid endpoint that merely shares a prefix is never treated as free.
  */
-export function isFreeTierBaseUrl(value: unknown): boolean {
+export function isFreeTierBaseUrl(value: unknown, ownOrigin?: string): boolean {
   if (typeof value !== 'string' || !value) return false;
   const normalize = (url: string): string | undefined => {
     try {
@@ -54,8 +64,17 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
   if (target === undefined) return false;
   if (freeTierBaseUrls.some((known) => normalize(known) === target)) return true;
   const parsed = new URL(value);
-  const host = parsed.host.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
   const path = parsed.pathname.replace(/\/+$/, '');
+  if (loopbackHosts.has(parsed.hostname.toLowerCase()) && path === '/v1/free-tier') return true;
+  // The gateway's own OpenAI-compatible rail. Measured 2026-12-08: a connection pointed at the app's own address `/v1` was not recognised, so it got 31,629 characters of tools against a 16,000 cap and every turn ended 503 with "no provider can serve". The address is the origin the app answers on, taken from its network config, so a different port stays what it is.
+  if (ownOrigin !== undefined) {
+    try {
+      if (new URL(ownOrigin).origin === parsed.origin && path === '/v1') return true;
+    } catch {
+      // An own origin that does not parse adds no free endpoint.
+    }
+  }
   return freeTierPatterns.some((pattern) => pattern.host === host && pattern.path.test(path));
 }
 
@@ -74,19 +93,16 @@ export const freeTierDefaults: ReadonlyArray<{
   requestTokens?: number;
 }> = [
   {
-    provider: 'groq',
-    model: 'openai/gpt-oss-120b',
-    fallback: 'openai/gpt-oss-20b',
-    trainsOnPrompts: false,
-    // Groq refuses a request above 8,000 tokens per minute and counts the reply in that
-    // Number, so the prompt stops at 6,500 and leaves the rest for the answer.
-    requestTokens: 6_500,
-  },
-  {
     provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-flash-lite-latest',
     fallback: undefined,
     trainsOnPrompts: true,
+  },
+  {
+    provider: 'openrouter',
+    model: 'meta/muse-ember-1.1:free',
+    fallback: undefined,
+    trainsOnPrompts: false,
   },
 ];
 

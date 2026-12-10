@@ -105,3 +105,28 @@ export function skillSection(content: string, heading: string): string | undefin
     sections.find(({ heading: name }) => name.toLowerCase().startsWith(wanted));
   return found?.body.trim();
 }
+
+/**
+ * The skill list as a name and one line each.
+ *
+ * Measured 2026-12-09: `skills list` returned 59,597 characters on one request whose whole
+ * budget is 16,000, so the guard cut the result, the model read it as missing, and it asked
+ * again every 45 seconds for eight rounds while the request grew by 60,000 characters a
+ * round. A list is an index: the guide itself comes back from `read`.
+ */
+const skillListDescriptionCap = 120;
+
+export function compactSkillCatalog(
+  catalog: ReadonlyArray<{ name: string; description: string }>,
+): Array<{ name: string; description: string }> {
+  return catalog.map(({ name, description }) => {
+    const text = description.trim();
+    if (text.length <= skillListDescriptionCap) return { name, description: text };
+    const sentence = text.match(/^.*?[.!?](\s|$)/)?.[0]?.trim();
+    const kept = sentence && sentence.length <= skillListDescriptionCap ? sentence : '';
+    return {
+      name,
+      description: kept || `${text.slice(0, skillListDescriptionCap).trimEnd()}…`,
+    };
+  });
+}
