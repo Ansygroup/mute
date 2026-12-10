@@ -4,6 +4,7 @@ import {
   MEASURED_REQUEST_CHARACTERS,
   fitRequestBody,
   requestCharacterCeiling,
+  withoutOldestHistory,
   withoutSavedMemory,
 } from '../src/shared/request-budget.ts';
 
@@ -285,4 +286,81 @@ test('the trim record names the saved memory block that went first', async () =>
   assert.equal(sent.length, 1);
   assert.equal(logged.length, 1);
   assert.match(logged[0], /the saved memory block went first \(\d+ characters\)/);
+});
+
+const historyRow = (index: number, characters: number) => ({
+  role: 'user',
+  text: `row-${index}`.padEnd(characters, 'h'),
+});
+
+const requestDataWithHistory = (rows: unknown[], instruction = 'answer the owner') =>
+  `Request data (JSON):\n${JSON.stringify({
+    currentInstruction: instruction,
+    recentConversation: rows,
+  })}`;
+
+test('a body over the ceiling loses its oldest history rows and still goes out', () => {
+  const rows = [1, 2, 3, 4, 5].map((index) => historyRow(index, 2_000));
+  const oversized = body([
+    message('system', 8_001),
+    { role: 'user', content: requestDataWithHistory(rows) },
+  ]);
+  assert.ok(oversized.length > MEASURED_REQUEST_CHARACTERS, `sized ${oversized.length}`);
+  const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
+  assert.ok(fitted, 'expected a trim');
+  assert.ok(fitted.droppedHistory > 0, 'earlier rows were left out');
+  assert.equal(fitted.dropped, 0, 'the request itself stayed');
+  assert.deepEqual(fitted.droppedTools, []);
+  assert.equal(fitted.overCap, false, 'the request goes out, it is not refused');
+  assert.ok(fitted.after <= fitted.cap, `after ${fitted.after}`);
+  const kept = JSON.parse(fitted.body).messages as Array<{ role: string; content: string }>;
+  const data = JSON.parse(kept[1].content.slice(kept[1].content.indexOf('{'))) as {
+    currentInstruction: string;
+    recentConversation: Array<{ text: string }>;
+  };
+  assert.equal(data.currentInstruction, 'answer the owner', 'the instruction is intact');
+  assert.equal(data.recentConversation.length, 5 - fitted.droppedHistory);
+  assert.equal(
+    data.recentConversation[0].text.startsWith('row-1'),
+    false,
+    'the oldest row is the one that went',
+  );
+  assert.equal(data.recentConversation.at(-1)?.text.startsWith('row-5'), true, 'the newest stays');
+});
+
+test('a body under the ceiling keeps every history row', () => {
+  const rows = [1, 2].map((index) => historyRow(index, 100));
+  const small = body([
+    message('system', 500),
+    { role: 'user', content: requestDataWithHistory(rows) },
+  ]);
+  assert.ok(small.length < MEASURED_REQUEST_CHARACTERS, `sized ${small.length}`);
+  assert.equal(fitRequestBody(small, MEASURED_REQUEST_CHARACTERS), undefined);
+});
+
+test('a turn whose current message alone is over the cap is refused whole, never truncated', () => {
+  const oversized = body([
+    message('system', 8_001),
+    { role: 'user', content: requestDataWithHistory([], 'i'.repeat(8_000)) },
+  ]);
+  assert.ok(oversized.length > MEASURED_REQUEST_CHARACTERS, `sized ${oversized.length}`);
+  const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
+  assert.ok(fitted);
+  assert.equal(fitted.droppedHistory, 0, 'there was no history to cut');
+  assert.equal(fitted.overCap, true, 'the caller is told, instead of sending a refusal');
+  assert.equal(fitted.body, oversized, 'the owner words are not cut to fit');
+});
+
+test('history goes before a loaded tool does', () => {
+  const rows = [1, 2, 3, 4, 5, 6].map((index) => historyRow(index, 1_200));
+  const oversized = body(
+    [message('system', 8_001), { role: 'user', content: requestDataWithHistory(rows) }],
+    [tool('flights', 1_500)],
+  );
+  assert.ok(oversized.length > MEASURED_REQUEST_CHARACTERS, `sized ${oversized.length}`);
+  const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
+  assert.ok(fitted);
+  assert.ok(fitted.droppedHistory > 0);
+  assert.deepEqual(fitted.droppedTools, [], 'the tool the turn needed stayed');
+  assert.equal(fitted.overCap, false);
 });

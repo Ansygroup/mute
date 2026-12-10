@@ -113,6 +113,83 @@ export function withoutSavedMemory<T extends { content?: unknown }>(
   return { messages: stripped, characters };
 }
 
+/** The field a request carries the earlier conversation it was given in. */
+export const HISTORY_FIELD = '"recentConversation":[';
+
+/** Where each element of the array that follows `HISTORY_FIELD` starts and ends, oldest first. */
+function historyElementSpans(content: string): Array<[number, number]> | undefined {
+  const key = content.indexOf(HISTORY_FIELD);
+  if (key < 0) return undefined;
+  let index = key + HISTORY_FIELD.length;
+  const spans: Array<[number, number]> = [];
+  while (index < content.length) {
+    while (index < content.length && /\s/.test(content[index])) index += 1;
+    if (content[index] === ']') return spans;
+    const start = index;
+    let depth = 0;
+    while (index < content.length) {
+      const character = content[index];
+      if (character === '"') {
+        index += 1;
+        while (index < content.length) {
+          if (content[index] === '\\') {
+            index += 2;
+            continue;
+          }
+          if (content[index] === '"') break;
+          index += 1;
+        }
+        index += 1;
+        if (depth === 0) break;
+        continue;
+      }
+      if (character === '{' || character === '[') depth += 1;
+      else if (character === '}' || character === ']') {
+        if (depth === 0) break;
+        depth -= 1;
+        if (depth === 0) {
+          index += 1;
+          break;
+        }
+      } else if (character === ',' && depth === 0) break;
+      index += 1;
+    }
+    spans.push([start, index]);
+    while (index < content.length && /\s/.test(content[index])) index += 1;
+    if (content[index] === ',') {
+      index += 1;
+      continue;
+    }
+    return spans;
+  }
+  return spans;
+}
+
+/**
+ * The messages with the oldest row of the earlier conversation taken out, and the characters
+ * that took out. History is the second thing a trim drops, after the saved-memory block: the
+ * rows are context the turn can ask for again with history_search, while a tool is what the
+ * turn can do and the newest message is what it was asked.
+ */
+export function withoutOldestHistory<T extends { content?: unknown }>(
+  messages: T[],
+): { messages: T[]; characters: number } {
+  for (const message of messages) {
+    const content = message.content;
+    if (typeof content !== 'string') continue;
+    const spans = historyElementSpans(content);
+    if (!spans || spans.length === 0) continue;
+    const [start, end] = spans[0];
+    const stop = content[end] === ',' ? end + 1 : end;
+    const trimmed = `${content.slice(0, start)}${content.slice(stop)}`;
+    return {
+      messages: messages.map((item) => (item === message ? { ...item, content: trimmed } : item)),
+      characters: stop - start,
+    };
+  }
+  return { messages, characters: 0 };
+}
+
 /** What one trim did, so the caller can record it instead of trimming in silence. */
 export interface FittedRequest {
   body: string;
@@ -124,6 +201,8 @@ export interface FittedRequest {
   droppedTools: string[];
   /** Characters the saved-memory block took out of the body, zero when it stayed. */
   droppedMemory: number;
+  /** Rows of the earlier conversation the trim left out, oldest first. */
+  droppedHistory: number;
   /** True when even the newest message plus the fixed parts is over the ceiling. */
   overCap: boolean;
 }
@@ -187,6 +266,16 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
       next = withoutBlock;
     }
   }
+  // History goes next: the rows are context the turn can ask for again.
+  // They live inside the request data message, where dropping a message drops the request.
+  let droppedHistory = 0;
+  while (next > cap) {
+    const fewer = withoutOldestHistory(carried);
+    if (fewer.characters <= 0) break;
+    carried = fewer.messages;
+    droppedHistory += 1;
+    next = size([...leading, ...carried.slice(start)]);
+  }
   if (next > cap && declared.length) {
     const optional = declared
       .map((tool, index) => ({ tool, index }))
@@ -208,7 +297,7 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
     dropped += 1;
     next = size([...leading, ...kept]);
   }
-  if (dropped === 0 && droppedTools.length === 0 && droppedMemory === 0) {
+  if (dropped === 0 && droppedTools.length === 0 && droppedMemory === 0 && droppedHistory === 0) {
     // Nothing could be dropped and the body is over the cap, so saying so is the point.
     // A caller that reads this as "no trim needed" sends a body the provider refuses.
     return {
@@ -219,6 +308,7 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
       dropped: 0,
       droppedTools: [],
       droppedMemory: 0,
+      droppedHistory: 0,
       overCap: true,
     };
   }
@@ -236,6 +326,7 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
     dropped,
     droppedTools,
     droppedMemory,
+    droppedHistory,
     overCap: trimmed.length > cap,
   };
 }
@@ -257,7 +348,7 @@ export function enforceRequestBudget(
     const fitted = fitRequestBody(body, cap);
     if (!fitted) return original(input, init);
     log(
-      `[budget] trimmed ${fitted.dropped} message(s) and ${fitted.droppedTools.length} tool(s)${fitted.droppedTools.length ? ` (${fitted.droppedTools.join(', ')})` : ''} ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.droppedMemory ? `, the saved memory block went first (${fitted.droppedMemory} characters)` : ''}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
+      `[budget] trimmed ${fitted.dropped} message(s) and ${fitted.droppedTools.length} tool(s)${fitted.droppedTools.length ? ` (${fitted.droppedTools.join(', ')})` : ''} ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.droppedMemory ? `, the saved memory block went first (${fitted.droppedMemory} characters)` : ''}${fitted.droppedHistory ? `, ${fitted.droppedHistory} earlier message(s) left out` : ''}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
     );
     // A body still over the cap after every drop is a refusal the provider has already
     // Promised us. Sending it spends the round trip and fails the turn anyway.
