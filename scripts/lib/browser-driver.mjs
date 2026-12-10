@@ -220,19 +220,22 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     return (await evaluate("document.querySelector('.ob')?.dataset.step ?? ''")) || '';
   }
 
-  // The control that moves the flow on: the primary one when it accepts a press, otherwise the one
-  // That skips the step, and when the step has no footer at all the enabled button the step itself
-  // Draws (the welcome screen is one: measured 2026-12-10, it renders `Get started` inside
-  // `.ob-welcome-content` and no `.ob-footer`). All three are found by where they sit, so renaming a
-  // Button does not stop the walk, and a check that walks a journey keeps working when words change.
+  // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
+  // Every step and recording what each press produced: the footer's primary control, then the
+  // Footer's other control (`Continue without email`, `Not now`), then the step's own secondary
+  // Button (the notifications step draws `Not now` in the step and no footer at all), then the
+  // Step's own primary button (the welcome step draws `Get started`). Ghost buttons are never
+  // Pressed: `Back` is a ghost on every step, and pressing it walks the journey backwards, which is
+  // How the walk looped welcome -> email -> welcome. A step that offers none of the four is
+  // Reported as stuck with its controls rather than pressed at random.
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
-      const last = (selector) => [...document.querySelectorAll(selector)].at(-1);
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
         pick('.ob-footer-end button:not(.ob-next):not([disabled])') ??
-        last('.ob button:not([disabled])');
+        pick('.ob .ob-step button.button-secondary:not([disabled])') ??
+        pick('.ob button.button-primary:not([disabled])');
       if (!control) return '';
       control.click();
       return (control.textContent || '').trim();
@@ -258,6 +261,56 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
     return { reached: false, steps, presses };
+  }
+
+  // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable
+  // Element and no textarea, so a check that waits for a textarea waits forever on a page that is
+  // Ready. Both shapes are accepted, the contenteditable first.
+  async function composer() {
+    return evaluate(`(() => {
+      if (document.querySelector('[contenteditable="true"]')) return '[contenteditable="true"]';
+      if (document.querySelector('textarea')) return 'textarea';
+      return '';
+    })()`);
+  }
+
+  // Typing goes in through the browser's own text input after focusing the composer, so the page
+  // Sees the same input events a person produces. Setting `innerText` from a script leaves a React
+  // Editor with an empty model behind a full-looking box.
+  async function typeMessage(text) {
+    const selector = await composer();
+    if (!selector) throw new Error('no composer on screen');
+    const focused = await evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)});
+      if (!node) return false;
+      node.focus();
+      return document.activeElement === node;
+    })()`);
+    if (!focused) throw new Error(`the composer would not take focus (${selector})`);
+    await send('Input.insertText', { text });
+    return selector;
+  }
+
+  // Enter is what the composer listens for; the key events are the browser's own, not a scripted
+  // Click on a button whose label can change.
+  async function submitMessage() {
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyDown',
+      windowsVirtualKeyCode: 13,
+      nativeVirtualKeyCode: 13,
+      key: 'Enter',
+      code: 'Enter',
+      text: '\r',
+      unmodifiedText: '\r',
+    });
+    await send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      windowsVirtualKeyCode: 13,
+      nativeVirtualKeyCode: 13,
+      key: 'Enter',
+      code: 'Enter',
+    });
+    return 'enter';
   }
 
   // What the page can say about itself when a screen does not appear: what the browser printed,
@@ -293,6 +346,9 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     onboardingStep,
     pressOnward,
     walkSteps,
+    composer,
+    typeMessage,
+    submitMessage,
     diagnostics,
     async waitForText(needle, label) {
       for (let attempt = 0; attempt < 200; attempt++) {
