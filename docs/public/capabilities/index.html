@@ -188,7 +188,11 @@
             <td><span class="pill half">partial</span></td>
             <td><code>src/server/observation-sources.ts, proactivity.ts</code></td>
             <td><code>proactivity-contract, proactivity-gate, proactivity-database</code></td>
-            <td>28 tests without a database (13 contract, 15 gate) and 1 database test that runs in CI (check.yml sets TEST_DATABASE_URL) and is skipped locally; counted from a local run on base 50621572</td>
+            <td>
+              28 tests without a database (13 contract, 15 gate) and 1 database test that runs in CI
+              (check.yml sets TEST_DATABASE_URL) and is skipped locally; counted from a local run on
+              base 50621572
+            </td>
           </tr>
           <tr>
             <td class="cap">Persistent memory</td>
@@ -200,8 +204,15 @@
           <tr>
             <td class="cap">Browser</td>
             <td><span class="pill ok">working</span></td>
-            <td><code>src/providers/agent-browser, container-browser, runtime/browser-run.ts, server/browser-neko.ts, deployment/neko</code></td>
-            <td><code>browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh</code></td>
+            <td>
+              <code
+                >src/providers/agent-browser, container-browser, runtime/browser-run.ts,
+                server/browser-neko.ts, deployment/neko</code
+              >
+            </td>
+            <td>
+              <code>browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh</code>
+            </td>
             <td>5 test files green</td>
           </tr>
           <tr>
@@ -223,13 +234,18 @@
             <td><span class="pill half">partial</span></td>
             <td><code>src/server/integrations.ts, providers/composio, src/apps/*</code></td>
             <td><code>integrations, github-app</code></td>
-            <td>Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app carries a read contract that check-apps exercises</td>
+            <td>
+              Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app
+              carries a read contract that check-apps exercises
+            </td>
           </tr>
           <tr>
             <td class="cap">Messaging channels</td>
             <td><span class="pill ok">working</span></td>
             <td><code>src/server/channels.ts, channel-*.ts</code></td>
-            <td><code>channels, channel-application, channel-delivery, channel-stream-isolation</code></td>
+            <td>
+              <code>channels, channel-application, channel-delivery, channel-stream-isolation</code>
+            </td>
             <td>4 test files green</td>
           </tr>
           <tr>
@@ -256,7 +272,12 @@
           <tr>
             <td class="cap">Resume after interruption</td>
             <td><span class="pill ok">working</span></td>
-            <td><code>src/server/project-resume*.ts, src/shared/pending-call.ts, call-kind.ts, src/runtime/index.ts</code></td>
+            <td>
+              <code
+                >src/server/project-resume*.ts, src/shared/pending-call.ts, call-kind.ts,
+                src/runtime/index.ts</code
+              >
+            </td>
             <td><code>resume-call, resume-plan, resume-wiring</code></td>
             <td>6 decisions, 4 statuses, 5 kinds; wiring: 4 tests plus 1 database test</td>
           </tr>
@@ -270,7 +291,9 @@
           <tr>
             <td class="cap">Supervision</td>
             <td><span class="pill ok">working</span></td>
-            <td><code>scripts/supervise.mjs, scripts/start.mjs, deployment/self-host/Dockerfile</code></td>
+            <td>
+              <code>scripts/supervise.mjs, scripts/start.mjs, deployment/self-host/Dockerfile</code>
+            </td>
             <td><code>supervision</code></td>
             <td>3 tests with real child processes</td>
           </tr>
@@ -291,16 +314,25 @@
           <tr>
             <td class="cap">Per-task limits</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh, src/runtime/index.ts</code></td>
+            <td>
+              <code
+                >src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh,
+                src/runtime/index.ts</code
+              >
+            </td>
             <td><code>sandbox-limits</code></td>
             <td>7 tests over real bwrap; the container keeps its own network and mounts</td>
           </tr>
           <tr>
             <td class="cap">Container per task</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/shared/container-per-task.ts, src/providers/docker/task-containers.ts</code></td>
+            <td>
+              <code>src/shared/container-per-task.ts, src/providers/docker/task-containers.ts</code>
+            </td>
             <td><code>container-per-task</code></td>
-            <td>27 tests without docker, 7 with; each docker run prints its cold start, budget 2 s</td>
+            <td>
+              27 tests without docker, 7 with; each docker run prints its cold start, budget 2 s
+            </td>
           </tr>
           <tr>
             <td class="cap">Per-task tool allowlist</td>
@@ -321,40 +353,56 @@
             <td><span class="pill ok">working</span></td>
             <td><code>src/shared/media-buyer.ts, ad-placements.ts</code></td>
             <td><code>media-buyer</code></td>
-            <td>5 tests: a $300 / 10-day plan, 6 refusals, 6 variants, 12 placements; Meta, TikTok and X unquoted</td>
+            <td>
+              5 tests: a $300 / 10-day plan, 6 refusals, 6 variants, 12 placements; Meta, TikTok and
+              X unquoted
+            </td>
           </tr>
           <tr>
             <td class="cap">Film studio</td>
             <td><span class="pill half">partial</span></td>
             <td><code>src/shared/film-studio.ts</code></td>
             <td><code>film-studio</code></td>
-            <td>7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals; plan only, nothing renders and no provider is called</td>
+            <td>
+              7 tests: 3 scenes to 15 s / 480 frames at 30 fps, 3 cues, 12 refusals; plan only,
+              nothing renders and no provider is called
+            </td>
           </tr>
           <tr>
             <td class="cap">Design language</td>
             <td><span class="pill ok">working</span></td>
             <td><code>src/apps/designlang</code></td>
             <td><code>designlang-app</code></td>
-            <td>3 runs on our own sites: 91, 125 and 128 tokens, median 2,776 ms, primary colour exact on 2 of 3</td>
+            <td>
+              3 runs on our own sites: 91, 125 and 128 tokens, median 2,776 ms, primary colour exact
+              on 2 of 3
+            </td>
           </tr>
           <tr>
             <td class="cap">Operations and ops research</td>
             <td><span class="pill half">partial</span></td>
             <td><code>src/shared/ops.ts</code></td>
             <td><code>ops</code></td>
-            <td>rollup, alerts, backup, cost allocation, forecast, 6 tests; no probe and no send yet</td>
+            <td>
+              rollup, alerts, backup, cost allocation, forecast, 6 tests; no probe and no send yet
+            </td>
           </tr>
           <tr>
             <td class="cap">Payments</td>
             <td><span class="pill ok">working</span></td>
             <td><code>src/server/payments.ts, vault-use.ts, transaction.ts</code></td>
             <td><code>vault-chat-code, vault</code></td>
-            <td>50 payment assertions in vault.test.ts and 9 in vault-chat-code.test.ts; card entry goes through the vault</td>
+            <td>
+              50 payment assertions in vault.test.ts and 9 in vault-chat-code.test.ts; card entry
+              goes through the vault
+            </td>
           </tr>
           <tr>
             <td class="cap">Vault and secrets</td>
             <td><span class="pill ok">working</span></td>
-            <td><code>src/server/vault.ts, vault-access.ts, vault-use.ts, vault-crypto.ts</code></td>
+            <td>
+              <code>src/server/vault.ts, vault-access.ts, vault-use.ts, vault-crypto.ts</code>
+            </td>
             <td><code>vault</code></td>
             <td>22 tests in vault.test.ts</td>
           </tr>
@@ -370,49 +418,82 @@
             <td><span class="pill half">partial</span></td>
             <td><code>src/server/voice-call.ts, calls.ts, gates.ts</code></td>
             <td><code>voice-agent, lanes</code></td>
-            <td>15 tests in voice-agent.test.ts and 4 in lanes.test.ts, 14 and 4 pass locally and 1 is database-gated; one test places a call end to end on the loopback line (approval, policy, single use, dial, hangup, log); no test reaches a real telephony provider</td>
+            <td>
+              15 tests in voice-agent.test.ts and 4 in lanes.test.ts, 14 and 4 pass locally and 1 is
+              database-gated; one test places a call end to end on the loopback line (approval,
+              policy, single use, dial, hangup, log); no test reaches a real telephony provider
+            </td>
           </tr>
           <tr>
             <td class="cap">Speech and voice notes</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/server/speech.ts, speech-settings.ts, providers/elevenlabs, local-voice</code></td>
+            <td>
+              <code
+                >src/server/speech.ts, speech-settings.ts, providers/elevenlabs, local-voice</code
+              >
+            </td>
             <td><code>local-voice, voice-agent</code></td>
-            <td>2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test</td>
+            <td>
+              2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis
+              test
+            </td>
           </tr>
           <tr>
             <td class="cap">Flight search</td>
             <td><span class="pill half">partial</span></td>
             <td><code>src/providers/google-flights.ts</code></td>
             <td><code>outbound-inventory</code></td>
-            <td>outbound-inventory.test.ts has 2 tests, and google-flights.ts appears in it only as a path label, so no test exercises the search; search only, no booking</td>
+            <td>
+              outbound-inventory.test.ts has 2 tests, and google-flights.ts appears in it only as a
+              path label, so no test exercises the search; search only, no booking
+            </td>
           </tr>
           <tr>
             <td class="cap">Trust and permissions</td>
             <td><span class="pill ok">working</span></td>
-            <td><code>src/server/trust.ts, trust-facts.ts, permission-rules.ts, approvals.ts</code></td>
+            <td>
+              <code>src/server/trust.ts, trust-facts.ts, permission-rules.ts, approvals.ts</code>
+            </td>
             <td><code>approvals, accounts</code></td>
-            <td>87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts</td>
+            <td>
+              87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts
+            </td>
           </tr>
           <tr>
             <td class="cap">Learned skills</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/server/learned-skills.ts, procedure-curator.ts, skill-outcomes.ts</code></td>
+            <td>
+              <code>src/server/learned-skills.ts, procedure-curator.ts, skill-outcomes.ts</code>
+            </td>
             <td><code>learned-skills-outcomes</code></td>
-            <td>Turn outcome scoring had 0 tests (inline in composition.ts), now 4 without a database: 7 failure classes, stale after 2 failed turns, overlay scored with its turn. Save, overlay, history and staleness are also covered by 3 tests in memory-application.test.ts. Still open: no test runs a real model turn that reads a saved skill</td>
+            <td>
+              Turn outcome scoring had 0 tests (inline in composition.ts), now 4 without a database:
+              7 failure classes, stale after 2 failed turns, overlay scored with its turn. Save,
+              overlay, history and staleness are also covered by 3 tests in
+              memory-application.test.ts. Still open: no test runs a real model turn that reads a
+              saved skill
+            </td>
           </tr>
           <tr>
             <td class="cap">Self-improvement</td>
             <td><span class="pill half">partial</span></td>
             <td><code>src/server/self-improvement.ts, self-review.ts</code></td>
             <td><code>unrestricted</code></td>
-            <td>unrestricted.test.ts has 11 tests: 2 cover scheduling the self-review turn and its daily cap and run locally, 1 covers task admission against a database and runs in CI only; no test calls evaluate, propose or save in self-improvement.ts</td>
+            <td>
+              unrestricted.test.ts has 11 tests: 2 cover scheduling the self-review turn and its
+              daily cap and run locally, 1 covers task admission against a database and runs in CI
+              only; no test calls evaluate, propose or save in self-improvement.ts
+            </td>
           </tr>
           <tr>
             <td class="cap">Logo design skill</td>
             <td><span class="pill ok">working</span></td>
             <td><code>skills/logo-design</code></td>
             <td><code>logo-design</code></td>
-            <td>1 skill, 13 references, 7 scripts and 2 templates checked, 0 images shipped, every script compiles</td>
+            <td>
+              1 skill, 13 references, 7 scripts and 2 templates checked, 0 images shipped, every
+              script compiles
+            </td>
           </tr>
           <tr>
             <td class="cap">Wordmark outlines</td>
@@ -424,37 +505,58 @@
           <tr>
             <td class="cap">Delegated coding</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/ports/coding-cli.ts, src/providers/coding-cli, src/server/coding-delegation.ts, src/runtime/tools.ts</code></td>
+            <td>
+              <code
+                >src/ports/coding-cli.ts, src/providers/coding-cli, src/server/coding-delegation.ts,
+                src/runtime/tools.ts</code
+              >
+            </td>
             <td><code>delegate-code, delegate-tools</code></td>
             <td>11 tests green; the owner branch SHA is unchanged in every delegation test</td>
           </tr>
           <tr>
             <td class="cap">Output rules</td>
             <td><span class="pill ok">working</span></td>
-            <td><code>src/shared/output-rules.ts, src/server/reply-gate.ts, src/runtime/tools.ts</code></td>
+            <td>
+              <code
+                >src/shared/output-rules.ts, src/server/reply-gate.ts, src/runtime/tools.ts</code
+              >
+            </td>
             <td><code>output-rules, reply-gate-rules, agent-guard</code></td>
-            <td>17 tests green; every bad case refused and every good case accepted; a refused message is one the model can rewrite, and the body sent is the result alone unless details were asked for</td>
+            <td>
+              17 tests green; every bad case refused and every good case accepted; a refused message
+              is one the model can rewrite, and the body sent is the result alone unless details
+              were asked for
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: it plans before it acts</td>
             <td><span class="pill plan">planned</span></td>
             <td>—</td>
             <td>—</td>
-            <td>unverified: no test drives a task and asserts on a plan written before the first edit</td>
+            <td>
+              unverified: no test drives a task and asserts on a plan written before the first edit
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: it reads the source before it edits</td>
             <td><span class="pill plan">planned</span></td>
             <td>—</td>
             <td>—</td>
-            <td>unverified: no test asserts that a read of the target file happened before its edit</td>
+            <td>
+              unverified: no test asserts that a read of the target file happened before its edit
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: every claim has a source</td>
             <td><span class="pill half">partial</span></td>
             <td><code>src/shared/output-rules.ts, src/runtime/tools.ts</code></td>
             <td><code>behavior-claims</code></td>
-            <td>3 cases: the unsourced claim is refused at the send boundary, the same claim is sent once its condition carries the https address and read time, and a non-https source is refused</td>
+            <td>
+              3 cases: the unsourced claim is refused at the send boundary, the same claim is sent
+              once its condition carries the https address and read time, and a non-https source is
+              refused
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: fact, estimate and opinion stay apart</td>
@@ -466,44 +568,70 @@
           <tr>
             <td class="cap">Behaviour: it corrects itself</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/shared/corrections.ts, src/runtime/index.ts, src/runtime/tools.ts</code></td>
+            <td>
+              <code>src/shared/corrections.ts, src/runtime/index.ts, src/runtime/tools.ts</code>
+            </td>
             <td><code>behavior-correction</code></td>
-            <td>3 cases: a message that moves past a superseded claim is refused with the correction sentence, the same message goes out once it carries that sentence, and a claim whose evidence did not change needs none</td>
+            <td>
+              3 cases: a message that moves past a superseded claim is refused with the correction
+              sentence, the same message goes out once it carries that sentence, and a claim whose
+              evidence did not change needs none
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: it hands work to another agent</td>
             <td><span class="pill plan">planned</span></td>
             <td>—</td>
             <td>—</td>
-            <td>unverified: the delegation tools are tested, but no test measures a handoff carrying what the receiver cannot find, or the report coming back</td>
+            <td>
+              unverified: the delegation tools are tested, but no test measures a handoff carrying
+              what the receiver cannot find, or the report coming back
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: it checks before it says done</td>
             <td><span class="pill half">partial</span></td>
-            <td><code>src/runtime/tools.ts, src/runtime/index.ts, src/shared/output-rules.ts</code></td>
+            <td>
+              <code>src/runtime/tools.ts, src/runtime/index.ts, src/shared/output-rules.ts</code>
+            </td>
             <td><code>behavior-completion</code></td>
-            <td>3 cases: a finished claim with nothing recorded is refused at the send path, the same claim is sent once the turn recorded a result, and a message that claims nothing is not held to evidence</td>
+            <td>
+              3 cases: a finished claim with nothing recorded is refused at the send path, the same
+              claim is sent once the turn recorded a result, and a message that claims nothing is
+              not held to evidence
+            </td>
           </tr>
           <tr>
-            <td class="cap">Behaviour: standing rules hold, and it asks only what only the owner knows</td>
+            <td class="cap">
+              Behaviour: standing rules hold, and it asks only what only the owner knows
+            </td>
             <td><span class="pill plan">planned</span></td>
             <td>—</td>
             <td>—</td>
-            <td>unverified: no test drives a request that omits a standing instruction and asserts the instruction was applied</td>
+            <td>
+              unverified: no test drives a request that omits a standing instruction and asserts the
+              instruction was applied
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: it decides and says why</td>
             <td><span class="pill plan">planned</span></td>
             <td>—</td>
             <td>—</td>
-            <td>unverified: no test asserts a decision with its reason in place of a question to the owner</td>
+            <td>
+              unverified: no test asserts a decision with its reason in place of a question to the
+              owner
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: it follows through and remembers</td>
             <td><span class="pill plan">planned</span></td>
             <td>—</td>
             <td>—</td>
-            <td>unverified: the plan half is tested by resume-plan and resume-persistence, but no test asserts a fact learned in one step is used in a later one</td>
+            <td>
+              unverified: the plan half is tested by resume-plan and resume-persistence, but no test
+              asserts a fact learned in one step is used in a later one
+            </td>
           </tr>
           <tr>
             <td class="cap">Behaviour: it says it cannot</td>
@@ -517,7 +645,9 @@
             <td><span class="pill plan">planned</span></td>
             <td>—</td>
             <td>—</td>
-            <td>unverified: no test drives an inbound note, the fix it causes, and the return message</td>
+            <td>
+              unverified: no test drives an inbound note, the fix it causes, and the return message
+            </td>
           </tr>
           <!-- catalog:end -->
         </tbody>
