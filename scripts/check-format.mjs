@@ -27,9 +27,8 @@ const changed = git(['diff', '--name-only', '--diff-filter=ACMR', base, 'HEAD'])
   .split('\n')
   .filter(Boolean);
 
-// A new file is not in the diff against the base, so it has to come from the
-// working tree. Without this a test file added in the same change reaches CI
-// unformatted, which is how a red arrives after a local run said clean.
+// A new file is not in the diff against the base, so it comes from the working tree.
+// Without this, a test added in the same change reaches CI unformatted, after a local run said clean.
 const untracked = git(['status', '--porcelain', '-z', '--untracked-files=all'])
   .split('\0')
   .filter((entry) => entry.startsWith('?? '))
