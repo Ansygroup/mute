@@ -1905,6 +1905,8 @@ export function nodTools(
             skills?.catalog.some((skill) => skill.name === p.name)
           ) {
             const guide = skills.read(p.name, p.file);
+            // The runtime reads a library guide itself, so the load is reported here to be counted.
+            void context.manage('skill_used', { name: p.name }).catch(() => {});
             const excerpt = p.section
               ? {
                   content: skillSection(guide.content, p.section) ?? guide.content,

@@ -1836,7 +1836,8 @@ test('skill actions keep their required fields and refuse fields from other acti
         );
       assert.deepEqual(
         managed.map(({ action }) => action),
-        ['skill_overlays', 'skill_save', 'skill_patch'],
+        // A library guide read reports its load, so the turn can be counted as a skill run.
+        ['skill_used', 'skill_overlays', 'skill_save', 'skill_patch'],
       );
       const invalid = [
         {},
@@ -1863,7 +1864,8 @@ test('skill actions keep their required fields and refuse fields from other acti
         }
         await assert.rejects(skill.execute(parsed), /Invalid skills input/);
       }
-      assert.equal(managed.length, 3);
+      // Four now: the library read reports its load before the overlays, the save and the patch.
+      assert.equal(managed.length, 4);
     },
     {
       manage: async (action, args) => {
