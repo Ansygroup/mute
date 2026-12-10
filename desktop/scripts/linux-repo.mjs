@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { linuxReleaseFiles } from './linux-release.mjs';
 
 const defaultRun = promisify(execFile);
-const ref = 'app/io.mute.mute/x86_64/stable';
+const ref = 'app/io.n8n.Nod/x86_64/stable';
 
 export async function publishLinuxRepo({
   root,
@@ -42,7 +42,7 @@ export async function publishLinuxRepo({
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
-  await run('flatpak', ['build-sign', '--arch=x86_64', ...signing, repo, 'io.mute.mute', 'stable']);
+  await run('flatpak', ['build-sign', '--arch=x86_64', ...signing, repo, 'io.n8n.Nod', 'stable']);
   await run('flatpak', [
     'build-update-repo',
     ...signing,

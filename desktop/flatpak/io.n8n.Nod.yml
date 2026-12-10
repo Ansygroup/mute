@@ -1,4 +1,4 @@
-id: io.mute.mute
+id: io.n8n.Nod
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
@@ -97,9 +97,9 @@ modules:
     build-commands:
       - cp -a application /app/nod
       - install -Dm755 nod.sh /app/bin/nod
-      - install -Dm644 io.mute.mute.desktop /app/share/applications/io.mute.mute.desktop
-      - install -Dm644 io.mute.mute.metainfo.xml /app/share/metainfo/io.mute.mute.metainfo.xml
-      - install -Dm644 nod.svg /app/share/icons/hicolor/scalable/apps/io.mute.mute.svg
+      - install -Dm644 io.n8n.Nod.desktop /app/share/applications/io.n8n.Nod.desktop
+      - install -Dm644 io.n8n.Nod.metainfo.xml /app/share/metainfo/io.n8n.Nod.metainfo.xml
+      - install -Dm644 nod.svg /app/share/icons/hicolor/scalable/apps/io.n8n.Nod.svg
     sources:
       - type: dir
         path: ../../dist/desktop/Nod-linux-x64
@@ -114,9 +114,9 @@ modules:
       - type: file
         path: nod.sh
       - type: file
-        path: io.mute.mute.desktop
+        path: io.n8n.Nod.desktop
       - type: file
-        path: io.mute.mute.metainfo.xml
+        path: io.n8n.Nod.metainfo.xml
       - type: file
         path: ../assets/nod-macos.svg
         dest-filename: nod.svg

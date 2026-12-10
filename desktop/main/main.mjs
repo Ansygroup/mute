@@ -3727,7 +3727,7 @@ else {
         app.isPackaged &&
         !testInstall &&
         process.platform === 'linux' &&
-        process.env.FLATPAK_ID === 'io.mute.mute'
+        process.env.FLATPAK_ID === 'io.n8n.Nod'
       ) {
         updates = createFlatpakUpdater({
           connect: connectFlatpakPortal,

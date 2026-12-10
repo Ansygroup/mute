@@ -28,7 +28,7 @@ class FlatpakPowerTest(dbusmock.DBusTestCase):
                 mock.AddMethods(interface, [("Inhibit", signature, "u", "ret = 847"),
                                             (release, "u", "", "")])
                 command = ["flatpak", "run", "--command=gdbus"]
-                target = ["io.mute.mute", "call", "--session", "--dest", name,
+                target = ["io.n8n.Nod", "call", "--session", "--dest", name,
                           "--object-path", path, "--method"]
                 inhibit = target + [f"{interface}.Inhibit"] + arguments
                 subprocess.run(command + inhibit, check=True, timeout=15)

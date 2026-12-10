@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.mute.mute</id>
+  <id>io.n8n.Nod</id>
   <name>Nod</name>
   <summary>The open source personal agent from n8n</summary>
   <developer id="io.n8n">
@@ -10,7 +10,7 @@
   <project_license>Apache-2.0</project_license>
   <url type="homepage">https://nod.n8n.io</url>
   <url type="vcs-browser">https://github.com/n8n-io/nod</url>
-  <launchable type="desktop-id">io.mute.mute.desktop</launchable>
+  <launchable type="desktop-id">io.n8n.Nod.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <description>
     <p>

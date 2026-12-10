@@ -46,7 +46,7 @@ test('publishLinuxRepo imports into a staging repo, validates the commit, then s
   assert.ok(
     signCall &&
       signCall.includes(repo) &&
-      signCall.includes('io.mute.mute') &&
+      signCall.includes('io.n8n.Nod') &&
       signCall.includes('stable') &&
       signCall.includes('--gpg-sign=TESTKEY'),
   );
