@@ -157,8 +157,7 @@ export function withAccountLock(
   const takeLease = async (browserId: string, accountKey: string, signal?: AbortSignal) => {
     const current = heldByBrowser(browserId);
     const held = current.get(accountKey);
-    // The same browser asking again is the reuse path inside `acquire`: it returns the lease it
-    // already holds for this agent instead of queueing behind itself, and records the reuse.
+    // The same browser asking again is the reuse path inside `acquire`: it returns the lease that browser already holds instead of queueing behind itself, and records the reuse.
     const result = await sessions.acquire(accountKey, agentFor(browserId), {
       waitMs: options.waitMs ?? 0,
       signal,
@@ -200,9 +199,7 @@ export function withAccountLock(
       }
     },
     async injectCredentials(input: CredentialInput, signal?: AbortSignal) {
-      // The browser this login belongs to travels inside the input, under the protocol's own name
-      // for it: `threadId` on CredentialInput is the browser id, the same id every other method
-      // on this port takes as its first argument.
+      // The browser this login belongs to travels inside the input, under the protocol's own name for it: `threadId` on CredentialInput is the browser id, the same id every other method on this port takes as its first argument.
       const accountKey = accountKeyFor(input);
       const previous = attached.get(input.threadId);
       if (previous !== undefined && previous !== accountKey) {
