@@ -231,8 +231,8 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
   }
 
   // Walk the flow the way a person does: read the screen, press the control that moves on, read it
-  // again. Every screen it saw is kept, so a step that never arrives reports the screens before it
-  // instead of a single missing string.
+  // Again. Every screen it saw is kept, so a step that never arrives reports the screens before it
+  // Instead of a single missing string.
   async function advanceTo({ until, labels, timeoutMs = 30_000 }) {
     const deadline = Date.now() + timeoutMs;
     const screens = [];
@@ -258,7 +258,7 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
   }
 
   // What the page can say about itself when a screen does not appear: what the browser printed,
-  // which requests came back and with what status, and the markup that is actually on screen.
+  // Which requests came back and with what status, and the markup that is actually on screen.
   async function diagnostics() {
     const ask = (expression) => evaluate(expression).catch(() => undefined);
     return {
