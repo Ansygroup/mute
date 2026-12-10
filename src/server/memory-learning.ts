@@ -101,18 +101,6 @@ export const rememberInput = z
       .optional(),
   })
   .strict();
-/** A model sometimes sends the message itself instead of its id, as {role,text}. Resolve those
- *  against the owner messages already read, so the call saves instead of failing validation. */
-export const messageIds = (
-  entries: readonly (string | { text: string })[],
-  messages: readonly { id: string; text: string }[],
-) =>
-  entries.map((entry) =>
-    typeof entry === 'string'
-      ? entry
-      : (messages.find((message) => message.text === entry.text)?.id ?? ''),
-  );
-
 /** The references a memory_learn call names: message ids, and messages given as objects. */
 export function rememberRefs(raw: unknown): string[] {
   return rememberInput.parse(raw).messages ?? [];

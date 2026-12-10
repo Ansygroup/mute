@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { messageIds, rememberInput } from '../src/server/memory-learning.ts';
+import { rememberInput } from '../src/server/memory-learning.ts';
 import { memoryActions, memoryCall, toolDefinitions } from '../src/runtime/tools.ts';
 
 test('the memory tool takes the three shapes a model sends', () => {
@@ -55,13 +55,4 @@ test('memory_learn takes message ids or the messages themselves', () => {
     },
   );
   assert.deepEqual(rememberInput.parse({}), {});
-});
-
-test('a message sent instead of its id resolves to the owner message with that text', () => {
-  const messages = [
-    { id: 'a', text: 'my office is 123' },
-    { id: 'b', text: 'my manager is Sam' },
-  ];
-  assert.deepEqual(messageIds(['b', { text: 'my office is 123' }], messages), ['b', 'a']);
-  assert.deepEqual(messageIds([{ text: 'not said by the owner' }], messages), ['']);
 });
