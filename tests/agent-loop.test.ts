@@ -36,7 +36,12 @@ function realWorkspace(root: string): Workspace {
   };
 }
 
-type Round = { tool?: { name: string; arguments: Record<string, unknown> }; text?: string };
+type Round = {
+  tool?: { name: string; arguments: Record<string, unknown> };
+  text?: string;
+  /** Make the provider refuse the request with this sentence instead of answering. */
+  reject?: string;
+};
 
 function context(directory: string, prompt: string): RuntimeContext {
   return {
@@ -84,6 +89,7 @@ async function runScripted(
         result.session.agent.streamFunction = (_model, request) => {
           requests.push(JSON.stringify(request.messages));
           const round = rounds[Math.min(index++, rounds.length - 1)]!;
+          if (round.reject) throw new Error(round.reject);
           const stop = round.tool ? 'toolUse' : 'stop';
           const content = round.tool
             ? [
@@ -108,12 +114,18 @@ async function runScripted(
     workspace: realWorkspace(directory),
   });
   t.after(() => runtime.dispose());
-  const result = await runtime.runTurn({
-    ...context(directory, prompt),
-    ...extra,
-    turnId: randomUUID(),
-    prompt,
-  });
+  let result: Awaited<ReturnType<typeof runtime.runTurn>> | undefined;
+  let thrown: unknown;
+  try {
+    result = await runtime.runTurn({
+      ...context(directory, prompt),
+      ...extra,
+      turnId: randomUUID(),
+      prompt,
+    });
+  } catch (error) {
+    thrown = error;
+  }
   const toolResults = () =>
     requests.map((raw) =>
       (JSON.parse(raw) as { role: string; content?: { type: string; text?: string }[] }[])
@@ -125,7 +137,8 @@ async function runScripted(
         )
         .join('\n'),
     );
-  return { result, requests, toolResults, directory };
+  // A test that expects a refused turn reads `thrown`; every other test reads `result`.
+  return { result: result!, thrown, requests, toolResults, directory };
 }
 
 test('a scripted model calls one tool, reads its result, and replies', async (t) => {
@@ -208,4 +221,27 @@ test('the real file tool replaces the answer when local files are available', as
   );
   assert.equal(result.status, 'succeeded');
   assert.doesNotMatch(toolResults()[2]!, /desktop app|not found/i);
+});
+
+test('a refusal over a tool the request did not offer gets one more ask', async (t) => {
+  const { result, requests } = await runScripted(t, 'Read the notes file.', [
+    {
+      reject:
+        "Tool call validation failed: attempted to call tool 'read' which was not in request.tools (HTTP 400)",
+    },
+    { text: 'Answered on the second ask.' },
+  ]);
+  assert.equal(result.status, 'succeeded');
+  assert.equal(requests.length, 2, 'the refused turn must be asked exactly once more');
+});
+
+test('a refusal that names a tool the loadout does not have is not retried', async (t) => {
+  const { thrown, requests } = await runScripted(t, 'Read the notes file.', [
+    {
+      reject:
+        "Tool call validation failed: attempted to call tool 'not_a_tool' which was not in request.tools (HTTP 400)",
+    },
+  ]);
+  assert.match(String((thrown as Error).message), /not in request\.tools/);
+  assert.equal(requests.length, 1, 'an unknown tool must not buy a second request');
 });

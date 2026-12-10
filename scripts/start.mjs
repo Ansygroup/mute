@@ -10,6 +10,7 @@ import {
   verifyLocalDatabase,
   withLocalDatabase,
 } from './local-database.ts';
+import { formatMemoryLimit, hostMemoryLimit, parseMemoryLimit } from './host-limits.ts';
 import { sourceAnalyticsVersion } from './source-version.ts';
 import { healthFromEnvironment, supervise } from './supervise.mjs';
 
@@ -40,6 +41,12 @@ try {
   const dockerCpus = Number(stdout.trim());
   if (!Number.isInteger(dockerCpus) || dockerCpus < 1)
     throw new Error('Docker did not report a usable CPU count.');
+  const { stdout: reportedMemory } = await promisify(execFile)('docker', [
+    'info',
+    '--format',
+    '{{.MemTotal}}',
+  ]).catch(() => ({ stdout: '' }));
+  const dockerMemory = Number(reportedMemory.trim());
   const { environment, settings } = await withLocalDatabase(process.cwd(), async (database) => {
     const settings = parseEnv(await readFile('.env', 'utf8'));
     const cpuLimit = (name, fallback) => {
@@ -48,6 +55,13 @@ try {
         throw new Error(`${name} must be at least 0.01 CPUs.`);
       return String(Math.min(requested, dockerCpus));
     };
+    const memoryLimit = (name, fallback) =>
+      formatMemoryLimit(
+        hostMemoryLimit(
+          parseMemoryLimit(process.env[name] ?? settings[name] ?? fallback),
+          dockerMemory,
+        ),
+      );
     const appVersion = await sourceAnalyticsVersion(
       process.cwd(),
       production,
@@ -58,6 +72,8 @@ try {
       ...localDatabaseEnvironment(database),
       NOD_BROWSER_CPUS: cpuLimit('NOD_BROWSER_CPUS', 6),
       NOD_WORKSPACE_CPUS: cpuLimit('NOD_WORKSPACE_CPUS', 4),
+      NOD_BROWSER_MEMORY: memoryLimit('NOD_BROWSER_MEMORY', '8g'),
+      NOD_WORKSPACE_MEMORY: memoryLimit('NOD_WORKSPACE_MEMORY', '8g'),
       NOD_DATA_ROOT: resolve(process.env.NOD_DATA_ROOT || settings.NOD_DATA_ROOT || '.local'),
       ...(appVersion !== undefined ? { NOD_APP_VERSION: appVersion } : {}),
     };

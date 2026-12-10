@@ -1,5 +1,15 @@
 import { pool } from './db.ts';
-import { authToken, dataRoot, desktopMode, host, port, publicOrigin, webRoot } from './config.ts';
+import {
+  authToken,
+  dataRoot,
+  desktopMode,
+  developmentMode,
+  host,
+  port,
+  publicOrigin,
+  webRoot,
+} from './config.ts';
+import { DEV_BUNDLER_IGNORED, devBundlerEnabled } from './dev-bundler.ts';
 import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
@@ -67,13 +77,13 @@ const { app } = await createApplication(createDefaultAdapters(process.env, compu
   starting,
 });
 closeApplication = () => app.close();
-if (!desktopMode && process.env.NODE_ENV !== 'production') {
+if (devBundlerEnabled({ developmentMode, desktopMode })) {
   const { createServer } = await import('vite');
   const vite = await createServer({
     server: {
       middlewareMode: true,
       ws: { server: app.server },
-      watch: { ignored: ['**/.local/**', '**/.env*'] },
+      watch: { ignored: DEV_BUNDLER_IGNORED },
       fs: {
         deny: [
           '.env',

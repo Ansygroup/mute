@@ -1,0 +1,131 @@
+name: measure
+
+# The owner asked for the device numbers on a CI runner, so they come from a
+# machine that is not his: boot to first message, idle RSS after five minutes,
+# peak RAM and CPU during a real task, and every error by severity.
+# The numbers land in the `measure` artifact with the server log beside them.
+#
+# Each mode writes its own row and is checked against its own baseline in
+# .github/measure/baselines.json: production must open no file watchers at all,
+# development runs a bundler and is allowed the watchers it needs.
+
+on:
+  workflow_dispatch:
+  # Merging this file is the one push that should measure: it runs the numbers
+  # once on main, so the artifact exists without anyone dispatching by hand.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/measure.yml'
+      - '.github/measure/**'
+
+permissions:
+  contents: write
+
+# One measurement records at a time. Two runs that finish close together both
+# append a row to docs/measure.md, and the second one's rebase conflicts on that
+# row: run 48055363487 died there with "could not apply ... docs: record the
+# measured numbers", losing both runs' numbers. Queued rather than cancelled,
+# because a cancelled run has no numbers at all.
+concurrency:
+  group: measure
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: measure
+    runs-on: ubuntu-latest
+    # Three memory samples on an idle server (boot, 5 minutes, 15 minutes) add ten
+    # minutes of deliberate sleep, so the job needs more room than the old 45.
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: mute
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/mute
+      NOD_AUTH_TOKEN: measuretoken0123456789abcdefghijklmnopqrstuvwxyz
+      NOD_DATA_ROOT: ${{ github.workspace }}/.measure-data
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Two modes, because they are two different servers: production serves the built SPA
+      # and runs no bundler, development runs Vite and its file watcher. Measuring only one
+      # and reading it as the other is how 2,664 watchers looked like a product defect.
+      - name: Measure production
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: bash .github/measure/run.sh production
+      - name: Measure development
+        run: bash .github/measure/run.sh development
+      - name: Record the numbers in the repo
+        # An artifact expires, so the number would have no history and no diff. The
+        # table lives under docs/ because check.yml skips docs, so recording a number
+        # costs no second CI run.
+        #
+        # Two runs that finish close together both append a row to this table, and the
+        # second one's rebase conflicted on the row the first had just written: run
+        # 48066002482 died here and lost the row, not the numbers. So: bring the branch up
+        # to date, rebuild the file from main, append to that, and never fail the run over
+        # a docs row. The numbers are the point and they are already in the artifact.
+        if: always()
+        run: |
+          [ -f measure/numbers.json ] || exit 0
+          mkdir -p docs
+          when=$(date -u +%Y-%m-%dT%H:%MZ)
+          row=$(jq -r --arg when "$when" --arg sha "${GITHUB_SHA:0:8}" '
+            (.errors_by_severity // "unknown" | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")) as $errors |
+            "| \($when) | \($sha) | \(.boot_to_ready_ms // "not measured") ms | \(.idle_rss_kb_after_5min // "not measured") KB | \(.task_peak_rss_kb // "not measured") | \(.task_peak_cpu_percent // "not measured") | \($errors) | \(.runner_cpu), \(.runner_cpus) cores, \(.runner_memory_gb) GB |"' measure/numbers.json)
+          git fetch -q origin main
+          git pull -q --rebase --autostash origin main || true
+          if git show origin/main:docs/measure.md > /tmp/measure-from-main.md 2>/dev/null; then
+            cp /tmp/measure-from-main.md docs/measure.md
+          elif [ ! -f docs/measure.md ]; then
+            printf '%s\n' \
+              '# Measured numbers' \
+              '' \
+              'Every row comes from the measure workflow on a GitHub Actions runner, not from the owner device.' \
+              '' \
+              '| When (UTC) | main | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors | Runner |' \
+              '|---|---|---|---|---|---|---|---|' > docs/measure.md
+          fi
+          if grep -qF "| $when |" docs/measure.md; then
+            echo "a row for $when is already in docs/measure.md"
+            exit 0
+          fi
+          printf '%s\n' "$row" >> docs/measure.md
+          # The format gate checks every file a change touches, and a table row written
+          # by hand is not prettier's table. Format the file here so the next branch that
+          # touches docs does not inherit an unformatted row.
+          pnpm exec prettier --write docs/measure.md
+          git config user.name 'Mute measure'
+          git config user.email 'measure@ansygroup.com'
+          # Commit and push through the helper: a plain `git push` here failed the whole
+          # run with `error: failed to push some refs` whenever another run moved main
+          # while this one was measuring (3f6d77fe). The helper rebases and retries.
+          if ! node --experimental-transform-types scripts/commit-and-push.ts \
+            --message "docs: record the measured numbers on $when" \
+            docs/measure.md; then
+            printf '%s\n' "docs/measure.md was not updated: the push failed after the retries. The numbers are in the measure artifact." > measure/record-skipped.txt
+            echo "::warning::the numbers are in the measure artifact but were not recorded in docs/measure.md"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measure
+          path: measure/
+          if-no-files-found: warn

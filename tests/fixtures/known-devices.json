@@ -1,0 +1,6 @@
+{
+  "cities": ["Cairo", "Giza"],
+  "phones": ["iPhone 15"],
+  "browsers": ["Chrome", "Safari"],
+  "egress": ["203.0.113.10"]
+}

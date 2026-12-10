@@ -13,6 +13,7 @@ import type {
   SpeechReplyMode,
 } from '../shared/contracts.ts';
 import type { ProactiveIssue } from '../shared/proactivity.ts';
+import type { ReplyLanguage } from '../shared/language.ts';
 import type { ModelSelection } from '../shared/models.ts';
 import type { TurnUsage, TurnUsageEvent } from '../shared/turn-usage.ts';
 import type { MemoryBrief } from './memory-recall.ts';
@@ -29,6 +30,8 @@ export interface ModelUsageObservation {
   cacheWriteTokens: number;
   cacheWrite1hTokens?: number;
   totalTokens: number;
+  /** Characters the request for this call carried, measured where it was built. */
+  requestCharacters?: number;
   costUsd: number | null;
   estimateUsd?: number | null;
   pricingSignature?: string;
@@ -166,6 +169,8 @@ export interface RuntimeContext {
     owner?: { at: string; text: string };
     nod?: { at: string; text: string };
   };
+  /** The language of the owner's own message, detected from its letters, never inferred. */
+  replyLanguage?: ReplyLanguage;
   memory?: string;
   memoryBrief?: MemoryBrief;
   learnedSkills?: Array<{ name: string; description: string }>;
@@ -423,9 +428,23 @@ export interface AgentSessionOptions extends ExecutionScope {
   contextRestart?: string;
   keepWarm?(): Promise<boolean>;
   systemPrompt: string;
+  /** Answer this attempt under the lite prompt: the fallback after a size or quota refusal. */
+  litePrompt?: boolean;
   ownerContext?: string;
+  /** The language the owner's message is in, so the reply can be checked before it is shown. */
+  replyLanguage?: ReplyLanguage;
   compactInstructions?: { systemPrompt: string; ownerContext?: string };
   tools: AgentTool[];
+  /**
+   * Tools this request must not offer yet, asked again before every model call in the turn so a
+   * tool can come back once the work that has to precede it is done.
+   */
+  withheldTools?(): readonly string[];
+  /**
+   * Tools this turn declares from its first call even when the tier would leave them to the tool
+   * search, so the model does not spend a call looking for the one it has to use.
+   */
+  preferTools?: readonly string[];
   workspace: WorkspaceSession;
   timeZone?: string;
   runTool(

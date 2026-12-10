@@ -103,7 +103,10 @@ class LoginPage {
 
 export function ownerBrowserCommand(args: string[]) {
   const session = args.includes('--session') ? args[args.indexOf('--session') + 1] : undefined;
-  if (session !== undefined && session !== browserSessionId('owner')) return undefined;
+  const profile = args.includes('--profile') ? args[args.indexOf('--profile') + 1] : undefined;
+  // A project's own browser launches with a project profile and its own session id.
+  const project = profile !== undefined && profile.includes('/profiles/project-');
+  if (session !== undefined && session !== browserSessionId('owner') && !project) return undefined;
   const command = args.includes('--idle-timeout')
     ? args.slice(args.indexOf('--idle-timeout') + 2)
     : args.slice(args.indexOf('--json') + 1);
@@ -124,10 +127,18 @@ class SessionPages extends Map<string, LoginPage> {
 
 export function stagedLoginBrowser() {
   const pages = new SessionPages();
+  const projectSessions = new Set<string>();
   const inspectors = new Map<string, Awaited<ReturnType<typeof fakeDevtools>>>();
   let documents = 0;
   const run: typeof runProcess = async (_executable, args, options) => {
-    const owned = ownerBrowserCommand(args);
+    const launched = args.includes('--session') ? args[args.indexOf('--session') + 1] : undefined;
+    const launching = args.includes('--profile') ? args[args.indexOf('--profile') + 1] : undefined;
+    if (launched && launching?.includes('/profiles/project-')) projectSessions.add(launched);
+    const owned = ownerBrowserCommand(
+      launched && projectSessions.has(launched)
+        ? [...args, '--profile', '/profiles/project-fixture']
+        : args,
+    );
     if (owned) return owned;
     const id = args.includes('--profile')
       ? basename(args[args.indexOf('--profile') + 1])

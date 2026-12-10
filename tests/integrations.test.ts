@@ -6127,13 +6127,33 @@ test(
     });
     t.after(() => release());
     const jobs: Array<Promise<unknown>> = [];
+    // Two signals instead of one fixed sleep: the background job has started, and it has queued
+    // Its read once the release lets it run. A 20 ms sleep stood in for both and failed on a
+    // Loaded runner, reporting an empty read list that read like a product fault.
+    let learningStarted: () => void = () => {};
+    let readQueued: () => void = () => {};
+    const started = new Promise<void>((resolve) => {
+      learningStarted = resolve;
+    });
+    const queued = new Promise<void>((resolve) => {
+      readQueued = resolve;
+    });
+    const waitFor = (signal: Promise<void>, what: string) =>
+      Promise.race([
+        signal,
+        delay(2000).then(() => {
+          throw new Error(`style learning never ${what}`);
+        }),
+      ]);
     const f = await appsFixture(t, undefined, {
       writingStyle: {
         enabled: async () => true,
         ready: () => true,
         learn: async (read) => {
+          learningStarted();
           await held;
           jobs.push(read(AbortSignal.timeout(1000)));
+          readQueued();
         },
       },
     });
@@ -6143,9 +6163,10 @@ test(
     };
     await f.connect('slack');
     const gmail = await f.connect('gmail');
+    await waitFor(started, 'started after the Gmail connection');
     assert.deepEqual(reads, []);
     release();
-    await delay(20);
+    await waitFor(queued, 'queued its read after the release');
     await Promise.all(jobs);
     assert.deepEqual(reads, [`sent:${gmail.accountId}`]);
 
@@ -13742,7 +13763,8 @@ test(
         CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL,archived_at timestamptz);
         CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text NOT NULL,source text NOT NULL,source_id text,
           message_id uuid,prompt text NOT NULL,channel text NOT NULL DEFAULT 'web',status text NOT NULL DEFAULT 'succeeded',
-          error text,created_at timestamptz NOT NULL DEFAULT now(),thread_id uuid,session_id uuid,task_id uuid);
+          error text,created_at timestamptz NOT NULL DEFAULT now(),thread_id uuid,session_id uuid,task_id uuid,
+          started_at timestamptz,first_token_at timestamptz);
         CREATE TABLE turn_events(id uuid DEFAULT gen_random_uuid(),turn_id uuid,type text,summary text DEFAULT '',detail text,site text,parent_run_id uuid,call_id uuid,command jsonb,created_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE messages(id uuid,owner_id text,role text,text text,turn_id uuid,thread_id uuid,created_at timestamptz DEFAULT now(),hidden_at timestamptz);
         CREATE TABLE preferences(owner_id text PRIMARY KEY,time_zone text,locale text,hour_cycle text);

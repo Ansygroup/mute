@@ -15,6 +15,7 @@ import {
   freeSlug,
   id,
   indexLayout,
+  indexLines,
   isEmpty,
   line,
   lines,
@@ -125,9 +126,7 @@ export function createMemoryService(options: {
     return [
       ...(tree.enabled ? [] : ['savingEnabled: false']),
       ...(tree.sensitive ? ['sensitiveTopics: allowed'] : []),
-      ...Object.entries(indexLayout(tree, { tentative: true })).flatMap(([area, rows]) =>
-        rows.map((row) => `${area}/${row}`.replaceAll('\n', '\n  ')),
-      ),
+      ...indexLines(tree, { tentative: true }),
     ].join('\n');
   }
 

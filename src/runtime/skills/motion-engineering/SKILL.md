@@ -8,6 +8,7 @@ description: Plans and implements balanced, polished, accessible web animation u
 ## Motion principles
 
 Motion must serve at least one purpose:
+
 - feedback (confirm an interaction)
 - hierarchy (direct attention)
 - continuity (explain a state or spatial change)
@@ -45,7 +46,7 @@ Do not load multiple animation libraries without a clear need. Avoid running Len
 - Small entrances: 180–360ms.
 - Large transitions: 300–600ms, only when content warrants it.
 - Use restrained easing; avoid spring overshoot on serious business sites.
-These are starting ranges, not rigid laws.
+  These are starting ranges, not rigid laws.
 
 ## Motion inventory
 
