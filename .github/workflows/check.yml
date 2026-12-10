@@ -331,24 +331,25 @@ jobs:
           export CHROME_BIN
           node scripts/first-run-chat-acceptance.mjs
       - name: Prove the evidence carries no access value
+        id: sanitize
         if: always()
         run: |
           mkdir -p first-run-chat-evidence
           sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-chat-evidence/mute.log || true
           key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
           test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
-          if grep -rlF "$key" first-run-chat-evidence/ 2>/dev/null; then
+          if grep -rlF -- "$key" first-run-chat-evidence/ 2>/dev/null; then
             echo "::error::the access value is in the evidence; refusing to upload it"
             exit 1
           fi
-          encoded="$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$key")"
-          if [ "$encoded" != "$key" ] && grep -rlF "$encoded" first-run-chat-evidence/ 2>/dev/null; then
+          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
+          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-chat-evidence/ 2>/dev/null; then
             echo "::error::the encoded access value is in the evidence; refusing to upload it"
             exit 1
           fi
           echo "evidence carries no access value"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.sanitize.outcome == 'success'
         with:
           name: first-run-chat-evidence
           path: first-run-chat-evidence/

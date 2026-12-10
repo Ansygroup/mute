@@ -38,7 +38,7 @@ try {
   // Saw is kept: a step that does not move on reports the screen it stopped at.
   const walk = await browser.advanceTo({
     until: async () => Boolean(await browser.evaluate("!!document.querySelector('textarea')")),
-    labels: ['Get started', 'Skip for now', 'Continue', 'Not now', 'Continue to chat'],
+    labels: ['Get started', 'Continue without email', 'Continue', 'Not now', 'Continue to chat'],
     timeoutMs: 120_000,
   });
   if (!walk.reached) {
