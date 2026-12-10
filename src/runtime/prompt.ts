@@ -640,6 +640,9 @@ export function workspaceAttachments(
     ...(item.source ? { source: item.source } : {}),
     ...(item.workspaceFile ? { workspaceFile: item.workspaceFile } : {}),
     ...(item.transcript ? { transcript: item.transcript } : {}),
+    // An audio file that could not be transcribed carries the reason, so the reply says what
+    // Happened instead of describing a file the model never heard.
+    ...(item.transcriptError ? { audioNotTranscribed: item.transcriptError } : {}),
     ...(omittedImages.has(item.path) ? { imagePreview: 'omitted' } : {}),
   }));
 }

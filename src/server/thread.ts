@@ -2910,7 +2910,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       if (options.transcribeAudio === false) return staged;
       for (const item of staged) {
         if (!item.id || !item.mimeType.startsWith('audio/')) continue;
-        if (!dependencies.speech.transcriptionConfigured || !dependencies.speech.transcribe) break;
+        if (!dependencies.speech.transcriptionConfigured || !dependencies.speech.transcribe) {
+          item.transcriptError = 'no speech-to-text is set up on this device';
+          continue;
+        }
         try {
           const bytes = await artifacts.readArtifact(item.id);
           const text = await dependencies.speech.transcribe(
@@ -2920,6 +2923,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           if (text.trim()) item.transcript = text.trim();
         } catch (error) {
           logFailure('attachment_transcription_skipped', error, { threadId, turnId });
+          item.transcriptError = 'the speech-to-text pass failed';
         }
       }
       return staged;
