@@ -127,7 +127,10 @@ test('a limit is a real answer, not a transient fault', () => {
   assert.equal(decision({ error: new Error('Synthetic transport closed.') }), false);
 });
 
-test('a tool call the model wrote badly is retried instead of ending the turn', () => {
+test('a tool call the model wrote badly is not retried', () => {
+  // Upstream stopped retrying turns whose model output failed (n8n-io/nod #2059).
+  // The measured message is kept so the rule is pinned to the case that produced it.
+  // After the card declaration stopped refusing `presentation: null` (#622), no turn in ten produced this.
   const bad = new ModelRequestError(
     'The model request failed: groq / openai/gpt-oss-120b: Failed to parse tool call arguments as JSON (HTTP 200) [request phase: stream]',
   );
@@ -141,8 +144,7 @@ test('a tool call the model wrote badly is retried instead of ending the turn', 
       attempt: 0,
       output,
     });
-  assert.equal(retried('invalid_tool_calls'), true);
+  assert.equal(retried('invalid_tool_calls'), false);
+  assert.equal(retried('output_limit'), false);
   assert.equal(retried(undefined), false);
-  assert.equal(retried('invalid_tool_calls', true), false);
-  assert.equal(retried('invalid_tool_calls') && retried('invalid_tool_calls', false), true);
 });
