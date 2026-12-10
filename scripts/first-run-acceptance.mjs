@@ -42,56 +42,48 @@ try {
   });
 
   // Screen 2: the access link the server prints, which is the documented path. A fresh load,
-  // Because a same-document hash change would not run the app's start-up again. The flow opens on
-  // The welcome step, so a person presses Get started once before the email step is on screen.
+  // Because a same-document hash change would not run the app's start-up again. The walk reads the
+  // Step the page marks itself with and presses whatever moves it on, so it follows the journey
+  // Rather than a fixed label, and a renamed control does not fail it.
   await browser.navigate('about:blank');
   await browser.navigate(`${origin}/#access=${key}`);
-  const walk = await browser.advanceTo({
-    until: (text) => text.includes('Continue without email'),
-    labels: ['Get started', 'Continue without email'],
-  });
+  const walk = await browser.walkSteps({ until: (step) => step === 'email' });
   if (!walk.reached) {
     await browser.shot('02-no-email-step.png');
     record('screen-2-no-email-step', {
       reached: false,
-      screens: walk.screens,
+      steps: walk.steps,
       ...(await browser.diagnostics()),
     });
     throw new Error(
-      `screen 2: onboarding never reached the email step after ${walk.screens.length} screens. Last screen: ${
-        walk.screens.at(-1)?.text ?? 'nothing on screen'
-      }`,
+      `screen 2: onboarding never reached the email step. Steps seen: ${walk.steps.join(' -> ') || 'none'}`,
     );
   }
-  record('screen-2-reached-email', { reached: true, screens: walk.screens });
+  await new Promise((resolve) => setTimeout(resolve, 1200));
   const onboarding = await browser.visibleText();
-  const errorNotice = /aren.t available|could not|failed|error|went wrong/i.test(onboarding);
   await browser.shot('02-onboarding-email.png');
   record('screen-2-email', {
-    rendered: true,
-    errorNoticeVisible: errorNotice,
+    reached: true,
+    steps: walk.steps,
+    connectionsUnavailable: /aren.t available/i.test(onboarding),
     text: redact(onboarding.slice(0, 400)),
   });
 
-  // Screen 3: the flow has to move on by itself, not stall. The control appears before it
-  // Accepts a press, so the walk keeps pressing until the email step is gone instead of pressing
-  // Once and reading the same screen back.
-  const moved = await browser.advanceTo({
-    until: (text) => !text.includes('Continue without email'),
-    labels: ['Continue without email'],
-  });
-  await browser.shot('03-after-email-skip.png');
+  // Screen 3: the flow has to move on by itself, not stall. The control renders before it accepts
+  // A press, so the walk keeps pressing until the page leaves the email step.
+  const onward = await browser.walkSteps({ until: (step) => step !== 'email' });
+  await browser.shot('03-after-email-step.png');
   const afterSkip = await browser.visibleText();
   record('screen-3-progress', {
-    advanced: moved.reached,
-    screens: moved.screens,
+    advanced: onward.reached,
+    steps: onward.steps,
     freeTierOffered: afterSkip.includes('Free, no key needed'),
     text: redact(afterSkip.slice(0, 400)),
   });
 
-  if (!moved.reached)
+  if (!onward.reached)
     throw new Error(
-      'onboarding did not move past the email step, which is the stall in the report',
+      `onboarding did not move past the email step, which is the stall in the report. Steps: ${onward.steps.join(' -> ') || 'none'}`,
     );
   if (!explains)
     console.error(
