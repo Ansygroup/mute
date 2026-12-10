@@ -16,6 +16,11 @@
  *
  * Nothing here calls a model or reads a reply: every signal is a property of the text that
  * arrives, so the same request always gets the same class and classifying it costs no tokens.
+ *
+ * Every pattern reads Arabic as well as English, because the owner writes Arabic and a signal that
+ * only read English would send his own requests down the fast path. Arabic joins a second ask with
+ * a wa-prefix on the next word (`وابعتلي`) rather than a separate word, and its lists number with
+ * Arabic-Indic digits, so both are handled here rather than left to the reader of this comment.
  */
 export type RequestDifficulty = 'light' | 'standard' | 'hard';
 
@@ -27,19 +32,23 @@ export interface DifficultySignal {
 
 /** A word that asks for work, whether it arrives as a verb, a noun or a gerund. */
 const askWord =
-  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i)\b/i;
+  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i)\b|(?:جيب|هات|اعمل|رتب|نظم|قارن|لخص|اكتب|ابعت|اشرح|اختار|حدد|راجع|افحص|خطط|حلل|عدل|صلح|غير|شوف|دور|ابحث|ذكرني|فكرني|فاكرني|اديني|قولي|احسب|صنف|اجمع|اجمّع|سجل|ترجم|قيّم)/i;
 const decisionAsk =
-  /\b(?:recommend|which one|which of|should i|better for me|pick|choose|rank|decide|worth it|who do i)\b/i;
+  /\b(?:recommend|which one|which of|should i|better for me|pick|choose|rank|decide|worth it|who do i)\b|(?:أفضل|احسن|أحسن|أنسب|انسب|تختار|أختار|اختار|توصية|توصي|تنصح|رأيك|رايك|قرار|يستاهل|يستحق)/i;
 const evidenceAsk =
-  /\b(?:include the source|with the source|where you got|with the numbers|give me the numbers|cite|each with|the source for|sources?)\b/i;
+  /\b(?:include the source|with the source|where you got|with the numbers|give me the numbers|cite|each with|the source for|sources?)\b|(?:المصدر|مصادر|بالأرقام|بالارقام|الأرقام|الارقام|منين جبت|مع الدليل|دليل)/i;
 const codeAsk = /```|`[^`\n]+`|\b\w+\.(?:ts|tsx|js|mjs|json|py|md|sh|sql|yml|yaml)\b/;
-const planAsk = /\b(?:plan (?:the|a|an|for)|rollback|roll back|risks?|steps?)\b/i;
-const buildVerb = /\b(?:refactor|debug|migrate|implement|prove|derive|optimi[sz]e|audit)\b/i;
-const generationVerb = /\b(?:draft|write|compose|rewrite|translate)\b/i;
+const planAsk =
+  /\b(?:plan (?:the|a|an|for)|rollback|roll back|risks?|steps?)\b|(?:خطة|خطط|خطوات|مخاطر|الرجوع|نرجع|رول باك)/i;
+const buildVerb =
+  /\b(?:refactor|debug|migrate|implement|prove|derive|optimi[sz]e|audit)\b|(?:ريفاكتور|صحح|ديبج|راجع الكود|حلل الكود|عدل الكود|افحص الكود|رحّل|هاجر)/i;
+const generationVerb =
+  /\b(?:draft|write|compose|rewrite|translate)\b|(?:اكتب|صيغ|أعد صياغة|اعد صياغة|ترجم)/i;
 const arithmetic = /\d\s*[-+*/%=]\s*\d|\d+\s*%|\bpercent\b/;
-const listLine = /^\s*(?:[-*]|\d+[.)])\s+\S/gm;
+const listLine = /^\s*(?:[-*•]|\d+[.)]|[\u0660-\u0669]+[.)])\s+\S/gm;
 // A clause joined to another is a second thing to do: "find X and tell me Y" is two asks.
-const clauseBreak = /\b(?:and then|then|also|plus|after that|and)\b/i;
+const clauseBreak =
+  /\b(?:and then|then|also|plus|after that|and)\b|\s(?:وبعدين|بعدين|وكمان|كمان|ثم)\s|(?<=\s)و(?=[\u0600-\u06FF])/i;
 
 /**
  * The number of distinct asks: a sentence, a question or a listed item that names a thing to do,

@@ -14,6 +14,13 @@ const corpus: Labelled[] = JSON.parse(
   readFileSync(new URL('./fixtures/request-difficulty/corpus.json', import.meta.url), 'utf8'),
 );
 
+// The owner writes Arabic, and a difficulty signal that only reads English would route his own
+// Requests down the fast path. This set was written after the Arabic patterns, so it is a
+// Consistency check on those patterns, not the independent measure the twenty English items are.
+const arabic: Labelled[] = JSON.parse(
+  readFileSync(new URL('./fixtures/request-difficulty/corpus-ar.json', import.meta.url), 'utf8'),
+);
+
 /**
  * The classifier against twenty requests labelled by hand against the rubric in the module.
  *
@@ -73,4 +80,25 @@ test('a long conversation is standard on its own, never hard by itself', () => {
     requestDifficulty('what did we decide?', { historyRows: 12 }).difficulty,
     'standard',
   );
+});
+
+test('every hand-labelled Arabic request lands in its labelled class', () => {
+  const misses = arabic
+    .map((item) => ({ item, got: requestDifficulty(item.text).difficulty }))
+    .filter(({ item, got }) => got !== item.label);
+  assert.deepEqual(
+    misses.map(({ item, got }) => `${item.id}: labelled ${item.label}, got ${got}`),
+    [],
+  );
+});
+
+test('an Arabic clause joined with a wa-prefix is a second ask', () => {
+  assert.equal(asksIn('دور على فاتورة ديسمبر وابعتلي المبلغ'), 2);
+  assert.equal(requestDifficulty('دور على فاتورة ديسمبر وابعتلي المبلغ').difficulty, 'standard');
+});
+
+test('an Arabic numbered list of work is hard', () => {
+  const text =
+    'محتاج منك قبل الجمعة:\n١) العقد يتوقع\n٢) الفاتورة تتبعت\n٣) العميل يعرف التاريخ الجديد';
+  assert.equal(requestDifficulty(text).difficulty, 'hard');
 });
