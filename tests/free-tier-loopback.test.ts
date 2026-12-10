@@ -17,9 +17,12 @@ test('the loopback free-tier gateway is recognised as a free-tier endpoint', () 
   assert.equal(isFreeTierBaseUrl('http://localhost:3000/v1/free-tier'), true);
   assert.equal(isFreeTierBaseUrl('http://[::1]:3000/v1/free-tier'), true);
   assert.equal(isFreeTierBaseUrl('http://127.0.0.1:3000/v1/free-tier/'), true);
-  // Only the gateway path is free; another path on the same host is not.
+  // Another path on the same host is not the gateway.
   assert.equal(isFreeTierBaseUrl('http://127.0.0.1:3000/v1/free-tier/other'), false);
-  assert.equal(isFreeTierBaseUrl('http://127.0.0.1:3000/v1'), false);
+  // A loopback address serving /v1 is the free rail too: measured 2026-12-08, a connection
+  // Pointed at 127.0.0.1:4310/v1 got 31,629 characters of tools against a 16,000 cap and every
+  // Turn ended 503, which is what the loopback patterns in freeTierPatterns exist for.
+  assert.equal(isFreeTierBaseUrl('http://127.0.0.1:3000/v1'), true);
   // The local model endpoint that was already listed keeps working.
   assert.equal(isFreeTierBaseUrl('http://127.0.0.1:11434/v1'), true);
   // A remote host is never free just because it ends in the same path.
