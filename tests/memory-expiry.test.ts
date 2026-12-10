@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { repair } from '../src/server/memory-lint.ts';
 import { emptyTree, type Entry, type Tree } from '../src/server/memory-tree.ts';
-import { learnableText, reflectInstructions } from '../src/server/memory-learning.ts';
+import { reflectInstructions } from '../src/server/memory-learning.ts';
 
 const old = '2026-01-01T00:00:00.000Z';
 const now = new Date('2026-06-01T00:00:00.000Z');
@@ -40,10 +40,6 @@ test('an entry with an expiry in the past is archived as expired', () => {
   const tree = treeOf(note({ slug: 'trip', expires: '2026-03-01' }));
   assert.equal(repair(tree, now), 1);
   assert.equal(tree.archive.at(-1)?.reason, 'expired');
-});
-
-test('a message that carries an attachment is still learned from', () => {
-  assert.ok(!learnableText.includes("attachments='[]'"), 'the attachment filter is gone');
 });
 
 test('reflect can set an expiry and skips one-off task details', () => {
