@@ -214,47 +214,46 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     return evaluate('document.body ? document.body.innerText : ""');
   }
 
-  async function clickFirst(labels) {
-    for (const label of labels) {
-      const clicked = await evaluate(`(() => {
-        const wanted = ${JSON.stringify(label)};
-        const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], li')];
-        const hit = nodes.find((node) => (node.innerText || '').trim() === wanted)
-          ?? nodes.find((node) => (node.innerText || '').includes(wanted));
-        if (!hit || hit.disabled) return false;
-        hit.click();
-        return true;
-      })()`);
-      if (clicked) return label;
-    }
-    return undefined;
+  // Which onboarding step is on screen, from the step the page marks itself with rather than from
+  // Its words. Empty once onboarding is over.
+  async function onboardingStep() {
+    return (await evaluate("document.querySelector('.ob')?.dataset.step ?? ''")) || '';
   }
 
-  // Walk the flow the way a person does: read the screen, press the control that moves on, read it
-  // Again. Every screen it saw is kept, so a step that never arrives reports the screens before it
-  // Instead of a single missing string.
-  async function advanceTo({ until, labels, timeoutMs = 30_000 }) {
+  // The control that moves the flow on: the primary one when it accepts a press, otherwise the one
+  // That skips the step. Both are found by where they sit, so renaming a button does not stop the
+  // Walk, and a check that walks a journey keeps working when the words change.
+  async function pressOnward() {
+    return evaluate(`(() => {
+      const pick = (selector) => document.querySelector(selector);
+      const control =
+        pick('.ob-footer-end .ob-next:not([disabled])') ??
+        pick('.ob-footer-end button:not(.ob-next):not([disabled])');
+      if (!control) return '';
+      control.click();
+      return (control.textContent || '').trim();
+    })()`);
+  }
+
+  // Walk onboarding until the page satisfies the condition, keeping the steps it passed through.
+  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20 }) {
     const deadline = Date.now() + timeoutMs;
-    const screens = [];
-    let last;
-    const note = (control, text) => {
-      if (text === last) return;
-      last = text;
-      screens.push({ control, text: redact(text).slice(0, 300) });
-    };
+    const steps = [];
+    let presses = 0;
     while (Date.now() < deadline) {
-      const text = await visibleText();
-      if (await until(text)) return { reached: true, screens };
-      const control = await clickFirst(labels);
-      if (control) {
-        note(control, text);
-        await new Promise((resolve) => setTimeout(resolve, 500));
+      const step = await onboardingStep();
+      if (steps.at(-1) !== step) steps.push(step);
+      if (await until(step)) return { reached: true, steps };
+      if (presses >= maxPresses) break;
+      const pressed = await pressOnward();
+      if (!pressed) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
         continue;
       }
-      note(null, text);
-      await new Promise((resolve) => setTimeout(resolve, 250));
+      presses += 1;
+      await new Promise((resolve) => setTimeout(resolve, 600));
     }
-    return { reached: false, screens };
+    return { reached: false, steps };
   }
 
   // What the page can say about itself when a screen does not appear: what the browser printed,
@@ -264,6 +263,7 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     return {
       readyState: await ask('document.readyState'),
       rootChildren: await ask("document.getElementById('root')?.children.length ?? -1"),
+      step: await ask("document.querySelector('.ob')?.dataset.step ?? ''"),
       html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
       console: spoken.slice(-25),
       network: [...requests.values()].slice(-25).map((entry) => ({
@@ -286,8 +286,9 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     },
     evaluate,
     visibleText,
-    clickFirst,
-    advanceTo,
+    onboardingStep,
+    pressOnward,
+    walkSteps,
     diagnostics,
     async waitForText(needle, label) {
       for (let attempt = 0; attempt < 200; attempt++) {
