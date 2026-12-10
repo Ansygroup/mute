@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { pool } from './db.ts';
 import { ownerId } from './config.ts';
-import { moneyGate } from './gates.ts';
+import { moneyGate, privacyGate } from './gates.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
 
 export interface ActivePermissionRule {
@@ -50,26 +50,50 @@ export function ruleBasisQuote(rule: Pick<ActivePermissionRule, 'action' | 'qual
   );
 }
 
+/** A shell that runs more than one thing: a standing rule can only name one simple command. */
+const composite = /[;&|`]|\$\(/;
+
+const normalized = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Whether a rule's qualifier is this call's command.
+ *
+ * The qualifier is matched against the command field alone and exactly, never as a substring of the
+ * arguments: a rule saved for `git status` was once matched by `curl ... | sh # git status` and by
+ * any call whose arguments happened to carry the words. A command that chains, pipes or substitutes
+ * never matches, because the rule names one command and the call would run more than that.
+ */
+export function qualifierMatches(qualifier: string, args: Record<string, unknown>): boolean {
+  if (!qualifier) return true;
+  const command = args.command;
+  if (typeof command !== 'string') return false;
+  const wanted = normalized(qualifier);
+  const given = normalized(command);
+  if (composite.test(wanted) || composite.test(given)) return false;
+  return given === wanted;
+}
+
 /**
  * Deterministic standing-permission match. An "ask" match always wins and
  * makes the owner get asked. An "allow" match covers only its exact action
- * and qualifier scope, never an excluded action, and never anything the money
- * gate flags.
+ * and its exact command, never an excluded action, and never anything the
+ * money or privacy gate flags.
  */
 export function matchPermissionRule(
   rules: readonly ActivePermissionRule[],
   action: string,
   args: Record<string, unknown>,
 ): ActivePermissionRule | undefined {
-  const haystack = canonicalArgs(args);
   const matches = rules.filter(
     (rule) =>
-      (rule.action === 'any' || rule.action === action) &&
-      (!rule.qualifier || haystack.includes(rule.qualifier.toLowerCase())),
+      (rule.action === 'any' || rule.action === action) && qualifierMatches(rule.qualifier, args),
   );
   const ask = matches.find((rule) => rule.effect === 'ask');
   if (ask) return ask;
-  if (excluded.has(action) || moneyGate(action, args)) return undefined;
+  // The gates run before an allow rule is honoured, so a standing rule cannot wave through a call
+  // That spends money or sends workspace data out.
+  if (excluded.has(action) || moneyGate(action, args) || privacyGate(action, args))
+    return undefined;
   return matches.find((rule) => rule.effect === 'allow');
 }
 

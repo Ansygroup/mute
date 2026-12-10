@@ -6,6 +6,7 @@ const groq: FreeProvider = {
   name: 'groq',
   baseUrl: 'https://api.groq.com/openai/v1',
   model: 'openai/gpt-oss-20b',
+  trainingPolicy: 'no',
   requestsPerMinute: 30,
   tokensPerMinute: 8_000,
   tokensPerDay: 200_000,
@@ -14,12 +15,14 @@ const pollinations: FreeProvider = {
   name: 'pollinations',
   baseUrl: 'https://text.pollinations.ai/openai',
   model: 'openai-fast',
+  trainingPolicy: 'unknown',
   requestChars: 16_000,
 };
 const gemini: FreeProvider = {
   name: 'gemini',
   baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
   model: 'gemini-2.5-flash',
+  trainingPolicy: 'yes',
 };
 
 test('a request bigger than the per-minute ceiling does not fit that provider', () => {

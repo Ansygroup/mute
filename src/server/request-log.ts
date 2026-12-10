@@ -1,3 +1,16 @@
+import {
+  ProviderBusy,
+  paceDelay,
+  paceInterval,
+  providerWaitLimitMs,
+  retryBackoffMs,
+  serialHosts,
+  serialized,
+  turnWouldOverrun,
+} from './request-queue.ts';
+import { freeTierChain } from './free-tier/providers.ts';
+import { providerConfigured } from './free-tier/router.ts';
+
 /**
  * Measures what an outgoing model request actually carries, before it is sent.
  *
@@ -6,10 +19,323 @@
  * measured again after every change to the prompt or the tool loadout. `describeRequest`
  * turns one serialized body into the lines that breakdown is read from.
  */
+import * as ceiling from '../shared/request-ceiling.ts';
+
 export type RequestPart = { role: string; characters: number; head: string };
 
 /** The size a request body may not pass without the server log naming it. */
 export const REQUEST_SIZE_LIMIT = 15_500;
+
+// The ceiling and the share it is fitted to live in shared, because the provider reads the
+// Same two numbers to decide when older turns are summarised instead of dropped.
+export { REQUEST_HARD_LIMIT, requestTargetShare };
+const { REQUEST_HARD_LIMIT, requestTargetShare } = ceiling;
+
+/** What fitting one request came to: the body to send and the size it started at. */
+export type FittedRequest = {
+  body: string;
+  before: number;
+  after: number;
+  dropped: number;
+  deduped: number;
+  trimmed: boolean;
+  /** Characters a provider counts: the messages and the tool declarations, without the envelope. */
+  providerCharacters: number;
+  /** Whether a provider that counts messages and tools will take the fitted body. */
+  fits: boolean;
+  /** The system message, the newest message and the tools: what no drop can remove. */
+  fixedCharacters?: number;
+  /** What was left of the target for history, and the target itself. */
+  historyBudget?: number;
+  target?: number;
+  /** Whether the request needed more dropped than a turn may lose, so it is not sent. */
+  refused: boolean;
+  /** How many messages this request was allowed to drop. */
+  allowedDrop: number;
+};
+
+/**
+ * Counts a request the way a provider that caps "messages and tools" does.
+ *
+ * Measured 2026-12-09: a free-tier turn trimmed its messages down to the floor and still came back
+ * 413 "16,000 characters max ... counting messages and tools", because the tool
+ * declarations were never part of the size the trimmer watched.
+ */
+function providerCharactersOf(parsed: { messages?: unknown; tools?: unknown }): number {
+  const messages = Array.isArray(parsed.messages) ? JSON.stringify(parsed.messages).length : 0;
+  const tools = Array.isArray(parsed.tools) ? JSON.stringify(parsed.tools).length : 0;
+  return messages + tools;
+}
+
+/**
+ * Drops a tool call that repeats an earlier one with the same result.
+ *
+ * A turn that asks for the same thing twice gets the same answer twice, and carrying both
+ * makes the request grow with nothing new in it. A call and its results leave together.
+ */
+function dropRepeatedPairs(messages: Array<Record<string, unknown>>): {
+  messages: Array<Record<string, unknown>>;
+  deduped: number;
+} {
+  const seen = new Set<string>();
+  const kept: Array<Record<string, unknown>> = [];
+  let deduped = 0;
+  for (let index = 0; index < messages.length; index += 1) {
+    const message = messages[index];
+    if (!message) continue;
+    const calls = message.tool_calls as
+      Array<{ function?: { name?: string; arguments?: string } }> | undefined;
+    if (message.role === 'assistant' && Array.isArray(calls) && calls.length > 0) {
+      const results: Array<Record<string, unknown>> = [];
+      let at = index + 1;
+      while (at < messages.length && messages[at]?.role === 'tool') {
+        const result = messages[at];
+        if (result) results.push(result);
+        at += 1;
+      }
+      if (results.length > 0) {
+        const key = JSON.stringify([
+          calls.map((entry) => [entry.function?.name ?? '', entry.function?.arguments ?? '']),
+          results.map((result) => result.content ?? ''),
+        ]);
+        if (seen.has(key)) {
+          deduped += 1;
+          // The call still happened, so one line says it did. Without a line, a dropped pair
+          // Reads as a call that never ran, and the model makes it again.
+          const names = calls.map((entry) => entry.function?.name ?? 'a tool').join(', ');
+          kept.push({
+            role: 'assistant',
+            content: `[repeated call: ${names} ran earlier in this turn; its result is kept once above]`,
+          });
+          index = at - 1;
+          continue;
+        }
+        seen.add(key);
+      }
+    }
+    kept.push(message);
+  }
+  return { messages: kept, deduped };
+}
+
+/**
+ * Fits a request inside a provider's character budget before it is sent.
+ *
+ * The system message and the newest message are never dropped: the first carries the
+ * instructions and the second is what the turn is about. Older messages go first, and
+ * if the request is still too large the largest remaining message is cut, so a single
+ * huge tool result cannot hold the whole request over the budget.
+ */
+/**
+ * The character budget a request is held to before it is sent.
+ *
+ * A loopback endpoint is our own gateway, not a provider: the gateway applies each provider's
+ * own ceiling itself (`requestFit`), and a second cap out here refuses the request before the
+ * gateway can route it. Measured 2026-12-09: a 46,810-character turn was refused at 16,000
+ * for `127.0.0.1:3000`, which is the gateway's own address.
+ */
+export function requestLimitFor(url: string): number {
+  try {
+    const { hostname } = new URL(url);
+    if (
+      hostname === '127.0.0.1' ||
+      hostname === 'localhost' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    )
+      return Number.POSITIVE_INFINITY;
+  } catch {}
+  return REQUEST_HARD_LIMIT;
+}
+
+export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequest {
+  const unchanged: FittedRequest = {
+    body,
+    before: body.length,
+    after: body.length,
+    dropped: 0,
+    deduped: 0,
+    trimmed: false,
+    providerCharacters: body.length,
+    fits: body.length <= limit,
+    refused: false,
+    allowedDrop: 0,
+  };
+  let parsed: { messages?: Array<Record<string, unknown>>; tools?: unknown };
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return unchanged;
+  }
+  const parsedMessages = parsed.messages;
+  if (!Array.isArray(parsedMessages) || parsedMessages.length < 2) return unchanged;
+  // The same call with the same result says nothing new the second time.
+  // A turn that repeats a call would otherwise carry the same result once per call.
+  const { messages, deduped } = dropRepeatedPairs(parsedMessages);
+  // The budget is the ceiling minus the fixed part: the system message, the newest message
+  // And the tools are never dropped, so the history can only have what is left. The fixed part
+  // Is measured as the body it will be sent as, envelope included, because that is what a
+  // Provider counts; measuring the pieces separately would leave the envelope uncounted.
+  const target = Number.isFinite(limit) ? Math.floor(limit * requestTargetShare) : limit;
+  const keepFirst = messages[0];
+  const keepLast = messages[messages.length - 1];
+  const fixedCharacters = JSON.stringify({
+    ...parsed,
+    messages: [keepFirst, keepLast],
+  }).length;
+  const historyBudget = target - fixedCharacters;
+  if (historyBudget <= 0) {
+    return {
+      body,
+      before: body.length,
+      after: body.length,
+      dropped: 0,
+      deduped,
+      trimmed: false,
+      providerCharacters: providerCharactersOf(parsed),
+      fits: false,
+      refused: true,
+      allowedDrop: 0,
+      fixedCharacters,
+      historyBudget,
+      target,
+    };
+  }
+  if (deduped === 0 && body.length <= target)
+    return { ...unchanged, fits: true, fixedCharacters, historyBudget, target };
+  if (body.length <= target) {
+    const dedupedBody = JSON.stringify({ ...parsed, messages });
+    const dedupedCharacters = providerCharactersOf({ ...parsed, messages });
+    return {
+      body: dedupedBody,
+      before: body.length,
+      after: dedupedBody.length,
+      dropped: 0,
+      deduped,
+      trimmed: true,
+      providerCharacters: dedupedCharacters,
+      fits: dedupedBody.length <= target,
+      refused: false,
+      allowedDrop: 0,
+    };
+  }
+  let middle = messages.slice(1, -1);
+  // The fifth-of-the-conversation limit is gone: the history budget above already decided how
+  // Much history this request could carry, so what is left of it may go to make the turn fit.
+  const allowedDrop = middle.length;
+  let dropped = 0;
+  let trimmed = false;
+  const sizeOf = () =>
+    JSON.stringify({ ...parsed, messages: [keepFirst, ...middle, keepLast] }).length;
+  // Cut a message bigger than half the budget instead of dropping it.
+  // The newest tool result is cut last: a cut answer read as a missing one loops the model.
+  const newestResult = [...middle].reverse().find((message) => message.role === 'tool');
+  for (let pass = 0; pass < 4 && sizeOf() > target; pass += 1) {
+    const marker = '\n[truncated to fit the provider budget]';
+    const candidates = [keepLast, ...middle]
+      .filter(
+        (message) => typeof message.content === 'string' && message.content.length > target / 2,
+      )
+      .sort((a, b) => {
+        const newest = Number(a === newestResult) - Number(b === newestResult);
+        if (newest !== 0) return newest;
+        return JSON.stringify(b).length - JSON.stringify(a).length;
+      });
+    if (candidates.length === 0) break;
+    let cut = false;
+    for (const message of candidates) {
+      const content = message.content as string;
+      const overflow = sizeOf() - target;
+      if (overflow <= 0) break;
+      const keep = Math.max(0, content.length - overflow - marker.length - 64);
+      if (keep >= content.length) continue;
+      message.content = content.slice(0, keep) + marker;
+      trimmed = true;
+      cut = true;
+    }
+    if (!cut) break;
+  }
+  // A call and its result are one unit.
+  // Dropping half a pair makes a provider answer "No tool call found for function call output".
+  // That ends the turn with nothing to show, so a pair is dropped whole or kept whole.
+  const units: Array<Array<Record<string, unknown>>> = [];
+  for (const message of middle) {
+    const unit = units[units.length - 1];
+    const head = unit?.[0];
+    if (
+      message.role === 'tool' &&
+      unit &&
+      head?.role === 'assistant' &&
+      Array.isArray(head.tool_calls)
+    ) {
+      unit.push(message);
+      continue;
+    }
+    units.push([message]);
+  }
+  while (
+    units.length > 0 &&
+    sizeOf() > target &&
+    dropped + (units[0]?.length ?? 0) <= allowedDrop
+  ) {
+    const [removed] = units.splice(0, 1);
+    dropped += removed?.length ?? 0;
+    trimmed = true;
+    // The size is measured on what is left, so the loop stops as soon as the request fits.
+    middle = units.flat();
+  }
+  // Everything droppable is gone and the fixed part alone is still over the target, so this
+  // Turn is not sent: the budget, not a fixed share of the messages, decides what may go.
+  if (sizeOf() > target) {
+    return {
+      body,
+      before: body.length,
+      after: body.length,
+      dropped,
+      deduped,
+      trimmed,
+      providerCharacters: providerCharactersOf({ ...parsed, messages }),
+      fits: false,
+      refused: true,
+      allowedDrop,
+      fixedCharacters,
+      historyBudget,
+      target,
+    };
+  }
+  middle = units.flat();
+  const fitted = [keepFirst, ...middle, keepLast];
+  // The newest message is never dropped, so a pair can still be split at the end.
+  // A tool result whose call is gone is dropped here rather than sent as an orphan.
+  const called = new Set<string>();
+  for (const message of fitted)
+    for (const entry of (message.tool_calls as Array<{ id?: string }> | undefined) ?? [])
+      if (entry?.id) called.add(entry.id);
+  const paired = fitted.filter(
+    (message) =>
+      message.role !== 'tool' ||
+      typeof message.tool_call_id !== 'string' ||
+      called.has(message.tool_call_id),
+  );
+  const out = JSON.stringify({ ...parsed, messages: paired });
+  const providerCharacters = providerCharactersOf({ ...parsed, messages: paired });
+  return {
+    body: out,
+    before: body.length,
+    after: out.length,
+    dropped,
+    deduped,
+    trimmed,
+    providerCharacters,
+    // The fit is measured on the body as it will be sent, which is what a provider counts.
+    fits: out.length <= target,
+    refused: false,
+    allowedDrop,
+    fixedCharacters,
+    historyBudget,
+    target,
+  };
+}
 
 /** What one provider's requests came to, counted without writing a log line each. */
 export type RequestTally = {
@@ -25,6 +351,11 @@ export type RequestTally = {
  * Process lifetime, not history.
  */
 export const requestTallies = new Map<string, RequestTally>();
+
+// When each serialized host last answered a request, so the next one waits its turn.
+const lastCallAt = new Map<string, number>();
+// When the current turn first reached each host, so the wait budget covers the whole turn.
+const turnStartedAt = new Map<string, number>();
 
 function tallyFor(provider: string): RequestTally {
   const found = requestTallies.get(provider);
@@ -44,6 +375,22 @@ function providerOf(url: string): string {
 
 // One line per distinct size: a request that keeps growing says so once per new size.
 const oversizeLogged = new Set<number>();
+
+/**
+ * The tool block one provider request carries: how many tools and how many characters, so the
+ * tool loadout can be measured on the wire from a running server instead of by hand.
+ */
+export function toolBlockSize(body: string): { characters: number; count: number } | undefined {
+  let parsed: { tools?: unknown };
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  const tools = Array.isArray(parsed.tools) ? parsed.tools : [];
+  if (tools.length === 0) return undefined;
+  return { characters: JSON.stringify(tools).length, count: tools.length };
+}
 
 export function describeRequest(url: string, body: string): string[] {
   const lines = [`[body] ${url} ${body.length} characters`];
@@ -96,15 +443,20 @@ export function describeRequest(url: string, body: string): string[] {
 export function instrumentFetch(
   enabled: boolean,
   log: (line: string) => void = (line) => console.log(line),
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 ): () => void {
   const original = globalThis.fetch;
-  globalThis.fetch = (async (input: unknown, init?: { body?: unknown }) => {
+  const handle = async (input: unknown, init?: { body?: unknown; signal?: AbortSignal }) => {
     const url = String(input);
     const body = init?.body;
     const provider = providerOf(url);
     const tally = tallyFor(provider);
     tally.requests += 1;
     const size = typeof body === 'string' ? body.length : 0;
+    if (typeof body === 'string') {
+      const block = toolBlockSize(body);
+      if (block) log(`[toolblock] ${provider} characters=${block.characters} count=${block.count}`);
+    }
     if (typeof body === 'string' && size > REQUEST_SIZE_LIMIT) {
       tally.overLimit += 1;
       if (!oversizeLogged.has(size)) {
@@ -114,13 +466,123 @@ export function instrumentFetch(
     }
     if (enabled && typeof body === 'string')
       for (const line of describeRequest(url, body)) log(line);
-    const response = await original(input as never, init as never);
+    let send = init;
+    const limit = requestLimitFor(url);
+    if (typeof body === 'string' && size > limit) {
+      const fitted = fitRequest(body, limit);
+      if (fitted.trimmed) {
+        log(
+          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} providerChars=${fitted.providerCharacters} limit=${limit} fits=${fitted.fits ? 'yes' : 'no'}`,
+        );
+        send = { ...init, body: fitted.body };
+      }
+      if (fitted.refused) {
+        tally.failed += 1;
+        tally.rejected += 1;
+        log(
+          `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${limit}`,
+        );
+        const fixed = fitted.fixedCharacters ?? 0;
+        const message =
+          fitted.historyBudget !== undefined && fitted.historyBudget <= 0
+            ? `The system prompt, the newest message and the tool declarations take ${fixed} characters, which leaves no room under this provider's ${fitted.target ?? limit} character budget for any history. The turn stops here with its conversation intact; shorten the system prompt or start a new turn.`
+            : `This turn needs ${fitted.dropped} earlier messages dropped to fit ${fitted.target ?? limit} characters, and it did not come under. It stops here with its conversation intact; start a new turn to continue.`;
+        return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
+          status: 413,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (!fitted.fits) {
+        tally.failed += 1;
+        tally.rejected += 1;
+        log(
+          `[trim] ${provider} refused providerChars=${fitted.providerCharacters} limit=${limit} dropped=${fitted.dropped}`,
+        );
+        const message = `The request is ${fitted.providerCharacters} characters counted over messages and tools, and the provider takes ${limit}. Dropping ${fitted.dropped} earlier message${fitted.dropped === 1 ? '' : 's'} did not bring it under, so the turn stops here instead of failing at the provider.`;
+        return new Response(JSON.stringify({ error: { message, code: 'request_too_large' } }), {
+          status: 413,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+    }
+    if (serialHosts.has(provider)) {
+      const now = Date.now();
+      // A host that answers one request at a time only needs its own interval kept when no
+      // Other provider can take the call; otherwise a short gap is enough and the router
+      // Moves on when the host refuses.
+      // A keyless provider is not an alternative worth dropping the wait for: the two in the
+      // Chain are the anonymous tier that answers one request at a time and a local model that
+      // May not be running. Only a provider with a key configured can take the call instead.
+      const hasAlternative = freeTierChain.some(
+        (entry) => entry.name !== provider && entry.keyEnv && providerConfigured(entry),
+      );
+      const interval = paceInterval(hasAlternative);
+      const startedAt = turnStartedAt.get(provider) ?? now;
+      if (now - startedAt > providerWaitLimitMs) {
+        turnStartedAt.set(provider, now);
+      }
+      const turnStart = turnStartedAt.get(provider) ?? now;
+      const wait = paceDelay(lastCallAt.get(provider) ?? 0, now, interval);
+      if (wait > 0 && turnWouldOverrun(turnStart, now, wait)) {
+        tally.failed += 1;
+        tally.rejected += 1;
+        log(
+          `[pace] ${provider} refused waited=${wait}ms turn=${now - turnStart}ms budget=${providerWaitLimitMs}ms`,
+        );
+        const seconds = Math.round(providerWaitLimitMs / 1000);
+        const message = `The provider answers one request every 45 seconds, and this turn has already used its ${seconds} seconds. Start a new turn to continue.`;
+        return new Response(JSON.stringify({ error: { message, code: 'provider_pace' } }), {
+          status: 429,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (wait > 0) {
+        log(`[pace] ${provider} waited=${wait}ms`);
+        await sleep(wait);
+      }
+      lastCallAt.set(provider, Date.now());
+    }
+    const response = await original(input as never, send as never);
     if (!response.ok) {
       tally.failed += 1;
       if (response.status === 413) tally.rejected += 1;
       log(`[request] ${provider} failed ${response.status} at ${size} characters`);
     }
     return response;
+  };
+  globalThis.fetch = ((input: unknown, init?: { body?: unknown; signal?: AbortSignal }) => {
+    const host = providerOf(String(input));
+    if (!serialHosts.has(host)) return handle(input, init);
+    const started = Date.now();
+    const bounded = init?.signal
+      ? init
+      : { ...init, signal: AbortSignal.timeout(providerWaitLimitMs) };
+    const attempt = async () => {
+      for (let tries = 0; ; tries += 1) {
+        const response = await handle(input, bounded);
+        if (response.status !== 429 || tries >= retryBackoffMs.length) return response;
+        const wait = retryBackoffMs[tries]!;
+        log(`[retry] ${host} attempt=${tries + 1} waited=${wait}ms`);
+        await sleep(wait);
+      }
+    };
+    return serialized(host, attempt)
+      .then((response) => {
+        const waited = Date.now() - started;
+        if (waited > 50) log(`[queue] ${host} waited=${waited}ms`);
+        return response;
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof ProviderBusy)) throw error;
+        log(`[busy] ${host} waited=${error.waitedMs}ms, abandoned for another provider`);
+        return new Response(
+          JSON.stringify({ error: { message: error.message, code: 'provider_busy' } }),
+          {
+            status: 429,
+            headers: { 'content-type': 'application/json', 'x-provider-busy': '1' },
+          },
+        );
+      });
   }) as typeof globalThis.fetch;
   return () => {
     globalThis.fetch = original;

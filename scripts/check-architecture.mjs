@@ -22,6 +22,9 @@ const vendor =
 for (const file of await files(sourceRoot)) {
   if (!/\.[cm]?[jt]sx?$/.test(file)) continue;
   const name = relative(sourceRoot, file).replaceAll('\\', '/');
+  // A vendored skill is third-party code kept byte for byte. Its own checksums guard it, so the
+  // Rules that shape this repository's own code do not apply inside it.
+  if (name.startsWith('runtime/skills/security-audit/')) continue;
   const layer = name.split('/')[0];
   const source = ts.createSourceFile(
     file,

@@ -21,6 +21,7 @@ import type {
   TypedLogin,
 } from '../../ports/computer.ts';
 import { BrowserActionError } from '../../ports/computer.ts';
+import { recordBrowserRestart } from './restarts.ts';
 import { fileBytes } from '../../shared/files.ts';
 import { isEnterKey } from '../../shared/browser-keys.ts';
 import type { BrowserHandoffInput } from '../../shared/browser-handoff.ts';
@@ -764,7 +765,10 @@ export function createAgentBrowserComputer(options: {
     const { config, initScript } = await browserFiles();
     if (!entry.replaced) {
       entry.replaced = true;
-      const service = { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 30_000 };
+      // A shared CI runner starts the browser slower than a laptop does: measured 2026-12-10, a
+      // Live-view test on main spent 30 s before the browser answered with "Resource temporarily
+      // Unavailable", so the launch gets a minute before the retry below is the only repair left.
+      const service = { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 60_000 };
       // Closing every daemon in the namespace is an owner-launch repair: a project that
       // Starts later must not take the other projects' browsers down with it.
       if (scope === ownerSession)
@@ -1449,12 +1453,20 @@ export function createAgentBrowserComputer(options: {
           if (!state.socket)
             await command(state, { action: 'navigate', url: 'about:blank' }, { signal }).catch(
               async (error: unknown) => {
-                if (!signal?.aborted && (await restartOwner(state, signal)))
-                  throw new BrowserActionError(
-                    'browser_restarted',
-                    error instanceof BrowserActionError ? error.detail : undefined,
-                  );
-                throw error;
+                if (signal?.aborted || !(await restartOwner(state, signal))) throw error;
+                // One retry, because the restart is the repair this failure asks for. Measured
+                // 2026-12-10: a CI runner failed this navigate with "Resource temporarily
+                // Unavailable (os error 11)" and the restart itself succeeded, so the page never
+                // Opened although nothing was wrong with the browser.
+                await command(state, { action: 'navigate', url: 'about:blank' }, { signal }).catch(
+                  (retried: unknown) => {
+                    recordBrowserRestart('about:blank');
+                    throw new BrowserActionError(
+                      'browser_restarted',
+                      retried instanceof BrowserActionError ? retried.detail : undefined,
+                    );
+                  },
+                );
               },
             );
           await command(state, { action: 'navigate', url: url.href }, { signal });

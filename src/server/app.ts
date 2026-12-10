@@ -11,6 +11,8 @@ import Fastify, { type FastifyReply } from 'fastify';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib';
 import type { PoolClient } from 'pg';
 import type { SpeechService } from './speech.ts';
 import { messageInput, registerAudioMessages } from './audio-messages.ts';
@@ -299,6 +301,10 @@ export interface AppDependencies {
   planningTasks?: () => string | undefined;
   phoneOffer?: () => Promise<PhoneOffer | undefined>;
   hangupCalls?: () => Promise<unknown>;
+  cardStats?: () => Record<
+    string,
+    { ok: number; card_failed: number; card_failed_recovered: number }
+  >;
   rateLimit?: boolean;
 }
 
@@ -346,6 +352,78 @@ export async function createApp(dependencies: AppDependencies = {}) {
     forceCloseConnections: true,
   });
   const streams = new Set<ServerResponse>();
+  const compressGzip = promisify(gzip);
+  const compressBrotli = promisify(brotliCompress);
+  const compressibleType =
+    /^(?:application\/(?:json|javascript)|text\/(?!event-stream)|image\/svg\+xml)/i;
+  function preferredEncoding(header: unknown): 'br' | 'gzip' | null {
+    const accept =
+      typeof header === 'string' ? header : Array.isArray(header) ? header.join(',') : '';
+    if (!accept) return null;
+    let br = 0;
+    let gzipQ = 0;
+    let star = 0;
+    for (const part of accept.split(',')) {
+      const [rawName, ...params] = part.trim().toLowerCase().split(';');
+      if (!rawName) continue;
+      let q = 1;
+      for (const param of params) {
+        const [k, v] = param.trim().split('=');
+        if (k === 'q') {
+          const parsed = Number(v);
+          q = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+        }
+      }
+      if (rawName === 'br') br = Math.max(br, q);
+      else if (rawName === 'gzip') gzipQ = Math.max(gzipQ, q);
+      else if (rawName === '*') star = Math.max(star, q);
+    }
+    const brAllowed = br > 0 || (br === 0 && !/\bbr\b/i.test(accept) && star > 0);
+    const gzipAllowed = gzipQ > 0 || (gzipQ === 0 && !/\bgzip\b/i.test(accept) && star > 0);
+    if (brAllowed && (!gzipAllowed || br >= gzipQ)) return 'br';
+    if (gzipAllowed) return 'gzip';
+    return null;
+  }
+  app.addHook('onSend', async (request, reply, payload) => {
+    if (
+      payload == null ||
+      reply.getHeader('content-encoding') ||
+      reply.getHeader('content-range') ||
+      request.method === 'HEAD' ||
+      reply.statusCode < 200 ||
+      reply.statusCode === 204 ||
+      reply.statusCode === 206 ||
+      reply.statusCode === 304
+    )
+      return payload;
+    const contentType = String(reply.getHeader('content-type') ?? '');
+    if (!compressibleType.test(contentType)) return payload;
+    const raw =
+      typeof payload === 'string'
+        ? Buffer.from(payload)
+        : Buffer.isBuffer(payload)
+          ? payload
+          : null;
+    if (!raw || raw.length < 1024) return payload;
+    const encoding = preferredEncoding(request.headers['accept-encoding']);
+    if (!encoding) return payload;
+    const compressed =
+      encoding === 'br'
+        ? await compressBrotli(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } })
+        : await compressGzip(raw, { level: 6 });
+    reply.header('content-encoding', encoding);
+    const existingVary = reply.getHeader('vary');
+    const varyText = Array.isArray(existingVary)
+      ? existingVary.join(', ')
+      : existingVary
+        ? String(existingVary)
+        : '';
+    if (!varyText) reply.header('vary', 'Accept-Encoding');
+    else if (!/\baccept-encoding\b/i.test(varyText))
+      reply.header('vary', `${varyText}, Accept-Encoding`);
+    reply.removeHeader('content-length');
+    return compressed;
+  });
   const browserFrameAcks = new Map<
     string,
     { turnId: string; browserId: string; origin?: string; acknowledge(): void }
@@ -417,6 +495,11 @@ export async function createApp(dependencies: AppDependencies = {}) {
   await app.register(multipart, { limits: { fileSize: fileBytes, files: 1, fields: 5 } });
   const audioMessages = registerAudioMessages(app, dependencies);
   mountLiveTranscription(app, { speech: dependencies.speech });
+  // The merge of #560 (995dfbc8, merged 2026-12-09T23:21:15Z), the change that made a card a
+  // Reference instead of a spelled-out schema. A reading split here compares replies that paid
+  // For the full schema with replies that only name the card type. A turn running while that
+  // Merge was picked up can fall on either side, so the split is a boundary, not a clean cut.
+  const CARD_REFERENCE_AT = '2026-12-09T23:21:15Z';
   app.get('/api/health', async () => {
     await pool.query('SELECT 1');
     return { ok: true };
@@ -448,6 +531,61 @@ export async function createApp(dependencies: AppDependencies = {}) {
       )
     ).rows;
     return { since, ...turnTimings(rows), rows };
+  });
+
+  // What the card declaration costs, read in one request: the counter lives in this process, so
+  // Only the process itself can report it, and the timing slices come from the turns table that
+  // Already records every reply. The boundary is the commit that made the card a reference.
+  app.get('/api/card-stats', async (request) => {
+    const query = z
+      .object({ boundary: z.iso.datetime({ offset: true }).optional() })
+      .parse(request.query);
+    const boundary = query.boundary ?? CARD_REFERENCE_AT;
+    const slice = async (before: boolean) => {
+      const rows = (
+        await pool.query(
+          `SELECT t.id,t.source,t.channel,t.status,
+                  COALESCE(t.received_at,t.created_at) AS received_at,
+                  t.started_at,t.first_token_at,t.first_send_at,
+                  COALESCE(t.complete_at,t.finished_at) AS complete_at
+             FROM turns t
+            WHERE t.owner_id=$1 AND COALESCE(t.received_at,t.created_at) ${before ? '<' : '>='} $2
+            ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT 500`,
+          [ownerId, boundary],
+        )
+      ).rows;
+      return turnTimings(rows);
+    };
+    const recent = (
+      await pool.query(
+        `SELECT t.id,t.source,t.channel,t.status,
+                COALESCE(t.received_at,t.created_at) AS received_at,
+                t.started_at,t.first_token_at,t.first_send_at,
+                COALESCE(t.complete_at,t.finished_at) AS complete_at
+           FROM turns t
+          WHERE t.owner_id=$1
+          ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT 20`,
+        [ownerId],
+      )
+    ).rows;
+    const byType = dependencies.cardStats?.() ?? {};
+    const totals = Object.values(byType).reduce(
+      (sum, tally) => ({
+        ok: sum.ok + tally.ok,
+        card_failed: sum.card_failed + tally.card_failed,
+        card_failed_recovered: sum.card_failed_recovered + tally.card_failed_recovered,
+      }),
+      { ok: 0, card_failed: 0, card_failed_recovered: 0 },
+    );
+    return {
+      cards: { byType, totals },
+      ttft: {
+        boundary,
+        before: await slice(true),
+        after: await slice(false),
+        last20: turnTimings(recent),
+      },
+    };
   });
 
   if (desktopAccess)
@@ -532,6 +670,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       activity,
       recovery,
       phoneOffer,
+      tasks,
     ] = await Promise.all([
       messageRows,
       hiddenMetadata,
@@ -553,6 +692,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
       dependencies.activity?.() ?? [],
       chatRecovery(thread.id),
       dependencies.phoneOffer?.(),
+      dependencies.taskLedger?.(),
     ]);
     const hasEarlierMessages = messages.rows.length > 150;
     const visibleIds = new Set(hiddenMessages.rows[0]!.visibleIds);
@@ -560,12 +700,11 @@ export async function createApp(dependencies: AppDependencies = {}) {
       .slice(hasEarlierMessages ? 1 : 0)
       .filter((message) => visibleIds.has(message.id));
     const recentIds = new Set(turns.rows.map((turn) => turn.id));
-    const [olderTurns, tasks, renderedMessages] = await Promise.all([
+    const [olderTurns, renderedMessages] = await Promise.all([
       messageTurns(
         thread.id,
         visibleMessages.map((message) => message.turnId).filter((id) => id && !recentIds.has(id)),
       ),
-      dependencies.taskLedger?.(),
       messageViews(visibleMessages),
     ]);
     const planning = dependencies.planningTasks?.();
@@ -660,8 +799,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
         { statusCode: 409 },
       );
     const rows = await pool.query(
-      `SELECT ${messageFields} FROM messages m
-      LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL
+      `SELECT ${messageFields} FROM messages m LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL
       WHERE m.owner_id=$1 AND m.thread_id=$4 AND m.hidden_at IS NULL AND m.created_at>=COALESCE((SELECT chat_cleared_at FROM threads WHERE id=$4 AND owner_id=$1),'-infinity') AND ${chatMessageSql}
         AND ($2::timestamptz IS NULL
           OR ($3::uuid IS NULL AND date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC') < date_trunc('milliseconds',$2::timestamptz AT TIME ZONE 'UTC'))

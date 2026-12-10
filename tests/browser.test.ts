@@ -3876,7 +3876,11 @@ describe('native browser controls', { concurrency: 3 }, () => {
         headless: true,
       });
       const worker = await harness({ computer: native });
-      const computer = worker.client(directory, { timeoutMs: 30_000 });
+      // The client cancels an operation at this timeout, and a cancelled operation is a failed
+      // Test: shard 3 cancelled at 30.046 s on #390 and at 30.772 s on #350, on this same test,
+      // While it passes locally in about 5 s. The test's own budget is 60 s, so the operation
+      // Gets the rest of it instead of dying at half.
+      const computer = worker.client(directory, { timeoutMs: 55_000 });
       assert.ok(computer.cardDestinations);
       assert.ok(computer.fillCard);
       // The browser binary caps a navigation's load wait at 25 s.

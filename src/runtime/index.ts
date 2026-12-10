@@ -1,5 +1,13 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
+import {
+  askedToRemember,
+  memoryFirstInstruction,
+  memorySaveCounter,
+  saveTurnTools,
+  withheldForSave,
+  withoutSaveClaim,
+} from '../shared/memory-save-gate.ts';
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -394,6 +402,12 @@ export function createAgentRuntime(dependencies: {
    */
   const claimsByThread = new Map<string, Claim[]>();
   /*
+   * How many times a turn already refused a reply for a save that never ran. It is keyed by turn
+   * Because a retried send can arrive on a fresh turn object, and the rule is one correction per
+   * Turn, not one per object.
+   */
+  const memorySaveByTurn = new Map<string, ReturnType<typeof memorySaveCounter>>();
+  /*
    * One reply gate per thread, so the shape rule compares a reply with the one before it. It is
    * fed every tool result that returns, which is what a finished claim is held to.
    */
@@ -669,7 +683,10 @@ export function createAgentRuntime(dependencies: {
           await reply(text, id);
         })
         .finally(() => {
-          if (!persistedStreams.delete(id)) context.delta('', id, true);
+          // The reply is delivered either way, so the terminal signal is always sent.
+          // Without it a persisted reply leaves the client waiting on a stream that never reports itself finished.
+          persistedStreams.delete(id);
+          context.delta('', id, true);
         });
       void pendingReplies.catch(() => {});
     };
@@ -1333,20 +1350,19 @@ export function createAgentRuntime(dependencies: {
               },
             };
           });
-      const system =
+      const saveFirst = memoryFirstInstruction(context.prompt);
+      const saveAsked = askedToRemember(context.prompt);
+      const saveTurn = saveTurnTools(saveAsked);
+      const baseSystem =
         context.proactivity?.instructions ??
         systemPrompt(workspace, dependencies.skills, context.taskContext, context.background);
+      const system = saveFirst ? `${saveFirst}\n\n${baseSystem}` : baseSystem;
+      // The compact prompt variant is gone: it was the same text as the full one once the
+      // Compact-only blocks moved into the work-detail guide, so it carried no difference.
       const compactInstructions = {
-        systemPrompt:
-          context.proactivity?.instructions ??
-          systemPrompt(
-            workspace,
-            dependencies.skills,
-            context.taskContext,
-            context.background,
-            true,
-          ),
+        systemPrompt: system,
         ownerContext: compactOwnerContext(context),
+        ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
       };
       const ownerGate = () =>
         admissions.getStore()?.admit ??
@@ -1356,6 +1372,12 @@ export function createAgentRuntime(dependencies: {
           await readFirst();
         });
       const produced: OutputEvidence[] = [];
+      /*
+       * Whether the memory tool actually ran this turn, and how many times the reply gate already
+       * refused a save request. The model says it saved without calling the tool, so the gate needs
+       * its own record rather than the reply's wording.
+       */
+      let memorySave: 'none' | 'saved' | 'failed' = 'none';
       const shared = {
         context: {
           ...context,
@@ -1438,6 +1460,19 @@ export function createAgentRuntime(dependencies: {
         confirm,
         evidence: () => produced,
         checkReply: (text: string) => {
+          let counter = memorySaveByTurn.get(context.turnId);
+          if (!counter) {
+            counter = memorySaveCounter();
+            memorySaveByTurn.set(context.turnId, counter);
+          }
+          const memory = counter.check({
+            ownerText: context.prompt,
+            saved: memorySave === 'saved',
+            failed: memorySave === 'failed',
+            ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
+          });
+          if (memory.refuse) throw new Error(memory.instruction);
+          if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
           try {
@@ -1532,6 +1567,7 @@ export function createAgentRuntime(dependencies: {
             ...(allowTool ? { allowTool } : {}),
             systemPrompt: system,
             ownerContext: ownerContext(context),
+            ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
             compactInstructions,
             tools: bind({ ...shared, execution: source }, async () => {
               browsed = true;
@@ -1752,6 +1788,11 @@ export function createAgentRuntime(dependencies: {
           : {}),
         systemPrompt: system,
         ownerContext: ownerContext(context),
+        ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
+        ...(saveAsked
+          ? { withheldTools: () => withheldForSave(saveAsked, memorySave === 'saved') }
+          : {}),
+        ...(saveTurn.length ? { preferTools: saveTurn } : {}),
         compactInstructions,
         tools,
         workspace,
@@ -1776,6 +1817,11 @@ export function createAgentRuntime(dependencies: {
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
+          if (
+            name === 'memory' &&
+            (params as { action?: string } | undefined)?.action === 'memory_learn'
+          )
+            memorySave = (result as { error?: unknown } | undefined)?.error ? 'failed' : 'saved';
           gateFor(context.threadId)?.record(name, result);
           return result;
         },

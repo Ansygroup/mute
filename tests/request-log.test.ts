@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  REQUEST_HARD_LIMIT,
   REQUEST_SIZE_LIMIT,
   describeRequest,
   instrumentFetch,
+  requestLimitFor,
   requestTallies,
 } from '../src/server/request-log.ts';
 
@@ -53,19 +55,49 @@ test('the instrument logs before sending and restores fetch when stopped', async
   const logged: string[] = [];
   const restore = instrumentFetch(true, (line) => logged.push(line));
   await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
-  assert.equal(logged.length, 4);
+  assert.equal(logged.length, 5);
+  assert.ok(logged[0]!.startsWith('[toolblock] example.test '));
   assert.equal(sent.length, 1);
   restore();
   assert.equal(globalThis.fetch === original, false);
   globalThis.fetch = original;
 });
 
-test('nothing is logged when the instrument is off', async () => {
+test('the breakdown is not logged when the instrument is off', async () => {
   const logged: string[] = [];
   const restore = instrumentFetch(false, (line) => logged.push(line));
   await globalThis.fetch('https://example.test/v1', { method: 'POST', body }).catch(() => {});
+  assert.equal(logged.length, 1, 'only the tool block line is left');
+  assert.ok(logged[0]!.startsWith('[toolblock] example.test '));
+  restore();
+});
+
+test('every provider request logs the tool block it carries', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('ok')) as typeof globalThis.fetch;
+  const tools = JSON.stringify((JSON.parse(body) as { tools: unknown[] }).tools).length;
+  const logged: string[] = [];
+  const restore = instrumentFetch(false, (line) => logged.push(line));
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  assert.deepEqual(logged, [
+    `[toolblock] example.test characters=${tools} count=2`,
+    `[toolblock] example.test characters=${tools} count=2`,
+  ]);
+  restore();
+  globalThis.fetch = original;
+});
+
+test('a request with no tools logs no tool block line', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('ok')) as typeof globalThis.fetch;
+  const logged: string[] = [];
+  const restore = instrumentFetch(false, (line) => logged.push(line));
+  const bare = JSON.stringify({ messages: [{ role: 'user', content: 'Name one colour.' }] });
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body: bare });
   assert.deepEqual(logged, []);
   restore();
+  globalThis.fetch = original;
 });
 
 test('an oversized body is logged once per size and counted every time', async () => {
@@ -106,6 +138,58 @@ test('a failed request is counted and logged with its status', async () => {
     failed: 1,
     rejected: 1,
   });
+  restore();
+  globalThis.fetch = original;
+});
+
+test('our own gateway is not held to a provider character budget', async () => {
+  // Measured 2026-12-09: a 46,810-character turn was refused at 16,000 for 127.0.0.1:3000,
+  // Which is the gateway's own address. The gateway applies each provider's ceiling itself.
+  assert.equal(requestLimitFor('http://127.0.0.1:3000/v1/free-tier/chat/completions'), Infinity);
+  assert.equal(requestLimitFor('http://localhost:3000/v1'), Infinity);
+  assert.equal(
+    requestLimitFor('https://openrouter.ai/api/v1/chat/completions'),
+    REQUEST_HARD_LIMIT,
+  );
+
+  const original = globalThis.fetch;
+  const sent: string[] = [];
+  globalThis.fetch = (async (input: unknown) => {
+    sent.push(String(input));
+    return new Response('ok');
+  }) as typeof globalThis.fetch;
+  const big = JSON.stringify({
+    messages: [
+      { role: 'system', content: 'x'.repeat(20_000) },
+      { role: 'user', content: 'Name one colour.' },
+    ],
+  });
+  const restore = instrumentFetch(false, () => {});
+  const toGateway = await globalThis.fetch('http://127.0.0.1:3000/v1/free-tier/chat/completions', {
+    method: 'POST',
+    body: big,
+  });
+  assert.equal(toGateway.status, 200);
+  assert.equal(sent.length, 1, 'the request reached the gateway');
+  restore();
+  globalThis.fetch = original;
+});
+
+test('a real provider still refuses a body over its budget', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('ok')) as typeof globalThis.fetch;
+  const big = JSON.stringify({
+    messages: [
+      { role: 'system', content: 'x'.repeat(20_000) },
+      { role: 'user', content: 'Name one colour.' },
+    ],
+  });
+  const restore = instrumentFetch(false, () => {});
+  const refused = await globalThis.fetch('https://example.test/v1/chat/completions', {
+    method: 'POST',
+    body: big,
+  });
+  assert.equal(refused.status, 413);
   restore();
   globalThis.fetch = original;
 });
