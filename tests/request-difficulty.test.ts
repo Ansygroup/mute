@@ -102,3 +102,25 @@ test('an Arabic numbered list of work is hard', () => {
     'محتاج منك قبل الجمعة:\n١) العقد يتوقع\n٢) الفاتورة تتبعت\n٣) العميل يعرف التاريخ الجديد';
   assert.equal(requestDifficulty(text).difficulty, 'hard');
 });
+
+test('one ask that needs a judgement is standard, with or without a lookup', () => {
+  for (const text of [
+    'what is the difference between memory and notes?',
+    'how do you decide a task is done?',
+    'إيه رأيك في فكرة إن كل مهمة تتحول لملف؟',
+    'إزاي بتقرر إن مهمة معينة خلصت فعلاً؟',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'standard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'judgement'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a single short draft stays light; a draft plus another ask is standard', () => {
+  assert.equal(requestDifficulty('write me a one-line note to the team').difficulty, 'light');
+  assert.equal(requestDifficulty('اكتبلي رسالة قصيرة أبعتها لفريقي النهاردة.').difficulty, 'light');
+  assert.equal(requestDifficulty('draft the note and send it to Rana').difficulty, 'standard');
+});

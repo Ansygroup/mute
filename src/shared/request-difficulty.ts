@@ -8,11 +8,21 @@
  *
  * The rubric, written before the signals so the signals follow it and not the other way round:
  *
- *   light    one ask, no reasoning: a greeting, one fact, one action with a known shape.
- *   standard one ask that needs a lookup plus a judgement, or two asks.
+ *   light    one ask, no reasoning: a greeting, one fact, one action with a known shape. A single
+ *            short draft counts here ("write me a line to send the team", "اكتبلي رسالة قصيرة"):
+ *            one action, no lookup and no judgement to weigh.
+ *   standard one ask that needs a judgement or an evaluation, with or without a lookup: "what is
+ *            the difference between memory and notes", "what wastes the most time in our work",
+ *            "how do you decide a task is done", "إيه رأيك في كذا" — the answer is a judgement over
+ *            what is known, not a fact to fetch; or two asks.
  *   hard     any of: three or more distinct asks; a decision or recommendation that has to be
  *            justified with evidence; code to read, change or debug; a plan with steps, risks or
  *            a rollback.
+ *
+ * The judgement clause is standard, not hard: one judgement with no evidence to weigh does not
+ * need the strongest free model, while a decision that must carry its evidence does. The line
+ * between them is whether the request asks for sources, numbers or a comparison that has to hold
+ * up — that is the hard clause, and it is separate.
  *
  * Nothing here calls a model or reads a reply: every signal is a property of the text that
  * arrives, so the same request always gets the same class and classifying it costs no tokens.
@@ -44,6 +54,9 @@ const buildVerb =
   /\b(?:refactor|debug|migrate|implement|prove|derive|optimi[sz]e|audit)\b|(?:ريفاكتور|صحح|ديبج|راجع الكود|حلل الكود|عدل الكود|افحص الكود|رحّل|هاجر)/i;
 const generationVerb =
   /\b(?:draft|write|compose|rewrite|translate)\b|(?:اكتب|صيغ|أعد صياغة|اعد صياغة|ترجم)/i;
+// One ask whose answer is a judgement over what is already known rather than a fact to fetch.
+const judgementAsk =
+  /\b(?:what do you think|how do you decide|how do you tell|difference between|what'?s the most|what is the most|which is better|what would you|how would you|your opinion|do you think|why do you)\b|(?:إيه رأيك|ايه رايك|رأيك|رايك|إزاي بتقرر|ازاي بتقرر|إزاي بتحدد|ازاي بتحدد|بتقرر|بتحدد|الفرق بين|إيه أكتر|ايه اكتر|إيه أهم|ايه اهم|إيه أحسن|ايه احسن|إيه الأفضل|ايه الافضل|تنصح|إيه الفرق|ايه الفرق)/i;
 const arithmetic = /\d\s*[-+*/%=]\s*\d|\d+\s*%|\bpercent\b/;
 const listLine = /^\s*(?:[-*•]|\d+[.)]|[\u0660-\u0669]+[.)])\s+\S/gm;
 // A clause joined to another is a second thing to do: "find X and tell me Y" is two asks.
@@ -77,7 +90,10 @@ export function difficultySignals(text: string, context: { historyRows?: number 
   if (codeAsk.test(text)) signals.push({ name: 'code', weight: 3 });
   if (planAsk.test(text)) signals.push({ name: 'asks-for-a-plan', weight: 3 });
   if (buildVerb.test(text)) signals.push({ name: 'build-verb', weight: 3 });
-  if (generationVerb.test(text)) signals.push({ name: 'generation', weight: 2 });
+  // A single draft is one action with a known shape, so it stays light; generation only counts
+  // Once the request already asks for something else.
+  if (generationVerb.test(text) && asks >= 2) signals.push({ name: 'generation', weight: 2 });
+  if (judgementAsk.test(text)) signals.push({ name: 'judgement', weight: 2 });
   if (arithmetic.test(text)) signals.push({ name: 'arithmetic', weight: 2 });
   if ((context.historyRows ?? 0) >= 8) signals.push({ name: 'long-conversation', weight: 2 });
   return signals;

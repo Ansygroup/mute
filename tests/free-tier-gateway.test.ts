@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import Fastify from 'fastify';
 import {
@@ -805,4 +808,37 @@ test('a body that cannot fit is refused with the plain sentence and never sent',
   assert.equal(request.json().error.message, REQUEST_OVER_BUDGET);
   assert.equal(calls, 0, 'no provider was asked to take a body that cannot fit');
   assert.equal(JSON.stringify(request.json()).includes('tiny'), false, 'no provider name leaks');
+});
+
+// A held-out set has to come from what the app really received, so the journal is written from the
+// Route that serves the request, not from a caller that remembers to do it.
+test('a configured journal keeps the newest user text of a served request', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'journal-gw-'));
+  const path = join(dir, 'requests.jsonl');
+  process.env.MUTE_REQUEST_JOURNAL = path;
+  const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: {
+      model: 'anything',
+      messages: [{ role: 'user', content: 'write the brief and send it' }],
+    },
+  });
+  assert.equal(res.statusCode, 200);
+  handle.close();
+  delete process.env.MUTE_REQUEST_JOURNAL;
+  let text = '';
+  for (let attempt = 0; attempt < 50 && !text; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    try {
+      text = await readFile(path, 'utf8');
+    } catch {
+      // The write is fire-and-forget, so the file may not be there yet.
+    }
+  }
+  assert.ok(text, 'the journal was never written');
+  const line = JSON.parse(text.trim().split('\n')[0]!) as { ask: string; difficulty: string };
+  assert.equal(line.ask, 'write the brief and send it');
+  assert.equal(line.difficulty, 'standard');
 });
