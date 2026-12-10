@@ -537,9 +537,13 @@ test('every status row states its health and its last latency', async () => {
 test('the shipped chain keeps the keyless tier last, after the local model', async () => {
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
   const order = freeTierChain.map((provider) => provider.name);
-  // Groq left the chain on 2026-12-09: its key answers 401 on every call, and a hop that
-  // Cannot answer still costs a request on the replies that reach it.
-  assert.equal(order.includes('groq'), false, `groq came back: ${order.join(' > ')}`);
+  // Groq is a keyed hop again: the stored key answers 200, and it sits behind Gemini so a
+  // Gemini quota refusal still answers. The keyless tier stays last.
+  assert.ok(order.includes('groq'), `groq left the chain: ${order.join(' > ')}`);
+  assert.ok(
+    order.indexOf('groq') < order.indexOf('pollinations'),
+    `a keyed hop must come before the keyless tier: ${order.join(' > ')}`,
+  );
   assert.ok(order.includes('gemini'), `gemini left the chain: ${order.join(' > ')}`);
   assert.ok(
     order.indexOf('ollama') < order.indexOf('pollinations'),
