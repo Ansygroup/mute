@@ -66,11 +66,20 @@ const N: FreeProvider = {
   needs: ['N_ACCOUNT'],
 };
 
+// A stub answers with a fixed creation time, as every real provider does. Without it the gateway
+// Fills `created` from the clock, and the leak checks below read the whole body. Measured on
+// Main dd35c7bd: a run whose epoch second was 1796923429 made `created` contain "429" and the
+// 429-leak assertion fired. The check stays exactly as strict; only the clock leaves the body.
 const okResponse = (name: string, body?: unknown) =>
-  new Response(JSON.stringify(body ?? { choices: [{ message: { content: `ok from ${name}` } }] }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
+  new Response(
+    JSON.stringify(
+      body ?? { created: 1_765_000_000, choices: [{ message: { content: `ok from ${name}` } }] },
+    ),
+    {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    },
+  );
 
 function gateway(chain: FreeProvider[], fetchFn: typeof fetch, allowOptIn = false) {
   const app = Fastify();
