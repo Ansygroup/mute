@@ -48,6 +48,8 @@ import {
   briefCardDeclaration,
   briefDeclaration,
   compactDeclaration,
+  withDetail,
+  withoutDetail,
   declarationsOverBudget,
   freeTierCoreTools,
   freeTierDeclaredTools,
@@ -434,7 +436,15 @@ function stableRequestCache(
           ? { system: request.system.map(({ cache_control: _, ...block }) => block) }
           : {}),
         ...(request.tools
-          ? { tools: request.tools.map(({ cache_control: _, ...tool }) => tool) }
+          ? {
+              tools: request.tools.map(({ cache_control: _, ...tool }) => {
+                const { detail: _detail, ...rest } = tool as { detail?: string } & typeof tool;
+                const declared = rest as typeof tool & { function?: { description?: string } };
+                return declared.function
+                  ? { ...declared, function: requestTool(declared.function) }
+                  : requestTool(declared as { description?: string; detail?: string });
+              }),
+            }
           : {}),
         messages,
       };
@@ -499,14 +509,25 @@ function ownerContextCopies(ownerContext: string | undefined) {
   };
 }
 
+/**
+ * What any provider request may carry of a tool: its declaration, never the guidance behind it.
+ * Every path that hands tools to a provider goes through here, so a request cannot pay for prose
+ * that only the search index and the mute tool read.
+ */
+export function requestTool<T extends { description?: string; detail?: string }>(tool: T): T {
+  return withoutDetail(tool);
+}
+
 function normalizeToolSchemas(pi: ExtensionAPI) {
   pi.on('context_with_system', ({ messages }) => ({
     messages: messages.map((message) =>
       message.role === 'system' && message.toolsAdded
         ? {
             ...message,
+            // A tool announced after it was loaded carries its declaration only.
+            // The guidance belongs to the search index and the mute tool, not to a request.
             toolsAdded: message.toolsAdded.map((tool) => ({
-              ...tool,
+              ...requestTool(tool),
               parameters: providerToolSchema(tool.parameters) as typeof tool.parameters,
             })),
           }
@@ -1084,13 +1105,14 @@ export function createPiAgent(options: {
                         prepareLoadout: ({ declared }) => ({
                           hiddenDeclarations: [
                             ...declared
+                              .map(withoutDetail)
                               .filter(
                                 (entry) => JSON.stringify(entry).length > model.contextWindow * 2,
                               )
                               .map((entry) => entry.name),
                             ...(freeTier
                               ? declarationsOverBudget(
-                                  declared,
+                                  declared.map(withoutDetail),
                                   // A tool the session just loaded is what the model asked for.
                                   // Hiding it again is what sends the model back to the search.
                                   new Set([
@@ -1468,7 +1490,7 @@ export function createPiAgent(options: {
                   ? briefDeclaration(tool, cardTypes)
                   : compactDeclaration(tool),
             )
-          : tools,
+          : tools.map(withDetail),
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),
         sessionManager: manager,
@@ -1485,7 +1507,10 @@ export function createPiAgent(options: {
         model.contextWindow,
         budget.toolBudget,
         session.systemPrompt,
-        session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
+        session
+          .getAllTools()
+          .filter((tool) => activeTools.includes(tool.name))
+          .map(withoutDetail),
         ['mute_tool_search', 'send_message', 'apps'],
       );
       if (contextBudget.dropped.length) session.setActiveToolsByName(contextBudget.kept);

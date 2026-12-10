@@ -231,8 +231,11 @@ export function briefDeclaration<T extends { description?: string; parameters?: 
     { properties?: Record<string, unknown>; required?: unknown } | undefined;
   const shape = { ...compact, ...(shortened ? { description: shortened } : {}) } as T & {
     strict?: unknown;
+    detail?: unknown;
   };
   delete shape.strict;
+  // The guidance behind a declaration is what the request is being spared, so it never ships.
+  delete shape.detail;
   if (!parameters || typeof parameters !== 'object') return shape;
   const required = Array.isArray(parameters.required)
     ? parameters.required.filter((name): name is string => typeof name === 'string')
@@ -266,4 +269,31 @@ function briefProperty(schema: unknown): unknown {
   }
   if (out.type === undefined && out.enum === undefined) out.type = 'string';
   return out;
+}
+
+/**
+ * The marker between the description a request ships and the guidance behind it.
+ *
+ * A request pays for every character of a tool declaration against the provider's character
+ * ceiling, so the declaration keeps the part that decides whether the tool is the right one and
+ * the rest sits in `detail`. The search index reads the two together, so a word that left the
+ * declaration still finds its tool, and `mute tool {name}` returns the detail in full.
+ */
+export const detailMarker = '\n\n';
+
+/** What a request ships: the declaration without the guidance behind it. */
+export function withoutDetail<T extends { description?: string; detail?: string }>(tool: T): T {
+  const { detail: _detail, ...rest } = tool;
+  const description = rest.description;
+  if (!description) return rest as T;
+  const cut = description.indexOf(detailMarker);
+  if (cut < 0) return rest as T;
+  return { ...(rest as T), description: description.slice(0, cut) };
+}
+
+/** What the search index reads: the declaration with the guidance behind it. */
+export function withDetail<T extends { description?: string; detail?: string }>(tool: T): T {
+  const { detail, ...rest } = tool;
+  if (!detail) return tool;
+  return { ...(rest as T), description: `${tool.description ?? ''}${detailMarker}${detail}` };
 }

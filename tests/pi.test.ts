@@ -15331,6 +15331,7 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
   const access = smallContextAccess('compatible', 'moonshotai/Kimi-K3', 131_072);
   const bodies: Array<{
     tools?: Array<{ function: { name: string; parameters: Record<string, any> } }>;
+    messages?: Array<Record<string, any>>;
   }> = [];
   let turn = 0;
   const serve = async (_url: RequestInfo | URL, init?: RequestInit) => {
@@ -15417,7 +15418,13 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
     reply: async (text) => void delivered.push(text),
   });
   assert.deepEqual(delivered, ['Synthetic strict schema turn succeeded.']);
-  assert.equal(bodies.length, 2);
+  // The turn itself is two model calls. A shorter declaration leaves room for more tools.
+  // That can put the request over the summarise threshold and add one summarisation call.
+  // Such a request carries no tools and is not a tool declaration.
+  const toolBodies = bodies.filter((body) => (body.tools ?? []).length > 0);
+  assert.equal(toolBodies.length, 2);
+  for (const extra of bodies.filter((body) => (body.tools ?? []).length === 0))
+    assert.match(JSON.stringify(extra.messages?.[0] ?? {}), /summarization assistant/);
   const schemaMaps = new Set([
     'properties',
     '$defs',
