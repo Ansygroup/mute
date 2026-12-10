@@ -20,6 +20,7 @@ import { providerConfigured } from './free-tier/router.ts';
  * turns one serialized body into the lines that breakdown is read from.
  */
 import * as ceiling from '../shared/request-ceiling.ts';
+import { withoutOldestHistory } from '../shared/request-budget.ts';
 
 export type RequestPart = { role: string; characters: number; head: string };
 
@@ -52,6 +53,8 @@ export type FittedRequest = {
   refused: boolean;
   /** How many messages this request was allowed to drop. */
   allowedDrop: number;
+  /** Rows of the earlier conversation left out of the newest message, oldest first. */
+  droppedHistory?: number;
 };
 
 /**
@@ -184,6 +187,41 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     messages: [keepFirst, keepLast],
   }).length;
   const historyBudget = target - fixedCharacters;
+  // The earlier conversation can live inside the newest message as a field, and dropping whole
+  // Messages cannot shrink that. Measured 2026-12-10: a two-message request carried 19,650
+  // Characters of recentConversation in the newest message, so the fixed part alone was over the
+  // Ceiling and the turn was refused with nothing dropped. Rows go oldest first, the newest stays.
+  if (historyBudget <= 0) {
+    let last = keepLast;
+    let rows = 0;
+    for (;;) {
+      const trimmedHistory = withoutOldestHistory([last]);
+      if (trimmedHistory.characters <= 0) break;
+      last = trimmedHistory.messages[0] as Record<string, unknown>;
+      rows += 1;
+      const messages = [keepFirst, last];
+      const providerCharacters = providerCharactersOf({ ...parsed, messages });
+      if (providerCharacters <= target) {
+        const trimmedBody = JSON.stringify({ ...parsed, messages });
+        return {
+          body: trimmedBody,
+          before: body.length,
+          after: trimmedBody.length,
+          dropped: 0,
+          deduped,
+          trimmed: true,
+          providerCharacters,
+          fits: true,
+          refused: false,
+          allowedDrop: 0,
+          droppedHistory: rows,
+          fixedCharacters,
+          historyBudget,
+          target,
+        };
+      }
+    }
+  }
   if (historyBudget <= 0) {
     return {
       body,
@@ -472,7 +510,7 @@ export function instrumentFetch(
       const fitted = fitRequest(body, limit);
       if (fitted.trimmed) {
         log(
-          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} providerChars=${fitted.providerCharacters} limit=${limit} fits=${fitted.fits ? 'yes' : 'no'}`,
+          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} historyRows=${fitted.droppedHistory ?? 0} providerChars=${fitted.providerCharacters} limit=${limit} fits=${fitted.fits ? 'yes' : 'no'}`,
         );
         send = { ...init, body: fitted.body };
       }

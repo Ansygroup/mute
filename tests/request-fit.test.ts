@@ -103,3 +103,37 @@ test('the reported size counts the tool declarations, not only the messages', ()
   assert.equal(fitted.fits, true);
   assert.ok(fitted.providerCharacters > JSON.stringify([system, user]).length);
 });
+
+// Measured 2026-12-10: the history lives inside the newest message, so a two-message request
+// Carried 19,650 characters of recentConversation and was refused with nothing dropped.
+test('rows of the newest message go before the turn is refused', () => {
+  const rows = Array.from({ length: 40 }, (_, index) => ({
+    role: index % 2 ? 'assistant' : 'user',
+    text: `message ${index} `.repeat(120),
+    createdAt: '2026-12-10T08:00:00.000Z',
+  }));
+  const body = JSON.stringify({
+    model: 'gemini-2.5-flash',
+    messages: [
+      { role: 'system', content: 'instructions '.repeat(100) },
+      {
+        role: 'user',
+        content: JSON.stringify({
+          mode: 'conversation',
+          recentConversation: rows,
+          currentInstruction: 'open the page',
+        }),
+      },
+    ],
+  });
+  const fitted = fitRequest(body, 16_000);
+  assert.equal(fitted.fits, true);
+  assert.equal(fitted.refused, false);
+  assert.ok((fitted.droppedHistory ?? 0) > 0);
+  const sent = JSON.parse(fitted.body) as { messages: Array<{ content: string }> };
+  const data = JSON.parse(sent.messages[1]!.content) as { recentConversation: unknown[] };
+  assert.equal(data.recentConversation.length, rows.length - (fitted.droppedHistory ?? 0));
+  assert.ok(fitted.providerCharacters <= 16_000);
+  const newest = data.recentConversation.at(-1) as { text: string };
+  assert.match(newest.text, /message 39/);
+});
