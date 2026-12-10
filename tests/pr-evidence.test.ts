@@ -26,3 +26,12 @@ test('a body that shows a command and names the case passes', () => {
 test('a bare heading is not evidence', () => {
   assert.equal(missingEvidence('Verification:\nAdversarial:').length, 2);
 });
+
+test('the refusal says the line has to start with the requirement name', () => {
+  const headings =
+    '## Verification\n\n`pnpm test` printed `pass 6 / fail 0`.\n\n## Adversarial\n\nnone found.';
+  const missing = missingEvidence(headings);
+  assert.equal(missing.length, 2);
+  assert.match(missing[0], /a line starting with `Verification:`/);
+  assert.match(missing[1], /a line starting with `Adversarial:`/);
+});

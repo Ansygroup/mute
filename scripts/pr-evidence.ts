@@ -11,8 +11,14 @@ export interface Requirement {
 }
 
 export const requirements: Requirement[] = [
-  { key: 'Verification', rule: 'the command you ran and the line it printed, in backticks' },
-  { key: 'Adversarial', rule: 'the case you tried against the change, or that you found none' },
+  {
+    key: 'Verification',
+    rule: 'a line starting with `Verification:` that holds the command you ran and the line it printed, in backticks',
+  },
+  {
+    key: 'Adversarial',
+    rule: 'a line starting with `Adversarial:` that holds the case you tried against the change, or that you found none',
+  },
 ];
 
 // A line that names a requirement and carries something after the colon. A bare heading is not
