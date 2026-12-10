@@ -4,7 +4,6 @@ import { hostname } from 'node:os';
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
-import { browserSessionBudget } from '../../shared/browser-budget.ts';
 import type {
   BrowserAction,
   BrowserDownloadInput,
@@ -342,7 +341,7 @@ export function createAgentBrowserComputer(options: {
   const evictIdleMs = options.evictIdleMs ?? 5 * 60_000;
   const maxLiveSessions =
     options.maxLiveSessions === undefined
-      ? browserSessionBudget(process.env)
+      ? Number.POSITIVE_INFINITY
       : Math.max(1, options.maxLiveSessions);
   const holding = (state: BrowserState) =>
     state.heldAt !== undefined && Date.now() - state.heldAt < holdMs;

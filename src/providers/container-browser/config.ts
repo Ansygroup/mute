@@ -16,8 +16,7 @@ export function containerBrowserOptions(
     platform: 'linux',
     headless: false,
     sandbox: false,
-    maxLiveSessions: browserSessionBudget(process.env),
-    ...(lowMemory && { evictIdleMs: 15_000 }),
+    ...(lowMemory && { maxLiveSessions: browserSessionBudget(process.env), evictIdleMs: 15_000 }),
     viewport: { width: 1440, height: 900 },
   };
 }

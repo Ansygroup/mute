@@ -44,7 +44,6 @@ import {
 } from '../src/providers/agent-browser/screens.ts';
 import { RuntimeTimeLimitError, runProcess } from '../src/providers/process.ts';
 import { containerBrowserOptions } from '../src/providers/container-browser/config.ts';
-import { browserSessionBudget } from '../src/shared/browser-budget.ts';
 import { openDevtools } from '../src/providers/agent-browser/devtools.ts';
 import { createBridgeComputer } from '../src/providers/container-browser/client.ts';
 import { browserNamespace } from '../src/providers/container-browser/index.ts';
@@ -1638,15 +1637,9 @@ async function runtimeFixture(
 
 test('many task tabs stay open together and each keeps its own page, while low-memory containers cap live sessions and keep held ones', async () => {
   // One budget: the browser reads the same live-session number the lane reads, on every host.
-  assert.equal(
-    containerBrowserOptions('/data', 'arm64', 1536 * 1024 ** 2).maxLiveSessions,
-    browserSessionBudget({}),
-  );
+  assert.equal(containerBrowserOptions('/data', 'arm64', 1536 * 1024 ** 2).maxLiveSessions, 2);
   for (const limit of [2 * 1024 ** 3, 0, 2 ** 64])
-    assert.equal(
-      containerBrowserOptions('/data', 'arm64', limit).maxLiveSessions,
-      browserSessionBudget({}),
-    );
+    assert.equal(containerBrowserOptions('/data', 'arm64', limit).maxLiveSessions, undefined);
   const directory = await mkdtemp(join(tmpdir(), 'nod-browser-tabs-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
