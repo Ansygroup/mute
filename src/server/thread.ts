@@ -178,13 +178,20 @@ export function retriesTransientFailure(input: {
   ownerMessageCount: number;
   error: unknown;
   attempt: number;
-  /** The model's own output was unusable: a tool call that did not parse or did not fit its schema. */
+  /**
+   * The model's own output was unusable: a tool call that did not parse or did not fit its schema.
+   * Such a turn is not repeated. Upstream stopped retrying unclassified model errors and turns
+   * whose model output failed (n8n-io/nod #2059), and the same rule holds here: sending the same
+   * request to a model that just produced an unusable tool call buys another unusable tool call.
+   * Measured 2026-12-10 on 0.10.9: after the declaration stopped refusing `presentation: null`
+   * (#622), 10 real turns at a 15 s gap produced no model-output failure at all.
+   */
   output?: ReturnType<typeof modelOutputFailure>;
 }) {
   return (
     (input.failure === 'offline' ||
-      (input.failure === 'model' && transientProviderFailure(input.error)) ||
-      input.output === 'invalid_tool_calls') &&
+      (input.failure === 'model' && transientProviderFailure(input.error))) &&
+    input.output === undefined &&
     !input.replyCommitted &&
     !input.taskStarted &&
     input.ownerMessageCount <= 1 &&
