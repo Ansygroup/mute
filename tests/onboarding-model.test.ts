@@ -32,9 +32,11 @@ test('the hint names the same sentence the button waits for', () => {
   assert.equal(modelStepContinue({ connected: false, free: false }).hint, pickProviderHint);
 });
 
-test('an unavailable email step reads as optional, not as a failure', () => {
+test('an unavailable email step says what one step turns connections on', () => {
   const line = connectionsUnavailable('email');
-  assert.match(line, /You can add one later in Settings\.$/);
+  assert.match(line, /needs a connection service/);
+  assert.match(line, /set NOD_COMPOSIO_PROXY_URL on the server and restart Mute/);
+  assert.match(line, /You can continue without it and connect later in Settings\.$/);
   assert.doesNotMatch(line, /error|failed|couldn’t/i);
   assert.match(connectionsUnavailable('calendar'), /^Calendar connections/);
 });
