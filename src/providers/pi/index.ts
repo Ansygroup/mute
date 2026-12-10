@@ -441,8 +441,8 @@ function stableRequestCache(
                 const { detail: _detail, ...rest } = tool as { detail?: string } & typeof tool;
                 const declared = rest as typeof tool & { function?: { description?: string } };
                 return declared.function
-                  ? { ...declared, function: withoutDetail(declared.function) }
-                  : withoutDetail(declared);
+                  ? { ...declared, function: requestTool(declared.function) }
+                  : requestTool(declared);
               }),
             }
           : {}),
@@ -509,14 +509,25 @@ function ownerContextCopies(ownerContext: string | undefined) {
   };
 }
 
+/**
+ * What any provider request may carry of a tool: its declaration, never the guidance behind it.
+ * Every path that hands tools to a provider goes through here, so a request cannot pay for prose
+ * that only the search index and the mute tool read.
+ */
+export function requestTool<T extends { description?: string; detail?: string }>(tool: T): T {
+  return withoutDetail(tool);
+}
+
 function normalizeToolSchemas(pi: ExtensionAPI) {
   pi.on('context_with_system', ({ messages }) => ({
     messages: messages.map((message) =>
       message.role === 'system' && message.toolsAdded
         ? {
             ...message,
+            // A tool announced after it was loaded carries its declaration only: the guidance
+            // behind it belongs to the search index and the mute tool, never to a request.
             toolsAdded: message.toolsAdded.map((tool) => ({
-              ...tool,
+              ...requestTool(tool),
               parameters: providerToolSchema(tool.parameters) as typeof tool.parameters,
             })),
           }

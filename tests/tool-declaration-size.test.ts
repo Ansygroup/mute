@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toolDefinitions, toolGuidance } from '../src/runtime/tools.ts';
-import { withDetail, withoutDetail } from '../src/shared/tool-declaration.ts';
+import {
+  briefDeclaration,
+  compactDeclaration,
+  detailMarker,
+  withDetail,
+  withoutDetail,
+} from '../src/shared/tool-declaration.ts';
+import { requestTool } from '../src/providers/pi/index.ts';
 
 // Measured 2026-12-10 on b01520f67: the 23 definitions shipped 45,182 characters, of which the
 // tool descriptions were 24,124 and the parameter schemas 19,834. The schemas are not touched
@@ -166,4 +173,37 @@ test('the mute tool returns the full guidance for a named tool', () => {
   assert.equal(toolGuidance('task'), toolGuidance('task'));
   assert.ok((toolGuidance('task') ?? '').length > descriptionOf(byName('task')).length * 2);
   assert.equal(toolGuidance('no_such_tool'), undefined);
+});
+
+// One rule, every path: a tool that reaches a provider is a declaration, never the guidance.
+test('no delivery path carries the guidance to a provider', () => {
+  const shipped: Array<[string, Record<string, unknown>]> = [];
+  for (const tool of definitions) {
+    const guided = { ...tool, detail: toolGuidance(tool.name) };
+    const indexed = withDetail(guided);
+    shipped.push(['declared', requestTool(guided) as Record<string, unknown>]);
+    shipped.push(['loaded', requestTool(indexed) as Record<string, unknown>]);
+    shipped.push(['compact', briefDeclaration(guided) as Record<string, unknown>]);
+    shipped.push(['compacted', compactDeclaration(indexed) as Record<string, unknown>]);
+  }
+  for (const [path, tool] of shipped) {
+    assert.equal(tool.detail, undefined, `${path} drops the detail key`);
+    const description = String(tool.description ?? '');
+    assert.ok(!description.includes(detailMarker), `${path} ships no guidance: ${description}`);
+    assert.ok(
+      JSON.stringify(tool).length <= JSON.stringify(withoutDetail(tool)).length + 200,
+      `${path} stays at its declaration size`,
+    );
+  }
+});
+
+test('a loaded tool costs what it cost before the guidance moved out', () => {
+  const task = byName('task');
+  const before = {
+    ...task,
+    description: `${task.description}${detailMarker}${toolGuidance('task')}`,
+  };
+  const loaded = requestTool(before);
+  assert.equal(JSON.stringify(loaded).length, JSON.stringify(requestTool(task)).length);
+  assert.ok(JSON.stringify(loaded).length < JSON.stringify(before).length);
 });
