@@ -221,14 +221,18 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
   }
 
   // The control that moves the flow on: the primary one when it accepts a press, otherwise the one
-  // That skips the step. Both are found by where they sit, so renaming a button does not stop the
-  // Walk, and a check that walks a journey keeps working when the words change.
+  // That skips the step, and when the step has no footer at all the enabled button the step itself
+  // Draws (the welcome screen is one: measured 2026-12-10, it renders `Get started` inside
+  // `.ob-welcome-content` and no `.ob-footer`). All three are found by where they sit, so renaming a
+  // Button does not stop the walk, and a check that walks a journey keeps working when words change.
   async function pressOnward() {
     return evaluate(`(() => {
       const pick = (selector) => document.querySelector(selector);
+      const last = (selector) => [...document.querySelectorAll(selector)].at(-1);
       const control =
         pick('.ob-footer-end .ob-next:not([disabled])') ??
-        pick('.ob-footer-end button:not(.ob-next):not([disabled])');
+        pick('.ob-footer-end button:not(.ob-next):not([disabled])') ??
+        last('.ob button:not([disabled])');
       if (!control) return '';
       control.click();
       return (control.textContent || '').trim();
@@ -239,21 +243,21 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
   async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20 }) {
     const deadline = Date.now() + timeoutMs;
     const steps = [];
-    let presses = 0;
+    const presses = [];
     while (Date.now() < deadline) {
       const step = await onboardingStep();
       if (steps.at(-1) !== step) steps.push(step);
-      if (await until(step)) return { reached: true, steps };
-      if (presses >= maxPresses) break;
-      const pressed = await pressOnward();
-      if (!pressed) {
+      if (await until(step)) return { reached: true, steps, presses };
+      if (presses.length >= maxPresses) break;
+      const label = await pressOnward();
+      if (!label) {
         await new Promise((resolve) => setTimeout(resolve, 250));
         continue;
       }
-      presses += 1;
+      presses.push({ step, label });
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
-    return { reached: false, steps };
+    return { reached: false, steps, presses };
   }
 
   // What the page can say about itself when a screen does not appear: what the browser printed,
