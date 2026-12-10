@@ -1,5 +1,3 @@
-import { summariseAtCharacters } from '../../shared/request-ceiling.ts';
-
 export function modelContext<
   T extends { provider: string; id: string; contextWindow: number; maxTokens: number },
 >(model: T, companion?: Pick<T, 'contextWindow' | 'maxTokens'>) {
@@ -35,12 +33,10 @@ export function modelContext<
     },
     compaction: {
       enabled: true,
-      // The session is compacted on the measured request size, not on the model window, so the
-      // Window threshold is out of the way: reserveTokens at the window means any session is
-      // Eligible, and the character trigger in the provider decides when it is turned on. The
-      // Recent share keeps about half the request budget, at the 3-characters-a-token floor.
-      reserveTokens: window,
-      keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
+      reserveTokens: compact ? Math.floor(window / 2) : Math.max(16_384, window - 256_000),
+      keepRecentTokens: compact
+        ? Math.floor(window / 8)
+        : Math.max(0, Math.round(Math.min(256_000, window - 16_384) / 3)),
     },
     toolOutput: {
       maxBytes: Math.floor(window / 2),

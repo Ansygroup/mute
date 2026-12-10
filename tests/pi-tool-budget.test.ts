@@ -30,13 +30,12 @@ for (const window of [128_000, 200_000, 1_000_000]) {
   });
 }
 
-test('the compaction threshold is no longer the model window', () => {
+test('the compaction settings are left exactly as they were', () => {
   const budget = modelContext({
     provider: 'test',
     id: 'test',
     contextWindow: 128_000,
     maxTokens: 8_192,
   });
-  assert.equal(budget.compaction.reserveTokens, 128_000);
-  assert.ok(budget.compaction.keepRecentTokens < before(128_000).keepRecentTokens);
+  assert.deepEqual(budget.compaction, { enabled: true, ...before(128_000) });
 });
