@@ -594,6 +594,8 @@ export function instrumentFetch(
     if (response.ok) {
       // A successful answer carries the token counts the provider billed.
       // Recorded so a request's size can be read in tokens, not only in characters.
+      const clone = (response as Response).clone;
+      if (typeof clone !== 'function') return response;
       void response
         .clone()
         .json()
@@ -614,7 +616,8 @@ export function instrumentFetch(
         rateLimitCounts.set(provider, count);
         log(`[provider] ${provider} 429 n=${count}`);
         // The limit the provider applied and what it says is left, so a 429 is a number.
-        const header = (name: string) => response.headers.get(name) ?? '-';
+        const header = (name: string) =>
+          typeof response.headers?.get === 'function' ? (response.headers.get(name) ?? '-') : '-';
         log(
           `[limit] ${provider} tokens=${header('x-ratelimit-limit-tokens')} remaining=${header('x-ratelimit-remaining-tokens')} retry_after=${header('retry-after')}`,
         );
