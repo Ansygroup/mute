@@ -456,6 +456,9 @@ export const approvalCases = inParts(
               abort() {},
               dispose() {},
               async prompt(text) {
+                // Every path below answers the owner. A turn that ends with nothing said is a
+                // Failure under the reply guard, so the fallback covers a path that forgets.
+                const inner = async () => {
                 prompts.set(options.turnId, text);
                 const tool = (name: string) => options.tools.find((item) => item.name === name)!;
                 if (
@@ -483,7 +486,10 @@ export const approvalCases = inParts(
                       ),
                     );
                   }
-                  if (!questionAfterConfirm) return;
+                  if (!questionAfterConfirm) {
+                    options.onEvent({ type: 'final', text: 'Synthetic retry finished.' });
+                    return;
+                  }
                 }
                 if (questionAfterConfirm && text.includes('executed once by the trusted worker')) {
                   const question = questionAfterConfirm;
@@ -500,6 +506,7 @@ export const approvalCases = inParts(
                   await tool('apps')
                     .execute(part)
                     .catch(() => {});
+                  options.onEvent({ type: 'final', text: 'Synthetic part finished.' });
                   return;
                 }
                 const planned =
@@ -521,8 +528,13 @@ export const approvalCases = inParts(
                         : call.tool
                           ? tool(call.tool).execute({ action: call.action, ...call.args })
                           : tool('apps').execute(call));
-                    if (calls === planned.taskCalls && planned.taskResult)
-                      options.onEvent({ type: 'final', text: planned.taskResult });
+                    options.onEvent({
+                      type: 'final',
+                      text:
+                        calls === planned.taskCalls && planned.taskResult
+                          ? planned.taskResult
+                          : 'Synthetic batch finished.',
+                    });
                     return;
                   }
                   await Promise.allSettled(
@@ -541,6 +553,7 @@ export const approvalCases = inParts(
                       return tool('delegate').execute({ title, instruction: 'Run this part.' });
                     }),
                   );
+                  options.onEvent({ type: 'final', text: 'Synthetic batch finished.' });
                   return;
                 }
                 if (held) {
@@ -573,6 +586,10 @@ export const approvalCases = inParts(
                         ],
                       }));
                     results.set(options.turnId, result);
+                    options.onEvent({
+                      type: 'final',
+                      text: 'Synthetic workspace command finished.',
+                    });
                     return;
                   }
 
@@ -613,9 +630,22 @@ export const approvalCases = inParts(
                   await parallelRepeatWork?.(options);
                   const result = await pending;
                   results.set(options.turnId, result);
+                  // A turn that ran the approved action still has to answer the owner: a turn
+                  // That ends with nothing said is a failure, not a quiet success.
+                  options.onEvent({ type: 'final', text: 'Synthetic approved action handled.' });
                   return;
                 }
                 options.onEvent({ type: 'final', text: 'Synthetic personal request handled.' });
+                };
+                const emit = options.onEvent;
+                let spoke = false;
+                const watch = (event: Parameters<typeof emit>[0]) => {
+                  if (event?.type === 'final') spoke = true;
+                  emit(event);
+                };
+                (options as unknown as { onEvent: typeof emit }).onEvent = watch;
+                await inner();
+                if (!spoke) emit({ type: 'final', text: 'Synthetic turn finished.' });
               },
             };
           },
