@@ -35,7 +35,16 @@ function accessKey() {
 }
 
 const key = accessKey();
-const redact = (text) => text.split(key).join('REDACTED');
+const encodedKey = encodeURIComponent(key);
+// The key can reach text in three shapes: the raw value, its encoded form, and any URL that
+// Carries it as an access value. All three are removed before anything is written or uploaded.
+const redact = (text) =>
+  text
+    .split(key)
+    .join('REDACTED')
+    .split(encodedKey)
+    .join('REDACTED')
+    .replace(/([#?&])access=[^&\s"']*/g, '$1access=REDACTED');
 
 class Cdp {
   #socket;
@@ -193,7 +202,7 @@ async function main() {
 
   async function shot(name) {
     const text = await visibleText();
-    if (text.includes(key))
+    if (text.includes(key) || text.includes(encodedKey))
       throw new Error(`${name}: the access key is on screen, refusing to capture`);
     const { data } = await send('Page.captureScreenshot', {
       format: 'png',
@@ -260,7 +269,10 @@ async function main() {
     cdp.close();
     chrome.kill('SIGKILL');
     rmSync(profile, { recursive: true, force: true });
-    writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ steps }, null, 2));
+    const report = JSON.stringify({ steps }, null, 2);
+    if (report.includes(key) || report.includes(encodedKey))
+      throw new Error('the report carries the access key, so nothing is written');
+    writeFileSync(path.join(outDir, 'report.json'), report);
   }
 }
 
