@@ -835,8 +835,12 @@ export function createPiAgent(options: {
         runtime.streamSimple = (target, context, options) =>
           stream(target, context, { ...options, cacheRetention: 'long' });
       }
+      // A compaction request is the summary itself: it must not be fitted by the rule it exists
+      // To satisfy, and its size must not replace the size of the request it is summarising.
+      let compacting = false;
       const measured = runtime.streamSimple.bind(runtime);
       runtime.streamSimple = (target, context, options) => {
+        if (compacting) return measured(target, context, options);
         const characters = requestCharacters(context);
         rememberRequestCharacters(input.sessionId, characters);
         // Older turns are summarised at the size the request guard fits to, not when the model
@@ -1623,9 +1627,12 @@ export function createPiAgent(options: {
           ),
       });
       const unsubscribe = session.subscribe((event) => {
-        if (event.type === 'compaction_start')
+        if (event.type === 'compaction_start') {
+          compacting = true;
           compaction = { id: randomUUID(), started: performance.now(), requests: [] };
+        }
         if (event.type === 'compaction_end') {
+          compacting = false;
           settings.applyOverrides({ compaction: budget.compaction });
           const target = readsNativeAudio(model) ? (connection?.textModel ?? model) : model;
           const error = compaction?.error ?? event.errorMessage;
