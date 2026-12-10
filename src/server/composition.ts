@@ -86,6 +86,7 @@ import { createChatSdkTransport } from '../providers/chat-sdk/index.ts';
 import { combineMessagingTransports } from '../providers/chat-sdk/combined.ts';
 import { createChatSdkSetupVerifier } from '../providers/chat-sdk/settings.ts';
 import { createContainerBrowserComputer } from '../providers/container-browser/index.ts';
+import { createAccountSessions, withAccountLock } from './account-sessions.ts';
 import { createComposioProvider } from '../providers/composio/integrations.ts';
 import { createComposioProxy } from '../providers/composio/proxy.ts';
 import {
@@ -1031,7 +1032,13 @@ async function initializeApplication(
   };
   const lanes = options.workers === false ? undefined : createLanes(pool, ownerId);
   const { workspace } = adapters;
-  const computer = lanes ? laneComputer(adapters.computer, lanes, laneClassOf) : adapters.computer;
+  // One live session per account: the lock wraps the browser the runtime actually calls, so a
+  // Second agent cannot sign in to an account another one is using.
+  const accountSessions = createAccountSessions();
+  const computer = withAccountLock(
+    lanes ? laneComputer(adapters.computer, lanes, laneClassOf) : adapters.computer,
+    accountSessions,
+  );
   const curator = ledger.curator(memoryCurator);
   const taskClassification = createTaskClassification({
     pool,
