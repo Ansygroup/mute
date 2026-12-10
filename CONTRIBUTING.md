@@ -30,6 +30,25 @@ pnpm --dir docs build
 
 See [Write docs](docs/src/content/docs/contribute/write-docs.mdx) for the house style and page guidance.
 
+## Before you push a test
+
+The capability catalog counts tests, it never takes a typed number. Adding a test to a file the
+catalog names leaves `docs/capabilities/catalog.json` stale, and the `check` job fails on it. Before
+you push, run `node scripts/capability-check.mjs --write` and commit what it writes:
+
+```sh
+node scripts/capability-check.mjs --write && pnpm format
+```
+
+Run the checks the CI runs before you push, so the CI is not where a type error or a lint error is
+found. The typecheck needs about 6 GB of memory; `bun check --no-script` is what the `fast` job runs:
+
+```sh
+bun check --no-script
+npx oxlint && node scripts/check-architecture.mjs && node scripts/check-capabilities.mjs
+npx tsx --test tests/<the tests you touched>.test.ts
+```
+
 ## Set up and check
 
 For application changes, follow [Install from source](docs/src/content/docs/get-started/install-from-source.mdx), then run Nod with automatic reload:

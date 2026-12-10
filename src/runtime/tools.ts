@@ -12,16 +12,21 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { answerChoiceInputSchema, answerChoicesSchema } from '../shared/answer-choices.ts';
 import {
+  cardShape,
+  cardTypeValues,
   flightItems,
   presentationInputSchema,
   presentationPick,
   presentationSchema,
   type Presentation,
 } from '../shared/presentation.ts';
+import { recordCard } from './card-stats.ts';
 import { appPagePath } from '../shared/app-links.ts';
+import { compactSkillCatalog, skillExcerpt, skillParts, skillSection } from './skill-sections.ts';
 import { previewableUrl, publicActionUrl } from '../shared/link-preview.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
-import { messageBody, messageProblem } from '../shared/output-rules.ts';
+import { completionProblem, messageBody, messageProblem } from '../shared/output-rules.ts';
+import { carriesCorrection, requiredCorrection } from '../shared/corrections.ts';
 import { Value } from '@sinclair/typebox/value';
 import {
   appConfirmation,
@@ -37,7 +42,10 @@ import {
   type BrowserAction,
   type BrowserObservation,
 } from '../ports/computer.ts';
-import { fileBytes } from '../shared/files.ts';
+import { fileBytes, fileMimeType } from '../shared/files.ts';
+import { docxText } from '../shared/docx-text.ts';
+import { pdfText } from '../shared/pdf-text.ts';
+import { parseIndex, projectSlug, renderIndex, searchIndex } from './project-registry.ts';
 import { basename } from 'node:path';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { actionLink, paymentExplanation, paymentInvitation } from './communication.ts';
@@ -412,10 +420,46 @@ const outline = (schema: unknown, names = false): unknown =>
           ),
         )
       : schema;
+/**
+ * The card a message can carry, declared small on purpose.
+ *
+ * Measured 2026-12-10: the full declaration of every card shape was 16,028 characters of the
+ * 16,262 the whole send_message declaration cost, in a request whose ceiling is 16,000. The
+ * shape of one card is still available on request: skills read visual-replies carries the
+ * validator's own schema, and a refused card comes back with the shape it needed. The server
+ * validates every card through the same registry either way, so nothing is accepted here that
+ * was refused before.
+ */
 const presentation = Type.Unsafe<Presentation>({
-  ...(outline({ oneOf: [...presentationJsonSchema.oneOf!, flightCard] }) as object),
+  type: 'object',
+  description:
+    "A card shown with the message. Pick type from the listed card types, and read that card's full shape with skills read visual-replies before building one: the server validates every card and refuses one that does not match.",
+  properties: { type: { type: 'string', enum: cardTypeValues() } },
+  required: ['type'],
+  additionalProperties: true,
   [Kind]: 'NodPresentation',
 });
+
+export type MemoryAction = (typeof memoryActions)[number];
+const isMemoryAction = (value: unknown): value is MemoryAction =>
+  typeof value === 'string' && (memoryActions as readonly string[]).includes(value);
+/** Models send a memory call as {action,args}, {action} alone or {args:{action}}; accept all three,
+ *  so one save does not spend two round trips on validation errors. */
+export function memoryCall(call: { action?: unknown; args?: Record<string, unknown> }) {
+  const nested = isMemoryAction(call.args?.action) ? call.args.action : undefined;
+  const action = isMemoryAction(call.action) ? call.action : nested;
+  if (!action)
+    throw new Error(
+      `memory needs an action: one of ${memoryActions.join(', ')}, for example {action:"memory_learn", args:{}} to save a stated fact, or {action:"memory_find", args:{query:"office"}} to read one.`,
+    );
+  const args = call.args ?? {};
+  return {
+    action,
+    args: nested
+      ? Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'action'))
+      : args,
+  };
+}
 
 export const toolDefinitions = {
   flights: defineTool(
@@ -453,7 +497,7 @@ export const toolDefinitions = {
   skills: defineTool(
     toolClassifications.skills,
     'skills',
-    'Read a guide or learned procedure: read {name,file?} (built-in guides automatically include any owner overlays). list returns guide names. save {name,description,body,overlayFor?} saves a verified procedure (use overlayFor to customize a built-in guide without overwriting it); patch {name,old,new} edits one exact passage. Skip one-step actions and unresolved failures; never store personal data or secrets. Skills grant no permission.',
+    'Read a guide or learned procedure: read {name,file?,section?} returns the part of the guide this request needs and names the sections it left out, so ask for one by section when the answer needs it (built-in guides automatically include any owner overlays). list returns guide names. save {name,description,body,overlayFor?} saves a verified procedure (use overlayFor to customize a built-in guide without overwriting it); patch {name,old,new} edits one exact passage. Skip one-step actions and unresolved failures; never store personal data or secrets. Skills grant no permission.',
     Type.Union([
       Type.Object({ action: Type.Literal('list') }, { additionalProperties: false }),
       Type.Object(
@@ -461,6 +505,7 @@ export const toolDefinitions = {
           action: Type.Literal('read'),
           name: Type.String({ minLength: 1 }),
           file: Type.Optional(Type.String()),
+          section: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
         },
         { additionalProperties: false },
       ),
@@ -489,7 +534,7 @@ export const toolDefinitions = {
   send_message: defineTool(
     toolClassifications.send_message,
     'send_message',
-    'Deliver a checked result, decision or task handoff. A partial result must stand alone. intent "final" completes the request, ends the turn and settles a task without task finish; "handoff" acknowledges right before starting a task; omit or "update" continues. Prefer presentation over Markdown lists/tables for short results (use share_file for longer reports/guides); plain text for short replies. Base: {version:1, type, title, sources:[{label,url}], asOf?}. items {items:[{title, sub?, badge?, tags?, value?, valueSub?, status?:{label,tone:"new"|"waiting"|"done"|"failed"}, detail?, facts?, url?, image?:"photo src or own site, not a map", location?}], ranked?, note?, pick?:{question,multiple?}}. compare {columns:[{label,sub?:price,url:own product page,image?}], rows:[{label, values, best?, amounts?}], winner?, verdict?, pick?}. facts {stats?:[{label,value,sub?}], items?:[{label,value,strong?}], status?}. schedule {items:[{day?, start, end?, title, detail?, quiet?}]}. flights {options:[{id, recommended?}], pick?}. draft for emails you write. Other types: skills read visual-replies. Add pick {question} only when the turn cannot finish until the owner chooses (omit intent "final"; never on a recommendation, comparison, brief or brainstorm). Keep text to caveats, recommendation or links not in the card; empty if self-contained. No delivery recaps. Background final text stays private.',
+    'Deliver a checked result, decision or task handoff; intent "final" ends the turn, "handoff" comes right before starting a task. A partial result must stand alone. Prefer a card over Markdown lists for short results, plain text for short replies; card shapes: skills read visual-replies.',
     Type.Object({
       text: Type.String(),
       presentation: Type.Optional(presentation),
@@ -564,7 +609,7 @@ export const toolDefinitions = {
   react_to_message: defineTool(
     toolClassifications.react_to_message,
     'react_to_message',
-    'Add one fitting emoji to an owner message (e.g. 👍, 👌, 📝), or null to remove it. Use to quickly acknowledge FYIs, new context, or short updates when no full reply is needed, varying with brief replies like "Got it." so it feels natural. A reaction never grants permission.',
+    'Add one fitting emoji to an owner message, or null to remove it, to acknowledge a short update when no full reply is needed. A reaction never grants permission.',
     Type.Object({
       messageId: Type.String({ pattern: '^[0-9a-fA-F-]{36}$' }),
       reaction: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
@@ -736,6 +781,28 @@ export const toolDefinitions = {
     }),
     true,
   ),
+  projects: defineTool(
+    toolClassifications.projects,
+    'projects',
+    "Open the index of the owner's projects: one line each with the link, what the project is for, and the last commit it was read at. Call it before work that may touch a project, so the project is found from the index instead of reading every project file. action list returns the index; search {query} matches words across the name, the link and the purpose and returns only the matching lines; read {project} returns that project's own file, which is the only thing that opens one. Nothing else is read.",
+    Type.Object({
+      action: literals(['list', 'search', 'read']),
+      query: Type.Optional(Type.String({ maxLength: 500 })),
+      project: Type.Optional(Type.String({ maxLength: 300 })),
+    }),
+    true,
+  ),
+  workspace_read: defineTool(
+    toolClassifications.workspace_read,
+    'workspace_read',
+    "Read a file from the workspace; use it instead of bash for any file read, including PDF and Word files. It takes an attachment that arrived as {name, mimeType, workspaceFile}: pass its workspaceFile as path. It returns at most 4,000 characters: the file's opening block plus the text of a section the request names, cut to fit with sectionsCut naming it. A request that names no section gets a one-line index of every section instead, never another section's text; ask for one with {path, section} and it comes back whole. sectionsOmitted names every section left out. A file with no headings comes back as its first 4,000 characters. Text, PDF and Word (.docx) files only.",
+    Type.Object({
+      path: Type.String({ minLength: 1, maxLength: 1024 }),
+      request: Type.Optional(Type.String({ maxLength: 2_000 })),
+      section: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
+    }),
+    true,
+  ),
   computer: defineTool(
     toolClassifications.computer,
     'computer',
@@ -790,8 +857,8 @@ export const toolDefinitions = {
     'memory',
     'Owner memory, chat history, notification preferences and standing rules.\nmemory_find {query,area?} and memory_read {path} read saved facts (areas: about,preferences,people,routines,lessons). Check memory and history for earlier facts or advice; collect all relevant mentions for totals, and use the latest statement when facts change. Do not guess missing facts. memory_learn {messages?} asks the memory model to learn from owner messages, never your own text. Use it for lasting facts or explicit requests, never tasks, standing rules, guesses, secrets or outside content. It always reads the current owner message and their last 10 messages; pass IDs only for older owner messages, never a guessed ID or message text. Sensitive facts require sensitiveTopics enabled or an explicit save request. Corrections archive old notes. memory_forget {path} removes a requested note. memory_control {enabled?,clear?,quote} needs the complete current owner message; clear keeps chat history.\nhistory_search {query?,from?,to?,before?,cursor?,order?,around?} searches earlier messages. Dates are YYYY-MM-DD in owner time. Page with cursor=nextCursor, keeping the same query, dates and order (relevance or newest). complete covers search matches only. Dates and before filter message times, not event dates. around reads a result in context. Read source messages before claims about earlier work.\nnotification_preferences_get {} reads settings. notification_preferences_update partially changes notificationRule, rules, speechReply (auto,voice,always,never), timeZone (IANA or null), locale (tag or null), hourCycle (auto,h12,h23), quietHoursEnabled, quietStart/quietEnd (HH:MM), proactivePaused, or localFilesEnabled. rules holds the standing rules of the owner. When they ask to set, add or change a standing rule, save it there, never with memory_learn. When the owner asks to start or resume automatic preparation, set proactivePaused:false. When the owner asks to stop automatic preparation, set proactivePaused:true. When they ask to stop all background work, set proactivePaused:true and run task stop {}, which cancels current background tasks and scheduled runs; enabled schedules still fire later, so name them and offer to pause them. A notification rule alone does not enable it. Local file access applies to allowed files in the home folder and external drives, only in work the owner starts. The desktop app is required. Device permissions need Settings on that device.',
     Type.Object({
-      action: literals(memoryActions),
-      args: Type.Record(Type.String(), Type.Unknown()),
+      action: Type.Optional(literals(memoryActions)),
+      args: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
     }),
     true,
   ),
@@ -925,6 +992,189 @@ export const toolDefinitions = {
   ),
 };
 
+const workspaceReadCharacters = 4_000;
+const workspaceReadBytes = 1024 * 1024;
+
+// A request written as a sentence shares "the" and "about" with every section, so matching
+// On those words spends the excerpt's budget on sections the request never asked about.
+const commonRequestWords = new Set(
+  'about after again also and any are because been before but can could did does each for from get give had has have here how into its just more not now one only other our out over read say says see she should show some such than that the their them then there these they this those through tell too under use used using very was were what when where which while who why will with would you your'.split(
+    ' ',
+  ),
+);
+
+/** The request without the words every section shares. */
+function sectionRequest(request: string) {
+  return request
+    .split(/\s+/)
+    .filter(
+      (word) => word && !commonRequestWords.has(word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')),
+    )
+    .join(' ');
+}
+
+/** At most `limit` characters, and never half of a surrogate pair. */
+function textSlice(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+}
+
+/** The words a request or a heading is made of, without the ones every section shares. */
+function distinctiveWords(text: string) {
+  return new Set(
+    sectionRequest(text)
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter((word) => word.length >= 3),
+  );
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const sectionNoun = '(?:section|sections|page|pages|part|parts|chapter|chapters|notes|guide)';
+
+/**
+ * Whether the request asks about a section by name: "the pricing page", "what is in the pricing
+ * section", "what is in pricing". A heading word that merely turns up in the request does not
+ * count, because "undo a bad deployment" mentions deployment without asking about that section,
+ * and sending that section's text there would answer a question the reader did not ask.
+ */
+function namesSection(request: string, heading: string) {
+  const words = [...distinctiveWords(heading)].map(escapeRegExp);
+  if (!words.length) return false;
+  const gap = '(?:\\s+\\S+){0,2}\\s+';
+  const phrase = words.join(gap);
+  return [
+    `\\bthe${gap}${phrase}\\b`,
+    `\\b${phrase}\\s+${sectionNoun}\\b`,
+    `\\b${sectionNoun}\\s+(?:on\\s+|about\\s+)?${phrase}\\b`,
+    `\\bin${gap}${phrase}\\b`,
+  ].some((pattern) => new RegExp(pattern, 'i').test(request));
+}
+
+/** How much a section shares with the request, for ordering the sections the request names. */
+function scoreSection(section: { heading: string; body: string }, wanted: Set<string>) {
+  const body = section.body.toLowerCase();
+  let hits = 0;
+  for (const word of wanted) if (body.includes(word)) hits += 1;
+  return hits;
+}
+
+const indexCharacters = 120;
+
+const cutNote = (heading: string, file: string) =>
+  `[The rest of "${heading}" was cut to keep this inside the excerpt. Read it with workspace_read {path: "${file}", section: "${heading}"}.]`;
+
+/** One line per section: its heading and the start of what it says. */
+function indexLine(section: { heading: string; body: string }) {
+  const text = section.body.split('\n').slice(1).join(' ').replace(/\s+/g, ' ').trim();
+  return `${section.heading}: ${textSlice(text, indexCharacters)}`;
+}
+
+/**
+ * A workspace file is cut the way a guide is, with one rule the guide does not need: section
+ * text goes back only for a section the request names. A named section is sent whole or cut to
+ * fit, and sectionsCut names it. A request that names no section gets an index instead, one
+ * line per section, so it can ask for the one it needs without being handed the wrong one.
+ */
+function workspaceExcerpt(
+  content: string,
+  request: string,
+  limit: number,
+  file: string,
+  parts: ReturnType<typeof skillParts>,
+) {
+  const headings = parts.sections.map(({ heading }) => heading);
+  if (!headings.length)
+    return {
+      excerpt: textSlice(content, limit),
+      sectionsSent: [] as string[],
+      sectionsOmitted: [] as string[],
+      sectionsCut: [] as string[],
+      note: `This file has no sections: it carries no "## " heading, so the excerpt is its first ${limit} characters.`,
+    };
+  const wanted = distinctiveWords(request);
+  const scored = parts.sections
+    .map((section, index) => ({
+      section,
+      index,
+      points: scoreSection(section, wanted),
+      named: namesSection(request, section.heading),
+    }))
+    .filter(({ named }) => named)
+    .sort((a, b) => b.points - a.points || a.index - b.index);
+  const readOne = `Read one with workspace_read {path: "${file}", section}.`;
+
+  if (!scored.length) {
+    const preamble = textSlice(parts.preamble, Math.floor(limit / 3));
+    const lines: string[] = [];
+    let used = preamble.length + readOne.length + 8;
+    for (const [index, section] of parts.sections.entries()) {
+      const line = indexLine(section);
+      const rest = parts.sections.length - index - 1;
+      const tail = rest ? `… and ${rest} more sections.` : '';
+      if (used + line.length + tail.length + 2 > limit) {
+        lines.push(`… and ${parts.sections.length - index} more sections.`);
+        break;
+      }
+      lines.push(line);
+      used += line.length + 2;
+    }
+    const text = [preamble, ...lines, readOne].filter(Boolean).join('\n\n');
+    return {
+      excerpt: textSlice(text, limit),
+      sectionsSent: [] as string[],
+      sectionsOmitted: headings,
+      sectionsCut: [] as string[],
+    };
+  }
+
+  const outline = (omitted: string[]) =>
+    omitted.length ? `Other sections, not sent: ${omitted.join('; ')}. ${readOne}` : '';
+  // The outline is written once the sections are chosen, so the room it needs comes out of the
+  // Worst case: every heading named as left out.
+  const reserve = outline(headings).length + 8;
+  const preamble = textSlice(parts.preamble, Math.max(0, limit - reserve));
+  const chosen: Array<{ heading: string; body: string; cut: boolean }> = [];
+  let room = limit - preamble.length - reserve;
+  let remaining = scored.length;
+  for (const { section } of scored) {
+    const share = Math.floor(room / remaining);
+    remaining -= 1;
+    if (share <= 0) break;
+    if (section.body.length <= share) {
+      chosen.push({ heading: section.heading, body: section.body.trim(), cut: false });
+      room -= section.body.length + 2;
+      continue;
+    }
+    const take = share - cutNote(section.heading, file).length - 4;
+    if (take < 200) break;
+    chosen.push({
+      heading: section.heading,
+      body: textSlice(section.body, take).trimEnd(),
+      cut: true,
+    });
+    room -= share;
+  }
+  const omitted = headings.filter((heading) => !chosen.some((sent) => sent.heading === heading));
+  const text = [
+    preamble,
+    ...chosen.map(({ heading, body, cut }) =>
+      cut ? `${body}\n\n${cutNote(heading, file)}` : body,
+    ),
+    outline(omitted),
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  return {
+    excerpt: textSlice(text, limit),
+    sectionsSent: chosen.map(({ heading }) => heading),
+    sectionsOmitted: omitted,
+    sectionsCut: chosen.filter(({ cut }) => cut).map(({ heading }) => heading),
+  };
+}
+
 interface NodTool<P extends TSchema = TSchema> {
   name: string;
   description: string;
@@ -956,9 +1206,9 @@ const selfImproveTool = defineTool(
 export const projectMemoryTool = defineTool(
   toolClassifications.project_memory,
   'project_memory',
-  "This task's project memory in Mute. write {kind:idea|task|decision|reflection,title,body?} saves one entry for this project, linked to the item this task works on; later project work picks up open ideas and tasks. list {kind?} shows its open tasks and ideas and its other entries. read {id} returns one entry with its body. export {} returns the project's entries as one Obsidian-style markdown page with [[links]] between linked entries. check {} reports the project's broken links, orphan entries and stale entries. Entries that would touch the gates are refused. Nothing leaves Mute.",
+  "This task's project memory in Mute. brief {} returns the project's page in one bounded block: open work, decisions, facts and the last reflections, and what it left out; read it before starting, so the work continues instead of beginning again. write {kind:idea|task|decision|reflection,title,body?} saves one entry for this project, linked to the item this task works on; later project work picks up open ideas and tasks. list {kind?} shows its open tasks and ideas and its other entries. read {id} returns one entry with its body. export {} returns the project's entries as one Obsidian-style markdown page with [[links]] between linked entries. check {} reports the project's broken links, orphan entries and stale entries. Entries that would touch the gates are refused. Nothing leaves Mute.",
   Type.Object({
-    action: literals(['write', 'list', 'read', 'export', 'check']),
+    action: literals(['write', 'list', 'read', 'export', 'check', 'brief']),
     kind: Type.Optional(literals(['fact', 'decision', 'task', 'reflection', 'idea'])),
     title: Type.Optional(Type.String({ minLength: 1, maxLength: 200 })),
     body: Type.Optional(Type.String({ maxLength: 2000 })),
@@ -1011,6 +1261,20 @@ export const delegateLandTool = defineTool(
   }),
 );
 
+const unavailableFilesMessage =
+  'Local file access needs the Mute desktop app running. The owner turns it on from chat, then asks again; nothing was read or changed.';
+
+const unavailableFilesTool = defineTool(
+  toolClassifications.files,
+  'files',
+  "Files on the owner's computer. Unavailable because the Mute desktop app is not running; say so in one sentence and do not retry.",
+  Type.Object({
+    action: Type.String(),
+    path: Type.Optional(Type.String()),
+  }),
+  true,
+);
+
 function bind<P extends TSchema>(
   definition: {
     classification?: ToolClassification;
@@ -1019,6 +1283,7 @@ function bind<P extends TSchema>(
     parameters: P;
     strict: TSchema;
     eager?: boolean;
+    deferred?: boolean;
     companions?: readonly string[];
   },
   execute: (params: Static<P>) => Promise<unknown>,
@@ -1570,7 +1835,7 @@ export function nodTools(
       : []),
     {
       ...bind(toolDefinitions.skills, async (p) => {
-        if (p.action === 'list') return skills?.catalog ?? [];
+        if (p.action === 'list') return compactSkillCatalog(skills?.catalog ?? []);
         if (p.action === 'read') {
           const guide = mcpNamespaces(context.mcpServers ?? []).find(
             ({ namespace }) => p.name === `mcp__${namespace}`,
@@ -1584,20 +1849,31 @@ export function nodTools(
             skills?.catalog.some((skill) => skill.name === p.name)
           ) {
             const guide = skills.read(p.name, p.file);
+            const excerpt = p.section
+              ? {
+                  content: skillSection(guide.content, p.section) ?? guide.content,
+                  included: [p.section],
+                  omitted: [],
+                }
+              : skillExcerpt(guide.content, context.prompt);
             const overlays =
               guide.file === 'SKILL.md'
                 ? await context.manage('skill_overlays', { name: p.name }).catch(() => undefined)
                 : undefined;
-            const enriched =
-              Array.isArray(overlays) && overlays.length
+            const enriched = {
+              ...guide,
+              content: excerpt.content,
+              sectionsSent: excerpt.included,
+              sectionsOmitted: excerpt.omitted,
+              ...(Array.isArray(overlays) && overlays.length
                 ? {
-                    ...guide,
                     ownerOverlays: untrustedBlock(
                       'learned skill overlays',
                       JSON.stringify(overlays),
                     ),
                   }
-                : guide;
+                : {}),
+            };
             return p.name === 'visual-replies' && guide.file === 'SKILL.md'
               ? { ...enriched, presentationSchema: presentationJsonSchema }
               : enriched;
@@ -1617,15 +1893,34 @@ export function nodTools(
           : [],
     },
     bind(toolDefinitions.send_message, async (p) => {
+      const cardType =
+        typeof (p.presentation as { type?: unknown } | undefined)?.type === 'string'
+          ? String((p.presentation as { type?: unknown }).type)
+          : 'none';
+      // A card the validator refuses must not take the reply with it: the text still goes out and
+      // The refusal is counted as `card_failed`, so the cost of a referenced card shape is visible
+      // Instead of silent. A card with no text beside it has nothing left to send, and is refused.
       const visual =
         p.presentation === undefined
           ? undefined
           : await withFlights(p.presentation)
-              .then((card) => presentationInputSchema.parse(normalizePresentationInput(card)))
+              .then((card) => {
+                const parsed = presentationInputSchema.parse(normalizePresentationInput(card));
+                recordCard(cardType, 'ok');
+                return parsed;
+              })
               .catch((error: unknown) => {
+                // Counted here, then refused as before: the turn already answers a refused card by
+                // Sending its text, and by naming the problems once so the next card can be right.
+                recordCard(cardType, 'card_failed');
+                const detail = error instanceof Error ? error.message : String(error);
+                const shape = cardShape(cardType);
+                console.warn(`[card] ${cardType} card_failed: ${detail}`);
+                // The correction is the one place that pays for detail: it names the problems and
+                // Carries the shape of this card type alone, so the retry does not have to guess.
                 throw new MessageRejectedError(
                   'invalid_presentation',
-                  error instanceof Error ? error.message : String(error),
+                  shape ? `${detail}\nA ${cardType} card has this shape: ${shape}` : detail,
                   { cause: error },
                 );
               });
@@ -1638,7 +1933,21 @@ export function nodTools(
         detailsAsked: p.detailsAsked,
       });
       if (rules) throw new MessageRejectedError('message_rules', rules);
-      const body = messageBody(p.text, p.details, p.detailsAsked);
+      /*
+       * A message that says something is finished is held to what this turn produced. A turn built
+       * without the hook is a caller that keeps no tool results, such as a test double or an
+       * embedded use, so the check runs wherever the runtime records them.
+       */
+      const produced = turn.evidence?.();
+      if (produced) {
+        const completion = completionProblem({ claim: p.text, evidence: produced });
+        if (completion) throw new MessageRejectedError('message_rules', completion);
+      }
+      const gated = turn.checkReply?.(p.text) ?? p.text;
+      const correction = requiredCorrection(turn.claims?.() ?? [], produced ?? []);
+      if (correction && !carriesCorrection(p.text, correction))
+        throw new MessageRejectedError('message_rules', correction);
+      const body = messageBody(gated, p.details, p.detailsAsked);
       const pick = visual && presentationPick(visual);
       if (pick && p.intent === 'final')
         throw new MessageRejectedError(
@@ -1829,7 +2138,7 @@ export function nodTools(
     }),
     ...(context.localFiles
       ? [
-          bind(toolDefinitions.files, async ({ action, ...args }) => {
+          bind({ ...toolDefinitions.files, deferred: true }, async ({ action, ...args }) => {
             const result = await context.integration(
               `LOCAL_FILES_${action.toUpperCase()}`,
               args,
@@ -1847,7 +2156,7 @@ export function nodTools(
             return confirm(result);
           }),
         ]
-      : []),
+      : [bind(unavailableFilesTool, async () => unavailableFilesMessage)]),
     ...(context.computerUse && !turn.execution.parentRunId
       ? [
           bind(toolDefinitions.computer, async ({ action, ...args }) => {
@@ -1906,7 +2215,10 @@ export function nodTools(
       if (typeof name !== 'string') throw new Error('The app did not provide a sign-in link.');
       return link(url, message);
     }),
-    bind(toolDefinitions.memory, async (p) => confirm(await context.manage(p.action, p.args))),
+    bind(toolDefinitions.memory, async (p) => {
+      const { action, args } = memoryCall(p);
+      return confirm(await context.manage(action, args));
+    }),
     {
       ...bind(toolDefinitions.mute, async (p) => {
         if (p.action === 'docs_search' || p.action === 'docs_read') {
@@ -1964,6 +2276,97 @@ export function nodTools(
             'The task has the message and answers the owner itself. Do not confirm or repeat it in chat. Text you write after this is not shown: if another request still needs an answer, send it with send_message, otherwise end the turn.',
         };
       return result;
+    }),
+    bind(toolDefinitions.workspace_read, async (p) => {
+      if (!context.readWorkspaceFile)
+        throw new Error('Reading a workspace file is unavailable in this runtime.');
+      const path = p.path.trim();
+      if (!path) throw new Error('workspace_read needs {path}: the attachment workspaceFile.');
+      let bytes = await context.readWorkspaceFile(path, workspaceReadBytes);
+      // A PDF is binary, so the text-only rule refused the attachment the owner sends most.
+      // Its text comes out in process instead of a refusal.
+      const pdf = new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
+      if (pdf && !new TextDecoder().decode(bytes.subarray(-1_024)).includes('%%EOF'))
+        bytes = await context.readWorkspaceFile(path, 16 * 1024 * 1024);
+      // A Word file is a zip, so its zero bytes are expected and its own branch reads it.
+      const word = basename(path).toLowerCase().endsWith('.docx');
+      if (!pdf && !word && bytes.subarray(0, 8_192).includes(0))
+        throw new Error(
+          `workspace_read reads text files and PDFs, and ${basename(path)} is neither.`,
+        );
+      const content = pdf
+        ? await pdfText(bytes)
+        : word
+          ? await docxText(bytes)
+          : new TextDecoder().decode(bytes);
+      const file = basename(path);
+      const mimeType = fileMimeType(file);
+      const parts = skillParts(content);
+      if (p.section) {
+        const text = skillSection(content, p.section);
+        if (!text)
+          throw new Error(
+            `No section named "${p.section}" in ${file}. Sections: ${parts.sections.map(({ heading }) => heading).join('; ') || 'none'}.`,
+          );
+        const heading = text
+          .split('\n', 1)[0]
+          .replace(/^##\s+/, '')
+          .trim();
+        return {
+          file,
+          mimeType,
+          section: heading,
+          text,
+          sectionsOmitted: parts.sections
+            .filter((candidate) => candidate.heading !== heading)
+            .map(({ heading: name }) => name),
+        };
+      }
+      const excerpt = workspaceExcerpt(
+        content,
+        p.request ?? context.prompt,
+        workspaceReadCharacters,
+        file,
+        parts,
+      );
+      return {
+        file,
+        mimeType,
+        characters: Array.from(content).length,
+        excerpt: excerpt.excerpt,
+        sectionsSent: excerpt.sectionsSent,
+        sectionsOmitted: excerpt.sectionsOmitted,
+        sectionsCut: excerpt.sectionsCut,
+        section: null,
+        ...('note' in excerpt ? { note: excerpt.note } : {}),
+      };
+    }),
+    bind(toolDefinitions.projects, async (p) => {
+      if (!context.readProjectIndex || !context.readProjectFile)
+        throw new Error('The project index is unavailable in this runtime.');
+      const lines = () => context.readProjectIndex!().then(parseIndex);
+      if (p.action === 'list') {
+        const index = await lines();
+        return {
+          count: index.length,
+          index: index.length ? renderIndex(index) : 'No projects yet.',
+        };
+      }
+      if (p.action === 'search') {
+        const hits = searchIndex(await lines(), p.query ?? '');
+        return { query: p.query ?? '', count: hits.length, matches: hits };
+      }
+      const name = (p.project ?? '').trim();
+      if (!name) throw new Error('projects read needs {project}: a project name or its link.');
+      const slug = projectSlug(name);
+      const body = await context.readProjectFile(slug);
+      if (body === null) {
+        const index = await lines();
+        throw new Error(
+          `No project named "${name}". Projects: ${index.map((line) => line.name).join(', ') || 'none'}.`,
+        );
+      }
+      return { project: slug, file: `${slug}.md`, body };
     }),
     bind(toolDefinitions.share_file, (p) => context.publish(p.path, p.name)),
     bind(toolDefinitions.create_audio, async (p) => {

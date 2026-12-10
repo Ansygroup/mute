@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { posix } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { buildCodeMap } from './code-map.ts';
 import { lockKey, lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
 
@@ -874,6 +875,50 @@ export function createCodeGraph(pool: Pool, ownerId: string) {
     };
   }
 
+  async function map(
+    project: string,
+    root: string,
+    options: { budget?: number; focus?: string[] } = {},
+  ) {
+    const key = scope(project, root);
+    await ready();
+    const files = await pool.query<{ path: string; size: number }>(
+      `SELECT path,size FROM code_graph_files
+       WHERE owner_id=$1 AND project=$2 AND root=$3 AND status='parsed' ORDER BY path`,
+      [...key],
+    );
+    const symbols = await pool.query<{
+      path: string;
+      name: string;
+      kind: string;
+      exported: boolean;
+    }>(
+      `SELECT path,name,kind,exported FROM code_graph_symbols
+       WHERE owner_id=$1 AND project=$2 AND root=$3 ORDER BY path,line_start`,
+      [...key],
+    );
+    const edges = await pool.query<{ kind: string; from_path: string; to_path: string | null }>(
+      `SELECT kind,from_path,to_path FROM code_graph_edges
+       WHERE owner_id=$1 AND project=$2 AND root=$3 AND kind IN ('imports','tests')`,
+      [...key],
+    );
+    return buildCodeMap(
+      {
+        files: files.rows,
+        symbols: symbols.rows,
+        edges: edges.rows.map((row) => ({
+          kind: row.kind,
+          fromPath: row.from_path,
+          toPath: row.to_path,
+        })),
+      },
+      {
+        budget: options.budget ?? 2_000,
+        ...(options.focus?.length ? { focus: options.focus } : {}),
+      },
+    );
+  }
+
   return {
     ready,
     status,
@@ -884,5 +929,6 @@ export function createCodeGraph(pool: Pool, ownerId: string) {
     dependents,
     tests,
     blastRadius,
+    map,
   };
 }

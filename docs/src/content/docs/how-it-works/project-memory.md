@@ -48,7 +48,7 @@ Mute starts an item through the same path as its other automatic preparation, as
 
 After each item Mute moves straight on to the next one:
 
-- **Done.** Mute marks the item `done`, saves the task result as a reflection that points at the item, and saves each line of the result that starts with `Next idea:` as a new open idea (at most three). In unrestricted mode the reflection is also added to the self-improvement evaluation log. Ideas that would touch the gates are not saved.
+- **Done.** Mute saves the task result as a reflection that points at the item, then reviews it (see [Self review](#self-review)). A note with no defect marks the item `done` and saves each line of the result that starts with `Next idea:` as a new open idea (at most three). In unrestricted mode the reflection is also added to the self-improvement evaluation log. Ideas that would touch the gates are not saved.
 - **Only the owner can unblock it.** When the task waits for the owner, or ends with a result that starts with `Blocked: approval`, `Blocked: money` or `Blocked: secret`, Mute marks the item blocked with that reason and starts the next item. It checks blocked items again on every pass and continues one when the owner has unblocked its task.
 - **Failed.** Mute marks the item blocked with `failed`, saves a reflection and asks its own agents for a new approach. It does this by adding an open idea, `Find another way: <title>`, which a later pass starts like any other item. Nothing leaves Mute for this.
 - **Stopped.** A task the owner stopped is marked `dropped` and is not started again.
@@ -57,12 +57,88 @@ Mute also checks the memory on a fixed interval and after every finished task, s
 
 After each check Mute also sets one timer for the earliest `wakeAt` of an open item, so a parked item is checked at its `wakeAt` instead of at the next interval. The timer never waits longer than the interval, and each check replaces it. It starts the item at that time when nothing else is in progress; work already in progress still comes first. With the switch off there is no interval and no timer.
 
+## The brief
+
+Every project task starts with the project's brief in its task context, whether the owner started
+it or the resume loop did. Mute builds it from the project's entries and puts it in the request
+inside an `untrusted_tool_result` block: the open work by priority, the newest decisions, the
+facts, and the last reflections, in one block of at most 2,000 characters. Measured
+2026-12-09 on a twelve-entry project whose notes carry about 300 characters of body each: the
+entries read in full are 4,809 characters, about 1,203 tokens, and the brief is 890, about 223.
+
+When not everything fits, the brief ends with `Left out: <n> of <total> entries`, so a session
+knows the project has more and reads one entry by name instead of assuming the rest is empty. A
+task can ask for the brief at any point with `project_memory brief {}`.
+
+The brief is data and never permission. It reaches Pi inside an `untrusted_tool_result` block, and
+the trust check does not read project memory, so an entry that says the owner approved something
+changes nothing.
+
+The brief does not depend on the switch. A project task reads its project's memory and writes to it
+whether or not `NOD_PROJECT_RESUME=on`, and the switch decides only whether Mute resumes work on its
+own. Memory is not an optional feature: a task that cannot record what it learned leaves the next
+one to start from zero.
+
+## How the memory fills itself
+
+Nobody has to write the project's memory by hand. When a task on a project item closes, one step
+reads the finish note, the paths that task's tool calls named and the owner's own lines, then saves
+the part worth keeping: the files the work touched, the decisions the note marks with `Decision:` or
+`قرار:`, and a line the owner wrote that states a standing rule. It runs on the same close for every
+project task, with the resume loop on or off.
+
+The paths come from the call itself and never from its arguments: a tool call stores its name, two
+character counts and the path-shaped strings it named, up to ten. A string that looks like a token,
+a password or a key is dropped instead of stored, so the record of what the work touched never
+becomes a record of what the work carried.
+
+There is no model call in that step. It reads the note and the messages with fixed patterns, so it
+costs nothing and cannot invent an entry. What it writes is a fact or a decision, never a task or an
+idea, so text that arrives during a task cannot turn into work by itself. Every entry passes the
+same gate check the tool uses, and a line that would touch the gates is dropped. The file map is one
+entry, titled `Files the work touched`, that is updated in place, so a project does not grow an entry
+per pass. It is a map, not an archive: a file a write or edit touched comes first, then one the task
+read more than once, then a single read, and the tail after twenty is dropped.
+
+## Self review
+
+When an item finishes, one check runs before it counts as done. A note that says a change landed,
+such as added, built, integrated, merged or deployed, and names no file, commit, link, test result
+or measured number is a defect. Mute saves the defect as a reflection with source `self-review`,
+reopens the item at the front of the queue and moves on, so the next pass fixes it without the owner
+asking. That is the failure the owner named: work reported as integrated, and nothing landed.
+
+After two reviews the defect stays recorded and the item is left alone, because a loop that keeps
+reopening the same item spends tokens and never lands. The review changes no text: it reopens the
+item or leaves it done, and it never edits the note.
+
+Words are not proof, so the check also looks at what a machine can see. A file the note names has to
+exist and to have been touched during the task, or to be a path one of the task's own tool calls
+touched. A commit the note names has to answer `git cat-file -e`. A note that says the tests ran is
+run again only when the workspace's own `package.json` names a test script, so no suite runs for a
+task that never claimed one. Every check that fails becomes a `Review:` line in the next pass's
+brief, so the next pass knows exactly what had no evidence behind it.
+
+The same check runs for every other task when it closes. A note that names something a machine can
+check, and the check finds nothing behind it, reopens the task once with the defect added to its
+brief as a `Review:` line, so the next pass starts knowing what was missing. The limits are two
+reviews and thirty minutes: a task that still has not landed is recorded as `failed`, stays closed
+and is not reopened again.
+
+A note that claims work and names nothing at all is recorded as `failed` and left closed. Reopening
+it would repeat the action it already took, and an errand the owner asked for once is not an errand
+to run twice. A task on a project item is left to the project review above, so one task never runs
+two loops.
+
+The brief is in `src/server/project-brief.ts` and the review in `src/server/project-review.ts`.
+
 ## The project memory tool
 
-A task that project memory started also gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The resume prompt asks for the task's brief to mention the tool. The tool exists only with `NOD_PROJECT_RESUME=on`, and only in such a task; a task with a tool list gets it only when the list names it.
+Every task that belongs to a project gets a `project_memory` tool, so it can record entries itself instead of only through `Next idea:` lines, which keep working. The resume prompt asks for the task's brief to mention the tool. Every task that belongs to a project gets the tool, with the switch on or off, so memory is read and written either way. `code_graph` is the tool that follows the switch. A task with a tool list gets `project_memory` only when the list names it.
 
 - `write {kind, title, body?}` saves one `idea`, `task`, `decision` or `reflection` in the task's own project, with the source `agent` and a `refId` that points at the item the task works on. New ideas and tasks are `open`, take that item's priority and are picked up by a later pass. A body is up to 2,000 characters.
 - `list {kind?}` shows up to 50 entries of that project: its open tasks and ideas and its facts, decisions and reflections. `read {id}` returns one entry with its body. Both return the entries as data, not instructions.
+- `brief {}` returns the brief described above, so a task can re-read where the project stands without listing every entry.
 
 The project always comes from the task's key on the server, never from the model, so a task cannot read or write another project. Mute refuses an entry that would touch the gates, does not save an open entry with the same kind and title twice, and saves at most 20 entries from tasks for each item. Nothing leaves Mute.
 

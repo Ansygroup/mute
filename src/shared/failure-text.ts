@@ -1,0 +1,61 @@
+/**
+ * The sentence the owner sees when a turn ends without a reply. Without a reply the
+ * owner's message has been consumed and dropped, so it has to be sent again; saying that
+ * plainly is the difference between a reason and a next step.
+ */
+export const unansweredReplyNote =
+  'The reply failed and your message was not answered. Send it again.';
+
+/**
+ * The failure text as the owner reads it: the reason, plus the note when no reply was
+ * committed. A reason that is already empty yields the note alone, with no stray space.
+ */
+export function presentedFailureText(reason: string, replied: boolean): string {
+  const text = reason.trim();
+  if (replied) return text;
+  return text ? `${text} ${unansweredReplyNote}` : unansweredReplyNote;
+}
+
+/**
+ * A provider can refuse a turn because the model called a tool the request does not
+ * offer, and it says so in its own words: "Tool call validation failed: attempted to
+ * call tool 'json' which was not in request.tools", with an HTTP status appended by the
+ * transport. That sentence reached the owner as the reply and means nothing to him, so
+ * the turn says what happened instead, and the provider's own words stay in the log.
+ */
+const providerToolRejection =
+  /tool call validation failed|which was not in request\.tools|tool_use_failed/i;
+
+/**
+ * A provider that is out of allowance for the minute says so in its own words, with the
+ * organisation, the model and the token counts. The owner cannot act on any of that: he needs to
+ * know Mute is busy and that his message was not lost.
+ */
+const rateLimited =
+  /(^|[^0-9])429([^0-9]|$)|rate_limit_exceeded|rate limit reached|too many requests|quota exceeded/i;
+
+/**
+ * A usage cap is not the per-minute allowance, and calling it one would be a false statement about
+ * what happened: a monthly cap does not clear in a moment, and the owner has to change something.
+ */
+const usageCap = /monthly|daily|per day|usage limit|allowance (?:exhausted|reached)/i;
+
+export const toolRejectionLine =
+  'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.';
+
+export const busyLine =
+  'Mute is busy: the model allowance for this minute is used up. Nothing you sent was lost. Send the message again in a moment.';
+
+/**
+ * The reason as the owner should read it: a plain line when the provider's words are internal.
+ *
+ * A rate limit that comes with advice is the exception. The advice is built from the provider's
+ * numbers (a daily quota and its retry delay, a request longer than the plan's token limit) and it
+ * tells the owner what to do, so it is kept whole. The busy line is for the rate limit that carries
+ * nothing the owner can act on.
+ */
+export function humanFailureText(reason: string, advised = false): string {
+  if (providerToolRejection.test(reason)) return toolRejectionLine;
+  if (!advised && rateLimited.test(reason) && !usageCap.test(reason)) return busyLine;
+  return reason;
+}

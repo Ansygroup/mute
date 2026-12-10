@@ -8,6 +8,7 @@ import { nextProjectItem, nextWake } from './project-resume-pick.ts';
 import type { StartOutcome } from './project-resume-start.ts';
 import { ideasFrom, type ResumeMemory } from './project-resume-ideas.ts';
 import type { LoopGuard } from './loop-guard.ts';
+import { reviewFinish } from './project-review.ts';
 
 export { nextProjectItem, nextWake, type ResumePick } from './project-resume-pick.ts';
 export {
@@ -69,6 +70,11 @@ export function createProjectResume(options: {
   start: (project: string, entry: ProjectMemoryEntry) => Promise<StartOutcome>;
   check?: (project: string, entry: ProjectMemoryEntry) => Promise<StartOutcome | undefined>;
   seekIdeas?: (project: string, entry: ProjectMemoryEntry, note: string) => Promise<void>;
+  verify?: (input: {
+    project: string;
+    entry: ProjectMemoryEntry;
+    result: string;
+  }) => Promise<Array<{ code: string; detail: string }>>;
   evaluate?: (input: {
     outcome: 'worked' | 'failed';
     summary: string;
@@ -130,7 +136,6 @@ export function createProjectResume(options: {
   async function recordFinished(project: string, id: string, done: Finished) {
     const entry = await memory.read(project, id);
     if (!entry) return;
-    await memory.update(project, id, { status: 'done' });
     const reflection = done.reflection.trim() || 'Finished without a note.';
     await memory.write(project, {
       kind: 'reflection',
@@ -139,6 +144,23 @@ export function createProjectResume(options: {
       source: 'project-resume',
       refId: id,
     });
+    // Review before done: a note that claims work and names nothing that shows it reopens the item.
+    const checked = options.verify
+      ? await options.verify({ project, entry, result: done.reflection }).catch(() => [])
+      : [];
+    const review = await reviewFinish(memory, project, entry, done.reflection, {
+      defects: checked,
+    });
+    if (review.reopened) {
+      await trace(
+        'finished',
+        project,
+        id,
+        `review ${review.attempt}: ${review.defects.map((defect) => defect.code).join(',')}`,
+      );
+      return;
+    }
+    await memory.update(project, id, { status: 'done' });
     for (const idea of (done.ideas ?? []).slice(0, 5)) {
       const title = idea.title.trim().slice(0, 200);
       const body = (idea.body ?? '').slice(0, 20_000);

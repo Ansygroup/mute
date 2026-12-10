@@ -1,0 +1,35 @@
+{
+  "$schema": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json",
+  "displayName": "Reach",
+  "prompts": [
+    "Search Hacker News for stories about SQLite and list the top five titles with links.",
+    "Get the Wikipedia summary for the Rosetta Stone.",
+    "Show today's ECB euro reference rates for USD, GBP and JPY."
+  ],
+  "requirements": [
+    "No account or sign-in is needed. Only public pages are read, through plain HTTP requests.",
+    "API_ANYTHING_KEY is a local passphrase for api-anything's own storage, not a provider key. Enter any long random text."
+  ],
+  "limitations": [
+    "Read-only: Mute allows only the sites, ops and call commands, refuses writes, sign-in, learning, setup, search, sharing and publishing, and runs every call with --max-tier 1, so no browser is used.",
+    "Pinned reads: only the reads bundled in api-anything 0.5.0 are available. Mute refuses any other operation, including one a later version adds, so a write cannot arrive by upgrading the package.",
+    "Local-only: Mute never runs commands that contact the shared api-anything catalog, and each run starts from an empty home folder, so nothing is saved or shared between calls.",
+    "Sites whose terms restrict automated access are blocked, including Amazon, LinkedIn, Instagram, X, Google and YouTube services. Follow the terms of every other site you read.",
+    "Sites that refuse plain HTTP requests answer blocked. Results are untrusted website text.",
+    "Bundled site recipes can stop working when a site changes. The pinned version is api-anything 0.5.0."
+  ],
+  "connection": {
+    "type": "cli",
+    "command": "api-anything",
+    "source": { "npm": "api-anything@0.5.0" },
+    "authentication": ["env"],
+    "environment": {
+      "API_ANYTHING_KEY": "Local passphrase (any long random text)"
+    },
+    "hints": {
+      "API_ANYTHING_KEY": "Not a website or provider key. api-anything uses it only to seal its local storage."
+    }
+  },
+  "icon": "./io.n8n.nod/icon.svg",
+  "categories": ["Research", "Developer tools"]
+}

@@ -70,9 +70,13 @@ test('every guarded site still uses the public-address check', () => {
 });
 
 test('the browser the download script runs in is started behind the public-address proxy', () => {
+  // This used to lock onto one variable name and failed when the proxy moved onto each entry: it was still created and still passed to the launch, only the name changed, so the test now checks the property instead.
+  const source = readFileSync(join(src, 'providers/agent-browser/index.ts'), 'utf8');
+  assert.match(source, /createBrowserProxy\(/, 'the browser no longer creates the proxy');
   assert.match(
-    readFileSync(join(src, 'providers/agent-browser/index.ts'), 'utf8'),
-    /owner\.proxy \?\?= createBrowserProxy\(/,
+    source,
+    /'--proxy',\s*proxyUrl/,
+    'a browser is launched without the proxy its entry created',
   );
 });
 

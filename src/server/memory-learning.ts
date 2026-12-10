@@ -23,7 +23,7 @@ const utc = (column: string) =>
 const ownerText = `SELECT m.id,m.text,${utc('m.created_at')} AS at,(SELECT time_zone FROM preferences p WHERE p.owner_id=m.owner_id) AS zone FROM messages m
   WHERE m.owner_id=$1 AND m.role='user' AND m.approval_answer IS NULL AND length(m.text)<=4000 AND NOT EXISTS (
     SELECT 1 FROM messages offer, jsonb_array_elements(offer.suggestions->'tasks') task
-    WHERE offer.owner_id=m.owner_id AND offer.thread_id=m.thread_id AND task->>'title'=m.text)`;
+    WHERE offer.owner_id=m.owner_id AND offer.thread_id=m.thread_id AND offer.suggestions IS NOT NULL AND task->>'title'=m.text)`;
 export const learnableText = `${ownerText} AND m.attachments='[]'::jsonb AND NOT ${withdrawnSql('m')}
   AND m.created_at<=now()-interval '10 minutes'
   AND NOT EXISTS (SELECT 1 FROM approvals a WHERE a.owner_id=m.owner_id AND a.source_message_id=m.id AND a.action='NOD_memory_save')`;
@@ -66,14 +66,30 @@ const notSaved = (rejected: Rejection[]) =>
       return `${rejections[reason]}${count > 1 ? ` (${count})` : ''}`;
     })
     .join('; ')}.`;
-const rememberInput = z
+export const rememberInput = z
   .object({
     messages: z
-      .array(z.string())
+      .array(
+        z.union([
+          z.string(),
+          z.object({ role: z.string().optional(), text: z.string() }).strict(),
+        ]),
+      )
       .max(batchSize - recentMessages)
       .optional(),
   })
   .strict();
+/** A model sometimes sends the message itself instead of its id, as {role,text}. Resolve those
+ *  against the owner messages already read, so the call saves instead of failing validation. */
+export const messageIds = (
+  entries: readonly (string | { text: string })[],
+  messages: readonly { id: string; text: string }[],
+) =>
+  entries.map((entry) =>
+    typeof entry === 'string'
+      ? entry
+      : (messages.find((message) => message.text === entry.text)?.id ?? ''),
+  );
 
 export function createMemoryLearning(options: {
   pool: Pool;
@@ -165,8 +181,10 @@ export function createMemoryLearning(options: {
     if (!options.curator.configured) throw new Error('Saving to memory needs the memory model.');
     const tree = await options.memory.load();
     if (!tree.enabled) throw new Error('Memory is turned off.');
-    const named = [...new Set(input.messages ?? [])].filter((id) => id !== sourceMessageId);
-    const ids = named.filter((id) => z.uuid().safeParse(id).success);
+    const requested = input.messages ?? [];
+    const ids = [
+      ...new Set(requested.filter((entry): entry is string => typeof entry === 'string')),
+    ].filter((id) => id !== sourceMessageId && z.uuid().safeParse(id).success);
     const required = [...ids, sourceMessageId];
     const { rows } = await options.pool.query(
       `WITH source AS (SELECT thread_id,created_at FROM messages WHERE id=$3 AND owner_id=$1 AND role='user'),
@@ -178,6 +196,9 @@ export function createMemoryLearning(options: {
       [options.ownerId, required, sourceMessageId],
     );
     const messages: OwnerText[] = rows.filter((row) => !unsafe(row.text));
+    const named = [...new Set(messageIds(requested, messages))].filter(
+      (id) => id && id !== sourceMessageId,
+    );
     const clicked = await options.pool.query(
       'SELECT 1 FROM messages WHERE id=$2 AND owner_id=$1 AND approval_answer IS NOT NULL',
       [options.ownerId, sourceMessageId],

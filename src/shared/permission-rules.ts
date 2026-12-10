@@ -5,7 +5,10 @@ export interface PermissionRule {
   effect: PermissionRuleEffect;
   /** Exact action name (e.g. "NOD_schedule_create") or "any". */
   action: string;
-  /** Empty matches every call; otherwise a case-insensitive substring of the canonical arguments. */
+  /**
+   * Empty matches every call; otherwise the exact command this rule covers, compared after trimming
+   * and collapsing spaces. A command that chains, pipes or substitutes never matches.
+   */
   qualifier: string;
   note: string;
   createdAt: string;

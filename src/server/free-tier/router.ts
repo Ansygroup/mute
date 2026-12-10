@@ -18,8 +18,44 @@ export interface FreeProvider {
   requestsPerDay?: number;
   tokensPerMinute?: number;
   tokensPerDay?: number;
+  /**
+   * Characters of request body the provider accepts at all, when it publishes
+   * one. Pollinations' free Classic API states 16,000, counting messages and
+   * tools, in its own 413 body.
+   */
+  requestChars?: number;
   /** True for a local endpoint (e.g. ollama) that may be absent. */
   local?: boolean;
+  /**
+   * What the provider's own published terms say about training on what it receives.
+   * `no` and `yes` are read from those terms and cited on the chain entry; `unknown` means
+   * nothing is recorded yet, and it is written out rather than left as a missing field so a
+   * reader can see which providers are settled and which are not.
+   *
+   * It is recorded, not enforced: the owner decided on 2026-12-09 that training on his data
+   * does not matter, and the gate that read a flag like this one was removed in #526. The
+   * field stays because the fact belongs next to the entry, and a reader should not have to
+   * open three providers' terms to learn which ones are settled. Resolving an `unknown` needs
+   * a source, not a guess.
+   */
+  trainingPolicy: 'no' | 'yes' | 'unknown';
+  /**
+   * Fields this provider needs in the request body on every call, such as the privacy controls
+   * OpenRouter accepts. Merged before the model, so they can never replace it.
+   */
+  requestExtras?: Record<string, unknown>;
+  /**
+   * False when the endpoint cannot stream: a caller that needs tokens as they arrive
+   * must not pick it. Absent means it streams, which every OpenAI-compatible endpoint in
+   * the chain does.
+   */
+  streaming?: boolean;
+  /**
+   * True when the provider is not part of the default route: it is only used when
+   * the caller asks for it explicitly (`allowOptIn`), so content that belongs to the
+   * owner's work never reaches a provider that may train on it by default.
+   */
+  optIn?: boolean;
 }
 
 export type FailureReason = 'quota' | 'auth' | 'billing' | 'server' | 'network' | 'retired';
@@ -67,6 +103,11 @@ export const AUTH_COOLDOWN_MS = 15 * 60_000;
 export const RETIRED_MS = 24 * 60 * 60_000;
 /** A provider that failed for reasons other than quota or auth. */
 export const FAILURE_COOLDOWN_MS = 30_000;
+/**
+ * A provider that accepted the connection and then hung. The attempt cost the
+ * Caller the whole ceiling, so the next message must not pay it again.
+ */
+export const TIMEOUT_COOLDOWN_MS = 60_000;
 /** Default when a 429 arrives without retry-after. */
 export const QUOTA_COOLDOWN_MS = 60_000;
 /**
@@ -76,11 +117,14 @@ export const QUOTA_COOLDOWN_MS = 60_000;
  */
 export const BILLING_COOLDOWN_MS = 6 * 60 * 60_000;
 
-export function stateKey(provider: FreeProvider, key: ProviderKey): string {
+/** The fields a state key needs. A provider rebuilt from a stored row has only these. */
+export type StateKeyed = Pick<FreeProvider, 'name' | 'model'>;
+
+export function stateKey(provider: StateKeyed, key: ProviderKey): string {
   return `${provider.name}|${provider.model}|${key.id}`;
 }
 
-export function retiredKey(provider: FreeProvider): string {
+export function retiredKey(provider: StateKeyed): string {
   return `${provider.name}|${provider.model}`;
 }
 
@@ -106,7 +150,7 @@ export function providerKeys(provider: FreeProvider): ProviderKey[] {
 
 export function keyState(
   state: RouterState,
-  provider: FreeProvider,
+  provider: StateKeyed,
   key: ProviderKey,
   now: number,
 ): KeyState {
@@ -160,10 +204,48 @@ function keyAvailable(provider: FreeProvider, entry: KeyState, now: number): boo
  * quota estimates, then the first of that provider's keys that is available.
  * A key in cooldown never takes its provider's other keys with it.
  */
+export interface PickOptions {
+  /** Include providers marked `optIn`. Off by default: they may train on content. */
+  allowOptIn?: boolean;
+  /**
+   * Whether the request carries the owner's project code, files or content. Safe by
+   * default: a call that says nothing counts as owner content, so a missed detection
+   * narrows the route instead of leaking. Only an explicit `false` widens it to the
+   * full order, and nothing infers it from message text.
+   */
+  ownerContent?: boolean;
+}
+
+/**
+ * Whether this request can fit this provider at all, before it is sent. The
+ * router already stops a provider whose minute is spent; this stops one whose
+ * ceiling the request alone is bigger than, which no amount of waiting fixes
+ * and which the provider answers with a 413. Returns the reason it does not
+ * fit, or undefined when it fits or the provider publishes no limit.
+ */
+export function requestFit(
+  provider: FreeProvider,
+  size: { tokens: number; chars: number },
+): string | undefined {
+  if (provider.requestChars && size.chars > provider.requestChars)
+    return `request is ${size.chars} characters, ${provider.name} takes ${provider.requestChars}`;
+  if (provider.tokensPerMinute && size.tokens > provider.tokensPerMinute)
+    return `request is about ${size.tokens} tokens, ${provider.name} allows ${provider.tokensPerMinute} per minute`;
+  if (provider.tokensPerDay && size.tokens > provider.tokensPerDay)
+    return `request is about ${size.tokens} tokens, ${provider.name} allows ${provider.tokensPerDay} per day`;
+  return undefined;
+}
+
+/** The request size the fit is measured against: characters as sent, tokens at four characters each. */
+export function requestSize(raw: string) {
+  return { chars: raw.length, tokens: Math.ceil(raw.length / 4) };
+}
+
 export function pickRoute(
   chain: readonly FreeProvider[],
   state: RouterState,
   now = Date.now(),
+  options: PickOptions = {},
 ): Route | undefined {
   for (const provider of chain) {
     if (!providerConfigured(provider)) continue;
@@ -195,6 +277,8 @@ export interface Outcome {
   retryAfterMs?: number;
   /** Response body or error text, used only to recognise a retired model. */
   detail?: string;
+  /** True when the attempt was abandoned at the ceiling instead of answering. */
+  timedOut?: boolean;
 }
 
 const RETIRED_MODEL =
@@ -255,6 +339,11 @@ export function recordOutcome(
   if (outcome.status === 401 || outcome.status === 403) {
     entry.lastReason = 'auth';
     entry.cooldownUntil = now + AUTH_COOLDOWN_MS;
+    return;
+  }
+  if (outcome.timedOut) {
+    entry.lastReason = 'network';
+    entry.cooldownUntil = now + TIMEOUT_COOLDOWN_MS;
     return;
   }
   entry.lastReason = outcome.status === 0 ? 'network' : 'server';

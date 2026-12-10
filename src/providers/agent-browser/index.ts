@@ -21,6 +21,7 @@ import type {
   TypedLogin,
 } from '../../ports/computer.ts';
 import { BrowserActionError } from '../../ports/computer.ts';
+import { recordBrowserRestart } from './restarts.ts';
 import { fileBytes } from '../../shared/files.ts';
 import { isEnterKey } from '../../shared/browser-keys.ts';
 import type { BrowserHandoffInput } from '../../shared/browser-handoff.ts';
@@ -37,7 +38,7 @@ import {
 import { openDevtools } from './devtools.ts';
 import { pacedFrames, screencastSocket } from './live-pacing.ts';
 import { watchBrowser } from './browser-watch.ts';
-import { canRebindAfter, tabGone } from './tab-recovery.ts';
+import { daemonDecision } from './daemon-contract.ts';
 import {
   createScreenStore,
   daemonDeadline,
@@ -59,8 +60,19 @@ import {
   readDownload,
 } from './downloads.ts';
 
+interface ScopeState {
+  proxy?: ReturnType<typeof createBrowserProxy>;
+  cdpUrl?: string;
+  launching?: Promise<string>;
+  replaced?: boolean;
+  watch?: Awaited<ReturnType<typeof watchBrowser>>;
+  socketDir?: string;
+  restart?: Promise<boolean>;
+  restarted?: number;
+}
 interface BrowserState {
   id: string;
+  scope: string;
   queue: Promise<unknown>;
   injecting: boolean;
   secrets: Set<string>;
@@ -78,6 +90,7 @@ interface BrowserState {
   targetId?: string;
   seenTabs: Set<string>;
   started: boolean;
+  lastUsed: number;
   busy: number;
   closed: boolean;
   closing: boolean;
@@ -260,11 +273,14 @@ export function createAgentBrowserComputer(options: {
   sandbox?: boolean;
   platform?: NodeJS.Platform;
   headless?: boolean;
+  evictIdleMs?: number;
   submitReadyMs?: number;
+  maxLiveSessions?: number;
   viewport?: { width: number; height: number };
   run?: typeof runProcess;
   daemonCommand?: typeof existingDaemonCommand;
   privateNetwork?: boolean;
+  perProject?: boolean;
   onDiagnostic?(event: BrowserDiagnostic): void;
 }): Computer & { canCheckpoint(): boolean } {
   const browsers = new Map<string, BrowserState>();
@@ -273,16 +289,29 @@ export function createAgentBrowserComputer(options: {
   const discarded = new Set<string>();
   const runtimeRoot = resolve(options.dataRoot, 'runtime');
   const ownerSession = 'owner';
-  const ownerProfile = resolve(runtimeRoot, 'profiles', ownerSession);
+  // One Chrome per project, off unless asked for: with the flag off every conversation
+  // Keeps attaching to the owner's browser and the profile layout is unchanged.
+  const perProjectBrowser =
+    options.perProject ?? /^(1|true|on|yes)$/i.test(process.env.NOD_BROWSER_PER_PROJECT ?? '');
+  function scopeOf(id: string): string {
+    if (!perProjectBrowser) return ownerSession;
+    return 'project-' + createHash('sha256').update(threadIdentity(id)).digest('hex').slice(0, 16);
+  }
+  const profileOf = (scope: string) => resolve(runtimeRoot, 'profiles', scope);
+  const ownerProfile = profileOf(ownerSession);
+  const attachOnly = resolve(runtimeRoot, 'attach-only');
   const incomingDownloads = resolve(runtimeRoot, 'incoming-downloads');
-  const owner: {
-    proxy?: ReturnType<typeof createBrowserProxy>;
-    cdpUrl?: string;
-    launching?: Promise<string>;
-    replaced?: boolean;
-    watch?: Awaited<ReturnType<typeof watchBrowser>>;
-    socketDir?: string;
-  } = {};
+  const owner: ScopeState = {};
+  const projectScopes = new Map<string, ScopeState>();
+  const scopeState = (scope: string): ScopeState => {
+    if (scope === ownerSession) return owner;
+    let entry = projectScopes.get(scope);
+    if (!entry) {
+      entry = {};
+      projectScopes.set(scope, entry);
+    }
+    return entry;
+  };
   const screens = createScreenStore(runtimeRoot);
   const screenStatuses = new Map<string, ReturnType<NonNullable<Computer['screenStatus']>>>();
   const namespace = `sk-${createHash('sha256').update(runtimeRoot).digest('hex').slice(0, 12)}`;
@@ -309,11 +338,17 @@ export function createAgentBrowserComputer(options: {
   const viewport = options.viewport;
   const platform = options.platform ?? process.platform;
   const headed = options.headless === undefined ? platform === 'darwin' : !options.headless;
+  const evictIdleMs = options.evictIdleMs ?? 5 * 60_000;
+  const maxLiveSessions =
+    options.maxLiveSessions === undefined
+      ? Number.POSITIVE_INFINITY
+      : Math.max(1, options.maxLiveSessions);
   const holding = (state: BrowserState) =>
     state.heldAt !== undefined && Date.now() - state.heldAt < holdMs;
   let disposed = false;
   let activeCalls = 0;
   let allocationQueue: Promise<void> = Promise.resolve();
+  const restarting = new Set<BrowserState>();
   async function diagnose<T>(phase: BrowserDiagnostic['phase'], operation: () => Promise<T>) {
     const started = performance.now();
     const record = (outcome: BrowserDiagnostic['outcome']) => {
@@ -376,6 +411,7 @@ export function createAgentBrowserComputer(options: {
     if (!state) {
       state = {
         id,
+        scope: scopeOf(id),
         queue: Promise.resolve(),
         injecting: false,
         secrets: new Set(),
@@ -384,6 +420,7 @@ export function createAgentBrowserComputer(options: {
         uploads: new Set(),
         seenTabs: new Set(),
         started: false,
+        lastUsed: Date.now(),
         busy: 0,
         closed: false,
         closing: false,
@@ -401,6 +438,7 @@ export function createAgentBrowserComputer(options: {
         state.busy -= 1;
         throw new Error('The browser session has expired. Open the URL again.');
       }
+      state.lastUsed = Date.now();
       try {
         const result = await operation();
         if (state.started && !state.closed && !state.closing)
@@ -408,6 +446,7 @@ export function createAgentBrowserComputer(options: {
         return result;
       } finally {
         state.busy -= 1;
+        state.lastUsed = Date.now();
       }
     };
     const pending = state.queue.then(execute, execute);
@@ -419,12 +458,64 @@ export function createAgentBrowserComputer(options: {
   }
 
   async function reserveBrowser(state: BrowserState, signal?: AbortSignal): Promise<void> {
-    signal?.throwIfAborted();
-    await allocate(async () => {
+    const waitDeadline = Date.now() + evictIdleMs + 500;
+    const stopped = new Promise<never>((_, reject) => {
+      if (signal?.aborted) reject(signal.reason);
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+    });
+    stopped.catch(() => {});
+    const reserve = () =>
+      allocate(async () => {
+        if (state.started || state.saved.navigationFailed) {
+          state.started = true;
+          return true;
+        }
+        if (signal?.aborted) return false;
+        const occupied = () =>
+          [...browsers.values()].filter((entry) => entry.started || entry.saved.navigationFailed);
+        const attempted = new Set<string>();
+        while (occupied().length >= maxLiveSessions) {
+          const candidate = occupied()
+            .filter(
+              (entry) =>
+                entry !== state &&
+                !attempted.has(entry.id) &&
+                !entry.busy &&
+                !entry.closed &&
+                !entry.closing &&
+                !entry.injecting &&
+                !holding(entry) &&
+                Date.now() - entry.lastUsed >= evictIdleMs,
+            )
+            .sort((a, b) => a.lastUsed - b.lastUsed)[0];
+          if (!candidate) return false;
+          attempted.add(candidate.id);
+          try {
+            await closeBrowser(candidate.id, false, candidate.lastUsed);
+          } catch (error) {
+            throw new BrowserActionError(
+              'browser_sessions_busy',
+              error instanceof Error
+                ? redactBrowserText(error.message, candidate.secrets).replace(
+                    internalPaths,
+                    '[browser data]',
+                  )
+                : undefined,
+            );
+          }
+        }
+        if (disposed || state.closed || state.closing)
+          throw new Error('The browser session has expired. Open the URL again.');
+        if (signal?.aborted) return false;
+        state.started = true;
+        return true;
+      });
+    while (!(await Promise.race([reserve(), stopped]))) {
       if (disposed || state.closed || state.closing)
         throw new Error('The browser session has expired. Open the URL again.');
-      state.started = true;
-    });
+      if (Date.now() >= waitDeadline) throw new BrowserActionError('browser_sessions_busy');
+      await delay(500, undefined, { signal });
+    }
   }
 
   function selector(value: string | undefined): string {
@@ -458,7 +549,7 @@ export function createAgentBrowserComputer(options: {
   function closeTab(tab: string) {
     return owner.watch?.open()
       ? owner.watch.closeTab(tab)
-      : ownerCommand(['tab', 'close', tab]).then(() => ({}));
+      : scopeCommand(ownerSession, ['tab', 'close', tab]).then(() => ({}));
   }
 
   function forgetTabs(state: BrowserState) {
@@ -537,47 +628,104 @@ export function createAgentBrowserComputer(options: {
     state.targetId = next;
   }
 
-  async function kill(state: BrowserState) {
-    const socket = state.socket ?? (await daemonSocket(state).catch(() => undefined));
-    const pidFile = socket?.replace(/\.sock$/, '.pid');
-    const owned = async (pid: number, file: string, marker: string) =>
+  async function owned(pid: number, file: string, marker: string) {
+    return (
       Number.isInteger(pid) &&
       pid > 1 &&
       pid !== process.pid &&
       (process.platform !== 'linux' ||
-        (await readFile(`/proc/${pid}/${file}`, 'utf8').catch(() => '')).includes(marker));
-    const daemon = Number(pidFile ? await readFile(pidFile, 'utf8').catch(() => '') : '');
-    const targets = (await owned(
-      daemon,
-      'environ',
-      `AGENT_BROWSER_SESSION=${browserSessionId(state.id)}\0`,
-    ))
-      ? [daemon]
-      : [];
-    const signal = (pid: number, value: NodeJS.Signals | 0) => {
-      try {
-        process.kill(pid, value);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    for (const pid of targets) {
-      signal(-pid, 'SIGKILL');
-      signal(pid, 'SIGKILL');
+        (await readFile(`/proc/${pid}/${file}`, 'utf8').catch(() => '')).includes(marker))
+    );
+  }
+
+  function signalProcess(pid: number, value: NodeJS.Signals | 0) {
+    try {
+      process.kill(pid, value);
+      return true;
+    } catch {
+      return false;
     }
-    for (let waited = 0; waited < 5000 && targets.some((pid) => signal(pid, 0)); waited += 50)
+  }
+
+  async function killGroups(pids: number[]) {
+    for (const pid of pids) {
+      signalProcess(-pid, 'SIGKILL');
+      signalProcess(pid, 'SIGKILL');
+    }
+    for (let waited = 0; waited < 5000 && pids.some((pid) => signalProcess(pid, 0)); waited += 50)
       await delay(50);
+  }
+
+  async function kill(state: BrowserState) {
+    const socket = state.socket ?? (await daemonSocket(state).catch(() => undefined));
+    const pidFile = socket?.replace(/\.sock$/, '.pid');
+    const daemon = Number(pidFile ? await readFile(pidFile, 'utf8').catch(() => '') : '');
+    await killGroups(
+      (await owned(daemon, 'environ', `AGENT_BROWSER_SESSION=${browserSessionId(state.id)}\0`))
+        ? [daemon]
+        : [],
+    );
     await Promise.all([socket, pidFile].map((path) => path && rm(path, { force: true })));
     delete state.socket;
     for (const tab of sessionTabs(state)) await closeTab(tab).catch(() => {});
     forgetTabs(state);
+    if (state.scope === ownerSession) return;
+    const shared = [...browsers.values()].some(
+      (entry) => entry !== state && entry.scope === state.scope && !entry.closed,
+    );
+    if (shared) return;
+    // The profile stays on disk; only the browser process goes.
+    await run(
+      executable,
+      ['--namespace', namespace, '--session', browserSessionId(state.scope), 'close'],
+      { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 15_000 },
+    ).catch(() => {});
+    projectScopes.delete(state.scope);
   }
 
-  async function ownerCommand(args: string[], signal?: AbortSignal) {
+  async function restartOwner(state: BrowserState, signal?: AbortSignal) {
+    // The repair reads the owner's SingletonLock, so it must never run for a project scope.
+    if (state.scope !== ownerSession) return false;
+    const stopped = new Promise<never>((_, reject) =>
+      signal?.addEventListener('abort', () => reject(signal.reason), { once: true }),
+    );
+    stopped.catch(() => {});
+    restarting.add(state);
+    try {
+      owner.restart ??= (async () => {
+        const lock = /^(.+)-(\d+)$/.exec(
+          await readlink(resolve(ownerProfile, 'SingletonLock')).catch(() => ''),
+        );
+        const browser = Number(lock?.[2]);
+        if (
+          lock?.[1] !== hostname() ||
+          !(await owned(browser, 'cmdline', `--user-data-dir=${ownerProfile}\0`)) ||
+          !signalProcess(browser, 0)
+        )
+          return false;
+        const others = () => [...browsers.values()].filter((entry) => !restarting.has(entry));
+        for (let waited = 0; others().some((entry) => entry.busy); waited += 250) {
+          if (waited >= 60_000) return false;
+          await delay(250);
+        }
+        if (others().some((entry) => entry.injecting || holding(entry))) return false;
+        if (Date.now() - (owner.restarted ?? 0) < 600_000) return false;
+        owner.restarted = Date.now();
+        owner.watch?.close();
+        delete owner.cdpUrl;
+        await killGroups([browser]);
+        return true;
+      })().finally(() => delete owner.restart);
+      return await Promise.race([owner.restart, stopped]);
+    } finally {
+      restarting.delete(state);
+    }
+  }
+
+  async function scopeCommand(scope: string, args: string[], signal?: AbortSignal) {
     const result = await run(
       executable,
-      ['--namespace', namespace, '--session', browserSessionId(ownerSession), '--json', ...args],
+      ['--namespace', namespace, '--session', browserSessionId(scope), '--json', ...args],
       { cwd: runtimeRoot, env: serviceEnvironment(), signal, timeoutMs: 15_000 },
     );
     const response = JSON.parse(result.stdout.trim() || '{}') as {
@@ -599,30 +747,41 @@ export function createAgentBrowserComputer(options: {
     return { config, initScript };
   }
 
-  function ownerBrowser(saved: StoredScreen, signal?: AbortSignal): Promise<string> {
-    owner.launching ??= (async () => {
-      if (owner.cdpUrl) {
-        if (!owner.watch?.open()) await watchOwner(owner.cdpUrl).catch(() => {});
-        return owner.cdpUrl;
+  function scopeBrowser(scope: string, saved: StoredScreen, signal?: AbortSignal): Promise<string> {
+    const entry = scopeState(scope);
+    entry.launching ??= (async () => {
+      if (entry.cdpUrl) {
+        if (scope === ownerSession && !entry.watch?.open())
+          await watchOwner(entry.cdpUrl).catch(() => {});
+        return entry.cdpUrl;
       }
-      return launchOwner(saved, signal);
-    })().finally(() => delete owner.launching);
-    return owner.launching;
+      return launchScope(scope, saved, signal);
+    })().finally(() => delete entry.launching);
+    return entry.launching;
   }
 
-  async function launchOwner(saved: StoredScreen, signal?: AbortSignal) {
+  async function launchScope(scope: string, saved: StoredScreen, signal?: AbortSignal) {
+    const entry = scopeState(scope);
     const { config, initScript } = await browserFiles();
-    if (!owner.replaced) {
-      owner.replaced = true;
-      const service = { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 30_000 };
-      await run(executable, ['--namespace', namespace, 'close', '--all'], service).catch(() => {});
+    if (!entry.replaced) {
+      entry.replaced = true;
+      // A shared CI runner starts the browser slower than a laptop does: measured 2026-12-10, a
+      // Live-view test on main spent 30 s before the browser answered with "Resource temporarily
+      // Unavailable", so the launch gets a minute before the retry below is the only repair left.
+      const service = { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 60_000 };
+      // Closing every daemon in the namespace is an owner-launch repair: a project that
+      // Starts later must not take the other projects' browsers down with it.
+      if (scope === ownerSession)
+        await run(executable, ['--namespace', namespace, 'close', '--all'], service).catch(
+          () => {},
+        );
       const info = await run(
         executable,
         [
           '--namespace',
           namespace,
           '--session',
-          browserSessionId(ownerSession),
+          browserSessionId(scope),
           'session',
           'info',
           '--json',
@@ -632,21 +791,35 @@ export function createAgentBrowserComputer(options: {
       const socketDir = z
         .object({ data: z.object({ socketDir: z.string() }) })
         .safeParse(JSON.parse(info?.stdout.trim() || '{}')).data?.data.socketDir;
-      owner.socketDir = socketDir;
-      for (const profile of await readdir(resolve(runtimeRoot, 'profiles')).catch(() => []))
-        if (profile !== ownerSession)
-          await rm(resolve(runtimeRoot, 'profiles', profile), { recursive: true, force: true });
-      if (socketDir)
+      entry.socketDir = socketDir;
+      const profileRoot = resolve(runtimeRoot, 'profiles');
+      for (const profile of await readdir(profileRoot).catch(() => [])) {
+        if (profile === ownerSession) continue;
+        // With the flag on, a project's profile is its sign-in: keep it, and reap it only
+        // When nothing has used it for a week. With the flag off, reap as before.
+        if (perProjectBrowser && profile.startsWith('project-')) {
+          const stamp = await stat(resolve(profileRoot, profile, 'last-used')).catch(
+            () => undefined,
+          );
+          if (!stamp || Date.now() - stamp.mtimeMs < 7 * 24 * 60 * 60 * 1000) continue;
+        }
+        await rm(resolve(profileRoot, profile), { recursive: true, force: true });
+      }
+      if (socketDir && scope === ownerSession)
         for (const file of await readdir(socketDir).catch(() => []))
           if (file.endsWith('.target')) await rm(resolve(socketDir, file), { force: true });
     }
-    owner.proxy ??= createBrowserProxy({ privateNetwork });
-    const proxyUrl = await owner.proxy.url();
+    if (perProjectBrowser && scope !== ownerSession)
+      await writeFile(resolve(profileOf(scope), 'last-used'), String(Date.now()), {
+        mode: 0o600,
+      }).catch(() => {});
+    entry.proxy ??= createBrowserProxy({ privateNetwork });
+    const proxyUrl = await entry.proxy.url();
     const lockHost = /^(.+)-\d+$/.exec(
-      await readlink(resolve(ownerProfile, 'SingletonLock')).catch(() => ''),
+      await readlink(resolve(profileOf(scope), 'SingletonLock')).catch(() => ''),
     )?.[1];
     if (lockHost !== undefined && lockHost !== hostname())
-      await rm(resolve(ownerProfile, 'SingletonLock'), { force: true });
+      await rm(resolve(profileOf(scope), 'SingletonLock'), { force: true });
     const timeZone = browserTimeZone(saved.timeZone);
     const locale = browserLocale(saved.locale);
     const result = await run(
@@ -657,9 +830,9 @@ export function createAgentBrowserComputer(options: {
         '--namespace',
         namespace,
         '--session',
-        browserSessionId(ownerSession),
+        browserSessionId(scope),
         '--profile',
-        ownerProfile,
+        profileOf(scope),
         ...(options.browserExecutable ? ['--executable-path', options.browserExecutable] : []),
         ...(headed ? ['--headed'] : []),
         '--no-webmcp',
@@ -710,11 +883,11 @@ export function createAgentBrowserComputer(options: {
           ? redactBrowserText(response.error, []).replace(internalPaths, '[browser data]')
           : undefined,
       );
-    const { cdpUrl } = await ownerCommand(['get', 'cdp-url'], signal);
+    const { cdpUrl } = await scopeCommand(scope, ['get', 'cdp-url'], signal);
     if (typeof cdpUrl !== 'string' || !cdpUrl.startsWith('ws://127.0.0.1:'))
       throw new BrowserActionError('browser_start_failed');
-    await watchOwner(cdpUrl).catch(() => {});
-    owner.cdpUrl = cdpUrl;
+    if (scope === ownerSession) await watchOwner(cdpUrl).catch(() => {});
+    entry.cdpUrl = cdpUrl;
     return cdpUrl;
   }
 
@@ -805,17 +978,20 @@ export function createAgentBrowserComputer(options: {
       try {
         result = await drainInterruptedCommand(state, action, send);
       } catch (error) {
-        const gone = tabGone(error);
-        if (!gone) throw error;
-        /*
-         * A rebind is worth one retry for a read, and never for a click or a
-         * fill: that may already have reached the page before the tab died.
-         */
-        if (!canRebindAfter(action, error)) {
-          noteTabRebind(state, action, 'refused_write');
+        // What a daemon fault means for this action lives in daemon-contract.ts.
+        const decision = daemonDecision(action, error);
+        if (decision.kind === 'refuse') {
+          if (decision.fault !== 'unknown')
+            noteTabRebind(state, action, `refused_${decision.fault}`);
           throw error;
         }
-        if (!(await rebindTab(state, socket, gone.lastUrl, action, options.signal))) throw error;
+        if (decision.bind) {
+          // The daemon already replaced the tab and named the target it holds now.
+          state.targetId = decision.bind;
+          noteTabRebind(state, action, 'daemon_replaced_tab');
+        } else if (!(await rebindTab(state, socket, decision.lastUrl, action, options.signal))) {
+          throw error;
+        }
         result = await drainInterruptedCommand(state, action, send);
       }
       if (action === 'close') {
@@ -830,7 +1006,7 @@ export function createAgentBrowserComputer(options: {
     if (action !== 'navigate' && action !== 'close')
       throw new Error('Reopen this page before continuing browser actions.');
     const { config, initScript } = await browserFiles();
-    const cdpUrl = await ownerBrowser(state.saved, options.signal);
+    const cdpUrl = await scopeBrowser(state.scope, state.saved, options.signal);
     const timeZone = browserTimeZone(state.saved.timeZone);
     const attach = [
       '--config',
@@ -842,6 +1018,8 @@ export function createAgentBrowserComputer(options: {
       '--cdp',
       cdpUrl,
       '--pin-tab',
+      '--executable-path',
+      attachOnly,
       '--init-script',
       initScript,
       '--json',
@@ -1190,7 +1368,11 @@ export function createAgentBrowserComputer(options: {
 
   async function alive(state: BrowserState) {
     if (!state.socket || state.browser !== owner.cdpUrl) return false;
-    if (state.root && owner.watch?.open() && !(await owner.watch.openTabs(state.root)).length)
+    if (
+      state.root &&
+      owner.watch?.open() &&
+      !(await owner.watch.openTabs(state.root).catch(() => [])).length
+    )
       return false;
     return requestDaemon(
       state.socket,
@@ -1268,8 +1450,25 @@ export function createAgentBrowserComputer(options: {
           state.saved.locale = browserLocale(input.locale);
         }
         try {
-          if (!state.socket && viewport)
-            await command(state, { action: 'navigate', url: 'about:blank' }, { signal });
+          if (!state.socket)
+            await command(state, { action: 'navigate', url: 'about:blank' }, { signal }).catch(
+              async (error: unknown) => {
+                if (signal?.aborted || !(await restartOwner(state, signal))) throw error;
+                // One retry, because the restart is the repair this failure asks for. Measured
+                // 2026-12-10: a CI runner failed this navigate with "Resource temporarily
+                // Unavailable (os error 11)" and the restart itself succeeded, so the page never
+                // Opened although nothing was wrong with the browser.
+                await command(state, { action: 'navigate', url: 'about:blank' }, { signal }).catch(
+                  (retried: unknown) => {
+                    recordBrowserRestart('about:blank');
+                    throw new BrowserActionError(
+                      'browser_restarted',
+                      retried instanceof BrowserActionError ? retried.detail : undefined,
+                    );
+                  },
+                );
+              },
+            );
           await command(state, { action: 'navigate', url: url.href }, { signal });
           state.saved.navigationFailed = false;
         } catch (error) {
@@ -2527,12 +2726,15 @@ export function createAgentBrowserComputer(options: {
     });
   }
 
-  async function closeBrowser(id: string, stale = false): Promise<void> {
+  async function closeBrowser(id: string, stale = false, idleAt?: number): Promise<void> {
     const state = browsers.get(threadIdentity(id));
     if (!state) return;
-    state.closing = true;
+    if (idleAt === undefined) state.closing = true;
     const close = async () => {
       if (browsers.get(id) !== state) return;
+      if (idleAt !== undefined && (state.lastUsed !== idleAt || state.busy || state.injecting))
+        return;
+      state.closing = true;
       if (!stale && state.started && !state.closed && !state.injecting)
         await captureScreen(state).catch(() => {});
       state.closed = true;
@@ -2608,7 +2810,7 @@ export function createAgentBrowserComputer(options: {
       disposed = true;
       const results = await Promise.allSettled([...browsers.keys()].map((id) => closeBrowser(id)));
       owner.watch?.close();
-      if (owner.cdpUrl) await ownerCommand(['close']).catch(() => {});
+      if (owner.cdpUrl) await scopeCommand(ownerSession, ['close']).catch(() => {});
       await rm(cacheRoot, { recursive: true, force: true }).catch(() => {});
       await owner.proxy?.dispose();
       if (results.some((result) => result.status === 'rejected'))

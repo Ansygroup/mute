@@ -5,3 +5,13 @@
 3. Never say something was done when it was not.
 4. Free before paid.
 5. No quality promises we are not sure of.
+
+6. Reproduce on the real component before calling something a product bug. If the evidence comes from a stand-in, write "unconfirmed" on the same line.
+
+7. Before adding anything, answer three questions in the pull request: what gets better and in which real task it shows; what it costs in weight (dependencies, lines, run time, complexity); and how it is measured before and after. An addition that does not make mute lighter, faster or cleaner, or that does not change a real task, is refused even when the code is tidy. Removing something useless is as important as adding something good.
+
+8. Before any merge, the pull request's base is main. When the base is a work branch, retarget it first and merge after: `gh pr merge` merges into the base branch, not into main, so a pull request based on a branch that was already squashed into main lands on that dead branch and never reaches main.
+
+9. Anything written as a protection has to be called on the real path and covered by a test that proves it is called. A guard, gate or check that nothing calls is worse than a missing one, because it reads like protection that exists: wire it in the same change, or remove it.
+
+10. A check the CI runs that can run locally runs locally before the push. Do not push and wait for CI to tell you something you could have known yourself: typecheck, lint, format and the touched tests are local steps, and CI is not where type errors are discovered.

@@ -4,31 +4,55 @@ import Fastify from 'fastify';
 import {
   PROBE_INTERVAL_MS,
   STATUS_PATH,
+  keyedRetryRoute,
   registerFreeTierGateway,
   sanitizeAnswer,
 } from '../src/server/free-tier/gateway.ts';
 import { registerLocalAccess } from '../src/server/access.ts';
 import {
   AUTH_COOLDOWN_MS,
+  FAILURE_COOLDOWN_MS,
   RETIRED_MS,
   createRouterState,
   isFailoverStatus,
   isRetiredModel,
-  pickRoute,
+  pickRoute as rawPickRoute,
   providerKeys,
   recordOutcome,
   recordTokens,
   retireModel,
   type FreeProvider,
   BILLING_COOLDOWN_MS,
+  TIMEOUT_COOLDOWN_MS,
 } from '../src/server/free-tier/router.ts';
 
-const A: FreeProvider = { name: 'a-keyless', baseUrl: 'http://a', model: 'a-1' };
-const B: FreeProvider = { name: 'b-keyed', baseUrl: 'http://b', model: 'b-1', keyEnv: 'B_KEY' };
+// These fixtures are keyless test providers standing in for a real provider's quota and
+// Cooldown behaviour, not for the owner's content, so they test the full order: a bare
+// Call now counts as owner content and would skip them.
+const pickRoute = (
+  chain: Parameters<typeof rawPickRoute>[0],
+  state: Parameters<typeof rawPickRoute>[1],
+  now?: number,
+) => rawPickRoute(chain, state, now, { ownerContent: false });
+
+const A: FreeProvider = {
+  name: 'a-keyless',
+  baseUrl: 'http://a',
+  model: 'a-1',
+  trainingPolicy: 'no',
+};
+const B: FreeProvider = {
+  name: 'b-keyed',
+  baseUrl: 'http://b',
+  model: 'b-1',
+  keyEnv: 'B_KEY',
+  trainingPolicy: 'no',
+};
 const C: FreeProvider = {
   name: 'c-quota',
   baseUrl: 'http://c',
   model: 'c-1',
+  trainingPolicy: 'no',
   requestsPerMinute: 2,
   requestsPerDay: 3,
 };
@@ -37,6 +61,7 @@ const N: FreeProvider = {
   baseUrl: 'http://n',
   model: 'n-1',
   keyEnv: 'N_KEY',
+  trainingPolicy: 'no',
   needs: ['N_ACCOUNT'],
 };
 
@@ -46,9 +71,15 @@ const okResponse = (name: string, body?: unknown) =>
     headers: { 'content-type': 'application/json' },
   });
 
-function gateway(chain: FreeProvider[], fetchFn: typeof fetch) {
+function gateway(chain: FreeProvider[], fetchFn: typeof fetch, allowOptIn = false) {
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain, fetchFn, probe: false });
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain,
+    fetchFn,
+    probe: false,
+    allowOptIn,
+  });
   return { app, handle };
 }
 
@@ -127,6 +158,7 @@ test('token limits are counted from what a request used', () => {
     baseUrl: 'http://d',
     model: 'd-1',
     tokensPerDay: 100,
+    trainingPolicy: 'no',
   };
   const state = createRouterState();
   const now = Date.now();
@@ -177,10 +209,18 @@ test('gateway fails over from a 429 provider to the next one and caches the resu
   process.env.B_KEY = 'secret';
   const { app, handle } = gateway([A, B], fetchFn);
   const body = { model: 'anything', messages: [{ role: 'user', content: 'hi' }] };
-  const first = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: body });
+  const first = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: body,
+  });
   assert.equal(first.statusCode, 200);
   assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
-  const second = await app.inject({ method: 'POST', url: '/v1/chat/completions', payload: body });
+  const second = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: body,
+  });
   assert.equal(second.statusCode, 200);
   assert.equal(calls.length, 2, 'second identical request served from cache');
   handle.close();
@@ -192,7 +232,7 @@ test('gateway answers one product message when nothing can serve', async () => {
   const { app, handle } = gateway([B], (async () => okResponse('b')) as unknown as typeof fetch);
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   assert.equal(res.statusCode, 503);
@@ -212,7 +252,7 @@ test('no response that leaves the gateway names a provider, model, status or quo
   const { app, handle } = gateway([B], failing);
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   const text = res.body;
@@ -223,16 +263,66 @@ test('no response that leaves the gateway names a provider, model, status or quo
   delete process.env.B_KEY;
 });
 
-test('gateway rejects streaming with a clear error', async () => {
-  const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
+test('a stream is served, and it never names the provider', async () => {
+  // This used to be a refusal test: the gateway answered 400 because it could not stream.
+  // Now a stream request is served, and the thing worth holding is that the provider's own
+  // Model name never reaches the caller inside the stream either.
+  const fetchFn = (async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              'data: {"model":"a-1","choices":[{"delta":{"content":"ok"}}]}\n\n',
+            ),
+          );
+          controller.close();
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )) as unknown as typeof fetch;
+  const { app, handle } = gateway([A], fetchFn);
   const res = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [], stream: true },
   });
-  assert.equal(res.statusCode, 400);
-  assert.match(res.body, /Streaming is not supported/);
+  assert.equal(res.statusCode, 200);
+  assert.ok(!res.body.includes('a-1'));
+  assert.ok(res.body.includes('"model":"x"'));
   handle.close();
+});
+
+test('a streamed answer reaches the caller chunk by chunk, in order', async () => {
+  const chunks = [
+    'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n',
+    'data: {"choices":[{"delta":{"content":"lo"}}]}\n\n',
+    'data: [DONE]\n\n',
+  ];
+  const fetchFn = (async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          const encoder = new TextEncoder();
+          for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+          controller.close();
+        },
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    )) as unknown as typeof fetch;
+  const { app } = gateway([A], fetchFn);
+  const response = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'mute', stream: true, messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.match(String(response.headers['content-type']), /text\/event-stream/);
+  assert.ok(response.body.includes('"Hel"'));
+  assert.ok(response.body.includes('"lo"'));
+  assert.ok(response.body.indexOf('Hel') < response.body.indexOf('"lo"'));
+  assert.ok(response.body.trimEnd().endsWith('data: [DONE]'));
+  await app.close();
 });
 
 test('status endpoint reports counters and key ids, never key values', async () => {
@@ -240,7 +330,7 @@ test('status endpoint reports counters and key ids, never key values', async () 
   const { app, handle } = gateway([A, C], (async () => okResponse('a')) as unknown as typeof fetch);
   await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   const res = await app.inject({ method: 'GET', url: STATUS_PATH });
@@ -307,7 +397,7 @@ test('a scheduled probe drops a removed model and the request still answers', as
     return okResponse(url.startsWith('http://b') ? 'b' : 'a');
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain: [B, A], fetchFn });
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [B, A], fetchFn });
   await new Promise((resolve) => setTimeout(resolve, 50));
   const before = await app.inject({ method: 'GET', url: STATUS_PATH });
   assert.equal(
@@ -332,7 +422,7 @@ test('a scheduled probe drops a removed model and the request still answers', as
 
   const request = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   assert.equal(request.statusCode, 200, 'the customer still gets an answer');
@@ -347,6 +437,7 @@ test('the status payload is refused without the owner access key', async () => {
   const app = Fastify();
   registerLocalAccess(app, 4331, { key, bearer: true });
   const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
     chain: [A],
     fetchFn: (async () => okResponse('a')) as unknown as typeof fetch,
     probe: false,
@@ -381,14 +472,14 @@ test('the self-check removes a model the provider no longer serves', async () =>
     });
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain: [B], fetchFn });
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [B], fetchFn });
   await new Promise((resolve) => setTimeout(resolve, 50));
   assert.ok(calls.length >= 1, 'the self-check ran');
   const res = await app.inject({ method: 'GET', url: STATUS_PATH });
   assert.ok(res.json().providers[0].retiredUntil, 'the model is retired');
   const request = await app.inject({
     method: 'POST',
-    url: '/v1/chat/completions',
+    url: '/v1/free-tier/chat/completions',
     payload: { model: 'x', messages: [] },
   });
   assert.equal(request.statusCode, 503, 'a retired model is not tried again');
@@ -405,7 +496,7 @@ test('every status row states its health and its last latency', async () => {
     return okResponse('a');
   }) as unknown as typeof fetch;
   const app = Fastify();
-  const handle = registerFreeTierGateway(app, { chain: [A, B, N], fetchFn });
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [A, B, N], fetchFn });
   await new Promise((resolve) => setTimeout(resolve, 50));
   const body = (await app.inject({ method: 'GET', url: STATUS_PATH })).json();
   const row = (name: string) =>
@@ -422,5 +513,205 @@ test('every status row states its health and its last latency', async () => {
   assert.equal(body.counts.unconfigured, 1);
   assert.equal(JSON.stringify(body).includes('a-1'), true, 'the owner sees which model is in use');
   handle.close();
+  delete process.env.B_KEY;
+});
+
+test('the shipped chain keeps the keyless tier last, after the local model', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  const order = freeTierChain.map((provider) => provider.name);
+  // Groq left the chain on 2026-12-09: its key answers 401 on every call, and a hop that
+  // Cannot answer still costs a request on the replies that reach it.
+  assert.equal(order.includes('groq'), false, `groq came back: ${order.join(' > ')}`);
+  assert.ok(order.includes('gemini'), `gemini left the chain: ${order.join(' > ')}`);
+  assert.ok(
+    order.indexOf('ollama') < order.indexOf('pollinations'),
+    `the keyless tier must come after the local model: ${order.join(' > ')}`,
+  );
+  assert.equal(order.at(-1), 'pollinations', 'the keyless tier is the last resort');
+});
+
+test('a 429 from Gemini on the shipped chain answers from the next keyed provider without naming it', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  process.env.GEMINI_API_KEY = 'gemini-key';
+  process.env.ZAI_API_KEY = 'zai-key';
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    if (url.startsWith('https://generativelanguage.googleapis.com'))
+      return new Response(JSON.stringify({ error: { code: 429, status: 'RESOURCE_EXHAUSTED' } }), {
+        status: 429,
+        headers: { 'retry-after': '30', 'content-type': 'application/json' },
+      });
+    return okResponse('zai');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([...freeTierChain], fetchFn, true);
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(calls, [
+    'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+    'https://api.z.ai/api/paas/v4/chat/completions',
+  ]);
+  const text = res.body;
+  // The stub's own text says "ok from zai", so the leak check covers the layer only.
+  for (const leak of ['gemini', '429', 'quota', 'generativelanguage'])
+    assert.equal(text.toLowerCase().includes(leak), false, `leaked: ${leak}`);
+});
+
+test('a timed-out attempt keeps the provider out for a minute', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([A], state, now)!;
+  recordOutcome(state, route, { ok: false, status: 0, timedOut: true }, now);
+  assert.equal(pickRoute([A], state, now + 59_000), undefined, 'still out at 59 s');
+  assert.ok(pickRoute([A], state, now + TIMEOUT_COOLDOWN_MS + 1_000), 'back after a minute');
+});
+
+test('a provider that hangs costs the attempt ceiling, not the request', async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string, init: { signal?: AbortSignal }) => {
+    calls.push(url);
+    if (url.startsWith('http://a'))
+      await new Promise((_, reject) => {
+        // A ref'd timer keeps the loop alive: AbortSignal.timeout's own timer is unref'd.
+        const hang = setTimeout(() => reject(new Error('never answered')), 5_000);
+        init.signal?.addEventListener('abort', () => {
+          clearTimeout(hang);
+          reject(new Error('aborted'));
+        });
+      });
+    return okResponse('b');
+  }) as unknown as typeof fetch;
+  process.env.B_KEY = 'secret';
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [A, B],
+    fetchFn,
+    probe: false,
+    cache: false,
+    attemptTimeoutMs: 50,
+  });
+  const started = Date.now();
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  const elapsed = Date.now() - started;
+  assert.equal(res.statusCode, 200);
+  assert.ok(elapsed < 2_000, `failover cost ${elapsed} ms, not the whole request budget`);
+  assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
+  handle.close();
+  delete process.env.B_KEY;
+});
+
+test('the gateway lists the one model a caller may ask for, and names no provider', async () => {
+  const { app, handle } = gateway([A], (async () => okResponse('a')) as unknown as typeof fetch);
+  const res = await app.inject({ method: 'GET', url: '/v1/free-tier/models' });
+  assert.equal(res.statusCode, 200);
+  const body = res.json() as { object: string; data: { id: string }[] };
+  assert.equal(body.object, 'list');
+  assert.deepEqual(
+    body.data.map((model) => model.id),
+    ['free-tier'],
+  );
+  assert.ok(!res.body.includes('a-1'));
+  handle.close();
+});
+
+test('the keyed retry is taken once, only at the keyless landing and only inside the budget', () => {
+  process.env.B_KEY = 'a-key';
+  try {
+    const state = createRouterState();
+    const now = Date.now();
+    const options = { ownerContent: false };
+    const first = rawPickRoute([B], state, now, options)!;
+    // A server failure keeps the provider out for its own short window, not a quota one.
+    recordOutcome(state, first, { ok: false, status: 500 }, now);
+    const afterWindow = now + FAILURE_COOLDOWN_MS + 1;
+
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [B.name], now + 1_000, now + 1_000, options),
+      undefined,
+      'a provider still cooling down is not waited for',
+    );
+    // The reply started a second before the moment being judged, so it is inside the budget.
+    const startedAt = afterWindow - 1_000;
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [B.name], startedAt, afterWindow, options),
+      undefined,
+      'a provider this reply already tried is not retried',
+    );
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [], startedAt, afterWindow, options)?.provider.name,
+      B.name,
+      'the keyed provider is retried once its cooldown has expired',
+    );
+    assert.equal(
+      keyedRetryRoute([B, A], 1, state, [], now, now + 8_000, options),
+      undefined,
+      'past the budget the reply goes to the keyless tier instead of retrying',
+    );
+    assert.equal(
+      keyedRetryRoute([A], 0, state, [], now, now + 1_000, options),
+      undefined,
+      'a chain with no keyed provider has nothing to retry',
+    );
+    assert.equal(
+      keyedRetryRoute([A, B], 0, state, [], now, now + 1_000, options),
+      undefined,
+      'a keyed provider the chain puts below the keyless one is not pulled forward',
+    );
+  } finally {
+    delete process.env.B_KEY;
+  }
+});
+
+test('the chain counters separate keyed from keyless attempts and count failures', async () => {
+  process.env.B_KEY = 'a-key';
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    if (url.startsWith('http://b'))
+      return new Response(JSON.stringify({ error: 'quota' }), {
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '900' },
+      });
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([B, A], fetchFn);
+  const owner = await app.inject({
+    method: 'GET',
+    url: STATUS_PATH,
+  });
+  const before = owner.json().chain;
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    headers: { 'content-type': 'application/json' },
+    payload: JSON.stringify({ model: 'free', messages: [{ role: 'user', content: 'hello' }] }),
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(calls, ['http://b/chat/completions', 'http://a/chat/completions']);
+  const after = (
+    await app.inject({
+      method: 'GET',
+      url: STATUS_PATH,
+    })
+  ).json().chain;
+  assert.equal(after.attempts - before.attempts, 2, 'both calls are attempts, the failed one too');
+  assert.equal(after.failures - before.failures, 1, 'the 429 is counted as a failure');
+  assert.equal(after.attemptsByClass.keyed - before.attemptsByClass.keyed, 1);
+  assert.equal(after.attemptsByClass.keyless - before.attemptsByClass.keyless, 1);
+  // A local reply can finish inside a millisecond, so the mean is a number here and not
+  // Necessarily above zero; null would mean the reply was never timed at all.
+  assert.equal(typeof after.ttft.e2eMeanMs, 'number', 'the reply the owner saw was timed');
+  assert.equal(typeof after.ttft.keylessMeanMs, 'number', 'the keyless attempt was timed');
+  assert.equal(after.ttft.keyedMeanMs, null, 'the failed keyed attempt has no time to first token');
+  await app.close();
   delete process.env.B_KEY;
 });

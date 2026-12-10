@@ -58,6 +58,8 @@ import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './anal
 import type { SettingActor } from './analytics-settings.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
+import { silentFallbackModels } from './free-tier/fallback.ts';
+import { freeTierDefaultModel } from '../shared/free-tier.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
 import { afterCommit } from './transaction.ts';
 
@@ -381,6 +383,7 @@ export function createModelService(options: {
   let selection: ModelSelection | null = null;
   let routes: ModelRoutes = {};
   let backups: ModelSelection[] = [];
+  let trainingAck: string[] = [];
   let starting: Promise<unknown> = Promise.resolve();
   const pendingControllers = new Set<AbortController>();
   let closed = false;
@@ -473,6 +476,7 @@ export function createModelService(options: {
     selection = state.selection;
     routes = state.routes;
     backups = state.backups;
+    trainingAck = state.trainingAck;
     checkSelection(state);
     options.changed?.();
   }
@@ -647,6 +651,34 @@ export function createModelService(options: {
       return [{ row, definition, item }];
     });
   }
+  /**
+   * Connections the owner set up but did not list as backups. A turn should move to one
+   * of them instead of failing when the chosen model refuses, but a silent switch must
+   * never spend money and must never send the conversation to a provider that trains on
+   * prompts, so only a provider whose free tier the project already ships is eligible,
+   * and only with the model that tier documents.
+   */
+  const fallbackModels = silentFallbackModels();
+
+  function implicitBackups(primary: ModelAccess) {
+    const seen = new Set([`${primary.connectionId}:${primary.definition.choice.id}`]);
+    const found: Array<{ row: ModelRecord; definition: ModelDefinition }> = [];
+    for (const row of rows) {
+      if (row.id === primary.connectionId || row.status !== 'connected') continue;
+      const tier = fallbackModels.get(row.provider);
+      if (!tier) continue;
+      const definition = row.models.find(
+        (model) => model.choice.id === tier && !model.choice.audio,
+      );
+      if (!definition) continue;
+      const key = `${row.id}:${definition.choice.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      found.push({ row, definition });
+    }
+    return found;
+  }
+
   function classificationModel(otherConnections = false) {
     const selected = selection && { ...selection };
     const current = rows.find((row) => row.id === selected?.connectionId);
@@ -984,9 +1016,14 @@ export function createModelService(options: {
     }
     const configuredModel =
       managed && options.bootstrap?.provider === provider ? options.bootstrap.model : undefined;
+    const freeDefault = freeTierDefaultModel(
+      provider,
+      choices.map((model) => model.id),
+    );
     const preferred = configuredModel
       ? choices.find((model) => model.id === configuredModel)
-      : defaultModel(provider, choices, method);
+      : (choices.find((model) => model.id === freeDefault) ??
+        defaultModel(provider, choices, method));
     if (
       preferred &&
       status === 'connected' &&
@@ -1355,25 +1392,51 @@ export function createModelService(options: {
       auxiliary = false,
     ): Promise<ModelAccess[]> {
       const primary = await service.resolve(auxiliary, choice);
+      const configured = usableBackups(primary.connectionId, primary.definition.choice.id);
+      const listed = new Set(
+        configured.map(({ row, definition }) => `${row.id}:${definition.choice.id}`),
+      );
+      const lastResort = implicitBackups(primary).filter(
+        ({ row, definition }) => !listed.has(`${row.id}:${definition.choice.id}`),
+      );
       return [
         primary,
-        ...usableBackups(primary.connectionId, primary.definition.choice.id).map(
-          ({ row, definition, item }): ModelAccess => ({
-            connectionId: row.id,
-            provider: row.provider,
-            method: row.method,
-            definition,
-            effort: auxiliary
-              ? auxiliaryEffort(definition.choice.efforts)
-              : definition.choice.efforts.includes(item.effort)
-                ? item.effort
-                : defaultEffort(definition.choice),
-            ...requestAccess(row),
-            needsReconnect: (credential) =>
-              needsReconnect(row.id, { models: row.models, credential }),
-          }),
-        ),
+        ...configured.map(({ row, definition, item }): ModelAccess => ({
+          connectionId: row.id,
+          provider: row.provider,
+          method: row.method,
+          definition,
+          effort: auxiliary
+            ? auxiliaryEffort(definition.choice.efforts)
+            : definition.choice.efforts.includes(item.effort)
+              ? item.effort
+              : defaultEffort(definition.choice),
+          ...requestAccess(row),
+          needsReconnect: (credential) =>
+            needsReconnect(row.id, { models: row.models, credential }),
+        })),
+        ...lastResort.map(({ row, definition }): ModelAccess => ({
+          connectionId: row.id,
+          provider: row.provider,
+          method: row.method,
+          definition,
+          effort: auxiliary
+            ? auxiliaryEffort(definition.choice.efforts)
+            : defaultEffort(definition.choice),
+          ...requestAccess(row),
+          needsReconnect: (credential) =>
+            needsReconnect(row.id, { models: row.models, credential }),
+        })),
       ];
+    },
+    /** Records that the owner accepted a connection whose free tier trains on his messages. */
+    async acknowledgeTraining(value: ModelSelection) {
+      const choice = modelSelectionInput.parse(value);
+      const key = `${choice.connectionId}:${choice.modelId}`;
+      await store.change((state) => {
+        if (!state.trainingAck.includes(key)) state.trainingAck = [...state.trainingAck, key];
+      });
+      await reload();
     },
     async setBackups(value: ModelSelection[]) {
       const list = modelBackupsInput.parse(value);
@@ -1455,6 +1518,7 @@ export function createModelService(options: {
         ...(selectionIssue ? { selectionIssue } : {}),
         routes,
         backups,
+        ...(trainingAck.length ? { trainingAck } : {}),
         light: lightModel(),
         ...(unpriced ? { unpricedPreparationModel: unpriced } : {}),
       };
@@ -1726,6 +1790,34 @@ export function createModelService(options: {
         needsReconnect: (credential) => needsReconnect(row.id, { models: row.models, credential }),
       };
     },
+    /** The memory model first, then the agent model and the chat model of the same
+     *  connection, so a model that refuses a memory call can be replaced by one that answers. */
+    async resolveMemory(): Promise<ModelAccess[]> {
+      const first = await service.resolve(true);
+      const row = rows.find((candidate) => candidate.id === first.connectionId);
+      if (!row) return [first];
+      const wanted = [
+        memoryModels[row.provider],
+        agentModels[row.provider],
+        row.id === selection?.connectionId ? selection.modelId : undefined,
+      ];
+      const list = [first];
+      const seen = new Set([first.definition.choice.id]);
+      for (const id of wanted) {
+        if (!id || seen.has(id)) continue;
+        const definition = row.models.find(
+          (model) => model.choice.id === id && !model.choice.audio,
+        );
+        if (!definition) continue;
+        seen.add(id);
+        list.push({
+          ...first,
+          definition,
+          effort: auxiliaryEffort(definition.choice.efforts),
+        });
+      }
+      return list;
+    },
     start,
     cancel,
     complete,
@@ -1769,6 +1861,10 @@ export function createModelService(options: {
         });
         routes.put('/api/models/selection', async (request) => {
           await service.select(modelSelectionInput.parse(request.body));
+          return service.view();
+        });
+        routes.put('/api/models/training-ack', async (request) => {
+          await service.acknowledgeTraining(modelSelectionInput.parse(request.body));
           return service.view();
         });
         routes.put('/api/models/backups', async (request) => {

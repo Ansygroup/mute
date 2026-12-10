@@ -33,7 +33,7 @@ const apiAnythingCallOptions = new Map([
   ['--max-tier', true],
   ['--dry', false],
 ]);
-const readOnlyNote = 'API Anything in Mute is read-only, plain HTTP and local-only';
+const readOnlyNote = 'Reach in Mute is read-only, plain HTTP and local-only';
 
 const refuse = (reason: string): CliArgvDecision => ({
   allowed: false,
@@ -47,7 +47,7 @@ export function apiAnythingBlockedSite(site: string) {
 function apiAnythingCall(argv: string[]): CliArgvDecision {
   const [, site, operation, ...rest] = argv;
   if (!site || !apiAnythingSite.test(site))
-    return refuse('Name a bundled API Anything site in lowercase, such as wikipedia.');
+    return refuse('Name a bundled Reach site in lowercase, such as wikipedia.');
   if (apiAnythingBlockedSite(site))
     return refuse(
       `The ${site} site is blocked in Mute because its terms restrict automated access.`,

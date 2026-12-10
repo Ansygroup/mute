@@ -1370,6 +1370,182 @@ test('a browser that will not close is killed with its process groups so the nex
   }
 });
 
+test('a browser that stops answering is restarted once running steps finish, never while a session is held, and not twice in a row', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-restart-'));
+  const fixture = stagedLoginBrowser();
+  const profile = join(directory, 'runtime', 'profiles', 'owner');
+  const pids: number[] = [];
+  const lock = join(profile, 'SingletonLock');
+  const cdpSockets = new Set<Socket>();
+  const cdpServer = createHttpServer();
+  let cdpHung = false;
+  cdpServer.on('upgrade', (request, socket: Socket) => {
+    const accept = createHash('sha1')
+      .update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+      .digest('base64');
+    socket.write(
+      `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+    );
+    cdpSockets.add(socket);
+    socket.on('close', () => cdpSockets.delete(socket));
+    const send = (message: unknown) => {
+      const data = Buffer.from(JSON.stringify(message));
+      const header =
+        data.length < 126
+          ? Buffer.from([0x81, data.length])
+          : Buffer.from([0x81, 126, (data.length >> 8) & 0xff, data.length & 0xff]);
+      socket.write(Buffer.concat([header, data]));
+    };
+    let buffer = Buffer.alloc(0);
+    socket.on('data', (chunk) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 2) {
+        let length = buffer[1]! & 0x7f;
+        let offset = 2;
+        if (length === 126) {
+          if (buffer.length < 4) return;
+          length = buffer.readUInt16BE(2);
+          offset = 4;
+        }
+        if (buffer.length < offset + 4 + length) return;
+        const mask = buffer.subarray(offset, offset + 4);
+        const payload = Buffer.from(buffer.subarray(offset + 4, offset + 4 + length));
+        for (let index = 0; index < payload.length; index++) payload[index]! ^= mask[index % 4]!;
+        const opcode = buffer[0]! & 0x0f;
+        buffer = buffer.subarray(offset + 4 + length);
+        if (opcode === 8) return void socket.end();
+        if (opcode !== 1) continue;
+        const message = JSON.parse(payload.toString()) as { id: number; method: string };
+        if (message.method === 'Target.getTargets' && cdpHung) {
+          send({ id: message.id, error: { message: 'Target.getTargets failed' } });
+          continue;
+        }
+        if (message.method === 'Target.createTarget') {
+          const targetId = 'fixture-session-root';
+          send({
+            method: 'Target.targetCreated',
+            params: { targetInfo: { targetId, type: 'page' } },
+          });
+          send({ id: message.id, result: { targetId } });
+          continue;
+        }
+        if (message.method === 'Target.getTargets') {
+          send({
+            id: message.id,
+            result: { targetInfos: [{ targetId: 'fixture-session-root', type: 'page' }] },
+          });
+          continue;
+        }
+        send({ id: message.id, result: {} });
+      }
+    });
+  });
+  await new Promise<void>((resolve) => cdpServer.listen(0, '127.0.0.1', resolve));
+  const cdpPort = (cdpServer.address() as { port: number }).port;
+  const cdpUrl = `ws://127.0.0.1:${cdpPort}/devtools/browser/owner`;
+  const browser = async () => {
+    const chrome = spawn(
+      process.execPath,
+      ['-e', 'setInterval(() => {}, 1000)', '--', `--user-data-dir=${profile}`],
+      { detached: true, stdio: 'ignore' },
+    );
+    pids.push(chrome.pid!);
+    await rm(lock, { force: true });
+    await symlink(`${hostname()}-${chrome.pid}`, lock);
+  };
+  const running = () => {
+    try {
+      process.kill(pids.at(-1)!, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const step = deferred();
+  const reached = deferred();
+  let hung = false;
+  let slow = false;
+  const computer = createBrowserFixture({
+    dataRoot: directory,
+    run: async (executable, args, input) => {
+      const owned = ownerBrowserCommand(args);
+      if (owned) {
+        if (args.includes('cdp-url'))
+          return {
+            stdout: JSON.stringify({ success: true, data: { cdpUrl } }),
+            stderr: '',
+            exitCode: 0,
+          };
+        return owned;
+      }
+      if (hung && args[args.indexOf('--idle-timeout') + 2] === 'open')
+        throw new RuntimeTimeLimitError();
+      const result = await fixture.run(executable, args, input);
+      if (args[args.indexOf('--idle-timeout') + 2] === 'open') {
+        const parsed = JSON.parse(result.stdout) as { data?: Record<string, unknown> };
+        return {
+          ...result,
+          stdout: JSON.stringify({
+            ...parsed,
+            data: { ...parsed.data, targetId: 'fixture-session-root' },
+          }),
+        };
+      }
+      return result;
+    },
+    onDaemonCommand: async (command) => {
+      if (!slow || command.action !== 'snapshot') return;
+      reached.resolve();
+      await step.promise;
+    },
+  });
+  const open = (id: string) => computer.act(id, { action: 'open', url: 'https://1.1.1.1/login' });
+  try {
+    await mkdir(profile, { recursive: true });
+    await browser();
+    await open('chat');
+    await computer.hold('chat', true);
+    hung = true;
+    await assert.rejects(open('task'), RuntimeTimeLimitError);
+    assert.equal(running(), true);
+    hung = false;
+    await computer.hold('chat', false);
+    await open('chat');
+    await open('existing');
+    slow = true;
+    const reading = computer.act('chat', { action: 'snapshot' });
+    await reached.promise;
+    hung = true;
+    cdpHung = true;
+    const restarted = assert.rejects(computer.act('existing', { action: 'snapshot' }), {
+      code: 'browser_restarted',
+    });
+    await delay(600);
+    assert.equal(running(), true);
+    step.resolve();
+    await reading;
+    await restarted;
+    assert.equal(running(), false);
+    hung = false;
+    cdpHung = false;
+    slow = false;
+    await browser();
+    assert.equal((await open('chat')).url, 'https://1.1.1.1/login');
+    hung = true;
+    await assert.rejects(open('task'), RuntimeTimeLimitError);
+    assert.equal(running(), true);
+  } finally {
+    for (const pid of pids)
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {}
+    await computer.dispose().catch(() => {});
+    for (const socket of cdpSockets) socket.destroy();
+    await new Promise<void>((resolve) => cdpServer.close(() => resolve()));
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 for (const [host, owner] of [
   ['another host', 'replaced-container-56'],
   ['a host named with this host as prefix', `${hostname()}-replaced-56`],
@@ -1459,20 +1635,71 @@ async function runtimeFixture(
   };
 }
 
-test('many task tabs stay open together and each keeps its own page', async () => {
+test('many task tabs stay open together and each keeps its own page, while low-memory containers cap live sessions and keep held ones', async () => {
+  assert.equal(containerBrowserOptions('/data', 'arm64', 1536 * 1024 ** 2).maxLiveSessions, 2);
+  for (const limit of [2 * 1024 ** 3, 0, 2 ** 64])
+    assert.equal(containerBrowserOptions('/data', 'arm64', limit).maxLiveSessions, undefined);
   const directory = await mkdtemp(join(tmpdir(), 'nod-browser-tabs-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
   const ids = Array.from({ length: 10 }, (_, index) => `task-${index}`);
+  const cappedDirectory = await mkdtemp(join(tmpdir(), 'nod-browser-cap-'));
+  const cappedFixture = stagedLoginBrowser();
+  let down = false;
+  const capped = createBrowserFixture({
+    ...containerBrowserOptions(cappedDirectory, 'arm64', 1024 ** 3),
+    viewport: undefined,
+    run: cappedFixture.run,
+    evictIdleMs: 1000,
+    onDaemonCommand: (command) => {
+      if (command.action === 'navigate' && String(command.url).endsWith('/down')) down = true;
+      else if (command.action === 'url' && down) down = false;
+      else return;
+      throw new BrowserActionError('browser_navigation_failed');
+    },
+  });
+  const open = (id: string, signal?: AbortSignal) =>
+    capped.act(id, { action: 'open', url: 'https://1.1.1.1/login' }, signal);
+  const pages = () =>
+    ['chat', 'subagent', 'event', 'scheduled', 'later'].filter((id) => cappedFixture.pages.get(id));
   try {
     for (const id of ids) await computer.act(id, { action: 'open', url: 'https://1.1.1.1/login' });
     for (const id of ids) {
       fixture.pages.get(id)!.location = new URL(`https://1.1.1.1/${id}`);
       assert.equal((await computer.act(id, { action: 'snapshot' })).url, `https://1.1.1.1/${id}`);
     }
+    const failed = capped.act('chat', { action: 'open', url: 'https://1.1.1.1/down' });
+    const retried = open('chat');
+    await assert.rejects(failed, { code: 'browser_navigation_failed' });
+    await retried;
+    assert.equal((await capped.act('chat', { action: 'snapshot' })).url, 'https://1.1.1.1/login');
+    await capped.hold('chat', true);
+    await open('subagent');
+    const stop = new AbortController();
+    const stopped = open('event', stop.signal);
+    await delay(200);
+    stop.abort();
+    await assert.rejects(stopped, { name: 'AbortError' });
+    assert.deepEqual(pages(), ['chat', 'subagent']);
+    await open('scheduled');
+    assert.deepEqual(pages(), ['chat', 'scheduled']);
+    await capped.hold('scheduled', true);
+    await delay(1100);
+    const waiting = new AbortController();
+    const blocked = open('later', waiting.signal);
+    const watchdog = setTimeout(() => waiting.abort(), 3000);
+    try {
+      await assert.rejects(blocked, { code: 'browser_sessions_busy' });
+    } finally {
+      clearTimeout(watchdog);
+    }
+    assert.deepEqual(pages(), ['chat', 'scheduled']);
   } finally {
-    await computer.dispose();
-    await rm(directory, { recursive: true, force: true });
+    await Promise.all([computer.dispose(), capped.dispose()]);
+    await Promise.all([
+      rm(directory, { recursive: true, force: true }),
+      rm(cappedDirectory, { recursive: true, force: true }),
+    ]);
   }
 });
 
@@ -3657,74 +3884,11 @@ describe('native browser controls', { concurrency: 3 }, () => {
       // The page is still up when that happens, which failed this test twice (#196).
       // Only that error is tolerated. Every assertion below still runs.
       // The live page must satisfy them, so a page that really did not load fails.
-      // A contended runner also drops the snapshot that follows an action.
-      // A fresh screenshot clears that, so the action runs once more.
-      // Each attempt is measured against this bound, well under the binary's 25 s cap.
-      // The page reports load in about 4 s here. A stuck runner past it fails with both measured durations printed.
-      const attemptBoundMs = 12_000;
-      const timed = async (run: () => Promise<unknown>) => {
-        const started = Date.now();
-        try {
-          await run();
-          return { ms: Date.now() - started, detail: '' };
-        } catch (error) {
-          return {
-            ms: Date.now() - started,
-            detail: String((error as { detail?: unknown }).detail ?? error),
-          };
-        }
-      };
-      // The bound tab can die under the browser. Every action then says tab_gone until
-      // Something binds one, and reopening the page is that something.
-      // A rebind is not a longer wait: it gets one more attempt under the same bound.
-      const tabDied = /tab_gone|bound tab is gone/;
-      const retryable = /waiting for load state|could not read the updated page/;
-      const tolerant = async (run: () => Promise<unknown>) => {
-        const attempts: { ms: number; detail?: string }[] = [];
-        const attempt = async () => {
-          const result = await timed(run);
-          attempts.push(result);
-          return result;
-        };
-        const first = await attempt();
-        if (!first.detail) {
-          if (first.ms > attemptBoundMs)
-            throw new Error(
-              `The private-entry page reported load after ${first.ms} ms, past this test's ${attemptBoundMs} ms bound.`,
-            );
-          return;
-        }
-        if (!retryable.test(first.detail) && !tabDied.test(first.detail))
-          throw new Error(first.detail);
-        await computer.screenshot('private').catch(() => undefined);
-        const second = await attempt();
-        if (!second.detail) {
-          if (first.ms <= attemptBoundMs || second.ms <= attemptBoundMs) return;
-          throw new Error(
-            `The private-entry page reported load only after ${first.ms} ms and then ${second.ms} ms, both past this test's ${attemptBoundMs} ms bound: ${first.detail}`,
-          );
-        }
-        if (tabDied.test(second.detail)) {
-          // A tab that dies is a signal about the provider, so the rebind says so out loud
-          // Instead of quietly turning a red run green.
-          console.error(
-            'private-entry test: tab_gone on attempt 2, reopening the page for attempt 3. ' +
-              'A dead bound tab is a provider signal, not noise.',
-          );
-          await computer.screenshot('private').catch(() => undefined);
-          const third = await attempt();
-          if (!third.detail && third.ms <= attemptBoundMs) return;
-        }
-        const took = attempts
-          .map((one, index) => `attempt ${index + 1} took ${one.ms} ms`)
-          .join(', ');
-        const last = attempts.at(-1);
-        throw new Error(
-          `The private-entry page did not load: ${took} (bound ${attemptBoundMs} ms): ${last?.detail ?? `reported load past the ${attemptBoundMs} ms bound`}`,
-        );
-      };
+      // Every action below is one call with no retry.
+      // A retry machine here measured the browser binary's 25 s cap instead of this code.
+      // The fault-to-decision mapping is tested against a fake daemon in browser-tab-recovery.
       try {
-        await tolerant(() => computer.act('private', { action: 'open', url: origin }));
+        await computer.act('private', { action: 'open', url: origin });
         const secret = 'Synthetic private value';
         const input = {
           threadId: 'private',
@@ -3740,7 +3904,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
             'document.querySelector("#password").addEventListener("input", e => localStorage.setItem("copied", btoa(e.target.value)))',
         });
         await assert.rejects(computer.injectCredentials(input), /script ran/);
-        await tolerant(() => computer.act('private', { action: 'reload' }));
+        await computer.act('private', { action: 'reload' });
         await computer.injectCredentials(input);
         const seen = (await computer.act('private', { action: 'snapshot' })).text;
         assert.equal(seen.includes(secret), false);
@@ -3751,7 +3915,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           }),
           /scripts are paused/,
         );
-        await tolerant(() => computer.act('private', { action: 'reload' }));
+        await computer.act('private', { action: 'reload' });
         assert.equal(
           (
             await computer.act('private', {
@@ -3766,7 +3930,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
         assert.ok(ref);
         await assert.rejects(computer.injectCredentials({ ...input, passwordSelector: `@${ref}` }));
         assert.deepEqual(hits, []);
-        await tolerant(() => computer.act('private', { action: 'open', url: `${origin}/card` }));
+        await computer.act('private', { action: 'open', url: `${origin}/card` });
         const fields = { number: '#number', expiry: '#expiry', securityCode: '#cvc' };
         const bound = await computer.cardDestinations('private', fields);
         await computer.fillCard({
@@ -3793,7 +3957,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           }),
           /scripts are paused/,
         );
-        await tolerant(() => computer.act('private', { action: 'open', url: `${origin}/shadow` }));
+        await computer.act('private', { action: 'open', url: `${origin}/shadow` });
         const shadowPage = (await computer.act('private', { action: 'snapshot' })).text;
         const shadowRef = (name: string) => {
           const ref = new RegExp(`"${name}"[^\\n]*ref=(e\\d+)`).exec(shadowPage)?.[1];
@@ -3859,7 +4023,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
           report?.styles,
           Array.from({ length: 3 }, () => ['1', 'opacity', '', '']),
         );
-        await tolerant(() => computer.act('private', { action: 'open', url: origin }));
+        await computer.act('private', { action: 'open', url: origin });
         const pixels = await computer.act('private', {
           action: 'evaluate',
           script: `(async () => { const image = new Image(); image.src = '/image'; await image.decode(); const canvas = document.createElement('canvas'); canvas.width = image.width; canvas.height = image.height; const context = canvas.getContext('2d'); context.drawImage(image, 0, 0); const pixels = context.getImageData(0, 0, image.width, image.height).data; let red = 0, blue = 0; for (let index = 0; index < pixels.length; index += 4) { if (pixels[index] === 255 && pixels[index + 1] === 0 && pixels[index + 2] === 0) red++; if (pixels[index] === 0 && pixels[index + 1] === 0 && pixels[index + 2] === 255) blue++; } return { red, blue }; })()`,
@@ -5172,7 +5336,8 @@ test('navigation stays available when a saved script fence cannot reach the insp
         return { stdout: '{"success":false}', stderr: '', exitCode: 1 };
       if (
         !args[1].includes('--profile') &&
-        ['back', 'forward', 'reload', 'open'].includes(command[0])
+        ['back', 'forward', 'reload', 'open'].includes(command[0]) &&
+        command[1] !== 'about:blank'
       )
         navigated.push(command[0]);
       const result = await fixture.run(...args);
@@ -10212,4 +10377,39 @@ test('disposing the browser service removes its namespaced disk cache', async ()
   await computer.dispose();
   assert.equal(existsSync(cacheRoot), false);
   await rm(dataRoot, { recursive: true, force: true });
+});
+
+test('a project keeps its profile across a restart, and the flag off still reaps every other profile', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-project-'));
+  const fixture = stagedLoginBrowser();
+  const runtime = join(directory, 'runtime');
+  try {
+    for (const dir of ['profiles/owner', 'profiles/project-keepme'])
+      await mkdir(join(runtime, dir), { recursive: true });
+    await writeFile(join(runtime, 'profiles/project-keepme/data'), 'synthetic');
+    const on = createBrowserFixture({ dataRoot: directory, run: fixture.run, perProject: true });
+    await on.act('thread-a', { action: 'open', url: 'https://1.1.1.1/login' });
+    assert.ok(
+      (await readdir(join(runtime, 'profiles'))).includes('project-keepme'),
+      'a launch keeps a project profile that is still in use',
+    );
+    await on.dispose();
+    const again = createBrowserFixture({ dataRoot: directory, run: fixture.run, perProject: true });
+    await again.act('thread-a', { action: 'open', url: 'https://1.1.1.1/login' });
+    assert.ok(
+      (await readdir(join(runtime, 'profiles'))).includes('project-keepme'),
+      'a second launch keeps the same project profile',
+    );
+    await again.dispose();
+    const off = createBrowserFixture({ dataRoot: directory, run: fixture.run });
+    await off.act('thread-a', { action: 'open', url: 'https://1.1.1.1/login' });
+    assert.deepEqual(
+      await readdir(join(runtime, 'profiles')),
+      ['owner'],
+      'with the flag off the owner launch still reaps every other profile',
+    );
+    await off.dispose();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

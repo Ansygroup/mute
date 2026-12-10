@@ -17,6 +17,10 @@ import {
   type AssistantMessage,
   type ToolResultMessage,
 } from '@earendil-works/pi-ai';
+import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
+import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
+import { languageStep } from './language-guard.ts';
+import { detectReplyLanguage } from '../../shared/language.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
 import { Compile } from 'typebox/compile';
 import {
@@ -36,9 +40,27 @@ import {
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import { createPiModelRuntime } from './models.ts';
+import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
+import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
+import { providerDecision } from '../../shared/no-training.ts';
+import { cardTypeValues } from '../../shared/presentation.ts';
+import {
+  briefCardDeclaration,
+  briefDeclaration,
+  compactDeclaration,
+  declarationsOverBudget,
+  freeTierCoreTools,
+  freeTierDeclaredTools,
+  shallowDeclaration,
+} from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
 import { modelContext } from './context.ts';
-import { earlierResultCharacters, fitFixedOverhead } from './compression.ts';
+import {
+  earlierResultCharacters,
+  estimateConversationTokens,
+  fitConversation,
+  fitFixedOverhead,
+} from './compression.ts';
 import { createTurnUsageTracker } from '../../shared/turn-usage.ts';
 import { createContextOutput, toolOutputReference } from './context-output.ts';
 import { audioContext, audioEntries, audioMessage, readsNativeAudio } from './audio.ts';
@@ -58,6 +80,12 @@ import {
   startRequest,
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
+import { historyCharacters, rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import {
+  needsSummary,
+  summariseAtCharacters,
+  toolResultReferenceCharacters,
+} from '../../shared/request-ceiling.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
 import { classificationFor } from '../../shared/tool-classification.ts';
 import { agentModels } from '../../shared/model-defaults.ts';
@@ -69,8 +97,77 @@ import {
 } from '../../shared/models.ts';
 import { createSandbox, workspaceOutputs } from './sandbox.ts';
 import { untrustedBlock } from '../../shared/untrusted.ts';
-import { draft2020Schema } from '../../shared/json-schema.ts';
+import { providerToolSchema } from '../../shared/json-schema.ts';
 import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
+
+/**
+ * The heaviest tool schemas that are safe to declare only on demand. Measured against groq's own
+ * usage.prompt_tokens on a composed request: the 19 declared tools cost 3,376 of the turn's
+ * 4,899 prompt tokens, and task plus nod_browser are 1,367 of that, 28 percent of the whole turn.
+ * Neither is needed to read a message or answer one, so they stay reachable through
+ * mute_tool_search instead of being declared on every request.
+ *
+ * codemode costs a further 226 tokens but stays declared: the codemode tests drive it as a tool
+ * the session already has, and deferring it turned five of them into empty results. That move
+ * needs its own change, with those fixtures loading it the way a real turn would.
+ */
+export const heavyTools: ReadonlySet<string> = new Set(['task', 'nod_browser']);
+
+/**
+ * The tools this request declares. A deferred tool is declared only when the conversation already
+ * loaded it through mute_tool_search, which is what keeps a loaded tool available for the rest of
+ * the conversation; a compact budget declares everything except the heavy set.
+ */
+export function declaredTools(
+  tools: Array<{ name: string; exposure?: string }>,
+  loaded: ReadonlySet<string>,
+  compact: boolean,
+  heavy: ReadonlySet<string> = heavyTools,
+): string[] {
+  return tools
+    .filter(
+      (tool) =>
+        (compact && !heavy.has(tool.name)) || tool.exposure !== 'deferred' || loaded.has(tool.name),
+    )
+    .map((tool) => tool.name);
+}
+
+/**
+ * What a tool's exposure is in this request, decided once and used for both the declaration and
+ * the prompt. A tool named in the prompt but absent from the request is worse than a missing
+ * tool: the model obeys the prompt, calls it, and the provider rejects the whole turn.
+ */
+export function toolExposure(
+  tool: { name: string; eager?: boolean; deferred?: unknown },
+  options: {
+    freeTier: boolean;
+    freeTierCore: ReadonlySet<string>;
+    allowTool?: (name: string) => boolean;
+    restricted: boolean;
+    compact: boolean;
+    heavy?: ReadonlySet<string>;
+  },
+): 'direct' | 'deferred' {
+  if (options.freeTier && !options.freeTierCore.has(tool.name)) return 'deferred';
+  // A tool in the allow list is the whole point of a task-scoped turn, so the heavy set never
+  // Overrides it.
+  if (!options.allowTool && (options.heavy ?? heavyTools).has(tool.name)) return 'deferred';
+  if (
+    !options.allowTool &&
+    ((!options.restricted && !tool.eager) || Boolean(tool.deferred) || options.compact)
+  )
+    return 'deferred';
+  return 'direct';
+}
+
+/** The browser line. It never names a tool the request does not offer. */
+export function browserGuideline(options: { exposed: boolean; offered: boolean }) {
+  if (options.exposed)
+    return 'Use the browser tool for browser calls. In older procedures, browser means this tool.';
+  if (options.offered)
+    return 'Browser calls need the browser tool. It is not declared in this request, so load it with the tool search first, then call it.';
+  return undefined;
+}
 
 function isFinalAnswer(signature: string | undefined) {
   if (!signature?.startsWith('{')) return false;
@@ -345,6 +442,26 @@ function stableRequestCache(
   };
 }
 
+/**
+ * Whether a declared tool carries only the first sentence of its description. One line to
+ * turn off if a model starts filling a tool call in wrongly.
+ */
+const compactToolDeclarations = true;
+
+/**
+ * How many characters of JSON a free-tier turn may spend on declared tools. The
+ * provider caps the whole request (16,000 characters on Pollinations' free tier), so the
+ * block is bounded rather than left to grow with whatever the last turn loaded.
+ */
+const freeTierDeclarationBudget = 4_000;
+/**
+ * The most tools a free-tier turn declares at once.
+ *
+ * Measured 2026-12-09: nine declarations at 2,944 characters put one request at 16,391
+ * characters, 391 over the provider's ceiling, and the turn had nothing left to drop.
+ */
+const freeTierDeclaredCount = 6;
+
 const ownerContextType = 'nod-owner-context';
 
 function isOwnerContext(message: { role: string }) {
@@ -382,7 +499,7 @@ function ownerContextCopies(ownerContext: string | undefined) {
   };
 }
 
-function draft2020Tools(pi: ExtensionAPI) {
+function normalizeToolSchemas(pi: ExtensionAPI) {
   pi.on('context_with_system', ({ messages }) => ({
     messages: messages.map((message) =>
       message.role === 'system' && message.toolsAdded
@@ -390,7 +507,7 @@ function draft2020Tools(pi: ExtensionAPI) {
             ...message,
             toolsAdded: message.toolsAdded.map((tool) => ({
               ...tool,
-              parameters: draft2020Schema(tool.parameters) as typeof tool.parameters,
+              parameters: providerToolSchema(tool.parameters) as typeof tool.parameters,
             })),
           }
         : message,
@@ -629,6 +746,8 @@ export function createPiAgent(options: {
         input = { ...input, ...input.compactInstructions };
       const output = createContextOutput(input.workspace, input.ownerContext?.split('\n', 1)[0]);
       let toolCallCount = 1;
+      let modelCalls = 0;
+      const calledTools: string[] = [];
       let contextUsed = 0;
       const boundedOutput = async (
         name: string,
@@ -645,6 +764,7 @@ export function createPiAgent(options: {
           ? Math.max(0, model.contextWindow - budget.margin - contextUsed)
           : Infinity;
         if (
+          text.length <= toolResultReferenceCharacters &&
           Buffer.byteLength(text) <= budget.toolOutput.maxBytes / toolCallCount &&
           estimateTokens({
             role: 'toolResult',
@@ -720,6 +840,29 @@ export function createPiAgent(options: {
         runtime.streamSimple = (target, context, options) =>
           stream(target, context, { ...options, cacheRetention: 'long' });
       }
+      // A compaction request is the summary itself: it must not be fitted by the rule it exists
+      // To satisfy, and its size must not replace the size of the request it is summarising.
+      let compacting = false;
+      const measured = runtime.streamSimple.bind(runtime);
+      runtime.streamSimple = (target, context, options) => {
+        if (compacting) return measured(target, context, options);
+        const characters = requestCharacters(context);
+        const history = historyCharacters(context);
+        rememberRequestCharacters(input.sessionId, characters);
+        // Older turns are summarised at the size the request guard fits to, not when the model
+        // Window fills: the ceiling the provider refuses is the real limit. The tool budget is
+        // Read from its own numbers, so this moves the summary and leaves the tool fit alone.
+        settings.applyOverrides({
+          compaction: needsSummary(history)
+            ? {
+                enabled: true,
+                reserveTokens: model.contextWindow,
+                keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
+              }
+            : budget.compaction,
+        });
+        return measured(target, context, options);
+      };
       const fallback =
         access && connection && backups.length
           ? createTurnFallback({
@@ -743,6 +886,17 @@ export function createPiAgent(options: {
               failed: (message) => {
                 const usage = observeUsage(message);
                 if (usage) input.onEvent({ ...usage, pricingSignature: usagePricing(message) });
+              },
+              refuse: (candidate, context) => {
+                const decision = providerDecision(
+                  candidate.definition.spec.baseUrl,
+                  context.messages as readonly unknown[],
+                );
+                if (decision.allowed === true) return undefined;
+                console.warn(
+                  `[no-training] ${candidate.definition.choice.name} refused this request: ${decision.reason}`,
+                );
+                return decision.reason;
               },
             })
           : undefined;
@@ -768,6 +922,31 @@ export function createPiAgent(options: {
           input.tools.some((tool) => tool.name === name),
         ),
       ];
+      const freeTier = isFreeTierBaseUrl(access?.definition.spec.baseUrl);
+      // The one gate for owner content, at the point the request would leave the
+      // Process: a provider whose terms allow it to train on what it receives never
+      // Gets a request carrying the owner's files. Ordering the free-tier chain does
+      // Not gate this, because a keyed provider is called through its own adapter.
+      const gate = providerDecision(
+        access?.definition.spec.baseUrl,
+        manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
+      );
+      if (gate.allowed !== true && !fallback) {
+        input.onEvent({ type: 'error', message: gate.reason });
+        throw new Error(gate.reason);
+      }
+      // A free-tier request is capped at a fixed character budget, and the tool declarations
+      // Are most of it. Only the tools a first conversation needs are declared; every other
+      // Tool stays in the loadout as deferred, reachable through mute_tool_search.
+      const freeTierCore = freeTierCoreTools;
+      const exposureOf = (tool: { name: string; eager?: boolean; deferred?: unknown }) =>
+        toolExposure(tool, {
+          freeTier,
+          freeTierCore,
+          allowTool,
+          restricted: input.restricted === true,
+          compact: budget.compact,
+        });
       const tools: ToolDefinition[] = [
         ...sandboxTools.map((definition): ToolDefinition => ({
           ...definition,
@@ -808,7 +987,9 @@ export function createPiAgent(options: {
           label: tool.name.replaceAll('_', ' '),
           description: tool.description,
           parameters: (tool.name === 'send_message' &&
-          (budget.compact || writesCardsUnaided(model.provider, model.id))
+          (budget.compact ||
+            writesCardsUnaided(model.provider, model.id) ||
+            isFreeTierBaseUrl(access?.definition.spec.baseUrl))
             ? {
                 ...tool.parameters,
                 properties: { ...(tool.parameters.properties as object), presentation: openSchema },
@@ -816,7 +997,8 @@ export function createPiAgent(options: {
             : tool.deferred
               ? toolSchema(tool.parameters)
               : tool.parameters) as ToolDefinition['parameters'],
-          ...(!allowTool && ((!input.restricted && !tool.eager) || tool.deferred || budget.compact)
+          ...(exposureOf({ ...tool, name: tool.name === 'browser' ? 'nod_browser' : tool.name }) ===
+          'deferred'
             ? {
                 exposure: 'deferred' as const,
                 namespace: tool.deferred
@@ -885,7 +1067,9 @@ export function createPiAgent(options: {
           },
           ...(input.restricted
             ? []
-            : [createCodemodeExtension({ inlineBudget: 0, models: false })]),
+            : freeTier
+              ? []
+              : [createCodemodeExtension({ inlineBudget: 0, models: false })]),
           ...(deferred
             ? [
                 (pi: ExtensionAPI) =>
@@ -896,11 +1080,29 @@ export function createPiAgent(options: {
                         ...tool,
                         name: 'mute_tool_search',
                         prepareLoadout: ({ declared }) => ({
-                          hiddenDeclarations: declared
-                            .filter(
-                              (entry) => JSON.stringify(entry).length > model.contextWindow * 2,
-                            )
-                            .map((entry) => entry.name),
+                          hiddenDeclarations: [
+                            ...declared
+                              .filter(
+                                (entry) => JSON.stringify(entry).length > model.contextWindow * 2,
+                              )
+                              .map((entry) => entry.name),
+                            ...(freeTier
+                              ? declarationsOverBudget(
+                                  declared,
+                                  // A tool the session just loaded is what the model asked for.
+                                  // Hiding it again is what sends the model back to the search.
+                                  new Set([
+                                    ...freeTierDeclaredTools,
+                                    ...loadedToolsFor(input.sessionId),
+                                  ]),
+                                  freeTierDeclarationBudget,
+                                  {
+                                    countCap: freeTierDeclaredCount,
+                                    preferred: loadedToolsFor(input.sessionId),
+                                  },
+                                )
+                              : []),
+                          ],
                         }),
                         description: tool.description.replaceAll('tool_search', 'mute_tool_search'),
                         execute: async (id, params, signal, update, context) => {
@@ -916,6 +1118,10 @@ export function createPiAgent(options: {
                           );
                           const loaded = (result.details as { loaded?: string[] } | undefined)
                             ?.loaded;
+                          console.log(
+                            `[loaded] from-search=${loaded?.length ?? 0} names=${(loaded ?? []).join(',')}`,
+                          );
+                          if (loaded?.length) rememberLoadedTools(input.sessionId, loaded);
                           if (budget.compact && loaded?.length)
                             return {
                               ...result,
@@ -941,7 +1147,7 @@ export function createPiAgent(options: {
             : []),
           earlierResults(requestStart(manager), earlierResultCharacters(model.contextWindow)),
           recentImages,
-          draft2020Tools,
+          normalizeToolSchemas,
           audioContext(manager, readsNativeAudio(model) && Boolean(input.readAudio)),
           threadPromptCache(input.threadId),
           ...(keepCache || scheduleCache
@@ -953,6 +1159,21 @@ export function createPiAgent(options: {
                 ),
               ]
             : []),
+          (pi: ExtensionAPI) =>
+            pi.on('context', ({ messages }) => {
+              const limit = freeTierPromptTokens(access?.provider ?? options.provider);
+              if (!limit) return;
+              const fit = fitConversation(messages, limit, estimateConversationTokens);
+              if (!fit.dropped) return;
+              input.onEvent({
+                type: 'context_trimmed',
+                dropped: fit.dropped,
+                before: fit.before,
+                after: fit.after,
+                starved: fit.starved,
+              });
+              return { messages: fit.messages };
+            }),
           ownerContextCopies(input.ownerContext),
           (pi: ExtensionAPI) =>
             pi.on('session_before_compact', async ({ preparation, customInstructions, signal }) => {
@@ -979,18 +1200,28 @@ export function createPiAgent(options: {
               } catch (error) {
                 if (signal.aborted) return { cancel: true };
                 const message = error instanceof Error ? error.message : String(error);
-                if (
-                  tokenRateLimit.test(message) ||
-                  (!isContextOverflow({
-                    stopReason: 'error',
-                    errorMessage: message,
-                    provider: selected.provider,
-                  } as AssistantMessage) &&
-                    compaction?.requests.at(-1)?.stopReason !== 'length')
-                ) {
-                  compaction!.error = `Compaction failed: ${message}`;
-                  return { cancel: true };
-                }
+                // A failed summarisation must not cost the owner their reply.
+                // Keep the saved transcript and the current request instead of cancelling.
+                const reason =
+                  tokenRateLimit.test(message) || /\b(?:429|502|503)\b/.test(message)
+                    ? 'rate_limit'
+                    : isContextOverflow({
+                          stopReason: 'error',
+                          errorMessage: message,
+                          provider: selected.provider,
+                        } as AssistantMessage) ||
+                        compaction?.requests.at(-1)?.stopReason === 'length'
+                      ? 'length'
+                      : 'other';
+                console.error(
+                  JSON.stringify({
+                    event: 'compaction_fallback',
+                    reason,
+                    message: message.slice(0, 300),
+                  }),
+                );
+                compactionFallback = reason;
+                compaction!.error = `Compaction failed: ${message}`;
                 const saved = await output.save(
                   [
                     {
@@ -1151,7 +1382,7 @@ export function createPiAgent(options: {
               [...extension.tools.values()].map((tool) => tool.definition),
             ),
           ]
-            .filter((tool) => !budget.compact || tool.exposure !== 'deferred')
+            .filter((tool) => tool.exposure !== 'deferred')
             .flatMap((tool) => tool.promptGuidelines ?? []),
         ),
       ];
@@ -1159,14 +1390,22 @@ export function createPiAgent(options: {
         guidelines.push(
           'Codemode can call workspace, web, app and Mute tools. Every call keeps its normal validation, owner authority, approval and stop checks. Read schemas with searchTools or describeTool when needed. Await every call and inspect its result. Use direct tool calls when you need images.',
         );
-      if (input.tools.some((tool) => tool.name === 'browser'))
-        guidelines.push(
-          'Use nod_browser for browser calls. In older procedures, browser means this tool.',
-        );
+      const browser = browserGuideline({
+        exposed: tools.some((tool) => tool.name === 'nod_browser' && tool.exposure !== 'deferred'),
+        offered: input.tools.some((tool) => tool.name === 'browser'),
+      });
+      if (browser) guidelines.push(browser);
       if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
+      // The full prompt is the default on every endpoint. The lite one is the fallback an
+      // Attempt uses after the provider refused the request for size or quota, and a task
+      // Prompt is never replaced.
+      const basePrompt =
+        input.litePrompt === true && isStandardSystemPrompt(input.systemPrompt)
+          ? liteSystemPrompt()
+          : input.systemPrompt;
       const systemPrompt = guidelines.length
-        ? `${input.systemPrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
-        : input.systemPrompt;
+        ? `${basePrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
+        : basePrompt;
       let sessionModel = model;
       if (connection?.textModel && readsNativeAudio(model)) {
         const textModel = connection.textModel;
@@ -1186,15 +1425,14 @@ export function createPiAgent(options: {
         });
         sessionModel = runtime.getModel(model.provider, id)!;
       }
-      const loaded = new Set(
-        getCurrentTools(
+      const loaded = new Set([
+        ...getCurrentTools(
           manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
         ).map((tool) => tool.name),
-      );
+        ...loadedToolsFor(input.sessionId),
+      ]);
       const directTools = [
-        ...tools
-          .filter((tool) => budget.compact || tool.exposure !== 'deferred' || loaded.has(tool.name))
-          .map((tool) => tool.name),
+        ...declaredTools(tools, loaded, budget.compact),
         ...extensions.extensions.flatMap((extension) =>
           [...extension.tools.entries()]
             .filter(
@@ -1204,11 +1442,15 @@ export function createPiAgent(options: {
             .map(([name]) => name),
         ),
       ];
+      console.log(
+        `[tools] declared=${directTools.length} workspace_read=${directTools.includes('workspace_read') ? 'yes' : 'no'} names=${directTools.join(',')}`,
+      );
       const resumed = !restart && manager.buildSessionContext().messages.length > 0;
       const thinkingLevel =
         access && input.lighterEffort
           ? lighterEffort(access.definition.choice.efforts, access.effort)
           : (access?.effort ?? (input.lighterEffort ? 'low' : 'high'));
+      const cardTypes = cardTypeValues();
       const { session } = await (options.createSession ?? createAgentSession)({
         cwd: input.workspace.path,
         agentDir: directory,
@@ -1216,22 +1458,56 @@ export function createPiAgent(options: {
         model: sessionModel,
         thinkingLevel,
         tools: directTools.map((name) => `+${name}`),
-        customTools: tools,
+        customTools: compactToolDeclarations
+          ? tools.map((tool) =>
+              tool.name === 'send_message'
+                ? briefCardDeclaration(tool, cardTypes)
+                : freeTier
+                  ? briefDeclaration(tool, cardTypes)
+                  : compactDeclaration(tool),
+            )
+          : tools,
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),
         sessionManager: manager,
         settingsManager: settings,
       });
       if (budget.compact && !allowTool) session.setActiveToolsByName(compactTools);
+      for (const name of input.preferTools ?? []) {
+        const preferred = session.getAllTools().find((candidate) => candidate.name === name);
+        const active = session.getActiveToolNames();
+        if (preferred && !active.includes(name)) session.setActiveToolsByName([...active, name]);
+      }
       const activeTools = session.getActiveToolNames();
       const contextBudget = fitFixedOverhead(
         model.contextWindow,
-        budget.compaction,
+        budget.toolBudget,
         session.systemPrompt,
         session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
         ['mute_tool_search', 'send_message', 'apps'],
       );
       if (contextBudget.dropped.length) session.setActiveToolsByName(contextBudget.kept);
+      /*
+       * The tools this turn may offer once nothing is being held back. A turn that has to save
+       * something first holds its reply tool out of the request, and gets it back the moment the
+       * save lands, so the withheld set is read again before every model call.
+       */
+      const heldOut = new Set<string>();
+      const offer = () => {
+        const held = new Set(input.withheldTools?.() ?? []);
+        const current = session.getActiveToolNames();
+        const next = current.filter((name) => !held.has(name));
+        // Only the withheld names change hands; a tool loaded later or kept by the budget survives.
+        for (const name of heldOut) if (!held.has(name) && !next.includes(name)) next.push(name);
+        for (const name of held) if (current.includes(name)) heldOut.add(name);
+        for (const name of heldOut) if (!held.has(name)) heldOut.delete(name);
+        if (input.withheldTools)
+          console.log(`[offer] withheld=${[...held].join(',')} offered=${next.join(',')}`);
+        if (next.length === current.length && next.every((name, at) => name === current[at]))
+          return;
+        session.setActiveToolsByName(next);
+      };
+      offer();
       if (disposed) {
         session.dispose();
         throw new Error('The agent service has stopped.');
@@ -1239,6 +1515,7 @@ export function createPiAgent(options: {
 
       const prepare = session.agent.prepareRequest;
       session.agent.prepareRequest = async (request, signal) => {
+        offer();
         for (const { sourceEntry, messages } of manager.buildSessionProjection().entries) {
           if (messages.length !== 1) continue;
           const message = messages[0]!;
@@ -1327,10 +1604,18 @@ export function createPiAgent(options: {
         early.set(call.id, started);
       };
       let textBlock: number | undefined;
+      // The first sentence is held until its language is checked, so a wrong one is never shown.
+      let held = '';
+      let holding = false;
+      let heldSince = 0;
+      let regenerated = false;
+      let discarded = false;
+      let pendingRegeneration: string | undefined;
       let thinking = { index: -1, text: '', scanned: 0 };
       let contextExhausted = false;
       let compaction:
         { id: string; started: number; error?: string; requests: AssistantMessage[] } | undefined;
+      let compactionFallback: string | undefined;
       const auxiliarySeen = new Set(manager.getEntries().map((entry) => entry.id));
       const usagePricing = (usage: { provider: string; model: string } | undefined) => {
         const target =
@@ -1348,13 +1633,21 @@ export function createPiAgent(options: {
           ),
       });
       const unsubscribe = session.subscribe((event) => {
-        if (event.type === 'compaction_start')
+        if (event.type === 'compaction_start') {
+          compacting = true;
           compaction = { id: randomUUID(), started: performance.now(), requests: [] };
+        }
         if (event.type === 'compaction_end') {
+          compacting = false;
           settings.applyOverrides({ compaction: budget.compaction });
           const target = readsNativeAudio(model) ? (connection?.textModel ?? model) : model;
           const error = compaction?.error ?? event.errorMessage;
-          if (error && event.reason === 'overflow' && (compaction || !contextExhausted))
+          if (
+            error &&
+            !compactionFallback &&
+            event.reason === 'overflow' &&
+            (compaction || !contextExhausted)
+          )
             input.onEvent({
               type: 'error',
               message: `${target.provider} / ${target.id}: ${error}`,
@@ -1407,6 +1700,9 @@ export function createPiAgent(options: {
         }
         if (event.type === 'message_start' && event.message.role === 'assistant') {
           textBlock = undefined;
+          held = '';
+          holding = Boolean(input.replyLanguage);
+          heldSince = 0;
           thinking = { index: -1, text: '', scanned: 0 };
           input.onEvent({ type: 'message_start' });
         }
@@ -1437,8 +1733,28 @@ export function createPiAgent(options: {
             input.onEvent({ type: 'message_start' });
             textBlock = undefined;
           }
-          if (update.type === 'text_delta')
-            input.onEvent({ type: 'text_delta', text: update.delta });
+          if (update.type === 'text_delta') {
+            if (!holding) input.onEvent({ type: 'text_delta', text: update.delta });
+            else if (discarded) held += update.delta;
+            else {
+              if (!held) heldSince = performance.now();
+              held += update.delta;
+              const step = languageStep(held, input.replyLanguage, regenerated);
+              if (step !== 'wait') {
+                const detected = detectReplyLanguage(held);
+                console.log(
+                  `[language] turn=${input.turnId} detected=${detected ?? 'none'} required=${input.replyLanguage ?? 'none'} buffered_chars=${held.length} regenerated=${regenerated ? 'yes' : 'no'} hold_ms=${Math.round(performance.now() - heldSince)}${step === 'mismatch' ? ' mismatch=yes' : ''}`,
+                );
+                if (step === 'regenerate') {
+                  discarded = true;
+                  regenerated = true;
+                } else {
+                  input.onEvent({ type: 'text_delta', text: held });
+                  holding = false;
+                }
+              }
+            }
+          }
           if (update.type === 'thinking_delta' || update.type === 'thinking_end') {
             if (thinking.index !== update.contentIndex)
               thinking = { index: update.contentIndex, text: '', scanned: 0 };
@@ -1458,6 +1774,20 @@ export function createPiAgent(options: {
             1,
             event.message.content.filter((part) => part.type === 'toolCall').length,
           );
+          modelCalls += 1;
+          for (const part of event.message.content)
+            if (part.type === 'toolCall') calledTools.push(part.name);
+          const cap = turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl));
+          const asked = event.message.content.flatMap((part) =>
+            part.type === 'toolCall' ? [part.name] : [],
+          );
+          console.log(
+            `[calls] turn=${input.turnId} n=${modelCalls} cap=${cap} asked=${asked.join(',') || 'none'}`,
+          );
+          if (stopsAtCap(modelCalls, cap, event.message.stopReason)) {
+            input.onEvent({ type: 'final', text: cappedReply(modelCalls, calledTools) });
+            void session.abort();
+          }
           if (
             event.message.stopReason === 'error' &&
             tokenRateLimit.test(event.message.errorMessage ?? '')
@@ -1484,7 +1814,12 @@ export function createPiAgent(options: {
               ...(overflow ? { contextExhausted: true } : {}),
               failure: modelFailure(event.message.errorMessage ?? '', overflow),
             });
-          if (event.message.stopReason === 'stop') {
+          if (event.message.stopReason === 'stop' && discarded) {
+            const wrong = detectReplyLanguage(held) ?? 'another language';
+            discarded = false;
+            held = '';
+            pendingRegeneration = `Your last reply was in ${wrong}. The owner wrote in ${input.replyLanguage}. Answer the same request again in ${input.replyLanguage}, and do not mention this instruction or the earlier attempt.`;
+          } else if (event.message.stopReason === 'stop') {
             const blocks = event.message.content.filter((item) => item.type === 'text');
             const finalBlocks = blocks.filter((item) => isFinalAnswer(item.textSignature));
             input.onEvent({
@@ -1543,6 +1878,13 @@ export function createPiAgent(options: {
         contextBudget,
         turnUsage: () => turnUsage.totals(),
         async prompt(text, images, audio, stablePrefixes) {
+          modelCalls = 0;
+          calledTools.length = 0;
+          regenerated = false;
+          discarded = false;
+          holding = false;
+          held = '';
+          pendingRegeneration = undefined;
           cached.stable = stablePrefixes;
           const owner = input.ownerContext;
           const copy = manager.buildSessionContext().messages.findLast(isOwnerContext);
@@ -1557,10 +1899,22 @@ export function createPiAgent(options: {
                 triggerTurn: true,
               });
             else await session.prompt(text, { images, expandPromptTemplates: false });
+            if (pendingRegeneration) {
+              const again = pendingRegeneration;
+              pendingRegeneration = undefined;
+              await session.prompt(again, { expandPromptTemplates: false });
+            }
           } finally {
             settings.applyOverrides({ compaction: budget.compaction, retry });
             if (dropFailedInput(manager)) session.refreshContext();
           }
+        },
+        activateTool(name: string) {
+          const tool = session.getAllTools().find((candidate) => candidate.name === name);
+          if (!tool) return false;
+          const active = session.getActiveToolNames();
+          if (!active.includes(name)) session.setActiveToolsByName([...active, name]);
+          return true;
         },
         async abort() {
           await session.abort();

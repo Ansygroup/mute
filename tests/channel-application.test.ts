@@ -34,7 +34,7 @@ import {
   type createPreferencesStore,
 } from '../src/server/preferences.ts';
 import { speechVoices } from '../src/shared/speech.ts';
-import { runProcess, serviceEnvironment } from '../src/providers/process.ts';
+import { runChildScript } from '../src/providers/child-script.ts';
 
 test('speech settings explicitly refresh account voices and keep other voices usable during a provider outage', async (t) => {
   let version = 1;
@@ -570,14 +570,8 @@ test(
       await rm(data, { recursive: true, force: true });
     });
     await admin.query('CREATE SCHEMA ' + schema);
-    const result = await runProcess(
-      process.execPath,
-      [
-        '--import',
-        'tsx',
-        '--input-type=module',
-        '--eval',
-        String.raw`
+    const result = await runChildScript(
+      String.raw`
         import assert from 'node:assert/strict';
         import { randomUUID } from 'node:crypto';
         import { setTimeout as delay } from 'node:timers/promises';
@@ -669,11 +663,9 @@ test(
           await application.app.close();
           await pool.end();
         }`,
-      ],
       {
         timeoutMs: 25_000,
         env: {
-          ...serviceEnvironment(),
           DOTENV_CONFIG_PATH: '/dev/null',
           TEST_DATABASE_URL: process.env.TEST_DATABASE_URL,
           NOD_TEST_STARTUP_SCHEMA: schema,
@@ -690,14 +682,8 @@ test(
   'saved voice changes reach the next explicit and automatic audio delivery',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async () => {
-    const result = await runProcess(
-      process.execPath,
-      [
-        '--import',
-        'tsx',
-        '--input-type=module',
-        '--eval',
-        String.raw`
+    const result = await runChildScript(
+      String.raw`
         import assert from 'node:assert/strict';
         import { randomUUID } from 'node:crypto';
         import { mkdtemp, rm } from 'node:fs/promises';
@@ -811,10 +797,9 @@ test(
           await admin.end();
           await rm(data, { recursive: true, force: true });
         }`,
-      ],
       {
         timeoutMs: 25_000,
-        env: { ...serviceEnvironment(), TEST_DATABASE_URL: process.env.TEST_DATABASE_URL },
+        env: { TEST_DATABASE_URL: process.env.TEST_DATABASE_URL },
       },
     );
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
