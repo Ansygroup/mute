@@ -121,5 +121,6 @@ export type TaskSuggestions = {
  * Skippable, so the sentence has to say so instead of reading like an error.
  */
 export function connectionsUnavailable(kind: 'email' | 'calendar'): string {
-  return `${kind === 'email' ? 'Email' : 'Calendar'} connections aren’t available right now. You can add one later in Settings.`;
+  const label = kind === 'email' ? 'Email' : 'Calendar';
+  return `${label} connections aren’t available right now. Linking an app needs a connection service: set NOD_COMPOSIO_PROXY_URL on the server and restart Mute. You can continue without it and connect later in Settings.`;
 }

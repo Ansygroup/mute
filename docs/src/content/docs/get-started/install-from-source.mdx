@@ -84,6 +84,18 @@ Keep the key with your backup; saved credentials can't be read without it. If en
 </TabItem>
 </Tabs>
 
+## Connect your apps (optional)
+
+Linking Gmail, Outlook, Calendar, Slack or another app goes through a connection service. Mute ships without one, so the email and calendar steps in the first run say connections aren't available and offer to continue without them.
+
+To turn app connections on, set the service's address in `.env` in the `nod` folder and restart Mute:
+
+```sh title=".env"
+NOD_COMPOSIO_PROXY_URL=https://your-connection-service.example
+```
+
+Use an HTTPS origin with no path, query or fragment; plain HTTP is only for `localhost`, `127.0.0.1` or `[::1]` while you develop. The service operator configures the Composio project and the app permissions, and those credentials never enter Mute's configuration. See [Apps and Composio](/deploy/configuration/#apps-and-composio) and [Apps](/connect/apps/).
+
 ## Start Mute
 
 <Steps>

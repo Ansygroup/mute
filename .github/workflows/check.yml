@@ -206,6 +206,77 @@ jobs:
             esac
           done
 
+  # The first run as a person meets it: a real boot, a real browser, the three screens from the
+  # First-run report (server token, email connection, onboarding that stalls). Synthetic only: no
+  # Model call, no account linking, and the access key this run generates is proven off the page
+  # Before any screenshot is taken. It reports its own result on the pull request; whether a red
+  # Here should block the merge rollup is a separate decision, so `check` does not need it yet.
+  first-run:
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Mute with docker compose
+        run: |
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+          docker compose ps
+      - name: Drive the first run in a browser
+        env:
+          FIRST_RUN_ORIGIN: http://127.0.0.1:4310
+          FIRST_RUN_LOG: mute.log
+          FIRST_RUN_OUT: first-run-evidence
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
+          export CHROME_BIN
+          node scripts/first-run-acceptance.mjs
+      - name: Collect the boot log with the access key removed
+        if: always()
+        run: |
+          mkdir -p first-run-evidence
+          sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-evidence/mute.log || true
+          grep -c 'access=' first-run-evidence/mute.log || true
+      - name: Prove the evidence carries no access value
+        id: sanitize
+        if: always()
+        run: |
+          key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
+          test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
+          if grep -rlF -- "$key" first-run-evidence/ 2>/dev/null; then
+            echo "::error::the access value is in the evidence; refusing to upload it"
+            exit 1
+          fi
+          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
+          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-evidence/ 2>/dev/null; then
+            echo "::error::the encoded access value is in the evidence; refusing to upload it"
+            exit 1
+          fi
+          echo "evidence carries no access value"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.sanitize.outcome == 'success'
+        with:
+          name: first-run-evidence
+          path: first-run-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop and remove
+        if: always()
+        run: docker compose down -v
+
   # The live browser tests start a browser daemon. Inside three shards that meant three daemons at
   # Once, and on the first sharded run one of them ran out of resources (`os error 11`, EAGAIN) and
   # Failed a test that passes on its own. They run here, once, after the shards, so the daemon starts
