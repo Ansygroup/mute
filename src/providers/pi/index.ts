@@ -257,7 +257,13 @@ function webParameters<T>(schema: T): T {
   } as T;
 }
 
-const openSchema = { type: 'object', additionalProperties: true };
+/**
+ * What a tool argument the provider must not validate is declared as. `null` is in the list
+ * because a model with nothing to show writes `presentation: null`, and an object-only schema
+ * failed the whole turn: measured 2026-12-10, "parameters for tool send_message did not match
+ * schema: errors: ['/presentation': expected object, but got null]".
+ */
+export const openSchema = { type: ['object', 'null'], additionalProperties: true };
 const asideCard = 'nodCard';
 
 function setCardAside(args: unknown) {
