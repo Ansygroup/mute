@@ -6,7 +6,7 @@ import { createSkillLibrary } from '../src/providers/pi/skills.ts';
 import { coreSkills } from '../src/runtime/prompt.ts';
 import { fileURLToPath } from 'node:url';
 import { posix } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { runProcess } from '../src/providers/process.ts';
@@ -263,6 +263,9 @@ if (import.meta.main) {
     ],
     coreSkills,
   );
+  const runtimeOnly = new Set<string>();
+  let runtimeLinks = 0;
+  const coreSkillsRoot = fileURLToPath(new URL('../src/runtime/skills/', import.meta.url));
   for (const name of [...coreSkills, ...library.catalog.map((skill) => skill.name)]) {
     const pending = ['SKILL.md'];
     const checked = new Set<string>();
@@ -270,13 +273,37 @@ if (import.meta.main) {
       const path = pending.pop()!;
       if (checked.has(path)) continue;
       checked.add(path);
-      const { content } = library.read(name, path);
-      for (const match of content.matchAll(/\[[^\]]*\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)/g)) {
+      let content: string;
+      try {
+        ({ content } = library.read(name, path));
+      } catch (error) {
+        // A skill may point at a file the owner keeps in their own skills directory at runtime.
+        // Such a file, like conventions/quality.md or _output-rules.md, is absent from the repository by design.
+        // It is counted and printed, never failed.
+        // Any other missing target is a broken reference and still fails the check.
+        const target = posix.normalize(posix.join(name, path));
+        const ownerKept =
+          target.startsWith('conventions/') || posix.basename(target).startsWith('_');
+        if (ownerKept) {
+          runtimeLinks += 1;
+          runtimeOnly.add(target);
+          continue;
+        }
+        // A link to another skill's file is a real reference. It exists or the check fails.
+        if (existsSync(join(coreSkillsRoot, target))) continue;
+        throw error;
+      }
+      // A link inside a code span or a fenced block is an example of link syntax, not a reference.
+      const prose = content.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
+      for (const match of prose.matchAll(/\[[^\]]*\]\(([^)\s]+\.md(?:#[^)\s]*)?)\)/g)) {
         if (/^[a-z]+:|^\//i.test(match[1])) continue;
         pending.push(posix.join(posix.dirname(path), decodeURIComponent(match[1].split('#')[0])));
       }
     }
   }
+  console.log(
+    `skills: ${runtimeLinks} links to ${runtimeOnly.size} files the owner keeps outside this repository.`,
+  );
   for (const app of apps as BundledApp[]) {
     await checkAppContract(app);
     console.log(`${app.slug}: format, read, authentication, errors, rate limit, and Stop passed.`);
