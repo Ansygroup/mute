@@ -12,6 +12,7 @@ import {
 import { DEV_BUNDLER_IGNORED, devBundlerEnabled } from './dev-bundler.ts';
 import { accessKey } from './access.ts';
 import { createApplication, createDefaultAdapters } from './composition.ts';
+import { reachesApp } from './dev-passthrough.ts';
 import { createComputerReadiness } from './computer-readiness.ts';
 import { instrumentFetch } from './request-log.ts';
 import { enforceRequestBudget } from '../shared/request-budget.ts';
@@ -106,7 +107,7 @@ if (devBundlerEnabled({ developmentMode, desktopMode })) {
   });
   await app.register((await import('@fastify/middie')).default);
   app.use((request, response, next) =>
-    request.url?.startsWith('/api/') ? next() : vite.middlewares(request, response, next),
+    reachesApp(request.url) ? next() : vite.middlewares(request, response, next),
   );
   app.addHook('preClose', async () => {
     await vite.close();
@@ -118,7 +119,7 @@ if (devBundlerEnabled({ developmentMode, desktopMode })) {
     wildcard: false,
   });
   app.setNotFoundHandler((request, reply) =>
-    request.url.startsWith('/api/')
+    reachesApp(request.url)
       ? reply.code(404).send({ error: 'Route not found.' })
       : reply.sendFile('index.html'),
   );
