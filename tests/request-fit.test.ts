@@ -18,14 +18,17 @@ test('a request inside the budget is sent as it is', () => {
   assert.equal(fitted.dropped, 0);
 });
 
-// The fixture that used to lose eight of its twelve messages now refuses the turn instead.
-test('a request that would lose more than a fifth of its messages is refused', () => {
+// The history budget decides how much of a conversation may go; a fifth of the messages is not
+// A limit of its own. The fixture that used to lose eight of its twelve messages is now trimmed
+// To the budget and sent.
+test('a request that has to lose more than a fifth of its messages is trimmed, not refused', () => {
   const messages = [system, ...turn(1), ...turn(2), ...turn(3), ...turn(4), ...turn(5), user];
   const raw = body(messages);
   const fitted = fitRequest(raw, 16_000);
-  assert.equal(fitted.refused, true);
-  assert.equal(fitted.body, raw);
-  assert.ok(fitted.allowedDrop > 0);
+  assert.equal(fitted.refused, false);
+  assert.equal(fitted.trimmed, true);
+  assert.ok(fitted.dropped > 0);
+  assert.equal(fitted.fits, true);
   assert.ok(fitted.dropped <= fitted.allowedDrop);
 });
 

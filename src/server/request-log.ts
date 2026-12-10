@@ -28,13 +28,15 @@ export const REQUEST_SIZE_LIMIT = 15_500;
 export const REQUEST_HARD_LIMIT = 16_000;
 
 /**
- * The share of a request's messages a guard may drop before it refuses the turn.
+ * The share of the provider's ceiling a request is built to.
  *
- * Measured 2026-12-09: one free-tier turn carried 103,797 characters and the guard removed
- * 420 messages in a single request. A turn that loses that much of its conversation is not
- * being protected, it is being erased, and the model answers as if the work never happened.
+ * A request that lands exactly on the ceiling has no room for a tool result or an extra
+ * message the turn adds after the body is built, so it is fitted to 92% of the ceiling and
+ * the rest is headroom. The history budget is whatever is left after the system message,
+ * the newest message and the tools, so a long conversation cannot spend the whole ceiling
+ * on history and leave the fixed part nowhere to go.
  */
-export const dropShare = 0.2;
+export const requestTargetShare = 0.92;
 
 /** What fitting one request came to: the body to send and the size it started at. */
 export type FittedRequest = {
@@ -48,6 +50,11 @@ export type FittedRequest = {
   providerCharacters: number;
   /** Whether a provider that counts messages and tools will take the fitted body. */
   fits: boolean;
+  /** The system message, the newest message and the tools: what no drop can remove. */
+  fixedCharacters?: number;
+  /** What was left of the target for history, and the target itself. */
+  historyBudget?: number;
+  target?: number;
   /** Whether the request needed more dropped than a turn may lose, so it is not sent. */
   refused: boolean;
   /** How many messages this request was allowed to drop. */
@@ -172,8 +179,38 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
   // The same call with the same result says nothing new the second time.
   // A turn that repeats a call would otherwise carry the same result once per call.
   const { messages, deduped } = dropRepeatedPairs(parsedMessages);
-  if (deduped === 0 && body.length <= limit) return unchanged;
-  if (body.length <= limit) {
+  // The budget is the ceiling minus the fixed part: the system message, the newest message
+  // And the tools are never dropped, so the history can only have what is left. The fixed part
+  // Is measured as the body it will be sent as, envelope included, because that is what a
+  // Provider counts; measuring the pieces separately would leave the envelope uncounted.
+  const target = Number.isFinite(limit) ? Math.floor(limit * requestTargetShare) : limit;
+  const keepFirst = messages[0];
+  const keepLast = messages[messages.length - 1];
+  const fixedCharacters = JSON.stringify({
+    ...parsed,
+    messages: [keepFirst, keepLast],
+  }).length;
+  const historyBudget = target - fixedCharacters;
+  if (historyBudget <= 0) {
+    return {
+      body,
+      before: body.length,
+      after: body.length,
+      dropped: 0,
+      deduped,
+      trimmed: false,
+      providerCharacters: providerCharactersOf(parsed),
+      fits: false,
+      refused: true,
+      allowedDrop: 0,
+      fixedCharacters,
+      historyBudget,
+      target,
+    };
+  }
+  if (deduped === 0 && body.length <= target)
+    return { ...unchanged, fits: true, fixedCharacters, historyBudget, target };
+  if (body.length <= target) {
     const dedupedBody = JSON.stringify({ ...parsed, messages });
     const dedupedCharacters = providerCharactersOf({ ...parsed, messages });
     return {
@@ -184,15 +221,15 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       deduped,
       trimmed: true,
       providerCharacters: dedupedCharacters,
-      fits: dedupedCharacters <= limit,
+      fits: dedupedBody.length <= target,
       refused: false,
       allowedDrop: 0,
     };
   }
-  const allowedDrop = Math.max(1, Math.floor(messages.length * dropShare));
-  const keepFirst = messages[0];
-  const keepLast = messages[messages.length - 1];
   let middle = messages.slice(1, -1);
+  // The fifth-of-the-conversation limit is gone: the history budget above already decided how
+  // Much history this request could carry, so what is left of it may go to make the turn fit.
+  const allowedDrop = middle.length;
   let dropped = 0;
   let trimmed = false;
   const sizeOf = () =>
@@ -200,11 +237,11 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
   // Cut a message bigger than half the budget instead of dropping it.
   // The newest tool result is cut last: a cut answer read as a missing one loops the model.
   const newestResult = [...middle].reverse().find((message) => message.role === 'tool');
-  for (let pass = 0; pass < 4 && sizeOf() > limit; pass += 1) {
+  for (let pass = 0; pass < 4 && sizeOf() > target; pass += 1) {
     const marker = '\n[truncated to fit the provider budget]';
     const candidates = [keepLast, ...middle]
       .filter(
-        (message) => typeof message.content === 'string' && message.content.length > limit / 2,
+        (message) => typeof message.content === 'string' && message.content.length > target / 2,
       )
       .sort((a, b) => {
         const newest = Number(a === newestResult) - Number(b === newestResult);
@@ -215,7 +252,7 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     let cut = false;
     for (const message of candidates) {
       const content = message.content as string;
-      const overflow = sizeOf() - limit;
+      const overflow = sizeOf() - target;
       if (overflow <= 0) break;
       const keep = Math.max(0, content.length - overflow - marker.length - 64);
       if (keep >= content.length) continue;
@@ -243,15 +280,20 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     }
     units.push([message]);
   }
-  while (units.length > 0 && sizeOf() > limit && dropped + (units[0]?.length ?? 0) <= allowedDrop) {
+  while (
+    units.length > 0 &&
+    sizeOf() > target &&
+    dropped + (units[0]?.length ?? 0) <= allowedDrop
+  ) {
     const [removed] = units.splice(0, 1);
     dropped += removed?.length ?? 0;
     trimmed = true;
     // The size is measured on what is left, so the loop stops as soon as the request fits.
     middle = units.flat();
   }
-  // More than a fifth of the conversation is a different turn, so this one is not sent.
-  if (sizeOf() > limit) {
+  // Everything droppable is gone and the fixed part alone is still over the target, so this
+  // Turn is not sent: the budget, not a fixed share of the messages, decides what may go.
+  if (sizeOf() > target) {
     return {
       body,
       before: body.length,
@@ -263,6 +305,9 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       fits: false,
       refused: true,
       allowedDrop,
+      fixedCharacters,
+      historyBudget,
+      target,
     };
   }
   middle = units.flat();
@@ -289,9 +334,13 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     deduped,
     trimmed,
     providerCharacters,
-    fits: providerCharacters <= limit,
+    // The fit is measured on the body as it will be sent, which is what a provider counts.
+    fits: out.length <= target,
     refused: false,
     allowedDrop,
+    fixedCharacters,
+    historyBudget,
+    target,
   };
 }
 
@@ -420,7 +469,11 @@ export function instrumentFetch(
         log(
           `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${limit}`,
         );
-        const message = `This turn needs ${fitted.dropped} messages dropped to fit ${limit} characters, and a turn may lose ${fitted.allowedDrop}. It stops here with its conversation intact; start a new turn to continue.`;
+        const fixed = fitted.fixedCharacters ?? 0;
+        const message =
+          fitted.historyBudget !== undefined && fitted.historyBudget <= 0
+            ? `The system prompt, the newest message and the tool declarations take ${fixed} characters, which leaves no room under this provider's ${fitted.target ?? limit} character budget for any history. The turn stops here with its conversation intact; shorten the system prompt or start a new turn.`
+            : `This turn needs ${fitted.dropped} earlier messages dropped to fit ${fitted.target ?? limit} characters, and it did not come under. It stops here with its conversation intact; start a new turn to continue.`;
         return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
           status: 413,
           headers: { 'content-type': 'application/json' },
