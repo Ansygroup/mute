@@ -7,10 +7,10 @@ import {
 } from '../shared/date-locale.ts';
 
 export function currentUserTime(timeZone: string | undefined, now = new Date()) {
-  const utc = `Current UTC time: ${now.toISOString()}.`;
+  const utc = `Current UTC time: ${now.toISOString().slice(0, 16)}Z.`;
   if (!timeZone) return `${utc} User time zone: unknown, so ask before relying on local time.`;
   const local = localTimestamp(timeZone, now);
-  return `Current local time: ${local}. User time zone: ${timeZone}.`;
+  return `Current local time: ${local} (${timeZone}). ${utc}`;
 }
 
 export function localResultTimes(texts: string[], timeZone: string | undefined, jsonLines = false) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   MEASURED_REQUEST_CHARACTERS,
+  withoutEarlierTimes,
   fitRequestBody,
   requestCharacterCeiling,
   withoutOldestHistory,
@@ -363,4 +364,39 @@ test('history goes before a loaded tool does', () => {
   assert.ok(fitted.droppedHistory > 0);
   assert.deepEqual(fitted.droppedTools, [], 'the tool the turn needed stayed');
   assert.equal(fitted.overCap, false);
+});
+
+const clock =
+  'Current local time: 2026-12-10 10:42 Africa/Cairo. Current UTC time: 2026-12-10T08:42Z.';
+const turnWithClock = (body: string) => ({ role: 'user', content: `${clock}\n${body}` });
+
+// Measured 2026-12-10: a conversation carried five turns put five clock lines in one request,
+// And the whole request came to 21,762 characters against a 16,000 cap.
+test('only the newest clock line stays', () => {
+  const { messages, characters } = withoutEarlierTimes([
+    turnWithClock('one'),
+    turnWithClock('two'),
+    turnWithClock('three'),
+  ]);
+  assert.equal(characters > 0, true);
+  const carrying = messages.filter((message) => String(message.content).includes('Current local'));
+  assert.equal(carrying.length, 1);
+  assert.match(String(messages[2]?.content), /Current local time/);
+  assert.equal(messages[0]?.content, 'one');
+  assert.equal(messages[1]?.content, 'two');
+});
+
+test('a conversation with one clock line is unchanged', () => {
+  const before = [turnWithClock('only')];
+  const { messages, characters } = withoutEarlierTimes(before);
+  assert.equal(characters, 0);
+  assert.deepEqual(messages, before);
+});
+
+test('a message without a clock line is untouched', () => {
+  const { messages } = withoutEarlierTimes([
+    { role: 'user', content: 'plain' },
+    turnWithClock('x'),
+  ]);
+  assert.equal(messages[0]?.content, 'plain');
 });
