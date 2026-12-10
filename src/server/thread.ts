@@ -95,6 +95,7 @@ import {
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
+import { deferredReply } from '../shared/deferred-reply.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
 import {
   runCeilingCalls,
@@ -3409,6 +3410,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (!['succeeded', 'waiting_credentials', 'waiting_user'].includes(result.status))
       throw new Error('Invalid turn result.');
+    // A reply that only promises the work is not a result: the turn is recorded as failed with
+    // The phrase that gave it away, so no later measurement counts it as a capability that worked.
+    if (result.status === 'succeeded' && !result.toolsRan) {
+      const deferred = deferredReply(result.spokenReply ?? '');
+      if (deferred)
+        throw Object.assign(
+          new Error(`The turn ended with a promise instead of a result: ${deferred}`),
+          { deferred: true },
+        );
+    }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
     if (taskContext && result.completed) await dependencies.settleTask?.(ref, result.completed);
