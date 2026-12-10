@@ -259,12 +259,14 @@ test(
     const sourceOf = async (turnId: string) =>
       (await pool.query("SELECT id FROM messages WHERE turn_id=$1 AND role='user'", [turnId]))
         .rows[0].id as string;
-    const notices = async () =>
+    // Scoped to one turn: the fixture runs many turns for one owner, and an owner-wide read made
+    // This assertion depend on which other turn had posted last, so it passed or failed by timing.
+    const notices = async (turnId: string) =>
       (
         await pool.query(
           `SELECT m.id,m.owner_id,m.thread_id,m.turn_id FROM messages m
-         WHERE m.role='assistant' AND m.text<>ALL($1::text[])`,
-          [[...finalTexts]],
+         WHERE m.turn_id=$2 AND m.role='assistant' AND m.text<>ALL($1::text[])`,
+          [[...finalTexts], turnId],
         )
       ).rows;
     const view = async () =>
@@ -396,7 +398,7 @@ test(
           (await pool.query('SELECT 1 FROM approvals WHERE turn_id=$1', [turnId])).rowCount,
           0,
         );
-        assert.deepEqual(await notices(), []);
+        assert.deepEqual(await notices(turnId), []);
       };
       rememberAnswer = () => ({
         ops: [
