@@ -31,14 +31,14 @@ interface Usage {
   total_tokens?: number;
 }
 
-async function ask(key: string, prompts: readonly string[]): Promise<Usage> {
+async function ask(key: string, prompts: readonly string[], systemPrompt = system): Promise<Usage> {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,
       messages: [
-        { role: 'system', content: system },
+        { role: 'system', content: systemPrompt },
         ...prompts.map((content) => ({ role: 'user', content })),
       ],
     }),
@@ -48,12 +48,29 @@ async function ask(key: string, prompts: readonly string[]): Promise<Usage> {
   return body.usage ?? {};
 }
 
+/**
+ * The brief a worker gets instead of the product's own system prompt: what to do, what it may
+ * read, what the answer looks like, and when to stop. Nothing about the product's personality or
+ * the conversation, because a worker never sees either.
+ */
+function brief(task: string): string {
+  return [
+    'You are a worker on one task. You do not see the conversation and you have no tools.',
+    `Task: ${task}`,
+    'Files you may read: none. If you need a fact, it is in this brief or you say you do not know.',
+    'Output: at most three lines, one per point, no preamble and no closing sentence.',
+    'Stop: as soon as the lines are written. Do not add examples, headers or alternatives.',
+  ].join('\n');
+}
+
 const key = process.env.GROQ_API_KEY;
 if (!key) throw new Error('GROQ_API_KEY is not set.');
 
 const before = await ask(key, [tasks.join('\n\n')]);
 const after: Usage[] = [];
 for (const task of tasks) after.push(await ask(key, [task]));
+const briefed: Usage[] = [];
+for (const task of tasks) briefed.push(await ask(key, ['Begin.'], brief(task)));
 
 const sum = (field: keyof Usage) => after.reduce((total, usage) => total + (usage[field] ?? 0), 0);
 
@@ -73,6 +90,13 @@ console.log(
         completion: sum('completion_tokens'),
         total: sum('total_tokens'),
         perTask: after.map((usage) => usage.total_tokens ?? 0),
+      },
+      briefed: {
+        briefChars: brief(tasks[0]).length,
+        prompt: briefed.reduce((total, usage) => total + (usage.prompt_tokens ?? 0), 0),
+        completion: briefed.reduce((total, usage) => total + (usage.completion_tokens ?? 0), 0),
+        total: briefed.reduce((total, usage) => total + (usage.total_tokens ?? 0), 0),
+        perTask: briefed.map((usage) => usage.total_tokens ?? 0),
       },
     },
     null,
