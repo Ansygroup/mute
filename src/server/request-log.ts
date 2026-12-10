@@ -457,7 +457,7 @@ export function describeRequest(url: string, body: string): string[] {
     .sort((a, b) => b[1] - a[1]);
   const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
   lines.push(
-    `[parts] total=${body.length} messages=${JSON.stringify(messages).length} tools=${JSON.stringify(tools).length} count=${tools.length}`,
+    `[parts] total=${body.length} messages=${JSON.stringify(messages).length} tools=${JSON.stringify(tools).length} count=${tools.length} msgs=${messages.length}`,
   );
   lines.push(
     `[tools] ${sizes
@@ -591,6 +591,23 @@ export function instrumentFetch(
       lastCallAt.set(provider, Date.now());
     }
     const response = await original(input as never, send as never);
+    if (response.ok) {
+      // A successful answer carries the token counts the provider billed.
+      // Recorded so a request's size can be read in tokens, not only in characters.
+      const clone = (response as Response).clone;
+      if (typeof clone !== 'function') return response;
+      void response
+        .clone()
+        .json()
+        .then((parsed: { usage?: { prompt_tokens?: number; completion_tokens?: number } }) => {
+          const usage = parsed?.usage;
+          if (usage?.prompt_tokens === undefined && usage?.completion_tokens === undefined) return;
+          log(
+            `[usage] ${provider} prompt=${usage.prompt_tokens ?? 0} completion=${usage.completion_tokens ?? 0}`,
+          );
+        })
+        .catch(() => {});
+    }
     if (!response.ok) {
       tally.failed += 1;
       if (response.status === 413) tally.rejected += 1;
@@ -598,6 +615,12 @@ export function instrumentFetch(
         const count = (rateLimitCounts.get(provider) ?? 0) + 1;
         rateLimitCounts.set(provider, count);
         log(`[provider] ${provider} 429 n=${count}`);
+        // The limit the provider applied and what it says is left, so a 429 is a number.
+        const header = (name: string) =>
+          typeof response.headers?.get === 'function' ? (response.headers.get(name) ?? '-') : '-';
+        log(
+          `[limit] ${provider} tokens=${header('x-ratelimit-limit-tokens')} remaining=${header('x-ratelimit-remaining-tokens')} retry_after=${header('retry-after')}`,
+        );
       }
       log(`[request] ${provider} failed ${response.status} at ${size} characters`);
     }
