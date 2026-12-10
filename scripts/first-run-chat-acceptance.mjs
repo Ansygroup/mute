@@ -33,48 +33,42 @@ const record = (step, detail) => {
 try {
   await browser.navigate(`${origin}/#access=${key}`);
 
-  // The walk reads the step the page marks itself with and presses whichever footer control moves
-  // That step on, so it follows the journey instead of a list of labels that the screens can rename.
-  // It stops when the message field is on screen, which is the thread itself.
+  // The walk reads the step the page marks itself with and presses whichever control moves that
+  // Step on, so it follows the journey instead of a list of labels that the screens can rename. It
+  // Stops when the composer is on screen, which is the thread itself.
   const walk = await browser.walkSteps({
-    until: async () => Boolean(await browser.evaluate("!!document.querySelector('textarea')")),
+    until: async () => Boolean(await browser.composer()),
     timeoutMs: 120_000,
   });
   if (!walk.reached) {
     await browser.shot('01-no-chat.png');
-    record('chat-not-reached', { steps: walk.steps, ...(await browser.diagnostics()) });
+    record('chat-not-reached', {
+      steps: walk.steps,
+      presses: walk.presses,
+      ...(await browser.diagnostics()),
+    });
     throw new Error(
-      `chat thread: no message field after the steps ${walk.steps.join(' -> ') || 'none'}. Visible text: ${
+      `chat thread: no composer after the steps ${walk.steps.join(' -> ') || 'none'}. Visible text: ${
         (await browser.visibleText()).slice(0, 200) || 'nothing on screen'
       }`,
     );
   }
-  record('onboarding-walked', { steps: walk.steps });
+  record('onboarding-walked', { steps: walk.steps, presses: walk.presses });
   const chat = await browser.visibleText();
   await browser.shot('01-chat-thread.png');
   record('chat-opened', { composerVisible: true, text: redact(chat.slice(0, 300)) });
 
-  await browser.fill('textarea', prompt);
+  // The composer is a contenteditable element on this build, so typing goes in as browser text
+  // Input after focusing it, and the message goes out on Enter: both are what a person does, and
+  // Neither depends on a button label.
+  const composer = await browser.typeMessage(prompt);
   await browser.shot('02-message-typed.png');
-
-  // Send through the composer itself rather than a button label: the field's own form carries the
-  // Submit, and a renamed button leaves that path alone.
-  const sent = await browser.evaluate(`(() => {
-    const field = document.querySelector('textarea');
-    if (!field) return 'no-composer';
-    const form = field.closest('form');
-    if (form) {
-      form.requestSubmit();
-      return 'form-submit';
-    }
-    const button = field.parentElement?.querySelector('button:not([disabled])');
-    if (!button) return 'no-submit';
-    button.click();
-    return 'button-click';
-  })()`);
+  const typed = await browser.evaluate(
+    "document.querySelector('[contenteditable=\"true\"], textarea')?.innerText?.slice(0, 120) ?? ''",
+  );
+  record('message-typed', { composer, typed: redact(typed) });
+  const sent = await browser.submitMessage();
   record('message-sent', { via: sent });
-  if (sent === 'no-composer' || sent === 'no-submit')
-    throw new Error(`the composer could not send: ${sent}`);
 
   const answered = await browser.waitForText(expected, 'synthetic reply');
   await browser.shot('03-reply-visible.png');
