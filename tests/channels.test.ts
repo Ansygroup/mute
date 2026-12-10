@@ -5856,7 +5856,10 @@ test(
           () => 'resolved',
           () => 'aborted',
         ),
-      delay(300).then(() => 'hung'),
+      // The abort timer is 50ms; this waits for it without timing the runner.
+      // Measured 2026-12-10: at 300ms the abort lost the race on a loaded shard.
+      // The test then reported `hung`, which reads like a hung request, not a slow scheduler.
+      delay(2_000).then(() => 'hung'),
     ]);
     assert.equal(tgOutcome, 'aborted');
 
@@ -5872,7 +5875,10 @@ test(
           () => 'resolved',
           () => 'aborted',
         ),
-      delay(300).then(() => 'hung'),
+      // The abort timer is 50ms; this waits for it without timing the runner.
+      // Measured 2026-12-10: at 300ms the abort lost the race on a loaded shard.
+      // The test then reported `hung`, which reads like a hung request, not a slow scheduler.
+      delay(2_000).then(() => 'hung'),
     ]);
     assert.equal(waOutcome, 'aborted');
     assert.deepEqual(seenSignals, [true, true]);
