@@ -376,6 +376,22 @@ function providerOf(url: string): string {
 // One line per distinct size: a request that keeps growing says so once per new size.
 const oversizeLogged = new Set<number>();
 
+/**
+ * The tool block one provider request carries: how many tools and how many characters, so the
+ * tool loadout can be measured on the wire from a running server instead of by hand.
+ */
+export function toolBlockSize(body: string): { characters: number; count: number } | undefined {
+  let parsed: { tools?: unknown };
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  const tools = Array.isArray(parsed.tools) ? parsed.tools : [];
+  if (tools.length === 0) return undefined;
+  return { characters: JSON.stringify(tools).length, count: tools.length };
+}
+
 export function describeRequest(url: string, body: string): string[] {
   const lines = [`[body] ${url} ${body.length} characters`];
   let parsed: {
@@ -437,6 +453,10 @@ export function instrumentFetch(
     const tally = tallyFor(provider);
     tally.requests += 1;
     const size = typeof body === 'string' ? body.length : 0;
+    if (typeof body === 'string') {
+      const block = toolBlockSize(body);
+      if (block) log(`[toolblock] ${provider} characters=${block.characters} count=${block.count}`);
+    }
     if (typeof body === 'string' && size > REQUEST_SIZE_LIMIT) {
       tally.overLimit += 1;
       if (!oversizeLogged.has(size)) {
