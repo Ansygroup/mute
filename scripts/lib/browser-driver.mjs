@@ -105,47 +105,80 @@ class Cdp {
 }
 
 export async function openBrowser({ outDir, redact, carries, width = 1440, height = 900 }) {
-  const profile = mkdtempSync(path.join(tmpdir(), 'mute-browser-'));
-  const chrome = spawn(
-    chromeBinary(),
-    [
-      '--headless=new',
-      '--no-sandbox',
-      '--disable-gpu',
-      '--disable-dev-shm-usage',
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-extensions',
-      '--remote-debugging-port=0',
-      '--remote-allow-origins=*',
-      `--user-data-dir=${profile}`,
-      'about:blank',
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] },
-  );
-  let chromeError = '';
-  chrome.stderr.on('data', (chunk) => (chromeError += String(chunk)));
-  const portFile = path.join(profile, 'DevToolsActivePort');
-  let port;
-  let browserPath;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      const [first, second] = readFileSync(portFile, 'utf8').split('\n');
-      port = Number(first);
-      browserPath = second?.trim();
-      if (port && browserPath) break;
-    } catch {
-      // The file appears once the browser is listening.
+  // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
+  // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
+  // Browser killed before it opens a port writes no line anywhere. Measured need: run 48653612083
+  // Job 149535894730 failed with `the browser never reported a debugging port:` and nothing after
+  // The colon, so the job could not say whether Chrome exited, crashed or was killed.
+  async function launch() {
+    const profile = mkdtempSync(path.join(tmpdir(), 'mute-browser-'));
+    const chrome = spawn(
+      chromeBinary(),
+      [
+        '--headless=new',
+        '--no-sandbox',
+        '--disable-gpu',
+        '--disable-dev-shm-usage',
+        '--no-first-run',
+        '--no-default-browser-check',
+        '--disable-extensions',
+        '--remote-debugging-port=0',
+        '--remote-allow-origins=*',
+        `--user-data-dir=${profile}`,
+        'about:blank',
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+    let stderr = '';
+    chrome.stderr.on('data', (chunk) => (stderr += String(chunk)));
+    let ended;
+    chrome.on('exit', (code, signal) => (ended = { code, signal }));
+    chrome.on('error', (error) => (ended = { error: error.message }));
+    const portFile = path.join(profile, 'DevToolsActivePort');
+    const started = Date.now();
+    let port;
+    let browserPath;
+    while (Date.now() - started < 10_000 && !ended) {
+      try {
+        const [first, second] = readFileSync(portFile, 'utf8').split('\n');
+        port = Number(first);
+        browserPath = second?.trim();
+        if (port && browserPath) break;
+      } catch {
+        // The file appears once the browser is listening.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  if (!port || !browserPath) {
+    const waited = Date.now() - started;
+    if (port && browserPath) return { ok: true, chrome, profile, port, browserPath };
     chrome.kill('SIGKILL');
     rmSync(profile, { recursive: true, force: true });
-    throw new Error(`the browser never reported a debugging port: ${chromeError.slice(0, 400)}`);
+    const why = ended
+      ? ended.error
+        ? `the browser could not start: ${ended.error}`
+        : `the browser exited with code ${ended.code} and signal ${ended.signal}`
+      : `the browser was still running after ${waited}ms without opening a port`;
+    return { ok: false, why, stderr: stderr.trim().slice(0, 400) };
   }
 
+  const failures = [];
+  let launched;
+  for (let attempt = 1; attempt <= 2 && !launched; attempt++) {
+    const result = await launch();
+    if (result.ok) launched = result;
+    else {
+      failures.push(
+        `attempt ${attempt}: ${result.why}${result.stderr ? `; stderr: ${result.stderr}` : '; stderr was empty'}`,
+      );
+      if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    }
+  }
+  if (!launched)
+    throw new Error(`the browser never reported a debugging port (${failures.join(' | ')})`);
+  const { chrome, profile, port, browserPath } = launched;
+
   const cdp = await Cdp.open(port, browserPath);
+
   const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
   const send = (method, params) => cdp.send(method, params, sessionId);
