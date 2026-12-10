@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fitRequest, requestTargetShare } from '../src/server/request-log.ts';
+import { fitRequest, instrumentFetch, requestTargetShare } from '../src/server/request-log.ts';
 
 const limit = 16_000;
 const target = Math.floor(limit * requestTargetShare);
@@ -58,4 +58,34 @@ test('a fixed part that leaves no room for history refuses the turn with the num
   assert.equal(fitted.fits, false);
   assert.ok((fitted.historyBudget ?? 0) <= 0, 'the budget says there is no room for history');
   assert.equal(fitted.target, target);
+});
+
+test('a turn with no room for history is refused with the fixed part and the target', async () => {
+  const original = globalThis.fetch;
+  let sent = 0;
+  globalThis.fetch = (async () => {
+    sent += 1;
+    return new Response('ok');
+  }) as typeof globalThis.fetch;
+  const huge = { role: 'system', content: 's'.repeat(15_000) };
+  const raw = body([huge, ...history(2, 400), newest]);
+  const restore = instrumentFetch(false, () => {});
+  try {
+    const response = await globalThis.fetch('https://example.test/v1/chat/completions', {
+      method: 'POST',
+      body: raw,
+    });
+    const payload = (await response.json()) as { error: { message: string; code: string } };
+    assert.equal(response.status, 413);
+    assert.equal(payload.error.code, 'turn_too_large');
+    assert.match(
+      payload.error.message,
+      /leaves no room under this provider's 14720 character budget/,
+    );
+    assert.match(payload.error.message, /take 16184 characters/);
+    assert.equal(sent, 0, 'nothing reaches the provider');
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
 });
