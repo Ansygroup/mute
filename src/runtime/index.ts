@@ -72,6 +72,7 @@ import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
 import { shorten } from '../shared/text.ts';
+import { logDroppedFinal } from '../shared/final-drop.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
 import {
   connectedTools,
@@ -1994,7 +1995,16 @@ export function createAgentRuntime(dependencies: {
             finalText = event.text;
             answered ||= Boolean(event.text.trim());
           }
-          if (stopped || !speaks) return;
+          if (stopped || !speaks) {
+            if (event.type === 'final')
+              logDroppedFinal({
+                turnId: context.turnId,
+                stopped,
+                speaks,
+                text: event.text,
+              });
+            return;
+          }
           if (event.type === 'text_delta') {
             streamId ??= randomUUID();
             bufferedText += event.text;
