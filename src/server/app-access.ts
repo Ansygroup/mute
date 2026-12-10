@@ -69,7 +69,9 @@ export const appAccessSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('mcp'),
     endpoint: z.url().max(2048),
-    auth: z.enum(['bearer', 'x-api-key', 'oauth']).default('bearer'),
+    // `none` is only for a server on this machine, such as the app's own craft bridge.
+    // Loopback has no network in front of it.
+    auth: z.enum(['bearer', 'x-api-key', 'oauth', 'none']).default('bearer'),
     testPath: z.string().max(500).optional(),
     scope: z.string().trim().min(1).max(appScopeMaxLength).optional(),
     clientIdRequired: z.boolean().optional(),
