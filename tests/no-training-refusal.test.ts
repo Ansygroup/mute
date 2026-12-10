@@ -4,6 +4,7 @@ import { hasFileContent, providerDecision } from '../src/shared/no-training.ts';
 
 const google = 'https://generativelanguage.googleapis.com/v1beta';
 const groq = 'https://api.groq.com/openai/v1';
+const nvidia = 'https://integrate.api.nvidia.com/v1';
 
 const shellCat = {
   role: 'toolResult',
@@ -47,4 +48,12 @@ test('a provider that does not train is allowed the same content', () => {
 test('an attached image still counts as the owner files', () => {
   const withImage = { role: 'user', content: [{ type: 'image' }, { type: 'text', text: 'look' }] };
   assert.equal(providerDecision(google, [withImage]).allowed, false);
+});
+
+// The trial terms, read 2026-12-10 at
+// https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf:
+// Section 3.3 collects "User Content and Generated Content to improve NVIDIA products and
+// Services, including AI models", and 2.6(a) forbids sending confidential information at all.
+test('NVIDIA trial terms let it improve its models with what it receives, so it is refused', () => {
+  assert.equal(providerDecision(nvidia, [typed, shellCat]).allowed, false);
 });

@@ -33,7 +33,13 @@ import {
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
-import { humanFailureText, presentedFailureText } from '../shared/failure-text.ts';
+import {
+  busyLine,
+  busyLineFor,
+  busyLogLine,
+  humanFailureText,
+  presentedFailureText,
+} from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -369,6 +375,7 @@ export interface ThreadDependencies {
     turnId: string,
   ) => Promise<{ selection: ModelSelection; provider: string; name: string } | undefined>;
   modelAlternative?: () => string | undefined;
+  modelBusy?: () => Array<{ provider: string; model: string; retryAt: number }>;
   desktopRuntime?: boolean;
   present?: (
     threadId: string,
@@ -3608,13 +3615,19 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       const reasonText = offline ? `${offline.reason} (${offline.code}).` : composed.text;
       // The product speaks one language. A failure line is product text, not a translation of the
       // Owner's message, so it is English whatever language the conversation is in.
-      const text = humanFailureText(reasonText, composed.advised);
+      const paused = failure === 'model' ? (dependencies.modelBusy?.() ?? []) : [];
+      const soonest = paused.length ? Math.min(...paused.map((item) => item.retryAt)) : undefined;
+      const busy = humanFailureText(reasonText, composed.advised);
+      // A busy line names the wait when the record holds one, so the owner is not told to
+      // Wait a minute when the connection is back in twelve seconds.
+      const text = busy === busyLine ? busyLineFor(soonest) : busy;
       const presented = presentedFailureText(text, replyCommitted);
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
       logFailure('turn_failed', error, {
         message: redactSecretText(error instanceof Error ? error.message : String(error)),
+        ...(paused.length ? { paused: busyLogLine(paused) } : {}),
         threadId,
         turnId,
         sessionId: turn.session_id,

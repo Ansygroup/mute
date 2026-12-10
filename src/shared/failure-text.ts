@@ -44,7 +44,7 @@ export const toolRejectionLine =
   'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.';
 
 export const busyLine =
-  'Mute is busy: the model allowance for this minute is used up. Nothing you sent was lost. Send the message again in a moment.';
+  'Every provider Mute can use is busy this minute. That clears on its own, so this is temporary, not a fault: send the message again in a minute.';
 
 /**
  * The reason as the owner should read it: a plain line when the provider's words are internal.
@@ -54,8 +54,37 @@ export const busyLine =
  * tells the owner what to do, so it is kept whole. The busy line is for the rate limit that carries
  * nothing the owner can act on.
  */
+/**
+ * The busy line with the wait the provider itself gave, when that wait is short enough to
+ * say out loud. "In a minute" is a guess; the failure record already holds the moment the
+ * connection comes back, so the owner reads the number instead.
+ */
+export function busyLineFor(retryAt: number | undefined, now = Date.now()): string {
+  if (retryAt === undefined) return busyLine;
+  const seconds = Math.ceil((retryAt - now) / 1000);
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds >= 60) return busyLine;
+  return `Every provider Mute can use is busy this minute. That clears on its own, so this is temporary, not a fault: send the message again in about ${seconds} second${seconds === 1 ? '' : 's'}.`;
+}
+
 export function humanFailureText(reason: string, advised = false): string {
   if (providerToolRejection.test(reason)) return toolRejectionLine;
   if (!advised && rateLimited.test(reason) && !usageCap.test(reason)) return busyLine;
   return reason;
+}
+
+/**
+ * The paused providers as one log field: which one, and when it comes back. The owner never
+ * reads this; it is what turns "no provider could serve" into a fact about a specific
+ * connection and a specific minute.
+ */
+export function busyLogLine(
+  paused: ReadonlyArray<{ provider: string; model: string; retryAt: number }>,
+  now = Date.now(),
+) {
+  return paused
+    .map(
+      (item) =>
+        `${item.provider}/${item.model} back in ${Math.max(1, Math.ceil((item.retryAt - now) / 1000))}s`,
+    )
+    .join('; ');
 }
