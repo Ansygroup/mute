@@ -396,6 +396,13 @@ const lastCallAt = new Map<string, number>();
 // When the current turn first reached each host, so the wait budget covers the whole turn.
 const turnStartedAt = new Map<string, number>();
 
+/**
+ * Real 429s per provider, so a rate-limited provider is a number to read instead of a guess.
+ * Only a response the provider itself sent counts: Mute's own pace and busy refusals are logged
+ * Where they are made, because they are not a provider limit.
+ */
+export const rateLimitCounts = new Map<string, number>();
+
 function tallyFor(provider: string): RequestTally {
   const found = requestTallies.get(provider);
   if (found) return found;
@@ -587,6 +594,11 @@ export function instrumentFetch(
     if (!response.ok) {
       tally.failed += 1;
       if (response.status === 413) tally.rejected += 1;
+      if (response.status === 429) {
+        const count = (rateLimitCounts.get(provider) ?? 0) + 1;
+        rateLimitCounts.set(provider, count);
+        log(`[provider] ${provider} 429 n=${count}`);
+      }
       log(`[request] ${provider} failed ${response.status} at ${size} characters`);
     }
     return response;

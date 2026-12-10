@@ -5,6 +5,7 @@ import {
   REQUEST_SIZE_LIMIT,
   describeRequest,
   instrumentFetch,
+  rateLimitCounts,
   requestLimitFor,
   requestTallies,
 } from '../src/server/request-log.ts';
@@ -192,4 +193,31 @@ test('a real provider still refuses a body over its budget', async () => {
   assert.equal(refused.status, 413);
   restore();
   globalThis.fetch = original;
+});
+
+test('a provider 429 is counted, and the line says how many that provider has taken', async () => {
+  const lines: string[] = [];
+  rateLimitCounts.clear();
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response('{}', { status: calls < 3 ? 429 : 200 });
+  }) as typeof globalThis.fetch;
+  const restore = instrumentFetch(false, (line) => lines.push(line));
+  try {
+    for (let attempt = 0; attempt < 3; attempt += 1)
+      await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        body: '{"messages":[]}',
+      });
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(
+    lines.filter((line) => line.startsWith('[provider]')),
+    ['[provider] api.groq.com 429 n=1', '[provider] api.groq.com 429 n=2'],
+  );
+  assert.equal(rateLimitCounts.get('api.groq.com'), 2);
 });
