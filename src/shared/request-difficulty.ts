@@ -77,15 +77,15 @@ export function normaliseText(text: string): string {
 
 /** A word that asks for work, whether it arrives as a verb, a noun or a gerund. */
 const askWord =
-  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i)\b|(?:جيب|هات|اعمل|رتب|نظم|قارن|لخص|اكتب|ابعت|اشرح|اختار|حدد|راجع|افحص|خطط|حلل|عدل|صلح|غير|شوف|دور|ابحث|ذكرني|فكرني|فاكرني|اديني|قولي|احسب|صنف|اجمع|اجمّع|سجل|ترجم|قيّم|اقرا|اقرأ|اقترح|اختبر|صحح|اصلح|أصلح|رشح|رشّح|قلي|قلّي)/i;
+  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i|change|edit|rename)\b|(?:جيب|هات|اعمل|رتب|نظم|قارن|لخص|اكتب|ابعت|اشرح|اختار|حدد|راجع|افحص|خطط|حلل|عدل|صلح|شوف|دور|ابحث|ذكرني|فكرني|فاكرني|اديني|قولي|احسب|صنف|اجمع|اجمّع|سجل|ترجم|قيّم|اقرا|اقرأ|اقترح|اختبر|صحح|اصلح|أصلح|رشح|رشّح|قلي|قلّي|قوللي|قللي|اذكر|identify|recommend|choose|which should i)/i;
 const decisionAsk =
   /\b(?:recommend|which one|which of|should i|better for me|pick|choose|rank|decide|worth it|who do i)\b|(?:أفضل|احسن|أحسن|أنسب|انسب|تختار|أختار|اختار|توصية|توصي|تنصح|رأيك|رايك|قرار|يستاهل|يستحق)/i;
 const evidenceAsk =
-  /\b(?:include the source|with the source|where you got|with the numbers|give me the numbers|cite|each with|the source for|sources?)\b|(?:المصدر|مصادر|بالأرقام|بالارقام|الأرقام|الارقام|منين جبت|مع الدليل|دليل)/i;
+  /\b(?:include the source|with the source|where you got|with the numbers|give me the numbers|cite|each with|the source for|sources?)\b|(?:المصدر|مصادر|بالأرقام|بالارقام|الأرقام|الارقام|منين جبت|مع الدليل|دليل|استند إلى|استنادا إلى|بناء على|بناءً على|مرجع|مصدر)/i;
 // Code asked for in words: "write a function", "include tests", "fix this error". The artifact
 // Never appears in the text, so the fence-and-filename check above cannot see it.
 const codeRequest =
-  /\b(?:write|create|build|add|refactor|fix)\s+(?:a|an|the|this|that)?\s*(?:function|script|component|query|class|module|endpoint|migration|method|handler|hook|test)\b|\b(?:include|add|write|with)\s+(?:unit\s+)?tests?\b|\bfix (?:this|the) (?:error|bug|failing test)\b|(?:اكتب|اعمل)\s+(?:فانكشن|داله|دالة|سكربت|كومبوننت|استعلام|كلاس|موديول|اختبار)|(?:مع|بـ|بال)الاختبارات|صلح (?:الخطا|الباج|المشكلة) ده/i;
+  /\b(?:write|create|build|add|refactor|fix)\s+(?:a|an|the|this|that)?\s*(?:function|script|component|query|class|module|endpoint|migration|method|handler|hook|test)\b|\b(?:include|add|write|with)\s+(?:unit\s+)?tests?\b|\bfix (?:this|the) (?:error|bug|failing test)\b|(?:اكتب|اعمل)\s+(?:فانكشن|داله|دالة|سكربت|كومبوننت|استعلام|كلاس|موديول|اختبار)|(?:مع|بـ|بال)الاختبارات|صلح (?:الخطا|الباج|المشكلة) ده|\b(?:crashes|fails|throws (?:an )?error|traceback|typeerror)\b/i;
 const codeAsk = /```|`[^`\n]+`|\b\w+\.(?:ts|tsx|js|mjs|json|py|md|sh|sql|yml|yaml)\b/;
 // A plan on its own is one deliverable that needs judgement; the hard clause is a plan that has to
 // Carry its risks, its steps or its rollback, which is what the rubric asks for.
@@ -107,6 +107,13 @@ const sameDeliverable =
   /(?:،|,|\s)+(?:و)?(?:قوللي|قلّي|قللي|قولى|واشرح|اشرح|واذكر|اذكر)\s+(?:السبب|سبب|ليه|ليش|إيه المطلوب|ايه المطلوب|اختيارك|اختيارك ده)[^.!?\n]*/gi;
 const makeDeliverable =
   /\bmake (?:a|an|the) (?:list|summary|plan|draft|report|table|checklist|outline)\b|(?:اعمل|حضر)\s+(?:ليستة|قائمة|ملخص|جدول)/i;
+const explainAsk = /\bexplain\b|(?:اشرح|وضح|وضّح|فسر|فسّر)/i;
+// A recommendation that has to hold up against three or more named criteria is the hard clause,
+// Even when the request does not name a source: the work is weighing the criteria, not fetching one.
+const recommendation =
+  /\b(?:recommend|which should i|choose|pick)\b|(?:رشح|رشّح|أنصح|انصح|اختار|أختار)/i;
+const comparison = /\bcompare\b|(?:قارن|مقارنة)/i;
+const criterionBreak = /[,،]|\sو(?=[\u0600-\u06FF])|\band\b/gi;
 const arithmetic = /\d\s*[-+*/%=]\s*\d|\d+\s*%|\bpercent\b/;
 const listLine = /^\s*(?:[-*•]|\d+[.)]|[\u0660-\u0669]+[.)])\s+\S/gm;
 // A clause joined to another is a second thing to do: "find X and tell me Y" is two asks.
@@ -149,18 +156,50 @@ export function difficultySignals(text: string, context: { historyRows?: number 
   // Once the request already asks for something else.
   if (generationVerb.test(text2) && asks >= 2) signals.push({ name: 'generation', weight: 2 });
   if (judgementAsk.test(text2)) signals.push({ name: 'judgement', weight: 2 });
+  if (explainAsk.test(text2)) signals.push({ name: 'explanation', weight: 2 });
+  if (
+    recommendation.test(text2) &&
+    comparison.test(text2) &&
+    (text2.match(criterionBreak) ?? []).length >= 3
+  )
+    signals.push({ name: 'recommendation-over-criteria', weight: 3 });
   if (arithmetic.test(text2)) signals.push({ name: 'arithmetic', weight: 2 });
   if ((context.historyRows ?? 0) >= 8) signals.push({ name: 'long-conversation', weight: 2 });
   return signals;
 }
 
-/** The class a request falls in: the strongest signal decides, and three points is hard. */
+const wordsIn = (text: string): number =>
+  text
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word.length > 0).length;
+
+const sentencesIn = (text: string): number =>
+  text
+    .split(/[.!?؟\n]+/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence.length > 0).length;
+
+/**
+ * The class a request falls in: the strongest signal decides, and three points is hard.
+ *
+ * The signals alone leave a floor to fall through: a long request written without any of the words
+ * they know would score light and be routed to the smallest model, which is the worst outcome the
+ * router can produce. So the floor is on the request itself — a request longer than fifteen words,
+ * or with more than one sentence, is never light, and one that matched no signal at all is not
+ * light past eight words. The most a request can be under-read by is one class, not two.
+ */
 export function requestDifficulty(
   text: string,
   context: { historyRows?: number } = {},
 ): { difficulty: RequestDifficulty; score: number; signals: DifficultySignal[] } {
   const signals = difficultySignals(text, context);
   const score = Math.max(0, ...signals.map((signal) => signal.weight));
-  const difficulty: RequestDifficulty = score >= 3 ? 'hard' : score >= 2 ? 'standard' : 'light';
+  let difficulty: RequestDifficulty = score >= 3 ? 'hard' : score >= 2 ? 'standard' : 'light';
+  if (difficulty === 'light') {
+    const words = wordsIn(text);
+    if (words > 15 || sentencesIn(text) > 1) difficulty = 'standard';
+    else if (signals.length === 0 && words > 8) difficulty = 'standard';
+  }
   return { difficulty, score, signals };
 }

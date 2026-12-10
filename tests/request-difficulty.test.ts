@@ -196,3 +196,32 @@ test('a comma between asks counts them apart', () => {
     'hard',
   );
 });
+
+/**
+ * The floor under the signals. A request the vocabulary has never seen would score light and be
+ * routed to the smallest model, which is the worst outcome the router can produce, so length and
+ * sentence count put a floor under it: past fifteen words or a second sentence the class is at
+ * least standard, and a request that matched no signal at all is not light past eight words. The
+ * most a request can be under-read by is one class, never two.
+ */
+test('a long request with none of the listed words is standard, not light', () => {
+  const text =
+    'النهاردة الصبح صحيت متأخر شوية وكان الجو بارد جدا فقعدت افكر في اليوم اللي فات كله من غير ما اقول حاجة';
+  assert.ok(text.trim().split(/\s+/).length > 15, 'the fixture has to be over fifteen words');
+  const result = requestDifficulty(text);
+  assert.equal(result.difficulty, 'standard', text);
+  assert.deepEqual(result.signals, []);
+});
+
+test('a second sentence is never light, and one hard signal still means hard', () => {
+  assert.equal(
+    requestDifficulty('أهلاً، إزيك النهاردة؟ خليك في الكلام بس.').difficulty,
+    'standard',
+  );
+  assert.equal(
+    requestDifficulty('Compare these three plans on price, cover and excess, then recommend one.')
+      .difficulty,
+    'hard',
+  );
+  assert.equal(requestDifficulty('short note').difficulty, 'light');
+});
