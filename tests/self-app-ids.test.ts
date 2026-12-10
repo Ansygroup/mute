@@ -57,3 +57,38 @@ test('every app id the code declares is in the list the block list uses', async 
   const unknown = [...found].filter(([id]) => !isSelfApp(id));
   assert.deepEqual(unknown, [], 'these app ids are not in selfAppIds');
 });
+
+/**
+ * Reverse direction: the same scan with the widest shape, so every `io.x.y` the code mentions is
+ * accounted for. A hit that is not an app id has to be named here with the reason it is not one,
+ * because an unexplained exception is the first thing someone deletes when this test fails.
+ */
+const notAppIds: Record<string, string> = {
+  // A container image reference in the self-host identity script, not an app bundle.
+  'io.containerd.image': 'deployment/self-host/image-identities.mjs: a container image, not an app',
+};
+
+test('every io.x.y the code mentions is either an app id or a named exception', async () => {
+  const wide = /\bio\.[a-z0-9]+\.[a-z0-9]+\b/g;
+  const found = new Set<string>();
+  const walk = async (directory: string): Promise<void> => {
+    for (const entry of await readdir(join(root, directory), { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name.startsWith('.'))
+        continue;
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await walk(path);
+        continue;
+      }
+      if (!/\.(ts|tsx|mjs|json|yml|yaml|sh|desktop|service|toml)$/.test(entry.name)) continue;
+      const text = await readFile(join(root, path), 'utf8');
+      for (const match of text.matchAll(wide)) found.add(match[0]);
+    }
+  };
+  for (const directory of ['src', 'desktop', 'deployment', 'scripts', 'docs', '.github'])
+    await walk(directory);
+  const unaccounted = [...found].filter((id) => !isSelfApp(id) && !(id in notAppIds));
+  assert.deepEqual(unaccounted, [], 'name these in notAppIds with the reason they are not app ids');
+  for (const id of Object.keys(notAppIds))
+    assert.equal(found.has(id), true, `${id} is listed as an exception but no longer appears`);
+});
