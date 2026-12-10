@@ -7830,8 +7830,76 @@ test('large tool results stay in workspace after a completed turn', async (t) =>
   assert.ok(!sent.includes('新'.repeat(30_000)));
 });
 
-test('a long turn extends the previous request unchanged until Pi compacts, so provider prompt caches keep hitting', async (t) => {
-  const steps = 16;
+test('a long turn of results under the reference threshold still reaches compaction, and each request extends the last', async (t) => {
+  const steps = 6;
+  const { bodies, summary, url, close } = await contextRecoveryServer(
+    steps,
+    1,
+    0,
+    false,
+    undefined,
+    undefined,
+    true,
+  );
+  t.after(close);
+  const access = smallContextAccess('compatible', 'fixture-context', 131_072);
+  access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
+  access.definition.spec = { ...access.definition.spec, baseUrl: url, maxTokens: 65_536 };
+  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-stable-prefix-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const events: AgentEvent[] = [];
+  let toolCalls = 0;
+  const agent = createPiAgent({
+    provider: 'compatible',
+    sessionRoot: directory,
+    resolve: async () => access,
+  });
+  t.after(() => agent.dispose());
+  const session = await agent.open({
+    ...fakeExecution(randomUUID()),
+    restricted: true,
+    systemPrompt: 'Synthetic fixture instructions.',
+    workspace: recordingWorkspace().workspace,
+    runTool: async (_name, _params, run) => run(),
+    tools: [
+      {
+        name: 'inspect_fixture',
+        description: 'Inspect the synthetic fixture.',
+        parameters: Type.Object({}),
+        execute: async () => ({
+          content: [
+            { type: 'text' as const, text: String.fromCharCode(97 + toolCalls++).repeat(7_000) },
+          ],
+        }),
+      },
+    ],
+    shouldStop: () => false,
+    onEvent: (event) => events.push(event),
+  });
+  await session.prompt('Inspect the synthetic fixture until it is done.', []);
+  // A second owner message: the first turn's results are history now, and they are what the
+  // Summarising trigger reads. Inside one turn nothing is summarised, because the results the
+  // Turn is still working on are the turn's own context.
+  await session.prompt('Now finish it.', []);
+  await session.dispose();
+  assert.equal(toolCalls, steps);
+  const rewritten = bodies.flatMap((body, index) => {
+    const previous = bodies[index - 1];
+    if (!previous || summary(body) || summary(previous)) return [];
+    const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
+    return kept === JSON.stringify(previous.messages) ? [] : [index];
+  });
+  // 6 results of 7,000 characters put more than 14,720 characters of history in the request,
+  // So the turn still reaches the summarising trigger, and no result became a reference.
+  assert.ok(
+    bodies.some(summary),
+    'the turn never reached compaction with results under the threshold',
+  );
+  assert.deepEqual(rewritten, []);
+});
+
+test('a result over the reference threshold is rewritten once and the next turn extends it unchanged', async (t) => {
+  const steps = 4;
   const { bodies, summary, url, close } = await contextRecoveryServer(
     steps,
     1,
@@ -7890,7 +7958,14 @@ test('a long turn extends the previous request unchanged until Pi compacts, so p
     const kept = JSON.stringify(body.messages.slice(0, previous.messages.length));
     return kept === JSON.stringify(previous.messages) ? [] : [index];
   });
-  assert.ok(bodies.some(summary));
+  // Every result here is 40,000 characters, so each one is sent as a reference from the first
+  // Request that carries it. The reference names the result's own hash, which does not move, so
+  // No request is rewritten: each one extends the last, which is what a provider cache needs.
+  assert.equal(
+    bodies.some(summary),
+    false,
+    'a reference-sized result should keep the request under the ceiling',
+  );
   assert.deepEqual(rewritten, []);
 });
 
