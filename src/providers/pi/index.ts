@@ -117,6 +117,23 @@ import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
 export const heavyTools: ReadonlySet<string> = new Set(['task', 'nod_browser']);
 
 /**
+ * The tools a request declares without being asked. Everything else is deferred: reachable
+ * through the search, absent from the declaration, and so costing nothing on a turn that does
+ * not use it. The search itself is in ALWAYS_KEPT_TOOLS, because a model that cannot see the
+ * way to the other tools cannot find them.
+ */
+export const coreDeclaredTools: ReadonlySet<string> = new Set([
+  'send_message',
+  'memory',
+  'workspace_read',
+  'read',
+  'write',
+  // Codemode stays declared. Its tests drive it as a tool the session already has, and
+  // Deferring it turned five of them into empty results.
+  'codemode',
+]);
+
+/**
  * The tools this request declares. A deferred tool is declared only when the conversation already
  * loaded it through mute_tool_search, which is what keeps a loaded tool available for the rest of
  * the conversation; a compact budget declares everything except the heavy set.
@@ -156,6 +173,8 @@ export function toolExposure(
   // The search is how a deferred tool comes back, so it is never itself deferred: a model told
   // About a tool the request does not carry calls it, and the provider rejects the whole turn.
   if (ALWAYS_KEPT_TOOLS.includes(tool.name)) return 'direct';
+  // Outside a task allow list, only the core set is declared: the rest are one search away.
+  if (!options.allowTool && !coreDeclaredTools.has(tool.name)) return 'deferred';
   if (options.freeTier && !options.freeTierCore.has(tool.name)) return 'deferred';
   // A tool in the allow list is the whole point of a task-scoped turn, so the heavy set never
   // Overrides it.
