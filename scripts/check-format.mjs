@@ -26,15 +26,25 @@ if (!base) {
 const changed = git(['diff', '--name-only', '--diff-filter=ACMR', base, 'HEAD'])
   .split('\n')
   .filter(Boolean);
-if (!changed.length) {
+
+// A new file is not in the diff against the base, so it has to come from the
+// working tree. Without this a test file added in the same change reaches CI
+// unformatted, which is how a red arrives after a local run said clean.
+const untracked = git(['status', '--porcelain', '-z', '--untracked-files=all'])
+  .split('\0')
+  .filter((entry) => entry.startsWith('?? '))
+  .map((entry) => entry.slice(3));
+
+const files = [...new Set([...changed, ...untracked])];
+if (!files.length) {
   console.log(`format:check: no changed files since ${base.slice(0, 12)}.`);
   process.exit(0);
 }
 
 const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 let failed = false;
-for (let index = 0; index < changed.length; index += 80) {
-  const batch = changed.slice(index, index + 80);
+for (let index = 0; index < files.length; index += 80) {
+  const batch = files.slice(index, index + 80);
   const result = spawnSync(pnpm, ['exec', 'prettier', '--check', '--ignore-unknown', ...batch], {
     stdio: 'inherit',
   });
@@ -44,4 +54,4 @@ if (failed) {
   console.error('format:check failed. Run `pnpm exec prettier --write` on the files above.');
   process.exit(1);
 }
-console.log(`format:check: ${changed.length} changed files are formatted.`);
+console.log(`format:check: ${files.length} changed files are formatted.`);
