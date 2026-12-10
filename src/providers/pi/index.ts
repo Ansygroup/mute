@@ -151,6 +151,8 @@ export function toolExposure(
     heavy?: ReadonlySet<string>;
   },
 ): 'direct' | 'deferred' {
+  // A task-scoped turn offers exactly what its allow list allows, and the prompt has to agree.
+  if (options.allowTool && !options.allowTool(tool.name)) return 'deferred';
   // The search is how a deferred tool comes back, so it is never itself deferred: a model told
   // About a tool the request does not carry calls it, and the provider rejects the whole turn.
   if (ALWAYS_KEPT_TOOLS.includes(tool.name)) return 'direct';
@@ -944,7 +946,7 @@ export function createPiAgent(options: {
       ).filter((tool) => !allowTool || allowTool(tool.name));
       const compactTools = [
         ...sandboxTools.map((tool) => tool.name),
-        ...(allowTool ? [] : ['mute_tool_search']),
+        ...(allowTool && !allowTool('mute_tool_search') ? [] : ['mute_tool_search']),
         ...['apps', 'send_message'].filter((name) =>
           input.tools.some((tool) => tool.name === name),
         ),

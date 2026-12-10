@@ -92,3 +92,17 @@ test('the tool search is offered whenever the request carries it', () => {
   assert.equal(toolExposure({ name: 'mute_tool_search' }, { ...base, freeTier: true }), 'direct');
   assert.equal(toolExposure({ name: 'mute_tool_search' }, { ...base, restricted: true }), 'direct');
 });
+
+test('a task-scoped turn declares the search only when its allow list allows it', () => {
+  const withSearch = (name: string) => name === 'mute_tool_search';
+  const withoutSearch = (name: string) => name === 'read';
+  assert.equal(
+    toolExposure({ name: 'mute_tool_search' }, { ...base, allowTool: withSearch }),
+    'direct',
+  );
+  assert.equal(
+    toolExposure({ name: 'mute_tool_search' }, { ...base, allowTool: withoutSearch }),
+    'deferred',
+  );
+  assert.equal(toolExposure({ name: 'read' }, { ...base, allowTool: withoutSearch }), 'direct');
+});
