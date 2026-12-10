@@ -128,6 +128,15 @@ export const coreDeclaredTools: ReadonlySet<string> = new Set([
   'workspace_read',
   'read',
   'write',
+  // The prompt instructs these three by name in an ordinary turn ("quietly call skills save",
+  // "Read work-detail before browser work", "delegate everything else right away"), and the
+  // Prompt is built without a tool list, so it cannot leave a name out when the request does not
+  // Carry it. Deferring them while the prompt still names them is the mismatch the comment above
+  // ToolExposure warns about: the model obeys the prompt, calls the tool, the provider rejects the
+  // Turn. Declared here, the prompt and the request agree again.
+  'skills',
+  'browser',
+  'delegate',
   // Codemode stays declared. Its tests drive it as a tool the session already has, and
   // Deferring it turned five of them into empty results.
   'codemode',

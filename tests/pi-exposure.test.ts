@@ -26,8 +26,11 @@ test('a compact budget and a restricted request defer the rest', () => {
     toolExposure({ name: 'browser', eager: true }, { ...base, compact: true }),
     'deferred',
   );
+  // Browser is in the declared core because the prompt names it, so an eager browser stays on a
+  // Full budget. Was: `deferred` on the second line below while it sat outside the core.
   assert.equal(toolExposure({ name: 'browser' }, base), 'deferred');
-  assert.equal(toolExposure({ name: 'browser', eager: true }, base), 'deferred');
+  assert.equal(toolExposure({ name: 'browser', eager: true }, base), 'direct');
+  assert.equal(toolExposure({ name: 'photos', eager: true }, base), 'deferred');
   // A restricted request is narrowed by its allow list, not by deferring what is left.
   assert.equal(toolExposure({ name: 'browser' }, { ...base, restricted: true }), 'direct');
   // The declared core is what stays, and the search is always among it.
