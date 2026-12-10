@@ -342,7 +342,7 @@ export function createAgentBrowserComputer(options: {
   const evictIdleMs = options.evictIdleMs ?? 5 * 60_000;
   const maxLiveSessions =
     options.maxLiveSessions === undefined
-      ? browserSessionBudget()
+      ? browserSessionBudget(process.env)
       : Math.max(1, options.maxLiveSessions);
   const holding = (state: BrowserState) =>
     state.heldAt !== undefined && Date.now() - state.heldAt < holdMs;

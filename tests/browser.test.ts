@@ -1640,12 +1640,12 @@ test('many task tabs stay open together and each keeps its own page, while low-m
   // One budget: the browser reads the same live-session number the lane reads, on every host.
   assert.equal(
     containerBrowserOptions('/data', 'arm64', 1536 * 1024 ** 2).maxLiveSessions,
-    browserSessionBudget(),
+    browserSessionBudget({}),
   );
   for (const limit of [2 * 1024 ** 3, 0, 2 ** 64])
     assert.equal(
       containerBrowserOptions('/data', 'arm64', limit).maxLiveSessions,
-      browserSessionBudget(),
+      browserSessionBudget({}),
     );
   const directory = await mkdtemp(join(tmpdir(), 'nod-browser-tabs-'));
   const fixture = stagedLoginBrowser();
@@ -10424,4 +10424,16 @@ test('a project keeps its profile across a restart, and the flag off still reaps
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test('the live-session budget reads one name and refuses a value that would grant nothing', async () => {
+  const { browserSessionBudget } = await import('../src/shared/browser-budget.ts');
+  assert.equal(browserSessionBudget({}), 2);
+  assert.equal(browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '5' }), 5);
+  assert.equal(browserSessionBudget({ NOD_LANE_BROWSER_SLOTS: '3' }), 3);
+  assert.equal(
+    browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '4', NOD_LANE_BROWSER_SLOTS: '3' }),
+    4,
+  );
+  assert.throws(() => browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '0' }));
 });

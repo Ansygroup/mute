@@ -2,9 +2,7 @@
 // The lane ceiling and the browser's own eviction both read this.
 // A lane can never promise more parallel browsers than the browser will hold.
 // The browser can never hold more than the lane allows.
-export function browserSessionBudget(
-  env: Record<string, string | undefined> = process.env,
-): number {
+export function browserSessionBudget(env: Record<string, string | undefined>): number {
   // NOD_LANE_BROWSER_SLOTS is the name older deployments set.
   // It still counts, so an upgrade does not silently change how many browsers an instance runs.
   const raw = env.NOD_BROWSER_MAX_LIVE_SESSIONS ?? env.NOD_LANE_BROWSER_SLOTS;
