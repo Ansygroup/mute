@@ -1,3 +1,5 @@
+import { requestPartBudget } from './request-ceiling.ts';
+
 /**
  * How many characters of earlier conversation one request carries.
  *
@@ -13,6 +15,15 @@
  * little, so the cut is conservative.
  */
 export const HISTORY_CHARS = 16_000;
+
+/**
+ * The history the request is built to, which is smaller than the provider's refusal point.
+ *
+ * A request is fitted to `summariseAtCharacters`, and the system message, the tool block and the
+ * memory block are never dropped, so the window the thread loads is what is left. Measured
+ * 2026-12-10: a 32,837-character request carried 30,382 characters of history, 92% of the body.
+ */
+export const historyWindowChars = requestPartBudget.history;
 
 export interface CappedHistory<T> {
   rows: T[];
@@ -32,7 +43,7 @@ function size(row: unknown) {
  * always kept, even when it alone is over the budget: a request without the
  * owner's current message is worse than a request over the budget.
  */
-export function capHistory<T>(rows: T[], budget = HISTORY_CHARS): CappedHistory<T> {
+export function capHistory<T>(rows: T[], budget: number = historyWindowChars): CappedHistory<T> {
   if (rows.length === 0) return { rows: [], omitted: 0 };
   let used = 0;
   let first = rows.length - 1;

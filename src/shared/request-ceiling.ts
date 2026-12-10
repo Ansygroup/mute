@@ -46,3 +46,20 @@ export function needsSummary(characters: number | undefined): boolean {
  * provider decides with it and the reference is written by the same rule.
  */
 export const toolResultReferenceCharacters = 8_000;
+
+/**
+ * How the fitted request is divided, so no one part can grow without the others shrinking.
+ *
+ * The four parts are measured, not guessed: the system message is 5,720 characters as built,
+ * the tool block 2,300, and the memory block was raised from 500 to 1,500 so the owner's facts
+ * can reach the model. History takes what is left of `summariseAtCharacters`.
+ */
+export const requestPartBudget = {
+  system: 5_800,
+  tools: 2_300,
+  memory: 1_500,
+  history: 5_100,
+} as const;
+
+/** What the four parts may add up to: the size a request is fitted to. */
+export const requestPartsTotal = Object.values(requestPartBudget).reduce((a, b) => a + b, 0);
