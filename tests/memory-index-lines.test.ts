@@ -31,18 +31,18 @@ const oldLength = (count: number) =>
     return `${entry.area}/${entry.slug}: ${entry.text}`;
   }).join('\n').length;
 
-test('a 200 note index costs at most 40 lines of 30 characters plus one overflow line', () => {
+test('a 200 note index costs at most 20 lines of 30 characters plus one overflow line', () => {
   const lines = indexLines(tree(200));
-  assert.equal(lines.length, 41, `lines ${lines.length}`);
-  for (const line of lines.slice(0, 40))
+  assert.equal(lines.length, 21, `lines ${lines.length}`);
+  for (const line of lines.slice(0, 20))
     assert.ok(line.length <= 30, `${line.length} characters: ${line}`);
-  assert.match(lines[40], /^\+\d+ more, use search$/);
-  assert.equal(lines[40], '+160 more, use search');
+  assert.match(lines[20], /^\+\d+ more, use search$/);
+  assert.equal(lines[20], '+180 more, use search');
 });
 
-test('a 30 note index stays whole and adds no overflow line', () => {
-  const lines = indexLines(tree(30));
-  assert.equal(lines.length, 30);
+test('a 15 note index stays whole and adds no overflow line', () => {
+  const lines = indexLines(tree(15));
+  assert.equal(lines.length, 15);
   assert.ok(lines.every((line) => line.length <= 30));
 });
 

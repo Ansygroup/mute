@@ -376,11 +376,11 @@ export function indexLayout(tree: Tree, options: { tentative?: boolean } = {}) {
  * The memory index the owner context carries, one line per note. Measured 2026-12-09: a line cost
  * about 55 characters because it carried the note's whole text, so 300 notes cost 16,500 characters
  * on every turn. A line now names the note and two words of it, at most 30 characters, and the index
- * stops at 40 lines with one line saying how many it left out. Nothing is lost: the memory tool still
+ * stops at 20 lines with one line saying how many it left out. Nothing is lost: the memory tool still
  * reads a note in full, and the overflow line tells the model to search for the rest.
  */
 export const indexLineChars = 30;
-export const indexLineLimit = 40;
+export const indexLineLimit = 20;
 
 export function indexLines(tree: Tree, options: { tentative?: boolean } = {}) {
   const all: string[] = [];

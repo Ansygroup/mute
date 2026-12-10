@@ -22,7 +22,7 @@ import {
 import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
-import { capHistory } from '../shared/history-cap.ts';
+import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
 import { detectReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
@@ -2371,7 +2371,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, threadId],
     ),
   ]);
-  const cappedHistory = capHistory(history.rows);
+  const cappedHistory = capHistory(history.rows, historyWindowChars);
   const preference = preferences.rows[0];
   const related =
     !turn.background && sourceMessageId && dependencies.recall
