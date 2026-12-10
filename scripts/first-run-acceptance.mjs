@@ -42,10 +42,29 @@ try {
   });
 
   // Screen 2: the access link the server prints, which is the documented path. A fresh load,
-  // Because a same-document hash change would not run the app's start-up again.
+  // Because a same-document hash change would not run the app's start-up again. The flow opens on
+  // The welcome step, so a person presses Get started once before the email step is on screen.
   await browser.navigate('about:blank');
   await browser.navigate(`${origin}/#access=${key}`);
-  const onboarding = await browser.waitForText('Skip for now', 'screen 2');
+  const walk = await browser.advanceTo({
+    until: (text) => text.includes('Skip for now'),
+    labels: ['Get started', 'Continue'],
+  });
+  if (!walk.reached) {
+    await browser.shot('02-no-email-step.png');
+    record('screen-2-no-email-step', {
+      reached: false,
+      screens: walk.screens,
+      ...(await browser.diagnostics()),
+    });
+    throw new Error(
+      `screen 2: onboarding never reached the email step after ${walk.screens.length} screens. Last screen: ${
+        walk.screens.at(-1)?.text ?? 'nothing on screen'
+      }`,
+    );
+  }
+  record('screen-2-reached-email', { reached: true, screens: walk.screens });
+  const onboarding = await browser.visibleText();
   const errorNotice = /could not|failed|error|went wrong/i.test(onboarding);
   await browser.shot('02-onboarding-email.png');
   record('screen-2-email', {

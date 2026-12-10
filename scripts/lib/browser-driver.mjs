@@ -51,6 +51,13 @@ class Cdp {
   #socket;
   #pending = new Map();
   #next = 1;
+  listeners = new Map();
+
+  on(method, handler) {
+    const handlers = this.listeners.get(method) ?? [];
+    handlers.push(handler);
+    this.listeners.set(method, handlers);
+  }
 
   static async open(port, browserPath) {
     const socket = new WebSocket(`ws://127.0.0.1:${port}${browserPath}`);
@@ -64,6 +71,10 @@ class Cdp {
     cdp.#socket = socket;
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(String(event.data));
+      if (message.id === undefined && message.method) {
+        for (const handler of cdp.listeners.get(message.method) ?? []) handler(message.params);
+        return;
+      }
       const waiter = cdp.#pending.get(message.id);
       if (!waiter) return;
       cdp.#pending.delete(message.id);
@@ -140,6 +151,48 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
   const send = (method, params) => cdp.send(method, params, sessionId);
   await send('Page.enable');
   await send('Runtime.enable');
+  await send('Network.enable');
+  await send('Log.enable');
+
+  // What the page said and asked for, so a screen that never appears reports why instead of only
+  // That it did not. Every line is redacted as it is kept, and the report guard in each check
+  // Refuses to write a report that still carries the access value.
+  const spoken = [];
+  const requests = new Map();
+  const say = (line) => {
+    if (spoken.length < 200) spoken.push(redact(String(line)).slice(0, 300));
+  };
+  cdp.on('Runtime.consoleAPICalled', (params) =>
+    say(
+      `${params.type}: ${(params.args ?? [])
+        .map((arg) => arg.value ?? arg.description ?? arg.type)
+        .join(' ')}`,
+    ),
+  );
+  cdp.on('Runtime.exceptionThrown', (params) =>
+    say(
+      `exception: ${
+        params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? ''
+      }`,
+    ),
+  );
+  cdp.on('Log.entryAdded', (params) => say(`${params.entry?.level}: ${params.entry?.text ?? ''}`));
+  cdp.on('Network.requestWillBeSent', (params) =>
+    requests.set(params.requestId, {
+      method: params.request.method,
+      url: params.request.url,
+      status: undefined,
+      failure: undefined,
+    }),
+  );
+  cdp.on('Network.responseReceived', (params) => {
+    const entry = requests.get(params.requestId);
+    if (entry) entry.status = params.response.status;
+  });
+  cdp.on('Network.loadingFailed', (params) => {
+    const entry = requests.get(params.requestId);
+    if (entry) entry.failure = params.errorText;
+  });
   await send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
@@ -181,6 +234,64 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
       throw new Error(
         `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))}`,
       );
+    },
+    async clickFirst(labels) {
+      for (const label of labels) {
+        const clicked = await evaluate(`(() => {
+        const wanted = ${JSON.stringify(label)};
+        const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], li')];
+        const hit = nodes.find((node) => (node.innerText || '').trim() === wanted)
+          ?? nodes.find((node) => (node.innerText || '').includes(wanted));
+        if (!hit || hit.disabled) return false;
+        hit.click();
+        return true;
+      })()`);
+        if (clicked) return label;
+      }
+      return undefined;
+    },
+    // Walk the flow the way a person does: read the screen, press the control that moves on, read
+    // It again. Every screen it saw is kept, so a step that never arrives reports the screens
+    // Before it instead of a single missing string.
+    async advanceTo({ until, labels, timeoutMs = 30_000 }) {
+      const deadline = Date.now() + timeoutMs;
+      const screens = [];
+      let last;
+      const note = (control, text) => {
+        if (text === last) return;
+        last = text;
+        screens.push({ control, text: redact(text).slice(0, 300) });
+      };
+      while (Date.now() < deadline) {
+        const text = await visibleText();
+        if (await until(text)) return { reached: true, screens };
+        const control = await clickFirst(labels);
+        if (control) {
+          note(control, text);
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          continue;
+        }
+        note(null, text);
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+      return { reached: false, screens };
+    },
+    // What the page can say about itself when a screen does not appear: what the browser printed,
+    // Which requests came back and with what status, and the markup that is actually on screen.
+    async diagnostics() {
+      const ask = (expression) => evaluate(expression).catch(() => undefined);
+      return {
+        readyState: await ask('document.readyState'),
+        rootChildren: await ask("document.getElementById('root')?.children.length ?? -1"),
+        html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
+        console: spoken.slice(-25),
+        network: [...requests.values()].slice(-25).map((entry) => ({
+          method: entry.method,
+          url: redact(entry.url).slice(0, 200),
+          status: entry.status,
+          failure: entry.failure,
+        })),
+      };
     },
     async clickText(label) {
       const clicked = await evaluate(`(() => {
