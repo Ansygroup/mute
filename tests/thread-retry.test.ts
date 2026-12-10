@@ -57,6 +57,27 @@ test('the delay never shortens or overruns once the attempts are used up', () =>
   assert.equal(transientRetryDelayMs(-4), 2_000);
 });
 
+test('NOD_RETRY_DELAYS_MS overrides the schedule, and a bad value is refused', () => {
+  const previous = process.env.NOD_RETRY_DELAYS_MS;
+  try {
+    process.env.NOD_RETRY_DELAYS_MS = '0,0,0';
+    assert.equal(transientRetryDelayMs(0), 0);
+    assert.equal(transientRetryDelayMs(2), 0);
+    process.env.NOD_RETRY_DELAYS_MS = ' 500 , 750 ';
+    assert.equal(transientRetryDelayMs(0), 500);
+    assert.equal(transientRetryDelayMs(1), 750);
+    assert.equal(transientRetryDelayMs(9), 750);
+    process.env.NOD_RETRY_DELAYS_MS = 'fast';
+    assert.throws(() => transientRetryDelayMs(0), /NOD_RETRY_DELAYS_MS/);
+  } finally {
+    if (previous === undefined) delete process.env.NOD_RETRY_DELAYS_MS;
+    else process.env.NOD_RETRY_DELAYS_MS = previous;
+  }
+  // The default schedule comes back once the override is gone.
+  assert.equal(transientRetryDelayMs(0), 2_000);
+  assert.equal(transientRetryDelayMs(2), 15_000);
+});
+
 test('only a model or offline failure is retried at all', () => {
   assert.equal(decision({ failure: 'offline' }), true);
   assert.equal(decision({ failure: 'model' }), true);

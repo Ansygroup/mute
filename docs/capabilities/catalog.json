@@ -44,7 +44,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 117
+      "testCount": 118
     },
     {
       "name": "Web search",
@@ -89,7 +89,7 @@
       "test": "approvals (4), permission-rules",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 46
+      "testCount": 51
     },
     {
       "name": "Spend limits",
@@ -152,7 +152,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 24
+      "testCount": 30
     },
     {
       "name": "Per-task limits",
@@ -269,7 +269,7 @@
       "test": "local-voice, voice-agent",
       "measurement": "2 tests in local-voice.test.ts and 1 reference in voice-agent.test.ts; no synthesis test",
       "spec": null,
-      "testCount": 29
+      "testCount": 31
     },
     {
       "name": "Flight search",

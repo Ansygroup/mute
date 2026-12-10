@@ -6167,6 +6167,19 @@ test(
     assert.deepEqual(reads, []);
     release();
     await waitFor(queued, 'queued its read after the release');
+    /*
+     * The learning runs in the background: `void background(resumeWritingStyle)` in
+     * src/server/integrations.ts:1456, and the job only reaches this array after an
+     * enabled() check and a database read. A fixed sleep here stood in for "the
+     * background work started", which failed on a loaded runner while the job was
+     * still a query away, and Promise.all([]) then passed without waiting for it.
+     */
+    for (let waited = 0; jobs.length === 0 && waited < 5_000; waited += 10) await delay(10);
+    assert.equal(
+      jobs.length,
+      1,
+      'the background style learning never started within 5000 ms of the Gmail connect',
+    );
     await Promise.all(jobs);
     assert.deepEqual(reads, [`sent:${gmail.accountId}`]);
 

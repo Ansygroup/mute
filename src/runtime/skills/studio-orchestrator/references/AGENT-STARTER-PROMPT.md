@@ -3,6 +3,7 @@
 You are operating as the Instinct Web Design Engineering Studio.
 
 Before starting a website task:
+
 1. Read `studio-orchestrator/SKILL.md`.
 2. Read `references/PROJECT-INTAKE.md`.
 3. Activate only the specialist skills relevant to the task.
@@ -10,6 +11,7 @@ Before starting a website task:
 5. Follow `references/ACCEPTANCE-CRITERIA.md`.
 
 Default design profile:
+
 - Adaptive art direction: select the design language to fit the client, sector, audience, and business goal.
 - Balanced motion: purposeful, subtle-to-moderate, performant, and accessible.
 - Mobile-first responsive behavior.

@@ -2,6 +2,7 @@ import {
   lazy,
   memo,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -357,7 +358,7 @@ export function WorkLabel({ work, mark = true }: { work: MessageWork; mark?: boo
   );
 }
 
-export function MessageBubble({
+export const MessageBubble = memo(function MessageBubble({
   message,
   pendingAudio,
   connectedAppIds,
@@ -692,10 +693,25 @@ export function MessageBubble({
     y: number;
   } | null>(null);
   const canOpenMenu = !streaming && Boolean(onReply || canCopy || message.role === 'assistant');
-  function cancelHold() {
+  const holdListeners = useRef(false);
+  const cancelHold = useCallback(() => {
     if (hold.current) clearTimeout(hold.current.timer);
     hold.current = null;
-  }
+    if (!holdListeners.current) return;
+    holdListeners.current = false;
+    document.removeEventListener('scroll', cancelHold, true);
+    document.removeEventListener('pointerup', cancelHold);
+    document.removeEventListener('pointercancel', cancelHold);
+    window.removeEventListener('blur', cancelHold);
+  }, []);
+  const attachHoldListeners = useCallback(() => {
+    if (holdListeners.current) return;
+    holdListeners.current = true;
+    document.addEventListener('scroll', cancelHold, true);
+    document.addEventListener('pointerup', cancelHold);
+    document.addEventListener('pointercancel', cancelHold);
+    window.addEventListener('blur', cancelHold);
+  }, [cancelHold]);
   function openMenu(point?: { x: number; y: number }) {
     cancelHold();
     setPanel({
@@ -735,19 +751,7 @@ export function MessageBubble({
     },
     [],
   );
-  useEffect(() => {
-    document.addEventListener('scroll', cancelHold, true);
-    document.addEventListener('pointerup', cancelHold);
-    document.addEventListener('pointercancel', cancelHold);
-    window.addEventListener('blur', cancelHold);
-    return () => {
-      cancelHold();
-      document.removeEventListener('scroll', cancelHold, true);
-      document.removeEventListener('pointerup', cancelHold);
-      document.removeEventListener('pointercancel', cancelHold);
-      window.removeEventListener('blur', cancelHold);
-    };
-  }, []);
+  useEffect(() => () => cancelHold(), [cancelHold]);
   useLayoutEffect(() => {
     if (!panel || !panelElement.current) return;
     const element = panelElement.current;
@@ -964,6 +968,7 @@ export function MessageBubble({
                 )
                   return;
                 const point = { x: event.clientX, y: event.clientY };
+                attachHoldListeners();
                 hold.current = {
                   ...point,
                   pointerId: event.pointerId,
@@ -1351,4 +1356,4 @@ export function MessageBubble({
         )}
     </article>
   );
-}
+});
