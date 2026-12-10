@@ -25,8 +25,7 @@ test('the display path gets the plain sentence, and the reason keeps the provide
 });
 
 test('a per-minute token quota is a rate limit, not a size refusal', () => {
-  // Measured shape from the fixture in tests/thread.test.ts: a 413 that is a TPM quota, not a
-  // request the provider found too long. The provider's reason and code have to survive.
+  // Measured shape from the fixture in tests/thread.test.ts: a 413 that is a TPM quota, not a request the provider found too long. The provider's reason and code have to survive.
   const tokensPerMinute =
     'The model request failed: fixture-model: 413 {"error":{"type":"tokens","code":"rate_limit_exceeded","message":"Request too large for fixture-model on tokens per minute (TPM): Limit 6000, Requested 12000"}}';
   assert.equal(requestTooLong(tokensPerMinute), undefined);
