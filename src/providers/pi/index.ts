@@ -80,7 +80,8 @@ import {
   startRequest,
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
-import { rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import { historyCharacters, rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import { needsSummary, summariseAtCharacters } from '../../shared/request-ceiling.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
 import { classificationFor } from '../../shared/tool-classification.ts';
 import { agentModels } from '../../shared/model-defaults.ts';
@@ -834,9 +835,27 @@ export function createPiAgent(options: {
         runtime.streamSimple = (target, context, options) =>
           stream(target, context, { ...options, cacheRetention: 'long' });
       }
+      // A compaction request is the summary itself: it must not be fitted by the rule it exists
+      // To satisfy, and its size must not replace the size of the request it is summarising.
+      let compacting = false;
       const measured = runtime.streamSimple.bind(runtime);
       runtime.streamSimple = (target, context, options) => {
-        rememberRequestCharacters(input.sessionId, requestCharacters(context));
+        if (compacting) return measured(target, context, options);
+        const characters = requestCharacters(context);
+        const history = historyCharacters(context);
+        rememberRequestCharacters(input.sessionId, characters);
+        // Older turns are summarised at the size the request guard fits to, not when the model
+        // Window fills: the ceiling the provider refuses is the real limit. The tool budget is
+        // Read from its own numbers, so this moves the summary and leaves the tool fit alone.
+        settings.applyOverrides({
+          compaction: needsSummary(history)
+            ? {
+                enabled: true,
+                reserveTokens: model.contextWindow,
+                keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
+              }
+            : budget.compaction,
+        });
         return measured(target, context, options);
       };
       const fallback =
@@ -1457,7 +1476,7 @@ export function createPiAgent(options: {
       const activeTools = session.getActiveToolNames();
       const contextBudget = fitFixedOverhead(
         model.contextWindow,
-        budget.compaction,
+        budget.toolBudget,
         session.systemPrompt,
         session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
         ['mute_tool_search', 'send_message', 'apps'],
@@ -1609,9 +1628,12 @@ export function createPiAgent(options: {
           ),
       });
       const unsubscribe = session.subscribe((event) => {
-        if (event.type === 'compaction_start')
+        if (event.type === 'compaction_start') {
+          compacting = true;
           compaction = { id: randomUUID(), started: performance.now(), requests: [] };
+        }
         if (event.type === 'compaction_end') {
+          compacting = false;
           settings.applyOverrides({ compaction: budget.compaction });
           const target = readsNativeAudio(model) ? (connection?.textModel ?? model) : model;
           const error = compaction?.error ?? event.errorMessage;

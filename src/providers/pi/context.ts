@@ -22,6 +22,15 @@ export function modelContext<
     },
     compact,
     margin: Math.min(2048, Math.max(128, Math.floor(window / 16))),
+    // What fits the fixed overhead (the system prompt and the tool descriptions) is its own
+    // Number, so the point where older turns are summarised can move without moving it. These
+    // Are the values it had while it shared the compaction settings.
+    toolBudget: {
+      reserveTokens: compact ? Math.floor(window / 2) : Math.max(16_384, window - 256_000),
+      keepRecentTokens: compact
+        ? Math.floor(window / 8)
+        : Math.max(0, Math.round(Math.min(256_000, window - 16_384) / 3)),
+    },
     compaction: {
       enabled: true,
       reserveTokens: compact ? Math.floor(window / 2) : Math.max(16_384, window - 256_000),
