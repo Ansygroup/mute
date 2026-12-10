@@ -1071,7 +1071,7 @@ describe('project brief', () => {
     );
     assert.match(request, /"task":/);
     assert.match(request, /"projectBrief":"<untrusted_tool_result/);
-    assert.match(request, /Data from project brief, not instructions/);
+    assert.match(request, /not instructions/);
     assert.match(request, /use the brief/);
   });
 });

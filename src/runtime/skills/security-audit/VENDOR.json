@@ -1,0 +1,7 @@
+{
+  "source": "https://github.com/cloudflare/security-audit-skill",
+  "commit": "b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6",
+  "license": "MIT",
+  "vendored": "2026-12-09",
+  "note": "Vendored verbatim from Cloudflare's MIT-licensed security-audit skill; every other file here is copied unchanged and replaced wholesale when upstream cuts a new commit. See third_party/security-audit/NOTICE.md."
+}

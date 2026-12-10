@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { fitRequest, instrumentFetch, requestTargetShare } from '../src/server/request-log.ts';
+
+const limit = 16_000;
+const target = Math.floor(limit * requestTargetShare);
+const tools = [
+  {
+    type: 'function',
+    function: { name: 'send_message', description: 'x'.repeat(800), parameters: {} },
+  },
+];
+const system = { role: 'system', content: 's'.repeat(1_200) };
+const newest = { role: 'user', content: 'u'.repeat(200) };
+const history = (pairs: number, size: number) =>
+  Array.from({ length: pairs }, (_, index) => [
+    { role: 'assistant', content: `a${index} ${'a'.repeat(size)}` },
+    { role: 'user', content: `q${index} ${'q'.repeat(size)}` },
+  ]).flat();
+const body = (messages: unknown[]) => JSON.stringify({ model: 'm', messages, tools });
+
+for (const [name, pairs] of [
+  ['short', 1],
+  ['medium', 6],
+  ['long', 40],
+] as const) {
+  test(`a ${name} history is fitted under the target and still sent`, (t) => {
+    const raw = body([system, ...history(pairs, 400), newest]);
+    const fitted = fitRequest(raw, limit);
+    t.diagnostic(
+      `${name}: before=${raw.length} after=${fitted.after} providerCharacters=${fitted.providerCharacters} target=${fitted.target} fixed=${fitted.fixedCharacters} historyBudget=${fitted.historyBudget} dropped=${fitted.dropped}`,
+    );
+    assert.equal(fitted.refused, false, 'the turn is sent');
+    assert.equal(fitted.fits, true, 'the fitted body fits the ceiling');
+    assert.ok(
+      fitted.after <= target,
+      `the body as sent, ${fitted.after}, is inside the target ${target}`,
+    );
+    assert.equal(fitted.target, target, 'the target is 92% of the ceiling');
+    assert.equal(
+      fitted.fixedCharacters,
+      JSON.stringify({ model: 'm', messages: [system, newest], tools }).length,
+      'the fixed part is the body as sent with only the system message and the newest message',
+    );
+    assert.equal(fitted.historyBudget, target - (fitted.fixedCharacters ?? 0));
+  });
+}
+
+test('a fixed part that leaves no room for history refuses the turn with the numbers', (t) => {
+  const huge = { role: 'system', content: 's'.repeat(15_000) };
+  const raw = body([huge, ...history(2, 400), newest]);
+  const fitted = fitRequest(raw, limit);
+  t.diagnostic(
+    `over: providerCharacters=${fitted.providerCharacters} fixed=${fitted.fixedCharacters} historyBudget=${fitted.historyBudget} target=${fitted.target} refused=${fitted.refused}`,
+  );
+  assert.equal(fitted.refused, true, 'nothing is sent');
+  assert.equal(fitted.body, raw, 'the body is returned untouched');
+  assert.equal(fitted.fits, false);
+  assert.ok((fitted.historyBudget ?? 0) <= 0, 'the budget says there is no room for history');
+  assert.equal(fitted.target, target);
+});
+
+test('a turn with no room for history is refused with the fixed part and the target', async () => {
+  const original = globalThis.fetch;
+  let sent = 0;
+  globalThis.fetch = (async () => {
+    sent += 1;
+    return new Response('ok');
+  }) as typeof globalThis.fetch;
+  const huge = { role: 'system', content: 's'.repeat(15_000) };
+  const raw = body([huge, ...history(2, 400), newest]);
+  const restore = instrumentFetch(false, () => {});
+  try {
+    const response = await globalThis.fetch('https://example.test/v1/chat/completions', {
+      method: 'POST',
+      body: raw,
+    });
+    const payload = (await response.json()) as { error: { message: string; code: string } };
+    assert.equal(response.status, 413);
+    assert.equal(payload.error.code, 'turn_too_large');
+    assert.match(
+      payload.error.message,
+      /leaves no room under this provider's 14720 character budget/,
+    );
+    assert.match(payload.error.message, /take 16184 characters/);
+    assert.equal(sent, 0, 'nothing reaches the provider');
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
+});

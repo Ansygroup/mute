@@ -1,7 +1,8 @@
 ---
 name: unslop
-description: "Turn AI-looking, vibecoded UI into a designed interface with its own character. Audit the slop signs, write a five-line direction from the product itself, then fix spacing, color, icons, copy, type, layout, details, visuals and motion in that order and check the result. Use when asked to unslop, polish, clean up or redesign a screen, or when a UI shows the usual tells: hue gradients, glows, gradient text, emoji labels, sparkle badges, uppercase tracked labels, pulsing elements or uneven spacing."
+description: 'Turn AI-looking, vibecoded UI into a designed interface with its own character. Audit the slop signs, write a five-line direction from the product itself, then fix spacing, color, icons, copy, type, layout, details, visuals and motion in that order and check the result. Use when asked to unslop, polish, clean up or redesign a screen, or when a UI shows the usual tells: hue gradients, glows, gradient text, emoji labels, sparkle badges, uppercase tracked labels, pulsing elements or uneven spacing.'
 ---
+
 # unslop
 
 Adapted from "unslop" by Damir Sokolovsky (@heydamir), https://github.com/heydamir/unslop, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: condensed into one file for Nod; the story video and snapshot scripts were left out. Keep this credit in any copy or adaptation.

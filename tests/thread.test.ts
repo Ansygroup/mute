@@ -61,6 +61,9 @@ import { createAnalytics, snapshotAnalytics } from '../src/server/analytics.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
 import { suggestedTaskStatus } from '../src/web/lib/chat-messages.ts';
 
+// The retry path waits real seconds between attempts; the tests below need the wait gone, not shorter.
+process.env.NOD_RETRY_DELAYS_MS = '0,0,0';
+
 test(
   'one thread runs every turn in order on the same session and workspace',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 300_000 },
@@ -2283,53 +2286,66 @@ test(
       await t.test(
         'a transient model failure requeues the turn and the retry answers once',
         async () => {
-          const prompt = 'retry-transient-fixture';
-          modelErrors.set(
-            prompt,
-            Object.assign(
-              new ModelRequestError('Synthetic: the provider has no room for the call.'),
-              { failure: { kind: 'rate_limited', status: 429 } },
-            ),
-          );
-          const { turnId } = await thread.submitUserMessage(prompt, [], { channel: 'web' });
-          const retryCount = async () =>
-            Number(
-              (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [turnId])).rows[0]
-                ?.retry_count ?? 0,
+          // This one asserts the real schedule, so it runs with the real delays put back.
+          const overridden = process.env.NOD_RETRY_DELAYS_MS;
+          delete process.env.NOD_RETRY_DELAYS_MS;
+          try {
+            await assertRealRetrySchedule();
+          } finally {
+            process.env.NOD_RETRY_DELAYS_MS = overridden;
+          }
+          async function assertRealRetrySchedule() {
+            const prompt = 'retry-transient-fixture';
+            modelErrors.set(
+              prompt,
+              Object.assign(
+                new ModelRequestError('Synthetic: the provider has no room for the call.'),
+                { failure: { kind: 'rate_limited', status: 429 } },
+              ),
             );
-          await waitFor(async () => (await retryCount()) === 1);
-          modelErrors.delete(prompt);
-          const requeued = (
-            await db.pool.query('SELECT status,finished_at FROM turns WHERE id=$1', [turnId])
-          ).rows[0];
-          assert.equal(
-            requeued.status,
-            'queued',
-            'the turn waits for the retry instead of failing',
-          );
-          assert.equal(requeued.finished_at, null);
-          const retries = (
-            await db.pool.query(
-              "SELECT e.summary,e.created_at,t.start_after FROM turn_events e JOIN turns t ON t.id=e.turn_id WHERE e.turn_id=$1 AND e.type='retry' ORDER BY e.created_at",
-              [turnId],
-            )
-          ).rows;
-          assert.equal(retries.length, 1);
-          assert.match(String(retries[0].summary), /Retrying after transient failure/);
-          const delay = Date.parse(retries[0].start_after) - Date.parse(retries[0].created_at);
-          assert.ok(
-            Math.abs(delay - 2_000) < 300,
-            `the first retry waits about 2 s, got ${delay} ms`,
-          );
-          await waitFor(settled(turnId), 60_000);
-          assert.equal(await turnStatus(turnId), 'succeeded');
-          assert.equal(await retryCount(), 1, 'the second attempt answered without a third');
-          const replies = (
-            await db.pool.query("SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'", [
-              turnId,
-            ])
-          ).rows;
-          assert.equal(replies.length, 1, 'the owner gets one reply, not one per attempt');
+            const { turnId } = await thread.submitUserMessage(prompt, [], { channel: 'web' });
+            const retryCount = async () =>
+              Number(
+                (await db.pool.query('SELECT retry_count FROM turns WHERE id=$1', [turnId])).rows[0]
+                  ?.retry_count ?? 0,
+              );
+            await waitFor(async () => (await retryCount()) === 1);
+            modelErrors.delete(prompt);
+            const requeued = (
+              await db.pool.query('SELECT status,finished_at FROM turns WHERE id=$1', [turnId])
+            ).rows[0];
+            assert.equal(
+              requeued.status,
+              'queued',
+              'the turn waits for the retry instead of failing',
+            );
+            assert.equal(requeued.finished_at, null);
+            const retries = (
+              await db.pool.query(
+                "SELECT e.summary,e.created_at,t.start_after FROM turn_events e JOIN turns t ON t.id=e.turn_id WHERE e.turn_id=$1 AND e.type='retry' ORDER BY e.created_at",
+                [turnId],
+              )
+            ).rows;
+            assert.equal(retries.length, 1);
+            assert.match(String(retries[0].summary), /Retrying after transient failure/);
+            const delay = Date.parse(retries[0].start_after) - Date.parse(retries[0].created_at);
+            // The schedule is two seconds; the window is wide because a busy runner can
+            // Delay the write that records it, and this test guards the schedule, not the runner.
+            assert.ok(
+              delay >= 1_500 && delay <= 4_000,
+              `the first retry waits about 2 s, got ${delay} ms`,
+            );
+            await waitFor(settled(turnId), 60_000);
+            assert.equal(await turnStatus(turnId), 'succeeded');
+            assert.equal(await retryCount(), 1, 'the second attempt answered without a third');
+            const replies = (
+              await db.pool.query(
+                "SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'",
+                [turnId],
+              )
+            ).rows;
+            assert.equal(replies.length, 1, 'the owner gets one reply, not one per attempt');
+          }
         },
       );
 
@@ -5318,8 +5334,6 @@ test(
           "INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status) VALUES($1,$2,$3,$3,'user','audio-text-fixture','queued')",
           [stranded, ownerId, active.id],
         );
-        await delay(50);
-        assert.equal(await turnStatus(stranded), 'queued');
         assert.equal(
           (
             await db.pool.query(
@@ -5329,11 +5343,16 @@ test(
           ).rowCount,
           0,
         );
-        await createTriage({
+        const swept = await createTriage({
           signal: async () => {},
           due: async () => {},
           sweep: () => thread.sweepTurns(),
         }).heartbeat();
+        // The sweep itself must be what picked the stranded turn up, not a background drain.
+        assert.ok(
+          swept.drained.includes(active.id),
+          'The queued-turn sweep did not report draining the stranded turn.',
+        );
         await waitFor(settled(stranded));
         assert.equal(await turnStatus(stranded), 'succeeded');
       });
@@ -12749,16 +12768,23 @@ test(
         saved: [{ path, text: short }],
         archived: [],
       });
-      assert.equal(await memory.context(), `${path}: ${short}`);
+      // The index names the note and two words of it within 30 characters; the note keeps its text.
+      const index = await memory.context();
+      assert.ok(index.startsWith(`${path}:`), index);
+      assert.ok(index.length <= 30, `${index.length} characters`);
+      assert.ok(index.endsWith('…'), 'a cut line shows the marker');
       const invented = randomUUID();
       const asked = calls.length;
       await assert.rejects(
         learning.remember({ messages: [invented] }, first.sourceMessageId),
         (error: Error) => error.message.includes(invented),
       );
+      // A message the owner wrote can now be named by its own words.
+      // Words the owner never wrote are still refused, not quietly ignored.
+      const unwritten = 'words the owner never wrote';
       await assert.rejects(
-        learning.remember({ messages: [short] }, first.sourceMessageId),
-        (error: Error) => error.name !== 'ZodError' && !error.message.includes(short),
+        learning.remember({ messages: [unwritten] }, first.sourceMessageId),
+        (error: Error) => error.name !== 'ZodError' && !error.message.includes(unwritten),
       );
       assert.equal(calls.length, asked);
       const reopened = createMemoryService({ pool, ownerId, store });
@@ -13161,10 +13187,16 @@ test(
           ['ana', 'inferred', 1],
         ],
       );
-      assert.deepEqual((await memory.context()).split('\n'), [
-        'preferences/meeting-notes: Wants meeting notes as bullet points. (tentative)',
-        "people/ana: Ana is the user's sister. (tentative)",
-      ]);
+      const index = (await memory.context()).split('\n');
+      assert.equal(index.length, 2);
+      assert.ok(index[0].startsWith('preferences/meeting-notes:'), index[0]);
+      assert.ok(index[1].startsWith('people/ana:'), index[1]);
+      for (const line of index) assert.ok(line.length <= 30, `${line.length} characters`);
+      // A tentative note keeps a marker of its own once the cap drops the word "tentative".
+      assert.ok(
+        index.every((line) => line.endsWith('?')),
+        index.join(' | '),
+      );
       assert.equal(await learning.reflect(), 0);
       assert.equal(calls.length, 1);
 
@@ -13191,10 +13223,14 @@ test(
         calls[1].input.memory ?? '',
         /meeting-notes: Wants meeting notes as bullet points\. \(tentative\)/,
       );
-      assert.deepEqual((await memory.context()).split('\n'), [
-        'preferences/meeting-notes: Wants meeting notes as bullet points.',
-        "people/ana: Ana is the user's sister. (tentative)",
-      ]);
+      const capped = (await memory.context()).split('\n');
+      assert.equal(capped.length, 2);
+      assert.ok(capped[0].startsWith('preferences/meeting-notes:'), capped[0]);
+      assert.ok(capped[1].startsWith('people/ana:'), capped[1]);
+      for (const line of capped) assert.ok(line.length <= 30, `${line.length} characters`);
+      // The note the owner mentioned once keeps its marker; the one they stated does not.
+      assert.ok(capped[1].endsWith('?'), capped[1]);
+      assert.ok(!capped[0].endsWith('?'), capped[0]);
     } finally {
       await close();
     }

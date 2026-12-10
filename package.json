@@ -13,6 +13,7 @@
   "scripts": {
     "dev": "node scripts/start.mjs",
     "doctor": "tsx scripts/doctor.ts",
+    "card-stats": "tsx scripts/card-stats.mts",
     "dev:server": "tsx watch src/server/index.ts",
     "desktop:dev": "node desktop/scripts/build-ui.mjs && pnpm --dir desktop start",
     "desktop:prepare": "node desktop/scripts/prepare-runtime.mjs",

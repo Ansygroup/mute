@@ -11,7 +11,7 @@ import type { FreeProvider } from './router.ts';
 export function silentFallbackModels(chain: readonly FreeProvider[] = freeTierChain) {
   return new Map<string, string>(
     chain.flatMap((provider) => {
-      if (provider.trainsOnPrompts) return [];
+      if (provider.trainingPolicy === 'yes') return [];
       const names = provider.name === 'gemini' ? ['google', 'google-vertex'] : [provider.name];
       return names.map((name) => [name, provider.model] as const);
     }),

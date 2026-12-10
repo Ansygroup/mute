@@ -8,6 +8,7 @@ description: Tests website behavior and visual quality in real browsers using Pl
 ## Test matrix
 
 At minimum, test:
+
 - mobile viewport around 390px
 - tablet viewport around 768px
 - desktop viewport around 1440px
