@@ -69,3 +69,83 @@ CI durations are read from the GitHub API (`/repos/Ansygroup/mute/actions/runs`,
 ## Keeping this page current
 
 A number here is stale the moment the commit it names stops being the tip of main. When a row is re-measured, change the commit, the value and the date together. When a row cannot be re-measured, write **not measured** rather than leaving an old value in place.
+
+## The free tier counts the whole conversation, not the message
+
+Measured 2026-12-09 on a build at `3dcdadba5`. A request whose new prompt was 1,880
+characters failed with HTTP 413 and the provider's own text: "Prompt too long for
+the free Classic API: 16,000 characters max (about 4,000 tokens), counting
+messages and tools". The same prompt succeeded on a conversation with no history.
+
+Recompute it by sending a message on any conversation whose stored messages plus
+tool definitions exceed 16,000 characters: the turn fails with 413 and that
+sentence, and the failure is recorded on the turn, not on the message.
+
+What follows from the number: on this tier one conversation carries one task. A
+conversation that keeps growing stops answering, so a long-running test has to be
+a series of short conversations rather than one long one.
+
+## The free provider serves one request per IP, and no client change removes that
+
+Measured 2026-12-09. The anonymous tier answers one request at a time and refuses the
+next while it considers the first still running: "Your previous request is still
+running. The Classic API answers 1 request at a time per IP".
+
+What the measurements say, in order:
+
+- Before any change: 6 refusals in one window, on requests of 13,459 and 1,783
+  characters. None of them was over the size budget; they collided.
+- After serialising our own requests, so that only one is ever in flight: 9 refusals.
+  The queue was working (waits of 314, 315 and 383 ms were logged) and the refusals
+  did not fall.
+- After adding a retry ladder of 2 s, 4 s, 8 s and 16 s: 11 refusals and 10 retries,
+  every one of them on a 15,425-character request, which is under the 16,000-character
+  cap. No reply arrived in 72.3 seconds.
+
+The reading: the provider counts per IP and keeps a request marked as running past the
+point where ours returned, so the wait belongs to the provider, not to us. This is a
+limit of that provider, not a defect a queue can fix. What it means for design:
+
+- Assume one request in flight per process, and design a long queue rather than
+  parallel calls.
+- A turn that fans out into a summarisation call, a memory call and the turn itself
+  cannot run on this tier.
+- A provider with a working key is the only way to run concurrent work; a queue is
+  what keeps a single-agent path alive.
+
+GitHub Models was the candidate for a second free path and cannot be used: no key for
+it exists in the vault, and this repository already records that GitHub retired its
+inference API on 2026-07-30 (`src/server/free-tier/providers.ts:22`). The Google AI
+Studio free tier is not used: its terms allow training on what is submitted.
+
+## Model calls per turn
+
+The number that decides whether a turn can run on a provider that serves one request at
+a time. Counted from the usage rows a turn writes, on 2026-12-09:
+
+| Turn       | Model calls | What it was                                                      |
+| ---------- | ----------- | ---------------------------------------------------------------- |
+| `b99e573b` | 5           | the first turn that ever succeeded on the free endpoint          |
+| `b2652ff5` | 28          | a turn that fought the one-request-at-a-time refusal and retried |
+
+Recompute it with the usage rows for one turn:
+
+```
+select count(*) from model_usage where turn_id = '<turn id>';
+```
+
+**The target is 1.** A turn should be one model call. Today the minimum observed is 5:
+the turn itself, a context summarisation before it, a memory recall, and the retries
+that follow a refusal. On a provider that answers one request at a time those calls
+queue behind each other and the turn either waits for all of them or fails, which is
+what the 429 measurements above show.
+
+The work this number sets, in the order it has to happen:
+
+- Memory recall stops being a model call: a local text search returns rows that go
+  into the system or user message with no generation step (`src/server/memory-recall.ts`).
+- Summarisation stops running before the turn: it runs after the reply, in idle time,
+  or when the context passes a set size, and it is the only call at that moment
+  (`src/providers/pi/memory-curator.ts`).
+- The counter itself is reported per turn, so a turn that takes more than one call
+  says so instead of hiding it.
