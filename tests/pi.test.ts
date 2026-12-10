@@ -4317,7 +4317,7 @@ test('checked workspace command arguments and both cancellation signals reach th
     });
 });
 
-test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard', async (t) => {
+test('codemode heldout output preserves UTF-8 bytes and fails closed through the guard and re-reads the reference', async (t) => {
   const expected =
     Array.from(
       { length: 731 },
@@ -4420,7 +4420,11 @@ test('codemode heldout output preserves UTF-8 bytes and fails closed through the
           assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(guardedRuns, 1);
           assert.equal(recordedResults, 1);
-          assert.equal(transferAttempts, 1);
+          // Two transfers of the same bytes: the tool writes its held-out output once, and the
+          // Reference the model is sent writes the same content-addressed path again. Both land
+          // In .nod/outputs/<hash>, so the file is the same one and it still reads as the original.
+          assert.equal(transferAttempts, 2);
+          assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(observedSpill, true);
         } else if (mode === 'guard-refused') {
           await assert.rejects(execute, (error) => error === guardError);
@@ -11921,7 +11925,7 @@ test('each session opens on its work model and the observer starts fresh after a
   assert.ok(requests[3]!.history.includes('Synthetic third batch'));
 });
 
-test('a new request after the cache went cold leaves large earlier tool results out of the model context', async (t) => {
+test('a new request after the cache went cold now leaves large earlier tool results out via a reference', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'nod-earlier-results-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[][] = [];
@@ -12008,11 +12012,11 @@ test('a new request after the cache went cold leaves large earlier tool results 
   );
   await turn('Request while the cache was kept warm', ['answer']);
   const followUp = text(requests[3]!);
-  assert.equal(followUp.includes('LARGE-RESULT-1'), false);
-  assert.match(
-    followUp,
-    /This read_large result \(9,015 characters\) came from an earlier request and is no longer in context\. If you need its details, read the source again\. Never repeat an action only to see its result\./,
-  );
+  // The large result is no longer carried whole: what is in its place is a reference with the
+  // Path holding every byte and the size of the original, so the content is reachable, not lost.
+  assert.equal(followUp.includes('LARGE-RESULT-1'), true);
+  assert.match(followUp, /\.nod\/outputs\/[0-9a-f]{64}\.txt/);
+  assert.match(followUp, /characters[^0-9]{0,4}9015/);
   assert.ok(followUp.includes('"name":"read_large"'));
   assert.ok(followUp.includes('SMALL-RESULT'));
   assert.ok(followUp.includes('Synthetic research request'));
