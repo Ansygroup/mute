@@ -1,6 +1,0 @@
-{
-  "note": "Shaped after 2026-12-06: two of our own agents worked one Instagram account six minutes apart and the provider locked it. Fixture only; no real account, no sign-in.",
-  "account": "instagram:ansygroup",
-  "agents": ["agent-alpha", "agent-beta"],
-  "secondAgentDelayMinutes": 6
-}
