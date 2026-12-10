@@ -35,13 +35,6 @@ export const freeTierBaseUrls = [
 const freeTierPatterns = [
   // Cloudflare Workers AI: `/accounts/<id>/ai/v1`.
   { host: 'api.cloudflare.com', path: /^\/client\/v4\/accounts\/[^/]+\/ai\/v1$/ },
-  // Mute's own free-tier gateway and the FreeLLMAPI sidecar, on the port the install
-  // Happens to use. Measured 2026-12-08: a connection pointed at 127.0.0.1:4310/v1 was
-  // Not recognised, so it got the full tool schema - 31,629 characters of tools against a
-  // 16,000 cap - and every turn ended 503 with "no provider can serve". A loopback
-  // Address serving `/v1` is the local free rail, whatever port it is on.
-  { host: '127.0.0.1', path: /^\/v1$/ },
-  { host: 'localhost', path: /^\/v1$/ },
 ] as const;
 
 /**
@@ -57,7 +50,7 @@ const loopbackHosts = new Set(['127.0.0.1', 'localhost', '[::1]']);
  * normalisation (lowercase host, trailing slashes removed) and requires a full
  * match, so a paid endpoint that merely shares a prefix is never treated as free.
  */
-export function isFreeTierBaseUrl(value: unknown): boolean {
+export function isFreeTierBaseUrl(value: unknown, ownOrigin?: string): boolean {
   if (typeof value !== 'string' || !value) return false;
   const normalize = (url: string): string | undefined => {
     try {
@@ -74,6 +67,14 @@ export function isFreeTierBaseUrl(value: unknown): boolean {
   const host = parsed.hostname.toLowerCase();
   const path = parsed.pathname.replace(/\/+$/, '');
   if (loopbackHosts.has(parsed.hostname.toLowerCase()) && path === '/v1/free-tier') return true;
+  // The gateway's own OpenAI-compatible rail. Measured 2026-12-08: a connection pointed at the app's own address `/v1` was not recognised, so it got 31,629 characters of tools against a 16,000 cap and every turn ended 503 with "no provider can serve". The address is the origin the app answers on, taken from its network config, so a different port stays what it is.
+  if (ownOrigin !== undefined) {
+    try {
+      if (new URL(ownOrigin).origin === parsed.origin && path === '/v1') return true;
+    } catch {
+      // An own origin that does not parse adds no free endpoint.
+    }
+  }
   return freeTierPatterns.some((pattern) => pattern.host === host && pattern.path.test(path));
 }
 
