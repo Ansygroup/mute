@@ -24,8 +24,8 @@ test('a measured request over the trigger asks for a summary, one at it does not
 test('the four request parts add up to the size a request is fitted to', async () => {
   const { requestPartBudget, requestPartsTotal, summariseAtCharacters } =
     await import('../src/shared/request-ceiling.ts');
-  assert.equal(requestPartsTotal, 14_700);
+  assert.equal(requestPartsTotal, 14_100);
   assert.ok(requestPartsTotal <= summariseAtCharacters, 'the parts fit inside the fitted size');
-  assert.equal(requestPartBudget.memory, 1_500, 'memory was raised from 500 to 1,500');
+  assert.equal(requestPartBudget.memory, 900, 'memory is 900 characters');
   assert.equal(requestPartBudget.history, 5_100);
 });

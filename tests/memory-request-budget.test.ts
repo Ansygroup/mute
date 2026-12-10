@@ -17,19 +17,19 @@ const fact = (index: number, size = 900) => ({
  * Measured 2026-12-09 on a live app turn: `memoryForThisRequest` was 1,587 of that turn's 2,330
  * characters, 68% of the whole turn message, and it is injected on every turn.
  */
-test('a huge memory brief costs the request at most 1,500 characters and names up to eight facts', () => {
+test('a huge memory brief costs the request at most 900 characters and names up to five facts', () => {
   const brief = {
     mode: 'request',
-    facts: Array.from({ length: 8 }, (_, index) => fact(index + 1)),
+    facts: Array.from({ length: 5 }, (_, index) => fact(index + 1)),
     messages: [{ role: 'user', text: 'y'.repeat(900), shortened: false }],
     searches: [],
   } as unknown as Brief;
 
   const block = memoryBlockForRequest(brief);
-  assert.ok(block.length <= 1_500, `block is ${block.length}`);
+  assert.ok(block.length <= 900, `block is ${block.length}`);
   assert.ok(block.includes('<untrusted_tool_result'), 'the block keeps its untrusted wrapper');
   const named = (block.match(/fact-\d\.md/g) ?? []).length;
-  assert.equal(memoryMaxItems, 8);
+  assert.equal(memoryMaxItems, 5);
   assert.ok(named <= memoryMaxItems, `block names ${named} facts`);
 });
 
