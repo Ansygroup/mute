@@ -53,6 +53,11 @@ import { createCommandRedactor } from '../src/server/redaction.ts';
 import type { WorkspaceCommandRecord } from '../src/shared/execution.ts';
 import { Type } from '@sinclair/typebox';
 import { fakeComputer, fakeWorkspace, fakeExecution } from './runtime-fixtures.ts';
+import {
+  forgetLoadedTools,
+  loadedToolsFor,
+  rememberLoadedTools,
+} from '../src/providers/pi/loaded-tools.ts';
 
 // Pi sessions: credential pause and resume, native tools only via the sandbox.
 
@@ -438,6 +443,9 @@ test('models and routers complete tool discovery inside the endpoint context', a
           };
         },
       };
+      // apps is outside the declared core, so the fixture states the state a real turn
+      // reaches after one search for it.
+      preloaded(test, input.sessionId, ['apps']);
       assert.equal((await runtime.runTurn(input)).status, 'succeeded');
       assert.deepEqual(failures, []);
       test.diagnostic(
@@ -1003,9 +1011,11 @@ test("the gateway's own address is the free rail, and the same host on another p
       runTool: async (_name, _params, run) => run(),
       tools: [
         {
-          name: 'skills',
-          description: toolDefinitions.skills.description,
-          parameters: toolDefinitions.skills.parameters,
+          // A declared core tool the free rail still defers: paid declares it, free does not, so
+          // The assertion below still tells the two rails apart.
+          name: 'memory',
+          description: toolDefinitions.memory.description,
+          parameters: toolDefinitions.memory.parameters,
           eager: true,
           execute: async () => ({ content: [] }),
         },
@@ -1017,7 +1027,7 @@ test("the gateway's own address is the free rail, and the same host on another p
     // The request declares `directTools`; every other tool stays deferred behind the search.
     const names = (captured!.tools ?? []).map((name) => name.replace(/^\+/, ''));
     assert.equal(
-      names.includes('skills'),
+      names.includes('memory'),
       declared,
       `${endpoint} with own origin ${String(ownOrigin)}`,
     );
@@ -1306,6 +1316,8 @@ test('codemode app calls keep untrusted output and stop after an approval', asyn
         workspace: fakeWorkspace(),
       });
       t.after(() => runtime.dispose());
+      // codemode reaches apps through the search on a real turn, so the fixture loads it first.
+      preloaded(t, 'fixture', ['apps']);
       const result = await runtime.runTurn({
         ...context(directory),
         turnId: randomUUID(),
@@ -1404,6 +1416,8 @@ test('a codemode script parses a large app result that a direct call only previe
     workspace: fakeWorkspace(),
   });
   t.after(() => runtime.dispose());
+  // codemode reaches apps through the search on a real turn, so the fixture loads it first.
+  preloaded(t, 'fixture', ['apps']);
   const result = await runtime.runTurn({
     ...context(directory),
     turnId: randomUUID(),
@@ -3084,6 +3098,20 @@ test('the owner command stream records exit status and output without known secr
 });
 
 // Runtime: one active turn, stop and shutdown drain.
+
+/**
+ * A tool outside the declared core is reached through mute_tool_search and stays loaded for the
+ * rest of the conversation. A fixture that drives such a tool directly states that state instead
+ * of replaying the search, and forgets the session afterwards so nothing leaks into the next test.
+ */
+function preloaded(test: TestContext, sessionId: string, names: string[]) {
+  const before = new Set(loadedToolsFor(sessionId));
+  rememberLoadedTools(sessionId, names);
+  test.after(() => {
+    forgetLoadedTools(sessionId);
+    if (before.size) rememberLoadedTools(sessionId, before);
+  });
+}
 
 function context(directory: string): RuntimeContext {
   return {
@@ -6539,8 +6567,11 @@ test(
           await agent.dispose();
           await rm(sessionRoot, { recursive: true, force: true });
         });
+        const threadId = randomUUID();
+        // fixture_wait is outside the declared core, so the fixture loads it like a real turn.
+        preloaded(t, threadId, ['fixture_wait']);
         const session = await agent.open({
-          ...fakeExecution(randomUUID(), randomUUID()),
+          ...fakeExecution(threadId, randomUUID()),
           ...sandbox,
           systemPrompt: 'Complete the synthetic wait once.',
           shouldStop: () => false,
@@ -8723,7 +8754,12 @@ test('a browser tool or a guide loads the tools that go with it', async (t) => {
     {
       tools: ['skills', 'flights'],
       loads: ['flights'],
-      calls: [['skills', { action: 'read', name: 'travel' }]],
+      // skills is outside the declared core, so the fixture searches for it first, the way a
+      // Real turn reaches it. The search loads skills alone; reading a skill loads its companions.
+      calls: [
+        ['mute_tool_search', { query: 'skills', limit: 1 }],
+        ['skills', { action: 'read', name: 'travel' }],
+      ],
     },
   ] as const) {
     const opener = calls.at(-1)![0];
@@ -15411,6 +15447,9 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
   });
   t.after(() => runtime.dispose());
   const delivered: string[] = [];
+  // The union of declared tools is what this test inspects, and a deferred tool only goes out
+  // after it is loaded, so the fixture loads the four it validates the way a real turn does.
+  preloaded(t, 'fixture', ['skills', 'task', 'mute', 'inspect_record']);
   await runtime.runTurn({
     ...context(directory),
     turnId: randomUUID(),

@@ -173,8 +173,12 @@ export function toolExposure(
   // The search is how a deferred tool comes back, so it is never itself deferred: a model told
   // About a tool the request does not carry calls it, and the provider rejects the whole turn.
   if (ALWAYS_KEPT_TOOLS.includes(tool.name)) return 'direct';
-  // Outside a task allow list, only the core set is declared: the rest are one search away.
-  if (!options.allowTool && !coreDeclaredTools.has(tool.name)) return 'deferred';
+  // Outside a task allow list, only the core set is declared: the rest are one search away. A
+  // Restricted private worker is the exception: its tools are the short list its turn was given,
+  // so declaring them costs little and deferring them would leave it without the tools it reads,
+  // prepares and notifies with.
+  if (!options.allowTool && !options.restricted && !coreDeclaredTools.has(tool.name))
+    return 'deferred';
   if (options.freeTier && !options.freeTierCore.has(tool.name)) return 'deferred';
   // A tool in the allow list is the whole point of a task-scoped turn, so the heavy set never
   // Overrides it.

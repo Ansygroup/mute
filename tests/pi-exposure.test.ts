@@ -19,18 +19,17 @@ test('a free-tier request declares only its core tools', () => {
 
 test('a compact budget and a restricted request defer the rest', () => {
   // Policy change, disclosed in the pull request.
-  // A tool outside the declared core is now deferred on every ordinary request, so the
-  // Browser is deferred whether or not the budget is compact and whether or not the request
-  // Is restricted. Was: `direct` for an eager tool on a full budget, and for any tool on a
-  // Restricted request. Now: `deferred` in both cases. An allow list still decides what a
-  // Task-scoped turn gets.
+  // A tool outside the declared core is deferred on every ordinary request, so an eager tool
+  // On a full budget is deferred too. Was: `direct`. A restricted private worker still declares
+  // Its own tools, and an allow list still decides what a task-scoped turn gets.
   assert.equal(
     toolExposure({ name: 'browser', eager: true }, { ...base, compact: true }),
     'deferred',
   );
   assert.equal(toolExposure({ name: 'browser' }, base), 'deferred');
   assert.equal(toolExposure({ name: 'browser', eager: true }, base), 'deferred');
-  assert.equal(toolExposure({ name: 'browser' }, { ...base, restricted: true }), 'deferred');
+  // A restricted request is narrowed by its allow list, not by deferring what is left.
+  assert.equal(toolExposure({ name: 'browser' }, { ...base, restricted: true }), 'direct');
   // The declared core is what stays, and the search is always among it.
   assert.equal(toolExposure({ name: 'read', eager: true }, base), 'direct');
   assert.equal(toolExposure({ name: 'mute_tool_search' }, base), 'direct');
