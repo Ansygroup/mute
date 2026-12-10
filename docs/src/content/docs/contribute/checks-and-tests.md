@@ -170,6 +170,8 @@ docker run -d --rm --name nod-e2e-db -p 127.0.0.1:55432:5432 -e POSTGRES_USER=no
 TEST_DATABASE_URL=postgres://nod:nod@127.0.0.1:55432/nod pnpm exec tsx --test tests/e2e.test.ts
 ```
 
+That database has to exist before the suite starts. Leaving `TEST_DATABASE_URL` unset skips the database cases; pointing it at a database that was never created fails every one of them with `database "…" does not exist`, which reads like broken code and is not: create the database first, then run the tests.
+
 CI runs it with the other tests whenever a change reaches the code it imports. Capability evals grade related outcomes with a real model every night, such as `two-requests-flight-then-tickets` for two requests in a row and `send-it-after-a-draft` for a send that needs no second question. See [evals](/contribute/evals/).
 
 ## Manual acceptance harness

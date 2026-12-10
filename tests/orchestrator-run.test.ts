@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, readdir, readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { orchestrate } from '../src/server/orchestrator/run.ts';
+
+const slots = { acquire: async () => () => {} };
+
+test('the orchestrator refuses to run and writes nothing while the flag is off', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mute-orch-off-'));
+  let called = 0;
+  await assert.rejects(
+    orchestrate({
+      tasks: [{ id: 'a', title: 'One', approach: 'Do it.' }],
+      runRoot: root,
+      slots,
+      run: async () => {
+        called++;
+        return { wallMs: 1, promptTokens: 1, completionTokens: 1, summary: 'done' };
+      },
+      env: {},
+    }),
+    /The orchestrator is off/,
+  );
+  assert.equal(called, 0, 'a worker ran with the flag off');
+  assert.deepEqual(await readdir(root), [], 'the flag-off path wrote a file');
+});
+
+test('each worker leaves its result in a file under its own directory', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mute-orch-on-'));
+  const run = await orchestrate({
+    tasks: [
+      { id: 'first', title: 'One', approach: 'Do it.' },
+      { id: 'second', title: 'Two', approach: 'Do that.' },
+    ],
+    runRoot: root,
+    slots,
+    run: async (task) => ({
+      wallMs: 5,
+      promptTokens: 10,
+      completionTokens: 3,
+      summary: `${task.title} finished.`,
+    }),
+    env: { NOD_ORCHESTRATOR: 'on' },
+  });
+  assert.deepEqual(Object.keys(run.files).sort(), ['first', 'second']);
+  assert.equal(await readFile(run.files.first!, 'utf8'), 'One finished.\n');
+  assert.equal(run.totals.tokens, 26);
+});
+
+test('a worker that never succeeds is dropped with its reason in the file', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'mute-orch-drop-'));
+  const run = await orchestrate({
+    tasks: [{ id: 'broken', title: 'Broken', approach: 'Try.' }],
+    runRoot: root,
+    slots,
+    maxAttempts: 2,
+    run: async () => {
+      throw new Error('the provider refused');
+    },
+    env: { NOD_ORCHESTRATOR: 'on' },
+  });
+  assert.equal(run.reports[0]!.status, 'dropped');
+  const body = await readFile(run.files.broken!, 'utf8');
+  assert.match(body, /Why it stopped: the provider refused/);
+});
