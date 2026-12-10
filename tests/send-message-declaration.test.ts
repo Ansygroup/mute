@@ -16,7 +16,8 @@ test('the send_message declaration stays small enough to leave room for the requ
 });
 
 test('every card type the validator accepts is still listed', () => {
-  for (const type of cardTypeValues()) assert.ok(schema.includes(type), `missing card type ${type}`);
+  for (const type of cardTypeValues())
+    assert.ok(schema.includes(type), `missing card type ${type}`);
 });
 
 test('the validator still refuses a card that does not match its shape', () => {

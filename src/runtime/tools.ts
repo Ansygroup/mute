@@ -433,7 +433,7 @@ const outline = (schema: unknown, names = false): unknown =>
 const presentation = Type.Unsafe<Presentation>({
   type: 'object',
   description:
-    'A card shown with the message. Pick type from the listed card types, and read that card\'s full shape with skills read visual-replies before building one: the server validates every card and refuses one that does not match.',
+    "A card shown with the message. Pick type from the listed card types, and read that card's full shape with skills read visual-replies before building one: the server validates every card and refuses one that does not match.",
   properties: { type: { type: 'string', enum: cardTypeValues() } },
   required: ['type'],
   additionalProperties: true,
