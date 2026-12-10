@@ -48,6 +48,8 @@ import {
   briefCardDeclaration,
   briefDeclaration,
   compactDeclaration,
+  withDetail,
+  withoutDetail,
   declarationsOverBudget,
   freeTierCoreTools,
   freeTierDeclaredTools,
@@ -434,7 +436,15 @@ function stableRequestCache(
           ? { system: request.system.map(({ cache_control: _, ...block }) => block) }
           : {}),
         ...(request.tools
-          ? { tools: request.tools.map(({ cache_control: _, ...tool }) => tool) }
+          ? {
+              tools: request.tools.map(({ cache_control: _, ...tool }) => {
+                const { detail: _, ...rest } = tool as { detail?: string } & typeof tool;
+                const declared = rest as typeof tool & { function?: { description?: string } };
+                return declared.function
+                  ? { ...declared, function: withoutDetail(declared.function) }
+                  : withoutDetail(declared);
+              }),
+            }
           : {}),
         messages,
       };
@@ -1466,7 +1476,7 @@ export function createPiAgent(options: {
                   ? briefDeclaration(tool, cardTypes)
                   : compactDeclaration(tool),
             )
-          : tools,
+          : tools.map(withDetail),
         noTools: 'builtin',
         resourceLoader: resources(systemPrompt, extensions),
         sessionManager: manager,
@@ -1483,7 +1493,10 @@ export function createPiAgent(options: {
         model.contextWindow,
         budget.toolBudget,
         session.systemPrompt,
-        session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
+        session
+          .getAllTools()
+          .filter((tool) => activeTools.includes(tool.name))
+          .map(withoutDetail),
         ['mute_tool_search', 'send_message', 'apps'],
       );
       if (contextBudget.dropped.length) session.setActiveToolsByName(contextBudget.kept);
