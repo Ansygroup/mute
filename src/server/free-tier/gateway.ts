@@ -18,9 +18,11 @@ import {
   type Route,
   type RouterState,
 } from './router.ts';
-import { freeTierChain } from './providers.ts';
+import { chainForDifficulty, freeTierChain } from './providers.ts';
 import { newestAsk } from './ask-text.ts';
 import { reviewAnswerBody } from '../reply-review.ts';
+import { journalRequest } from '../request-journal.ts';
+import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
 
@@ -346,6 +348,20 @@ export function keyedRetryRoute(
   return pickRoute(keyed, state, now, options);
 }
 
+/**
+ * The chain this request is tried in, given the providers that can take its size.
+ *
+ * A hard request takes the strong free models first, so the answer is not cut short by the
+ * smallest one; everything else keeps the owner's order. This never adds or removes a provider,
+ * so a request that could not be served before still cannot be served now.
+ */
+export function routeChainFor(
+  body: Record<string, unknown>,
+  fitting: readonly FreeProvider[],
+): readonly FreeProvider[] {
+  return chainForDifficulty(requestDifficulty(newestAsk(body)).difficulty, fitting);
+}
+
 export function registerFreeTierGateway(
   app: FastifyInstance,
   options: {
@@ -571,7 +587,14 @@ export function registerFreeTierGateway(
       console.warn(
         `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
       );
-    const fitting = chain.filter((provider) => !requestFit(provider, size));
+    const ask = newestAsk(body);
+    // A held-out set has to come from real traffic, so the request is kept when the deployment
+    // Names a journal file. The reply does not wait for it and never fails because of it.
+    void journalRequest(ask);
+    const fitting = routeChainFor(
+      body,
+      chain.filter((provider) => !requestFit(provider, size)),
+    );
 
     const attempted: string[] = [];
     const requestStartedAt = Date.now();

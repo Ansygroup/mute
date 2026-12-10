@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { asksIn, normaliseText, requestDifficulty } from '../src/shared/request-difficulty.ts';
+
+interface Labelled {
+  id: string;
+  text: string;
+  label: 'light' | 'standard' | 'hard';
+  why: string;
+}
+
+const corpus: Labelled[] = JSON.parse(
+  readFileSync(new URL('./fixtures/request-difficulty/corpus.json', import.meta.url), 'utf8'),
+);
+
+// The owner writes Arabic, and a difficulty signal that only reads English would route his own
+// Requests down the fast path. This set was written after the Arabic patterns, so it is a
+// Consistency check on those patterns, not the independent measure the twenty English items are.
+const arabic: Labelled[] = JSON.parse(
+  readFileSync(new URL('./fixtures/request-difficulty/corpus-ar.json', import.meta.url), 'utf8'),
+);
+
+/**
+ * The classifier against twenty requests labelled by hand against the rubric in the module.
+ *
+ * The rubric was written first and the signals follow it: three or more asks, a list of work, a
+ * decision that has to be justified, code, a plan with risks, or a build verb is hard; two asks,
+ * a draft or an arithmetic question is standard; everything else is light.
+ */
+test('every hand-labelled request lands in its labelled class', () => {
+  const misses = corpus
+    .map((item) => ({ item, got: requestDifficulty(item.text).difficulty }))
+    .filter(({ item, got }) => got !== item.label);
+  assert.deepEqual(
+    misses.map(({ item, got }) => `${item.id}: labelled ${item.label}, got ${got}`),
+    [],
+  );
+});
+
+test('a greeting carries no signal at all', () => {
+  const result = requestDifficulty('hey, you around?');
+  assert.equal(result.difficulty, 'light');
+  assert.equal(result.score, 0);
+  assert.deepEqual(result.signals, []);
+});
+
+test('the count is the asks, not the length', () => {
+  assert.equal(asksIn('find the invoice from Acme and tell me the total'), 2);
+  assert.equal(asksIn('thanks, that worked'), 0);
+  // A long sentence with one thing to do is one ask.
+  assert.equal(
+    asksIn('please move the meeting that is on Thursday afternoon to the following Monday morning'),
+    1,
+  );
+});
+
+test('a decision without evidence is standard, with evidence it is hard', () => {
+  assert.equal(
+    requestDifficulty('compare the three hotel options I sent and tell me which one is cheapest')
+      .difficulty,
+    'standard',
+  );
+  assert.equal(
+    requestDifficulty(
+      'which of these two phones is better for me, and give me the numbers and where you got them',
+    ).difficulty,
+    'hard',
+  );
+});
+
+test('code is hard on its own, whatever else the request says', () => {
+  const result = requestDifficulty('this fails in CI only:\n```\nexpected 200 got 500\n```');
+  assert.equal(result.difficulty, 'hard');
+  assert.ok(result.signals.some((signal) => signal.name === 'code'));
+});
+
+test('a long conversation is standard on its own, never hard by itself', () => {
+  assert.equal(
+    requestDifficulty('what did we decide?', { historyRows: 12 }).difficulty,
+    'standard',
+  );
+});
+
+test('every hand-labelled Arabic request lands in its labelled class', () => {
+  const misses = arabic
+    .map((item) => ({ item, got: requestDifficulty(item.text).difficulty }))
+    .filter(({ item, got }) => got !== item.label);
+  assert.deepEqual(
+    misses.map(({ item, got }) => `${item.id}: labelled ${item.label}, got ${got}`),
+    [],
+  );
+});
+
+test('an Arabic clause joined with a wa-prefix is a second ask', () => {
+  assert.equal(asksIn('دور على فاتورة ديسمبر وابعتلي المبلغ'), 2);
+  assert.equal(requestDifficulty('دور على فاتورة ديسمبر وابعتلي المبلغ').difficulty, 'standard');
+});
+
+test('an Arabic numbered list of work is hard', () => {
+  const text =
+    'محتاج منك قبل الجمعة:\n١) العقد يتوقع\n٢) الفاتورة تتبعت\n٣) العميل يعرف التاريخ الجديد';
+  assert.equal(requestDifficulty(text).difficulty, 'hard');
+});
+
+test('one ask that needs a judgement is standard, with or without a lookup', () => {
+  for (const text of [
+    'what is the difference between memory and notes?',
+    'how do you decide a task is done?',
+    'إيه رأيك في فكرة إن كل مهمة تتحول لملف؟',
+    'إزاي بتقرر إن مهمة معينة خلصت فعلاً؟',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'standard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'judgement'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a single short draft stays light; a draft plus another ask is standard', () => {
+  assert.equal(requestDifficulty('write me a one-line note to the team').difficulty, 'light');
+  assert.equal(requestDifficulty('اكتبلي رسالة قصيرة أبعتها لفريقي النهاردة.').difficulty, 'light');
+  assert.equal(requestDifficulty('draft the note and send it to Rana').difficulty, 'standard');
+});
+
+// Arabic is written with and without the hamza, and the owner writes both. The patterns read one
+// Form of the word, so the text is normalised before any pattern sees it.
+test('hamza and letter forms are folded before matching', () => {
+  assert.equal(normaliseText('أعمل'), 'اعمل');
+  assert.equal(normaliseText('إيه'), 'ايه');
+  assert.equal(normaliseText('صلّح'), 'صلح');
+  assert.equal(normaliseText('ذكرى'), 'ذكري');
+  assert.equal(requestDifficulty('أعمل إيه عشان أزوّد الأداء؟').signals.length > 0, true);
+});
+
+test('a plan is standard on its own and hard with risks or a rollback', () => {
+  assert.equal(
+    requestDifficulty('Make a simple plan for cleaning out my inbox.').difficulty,
+    'standard',
+  );
+  assert.equal(
+    requestDifficulty('اعمل خطة نقل قاعدة البيانات، واذكر مخاطر فقدان البيانات، وخطوات الرجوع')
+      .difficulty,
+    'hard',
+  );
+});
+
+test('a reason asked about the same deliverable is not a second ask', () => {
+  assert.equal(asksIn('الموقع بيرجع 500، صلحه وقوللي السبب'), 1);
+  assert.equal(requestDifficulty('الموقع بيرجع 500، صلحه وقوللي السبب').difficulty, 'hard');
+});
