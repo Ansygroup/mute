@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   busyLine,
+  busyLineFor,
   busyLogLine,
   humanFailureText,
   presentedFailureText,
@@ -64,4 +65,13 @@ test('the log field names the paused provider and when it returns', () => {
     'groq/openai/gpt-oss-120b back in 42s; nvidia/nvidia/nemotron-3.5-lightning-30b-a3b back in 1s',
   );
   assert.equal(busyLogLine([], now), '');
+});
+
+test('a busy line names the wait the provider gave when it is under a minute', () => {
+  const now = 1_700_000_000_000;
+  assert.match(busyLineFor(now + 42_000, now), /again in about 42 seconds/);
+  assert.match(busyLineFor(now + 1_000, now), /again in about 1 second\./);
+  assert.equal(busyLineFor(now + 90_000, now), busyLine, 'a longer wait stays "in a minute"');
+  assert.equal(busyLineFor(undefined, now), busyLine, 'no record keeps the plain line');
+  assert.equal(busyLineFor(now - 5_000, now), busyLine, 'a wait already over keeps the plain line');
 });

@@ -54,6 +54,18 @@ export const busyLine =
  * tells the owner what to do, so it is kept whole. The busy line is for the rate limit that carries
  * nothing the owner can act on.
  */
+/**
+ * The busy line with the wait the provider itself gave, when that wait is short enough to
+ * say out loud. "In a minute" is a guess; the failure record already holds the moment the
+ * connection comes back, so the owner reads the number instead.
+ */
+export function busyLineFor(retryAt: number | undefined, now = Date.now()): string {
+  if (retryAt === undefined) return busyLine;
+  const seconds = Math.ceil((retryAt - now) / 1000);
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds >= 60) return busyLine;
+  return `Every provider Mute can use is busy this minute. That clears on its own, so this is temporary, not a fault: send the message again in about ${seconds} second${seconds === 1 ? '' : 's'}.`;
+}
+
 export function humanFailureText(reason: string, advised = false): string {
   if (providerToolRejection.test(reason)) return toolRejectionLine;
   if (!advised && rateLimited.test(reason) && !usageCap.test(reason)) return busyLine;
