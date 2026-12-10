@@ -27,7 +27,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import {
   backedUpDirectories,
@@ -130,12 +130,20 @@ function directoryBytes(path: string): number {
   }, 0);
 }
 
+/**
+ * Where an archive lives when nobody names a directory: beside the data root, never in a
+ * Temporary directory, because a backup has to outlive the event it is needed for.
+ */
+export function defaultBackupDirectory(dataRoot: string) {
+  return dataRoot ? join(dataRoot, 'backups') : join(homedir(), '.mute', 'backups');
+}
+
 function run() {
   const pgData = argument('pg-data');
   const pgCtl = argument('pg-ctl');
   const port = Number(argument('port'));
-  const dataRoot = argument('data-root');
-  const out = argument('out', join(dataRoot, 'backups'));
+  const dataRoot = argument('data-root', '');
+  const out = argument('out', defaultBackupDirectory(dataRoot));
   const keep = Number(argument('keep', '7'));
   const maxAgeDays = Number(argument('max-age-days', '30'));
   const database = argument('database', 'mute24');
@@ -153,7 +161,7 @@ function run() {
     cluster(port, pgCtl, pgData, 'start');
     stopped = false;
     const files = backedUpDirectories
-      .filter((directory) => existsSync(join(dataRoot, directory)))
+      .filter((directory) => dataRoot && existsSync(join(dataRoot, directory)))
       .map((directory) => {
         cpSync(join(dataRoot, directory), join(work, directory), { recursive: true });
         return { name: directory, bytes: directoryBytes(join(work, directory)) };
