@@ -151,3 +151,48 @@ test('a reason asked about the same deliverable is not a second ask', () => {
   assert.equal(asksIn('الموقع بيرجع 500، صلحه وقوللي السبب'), 1);
   assert.equal(requestDifficulty('الموقع بيرجع 500، صلحه وقوللي السبب').difficulty, 'hard');
 });
+
+// Code asked for in words carries no fence and no filename, so the text-only code signal cannot see
+// It; a request to write a function with tests is the same hard clause as a pasted stack trace.
+test('code asked for in words is hard', () => {
+  for (const text of [
+    'Write a Python function that groups transactions by month, and include tests for empty input.',
+    'write a script that renames the files in this folder',
+    'fix this error: the checkout button stays disabled',
+    'اكتب دالة تقرأ الملف وترجع الصفوف',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'hard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'code'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a comparison question is a judgement without a decision verb', () => {
+  for (const text of [
+    'Which of these two headlines is clearer for a general audience?',
+    'which one is better for a small team?',
+    'قوللي أي العنوانين أوضح للعميل',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'standard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'judgement'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a comma between asks counts them apart', () => {
+  assert.equal(
+    asksIn('summarise the sales, draft a follow-up email, and make a list of invoices'),
+    3,
+  );
+  assert.equal(
+    requestDifficulty('summarise the sales, draft a follow-up email, and make a list of invoices')
+      .difficulty,
+    'hard',
+  );
+});

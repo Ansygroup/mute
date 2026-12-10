@@ -77,11 +77,15 @@ export function normaliseText(text: string): string {
 
 /** A word that asks for work, whether it arrives as a verb, a noun or a gerund. */
 const askWord =
-  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i)\b|(?:جيب|هات|اعمل|رتب|نظم|قارن|لخص|اكتب|ابعت|اشرح|اختار|حدد|راجع|افحص|خطط|حلل|عدل|صلح|غير|شوف|دور|ابحث|ذكرني|فكرني|فاكرني|اديني|قولي|احسب|صنف|اجمع|اجمّع|سجل|ترجم|قيّم|اقرا|اقرأ|اقترح|اختبر|صحح|اصلح|أصلح|رشح|رشّح)/i;
+  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i)\b|(?:جيب|هات|اعمل|رتب|نظم|قارن|لخص|اكتب|ابعت|اشرح|اختار|حدد|راجع|افحص|خطط|حلل|عدل|صلح|غير|شوف|دور|ابحث|ذكرني|فكرني|فاكرني|اديني|قولي|احسب|صنف|اجمع|اجمّع|سجل|ترجم|قيّم|اقرا|اقرأ|اقترح|اختبر|صحح|اصلح|أصلح|رشح|رشّح|قلي|قلّي)/i;
 const decisionAsk =
   /\b(?:recommend|which one|which of|should i|better for me|pick|choose|rank|decide|worth it|who do i)\b|(?:أفضل|احسن|أحسن|أنسب|انسب|تختار|أختار|اختار|توصية|توصي|تنصح|رأيك|رايك|قرار|يستاهل|يستحق)/i;
 const evidenceAsk =
   /\b(?:include the source|with the source|where you got|with the numbers|give me the numbers|cite|each with|the source for|sources?)\b|(?:المصدر|مصادر|بالأرقام|بالارقام|الأرقام|الارقام|منين جبت|مع الدليل|دليل)/i;
+// Code asked for in words: "write a function", "include tests", "fix this error". The artifact
+// Never appears in the text, so the fence-and-filename check above cannot see it.
+const codeRequest =
+  /\b(?:write|create|build|add|refactor|fix)\s+(?:a|an|the|this|that)?\s*(?:function|script|component|query|class|module|endpoint|migration|method|handler|hook|test)\b|\b(?:include|add|write|with)\s+(?:unit\s+)?tests?\b|\bfix (?:this|the) (?:error|bug|failing test)\b|(?:اكتب|اعمل)\s+(?:فانكشن|داله|دالة|سكربت|كومبوننت|استعلام|كلاس|موديول|اختبار)|(?:مع|بـ|بال)الاختبارات|صلح (?:الخطا|الباج|المشكلة) ده/i;
 const codeAsk = /```|`[^`\n]+`|\b\w+\.(?:ts|tsx|js|mjs|json|py|md|sh|sql|yml|yaml)\b/;
 // A plan on its own is one deliverable that needs judgement; the hard clause is a plan that has to
 // Carry its risks, its steps or its rollback, which is what the rubric asks for.
@@ -94,18 +98,20 @@ const generationVerb =
   /\b(?:draft|write|compose|rewrite|translate)\b|(?:اكتب|صيغ|أعد صياغة|اعد صياغة|ترجم)/i;
 // One ask whose answer is a judgement over what is already known rather than a fact to fetch.
 const judgementAsk =
-  /\b(?:what do you think|how do you decide|how do you tell|difference between|what'?s the most|what is the most|which is better|what would you|how would you|your opinion|do you think|why do you)\b|(?:إيه رأيك|ايه رايك|رأيك|رايك|إزاي بتقرر|ازاي بتقرر|إزاي بتحدد|ازاي بتحدد|بتقرر|بتحدد|الفرق بين|إيه أكتر|ايه اكتر|إيه أهم|ايه اهم|إيه أحسن|ايه احسن|إيه الأفضل|ايه الافضل|تنصح|إيه الفرق|ايه الفرق|اللي ناقص|ايه الناقص|إيه الناقص)/i;
+  /\b(?:what do you think|how do you decide|how do you tell|difference between|what'?s the most|what is the most|which is better|what would you|how would you|your opinion|do you think|why do you|which (?:is|one is) (?:clearer|better|cheaper|faster|simpler|easier)|which of (?:these|the two)|is it better)\b|(?:إيه رأيك|ايه رايك|رأيك|رايك|إزاي بتقرر|ازاي بتقرر|إزاي بتحدد|ازاي بتحدد|بتقرر|بتحدد|الفرق بين|إيه أكتر|ايه اكتر|إيه أهم|ايه اهم|إيه أحسن|ايه احسن|إيه الأفضل|ايه الافضل|تنصح|إيه الفرق|ايه الفرق|اللي ناقص|ايه الناقص|إيه الناقص|اوضح|أوضح|انسب|أنسب|ارخص|أرخص|اسرع|أسرع)/i;
 const countedDeliverable =
   /(?:\b(?:give me|send me|write me|make me|i need|i want)\s+(?:\d+|two|three|four|five)\s+\w+)|(?:(?:عايز|محتاج|مطلوب|اديني|هاتلي)\s+(?:\d+|[\u0660-\u0669]+|اتنين|تلات|تلاته|اربعه|خمسه)\s+\S+)/i;
 // A clause that asks for the reason behind the same deliverable is not a second ask: "fix it and
 // Tell me why" is one hard request, not two.
 const sameDeliverable =
   /(?:،|,|\s)+(?:و)?(?:قوللي|قلّي|قللي|قولى|واشرح|اشرح|واذكر|اذكر)\s+(?:السبب|سبب|ليه|ليش|إيه المطلوب|ايه المطلوب|اختيارك|اختيارك ده)[^.!?\n]*/gi;
+const makeDeliverable =
+  /\bmake (?:a|an|the) (?:list|summary|plan|draft|report|table|checklist|outline)\b|(?:اعمل|حضر)\s+(?:ليستة|قائمة|ملخص|جدول)/i;
 const arithmetic = /\d\s*[-+*/%=]\s*\d|\d+\s*%|\bpercent\b/;
 const listLine = /^\s*(?:[-*•]|\d+[.)]|[\u0660-\u0669]+[.)])\s+\S/gm;
 // A clause joined to another is a second thing to do: "find X and tell me Y" is two asks.
 const clauseBreak =
-  /\b(?:and then|then|also|plus|after that|and)\b|\s(?:وبعدين|بعدين|وكمان|كمان|ثم)\s|(?<=\s)و(?=[\u0600-\u06FF])/i;
+  /\b(?:and then|then|also|plus|after that|and)\b|\s(?:وبعدين|بعدين|وكمان|كمان|ثم)\s|(?<=\s)و(?=[\u0600-\u06FF])|[,،]/i;
 
 /**
  * The number of distinct asks: a sentence, a question or a listed item that names a thing to do,
@@ -118,7 +124,7 @@ export function asksIn(text: string): number {
     .flatMap((sentence) => sentence.split(clauseBreak))
     .map((piece) => piece.trim())
     .filter((piece) => piece.length > 0);
-  return pieces.filter((piece) => askWord.test(piece)).length;
+  return pieces.filter((piece) => askWord.test(piece) || makeDeliverable.test(piece)).length;
 }
 
 /** Every signal this classifier counts, in the order it reports them. */
@@ -133,7 +139,7 @@ export function difficultySignals(text: string, context: { historyRows?: number 
   // The rubric's hard clause: a decision that has to be justified. A decision alone is standard.
   if (decisionAsk.test(text2) && evidenceAsk.test(text2))
     signals.push({ name: 'decision-with-evidence', weight: 3 });
-  if (codeAsk.test(text2)) signals.push({ name: 'code', weight: 3 });
+  if (codeAsk.test(text2) || codeRequest.test(text2)) signals.push({ name: 'code', weight: 3 });
   if (planRisk.test(text2)) signals.push({ name: 'asks-for-a-plan', weight: 3 });
   else if (planWord.test(text2)) signals.push({ name: 'asks-for-a-plan', weight: 2 });
   // "three headlines", "٣ عناوين": one deliverable that still has to be judged, so standard.
