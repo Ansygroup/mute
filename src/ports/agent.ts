@@ -209,6 +209,8 @@ export interface RuntimeContext {
     source?: Artifact['source'];
     /** What a speech-to-text pass returned for this file, when the model cannot listen to it. */
     transcript?: string;
+    /** Why an audio file has no transcript, in words the owner can be told. */
+    transcriptError?: string;
   }>;
   emit(type: string, summary: string, event?: ExecutionEvent): Promise<void>;
   reply(
