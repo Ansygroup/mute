@@ -15,7 +15,9 @@ const safeId = /^[a-z0-9][a-z0-9-]{0,39}$/;
  */
 export function workerPaths(runRoot: string, workerId: string): WorkerPaths {
   if (!safeId.test(workerId))
-    throw new Error(`Worker id ${JSON.stringify(workerId)} must be lowercase letters, digits or dashes.`);
+    throw new Error(
+      `Worker id ${JSON.stringify(workerId)} must be lowercase letters, digits or dashes.`,
+    );
   const root = join(runRoot, workerId);
   return {
     root,

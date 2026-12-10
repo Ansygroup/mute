@@ -8,6 +8,7 @@ description: Measures and improves website loading, responsiveness, visual stabi
 ## Measure first
 
 Use repeatable measurements and record:
+
 - URL and environment
 - device/network profile
 - test date
@@ -20,6 +21,7 @@ Do not confuse a single Lighthouse lab run with real-user field performance.
 ## Current Core Web Vitals targets
 
 At the 75th percentile of real visits:
+
 - LCP: 2.5 seconds or less
 - INP: 200 milliseconds or less
 - CLS: 0.1 or less

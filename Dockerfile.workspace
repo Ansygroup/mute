@@ -3,6 +3,7 @@ COPY src/providers/docker/install-rtk.sh /tmp/install-rtk.sh
 RUN sh /tmp/install-rtk.sh
 
 FROM node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS whisper
+ARG NOD_RUNTIME_REFRESH
 RUN apt-get update -o Acquire::Retries=3 && apt-get install -o Acquire::Retries=3 -y --no-install-recommends cmake g++ make curl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL -o /tmp/whisper.tar.gz https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz && echo "ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720  /tmp/whisper.tar.gz" | sha256sum -c - && mkdir /tmp/whisper && tar xzf /tmp/whisper.tar.gz -C /tmp/whisper --strip-components=1
 RUN x86="" && if [ "$(uname -m)" = x86_64 ]; then x86="-DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON"; fi && cmake -S /tmp/whisper -B /tmp/whisper/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF $x86 -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF && cmake --build /tmp/whisper/build -j2 --target whisper-cli
@@ -25,6 +26,38 @@ COPY --chmod=555 src/providers/docker/workspace-ready.py /usr/local/bin/nod-read
 COPY src/providers/docker/workspace-artifacts.txt /tmp/workspace-artifacts.txt
 RUN python3 -m venv --system-site-packages /opt/nod-artifacts && /opt/nod-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt
 COPY --from=rtk --chmod=555 /opt/rtk/bin/rtk /usr/local/bin/rtk
+COPY --chmod=444 .agents/crews/content.json /opt/mute/.agents/crews/
+RUN mkdir -p /opt/mute/scripts
+COPY --chmod=555 scripts/changelog-gen.mjs /opt/mute/scripts/changelog-gen.mjs
+COPY --chmod=555 scripts/cheatsheet.mjs /opt/mute/scripts/cheatsheet.mjs
+COPY --chmod=555 scripts/chunk-text.mjs /opt/mute/scripts/chunk-text.mjs
+COPY --chmod=555 scripts/code-stats.mjs /opt/mute/scripts/code-stats.mjs
+COPY --chmod=555 scripts/crew-run.mjs /opt/mute/scripts/crew-run.mjs
+COPY --chmod=555 scripts/cron-explain.mjs /opt/mute/scripts/cron-explain.mjs
+COPY --chmod=555 scripts/currency-convert.mjs /opt/mute/scripts/currency-convert.mjs
+COPY --chmod=555 scripts/daily-briefing.mjs /opt/mute/scripts/daily-briefing.mjs
+COPY --chmod=555 scripts/design-check.mjs /opt/mute/scripts/design-check.mjs
+COPY --chmod=555 scripts/design-review.mjs /opt/mute/scripts/design-review.mjs
+COPY --chmod=555 scripts/doc-search.mjs /opt/mute/scripts/doc-search.mjs
+COPY --chmod=555 scripts/expenses.mjs /opt/mute/scripts/expenses.mjs
+COPY --chmod=555 scripts/habits.mjs /opt/mute/scripts/habits.mjs
+COPY --chmod=555 scripts/hn-top.mjs /opt/mute/scripts/hn-top.mjs
+COPY --chmod=555 scripts/icon-get.mjs /opt/mute/scripts/icon-get.mjs
+COPY --chmod=555 scripts/json-fix.mjs /opt/mute/scripts/json-fix.mjs
+COPY --chmod=555 scripts/lead-score.mjs /opt/mute/scripts/lead-score.mjs
+COPY --chmod=555 scripts/link-check.mjs /opt/mute/scripts/link-check.mjs
+COPY --chmod=555 scripts/meeting-notes.mjs /opt/mute/scripts/meeting-notes.mjs
+COPY --chmod=555 scripts/memory-note.mjs /opt/mute/scripts/memory-note.mjs
+COPY --chmod=555 scripts/pomodoro.mjs /opt/mute/scripts/pomodoro.mjs
+COPY --chmod=555 scripts/price-watch.mjs /opt/mute/scripts/price-watch.mjs
+COPY --chmod=555 scripts/prompt-check.mjs /opt/mute/scripts/prompt-check.mjs
+COPY --chmod=555 scripts/quick-note.mjs /opt/mute/scripts/quick-note.mjs
+COPY --chmod=555 scripts/reflect.mjs /opt/mute/scripts/reflect.mjs
+COPY --chmod=555 scripts/seo-check.mjs /opt/mute/scripts/seo-check.mjs
+COPY --chmod=555 scripts/slides-build.mjs /opt/mute/scripts/slides-build.mjs
+COPY --chmod=555 scripts/spec-init.mjs /opt/mute/scripts/spec-init.mjs
+COPY --chmod=555 scripts/security-review.mjs /opt/mute/scripts/security-review.mjs
+COPY --chmod=555 scripts/summarize-url.mjs /opt/mute/scripts/summarize-url.mjs
 COPY --from=rtk /opt/rtk/LICENSE /usr/share/doc/rtk/LICENSE
 RUN mkdir -p /workspace /home/node/.local/bin && chown -R node:node /workspace /home/node
 RUN groupadd --gid 1002 nod-connected && useradd --uid 1002 --gid 1002 --create-home --shell /usr/sbin/nologin nod-connected && chmod 700 /home/nod-connected

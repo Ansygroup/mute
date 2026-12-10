@@ -1,7 +1,17 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
+import {
+  askedToRemember,
+  memoryFirstInstruction,
+  memorySaveCounter,
+  saveTurnTools,
+  withheldForSave,
+  withoutSaveClaim,
+} from '../shared/memory-save-gate.ts';
+import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
+import { judgeReply } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -58,6 +68,7 @@ import {
   type SentMemoryStore,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
 import { shorten } from '../shared/text.ts';
@@ -355,12 +366,17 @@ export function createAgentRuntime(dependencies: {
   };
   /*
    * Counts which tools a turn actually used, so what stays always-on is chosen from data.
-   * It keeps names and sizes only: never arguments, results or message text.
+   * It keeps names, sizes and the paths a call named: never arguments, results or message text.
    */
   toolUsage?: {
     record(
       turnId: string,
-      entry: { name: string; argumentCharacters: number; resultCharacters: number },
+      entry: {
+        name: string;
+        argumentCharacters: number;
+        resultCharacters: number;
+        paths?: readonly string[];
+      },
     ): void;
   };
   keepWarm?(threadId: string): Promise<boolean>;
@@ -385,6 +401,12 @@ export function createAgentRuntime(dependencies: {
    * supersedes that evidence forces a correction sentence before the next message can leave.
    */
   const claimsByThread = new Map<string, Claim[]>();
+  /*
+   * How many times a turn already refused a reply for a save that never ran. It is keyed by turn
+   * Because a retried send can arrive on a fresh turn object, and the rule is one correction per
+   * Turn, not one per object.
+   */
+  const memorySaveByTurn = new Map<string, ReturnType<typeof memorySaveCounter>>();
   /*
    * One reply gate per thread, so the shape rule compares a reply with the one before it. It is
    * fed every tool result that returns, which is what a finished claim is held to.
@@ -445,6 +467,7 @@ export function createAgentRuntime(dependencies: {
     let lastPresentation = '';
     let fallbackNoted: string | undefined;
     let trimmedContext = false;
+    let starvedContext = false;
     let checkInSpent = context.checkIn?.spentUsd ?? 0;
     let checkInPlan = context.checkIn?.planUsd ?? 0;
     let checkInBlocked = false;
@@ -489,6 +512,8 @@ export function createAgentRuntime(dependencies: {
     let answered = false;
     let lastNote = '';
     let finalText = '';
+    let toolsOk = 0;
+    let toolsFailed = 0;
     let reported = false;
     let taskRecorded = false;
     let scheduleObserved = false;
@@ -658,7 +683,10 @@ export function createAgentRuntime(dependencies: {
           await reply(text, id);
         })
         .finally(() => {
-          if (!persistedStreams.delete(id)) context.delta('', id, true);
+          // The reply is delivered either way, so the terminal signal is always sent.
+          // Without it a persisted reply leaves the client waiting on a stream that never reports itself finished.
+          persistedStreams.delete(id);
+          context.delta('', id, true);
         });
       void pendingReplies.catch(() => {});
     };
@@ -881,6 +909,7 @@ export function createAgentRuntime(dependencies: {
             name,
             argumentCharacters: JSON.stringify(params ?? null).length,
             resultCharacters: JSON.stringify(fields.output ?? fields.error ?? null).length,
+            paths: pathsFromArguments(params),
           });
           return observe({
             execution: source,
@@ -1017,6 +1046,7 @@ export function createAgentRuntime(dependencies: {
               };
             }
           }
+          toolsOk += 1;
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
           if (!stopped)
@@ -1042,6 +1072,7 @@ export function createAgentRuntime(dependencies: {
                   browserFailure ?? (error instanceof Error ? error.message : String(error)),
                 ),
               );
+          if (!signal.aborted) toolsFailed += 1;
           end({
             status: signal.aborted ? 'cancelled' : 'failed',
             error: failure,
@@ -1319,20 +1350,19 @@ export function createAgentRuntime(dependencies: {
               },
             };
           });
-      const system =
+      const saveFirst = memoryFirstInstruction(context.prompt);
+      const saveAsked = askedToRemember(context.prompt);
+      const saveTurn = saveTurnTools(saveAsked);
+      const baseSystem =
         context.proactivity?.instructions ??
         systemPrompt(workspace, dependencies.skills, context.taskContext, context.background);
+      const system = saveFirst ? `${saveFirst}\n\n${baseSystem}` : baseSystem;
+      // The compact prompt variant is gone: it was the same text as the full one once the
+      // Compact-only blocks moved into the work-detail guide, so it carried no difference.
       const compactInstructions = {
-        systemPrompt:
-          context.proactivity?.instructions ??
-          systemPrompt(
-            workspace,
-            dependencies.skills,
-            context.taskContext,
-            context.background,
-            true,
-          ),
+        systemPrompt: system,
         ownerContext: compactOwnerContext(context),
+        ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
       };
       const ownerGate = () =>
         admissions.getStore()?.admit ??
@@ -1342,6 +1372,12 @@ export function createAgentRuntime(dependencies: {
           await readFirst();
         });
       const produced: OutputEvidence[] = [];
+      /*
+       * Whether the memory tool actually ran this turn, and how many times the reply gate already
+       * refused a save request. The model says it saved without calling the tool, so the gate needs
+       * its own record rather than the reply's wording.
+       */
+      let memorySave: 'none' | 'saved' | 'failed' = 'none';
       const shared = {
         context: {
           ...context,
@@ -1424,6 +1460,19 @@ export function createAgentRuntime(dependencies: {
         confirm,
         evidence: () => produced,
         checkReply: (text: string) => {
+          let counter = memorySaveByTurn.get(context.turnId);
+          if (!counter) {
+            counter = memorySaveCounter();
+            memorySaveByTurn.set(context.turnId, counter);
+          }
+          const memory = counter.check({
+            ownerText: context.prompt,
+            saved: memorySave === 'saved',
+            failed: memorySave === 'failed',
+            ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
+          });
+          if (memory.refuse) throw new Error(memory.instruction);
+          if (memory.note) text = `${withoutSaveClaim(text)}\n\n${memory.note}`;
           const gate = gateFor(context.threadId);
           if (!gate) return text;
           try {
@@ -1518,6 +1567,7 @@ export function createAgentRuntime(dependencies: {
             ...(allowTool ? { allowTool } : {}),
             systemPrompt: system,
             ownerContext: ownerContext(context),
+            ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
             compactInstructions,
             tools: bind({ ...shared, execution: source }, async () => {
               browsed = true;
@@ -1738,6 +1788,11 @@ export function createAgentRuntime(dependencies: {
           : {}),
         systemPrompt: system,
         ownerContext: ownerContext(context),
+        ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
+        ...(saveAsked
+          ? { withheldTools: () => withheldForSave(saveAsked, memorySave === 'saved') }
+          : {}),
+        ...(saveTurn.length ? { preferTools: saveTurn } : {}),
         compactInstructions,
         tools,
         workspace,
@@ -1762,6 +1817,11 @@ export function createAgentRuntime(dependencies: {
           const result = await inner(name, params, run, options);
           await store.setStatus(context.turnId, call.id, 'done').catch(() => {});
           produced.push({ source: name, id: call.id, version: 'done' });
+          if (
+            name === 'memory' &&
+            (params as { action?: string } | undefined)?.action === 'memory_learn'
+          )
+            memorySave = (result as { error?: unknown } | undefined)?.error ? 'failed' : 'saved';
           gateFor(context.threadId)?.record(name, result);
           return result;
         },
@@ -1864,7 +1924,10 @@ export function createAgentRuntime(dependencies: {
             fallbackNoted = event.to;
             console.warn(`model fallback: ${event.from} -> ${event.to}`);
           }
-          if (event.type === 'context_trimmed') trimmedContext = true;
+          if (event.type === 'context_trimmed') {
+            trimmedContext = true;
+            if (event.starved) starvedContext = true;
+          }
           if (event.type === 'message_start') {
             completeStream();
             streamId = randomUUID();
@@ -2005,12 +2068,23 @@ export function createAgentRuntime(dependencies: {
       const nativePrompt = instruct(
         firstInstruction(nativeContext, resumed && !compact, omitted, analysis),
       );
-      await session!.prompt(
-        audio ? (resumeNote ? `${resumeNote}\n\n${nativePrompt}` : nativePrompt) : fallback,
-        images,
-        audio,
-        audio ? undefined : (observer?.stable ?? scheduled?.stable),
-      );
+      const ask = () =>
+        session!.prompt(
+          audio ? (resumeNote ? `${resumeNote}\n\n${nativePrompt}` : nativePrompt) : fallback,
+          images,
+          audio,
+          audio ? undefined : (observer?.stable ?? scheduled?.stable),
+        );
+      await ask();
+      if (modelError) {
+        // A provider can refuse a turn when the model calls a tool the request did not offer.
+        // Declare it and ask once more instead of failing the turn.
+        const named = rejectedToolName(String(modelError));
+        if (named && session!.activateTool?.(named)) {
+          modelError = undefined;
+          await ask();
+        }
+      }
       await pendingReplies;
       await pausePromise;
       if (deferredPause && !stopped) {
@@ -2080,6 +2154,19 @@ export function createAgentRuntime(dependencies: {
       }
       if (!context.proactivity && status === 'succeeded' && !answered && !reported && lastNote)
         await deliverReply(lastNote);
+      const claimText = (context.taskContext && taskResult ? taskResult : '') || lastReply;
+      const judged = judgeReply(claimText, [
+        ...Array.from({ length: toolsOk }, () => ({ name: 'tool', ok: true })),
+        ...Array.from({ length: toolsFailed }, () => ({ name: 'tool', ok: false })),
+      ]);
+      const unverifiedClaim =
+        status === 'succeeded' && !stopped && judged.unverified
+          ? { claims: judged.claims, toolCalls: toolsOk + toolsFailed }
+          : undefined;
+      if (unverifiedClaim && speaks)
+        await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
+          () => {},
+        );
       const result =
         context.taskContext && taskResult && taskResult.trim() !== lastReply
           ? taskResult
@@ -2105,6 +2192,9 @@ export function createAgentRuntime(dependencies: {
         ...(answerChoices ? { answerChoices } : {}),
         ...(handoffBrowserId ? { handoffBrowserId } : {}),
         ...(trimmedContext ? { trimmedContext } : {}),
+        ...(starvedContext ? { starvedContext } : {}),
+        ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
+        ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };
     } finally {
       if (context.taskContext) await Promise.resolve(taskWorkspace?.endTask?.()).catch(() => {});
@@ -2176,4 +2266,13 @@ export function createAgentRuntime(dependencies: {
       return disposal;
     },
   };
+}
+
+/**
+ * The line that goes out after a reply which claimed work no tool confirmed. It travels with the
+ * answer on every channel, because a false receipt delivered to a chat app has no screen to
+ * check it against.
+ */
+function noToolNotice() {
+  return 'No tool ran in this turn, so nothing above was saved, sent or changed. Treat it as a draft, not a receipt.';
 }

@@ -70,6 +70,7 @@ import type {
   PhoneOffer,
   Turn,
 } from '../shared/contracts.ts';
+import { turnTimings } from '../shared/timings.ts';
 import type { createChatVerification } from './chat-verification.ts';
 import { registerWorkAdmission, type WorkAdmission } from './work-admission.ts';
 import { registerAnalyticsRoutes, snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
@@ -298,6 +299,10 @@ export interface AppDependencies {
   planningTasks?: () => string | undefined;
   phoneOffer?: () => Promise<PhoneOffer | undefined>;
   hangupCalls?: () => Promise<unknown>;
+  cardStats?: () => Record<
+    string,
+    { ok: number; card_failed: number; card_failed_recovered: number }
+  >;
   rateLimit?: boolean;
 }
 
@@ -416,10 +421,99 @@ export async function createApp(dependencies: AppDependencies = {}) {
   await app.register(multipart, { limits: { fileSize: fileBytes, files: 1, fields: 5 } });
   const audioMessages = registerAudioMessages(app, dependencies);
   mountLiveTranscription(app, { speech: dependencies.speech });
+  // The merge of #560 (995dfbc8, merged 2026-12-09T23:21:15Z), the change that made a card a
+  // Reference instead of a spelled-out schema. A reading split here compares replies that paid
+  // For the full schema with replies that only name the card type. A turn running while that
+  // Merge was picked up can fall on either side, so the split is a boundary, not a clean cut.
+  const CARD_REFERENCE_AT = '2026-12-09T23:21:15Z';
   app.get('/api/health', async () => {
     await pool.query('SELECT 1');
     return { ok: true };
   });
+  app.get('/api/timings', async (request) => {
+    const query = z
+      .object({
+        since: z.iso.datetime({ offset: true }).optional(),
+        limit: z.coerce.number().int().min(1).max(5000).optional(),
+      })
+      .parse(request.query);
+    const since = query.since ?? new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const rows = (
+      await pool.query(
+        `SELECT t.id,t.source,t.channel,t.status,
+                COALESCE(t.received_at,t.created_at) AS received_at,
+                t.started_at,t.first_token_at,t.first_send_at,
+                COALESCE(t.complete_at,t.finished_at) AS complete_at,
+                o.first_output_at
+           FROM turns t
+           LEFT JOIN LATERAL (
+             SELECT min(m.created_at) AS first_output_at FROM messages m
+              WHERE m.turn_id=t.id AND m.owner_id=t.owner_id
+                AND jsonb_array_length(m.attachments) > 0
+           ) o ON true
+          WHERE t.owner_id=$1 AND COALESCE(t.received_at,t.created_at) >= $2
+          ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT $3`,
+        [ownerId, since, query.limit ?? 1000],
+      )
+    ).rows;
+    return { since, ...turnTimings(rows), rows };
+  });
+
+  // What the card declaration costs, read in one request: the counter lives in this process, so
+  // Only the process itself can report it, and the timing slices come from the turns table that
+  // Already records every reply. The boundary is the commit that made the card a reference.
+  app.get('/api/card-stats', async (request) => {
+    const query = z
+      .object({ boundary: z.iso.datetime({ offset: true }).optional() })
+      .parse(request.query);
+    const boundary = query.boundary ?? CARD_REFERENCE_AT;
+    const slice = async (before: boolean) => {
+      const rows = (
+        await pool.query(
+          `SELECT t.id,t.source,t.channel,t.status,
+                  COALESCE(t.received_at,t.created_at) AS received_at,
+                  t.started_at,t.first_token_at,t.first_send_at,
+                  COALESCE(t.complete_at,t.finished_at) AS complete_at
+             FROM turns t
+            WHERE t.owner_id=$1 AND COALESCE(t.received_at,t.created_at) ${before ? '<' : '>='} $2
+            ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT 500`,
+          [ownerId, boundary],
+        )
+      ).rows;
+      return turnTimings(rows);
+    };
+    const recent = (
+      await pool.query(
+        `SELECT t.id,t.source,t.channel,t.status,
+                COALESCE(t.received_at,t.created_at) AS received_at,
+                t.started_at,t.first_token_at,t.first_send_at,
+                COALESCE(t.complete_at,t.finished_at) AS complete_at
+           FROM turns t
+          WHERE t.owner_id=$1
+          ORDER BY COALESCE(t.received_at,t.created_at) DESC LIMIT 20`,
+        [ownerId],
+      )
+    ).rows;
+    const byType = dependencies.cardStats?.() ?? {};
+    const totals = Object.values(byType).reduce(
+      (sum, tally) => ({
+        ok: sum.ok + tally.ok,
+        card_failed: sum.card_failed + tally.card_failed,
+        card_failed_recovered: sum.card_failed_recovered + tally.card_failed_recovered,
+      }),
+      { ok: 0, card_failed: 0, card_failed_recovered: 0 },
+    );
+    return {
+      cards: { byType, totals },
+      ttft: {
+        boundary,
+        before: await slice(true),
+        after: await slice(false),
+        last20: turnTimings(recent),
+      },
+    };
+  });
+
   if (desktopAccess)
     app.get('/api/desktop/status', async () => {
       const result = await pool.query<{ source: string; visible: boolean; task: boolean }>(
@@ -468,16 +562,18 @@ export async function createApp(dependencies: AppDependencies = {}) {
   }
   app.get('/api/configuration', async () => publicConfiguration());
   app.get('/api/state', async () => {
-    const thread = await activeThread(pool);
-    const cleared = (
-      await pool.query<{ at: string | null }>(
-        `SELECT to_char(chat_cleared_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at FROM threads WHERE id=$1 AND owner_id=$2`,
-        [thread.id, ownerId],
+    const existingThread = (
+      await pool.query<{ id: string; at: string | null }>(
+        `SELECT id,to_char(chat_cleared_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at
+         FROM threads WHERE owner_id=$1 AND archived_at IS NULL`,
+        [ownerId],
       )
-    ).rows[0]?.at;
+    ).rows[0];
+    const thread = existingThread ? { id: existingThread.id } : await activeThread(pool);
+    const cleared = existingThread?.at ?? undefined;
     const messageRows = pool.query(
-      `SELECT ${messageFields} FROM (SELECT m.* FROM messages m WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND m.created_at>=COALESCE($3::timestamptz,'-infinity') AND ${chatMessageSql} ORDER BY date_trunc('milliseconds',m.created_at) DESC,m.id DESC LIMIT 151) m
-         LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL ORDER BY date_trunc('milliseconds',m.created_at),m.id`,
+      `SELECT ${messageFields} FROM (SELECT m.* FROM messages m WHERE m.owner_id=$1 AND m.thread_id=$2 AND m.hidden_at IS NULL AND m.created_at>=COALESCE($3::timestamptz,'-infinity') AND ${chatMessageSql} ORDER BY date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC') DESC,m.id DESC LIMIT 151) m
+         LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL ORDER BY date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC'),m.id`,
       [ownerId, thread.id, cleared ?? null],
     );
     const hiddenMetadata = messageRows.then(({ rows }) =>
@@ -528,21 +624,25 @@ export async function createApp(dependencies: AppDependencies = {}) {
       .slice(hasEarlierMessages ? 1 : 0)
       .filter((message) => visibleIds.has(message.id));
     const recentIds = new Set(turns.rows.map((turn) => turn.id));
-    const olderTurns = await messageTurns(
-      thread.id,
-      visibleMessages.map((message) => message.turnId).filter((id) => id && !recentIds.has(id)),
-    );
+    const [olderTurns, tasks, renderedMessages] = await Promise.all([
+      messageTurns(
+        thread.id,
+        visibleMessages.map((message) => message.turnId).filter((id) => id && !recentIds.has(id)),
+      ),
+      dependencies.taskLedger?.(),
+      messageViews(visibleMessages),
+    ]);
     const planning = dependencies.planningTasks?.();
     return {
       threadId: thread.id,
       ...(cleared ? { chatClearedAt: cleared } : {}),
       ...(recovery ? { chatRecovery: recovery } : {}),
-      tasks: await dependencies.taskLedger?.(),
+      tasks,
       hasEarlierMessages,
       hiddenMessageCount: hiddenMessages.rows[0]!.count,
       hiddenMessageIds: hiddenMessages.rows[0]!.ids,
       pendingAnswerChoiceMessageIds: pendingChoices.rows.map(({ id }) => id),
-      messages: await messageViews(visibleMessages),
+      messages: renderedMessages,
       turns: [...turns.rows, ...olderTurns],
       activity,
       verificationRequests,
@@ -626,8 +726,11 @@ export async function createApp(dependencies: AppDependencies = {}) {
     const rows = await pool.query(
       `SELECT ${messageFields} FROM messages m
       LEFT JOIN messages target ON target.id=m.reply_to_message_id AND target.owner_id=m.owner_id AND target.hidden_at IS NULL
-      WHERE m.owner_id=$1 AND m.thread_id=$4 AND m.hidden_at IS NULL AND m.created_at>=COALESCE((SELECT chat_cleared_at FROM threads WHERE id=$4 AND owner_id=$1),'-infinity') AND ${chatMessageSql} AND ($2::timestamptz IS NULL OR date_trunc('milliseconds',m.created_at) < $2 OR (date_trunc('milliseconds',m.created_at) = $2 AND $3::uuid IS NOT NULL AND m.id < $3))
-      ORDER BY date_trunc('milliseconds',m.created_at) DESC,m.id DESC LIMIT 61`,
+      WHERE m.owner_id=$1 AND m.thread_id=$4 AND m.hidden_at IS NULL AND m.created_at>=COALESCE((SELECT chat_cleared_at FROM threads WHERE id=$4 AND owner_id=$1),'-infinity') AND ${chatMessageSql}
+        AND ($2::timestamptz IS NULL
+          OR ($3::uuid IS NULL AND date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC') < date_trunc('milliseconds',$2::timestamptz AT TIME ZONE 'UTC'))
+          OR ($3::uuid IS NOT NULL AND (date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC'),m.id) < (date_trunc('milliseconds',$2::timestamptz AT TIME ZONE 'UTC'),$3::uuid)))
+      ORDER BY date_trunc('milliseconds',m.created_at AT TIME ZONE 'UTC') DESC,m.id DESC LIMIT 61`,
       [ownerId, query.before ?? null, query.beforeId ?? null, thread.id],
     );
     const page = rows.rows.slice(0, 60);

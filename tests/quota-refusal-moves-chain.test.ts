@@ -87,3 +87,12 @@ test('an answer that already started never moves', () => {
     false,
   );
 });
+
+// The provider's own code for the same refusal, as OpenRouter and Groq send it. The
+// Word boundary after "limit" used to fail on the underscore in "rate_limit_error",
+// So a rate-limited turn looked like a model that could not do the work: it was
+// Retried instead of the owner being told the provider was at its limit.
+for (const text of ['rate_limit_error', 'rate-limit', 'ratelimited', 'rate limit exceeded'])
+  test(`a rate limit written as ${text} is a quota refusal`, () => {
+    assert.equal(isQuotaRefusal(text), true);
+  });

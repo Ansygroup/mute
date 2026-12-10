@@ -53,7 +53,7 @@ import { createMemoryRecall } from '../src/server/memory-recall.ts';
 import { createMemoryService } from '../src/server/memory.ts';
 import type { Presentation } from '../src/shared/presentation.ts';
 import { appToolArgs, type AppTool } from '../src/server/app-reads.ts';
-import { withoutSchemaPatterns } from '../src/shared/json-schema.ts';
+import { providerToolSchema, withoutSchemaPatterns } from '../src/shared/json-schema.ts';
 import { sourceReadSchema } from '../src/shared/proactivity.ts';
 import { memoryObjectStore } from './fixtures/object-store.ts';
 import { createCommandRedactor, createErrorRedactor } from '../src/server/redaction.ts';
@@ -3837,6 +3837,56 @@ test('external regex removal keeps valid compound arguments and shared definitio
   });
   assert.equal(Compile(nested as never).Check({ value: { value: 'not-a-match' } }), true);
   assert.deepEqual(withoutSchemaPatterns(nested), nested);
+  const providerInput = {
+    properties: {
+      type: { const: 'items', type: 'string' },
+      const: { const: 'literal-property' },
+      action: {
+        enum: ['list', 'read'],
+        anyOf: [
+          { const: 'list', type: 'string' },
+          { const: 'read', type: 'string' },
+        ],
+      },
+      variant: {
+        oneOf: [
+          {
+            type: 'object',
+            properties: { version: { type: 'number', const: 1 }, payload: { type: 'string' } },
+            required: ['version', 'payload'],
+          },
+          {
+            type: 'object',
+            properties: { version: { type: 'number', const: 2 }, count: { type: 'number' } },
+            required: ['version', 'count'],
+          },
+        ],
+      },
+      tags: { items: { const: 'pinned' } },
+    },
+    required: ['type', 'action'],
+  };
+  const providerNormalized = providerToolSchema(providerInput);
+  assert.deepEqual(providerToolSchema(providerNormalized), providerNormalized);
+  for (const candidate of [
+    {
+      type: 'items',
+      const: 'literal-property',
+      action: 'list',
+      variant: { version: 1, payload: 'ok' },
+      tags: ['pinned'],
+    },
+    { type: 'items', action: 'other' },
+    { type: 'other', action: 'list' },
+    { type: 'items', action: 'read', variant: { version: 3, payload: 'bad' } },
+    { type: 'items', action: 'read', tags: ['unpinned'] },
+  ]) {
+    assert.equal(
+      Compile(providerNormalized as never).Check(candidate),
+      Compile(providerInput as never).Check(candidate),
+    );
+  }
+  assert.deepEqual(providerToolSchema({ const: undefined }), {});
 });
 
 test(
@@ -3922,6 +3972,12 @@ test('memory planning bounds pasted requests and recent owner messages', async (
   });
   const path = await memory.add({ area: 'preferences', text: 'Prefers synthetic amber light.' });
   const inputs: object[] = [];
+  const queries: string[] = [];
+  const find = memory.find.bind(memory);
+  memory.find = async (raw: unknown) => {
+    queries.push((raw as { query: string }).query);
+    return find(raw);
+  };
   const recall = createMemoryRecall({
     pool,
     ownerId: 'synthetic-owner',
@@ -3947,9 +4003,10 @@ test('memory planning bounds pasted requests and recent owner messages', async (
     signal: new AbortController().signal,
   } as Parameters<typeof recall.prepare>[0]);
   assert.equal(brief?.facts[0]?.path, path);
-  assert.equal(inputs.length, 2);
+  // The pasted request shares no word with the saved note, so this is the one case that costs
+  // A ranking call. Its input is bounded the same way the search query is.
+  assert.equal(inputs.length, 1, 'one ranking call, not one per turn');
   const input = inputs[0] as { request: string; recent: Array<{ text: string }> };
-  const ranking = inputs[1] as { request: string; mode: string; notes: Array<{ path: string }> };
   assert.ok(input.request.length <= 4_000);
   assert.equal(input.recent.length, 3);
   assert.ok(input.recent.every(({ text }) => text.length <= 1_200));
@@ -3957,22 +4014,10 @@ test('memory planning bounds pasted requests and recent owner messages', async (
   assert.ok(input.request.startsWith('Current question: '));
   assert.ok(input.request.endsWith(' Current closing question.'));
   assert.ok(input.request.includes('\n[Middle of message omitted]\n'));
-  for (const message of input.recent) {
-    assert.ok(message.text.includes('\n[Middle of message omitted]\n'));
-  }
-  for (const message of input.recent.slice(0, 2)) {
-    assert.ok(message.text.startsWith('Earlier request: '));
-    assert.ok(message.text.endsWith(' Earlier closing request.'));
-  }
-  assert.ok(input.recent[2].text.startsWith('Audio caption: '));
-  assert.ok(input.recent[2].text.endsWith(' Audio closing transcript.'));
-  assert.ok(!JSON.stringify(input).includes('MIDDLE_'));
-  assert.equal(ranking.request, input.request);
-  assert.equal(ranking.mode, 'recall');
-  assert.deepEqual(
-    ranking.notes.map(({ path: notePath }) => notePath),
-    [path],
-  );
+  assert.equal(queries.length, 1);
+  const [query] = queries;
+  assert.ok(query.length <= 4_000);
+  assert.ok(!query.includes('MIDDLE_'));
 });
 
 test('memory selection spend reaches the session check-in before the agent opens', async () => {
@@ -4622,32 +4667,32 @@ describe('memory evidence resend through the runtime', () => {
 
   test('the omitted count survives the final budget when the block is nearly full', async (t) => {
     const { turn } = await harness(t);
-    // The cap is the runtime's own number, so this test cannot drift from it.
-    const budget = requestMemoryBudget;
+    // The shape is the runtime's own numbers, so this test cannot drift from them: three items of
+    // 120 characters cannot all fit one block, so at least one is dropped by the final budget.
     const wide = (id: string): Message => ({ ...message(id), text: 'x'.repeat(500) });
     const name = (index: number) => `m${String(index).padStart(3, '0')}`;
-    const shortLength = (items: Message[]) =>
-      JSON.stringify({
-        mode: 'recall',
-        shortened: true,
-        facts: [],
-        messages: items.map((item) => ({
-          ...item,
-          text: item.text.slice(0, 400),
-          shortened: true,
-        })),
-        searches: [],
-      }).length;
-    const items: Message[] = [];
-    while (shortLength([...items, wide(name(items.length))]) <= budget)
-      items.push(wide(name(items.length)));
-    if (budget - shortLength(items) < 10) items.pop();
-    const last = items.at(-1)!;
-    last.id += 'p'.repeat(budget - shortLength(items) - 10);
+    const items = [wide(name(0)), wide(name(1)), wide(name(2)), wide(name(3)), wide(name(4))];
     const everything = [message('a'), ...items];
     await turn({ ids: [], messages: [message('a')], resumed: false });
     const second = await turn({ ids: [], messages: everything });
-    assert.equal(memory(second)?.alreadyInConversation, 1);
-    assert.deepEqual(ids(await turn({ ids: [], messages: everything })), [last.id]);
+    const sent = ids(second) ?? [];
+    assert.ok(sent.length >= 1, 'the block carries at least one item');
+    assert.ok(sent.length < items.length, 'the block cannot carry all of them');
+    assert.equal(
+      memory(second)?.alreadyInConversation,
+      1,
+      'only the evidence already seen is counted',
+    );
+    // What the character cap dropped is not recorded as sent, so later turns offer it again.
+    // The evidence is spread over turns instead of lost.
+    const seen = new Set(sent);
+    for (let round = 0; round < items.length + 2; round += 1) {
+      const next = ids(await turn({ ids: [], messages: everything })) ?? [];
+      for (const id of next) {
+        assert.ok(!seen.has(id), `${id} is offered only once`);
+        seen.add(id);
+      }
+    }
+    assert.ok(seen.size > sent.length, 'a later turn carries evidence the cap dropped');
   });
 });

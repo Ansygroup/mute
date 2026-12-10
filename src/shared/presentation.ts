@@ -839,6 +839,27 @@ export const presentationInputSchema = z
     message: 'A card to pick from holds at most six rows. Show the best six.',
   });
 
+const shapes = new Map<string, string>();
+
+/**
+ * The full shape of one card type, for the correction path alone: a refused card is retried
+ * with the detail it needs, and the happy path pays for a reference. Measured 2026-12-10: the
+ * ten shapes together are 15,315 characters, which is why one of them, once, is affordable.
+ */
+export function cardShape(type: string): string | undefined {
+  const held = shapes.get(type);
+  if (held) return held;
+  const schema = z.toJSONSchema(presentationInputSchema, { target: 'draft-7', io: 'input' });
+  const branch = (schema.oneOf ?? []).find(
+    (item) =>
+      (item as { properties?: { type?: { const?: unknown } } }).properties?.type?.const === type,
+  );
+  if (!branch) return undefined;
+  const text = JSON.stringify(branch);
+  shapes.set(type, text);
+  return text;
+}
+
 function pickLabels(value: Presentation) {
   if (value.type === 'compare')
     return value.columns.map(compareColumn).map((column) => ({
@@ -877,6 +898,19 @@ export function presentationPick(value: Presentation) {
 }
 
 export type Presentation = z.infer<typeof presentationSchema>;
+
+/** The card type values a model may send, read from the validator that checks the card, so a
+ *  compact declaration cannot drift from what Mute accepts. */
+export function cardTypeValues(): string[] {
+  const schema = z.toJSONSchema(presentationInputSchema, { target: 'draft-7', io: 'input' });
+  return [
+    ...(schema.oneOf ?? []).map(
+      (branch) =>
+        (branch as { properties?: { type?: { const?: unknown } } }).properties?.type?.const,
+    ),
+    'flights',
+  ].filter((value): value is string => typeof value === 'string');
+}
 type FlightsPresentation = z.infer<typeof flightsPresentation>;
 type ItemsPresentation = z.infer<typeof itemsPresentation>;
 type FlightSegment = FlightsPresentation['options'][number]['journeys'][number]['segments'][number];

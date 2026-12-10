@@ -83,8 +83,27 @@ test('a worker only sees the tools it was given', () => {
 
 test('the run totals are the sum of what each worker reported', () => {
   const reports: WorkerReport[] = [
-    { workerId: 'w1', taskId: 't1', attempts: 1, status: 'done', wallMs: 900, promptTokens: 100, completionTokens: 50, summary: 'ok' },
-    { workerId: 'w2', taskId: 't2', attempts: 2, status: 'dropped', wallMs: 400, promptTokens: 0, completionTokens: 0, summary: 'stopped', reason: 'timeout' },
+    {
+      workerId: 'w1',
+      taskId: 't1',
+      attempts: 1,
+      status: 'done',
+      wallMs: 900,
+      promptTokens: 100,
+      completionTokens: 50,
+      summary: 'ok',
+    },
+    {
+      workerId: 'w2',
+      taskId: 't2',
+      attempts: 2,
+      status: 'dropped',
+      wallMs: 400,
+      promptTokens: 0,
+      completionTokens: 0,
+      summary: 'stopped',
+      reason: 'timeout',
+    },
   ];
   const totals = runTotals(reports);
   assert.equal(totals.workers, 2);
@@ -103,9 +122,17 @@ const tasks: TaskSpec[] = [
 test('two workers each report and the run adds them up', async () => {
   const result = await dispatch(tasks, {
     slots: gate(2),
-    run: async (task) => ({ wallMs: 120, promptTokens: 10, completionTokens: 5, summary: `${task.id} done` }),
+    run: async (task) => ({
+      wallMs: 120,
+      promptTokens: 10,
+      completionTokens: 5,
+      summary: `${task.id} done`,
+    }),
   });
-  assert.deepEqual(result.reports.map((report) => report.status), ['done', 'done']);
+  assert.deepEqual(
+    result.reports.map((report) => report.status),
+    ['done', 'done'],
+  );
   assert.equal(result.totals.wallMs, 240);
   assert.equal(result.totals.tokens, 30);
 });
@@ -117,7 +144,12 @@ test('a failed worker is tried again with a different approach', async () => {
     run: async (task, attempt) => {
       seen.push(task.approach);
       if (attempt === 1) throw new Error('the page would not open');
-      return { wallMs: 50, promptTokens: 1, completionTokens: 1, summary: 'worked the second time' };
+      return {
+        wallMs: 50,
+        promptTokens: 1,
+        completionTokens: 1,
+        summary: 'worked the second time',
+      };
     },
   });
   assert.equal(result.reports[0]!.status, 'done');
@@ -161,7 +193,10 @@ test('every task is reported once, in the order it was given', async () => {
     run: async (task) => ({ wallMs: 10, promptTokens: 0, completionTokens: 0, summary: task.id }),
   });
   assert.deepEqual(seen, ['t1', 't2']);
-  assert.deepEqual(result.reports.map((report) => report.taskId), ['t1', 't2']);
+  assert.deepEqual(
+    result.reports.map((report) => report.taskId),
+    ['t1', 't2'],
+  );
 });
 
 test('the orchestrator stays off unless the deployment turns it on', () => {

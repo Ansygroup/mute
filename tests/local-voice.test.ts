@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, rm, writeFile, chmod } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createLocalVoiceProvider } from '../src/providers/local-voice/index.ts';
 
 function wavBytes(samples: number[], rate = 16000) {
@@ -50,8 +52,14 @@ test('local voice provider transcribes and synthesizes via configured binaries',
   const voice = join(root, 'voice.onnx');
   const wav = wavBytes([0, 1200, -1200, 0]);
   const wavB64 = Buffer.from(wav).toString('base64');
-  await writeFile(piper, `#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "--output_file" ] && out="$2"; shift; done\nprintf '%s' '${wavB64}' | base64 -d > "$out"\n`);
-  await writeFile(whisper, `#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "--output-file" ] && out="$2"; shift; done\nprintf 'hello world' > "$out.txt"\n`);
+  await writeFile(
+    piper,
+    `#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "--output_file" ] && out="$2"; shift; done\nprintf '%s' '${wavB64}' | base64 -d > "$out"\n`,
+  );
+  await writeFile(
+    whisper,
+    `#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "--output-file" ] && out="$2"; shift; done\nprintf 'hello world' > "$out.txt"\n`,
+  );
   await writeFile(model, 'x');
   await writeFile(voice, 'x');
   await chmod(piper, 0o755);
@@ -71,7 +79,11 @@ test('local voice provider transcribes and synthesizes via configured binaries',
   assert.equal(audio.mimeType, 'audio/wav');
   assert.ok(audio.bytes.length > 44);
   // A real note is a second of speech above the silence gate, not four samples.
-  const text = await provider.transcribe!({ bytes: speechWav(), mimeType: 'audio/wav', name: 'a.wav' });
+  const text = await provider.transcribe!({
+    bytes: speechWav(),
+    mimeType: 'audio/wav',
+    name: 'a.wav',
+  });
   assert.equal(text, 'hello world');
   // Silence is refused before the recognizer is asked to invent a line.
   await assert.rejects(
@@ -90,4 +102,49 @@ test('local voice provider reports unconfigured without binaries', async () => {
     provider.transcribe!({ bytes: wavBytes([1, 2]), mimeType: 'audio/wav', name: 'a.wav' }),
     { message: /NOD_WHISPER_CPP_BIN/ },
   );
+});
+
+/** A local binary that records its own process id and then does not finish on its own. */
+async function stallingPiper(root: string) {
+  const piper = join(root, 'piper-stall');
+  const voice = join(root, 'voice-stall.onnx');
+  const pidFile = join(root, 'piper.pid');
+  await writeFile(piper, `#!/bin/sh\necho $$ > ${pidFile}\nsleep 30\n`);
+  await chmod(piper, 0o755);
+  await writeFile(voice, 'x');
+  return { piper, voice, pidFile };
+}
+
+async function waitForPid(pidFile: string) {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    if (existsSync(pidFile)) return Number((await readFile(pidFile, 'utf8')).trim());
+    await delay(10);
+  }
+  throw new Error('The local binary never started.');
+}
+
+test('a cancelled local run is killed before the promise settles', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-cancel-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { piper, voice, pidFile } = await stallingPiper(root);
+  const provider = createLocalVoiceProvider({ piperBin: piper, piperVoice: voice });
+  const controller = new AbortController();
+  const running = provider.synthesize('hello', controller.signal);
+  const pid = await waitForPid(pidFile);
+  controller.abort();
+  await assert.rejects(running, (error: Error) => error.name === 'AbortError');
+  // The reply settles only after the process is gone, so no callback outlives it.
+  assert.throws(() => process.kill(pid, 0), /ESRCH/, `process ${pid} is still running`);
+});
+
+test('a local run past its timeout is killed the same way', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-timeout-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { piper, voice, pidFile } = await stallingPiper(root);
+  const provider = createLocalVoiceProvider({ piperBin: piper, piperVoice: voice, timeoutMs: 200 });
+  const running = provider.synthesize('hello');
+  const pid = await waitForPid(pidFile);
+  await assert.rejects(running, { message: /took too long/ });
+  assert.throws(() => process.kill(pid, 0), /ESRCH/, `process ${pid} is still running`);
 });
