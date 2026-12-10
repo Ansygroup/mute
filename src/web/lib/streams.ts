@@ -55,7 +55,7 @@ function applyDelta(state: StreamState, action: StreamDelta): StreamState {
   const threadId = action.threadId ?? state.threadId;
   if (threadId !== state.threadId) {
     if (state.threadId) return state;
-    state = { threadId, active: {}, completed: [], pending: [], trimmed: [] };
+    state = { threadId, active: {}, completed: [], pending: [], trimmed: [], trimStarved: false };
   }
   const pending = state.pending.includes(action.turnId)
     ? state.pending.filter((turnId) => turnId !== action.turnId)
