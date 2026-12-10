@@ -87,10 +87,7 @@ test('an empty reply and a refused request both fail instead of speaking nothing
     origin: 'http://local',
     fetchFn: recorder(() => reply('   ')).fetchFn,
   });
-  await assert.rejects(
-    () => empty.chat({ text: 'أهلاً', from: 'ar', to: 'en' }),
-    /came back empty/,
-  );
+  await assert.rejects(() => empty.chat({ text: 'أهلاً', from: 'ar', to: 'en' }), /came back empty/);
 
   const refused = createFreeTierTranslationEngines({
     origin: 'http://local',
