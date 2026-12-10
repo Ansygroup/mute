@@ -79,8 +79,8 @@ async function runScripted(
   const directory = await mkdtemp(join(tmpdir(), 'nod-loop-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   // A tool outside the declared core is reached through mute_tool_search and stays loaded for the
-  // rest of the conversation. These fixtures drive a tool directly, so they state that the tool is
-  // already loaded instead of replaying the search.
+  // Rest of the conversation. These fixtures drive a tool directly, so they state that the tool is
+  // Already loaded instead of replaying the search.
   rememberLoadedTools(
     'fixture',
     rounds.flatMap((round) => (round.tool ? [round.tool.name] : [])),

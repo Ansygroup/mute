@@ -443,8 +443,8 @@ test('models and routers complete tool discovery inside the endpoint context', a
           };
         },
       };
-      // apps is outside the declared core, so the fixture states the state a real turn
-      // reaches after one search for it.
+      // Apps is outside the declared core, so the fixture states the state a real turn
+      // Reaches after one search for it.
       preloaded(test, input.sessionId, ['apps']);
       assert.equal((await runtime.runTurn(input)).status, 'succeeded');
       assert.deepEqual(failures, []);
@@ -1316,7 +1316,7 @@ test('codemode app calls keep untrusted output and stop after an approval', asyn
         workspace: fakeWorkspace(),
       });
       t.after(() => runtime.dispose());
-      // codemode reaches apps through the search on a real turn, so the fixture loads it first.
+      // Codemode reaches apps through the search on a real turn, so the fixture loads it first.
       preloaded(t, 'fixture', ['apps']);
       const result = await runtime.runTurn({
         ...context(directory),
@@ -1416,7 +1416,7 @@ test('a codemode script parses a large app result that a direct call only previe
     workspace: fakeWorkspace(),
   });
   t.after(() => runtime.dispose());
-  // codemode reaches apps through the search on a real turn, so the fixture loads it first.
+  // Codemode reaches apps through the search on a real turn, so the fixture loads it first.
   preloaded(t, 'fixture', ['apps']);
   const result = await runtime.runTurn({
     ...context(directory),
@@ -6568,7 +6568,7 @@ test(
           await rm(sessionRoot, { recursive: true, force: true });
         });
         const threadId = randomUUID();
-        // fixture_wait is outside the declared core, so the fixture loads it like a real turn.
+        // Fixture_wait is outside the declared core, so the fixture loads it like a real turn.
         preloaded(t, threadId, ['fixture_wait']);
         const session = await agent.open({
           ...fakeExecution(threadId, randomUUID()),
@@ -8754,7 +8754,7 @@ test('a browser tool or a guide loads the tools that go with it', async (t) => {
     {
       tools: ['skills', 'flights'],
       loads: ['flights'],
-      // skills is outside the declared core, so the fixture searches for it first, the way a
+      // Skills is outside the declared core, so the fixture searches for it first, the way a
       // Real turn reaches it. The search loads skills alone; reading a skill loads its companions.
       calls: [
         ['mute_tool_search', { query: 'skills', limit: 1 }],
@@ -15448,7 +15448,7 @@ test('outgoing tool schemas replace const with single-value enum and infer missi
   t.after(() => runtime.dispose());
   const delivered: string[] = [];
   // The union of declared tools is what this test inspects, and a deferred tool only goes out
-  // after it is loaded, so the fixture loads the four it validates the way a real turn does.
+  // After it is loaded, so the fixture loads the four it validates the way a real turn does.
   preloaded(t, 'fixture', ['skills', 'task', 'mute', 'inspect_record']);
   await runtime.runTurn({
     ...context(directory),
