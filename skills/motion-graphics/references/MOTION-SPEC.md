@@ -1,160 +1,160 @@
-# سبك الموشن بتاعنا — MOTION-SPEC
+# Our motion spec — MOTION-SPEC
 
-مستخرج من ريبوهين (MIT) اتقروا بالكامل:
+Extracted from two repositories (MIT) that were read in full:
 
-- `mostafaibrahem847-sudo/motion-skill` — calm-motion-world، saas-motion-promo، card-montage-shape-morph، motion-reference-teardown
-- `Barty-Bart/motion-graphics` — explainer-default، explainer-engaging، motion-broll (المحرك `engine/motion.js`)
+- `mostafaibrahem847-sudo/motion-skill` — calm-motion-world, saas-motion-promo, card-montage-shape-morph, motion-reference-teardown
+- `Barty-Bart/motion-graphics` — explainer-default, explainer-engaging, motion-broll (the engine `engine/motion.js`)
 
-كل رقم هنا جه من بيلد اتعمل ورندر واتقاس على فريمات مفكوكة، مش رأي. الأرقام بتاعتهم على 60fps؛ إحنا بنرندر 30fps، فكل مدة بالثواني هي المرجع، والفريمات محوّلة (×0.5).
-
----
-
-## 1. الكانفس والقواعد الثابتة
-
-| البند         | القيمة                                                              | المصدر                |
-| ------------- | ------------------------------------------------------------------- | --------------------- |
-| المقاس        | 1080×1920 عمودي                                                     | calm-motion-world     |
-| المعدل        | 30fps ثابت (عندهم 60 — إحنا 30، فالحركة البطيئة محتاجة فريمات أكتر) | card-montage + قرارنا |
-| هامش آمن للنص | 76px من كل حرف                                                      | calm-motion-world     |
-| سوبرسامبل     | 2× (2160) وبعدين downscale LANCZOS                                  | card-montage          |
-| نهاية الفيديو | **مفيش fade ولا dim ولا vignette** — الصورة تفضل مضيئة لآخر فريم    | التلاتة كلهم          |
-
-**قاعدة الفريم الحي:** مفيش حاجة ساكنة. كل عنصر عنده drift 5–15px في الثانية أو دوران بسيط. في المرجع المفحوص: 3 فريمات بس من 675 كان متوسط التغيير فيها أقل من 0.5. الهولد الساكن = فيديو ميت.
+Every number here came from a build that was rendered and measured on decoded frames, not an opinion. Their numbers are at 60fps; we render at 30fps, so every duration in seconds is the reference, and frames are converted (×0.5).
 
 ---
 
-## 2. الإيقاع (Pacing)
+## 1. The canvas and the fixed rules
 
-| القاعدة                               | الرقم                                                          | المصدر               |
-| ------------------------------------- | -------------------------------------------------------------- | -------------------- |
-| طول البيت (المشهد الصغير)             | **1.8–2.0 ثانية** (12 بيت في 22.5 ثانية؛ 21 بيت في 37.6 ثانية) | case-glossy-22s-gulf |
-| فكرة واحدة في البيت                   | عنصر هيرو واحد كبير في النص، حواليه فراغ                       | case-glossy          |
-| النص بعد ما يستقر                     | يفضل **~2 ثانية** قبل ما يتحرك                                 | explainer-default    |
-| وقفة بعد أي نتيجة                     | **0.5 ثانية** عشان المشاهد يقرا                                | explainer-default    |
-| سرعة الكتابة على الشاشة               | **25 حرف/ثانية**                                               | explainer-default    |
-| المشاهد الطويلة (في 45–90 ثانية)      | 8–15 ثانية للمشهد، 9–12 ثانية للفيتشر                          | explainer-default    |
-| الشورت (10–30 ثانية)                  | الأطول = محطات أكتر، **مش** محطات أبطأ                         | explainer-engaging   |
-| الصوت مع الصورة                       | بداية العبارة = نهاية اللي قبلها + **0.2–0.4 ثانية**           | calm-motion-world    |
-| ممنوع تسريع الصوت عشان يركب على الطول | الطول الحقيقي هو اللي يحكم                                     | calm-motion-world    |
+| Item           | Value                                                                      | Source              |
+| -------------- | -------------------------------------------------------------------------- | ------------------- |
+| Size           | 1080×1920 vertical                                                         | calm-motion-world   |
+| Frame rate     | 30fps fixed (theirs is 60 — ours is 30, so slow motion needs frames)       | card-montage + ours |
+| Text safe edge | 76px from every edge                                                       | calm-motion-world   |
+| Supersample    | 2× (2160) then downscale with LANCZOS                                      | card-montage        |
+| Video ending   | **No fade, no dim, no vignette** — the picture stays lit to the last frame | all three           |
 
-**قاعدة الشورت:** 30 ثانية = حوالي 12–16 بيت. لو البيت بياخد أكتر من 2.5 ثانية يبقى فيه كلام زيادة.
+**The live-frame rule:** nothing is still. Every element drifts 5–15px per second or turns slightly. In the reference that was checked, only 3 frames of 675 had a mean change under 0.5. A static hold = a dead video.
 
 ---
 
-## 3. حركة النص
+## 2. Pacing
 
-**البنية:** طبقتين دايماً — كابشن صغير فوق + **كلمة مفتاحية ضخمة** تملا معظم عرض الفريم. الشورت بيتشاف على موبايل: الكلمة الكبيرة هي اللي بتوصل.
+| Rule                                   | Number                                                                   | Source               |
+| -------------------------------------- | ------------------------------------------------------------------------ | -------------------- |
+| Beat length (the small scene)          | **1.8–2.0 seconds** (12 beats in 22.5 seconds; 21 beats in 37.6 seconds) | case-glossy-22s-gulf |
+| One idea per beat                      | one large hero element in the text, with space around it                 | case-glossy          |
+| Text after it settles                  | holds **~2 seconds** before it moves                                     | explainer-default    |
+| Pause after any result                 | **0.5 seconds** so the viewer can read                                   | explainer-default    |
+| On-screen typing speed                 | **25 characters/second**                                                 | explainer-default    |
+| Long scenes (inside 45–90 seconds)     | 8–15 seconds per scene, 9–12 seconds per feature                         | explainer-default    |
+| The short (10–30 seconds)              | longer = more stations, **not** slower stations                          | explainer-engaging   |
+| Audio against picture                  | a phrase starts at the end of the one before + **0.2–0.4 seconds**       | calm-motion-world    |
+| Never speed audio up to fit the length | the real length is what decides                                          | calm-motion-world    |
 
-| البند                       | الرقم                                                                    |
-| --------------------------- | ------------------------------------------------------------------------ |
-| دخول النص                   | opacity 0→1، blur **14px→0**، rise **34px→0**، في **0.6 ثانية** ease-out |
-| تأخير الكلمة المفتاحية      | **0.1–0.2 ثانية** بعد الكابشن                                            |
-| خروج النص                   | نفس الحركة بالعكس، أسرع (**0.3 ثانية**)، بيطلع لفوق                      |
-| شفافية الكابشن              | **85%** (الكلمة المفتاحية هي المسيطرة)                                   |
-| توقيت الظهور                | النص يظهر **50ms قبل** جملته، ويمشي قبل الجملة اللي بعدها                |
-| المسافة بين الكابشن والكلمة | **70–90px** (ink gap ثابت)                                               |
-
-**عربي مقابل لاتيني (مهم جداً):**
-
-- **عربي: الكلمة تتحرك كوحدة، مش حرف حرف.** حركة الحروف المنفصلة بتكسر وصل الحروف.
-- لاتيني: يجوز baseline-rise لكل حرف — stagger **37ms**، rise **130ms** بـ `power2.out`، من إزاحة **0.36 × حجم الخط**، واللون من رمادي 60% لأسود 100%.
-- **التمديد العربي بالكشيدة، مش بتمطيط الحرف:** `u = eio(t/0.5s)` وبعدها **ثبات، مفيش رجوع**. السعة **0.08 من حجم الخط** لكل وصلة. ممنوع scale أو pull للحروف — بيدمّر رسم الحرف ووزن الاستروك.
-- التمديد اللاتيني = tracking (letter spacing) بسلاسة.
-
-**حجم الخط كنسبة من ارتفاع الفريم**، مش بيكسل مطلق: الكلمة المفتاحية **~18–24% من ارتفاع الفريم** في العمودي.
+**The short rule:** 30 seconds = about 12–16 beats. If a beat takes more than 2.5 seconds, there is too much talking.
 
 ---
 
-## 4. الانتقالات
+## 3. Text motion
 
-**الستايل الهادي (calm) — مفيش cut ولا wipe خالص:**
+**Structure:** always two layers — a small caption above + a **huge keyword** that fills most of the frame width. A short is watched on a phone: the big word is what lands.
 
-- الشخصية/العنصر بيسافر، والكاميرا بتمشي وراه. العالم واحد.
-- سفر الشخصية: **0.55 ثانية** cosine in-out (`eio`)، على قوس جانبي **120px** (لحد 230px في القفزات الكبيرة).
-- الكاميرا تبدأ **+0.03 ثانية** بعدها وتاخد **0.82 ثانية** بـ quint in-out (`16x⁵` في النص الأول).
-- **lead push 150–200px** في اتجاه الحركة، بيوصل القمة في النص ويرجع صفر.
-- ميل الشخصية في اتجاه الحركة، **بحد أقصى 9 درجات**.
+| Item                         | Number                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------- |
+| Text in                      | opacity 0→1, blur **14px→0**, rise **34px→0**, in **0.6 seconds** ease-out             |
+| Keyword delay                | **0.1–0.2 seconds** after the caption                                                  |
+| Text out                     | the same motion reversed, faster (**0.3 seconds**), leaving upward                     |
+| Caption opacity              | **85%** (the keyword dominates)                                                        |
+| Appearance timing            | the text appears **50ms before** its sentence, and leaves before the sentence after it |
+| Gap between caption and word | **70–90px** (a fixed ink gap)                                                          |
 
-**لما يكون فيه انتقال مسموح (explainer):**
+**Arabic against Latin (very important):**
 
-- بدل القطع: **blur-dissolve 0.3–0.4 ثانية**، والمشهد الجاي بيكون **متحرك أصلاً** وهو داخل.
-- الكاميرا هي المونتير: push in / pull back / glide، بـ ease **0.6–1.2 ثانية** أو spring مخمّد (`z ≥ 0.95`). مفيش bounce.
+- **Arabic: the word moves as one unit, never letter by letter.** Separate letter motion breaks the joins between letters.
+- Latin: a baseline-rise per letter is allowed — stagger **37ms**, rise **130ms** with `power2.out`, from an offset of **0.36 × the font size**, and the colour from 60% grey to 100% black.
+- **Arabic elongation is with kashida, not by stretching the letter:** `u = eio(t/0.5s)` and then **a hold, no return**. The amplitude is **0.08 of the font size** per join. Scaling or pulling the letters is banned — it destroys the letter's drawing and its stroke weight.
+- Latin elongation = smooth tracking (letter spacing).
 
-**دخول الكروت (card fly-in):** تبدأ من **2.6×** الإزاحة النهائية، `power4.out` في **1.05 ثانية**، scale 0.92→1.00، stagger **2 فريم**، وترتيب دخول **مش مكاني** (3,0,4,1,5,2...). الكارت اللي بيوصل بحجمه النهائي مع fade بيبان "محطوط"، مش "مترمي".
-
-**قاعدة الـseam:** آخر فريم في مشهد = أول فريم في اللي بعده. لو مش كده يبقى فيه فريم ميت أو هولد.
-
----
-
-## 5. منحنى الحركة (Easing)
-
-كل حركة لازم يكون لها **اسم**، ممنوع linear وممنوع tween من غير easing.
-
-| الاسم                                 | الاستخدام                                                |
-| ------------------------------------- | -------------------------------------------------------- |
-| `eio` / smootherstep (`x³(6x−15)+10`) | الحركة العامة، سفر الشخصية، الكشيدة                      |
-| `easeOut` cubic (`1−(1−x)³`)          | دخول العناصر الصغيرة                                     |
-| quint in-out                          | الكاميرا                                                 |
-| Expo Out                              | وصول الكروت والأشياء الكبيرة (26 فريم عندهم = ~13 عندنا) |
-| Back Out (c1 = 1.70158)               | pops — أوفرهوت خفيف                                      |
-| Quart Out                             | rise لكلمات الإجابة                                      |
-
-**ممنوع:** أي منحنى مش مسمّى، أو أوفرهوت فوق 1.3، أو bounce في الستايل الهادي.
-
-**Springs الجاهزة (محرك motion-graphics):** `MORPH [15, 0.84]` · `FAST [27, 0.86]` · `SLOW [12.5, 0.9]` · `SOFT [10, 0.95]` · `CAM [7.5, 1]` · `INSTANT [∞, 1]`.
-
-**تبديل المحتوى جوه الشكل:** خروج blur سريع + دخول متأخر — `din 0.07s`، `lin 0.26s`، `lout 0.12s`، blur **12px**.
+**Font size as a share of the frame height**, not an absolute pixel value: the keyword is **~18–24% of the frame height** in vertical.
 
 ---
 
-## 6. الحركة المتصلة (اللي بتخلي الفيديو مش سلايدات)
+## 4. Transitions
 
-- عنصر هيرو واحد **بيمشي** من مشهد لمشهد، والكاميرا بتتبعه. العين بتتابع حاجة واحدة.
-- الخط/الأثر (trace): بيتسجل 60 مرة في الثانية، عرض ثابت **~10px**، بيتخبى ورا العنصر، و**ممنوع يعدي على النص** (قناع النص متوسّع 25–30px ويتشال من طبقة الخط).
-- الترتيب: خلفية → مشهد مطبوخ → أشكال → الخط → صور وكروت → عناصر الزوايا → النص → الشخصية آخر حاجة.
-- عناصر الزوايا (cut-outs): دخول `distance = size·e^(−t/0.2)` — وصول سريع وفرملة حادة. **100ms** بين عنصر والتاني. خروج 1.5–2 ثانية. 2–3 في المشهد، زوايا متقابلة، أحجام **280–500px**، بترمى **15–25px** بره الزاوية. **مفيش دوران أبداً.**
-- pops صغيرة: `scale = 0.27 + 0.73·easeOut(t/0.6)`، خروج بالتصغير لصفر في **0.33 ثانية**. 3–4 بالكتير.
+**The calm style — no cut and no wipe at all:**
 
----
+- The character/element travels, and the camera walks behind it. One world.
+- Character travel: **0.55 seconds** cosine in-out (`eio`), on a side arc of **120px** (up to 230px on large jumps).
+- The camera starts **+0.03 seconds** after it and takes **0.82 seconds** with quint in-out (`16x⁵` in the first text).
+- **Lead push 150–200px** in the direction of travel, reaching its peak at the text and returning to zero.
+- The character tilts in the direction of travel, **at most 9 degrees**.
 
-## 7. الصوت
+**When a transition is allowed (explainer):**
 
-- **صوت واحد لكل نوع حدث**، ثابت كل مرة. مش صوت مختلف لكل حركة. عدد التِكّات هو اللي يزيد، مش العلّو.
-- الصوت هو المرجع: **‎−16 dBFS RMS** لكل عبارة. المؤثرات واضحة في الفراغات، peak حوالين **‎−8 dBFS**. الـdip تحت الكلام **3.5 dB** بس، بـ fade **80ms**.
-- الموسيقى: **‎−30 dBFS RMS**، وdip **6 dB** تحت الكلام، وdip **55%** لمدة **0.5 ثانية** قبل كل تغيير. fade in 1.5 ثانية، وتقف قبل آخر ثانية بـ fade 1.2 ثانية.
-- في الستايل الهادي: **ممنوع** whoosh/riser/stock، وممنوع أي صوت نغمته بتطلع أو بتنزل.
-- في ستايل الـpromo: whooshes وrisers **مسموحين** — بس **ممنوع تخلط العالمين في فيديو واحد**.
-- الميزان بيتقاس بالأرقام لكل عبارة، مش بالودن.
+- Instead of a cut: **blur-dissolve 0.3–0.4 seconds**, and the incoming scene is **already moving** as it enters.
+- The camera is the editor: push in / pull back / glide, with an ease of **0.6–1.2 seconds** or a damped spring (`z ≥ 0.95`). No bounce.
 
----
+**Card fly-in:** it starts from **2.6×** the final offset, `power4.out` in **1.05 seconds**, scale 0.92→1.00, stagger **2 frames**, and a **non-spatial** entry order (3,0,4,1,5,2…). A card that arrives at its final size with a fade looks "placed", not "thrown".
 
-## 8. الفحص قبل التسليم (إجباري)
-
-1. **ستيل واحد لكل بيت** + **4 فريمات على كل حركة**، وتتبص بعينك قبل أي رندر كامل. لقطة غلط رخيصة، رندر غلط غالي.
-2. تفك الفيديو النهائي وتعمل **pixel-diff بين كل فريمين متتاليين** على كل seam. أي jump أو فريم ميت أو هولد بيزحف = فشل.
-3. العنصر المتحرك **جوه الفريم** وعلى بعد **≥30px** من كل حرف.
-4. النص مش متغطي بحاجة، والخط مش بيعدي على النص، ومفيش نص مقصوص على الحرف.
-5. عدد الفريمات والطول بالظبط زي المطلوب.
-6. كل رقم في الفيديو **متشاف على الشاشة** أو **مقاس** — مفيش رقم من دماغنا. مفيش أرقام عملاء أو تقييمات أو شهادات مخترعة.
+**The seam rule:** the last frame of a scene = the first frame of the one after it. If it is not, there is a dead frame or a hold.
 
 ---
 
-## 9. تطبيق على شورتس قناتنا (30 ثانية، 1080×1920، 30fps)
+## 5. Easing
 
-هيكل مقترح مبني على قواعد فوق:
+Every motion must have a **name**; linear is banned, and so is a tween with no easing.
 
-| الوقت   | اللي بيحصل                                                                                       |
-| ------- | ------------------------------------------------------------------------------------------------ |
-| 0.0–1.5 | هوك: كلمة مفتاحية ضخمة، blur-in 0.6s، الكاميرا بتدفع جوه                                         |
-| 1.5–4.0 | المشكلة/السؤال: كابشن + كلمة، والعنصر بيدخل (Expo Out)                                           |
-| 4.0–24  | 3–5 محطات، كل محطة 3–5 ثواني: النص يظهر 50ms قبل جملته، الفعل بيحصل على الشاشة، والكاميرا بتتحرك |
-| 24–28   | النتيجة: رقم/حالة نهائية، هولد متحرك (drift مش سكون)                                             |
-| 28–30   | قفل: الاسم + سطر واحد. **مفيش fade للأسود**                                                      |
+| Name                                  | Use                                                            |
+| ------------------------------------- | -------------------------------------------------------------- |
+| `eio` / smootherstep (`x³(6x−15)+10`) | general motion, character travel, kashida                      |
+| `easeOut` cubic (`1−(1−x)³`)          | small elements entering                                        |
+| quint in-out                          | the camera                                                     |
+| Expo Out                              | cards and large objects arriving (26 frames theirs = ~13 ours) |
+| Back Out (c1 = 1.70158)               | pops — a slight overshoot                                      |
+| Quart Out                             | rise for answer words                                          |
 
-**اللي بنمنعه في شورتسنا:** سلايدات ثابتة، كروت بتظهر بـfade، قطع مباشر بين مشهدين، نص صغير، أكتر من فكرة في بيت واحد، وأي رقم مش متشاف على الشاشة.
+**Banned:** any curve with no name, an overshoot above 1.3, or bounce in the calm style.
+
+**Ready springs (the motion-graphics engine):** `MORPH [15, 0.84]` · `FAST [27, 0.86]` · `SLOW [12.5, 0.9]` · `SOFT [10, 0.95]` · `CAM [7.5, 1]` · `INSTANT [∞, 1]`.
+
+**Swapping content inside a shape:** a fast blur out + a delayed in — `din 0.07s`, `lin 0.26s`, `lout 0.12s`, blur **12px**.
 
 ---
 
-## 10. حقوق
+## 6. Continuous motion (what keeps the video from being slides)
 
-الريبوهين **MIT** (`Copyright (c) 2026 Mostafa` و`Copyright (c) 2026 Bart`). مسموح نستخدم ونعدّل ونبني، بشرط نبقي إشعار الترخيص لو نسخنا كود منهم. الأرقام والقواعد نفسها مش محتاجة إسناد في الفيديو، بس لو استخدمنا ملفات منهم (خط Geist، مؤثرات الصوت في `motion-broll/sfx/`) لازم نراجع ترخيص كل ملف على حدة — خط Geist تحت OFL.
+- One hero element **travels** from scene to scene, and the camera follows it. The eye tracks one thing.
+- The line/trace: recorded 60 times per second, fixed width **~10px**, hidden behind the element, and **never crossing the text** (the text mask is expanded 25–30px and removed from the line layer).
+- The order: background → baked scene → shapes → the line → images and cards → corner elements → text → the character last.
+- Corner elements (cut-outs): entry `distance = size·e^(−t/0.2)` — fast arrival and a hard brake. **100ms** between one element and the next. Exit 1.5–2 seconds. 2–3 per scene, opposite corners, sizes **280–500px**, thrown **15–25px** past the corner. **Never any rotation.**
+- Small pops: `scale = 0.27 + 0.73·easeOut(t/0.6)`, exit by shrinking to zero in **0.33 seconds**. 3–4 at most.
+
+---
+
+## 7. Audio
+
+- **One sound per event type**, the same every time. Not a different sound for every motion. What increases is the number of ticks, not the volume.
+- The voice is the reference: **−16 dBFS RMS** per phrase. Effects are clear in the gaps, peak around **−8 dBFS**. The dip under speech is only **3.5 dB**, with an **80ms** fade.
+- Music: **−30 dBFS RMS**, a **6 dB** dip under speech, and a **55%** dip for **0.5 seconds** before every change. 1.5 seconds fade in, and it stops before the final second with a 1.2 second fade.
+- In the calm style: whoosh/riser/stock are **banned**, and so is any sound whose pitch rises or falls.
+- In the promo style: whooshes and risers are **allowed** — but **never mix the two worlds in one video**.
+- The balance is measured in numbers for every phrase, not by ear.
+
+---
+
+## 8. The check before delivery (mandatory)
+
+1. **One still per beat** + **4 frames per motion**, looked at with your own eyes before any full render. A wrong still is cheap; a wrong render is expensive.
+2. Decode the final video and run a **pixel-diff between every two consecutive frames** on every seam. Any jump, dead frame or creeping hold = failure.
+3. The moving element is **inside the frame** and at least **30px** from every edge.
+4. The text is not covered by anything, the line does not cross the text, and no text is cut at the edge.
+5. The frame count and the length are exactly what was asked for.
+6. Every number in the video is **seen on screen** or **measured** — no number from our heads. No invented client numbers, ratings or testimonials.
+
+---
+
+## 9. Applied to our channel's shorts (30 seconds, 1080×1920, 30fps)
+
+A suggested structure built on the rules above:
+
+| Time    | What happens                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 0.0–1.5 | Hook: a huge keyword, 0.6s blur-in, the camera pushing in                                                                     |
+| 1.5–4.0 | The problem/question: a caption + a word, and the element enters (Expo Out)                                                   |
+| 4.0–24  | 3–5 stations, each 3–5 seconds: the text appears 50ms before its sentence, the action happens on screen, and the camera moves |
+| 24–28   | The result: a number/final state, a moving hold (drift, not stillness)                                                        |
+| 28–30   | The close: the name + one line. **No fade to black**                                                                          |
+
+**What we ban in our shorts:** static slides, cards that appear with a fade, a direct cut between two scenes, small text, more than one idea in a beat, and any number not seen on screen.
+
+---
+
+## 10. Rights
+
+The two repositories are **MIT** (`Copyright (c) 2026 Mostafa` and `Copyright (c) 2026 Bart`). We may use, modify and build on them, provided we keep the licence notice if we copy code from them. The numbers and the rules themselves need no attribution in the video, but if we use files of theirs (the Geist font, the sound effects in `motion-broll/sfx/`) we have to check each file's licence on its own — the Geist font is under OFL.
