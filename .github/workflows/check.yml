@@ -55,8 +55,8 @@ jobs:
       - run: pnpm run format:check
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      - run: pnpm run check:apps
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+      - run: pnpm run check:apps
 
   # A gate is only real when it refuses a case that skipped it. This one runs before the slow
   # Jobs and refuses a pull request whose body carries no evidence that the change was checked.
