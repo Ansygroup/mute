@@ -113,6 +113,41 @@ export function withoutSavedMemory<T extends { content?: unknown }>(
   return { messages: stripped, characters };
 }
 
+/**
+ * The clock line each turn's instruction opens with.
+ *
+ * Every turn adds one and the history keeps every one of them, so a conversation carried over
+ * ten turns spends ten lines saying what time it was. Only the newest one can be true, so the
+ * older ones go before anything else is dropped.
+ */
+export const CLOCK_LINE = /^Current (?:UTC|local) time:.*$/gm;
+
+export function withoutEarlierTimes<T extends { content?: unknown }>(
+  messages: T[],
+): { messages: T[]; characters: number } {
+  let newest = -1;
+  messages.forEach((message, index) => {
+    if (typeof message.content !== 'string') return;
+    if (CLOCK_LINE.test(message.content)) newest = index;
+    CLOCK_LINE.lastIndex = 0;
+  });
+  let characters = 0;
+  const stripped = messages.map((message, index) => {
+    if (index === newest || typeof message.content !== 'string') return message;
+    const text = message.content;
+    CLOCK_LINE.lastIndex = 0;
+    if (!CLOCK_LINE.test(text)) return message;
+    CLOCK_LINE.lastIndex = 0;
+    const without = text
+      .replace(CLOCK_LINE, '')
+      .replace(/^\n/, '')
+      .replace(/\n{2,}/g, '\n');
+    characters += text.length - without.length;
+    return { ...message, content: without };
+  });
+  return { messages: stripped, characters };
+}
+
 /** The field a request carries the earlier conversation it was given in. */
 export const HISTORY_FIELD = '"recentConversation":[';
 
@@ -252,7 +287,9 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
   // The free tier, the system prompt plus the declared tools already came to 20,053
   // Characters against a 16,000 cap, so dropping messages alone could never fit.
   const droppedTools: string[] = [];
-  let carried = messages as Array<{ role?: string; content?: unknown }>;
+  // A repeated clock line is noise before it is size: only the newest one can be true.
+  const detimed = withoutEarlierTimes(messages as Array<{ role?: string; content?: unknown }>);
+  let carried = detimed.messages;
   let next = size([...leading, ...carried.slice(start)]);
   // The saved-memory block is rebuilt from the same store on the next turn, so it goes first.
   // Nothing it carries is lost that a later turn cannot read again.
