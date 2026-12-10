@@ -1275,6 +1275,23 @@ export function createModelService(options: {
         .map((id) => row?.issues?.[id])
         .find(Boolean);
     },
+    /** Every model a turn cannot use right now, with the moment it comes back. */
+    busy() {
+      const now = Date.now();
+      return rows.flatMap((row) =>
+        row.status !== 'connected'
+          ? []
+          : row.models.flatMap((model) => {
+              const retryAt = Math.max(
+                0,
+                ...requested(row, model.choice.id).map((id) => row.retry?.[id] ?? 0),
+              );
+              return retryAt > now
+                ? [{ provider: row.provider, model: model.choice.id, retryAt }]
+                : [];
+            }),
+      );
+    },
     paused(origin: WorkOrigin) {
       try {
         const { selection: work } = service.workModel(origin);

@@ -44,7 +44,7 @@ export const toolRejectionLine =
   'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.';
 
 export const busyLine =
-  'Mute is busy: the model allowance for this minute is used up. Nothing you sent was lost. Send the message again in a moment.';
+  'Every provider Mute can use is busy this minute. That clears on its own, so this is temporary, not a fault: send the message again in a minute.';
 
 /**
  * The reason as the owner should read it: a plain line when the provider's words are internal.
@@ -58,4 +58,21 @@ export function humanFailureText(reason: string, advised = false): string {
   if (providerToolRejection.test(reason)) return toolRejectionLine;
   if (!advised && rateLimited.test(reason) && !usageCap.test(reason)) return busyLine;
   return reason;
+}
+
+/**
+ * The paused providers as one log field: which one, and when it comes back. The owner never
+ * reads this; it is what turns "no provider could serve" into a fact about a specific
+ * connection and a specific minute.
+ */
+export function busyLogLine(
+  paused: ReadonlyArray<{ provider: string; model: string; retryAt: number }>,
+  now = Date.now(),
+) {
+  return paused
+    .map(
+      (item) =>
+        `${item.provider}/${item.model} back in ${Math.max(1, Math.ceil((item.retryAt - now) / 1000))}s`,
+    )
+    .join('; ');
 }

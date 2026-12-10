@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   busyLine,
+  busyLogLine,
   humanFailureText,
   presentedFailureText,
   toolRejectionLine,
@@ -42,4 +43,25 @@ test('a reason the owner can act on is left alone', () => {
 test('the note about an unanswered message is still added', () => {
   assert.match(presentedFailureText(busyLine, false), /Send it again/);
   assert.equal(presentedFailureText(busyLine, true), busyLine);
+});
+
+test('a busy line says the providers clear on their own, not that something broke', () => {
+  assert.match(busyLine, /temporary, not a fault/);
+  assert.match(busyLine, /again in a minute/);
+  assert.doesNotMatch(busyLine, /allowance for this minute is used up/);
+});
+
+test('the log field names the paused provider and when it returns', () => {
+  const now = 1_700_000_000_000;
+  assert.equal(
+    busyLogLine(
+      [
+        { provider: 'groq', model: 'openai/gpt-oss-120b', retryAt: now + 42_000 },
+        { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', retryAt: now + 1 },
+      ],
+      now,
+    ),
+    'groq/openai/gpt-oss-120b back in 42s; nvidia/nvidia/nemotron-3.5-lightning-30b-a3b back in 1s',
+  );
+  assert.equal(busyLogLine([], now), '');
 });

@@ -33,7 +33,7 @@ import {
 import { appPages } from '../shared/app-links.ts';
 import { errorCode } from '../shared/error-code.ts';
 import { loopbackHost } from '../shared/loopback.ts';
-import { humanFailureText, presentedFailureText } from '../shared/failure-text.ts';
+import { busyLogLine, humanFailureText, presentedFailureText } from '../shared/failure-text.ts';
 import { pendingAnswerChoicesSql } from './answer-choices.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
@@ -369,6 +369,7 @@ export interface ThreadDependencies {
     turnId: string,
   ) => Promise<{ selection: ModelSelection; provider: string; name: string } | undefined>;
   modelAlternative?: () => string | undefined;
+  modelBusy?: () => Array<{ provider: string; model: string; retryAt: number }>;
   desktopRuntime?: boolean;
   present?: (
     threadId: string,
@@ -3613,8 +3614,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
       const server = Boolean(offline && dependencies.desktopRuntime);
+      const paused = failure === 'model' ? (dependencies.modelBusy?.() ?? []) : [];
       logFailure('turn_failed', error, {
         message: redactSecretText(error instanceof Error ? error.message : String(error)),
+        ...(paused.length ? { paused: busyLogLine(paused) } : {}),
         threadId,
         turnId,
         sessionId: turn.session_id,

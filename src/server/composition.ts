@@ -2534,6 +2534,7 @@ async function initializeApplication(
           ? `Your ${other.label} connection is also set up: you can switch to it in ${appPages['/settings/models']}.`
           : undefined;
       },
+      modelBusy: () => adapters.models?.busy() ?? [],
       desktopRuntime: desktopMode,
       taskClassification: true,
       ...(adapters.classificationCurator
