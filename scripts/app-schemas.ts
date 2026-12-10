@@ -13,12 +13,12 @@ export const appSchemaFiles = {
   'app.schema.json': {
     ...z.toJSONSchema(appDefinitionSchema, { io: 'input' }),
     $id: appSchemaId,
-    title: 'Nod app profile v1',
+    title: 'Mute app profile v1',
   },
   'contract.schema.json': {
     ...z.toJSONSchema(appContractSchema, { io: 'input' }),
     $id: appContractSchemaId,
-    title: 'Nod app contract fixture v1',
+    title: 'Mute app contract fixture v1',
   },
 };
 
