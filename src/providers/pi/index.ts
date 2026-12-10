@@ -80,7 +80,7 @@ import {
   startRequest,
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
-import { rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import { historyCharacters, rememberRequestCharacters, requestCharacters } from './request-size.ts';
 import { needsSummary, summariseAtCharacters } from '../../shared/request-ceiling.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
 import { classificationFor } from '../../shared/tool-classification.ts';
@@ -842,12 +842,13 @@ export function createPiAgent(options: {
       runtime.streamSimple = (target, context, options) => {
         if (compacting) return measured(target, context, options);
         const characters = requestCharacters(context);
+        const history = historyCharacters(context);
         rememberRequestCharacters(input.sessionId, characters);
         // Older turns are summarised at the size the request guard fits to, not when the model
         // Window fills: the ceiling the provider refuses is the real limit. The tool budget is
         // Read from its own numbers, so this moves the summary and leaves the tool fit alone.
         settings.applyOverrides({
-          compaction: needsSummary(characters)
+          compaction: needsSummary(history)
             ? {
                 enabled: true,
                 reserveTokens: model.contextWindow,

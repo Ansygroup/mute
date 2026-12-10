@@ -6840,10 +6840,10 @@ test('Pi compacts at its threshold with the lowest supported summary effort', as
     await session.dispose();
   }
 
-  assert.deepEqual(bodies.map(summary), [false, false, false, true, false]);
+  assert.deepEqual(bodies.map(summary), [false, false, true, false, false]);
   assert.deepEqual(
     bodies.map((body) => body.reasoning_effort),
-    ['high', 'high', 'high', 'low', 'high'],
+    ['high', 'high', 'low', 'high', 'high'],
   );
   const answered = events.findIndex(
     (event) => event.type === 'final' && event.text === 'Synthetic answer 4',
