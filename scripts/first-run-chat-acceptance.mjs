@@ -33,43 +33,48 @@ const record = (step, detail) => {
 try {
   await browser.navigate(`${origin}/#access=${key}`);
 
-  // The flow opens on the welcome step, and the email step is optional, so the walk presses
-  // Whatever moves the flow on and stops when the message field is on screen. Every screen it
-  // Saw is kept: a step that does not move on reports the screen it stopped at.
-  const walk = await browser.advanceTo({
+  // The walk reads the step the page marks itself with and presses whichever footer control moves
+  // That step on, so it follows the journey instead of a list of labels that the screens can rename.
+  // It stops when the message field is on screen, which is the thread itself.
+  const walk = await browser.walkSteps({
     until: async () => Boolean(await browser.evaluate("!!document.querySelector('textarea')")),
-    labels: ['Get started', 'Continue without email', 'Continue', 'Not now', 'Start chatting'],
     timeoutMs: 120_000,
   });
   if (!walk.reached) {
     await browser.shot('01-no-chat.png');
-    record('chat-not-reached', { screens: walk.screens, ...(await browser.diagnostics()) });
+    record('chat-not-reached', { steps: walk.steps, ...(await browser.diagnostics()) });
     throw new Error(
-      `chat thread: no message field after ${walk.screens.length} screens. Last screen: ${
-        walk.screens.at(-1)?.text ?? 'nothing on screen'
+      `chat thread: no message field after the steps ${walk.steps.join(' -> ') || 'none'}. Visible text: ${
+        (await browser.visibleText()).slice(0, 200) || 'nothing on screen'
       }`,
     );
   }
-  record('onboarding-walked', { screens: walk.screens });
+  record('onboarding-walked', { steps: walk.steps });
   const chat = await browser.visibleText();
   await browser.shot('01-chat-thread.png');
   record('chat-opened', { composerVisible: true, text: redact(chat.slice(0, 300)) });
 
   await browser.fill('textarea', prompt);
   await browser.shot('02-message-typed.png');
-  for (const label of ['Send', 'Send message']) {
-    const text = await browser.visibleText();
-    if (!text.includes(label)) continue;
-    await browser.clickText(label);
-    break;
-  }
-  await browser.evaluate(`(() => {
+
+  // Send through the composer itself rather than a button label: the field's own form carries the
+  // Submit, and a renamed button leaves that path alone.
+  const sent = await browser.evaluate(`(() => {
     const field = document.querySelector('textarea');
-    if (!field) return false;
+    if (!field) return 'no-composer';
     const form = field.closest('form');
-    if (form) { form.requestSubmit(); return true; }
-    return false;
+    if (form) {
+      form.requestSubmit();
+      return 'form-submit';
+    }
+    const button = field.parentElement?.querySelector('button:not([disabled])');
+    if (!button) return 'no-submit';
+    button.click();
+    return 'button-click';
   })()`);
+  record('message-sent', { via: sent });
+  if (sent === 'no-composer' || sent === 'no-submit')
+    throw new Error(`the composer could not send: ${sent}`);
 
   const answered = await browser.waitForText(expected, 'synthetic reply');
   await browser.shot('03-reply-visible.png');
