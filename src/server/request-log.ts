@@ -457,7 +457,7 @@ export function describeRequest(url: string, body: string): string[] {
     .sort((a, b) => b[1] - a[1]);
   const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
   lines.push(
-    `[parts] total=${body.length} messages=${JSON.stringify(messages).length} tools=${JSON.stringify(tools).length} count=${tools.length}`,
+    `[parts] total=${body.length} messages=${JSON.stringify(messages).length} tools=${JSON.stringify(tools).length} count=${tools.length} msgs=${messages.length}`,
   );
   lines.push(
     `[tools] ${sizes

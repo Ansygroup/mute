@@ -31,9 +31,10 @@ test('a request breakdown names the parts that decide whether the budget fits', 
     lines[0],
     `[body] https://example.test/v1/chat/completions ${body.length} characters training=no`,
   );
-  const parts = lines[1]!.match(/total=(\d+) messages=(\d+) tools=(\d+) count=(\d+)/)!;
+  const parts = lines[1]!.match(/total=(\d+) messages=(\d+) tools=(\d+) count=(\d+) msgs=(\d+)/)!;
   assert.equal(Number(parts[1]), body.length);
   assert.equal(Number(parts[4]), 2);
+  assert.equal(Number(parts[5]), 2);
   assert.ok(Number(parts[2]) > 300 && Number(parts[2]) < 400);
   assert.ok(Number(parts[3]) > 200);
   assert.ok(lines[2]!.startsWith('[tools] send_message:'));
