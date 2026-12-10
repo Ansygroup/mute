@@ -1,4 +1,5 @@
 import type { createAgentBrowserComputer } from '../agent-browser/index.ts';
+import { browserSessionBudget } from '../../shared/browser-budget.ts';
 
 export function containerBrowserOptions(
   dataRoot: string,
@@ -15,7 +16,8 @@ export function containerBrowserOptions(
     platform: 'linux',
     headless: false,
     sandbox: false,
-    ...(lowMemory && { maxLiveSessions: 2, evictIdleMs: 15_000 }),
+    maxLiveSessions: browserSessionBudget(),
+    ...(lowMemory && { evictIdleMs: 15_000 }),
     viewport: { width: 1440, height: 900 },
   };
 }
