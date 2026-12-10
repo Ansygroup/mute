@@ -32,38 +32,26 @@ const record = (step, detail) => {
 
 try {
   await browser.navigate(`${origin}/#access=${key}`);
-  let screen = await browser.waitForText('Skip for now', 'onboarding');
-  record('onboarding-opened', { text: redact(screen.slice(0, 300)) });
 
-  // The email step is optional, and linking a real account is out of scope for this check.
-  await browser.clickText('Skip for now');
-  for (let attempt = 0; attempt < 200; attempt++) {
-    screen = await browser.visibleText();
-    if (!screen.includes('Skip for now')) break;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  record('email-skipped', { text: redact(screen.slice(0, 300)) });
-
-  // Whatever the model step offers, the connection is already in `.env`, so the way on is the
-  // Control that finishes onboarding.
-  for (const label of ['Continue', 'Done', 'Start chatting', 'Finish']) {
-    const text = await browser.visibleText();
-    if (!text.includes(label)) continue;
-    await browser.clickText(label);
-    break;
-  }
-
-  let composer = false;
-  for (let attempt = 0; attempt < 200; attempt++) {
-    composer = await browser.evaluate("!!document.querySelector('textarea')");
-    if (composer) break;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  const chat = await browser.visibleText();
-  if (!composer)
+  // The flow opens on the welcome step, and the email step is optional, so the walk presses
+  // Whatever moves the flow on and stops when the message field is on screen. Every screen it
+  // Saw is kept: a step that does not move on reports the screen it stopped at.
+  const walk = await browser.advanceTo({
+    until: async () => Boolean(await browser.evaluate("!!document.querySelector('textarea')")),
+    labels: ['Get started', 'Skip for now', 'Continue', 'Not now', 'Continue to chat'],
+    timeoutMs: 120_000,
+  });
+  if (!walk.reached) {
+    await browser.shot('01-no-chat.png');
+    record('chat-not-reached', { screens: walk.screens, ...(await browser.diagnostics()) });
     throw new Error(
-      `chat thread: no message field on screen. Visible text: ${redact(chat.slice(0, 500))}`,
+      `chat thread: no message field after ${walk.screens.length} screens. Last screen: ${
+        walk.screens.at(-1)?.text ?? 'nothing on screen'
+      }`,
     );
+  }
+  record('onboarding-walked', { screens: walk.screens });
+  const chat = await browser.visibleText();
   await browser.shot('01-chat-thread.png');
   record('chat-opened', { composerVisible: true, text: redact(chat.slice(0, 300)) });
 
