@@ -10,6 +10,7 @@ import {
   verifyLocalDatabase,
   withLocalDatabase,
 } from './local-database.ts';
+import { bootstrapLocalFiles, dockerPreflight } from './first-run.ts';
 import { formatMemoryLimit, hostMemoryLimit, parseMemoryLimit } from './host-limits.ts';
 import { sourceAnalyticsVersion } from './source-version.ts';
 import { healthFromEnvironment, supervise } from './supervise.mjs';
@@ -31,22 +32,20 @@ const run = (command, args, env = process.env) =>
 try {
   const [major, minor] = process.versions.node.split('.').map(Number);
   if (major < 24 || (major === 24 && minor < 21)) throw new Error('Use Node.js 24.21.0 or newer.');
+  // Before anything can fail: the user should find `.env` and his data folder even when the
+  // install below does not finish, and Docker has to answer before a build starts rather than
+  // Surfacing as a raw spawn error from deep inside the database step.
+  const firstRun = await bootstrapLocalFiles(process.cwd());
+  if (firstRun.createdEnv) console.log('\nCreated .env from .env.example. Edit it any time.\n');
+  const docker = await dockerPreflight();
   const [wanted, installed] = await Promise.all([
     readFile('pnpm-lock.yaml', 'utf8'),
     readFile('node_modules/.pnpm/lock.yaml', 'utf8').catch(() => ''),
   ]);
   if (wanted !== installed) await run('pnpm', ['install', '--frozen-lockfile', '--prod=false']);
   if (production) await run('pnpm', ['run', 'build']);
-  const { stdout } = await promisify(execFile)('docker', ['info', '--format', '{{.NCPU}}']);
-  const dockerCpus = Number(stdout.trim());
-  if (!Number.isInteger(dockerCpus) || dockerCpus < 1)
-    throw new Error('Docker did not report a usable CPU count.');
-  const { stdout: reportedMemory } = await promisify(execFile)('docker', [
-    'info',
-    '--format',
-    '{{.MemTotal}}',
-  ]).catch(() => ({ stdout: '' }));
-  const dockerMemory = Number(reportedMemory.trim());
+  const dockerCpus = docker.cpus;
+  const dockerMemory = docker.memory;
   const { environment, settings } = await withLocalDatabase(process.cwd(), async (database) => {
     const settings = parseEnv(await readFile('.env', 'utf8'));
     const cpuLimit = (name, fallback) => {
