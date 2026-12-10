@@ -59,6 +59,60 @@ export function requestCharacterCeiling(url: string): number | undefined {
  */
 export const ALWAYS_KEPT_TOOLS = ['mute_tool_search'];
 
+/**
+ * The field a request carries its saved-memory block in. The block is rebuilt from the same
+ * store on the next turn, so it is the first thing a trim drops: a later turn reads it again,
+ * while a dropped message is conversation this turn no longer carries.
+ */
+export const SAVED_MEMORY_FIELD = '"memoryForThisRequest":';
+
+/** The span of the saved-memory field inside one message's content, or undefined when it has none. */
+function savedMemorySpan(content: string): [number, number] | undefined {
+  const key = content.indexOf(SAVED_MEMORY_FIELD);
+  if (key < 0) return undefined;
+  let index = key + SAVED_MEMORY_FIELD.length;
+  if (content[index] !== '"') return undefined;
+  index += 1;
+  while (index < content.length) {
+    const character = content[index];
+    if (character === '\\') {
+      index += 2;
+      continue;
+    }
+    if (character === '"') break;
+    index += 1;
+  }
+  if (index >= content.length) return undefined;
+  const end = index + 1;
+  // The comma that joined the field to its neighbour goes with it, so the object stays valid.
+  if (content[end] === ',') return [key, end + 1];
+  if (content[key - 1] === ',') return [key - 1, end];
+  return [key, end];
+}
+
+/**
+ * The messages without their saved-memory block, and the characters that took out.
+ *
+ * Only the block goes: every other field of the request data message stays byte for byte, so
+ * the turn keeps the instruction it is answered under.
+ */
+export function withoutSavedMemory<T extends { content?: unknown }>(
+  messages: T[],
+): { messages: T[]; characters: number } {
+  let characters = 0;
+  const stripped = messages.map((message) => {
+    if (typeof message.content !== 'string') return message;
+    const span = savedMemorySpan(message.content);
+    if (!span) return message;
+    characters += span[1] - span[0];
+    return {
+      ...message,
+      content: message.content.slice(0, span[0]) + message.content.slice(span[1]),
+    };
+  });
+  return { messages: stripped, characters };
+}
+
 /** What one trim did, so the caller can record it instead of trimming in silence. */
 export interface FittedRequest {
   body: string;
@@ -68,6 +122,8 @@ export interface FittedRequest {
   dropped: number;
   /** Tools dropped to make room, largest first, never tool search itself. */
   droppedTools: string[];
+  /** Characters the saved-memory block took out of the body, zero when it stayed. */
+  droppedMemory: number;
   /** True when even the newest message plus the fixed parts is over the ceiling. */
   overCap: boolean;
 }
@@ -117,7 +173,20 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
   // The free tier, the system prompt plus the declared tools already came to 20,053
   // Characters against a 16,000 cap, so dropping messages alone could never fit.
   const droppedTools: string[] = [];
-  let next = size([...leading, ...messages.slice(start)]);
+  let carried = messages as Array<{ role?: string; content?: unknown }>;
+  let next = size([...leading, ...carried.slice(start)]);
+  // The saved-memory block is rebuilt from the same store on the next turn, so it goes first.
+  // Nothing it carries is lost that a later turn cannot read again.
+  let droppedMemory = 0;
+  if (next > cap) {
+    const stripped = withoutSavedMemory(carried);
+    const withoutBlock = size([...leading, ...stripped.messages.slice(start)]);
+    if (stripped.characters > 0 && withoutBlock < next) {
+      droppedMemory = next - withoutBlock;
+      carried = stripped.messages;
+      next = withoutBlock;
+    }
+  }
   if (next > cap && declared.length) {
     const optional = declared
       .map((tool, index) => ({ tool, index }))
@@ -127,19 +196,19 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
       if (next <= cap) break;
       droppedTools.push(toolName(tool));
       tools = tools.filter((item) => item !== tool);
-      next = size([...leading, ...messages.slice(start)]);
+      next = size([...leading, ...carried.slice(start)]);
     }
   }
 
   // The newest message is the request being answered and never goes.
-  const kept = messages.slice(start);
+  const kept = carried.slice(start);
   let dropped = 0;
   while (next > cap && kept.length > 1) {
     kept.shift();
     dropped += 1;
     next = size([...leading, ...kept]);
   }
-  if (dropped === 0 && droppedTools.length === 0) {
+  if (dropped === 0 && droppedTools.length === 0 && droppedMemory === 0) {
     // Nothing could be dropped and the body is over the cap, so saying so is the point.
     // A caller that reads this as "no trim needed" sends a body the provider refuses.
     return {
@@ -149,6 +218,7 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
       after: body.length,
       dropped: 0,
       droppedTools: [],
+      droppedMemory: 0,
       overCap: true,
     };
   }
@@ -165,6 +235,7 @@ export function fitRequestBody(body: string, cap: number): FittedRequest | undef
     after: trimmed.length,
     dropped,
     droppedTools,
+    droppedMemory,
     overCap: trimmed.length > cap,
   };
 }
@@ -186,7 +257,7 @@ export function enforceRequestBudget(
     const fitted = fitRequestBody(body, cap);
     if (!fitted) return original(input, init);
     log(
-      `[budget] trimmed ${fitted.dropped} message(s) and ${fitted.droppedTools.length} tool(s)${fitted.droppedTools.length ? ` (${fitted.droppedTools.join(', ')})` : ''} ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
+      `[budget] trimmed ${fitted.dropped} message(s) and ${fitted.droppedTools.length} tool(s)${fitted.droppedTools.length ? ` (${fitted.droppedTools.join(', ')})` : ''} ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}${fitted.droppedMemory ? `, the saved memory block went first (${fitted.droppedMemory} characters)` : ''}${fitted.overCap ? ', still over the cap, not sent' : ''}`,
     );
     // A body still over the cap after every drop is a refusal the provider has already
     // Promised us. Sending it spends the round trip and fails the turn anyway.

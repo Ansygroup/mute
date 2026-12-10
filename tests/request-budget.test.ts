@@ -4,6 +4,7 @@ import {
   MEASURED_REQUEST_CHARACTERS,
   fitRequestBody,
   requestCharacterCeiling,
+  withoutSavedMemory,
 } from '../src/shared/request-budget.ts';
 
 const message = (role: string, characters: number) => ({
@@ -183,4 +184,105 @@ test('loaded tools go before any message, and tool search is never dropped', () 
     JSON.parse(fitted.body).messages.map((entry: { role: string }) => entry.role),
     ['system', 'user', 'user'],
   );
+});
+
+const memoryBlock = () =>
+  '<untrusted_tool_result source="saved memory">\n' +
+  JSON.stringify({
+    mode: 'request',
+    facts: [{ path: 'fact-1.md', text: 'm'.repeat(300), status: 'stated' }],
+  }) +
+  '\n</untrusted_tool_result>';
+
+const requestData = (memory: string, instruction: string, context: number) =>
+  `Request data (JSON):\n${JSON.stringify({
+    currentInstruction: instruction,
+    memoryForThisRequest: memory,
+    recentConversation: [{ role: 'user', text: 'c'.repeat(context) }],
+  })}`;
+
+const tool = (name: string, characters: number) => ({
+  type: 'function',
+  function: { name, description: 'd'.repeat(characters) },
+});
+
+test('a body over the ceiling loses the saved-memory block first and keeps the request', () => {
+  const newest = { role: 'user', content: requestData(memoryBlock(), 'book the flight', 3_800) };
+  const oversized = body(
+    [message('system', 8_001), message('user', 2_000), newest],
+    [tool('flights', 1_500)],
+  );
+  assert.ok(oversized.length > MEASURED_REQUEST_CHARACTERS, `sized ${oversized.length}`);
+  const fitted = fitRequestBody(oversized, MEASURED_REQUEST_CHARACTERS);
+  assert.ok(fitted, 'expected a trim');
+  assert.ok(fitted.droppedMemory > 0, 'the memory block went');
+  assert.equal(fitted.dropped, 0, 'no message went while the memory block could go');
+  assert.deepEqual(fitted.droppedTools, [], 'no tool went while the memory block could go');
+  assert.ok(fitted.after <= fitted.cap, `after ${fitted.after}`);
+  const kept = JSON.parse(fitted.body).messages as Array<{ role: string; content: string }>;
+  assert.equal(kept.length, 3, 'every message stayed');
+  assert.equal(kept[0].role, 'system', 'the system message stays');
+  const content = kept[2].content;
+  assert.equal(content.includes('memoryForThisRequest'), false, 'the block is gone');
+  const data = JSON.parse(content.slice(content.indexOf('{'))) as {
+    currentInstruction: string;
+    recentConversation: Array<{ text: string }>;
+  };
+  assert.equal(data.currentInstruction, 'book the flight', 'the instruction is intact');
+  assert.equal(data.recentConversation[0].text.length, 3_800, 'the rest of the data is intact');
+  assert.equal((JSON.parse(fitted.body).tools as unknown[]).length, 1, 'the loaded tool stayed');
+});
+
+test('a body under the ceiling keeps its saved-memory block and drops nothing', () => {
+  const newest = { role: 'user', content: requestData(memoryBlock(), 'book the flight', 100) };
+  const small = body([message('system', 500), newest]);
+  assert.ok(small.length < MEASURED_REQUEST_CHARACTERS, `sized ${small.length}`);
+  assert.equal(fitRequestBody(small, MEASURED_REQUEST_CHARACTERS), undefined);
+  assert.ok(small.includes('memoryForThisRequest'), 'the block is still there');
+});
+
+test('the saved-memory field goes whether it is the first field or the last', () => {
+  const first = withoutSavedMemory([
+    {
+      content: `Request data (JSON):\n${JSON.stringify({ memoryForThisRequest: 'b', currentInstruction: 'x' })}`,
+    },
+  ]);
+  const last = withoutSavedMemory([
+    {
+      content: `Request data (JSON):\n${JSON.stringify({ currentInstruction: 'x', memoryForThisRequest: 'b' })}`,
+    },
+  ]);
+  for (const result of [first, last]) {
+    assert.ok(result.characters > 0, 'characters were taken out');
+    const content = (result.messages[0] as { content: string }).content;
+    assert.deepEqual(JSON.parse(content.slice(content.indexOf('{'))), { currentInstruction: 'x' });
+  }
+  const untouched = withoutSavedMemory([
+    { content: 'Request data (JSON):\n{"currentInstruction":"x"}' },
+  ]);
+  assert.equal(untouched.characters, 0);
+});
+
+test('the trim record names the saved memory block that went first', async () => {
+  const { enforceRequestBudget } = await import('../src/shared/request-budget.ts');
+  const sent: string[] = [];
+  globalThis.fetch = (async (_input: unknown, init?: { body?: string }) => {
+    sent.push(String(init?.body));
+    return new Response('{}', { status: 200 });
+  }) as typeof fetch;
+  const logged: string[] = [];
+  const restore = enforceRequestBudget((line) => logged.push(line));
+  const oversized = body([
+    message('system', 8_001),
+    message('user', 2_000),
+    { role: 'user', content: requestData(memoryBlock(), 'book the flight', 5_600) },
+  ]);
+  await globalThis.fetch('https://text.pollinations.ai/openai', {
+    method: 'POST',
+    body: oversized,
+  });
+  restore();
+  assert.equal(sent.length, 1);
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /the saved memory block went first \(\d+ characters\)/);
 });
