@@ -62,6 +62,13 @@ export interface BrowserAction {
   expectTarget?: string;
   readOnly?: boolean;
   observe?: boolean;
+  /**
+   * The login this session will use, when it has one: the vault login id, or site plus
+   * username when there is no vault item. One live session per accountKey at a time.
+   * Absent on public browsing, and an account-touching session that omits it is logged as
+   * unlocked so the omission is visible afterwards.
+   */
+  accountKey?: string;
 }
 export interface BrowserControl {
   role: string;
