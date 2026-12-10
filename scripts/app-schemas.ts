@@ -26,9 +26,19 @@ export const appSchemaDirectory = fileURLToPath(
   new URL('../docs/public/schemas/apps/v1/', import.meta.url),
 );
 
+/**
+ * Writes the file the way `pnpm format` would, so a generated file cannot fail the format check
+ * that every pull request runs. `JSON.stringify` alone expands every array, and Prettier does not.
+ */
+export async function writeGenerated(path: string, text: string): Promise<void> {
+  const { format, resolveConfig } = await import('prettier');
+  const config = await resolveConfig(path);
+  await writeFile(path, await format(text, { ...config, filepath: path }));
+}
+
 if (import.meta.main) {
   await mkdir(appSchemaDirectory, { recursive: true });
   for (const [name, schema] of Object.entries(appSchemaFiles))
-    await writeFile(join(appSchemaDirectory, name), `${JSON.stringify(schema, null, 2)}\n`);
-  console.log('Updated the Nod app v1 schemas.');
+    await writeGenerated(join(appSchemaDirectory, name), `${JSON.stringify(schema, null, 2)}\n`);
+  console.log('Updated the Mute app v1 schemas.');
 }

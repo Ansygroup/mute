@@ -2,6 +2,7 @@
 // Every capability needs a spec, a test and a measured number, and the published page is built
 // From docs/capabilities/catalog.json, so the two cannot drift. --write regenerates the page.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const HEADINGS = ['## Inputs', '## Outputs', '## Rules', '## Rejections', '## Measurement'];
 const STATUSES = ['working', 'partial', 'planned'];
@@ -113,7 +114,20 @@ for (const capability of capabilities) {
     if (token.includes('/') && !pathExists(token))
       problems.push(`catalog.json: ${capability.name} names a path that does not exist: ${token}`);
 }
-if (counted) writeFileSync(new URL('catalog.json', dir), `${JSON.stringify(catalog, null, 2)}\n`);
+/**
+ * Writes the file the way `pnpm format` would, so a generated file cannot fail the format check
+ * that every pull request runs.
+ */
+async function writeGenerated(target, text) {
+  // Imported here, not at the top: the check itself runs in CI with no install, and this file has
+  // To keep working there. Only --write needs Prettier.
+  const { format, resolveConfig } = await import('prettier');
+  const path = target instanceof URL ? fileURLToPath(target) : target;
+  const config = await resolveConfig(path);
+  writeFileSync(path, await format(text, { ...config, filepath: path }));
+}
+if (counted)
+  await writeGenerated(new URL('catalog.json', dir), `${JSON.stringify(catalog, null, 2)}\n`);
 
 const escape = (value) =>
   String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -156,23 +170,23 @@ if (measured !== catalog.measured)
   problems.push(
     `the page says it was measured ${measured || 'nowhere'}, catalog.json says ${catalog.measured}`,
   );
-if (!same) {
-  if (write) {
-    const rendered = before
-      .replace(
-        /(<!-- catalog:start -->)[\s\S]*?(<!-- catalog:end -->)/,
-        (_, start, end) => `${start}\n${rows}\n          ${end}`,
-      )
-      .replace(
-        /(<!-- measured:start -->)[\s\S]*?(<!-- measured:end -->)/,
-        (_, start, end) => `${start}${catalog.measured}${end}`,
-      );
-    writeFileSync(page, rendered);
-  } else
-    problems.push(
-      'the page and catalog.json disagree: run node scripts/capability-check.mjs --write, then pnpm format',
+if (write) {
+  const rendered = before
+    .replace(
+      /(<!-- catalog:start -->)[\s\S]*?(<!-- catalog:end -->)/,
+      (_, start, end) => `${start}\n${rows}\n          ${end}`,
+    )
+    .replace(
+      /(<!-- measured:start -->)[\s\S]*?(<!-- measured:end -->)/,
+      (_, start, end) => `${start}${catalog.measured}${end}`,
     );
-}
+  // The page is rewritten even when its rows already match, so the file left behind is the
+  // Formatted one. Writing only on a content change left an unformatted page in the tree.
+  await writeGenerated(page, rendered);
+} else if (!same)
+  problems.push(
+    'the page and catalog.json disagree: run node scripts/capability-check.mjs --write',
+  );
 
 if (problems.length) {
   console.error(`capability-check: ${problems.length} problem(s)`);
