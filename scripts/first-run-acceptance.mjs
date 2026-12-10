@@ -47,8 +47,8 @@ try {
   await browser.navigate('about:blank');
   await browser.navigate(`${origin}/#access=${key}`);
   const walk = await browser.advanceTo({
-    until: (text) => text.includes('Skip for now'),
-    labels: ['Get started', 'Continue'],
+    until: (text) => text.includes('Continue without email'),
+    labels: ['Get started', 'Continue without email'],
   });
   if (!walk.reached) {
     await browser.shot('02-no-email-step.png');
@@ -65,7 +65,7 @@ try {
   }
   record('screen-2-reached-email', { reached: true, screens: walk.screens });
   const onboarding = await browser.visibleText();
-  const errorNotice = /could not|failed|error|went wrong/i.test(onboarding);
+  const errorNotice = /aren.t available|could not|failed|error|went wrong/i.test(onboarding);
   await browser.shot('02-onboarding-email.png');
   record('screen-2-email', {
     rendered: true,
@@ -75,7 +75,7 @@ try {
 
   // Screen 3: the flow has to move on by itself, not stall.
   const before = (await browser.visibleText()).slice(0, 120);
-  await browser.clickText('Skip for now');
+  await browser.clickText('Continue without email');
   let moved = false;
   for (let attempt = 0; attempt < 150; attempt++) {
     const now = (await browser.visibleText()).slice(0, 120);
