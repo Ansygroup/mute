@@ -15,6 +15,9 @@ on:
       - '!*.md'
       - '!**/*.md'
       - 'src/**/*.md'
+      # A skill's SKILL.md is product content wherever it lives: the runtime loads it into a
+      # request when the skill is chosen, so it runs the checks that validate skills.
+      - 'skills/**/*.md'
 
 # A new push to a pull request makes the previous run pointless: cancel it, one group per branch.
 # A push to main is not that: two merges that land seconds apart are two different commits, and the
