@@ -44,7 +44,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 118
+      "testCount": 119
     },
     {
       "name": "Web search",
