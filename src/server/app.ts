@@ -53,7 +53,10 @@ import { reactionReplySql } from './turn-chain.ts';
 import { VaultError } from './vault.ts';
 import { loopbackHost } from '../shared/loopback.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
-import { accessKey, registerLocalAccess } from './access.ts';
+import { accessCookie, accessKey, registerLocalAccess } from './access.ts';
+import type { TranslatorMode } from './translator-mode.ts';
+import { createTranslator } from './translator.ts';
+import { createFreeTierTranslationEngines } from './translation-engines.ts';
 import { logFailure, withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { fileBytes } from '../shared/files.ts';
 import { BrowserActionError, type BrowserViewFrame, type Computer } from '../ports/computer.ts';
@@ -266,6 +269,8 @@ export interface AppDependencies {
   admission?: WorkAdmission;
   artifacts?: ArtifactService;
   speech?: SpeechService;
+  /** The stored live translator mode, read when a transcription session starts. */
+  translatorMode?: () => Promise<TranslatorMode>;
   attributeAudioUsage?: (client: PoolClient, ids: string[], turnId: string) => Promise<void>;
   submitMessage?: typeof submitUserMessage;
   reactToMessage?: (
@@ -436,13 +441,14 @@ export async function createApp(dependencies: AppDependencies = {}) {
   app.addHook('preClose', async () => {
     for (const stream of streams) stream.end();
   });
+  const accessKeyValue = authToken ?? (await accessKey(dataRoot));
   registerLocalAccess(
     app,
     port,
     desktopAccess
       ? { key: desktopAccess.token, desktop: true }
       : {
-          key: authToken ?? (await accessKey(dataRoot)),
+          key: accessKeyValue,
           origin: accessOrigin,
           bearer: authToken !== undefined,
         },
@@ -494,7 +500,27 @@ export async function createApp(dependencies: AppDependencies = {}) {
   });
   await app.register(multipart, { limits: { fileSize: fileBytes, files: 1, fields: 5 } });
   const audioMessages = registerAudioMessages(app, dependencies);
-  mountLiveTranscription(app, { speech: dependencies.speech });
+  // A self call goes through the same access check as any other request, so the translator
+  // Carries the credential this app is listening with rather than a bypass.
+  const translationHeaders = (): Record<string, string> => {
+    if (desktopAccess) return { 'x-nod-desktop-token': desktopAccess.token };
+    if (authToken !== undefined) return { authorization: `Bearer ${authToken}` };
+    return { cookie: `${accessCookie(port)}=${accessKeyValue}` };
+  };
+  mountLiveTranscription(app, {
+    speech: dependencies.speech,
+    translation: dependencies.translatorMode
+      ? {
+          translator: createTranslator(
+            createFreeTierTranslationEngines({
+              origin: `http://127.0.0.1:${port}`,
+              headers: translationHeaders(),
+            }),
+          ),
+          mode: dependencies.translatorMode,
+        }
+      : undefined,
+  });
   // The merge of #560 (995dfbc8, merged 2026-12-09T23:21:15Z), the change that made a card a
   // Reference instead of a spelled-out schema. A reading split here compares replies that paid
   // For the full schema with replies that only name the card type. A turn running while that
