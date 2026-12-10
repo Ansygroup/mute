@@ -28,7 +28,7 @@ test('a request breakdown names the parts that decide whether the budget fits', 
   assert.equal(lines.length, 4);
   assert.equal(
     lines[0],
-    `[body] https://example.test/v1/chat/completions ${body.length} characters`,
+    `[body] https://example.test/v1/chat/completions ${body.length} characters training=no`,
   );
   const parts = lines[1]!.match(/total=(\d+) messages=(\d+) tools=(\d+) count=(\d+)/)!;
   assert.equal(Number(parts[1]), body.length);
@@ -41,7 +41,7 @@ test('a request breakdown names the parts that decide whether the budget fits', 
 
 test('an unparseable body still reports its size instead of throwing', () => {
   assert.deepEqual(describeRequest('https://example.test/v1', 'not json'), [
-    '[body] https://example.test/v1 8 characters',
+    '[body] https://example.test/v1 8 characters training=no',
   ]);
 });
 

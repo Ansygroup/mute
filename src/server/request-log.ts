@@ -10,6 +10,7 @@ import {
 } from './request-queue.ts';
 import { freeTierChain } from './free-tier/providers.ts';
 import { providerConfigured } from './free-tier/router.ts';
+import { trainsOnPrompts } from '../shared/no-training.ts';
 
 /**
  * Measures what an outgoing model request actually carries, before it is sent.
@@ -431,7 +432,9 @@ export function toolBlockSize(body: string): { characters: number; count: number
 }
 
 export function describeRequest(url: string, body: string): string[] {
-  const lines = [`[body] ${url} ${body.length} characters`];
+  const lines = [
+    `[body] ${url} ${body.length} characters training=${trainsOnPrompts(url) ? 'yes' : 'no'}`,
+  ];
   let parsed: {
     messages?: Array<{ role?: string; content?: unknown }>;
     tools?: Array<{ function?: { name?: string }; name?: string }>;

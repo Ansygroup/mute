@@ -42,7 +42,7 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
-import { providerDecision } from '../../shared/no-training.ts';
+import { trainsOnPrompts } from '../../shared/no-training.ts';
 import { ALWAYS_KEPT_TOOLS } from '../../shared/request-budget.ts';
 import { cardTypeValues } from '../../shared/presentation.ts';
 import {
@@ -916,17 +916,6 @@ export function createPiAgent(options: {
                 const usage = observeUsage(message);
                 if (usage) input.onEvent({ ...usage, pricingSignature: usagePricing(message) });
               },
-              refuse: (candidate, context) => {
-                const decision = providerDecision(
-                  candidate.definition.spec.baseUrl,
-                  context.messages as readonly unknown[],
-                );
-                if (decision.allowed === true) return undefined;
-                console.warn(
-                  `[no-training] ${candidate.definition.choice.name} refused this request: ${decision.reason}`,
-                );
-                return decision.reason;
-              },
             })
           : undefined;
       if (fallback) {
@@ -952,18 +941,16 @@ export function createPiAgent(options: {
         ),
       ];
       const freeTier = isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin);
-      // The one gate for owner content, at the point the request would leave the
-      // Process: a provider whose terms allow it to train on what it receives never
-      // Gets a request carrying the owner's files. Ordering the free-tier chain does
-      // Not gate this, because a keyed provider is called through its own adapter.
-      const gate = providerDecision(
-        access?.definition.spec.baseUrl,
-        manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
-      );
-      if (gate.allowed !== true && !fallback) {
-        input.onEvent({ type: 'error', message: gate.reason });
-        throw new Error(gate.reason);
-      }
+      // One record per turn: which endpoint serves it, and whether its terms let it improve
+      // Its models with what it receives. The owner reads this afterwards; it gates nothing.
+      if (access && trainsOnPrompts(access.definition.spec.baseUrl))
+        console.info(
+          `[training] ${access.provider} / ${access.definition.choice.id} may improve its models with this request`,
+        );
+      // The owner decided on 2026-12-10 that a provider whose terms let it improve its
+      // Models with what it receives may see his words and his files. What stays is the
+      // Record: the request log line names the endpoint and whether it trains, so the
+      // Owner can look afterwards. Secrets are still redacted on the way out.
       // A free-tier request is capped at a fixed character budget, and the tool declarations
       // Are most of it. Only the tools a first conversation needs are declared; every other
       // Tool stays in the loadout as deferred, reachable through mute_tool_search.
