@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { asksIn, requestDifficulty } from '../src/shared/request-difficulty.ts';
+
+interface Labelled {
+  id: string;
+  text: string;
+  label: 'light' | 'standard' | 'hard';
+  why: string;
+}
+
+const corpus: Labelled[] = JSON.parse(
+  readFileSync(new URL('./fixtures/request-difficulty/corpus.json', import.meta.url), 'utf8'),
+);
+
+/**
+ * The classifier against twenty requests labelled by hand against the rubric in the module.
+ *
+ * The rubric was written first and the signals follow it: three or more asks, a list of work, a
+ * decision that has to be justified, code, a plan with risks, or a build verb is hard; two asks,
+ * a draft or an arithmetic question is standard; everything else is light.
+ */
+test('every hand-labelled request lands in its labelled class', () => {
+  const misses = corpus
+    .map((item) => ({ item, got: requestDifficulty(item.text).difficulty }))
+    .filter(({ item, got }) => got !== item.label);
+  assert.deepEqual(
+    misses.map(({ item, got }) => `${item.id}: labelled ${item.label}, got ${got}`),
+    [],
+  );
+});
+
+test('a greeting carries no signal at all', () => {
+  const result = requestDifficulty('hey, you around?');
+  assert.equal(result.difficulty, 'light');
+  assert.equal(result.score, 0);
+  assert.deepEqual(result.signals, []);
+});
+
+test('the count is the asks, not the length', () => {
+  assert.equal(asksIn('find the invoice from Acme and tell me the total'), 2);
+  assert.equal(asksIn('thanks, that worked'), 0);
+  // A long sentence with one thing to do is one ask.
+  assert.equal(
+    asksIn('please move the meeting that is on Thursday afternoon to the following Monday morning'),
+    1,
+  );
+});
+
+test('a decision without evidence is standard, with evidence it is hard', () => {
+  assert.equal(
+    requestDifficulty('compare the three hotel options I sent and tell me which one is cheapest')
+      .difficulty,
+    'standard',
+  );
+  assert.equal(
+    requestDifficulty(
+      'which of these two phones is better for me, and give me the numbers and where you got them',
+    ).difficulty,
+    'hard',
+  );
+});
+
+test('code is hard on its own, whatever else the request says', () => {
+  const result = requestDifficulty('this fails in CI only:\n```\nexpected 200 got 500\n```');
+  assert.equal(result.difficulty, 'hard');
+  assert.ok(result.signals.some((signal) => signal.name === 'code'));
+});
+
+test('a long conversation is standard on its own, never hard by itself', () => {
+  assert.equal(
+    requestDifficulty('what did we decide?', { historyRows: 12 }).difficulty,
+    'standard',
+  );
+});
