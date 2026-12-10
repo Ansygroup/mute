@@ -214,6 +214,67 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     return evaluate('document.body ? document.body.innerText : ""');
   }
 
+  async function clickFirst(labels) {
+    for (const label of labels) {
+      const clicked = await evaluate(`(() => {
+        const wanted = ${JSON.stringify(label)};
+        const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], li')];
+        const hit = nodes.find((node) => (node.innerText || '').trim() === wanted)
+          ?? nodes.find((node) => (node.innerText || '').includes(wanted));
+        if (!hit || hit.disabled) return false;
+        hit.click();
+        return true;
+      })()`);
+      if (clicked) return label;
+    }
+    return undefined;
+  }
+
+  // Walk the flow the way a person does: read the screen, press the control that moves on, read it
+  // Again. Every screen it saw is kept, so a step that never arrives reports the screens before it
+  // Instead of a single missing string.
+  async function advanceTo({ until, labels, timeoutMs = 30_000 }) {
+    const deadline = Date.now() + timeoutMs;
+    const screens = [];
+    let last;
+    const note = (control, text) => {
+      if (text === last) return;
+      last = text;
+      screens.push({ control, text: redact(text).slice(0, 300) });
+    };
+    while (Date.now() < deadline) {
+      const text = await visibleText();
+      if (await until(text)) return { reached: true, screens };
+      const control = await clickFirst(labels);
+      if (control) {
+        note(control, text);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        continue;
+      }
+      note(null, text);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return { reached: false, screens };
+  }
+
+  // What the page can say about itself when a screen does not appear: what the browser printed,
+  // Which requests came back and with what status, and the markup that is actually on screen.
+  async function diagnostics() {
+    const ask = (expression) => evaluate(expression).catch(() => undefined);
+    return {
+      readyState: await ask('document.readyState'),
+      rootChildren: await ask("document.getElementById('root')?.children.length ?? -1"),
+      html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
+      console: spoken.slice(-25),
+      network: [...requests.values()].slice(-25).map((entry) => ({
+        method: entry.method,
+        url: redact(entry.url).slice(0, 200),
+        status: entry.status,
+        failure: entry.failure,
+      })),
+    };
+  }
+
   return {
     async navigate(url) {
       await send('Page.navigate', { url });
@@ -225,6 +286,9 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     },
     evaluate,
     visibleText,
+    clickFirst,
+    advanceTo,
+    diagnostics,
     async waitForText(needle, label) {
       for (let attempt = 0; attempt < 200; attempt++) {
         const text = await visibleText();
@@ -234,64 +298,6 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
       throw new Error(
         `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))}`,
       );
-    },
-    async clickFirst(labels) {
-      for (const label of labels) {
-        const clicked = await evaluate(`(() => {
-        const wanted = ${JSON.stringify(label)};
-        const nodes = [...document.querySelectorAll('button, a, [role="button"], [role="tab"], li')];
-        const hit = nodes.find((node) => (node.innerText || '').trim() === wanted)
-          ?? nodes.find((node) => (node.innerText || '').includes(wanted));
-        if (!hit || hit.disabled) return false;
-        hit.click();
-        return true;
-      })()`);
-        if (clicked) return label;
-      }
-      return undefined;
-    },
-    // Walk the flow the way a person does: read the screen, press the control that moves on, read
-    // It again. Every screen it saw is kept, so a step that never arrives reports the screens
-    // Before it instead of a single missing string.
-    async advanceTo({ until, labels, timeoutMs = 30_000 }) {
-      const deadline = Date.now() + timeoutMs;
-      const screens = [];
-      let last;
-      const note = (control, text) => {
-        if (text === last) return;
-        last = text;
-        screens.push({ control, text: redact(text).slice(0, 300) });
-      };
-      while (Date.now() < deadline) {
-        const text = await visibleText();
-        if (await until(text)) return { reached: true, screens };
-        const control = await clickFirst(labels);
-        if (control) {
-          note(control, text);
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          continue;
-        }
-        note(null, text);
-        await new Promise((resolve) => setTimeout(resolve, 250));
-      }
-      return { reached: false, screens };
-    },
-    // What the page can say about itself when a screen does not appear: what the browser printed,
-    // Which requests came back and with what status, and the markup that is actually on screen.
-    async diagnostics() {
-      const ask = (expression) => evaluate(expression).catch(() => undefined);
-      return {
-        readyState: await ask('document.readyState'),
-        rootChildren: await ask("document.getElementById('root')?.children.length ?? -1"),
-        html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
-        console: spoken.slice(-25),
-        network: [...requests.values()].slice(-25).map((entry) => ({
-          method: entry.method,
-          url: redact(entry.url).slice(0, 200),
-          status: entry.status,
-          failure: entry.failure,
-        })),
-      };
     },
     async clickText(label) {
       const clicked = await evaluate(`(() => {
