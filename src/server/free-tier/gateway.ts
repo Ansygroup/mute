@@ -20,6 +20,7 @@ import {
 } from './router.ts';
 import { freeTierChain } from './providers.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
+import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
 
 /**
  * One message for every provider-side failure. The model layer is internal:
@@ -399,12 +400,42 @@ export function registerFreeTierGateway(
     data: [{ id: FREE_TIER_MODEL, object: 'model', created: 0, owned_by: 'mute' }],
   }));
 
+  /**
+   * The ceiling the gateway itself has to fit, before any provider is chosen.
+   *
+   * A request that leaves the runtime is trimmed by the budget on its way out, but a
+   * connection pointed at this gateway never makes that call: the gateway is the endpoint,
+   * so the same fit has to run here, on the way in, before a provider is asked to take it.
+   */
+  const inboundCeiling = () =>
+    chain.reduce<number>(
+      (lowest, provider) => Math.min(lowest, provider.requestChars ?? lowest),
+      Number.POSITIVE_INFINITY,
+    );
+
   // The gateway has its own path on purpose. At /v1/chat/completions it would collide with
   // The app's inbound OpenAI-compatible API, and a connection pointing at this server would
   // Run a turn inside a turn (which refuses at the 16,000-character turn budget) instead of
   // Reaching a provider.
   app.post('/v1/free-tier/chat/completions', async (request, reply) => {
-    const body = (request.body ?? {}) as Record<string, unknown>;
+    let body = (request.body ?? {}) as Record<string, unknown>;
+    // A body over the lowest provider ceiling is fitted here, and a body that still does not
+    // Fit is refused with the runtime's own plain sentence instead of a provider's refusal.
+    const ceiling = inboundCeiling();
+    const fitted = Number.isFinite(ceiling)
+      ? fitRequestBody(JSON.stringify(body), ceiling)
+      : undefined;
+    if (fitted) {
+      console.warn(
+        `[free-tier] trimmed inbound ${fitted.dropped} message(s) and ${fitted.droppedTools.length} tool(s) ${fitted.before} -> ${fitted.after} characters of ${fitted.cap}`,
+      );
+      if (fitted.overCap)
+        return reply
+          .code(413)
+          .type('application/json')
+          .send({ error: { message: REQUEST_OVER_BUDGET } });
+      body = JSON.parse(fitted.body) as Record<string, unknown>;
+    }
     const raw = JSON.stringify(body);
     const oversized = oversizedRequest(raw, body);
     if (oversized) console.warn(oversized);
