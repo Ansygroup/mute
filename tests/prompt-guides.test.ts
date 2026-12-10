@@ -1,11 +1,45 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test, { describe } from 'node:test';
 
 // Guards for src/runtime/prompt.ts. These tests change no prompt wording or behaviour.
 // They fail when the built system prompt (the stable, cached prefix) changes by one byte.
-// The browser-guide pair this file used to compare left the prompt for the work-detail guide,
-// And the compact variant is gone, so there is one guide text and nothing left to compare.
+
+const promptSource = readFileSync(new URL('../src/runtime/prompt.ts', import.meta.url), 'utf8');
+const guideSource = readFileSync(
+  new URL('../src/runtime/skills/work-detail/SKILL.md', import.meta.url),
+  'utf8',
+);
+
+// The browser rules left the prompt for the work-detail guide, and the compact variant that
+// Shortened them is gone. What still needs guarding is that the rules exist once, in the guide,
+// And that the prompt only points at them: a rule in both places is sent twice in one turn.
+const browserRules = [
+  'Check saved login metadata first; use the owner\'s method or a unique matching login and its password method; otherwise sign_in hands the owner the page.',
+  'Inspect before submission.',
+  'An unidentified click needs another inspection, not owner approval.',
+  'Passkeys always fail in your browser.',
+  'Decline optional cookies.',
+];
+
+describe('the browser rules live in the work-detail guide and not in the prompt', () => {
+  test('the prompt carries none of them, so one turn cannot send them twice', () => {
+    for (const rule of browserRules)
+      assert.ok(!promptSource.includes(rule), `the prompt still carries: ${rule}`);
+  });
+
+  test('the guide carries every one of them, verbatim', () => {
+    for (const rule of browserRules)
+      assert.ok(guideSource.includes(rule), `the guide lost: ${rule}`);
+  });
+
+  test('the prompt still points at the guide before browser work', () => {
+    assert.match(promptSource, /Read work-detail before browser work/);
+    const pointers = promptSource.match(/Read work-detail/g) ?? [];
+    assert.equal(pointers.length, 1, `${pointers.length} pointers to work-detail, expected one`);
+  });
+});
 
 // The sha256 of systemPrompt() output for fixed inputs, computed on the unchanged prompt.ts.
 // The commit was f9bf323. Any wording change in the stable prefix must update these on purpose.
