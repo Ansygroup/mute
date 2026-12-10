@@ -58,7 +58,7 @@ import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './anal
 import type { SettingActor } from './analytics-settings.ts';
 import { logFailure } from './failure-log.ts';
 import { modelFailureReason } from '../shared/model-quota.ts';
-import { silentFallbackModels } from './free-tier/fallback.ts';
+import { pausedLast, silentFallbackModels } from './free-tier/fallback.ts';
 import { freeTierDefaultModel } from '../shared/free-tier.ts';
 import { createTextRedactor, redactSecretText } from './redaction.ts';
 import { afterCommit } from './transaction.ts';
@@ -1399,7 +1399,13 @@ export function createModelService(options: {
       const lastResort = implicitBackups(primary).filter(
         ({ row, definition }) => !listed.has(`${row.id}:${definition.choice.id}`),
       );
-      return [
+      const paused = (access: ModelAccess) => {
+        const row = rows.find((item) => item.id === access.connectionId);
+        return requested(row, access.definition.choice.id).some(
+          (id) => (row?.retry?.[id] ?? 0) > Date.now(),
+        );
+      };
+      const chain: ModelAccess[] = [
         primary,
         ...configured.map(({ row, definition, item }): ModelAccess => ({
           connectionId: row.id,
@@ -1428,6 +1434,7 @@ export function createModelService(options: {
             needsReconnect(row.id, { models: row.models, credential }),
         })),
       ];
+      return pausedLast(chain, paused);
     },
     /** Records that the owner accepted a connection whose free tier trains on his messages. */
     async acknowledgeTraining(value: ModelSelection) {

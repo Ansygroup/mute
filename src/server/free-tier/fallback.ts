@@ -17,3 +17,16 @@ export function silentFallbackModels(chain: readonly FreeProvider[] = freeTierCh
     }),
   );
 }
+
+/**
+ * Candidates ordered so the ones the provider last refused come last.
+ *
+ * A 429 leaves a failure window open on that connection and model, so the next turn that
+ * starts there can only be refused the same way. Ordering it last keeps it in the chain,
+ * where it is the first candidate again once its window closes, and lets the turn answer
+ * on a provider that can still take the request. When every candidate is paused the order
+ * is left alone, so the turn still tries rather than running on an empty chain.
+ */
+export function pausedLast<T>(items: readonly T[], paused: (item: T) => boolean): T[] {
+  return [...items.filter((item) => !paused(item)), ...items.filter(paused)];
+}
