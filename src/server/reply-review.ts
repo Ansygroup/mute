@@ -61,11 +61,6 @@ export function reviewReply(draft: string, options: { ask?: string } = {}): Revi
   if (reply !== draft)
     findings.push({ name: 'control-chars', detail: 'removed control characters' });
 
-  if (!reply.trim()) {
-    findings.push({ name: 'empty', detail: 'the reply carried no text' });
-    return { reply: '', findings, repaired: reply !== draft, unusable: true };
-  }
-
   // A provider's error line is not part of an answer: drop the lines, keep the rest.
   const lines = reply.split('\n');
   const keptLines = lines.filter((line) => !providerError.test(line));
@@ -115,8 +110,9 @@ export function reviewReply(draft: string, options: { ask?: string } = {}): Revi
 
   reply = reply.trim();
   if (!reply) {
-    findings.push({ name: 'empty', detail: 'nothing was left after removing the failure text' });
-    return { reply: '', findings, repaired: true, unusable: true };
+    // Nothing usable is left: either the draft was blank or it held only a provider's failure.
+    findings.push({ name: 'empty', detail: 'nothing was left to send as an answer' });
+    return { reply: '', findings, repaired: reply !== draft.trim(), unusable: true };
   }
 
   return { reply, findings, repaired: reply !== draft.trim(), unusable: false };

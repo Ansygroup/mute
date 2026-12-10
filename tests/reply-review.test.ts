@@ -93,3 +93,52 @@ test('a body whose only content is a failure is unusable', () => {
   const reviewed = reviewAnswerBody(body, 'hey');
   assert.equal(reviewed.unusable, true);
 });
+
+// One test per repair, so a mutation that disables a repair names the test it broke rather than
+// Only the seeded set as a whole.
+test('control characters are removed and nothing else changes', () => {
+  const reviewed = reviewReply('Nairobi\u0007 is the capital.');
+  assert.deepEqual(
+    reviewed.findings.map((finding) => finding.name),
+    ['control-chars'],
+  );
+  assert.equal(reviewed.reply, 'Nairobi is the capital.');
+});
+
+test('a reply with no text is refused', () => {
+  const reviewed = reviewReply('   ');
+  assert.equal(reviewed.unusable, true);
+  assert.ok(reviewed.findings.some((finding) => finding.name === 'empty'));
+});
+
+test('the ask echoed back is refused', () => {
+  const ask = 'remind me to call the dentist at 5';
+  const reviewed = reviewReply(ask, { ask });
+  assert.equal(reviewed.unusable, true);
+  assert.ok(reviewed.findings.some((finding) => finding.name === 'echoed-ask'));
+});
+
+test('a sentence repeated twice is kept once', () => {
+  const reviewed = reviewReply('Nairobi is the capital.\nNairobi is the capital.');
+  assert.equal(reviewed.reply, 'Nairobi is the capital.');
+  assert.ok(reviewed.findings.some((finding) => finding.name === 'repeated-sentence'));
+});
+
+test('an open code fence is closed', () => {
+  const reviewed = reviewReply('Here:\n```ts\nconst a = 1;');
+  assert.equal(reviewed.reply.endsWith('```'), true);
+  assert.ok(reviewed.findings.some((finding) => finding.name === 'unclosed-fence'));
+});
+
+test('a placeholder is reported and not invented', () => {
+  const draft = 'The total was [insert total here].';
+  const reviewed = reviewReply(draft);
+  assert.ok(reviewed.findings.some((finding) => finding.name === 'placeholder'));
+  assert.equal(reviewed.reply, draft);
+});
+
+test('a reply that stops on a connector is reported', () => {
+  const reviewed = reviewReply('I checked the logs and');
+  assert.ok(reviewed.findings.some((finding) => finding.name === 'dangling-end'));
+  assert.equal(reviewed.reply, 'I checked the logs and');
+});
