@@ -969,6 +969,61 @@ test('every endpoint takes the compact card schema, free tier and paid alike', a
   }
 });
 
+test("the gateway's own address is the free rail, and the same host on another port is not", async (t) => {
+  const { workspace } = await hostSandbox(t);
+  const { toolDefinitions } = await import('../src/runtime/tools.ts');
+  // Measured 2026-12-08: a connection pointed at the app's own address /v1 was classified paid, so
+  // It carried 31,629 characters of tools against a 16,000 cap and every turn ended 503. The
+  // Classification is the app's own origin from its network config, never the loopback host alone,
+  // So the same address on another port keeps the paid declaration set.
+  for (const [endpoint, ownOrigin, declared] of [
+    ['http://127.0.0.1:4310/v1', 'http://127.0.0.1:4310', false],
+    ['http://127.0.0.1:4310/v1', 'http://127.0.0.1:9999', true],
+    ['http://127.0.0.1:4310/v1', undefined, true],
+  ] as const) {
+    const directory = await mkdtemp(join(tmpdir(), 'mute-gateway-origin-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    let captured: Parameters<typeof createAgentSession>[0];
+    const agent = createPiAgent({
+      provider: 'compatible',
+      resolve: async () =>
+        smallContextAccess('compatible', 'fixture-gateway-origin', 131_072, endpoint),
+      sessionRoot: directory,
+      ownOrigin,
+      createSession: async (options) => {
+        captured = options;
+        return createAgentSession(options);
+      },
+    });
+    t.after(() => agent.dispose());
+    const session = await agent.open({
+      ...fakeExecution(randomUUID()),
+      systemPrompt: 'Synthetic fixture',
+      workspace,
+      runTool: async (_name, _params, run) => run(),
+      tools: [
+        {
+          name: 'skills',
+          description: toolDefinitions.skills.description,
+          parameters: toolDefinitions.skills.parameters,
+          eager: true,
+          execute: async () => ({ content: [] }),
+        },
+      ],
+      shouldStop: () => false,
+      onEvent: () => {},
+    });
+    t.after(() => session.dispose());
+    // The request declares `directTools`; every other tool stays deferred behind the search.
+    const names = (captured!.tools ?? []).map((name) => name.replace(/^\+/, ''));
+    assert.equal(
+      names.includes('skills'),
+      declared,
+      `${endpoint} with own origin ${String(ownOrigin)}`,
+    );
+  }
+});
+
 test('send_message declares the card by reference everywhere and leaves card checks to Mute', async (t) => {
   const { workspace } = await hostSandbox(t);
   const { toolDefinitions } = await import('../src/runtime/tools.ts');

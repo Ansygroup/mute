@@ -17,8 +17,11 @@ test('the loopback free-tier gateway is recognised as a free-tier endpoint', () 
   assert.equal(isFreeTierBaseUrl('http://localhost:3000/v1/free-tier'), true);
   assert.equal(isFreeTierBaseUrl('http://[::1]:3000/v1/free-tier'), true);
   assert.equal(isFreeTierBaseUrl('http://127.0.0.1:3000/v1/free-tier/'), true);
-  // Only the gateway path is free; another path on the same host is not.
+  // Another path on the same host is not the gateway.
   assert.equal(isFreeTierBaseUrl('http://127.0.0.1:3000/v1/free-tier/other'), false);
+  // The gateway's own origin serving /v1 is the free rail too: measured 2026-12-08, a connection pointed at the app's own address /v1 got 31,629 characters of tools against a 16,000 cap and every turn ended 503. The origin is passed in from the app's network config, so the same host on another port keeps the classification it had.
+  assert.equal(isFreeTierBaseUrl('http://127.0.0.1:4310/v1', 'http://127.0.0.1:4310'), true);
+  assert.equal(isFreeTierBaseUrl('http://127.0.0.1:4310/v1', 'http://localhost:4310'), false);
   assert.equal(isFreeTierBaseUrl('http://127.0.0.1:3000/v1'), false);
   // The local model endpoint that was already listed keeps working.
   assert.equal(isFreeTierBaseUrl('http://127.0.0.1:11434/v1'), true);

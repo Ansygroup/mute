@@ -592,6 +592,7 @@ export function createDefaultAdapters(
       model,
       sessionRoot: join(dataRoot, 'sessions'),
       configRoot: join(dataRoot, 'pi'),
+      ownOrigin: publicOrigin,
       traces,
     }),
     computer: createContainerBrowserComputer({
