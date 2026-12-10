@@ -3,14 +3,14 @@
 Mute is a modified fork of **n8n-io/nod** (https://github.com/n8n-io/nod), licensed
 Apache-2.0, Copyright 2026 n8n GmbH.
 
-| | |
-| --- | --- |
-| Upstream repository | https://github.com/n8n-io/nod |
-| Commit this fork started from | `4178ac0f7e712dd3c1e392e0161aec81af8beb64` |
-| That commit's date | 2026-11-27 19:38:26 +0100 |
-| That commit's subject | fix(chat): drop the New messages line when every message is new (#1611) |
-| Fork tag in this repository | `upstream-fork-point` |
-| First commit of this fork | `754e39a3ed670f0547bae97e95a69b6c78420c1c`, 2026-11-29 |
+|                               |                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| Upstream repository           | https://github.com/n8n-io/nod                                           |
+| Commit this fork started from | `4178ac0f7e712dd3c1e392e0161aec81af8beb64`                              |
+| That commit's date            | 2026-11-27 19:38:26 +0100                                               |
+| That commit's subject         | fix(chat): drop the New messages line when every message is new (#1611) |
+| Fork tag in this repository   | `upstream-fork-point`                                                   |
+| First commit of this fork     | `754e39a3ed670f0547bae97e95a69b6c78420c1c`, 2026-11-29                  |
 
 The tag `upstream-fork-point` marks the last upstream commit before this fork's own
 history begins, so `git log upstream-fork-point..HEAD` is exactly what this fork changed.
