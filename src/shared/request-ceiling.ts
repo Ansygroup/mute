@@ -31,5 +31,7 @@ export const summariseAtCharacters = Math.floor(REQUEST_HARD_LIMIT * requestTarg
  * An unmeasured session (undefined) is left alone: a guess is worse than waiting one turn.
  */
 export function needsSummary(characters: number | undefined): boolean {
-  return characters !== undefined && Number.isFinite(characters) && characters > summariseAtCharacters;
+  return (
+    characters !== undefined && Number.isFinite(characters) && characters > summariseAtCharacters
+  );
 }
