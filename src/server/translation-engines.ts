@@ -73,8 +73,6 @@ export interface FreeTierTranslationOptions {
   fetchFn?: typeof fetch;
   /** Ceiling for one reply, in tokens. */
   maxOutputTokens?: number;
-  /** What the app's own access check needs on a request, since a self call is not exempt. */
-  headers?: Record<string, string>;
 }
 
 /**
@@ -91,7 +89,7 @@ export function createFreeTierTranslationEngines(
   const run: TranslationEngineRun = async (request: TranslationRequest, signal?: AbortSignal) => {
     const response = await fetchFn(endpoint, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...options.headers },
+      headers: { 'content-type': 'application/json' },
       signal,
       body: JSON.stringify({
         model: 'free-tier',
