@@ -13,6 +13,7 @@ import { createAgentRuntime } from '../src/runtime/index.ts';
 import { spawn } from 'node:child_process';
 import type { Workspace, WorkspaceExecOptions } from '../src/ports/computer.ts';
 import { fakeComputer } from './runtime-fixtures.ts';
+import { rememberLoadedTools } from '../src/providers/pi/loaded-tools.ts';
 
 function realWorkspace(root: string): Workspace {
   return {
@@ -77,6 +78,13 @@ async function runScripted(
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'nod-loop-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
+  // A tool outside the declared core is reached through mute_tool_search and stays loaded for the
+  // Rest of the conversation. These fixtures drive a tool directly, so they state that the tool is
+  // Already loaded instead of replaying the search.
+  rememberLoadedTools(
+    'fixture',
+    rounds.flatMap((round) => (round.tool ? [round.tool.name] : [])),
+  );
   const requests: string[] = [];
   let index = 0;
   const runtime = createAgentRuntime({
