@@ -605,6 +605,8 @@ export function createPiAgent(options: {
   apiKey?: string;
   sessionRoot: string;
   configRoot?: string;
+  /** The origin the app answers on, from its network config; the free tier's own rail. */
+  ownOrigin?: string;
   createSession?: typeof createAgentSession;
   traces?: ModelTraces;
 }): Agent {
@@ -922,7 +924,7 @@ export function createPiAgent(options: {
           input.tools.some((tool) => tool.name === name),
         ),
       ];
-      const freeTier = isFreeTierBaseUrl(access?.definition.spec.baseUrl);
+      const freeTier = isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin);
       // The one gate for owner content, at the point the request would leave the
       // Process: a provider whose terms allow it to train on what it receives never
       // Gets a request carrying the owner's files. Ordering the free-tier chain does
@@ -989,7 +991,7 @@ export function createPiAgent(options: {
           parameters: (tool.name === 'send_message' &&
           (budget.compact ||
             writesCardsUnaided(model.provider, model.id) ||
-            isFreeTierBaseUrl(access?.definition.spec.baseUrl))
+            isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin))
             ? {
                 ...tool.parameters,
                 properties: { ...(tool.parameters.properties as object), presentation: openSchema },
@@ -1777,7 +1779,7 @@ export function createPiAgent(options: {
           modelCalls += 1;
           for (const part of event.message.content)
             if (part.type === 'toolCall') calledTools.push(part.name);
-          const cap = turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl));
+          const cap = turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin));
           const asked = event.message.content.flatMap((part) =>
             part.type === 'toolCall' ? [part.name] : [],
           );
