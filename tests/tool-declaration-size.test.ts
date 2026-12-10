@@ -10,9 +10,7 @@ import {
 } from '../src/shared/tool-declaration.ts';
 import { requestTool } from '../src/providers/pi/index.ts';
 
-// Measured 2026-12-10 on b01520f67: the 23 definitions shipped 45,182 characters, of which the
-// tool descriptions were 24,124 and the parameter schemas 19,834. The schemas are not touched
-// here; the prose above them moves to mute_tool_search, which returns it on request.
+// Measured 2026-12-10 on b01520f67: the 23 definitions shipped 45,182 characters, of which the tool descriptions were 24,124 and the parameter schemas 19,834. The schemas are not touched here; the prose above them moves to mute_tool_search, which returns it on request.
 const descriptionCap = 8_000;
 const shippedCap = 28_000;
 
@@ -45,8 +43,7 @@ test('what one request ships stays under its cap', () => {
   assert.ok(total < shippedCap, `shipped total ${total}, cap ${shippedCap}`);
 });
 
-// Two tools that look alike are worse than one tool: the description has to carry the difference,
-// not just the topic. Each pair names the words that do that work, and the pair may not converge.
+// Two tools that look alike are worse than one tool: the description has to carry the difference, not just the topic. Each pair names the words that do that work, and the pair may not converge.
 const pairs: Array<{ pair: [string, string]; words: [string[], string[]] }> = [
   {
     pair: ['task', 'send_message'],
@@ -146,8 +143,7 @@ test('the tools that get confused say how they differ', () => {
   }
 });
 
-// The prose a declaration gives up is not thrown away: the search index reads it, the request
-// never carries it, and the mute tool hands it back in full.
+// The prose a declaration gives up is not thrown away: the search index reads it, the request never carries it, and the mute tool hands it back in full.
 test('the guidance behind a declaration still reaches the search index', () => {
   const task = byName('task');
   const guidance = toolGuidance('task');
