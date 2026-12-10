@@ -36,8 +36,10 @@ export const freeTierChain: readonly FreeProvider[] = [
   },
   {
     name: 'cloudflare',
-    // Unknown: no statement about training on Workers AI prompts is recorded in this repo.
-    trainingPolicy: 'unknown',
+    // No: "Cloudflare does not use Customer Content processed by Workers AI to train AI
+    // Models", with zero data retention for standard inference. Read 2026-12-10 at
+    // https://developers.cloudflare.com/workers-ai/platform/data-usage/
+    trainingPolicy: 'no',
     // Workers AI through its OpenAI-compatible path; the account id is part of the URL.
     baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? 'missing'}/ai/v1`,
     model: '@cf/openai/gpt-oss-120b',
@@ -67,9 +69,13 @@ export const freeTierChain: readonly FreeProvider[] = [
   },
   {
     name: 'nvidia',
-    // Unknown: the API Trial Terms leave open whether User Content may be used, so the entry
-    // Cannot claim either way until someone reads them and records the answer with its source.
-    trainingPolicy: 'unknown',
+    // Yes: the API Trial Terms collect "User Content and Generated Content to improve NVIDIA
+    // Products and services, including AI models" (3.3), and 2.6(a) forbids sending
+    // Confidential information at all. Read 2026-12-10 at
+    // https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf
+    // So it stays an explicit choice: it is never a silent fallback and the gate refuses it
+    // The owner's files.
+    trainingPolicy: 'yes',
     // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed per
     // Token: NVIDIA's FAQ says up to 40 requests per minute for most models with no per-token
     // Billing. Measured 2026-12-09 from the sandbox with thinking off: TTFT 0.20-0.32 s and a

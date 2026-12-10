@@ -14,10 +14,12 @@
  *   that may train on prompts (https://openrouter.ai/docs/features/privacy-and-logging),
  *   and its own provider table lists providers marked "May train".
  *
- * NVIDIA is deliberately not in the no-training layer: the API Trial Terms say
- * NVIDIA will not store or use User Content once a session ends, but the trial
- * license covers use of that content during the session, so the question is open
- * until the terms are read in full from the source. Measured 2026-12-07.
+ * NVIDIA is in the layer. Its API Trial Terms, read in full on 2026-12-10 at
+ * https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf,
+ * collect in 3.3 "User Content and Generated Content to improve NVIDIA products and
+ * services, including AI models", and 2.6(a) tells the caller not to include
+ * confidential information or personal data at all. 2.3 stops the storage of that
+ * content when the session ends, which is a retention promise, not a training one.
  *
  * The gate runs where the request actually leaves the process. Ordering a chain
  * of providers does not gate anything: the client calls a keyed provider straight
@@ -29,6 +31,7 @@ export const trainingBaseUrls = [
   'https://generativelanguage.googleapis.com/v1beta',
   'https://generativelanguage.googleapis.com/v1beta/openai',
   'https://openrouter.ai/api/v1',
+  'https://integrate.api.nvidia.com/v1',
 ] as const;
 
 export type ProviderDecision = { allowed: true } | { allowed: false; reason: string };
