@@ -81,6 +81,7 @@ import {
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import { rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import { needsSummary, summariseAtCharacters } from '../../shared/request-ceiling.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
 import { classificationFor } from '../../shared/tool-classification.ts';
 import { agentModels } from '../../shared/model-defaults.ts';
@@ -836,7 +837,20 @@ export function createPiAgent(options: {
       }
       const measured = runtime.streamSimple.bind(runtime);
       runtime.streamSimple = (target, context, options) => {
-        rememberRequestCharacters(input.sessionId, requestCharacters(context));
+        const characters = requestCharacters(context);
+        rememberRequestCharacters(input.sessionId, characters);
+        // Older turns are summarised at the size the request guard fits to, not when the model
+        // Window fills: the ceiling the provider refuses is the real limit. The tool budget is
+        // Read from its own numbers, so this moves the summary and leaves the tool fit alone.
+        settings.applyOverrides({
+          compaction: needsSummary(characters)
+            ? {
+                enabled: true,
+                reserveTokens: model.contextWindow,
+                keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
+              }
+            : budget.compaction,
+        });
         return measured(target, context, options);
       };
       const fallback =
@@ -1457,7 +1471,7 @@ export function createPiAgent(options: {
       const activeTools = session.getActiveToolNames();
       const contextBudget = fitFixedOverhead(
         model.contextWindow,
-        budget.compaction,
+        budget.toolBudget,
         session.systemPrompt,
         session.getAllTools().filter((tool) => activeTools.includes(tool.name)),
         ['mute_tool_search', 'send_message', 'apps'],

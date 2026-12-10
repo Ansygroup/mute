@@ -19,24 +19,17 @@ import { providerConfigured } from './free-tier/router.ts';
  * measured again after every change to the prompt or the tool loadout. `describeRequest`
  * turns one serialized body into the lines that breakdown is read from.
  */
+import * as ceiling from '../shared/request-ceiling.ts';
+
 export type RequestPart = { role: string; characters: number; head: string };
 
 /** The size a request body may not pass without the server log naming it. */
 export const REQUEST_SIZE_LIMIT = 15_500;
 
-/** The most a request may carry to a provider that refuses a body over its budget. */
-export const REQUEST_HARD_LIMIT = 16_000;
-
-/**
- * The share of the provider's ceiling a request is built to.
- *
- * A request that lands exactly on the ceiling has no room for a tool result or an extra
- * message the turn adds after the body is built, so it is fitted to 92% of the ceiling and
- * the rest is headroom. The history budget is whatever is left after the system message,
- * the newest message and the tools, so a long conversation cannot spend the whole ceiling
- * on history and leave the fixed part nowhere to go.
- */
-export const requestTargetShare = 0.92;
+// The ceiling and the share it is fitted to live in shared, because the provider reads the
+// Same two numbers to decide when older turns are summarised instead of dropped.
+export { REQUEST_HARD_LIMIT, requestTargetShare };
+const { REQUEST_HARD_LIMIT, requestTargetShare } = ceiling;
 
 /** What fitting one request came to: the body to send and the size it started at. */
 export type FittedRequest = {
