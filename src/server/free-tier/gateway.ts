@@ -35,6 +35,22 @@ export const unavailableBody = () => ({
   },
 });
 
+/**
+ * The refusal for a request nobody may serve: no provider is reachable, or none of the
+ * reachable ones may see a conversation marked sensitive. It names the reason and the two
+ * things the owner can do, because "try again in a moment" is false here: nothing changes
+ * until a key is added or the conversation stops being marked sensitive. The same rule as
+ * `unavailableBody` holds: no provider name, model id, status code or quota.
+ */
+export const noRouteBody = () => ({
+  error: {
+    message:
+      'Nothing could answer this message: no provider that may see this conversation is available. Add a free provider key in Settings, or mark this conversation as not sensitive so the keyless free tier may answer it.',
+    type: 'service_unavailable',
+    code: 'unavailable',
+  },
+});
+
 interface CacheEntry {
   at: number;
   status: number;
@@ -587,7 +603,7 @@ export function registerFreeTierGateway(
       }
       if (!route) {
         console.warn(`[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}`);
-        return reply.code(503).type('application/json').send(unavailableBody());
+        return reply.code(503).type('application/json').send(noRouteBody());
       }
       attempted.push(route.provider.name);
       const tier = attemptClass(route.provider);
