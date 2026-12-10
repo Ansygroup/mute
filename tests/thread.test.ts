@@ -4056,11 +4056,19 @@ test(
                 drafts,
               );
               const turn = (
-                await db.pool.query('SELECT status,error,withdrawn FROM turns WHERE id=$1', [
-                  failed.turnId,
-                ])
+                await db.pool.query(
+                  'SELECT status,error,withdrawn,retry_count FROM turns WHERE id=$1',
+                  [failed.turnId],
+                )
               ).rows[0];
-              assert.deepEqual(turn, { status: 'failed', error, withdrawn: false });
+              // A model-output failure is never repeated, so retry_count stays zero.
+              // The same request to a model that just wrote an unusable call buys another one.
+              assert.deepEqual(turn, {
+                status: 'failed',
+                error,
+                withdrawn: false,
+                retry_count: 0,
+              });
               await waitFor(() =>
                 analyticsEvents.some(
                   (event) =>
