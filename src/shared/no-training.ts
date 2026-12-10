@@ -117,8 +117,15 @@ export function hasFileContent(messages: readonly unknown[]): boolean {
 }
 
 /** The one decision for a provider request. */
-export function providerDecision(baseUrl: unknown, messages: readonly unknown[]): ProviderDecision {
+export function providerDecision(
+  baseUrl: unknown,
+  messages: readonly unknown[],
+  acknowledged = false,
+): ProviderDecision {
   if (!trainsOnPrompts(baseUrl)) return { allowed: true };
+  // The owner's recorded acknowledgement is the decision: the settings page asks once per
+  // Connection and model, and an answer that never reached this gate is not an answer.
+  if (acknowledged) return { allowed: true };
   if (!hasFileContent(messages)) return { allowed: true };
   return { allowed: false, reason: blockedMessage(baseUrl as string) };
 }

@@ -914,6 +914,7 @@ export function createPiAgent(options: {
                 const decision = providerDecision(
                   candidate.definition.spec.baseUrl,
                   context.messages as readonly unknown[],
+                  access?.trainingAcknowledged === true,
                 );
                 if (decision.allowed === true) return undefined;
                 console.warn(
@@ -953,6 +954,7 @@ export function createPiAgent(options: {
       const gate = providerDecision(
         access?.definition.spec.baseUrl,
         manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
+        access?.trainingAcknowledged === true,
       );
       if (gate.allowed !== true && !fallback) {
         input.onEvent({ type: 'error', message: gate.reason });

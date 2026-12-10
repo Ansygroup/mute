@@ -48,3 +48,13 @@ test('an attached image still counts as the owner files', () => {
   const withImage = { role: 'user', content: [{ type: 'image' }, { type: 'text', text: 'look' }] };
   assert.equal(providerDecision(google, [withImage]).allowed, false);
 });
+
+// Measured 2026-12-10: the settings page recorded the owner's answer (PUT /api/models/training-ack
+// Answered 200 with "7872031c-…:gemini-2.5-flash") and the gate still refused the turn, because
+// It never read the answer. An acknowledgement that reaches the gate is the owner's decision.
+test('the owner acknowledgement lets a training provider answer', () => {
+  assert.equal(providerDecision(google, [typed, shellCat]).allowed, false);
+  assert.equal(providerDecision(google, [typed, shellCat], true).allowed, true);
+  assert.equal(providerDecision(google, [typed], true).allowed, true);
+  assert.equal(providerDecision(groq, [typed, shellCat], false).allowed, true);
+});

@@ -69,6 +69,8 @@ export interface ModelDefinition {
 
 export interface ModelAccess {
   connectionId?: string;
+  /** The owner's recorded answer to this connection and model training on their content. */
+  trainingAcknowledged?: boolean;
   provider: ModelProvider;
   method: ModelMethod;
   definition: ModelDefinition;

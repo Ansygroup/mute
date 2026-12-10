@@ -1772,6 +1772,7 @@ export function createModelService(options: {
       const { selected, row, definition, companion } = chosen(auxiliary, choice);
       return {
         connectionId: row.id,
+        trainingAcknowledged: trainingAck.includes(`${row.id}:${definition.choice.id}`),
         provider: row.provider,
         method: row.method,
         definition,
