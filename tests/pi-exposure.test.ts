@@ -82,3 +82,27 @@ test('a deferred heavy tool is declared only after the conversation loaded it', 
   // Loading it through mute_tool_search is what makes it stay declared.
   assert.deepEqual(declaredTools(tools, new Set(['task']), false), ['read', 'task']);
 });
+
+test('the tool search is offered whenever the request carries it', () => {
+  // Measured 2026-12-10 on groq: the prompt named mute_tool_search, the request did not carry
+  // It, and the provider rejected the whole turn with "attempted to call tool
+  // 'mute_tool_search' which was not in request.tools".
+  assert.equal(toolExposure({ name: 'mute_tool_search' }, base), 'direct');
+  assert.equal(toolExposure({ name: 'mute_tool_search' }, { ...base, compact: true }), 'direct');
+  assert.equal(toolExposure({ name: 'mute_tool_search' }, { ...base, freeTier: true }), 'direct');
+  assert.equal(toolExposure({ name: 'mute_tool_search' }, { ...base, restricted: true }), 'direct');
+});
+
+test('a task-scoped turn declares the search only when its allow list allows it', () => {
+  const withSearch = (name: string) => name === 'mute_tool_search';
+  const withoutSearch = (name: string) => name === 'read';
+  assert.equal(
+    toolExposure({ name: 'mute_tool_search' }, { ...base, allowTool: withSearch }),
+    'direct',
+  );
+  assert.equal(
+    toolExposure({ name: 'mute_tool_search' }, { ...base, allowTool: withoutSearch }),
+    'deferred',
+  );
+  assert.equal(toolExposure({ name: 'read' }, { ...base, allowTool: withoutSearch }), 'direct');
+});

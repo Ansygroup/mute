@@ -43,6 +43,7 @@ import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
 import { providerDecision } from '../../shared/no-training.ts';
+import { ALWAYS_KEPT_TOOLS } from '../../shared/request-budget.ts';
 import { cardTypeValues } from '../../shared/presentation.ts';
 import {
   briefCardDeclaration,
@@ -150,6 +151,11 @@ export function toolExposure(
     heavy?: ReadonlySet<string>;
   },
 ): 'direct' | 'deferred' {
+  // A task-scoped turn offers exactly what its allow list allows, and the prompt has to agree.
+  if (options.allowTool && !options.allowTool(tool.name)) return 'deferred';
+  // The search is how a deferred tool comes back, so it is never itself deferred: a model told
+  // About a tool the request does not carry calls it, and the provider rejects the whole turn.
+  if (ALWAYS_KEPT_TOOLS.includes(tool.name)) return 'direct';
   if (options.freeTier && !options.freeTierCore.has(tool.name)) return 'deferred';
   // A tool in the allow list is the whole point of a task-scoped turn, so the heavy set never
   // Overrides it.
@@ -940,7 +946,7 @@ export function createPiAgent(options: {
       ).filter((tool) => !allowTool || allowTool(tool.name));
       const compactTools = [
         ...sandboxTools.map((tool) => tool.name),
-        ...(allowTool ? [] : ['mute_tool_search']),
+        ...(allowTool && !allowTool('mute_tool_search') ? [] : ['mute_tool_search']),
         ...['apps', 'send_message'].filter((name) =>
           input.tools.some((tool) => tool.name === name),
         ),
@@ -1122,7 +1128,12 @@ export function createPiAgent(options: {
                                   freeTierDeclarationBudget,
                                   {
                                     countCap: freeTierDeclaredCount,
-                                    preferred: loadedToolsFor(input.sessionId),
+                                    // The search is the way back to every hidden tool, so the
+                                    // Count cap spends a slot on it before any other declaration.
+                                    preferred: new Set([
+                                      ...loadedToolsFor(input.sessionId),
+                                      'mute_tool_search',
+                                    ]),
                                   },
                                 )
                               : []),
