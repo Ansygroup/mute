@@ -178,10 +178,13 @@ export function retriesTransientFailure(input: {
   ownerMessageCount: number;
   error: unknown;
   attempt: number;
+  /** The model's own output was unusable: a tool call that did not parse or did not fit its schema. */
+  output?: ReturnType<typeof modelOutputFailure>;
 }) {
   return (
     (input.failure === 'offline' ||
-      (input.failure === 'model' && transientProviderFailure(input.error))) &&
+      (input.failure === 'model' && transientProviderFailure(input.error)) ||
+      input.output === 'invalid_tool_calls') &&
     !input.replyCommitted &&
     !input.taskStarted &&
     input.ownerMessageCount <= 1 &&
@@ -3669,6 +3672,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         ownerMessageCount: ownerMessageIds.length,
         error,
         attempt: Number(turn.retry_count ?? 0),
+        output,
       });
       if (retryableReadOnly) {
         const requeued = await transaction(async (client) => {

@@ -126,3 +126,23 @@ test('a limit is a real answer, not a transient fault', () => {
   assert.equal(decision({ error: new OutputLimitError('Synthetic output limit reached.') }), false);
   assert.equal(decision({ error: new Error('Synthetic transport closed.') }), false);
 });
+
+test('a tool call the model wrote badly is retried instead of ending the turn', () => {
+  const bad = new ModelRequestError(
+    'The model request failed: groq / openai/gpt-oss-120b: Failed to parse tool call arguments as JSON (HTTP 200) [request phase: stream]',
+  );
+  const retried = (output?: ModelFailure['kind'], committed = false) =>
+    retriesTransientFailure({
+      failure: 'model',
+      replyCommitted: committed,
+      taskStarted: false,
+      ownerMessageCount: 1,
+      error: bad,
+      attempt: 0,
+      output,
+    });
+  assert.equal(retried('invalid_tool_calls'), true);
+  assert.equal(retried(undefined), false);
+  assert.equal(retried('invalid_tool_calls', true), false);
+  assert.equal(retried('invalid_tool_calls') && retried('invalid_tool_calls', false), true);
+});
