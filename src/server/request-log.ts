@@ -21,6 +21,7 @@ import { trainsOnPrompts } from '../shared/no-training.ts';
  * turns one serialized body into the lines that breakdown is read from.
  */
 import * as ceiling from '../shared/request-ceiling.ts';
+import { STAGE_AT, compactionStage, type Stage } from '../shared/compaction-stages.ts';
 import { withoutOldestHistory } from '../shared/request-budget.ts';
 
 export type RequestPart = { role: string; characters: number; head: string };
@@ -56,6 +57,8 @@ export type FittedRequest = {
   allowedDrop: number;
   /** Rows of the earlier conversation left out of the newest message, oldest first. */
   droppedHistory?: number;
+  /** The compaction stage this request was held to, from `compaction-stages.ts`. */
+  stage?: Stage;
 };
 
 /**
@@ -376,6 +379,114 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
   };
 }
 
+/**
+ * The staged compaction of a request, decided by how full it is of the provider's ceiling.
+ *
+ * `compaction-stages.ts` declares three thresholds and this is where they act. A large tool result
+ * is shortened first, because that loses the least: it keeps every turn of the conversation and
+ * only shortens bytes the model can re-read from the workspace. Only when shortening the results
+ * cannot bring the request under the stage's own floor does the heavier stage run and the request
+ * is fitted. Before this, nothing happened until a request was already over the ceiling, so a
+ * request at 99% left with no room for the tool result the turn adds next.
+ *
+ * The stage decides what may be touched, never the ceiling: the ceiling stays 16,000 characters.
+ */
+export function compactRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequest {
+  const stage: Stage = Number.isFinite(limit) ? compactionStage(body.length, limit) : 'none';
+  const unchanged: FittedRequest = {
+    body,
+    before: body.length,
+    after: body.length,
+    dropped: 0,
+    deduped: 0,
+    trimmed: false,
+    providerCharacters: body.length,
+    fits: body.length <= limit,
+    refused: false,
+    allowedDrop: 0,
+    stage,
+  };
+  if (stage === 'none') return unchanged;
+  const floor = Math.floor(limit * STAGE_AT[stage]);
+  const shortened = trimToolResults(body, floor, stage);
+  const trimmedBody = shortened?.body ?? body;
+  // Results alone brought it under this stage's floor, so no turn has to go.
+  if (trimmedBody.length <= floor) return shortened ?? unchanged;
+  if (stage === 'trim-results') return shortened ?? unchanged;
+  const fitted = fitRequest(trimmedBody, limit);
+  return {
+    ...fitted,
+    before: body.length,
+    trimmed: fitted.trimmed || shortened !== undefined,
+    stage,
+  };
+}
+
+/** The marker a shortened tool result carries, so the model knows the rest exists. */
+const trimmedResultMarker = ' [trimmed: tool result shortened to fit the request budget]';
+
+/**
+ * Shortens the largest tool results until the request is back under `floor`.
+ *
+ * Only tool results are touched: every turn stays, and the newest result is shortened last,
+ * because a cut answer read as a missing one loops the model. A result under half the reference
+ * size is left alone, since shortening it saves little and costs the same to explain.
+ */
+function trimToolResults(body: string, floor: number, stage: Stage): FittedRequest | undefined {
+  let parsed: { messages?: Array<Record<string, unknown>>; tools?: unknown };
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  const messages = parsed.messages;
+  if (!Array.isArray(messages) || messages.length < 2) return undefined;
+  const sizeOf = () => JSON.stringify(parsed).length;
+  if (sizeOf() <= floor) return undefined;
+  const newestResult = [...messages].reverse().find((message) => message?.role === 'tool');
+  const candidates = messages
+    .filter(
+      (message) =>
+        message?.role === 'tool' &&
+        typeof message.content === 'string' &&
+        message.content.length > ceiling.toolResultReferenceCharacters / 2,
+    )
+    .sort((a, b) => {
+      const newest = Number(a === newestResult) - Number(b === newestResult);
+      if (newest !== 0) return newest;
+      return (b.content as string).length - (a.content as string).length;
+    });
+  let shortened = 0;
+  // The marker is JSON-escaped when the body is measured, so a pass can land a character short.
+  // Three passes converge; each one measures the body it is about to send, not an estimate.
+  for (let pass = 0; pass < 3 && sizeOf() > floor; pass += 1) {
+    for (const message of candidates) {
+      const overflow = sizeOf() - floor;
+      if (overflow <= 0) break;
+      const content = message.content as string;
+      const keep = Math.max(0, content.length - overflow - trimmedResultMarker.length);
+      if (keep >= content.length) continue;
+      message.content = content.slice(0, keep) + trimmedResultMarker;
+      shortened += 1;
+    }
+  }
+  if (shortened === 0) return undefined;
+  const trimmedBody = JSON.stringify(parsed);
+  return {
+    body: trimmedBody,
+    before: body.length,
+    after: trimmedBody.length,
+    dropped: 0,
+    deduped: 0,
+    trimmed: true,
+    providerCharacters: providerCharactersOf(parsed),
+    fits: trimmedBody.length <= REQUEST_HARD_LIMIT,
+    refused: false,
+    allowedDrop: 0,
+    stage,
+  };
+}
+
 /** What one provider's requests came to, counted without writing a log line each. */
 export type RequestTally = {
   requests: number;
@@ -516,42 +627,42 @@ export function instrumentFetch(
       for (const line of describeRequest(url, body)) log(line);
     let send = init;
     const limit = requestLimitFor(url);
-    if (typeof body === 'string' && size > limit) {
-      const fitted = fitRequest(body, limit);
-      if (fitted.trimmed) {
-        log(
-          `[trim] ${provider} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} historyRows=${fitted.droppedHistory ?? 0} providerChars=${fitted.providerCharacters} limit=${limit} fits=${fitted.fits ? 'yes' : 'no'}`,
-        );
-        send = { ...init, body: fitted.body };
-      }
-      if (fitted.refused) {
-        tally.failed += 1;
-        tally.rejected += 1;
-        log(
-          `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${limit}`,
-        );
-        const fixed = fitted.fixedCharacters ?? 0;
-        const message =
-          fitted.historyBudget !== undefined && fitted.historyBudget <= 0
-            ? `The system prompt, the newest message and the tool declarations take ${fixed} characters, which leaves no room under this provider's ${fitted.target ?? limit} character budget for any history. The turn stops here with its conversation intact; shorten the system prompt or start a new turn.`
-            : `This turn needs ${fitted.dropped} earlier messages dropped to fit ${fitted.target ?? limit} characters, and it did not come under. It stops here with its conversation intact; start a new turn to continue.`;
-        return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
-          status: 413,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (!fitted.fits) {
-        tally.failed += 1;
-        tally.rejected += 1;
-        log(
-          `[trim] ${provider} refused providerChars=${fitted.providerCharacters} limit=${limit} dropped=${fitted.dropped}`,
-        );
-        const message = `The request is ${fitted.providerCharacters} characters counted over messages and tools, and the provider takes ${limit}. Dropping ${fitted.dropped} earlier message${fitted.dropped === 1 ? '' : 's'} did not bring it under, so the turn stops here instead of failing at the provider.`;
-        return new Response(JSON.stringify({ error: { message, code: 'request_too_large' } }), {
-          status: 413,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
+    // Every request is held to the compaction stage its size falls in, not only the ones already
+    // Over the ceiling: a request at 99% leaves no room for the tool result the turn adds next.
+    const fitted = typeof body === 'string' ? compactRequest(body, limit) : undefined;
+    if (fitted?.trimmed) {
+      log(
+        `[trim] ${provider} stage=${fitted.stage ?? 'none'} before=${fitted.before} after=${fitted.after} dropped=${fitted.dropped} historyRows=${fitted.droppedHistory ?? 0} providerChars=${fitted.providerCharacters} limit=${limit} fits=${fitted.fits ? 'yes' : 'no'}`,
+      );
+      send = { ...init, body: fitted.body };
+    }
+    if (fitted?.refused) {
+      tally.failed += 1;
+      tally.rejected += 1;
+      log(
+        `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${limit}`,
+      );
+      const fixed = fitted.fixedCharacters ?? 0;
+      const message =
+        fitted.historyBudget !== undefined && fitted.historyBudget <= 0
+          ? `The system prompt, the newest message and the tool declarations take ${fixed} characters, which leaves no room under this provider's ${fitted.target ?? limit} character budget for any history. The turn stops here with its conversation intact; shorten the system prompt or start a new turn.`
+          : `This turn needs ${fitted.dropped} earlier messages dropped to fit ${fitted.target ?? limit} characters, and it did not come under. It stops here with its conversation intact; start a new turn to continue.`;
+      return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
+        status: 413,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    if (fitted && !fitted.fits) {
+      tally.failed += 1;
+      tally.rejected += 1;
+      log(
+        `[trim] ${provider} refused providerChars=${fitted.providerCharacters} limit=${limit} dropped=${fitted.dropped}`,
+      );
+      const message = `The request is ${fitted.providerCharacters} characters counted over messages and tools, and the provider takes ${limit}. Dropping ${fitted.dropped} earlier message${fitted.dropped === 1 ? '' : 's'} did not bring it under, so the turn stops here instead of failing at the provider.`;
+      return new Response(JSON.stringify({ error: { message, code: 'request_too_large' } }), {
+        status: 413,
+        headers: { 'content-type': 'application/json' },
+      });
     }
     if (serialHosts.has(provider)) {
       const now = Date.now();
