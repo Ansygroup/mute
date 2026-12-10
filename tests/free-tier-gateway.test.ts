@@ -9,6 +9,7 @@ import {
   sanitizeAnswer,
 } from '../src/server/free-tier/gateway.ts';
 import { registerLocalAccess } from '../src/server/access.ts';
+import { REQUEST_OVER_BUDGET } from '../src/shared/request-budget.ts';
 import {
   AUTH_COOLDOWN_MS,
   FAILURE_COOLDOWN_MS,
@@ -318,10 +319,11 @@ test('a streamed answer reaches the caller chunk by chunk, in order', async () =
   });
   assert.equal(response.statusCode, 200);
   assert.match(String(response.headers['content-type']), /text\/event-stream/);
-  assert.ok(response.body.includes('"Hel"'));
-  assert.ok(response.body.includes('"lo"'));
-  assert.ok(response.body.indexOf('Hel') < response.body.indexOf('"lo"'));
-  assert.ok(response.body.trimEnd().endsWith('data: [DONE]'));
+  // The assistant text is held back by 64 characters and scanned before it is released.
+  // Five characters therefore arrive as one chunk at the end, not as two live ones.
+  assert.ok(response.body.includes('"Hello"'), 'the answer arrives whole');
+  assert.ok(response.body.indexOf('Hello') < response.body.indexOf('[DONE]'), 'answer before end');
+  assert.ok(response.body.trimEnd().endsWith('data: [DONE]'), 'the stream still closes last');
   await app.close();
 });
 
@@ -714,4 +716,64 @@ test('the chain counters separate keyed from keyless attempts and count failures
   assert.equal(after.ttft.keyedMeanMs, null, 'the failed keyed attempt has no time to first token');
   await app.close();
   delete process.env.B_KEY;
+});
+
+test('a body over the provider ceiling is trimmed on the way in, not refused', async () => {
+  const small: FreeProvider = {
+    name: 'small',
+    baseUrl: 'http://s',
+    model: 's-1',
+    trainingPolicy: 'no',
+    requestChars: 400,
+  };
+  let sent = '';
+  const fetchFn = (async (_url: string, init?: RequestInit) => {
+    sent = String(init?.body ?? '');
+    return okResponse('small');
+  }) as unknown as typeof fetch;
+  const { app } = gateway([small], fetchFn);
+  const filler = 'x'.repeat(200);
+  const request = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: {
+      model: 'free-tier',
+      messages: [
+        { role: 'user', content: filler },
+        { role: 'assistant', content: filler },
+        { role: 'user', content: filler },
+      ],
+    },
+  });
+  assert.equal(request.statusCode, 200, 'the turn is still answered');
+  assert.ok(sent.length <= 400, `the provider saw ${sent.length} characters, not the whole body`);
+  assert.ok(
+    (JSON.parse(sent).messages as unknown[]).length < 3,
+    'the oldest message is the one that went',
+  );
+});
+
+test('a body that cannot fit is refused with the plain sentence and never sent', async () => {
+  const tiny: FreeProvider = {
+    name: 'tiny',
+    baseUrl: 'http://t',
+    model: 't-1',
+    trainingPolicy: 'no',
+    requestChars: 120,
+  };
+  let calls = 0;
+  const fetchFn = (async () => {
+    calls += 1;
+    return okResponse('tiny');
+  }) as unknown as typeof fetch;
+  const { app } = gateway([tiny], fetchFn);
+  const request = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'free-tier', messages: [{ role: 'user', content: 'y'.repeat(400) }] },
+  });
+  assert.equal(request.statusCode, 413);
+  assert.equal(request.json().error.message, REQUEST_OVER_BUDGET);
+  assert.equal(calls, 0, 'no provider was asked to take a body that cannot fit');
+  assert.equal(JSON.stringify(request.json()).includes('tiny'), false, 'no provider name leaks');
 });

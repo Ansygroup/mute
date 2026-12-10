@@ -27,6 +27,7 @@ import { detectReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
+  requestTooLong,
   statedRetryHoldMs,
 } from '../shared/model-quota.ts';
 import { appPages } from '../shared/app-links.ts';
@@ -1778,7 +1779,20 @@ async function scheduleRunNotice(
 
 function failureParts(error: unknown) {
   let text = error instanceof Error ? error.message || error.name : String(error);
-  if (error instanceof ModelRequestError) text = modelFailureReason(text);
+  if (error instanceof ModelRequestError) {
+    // A size refusal names the connection, the model behind it and a paid upsell. The
+    // Owner reads one plain sentence; the provider's own words go to the log.
+    if (requestTooLong(text))
+      console.error(
+        JSON.stringify({
+          event: 'request_over_provider_limit',
+          detail: redactSecretText(text).slice(0, 2_000),
+        }),
+      );
+    // The owner reads one plain sentence for a size refusal; the provider's own words stay in
+    // The log line above, and in every structured field that records them.
+    text = requestTooLong(text) ?? modelFailureReason(text);
+  }
   const advice = error instanceof ModelRequestError ? modelFailureAdvice(text) : '';
   const safe = redactSecretText(text).trim().slice(0, 2_000);
   if (!advice || safe.length + advice.length >= 2_000)
