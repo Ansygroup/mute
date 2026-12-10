@@ -73,27 +73,23 @@ try {
     text: redact(onboarding.slice(0, 400)),
   });
 
-  // Screen 3: the flow has to move on by itself, not stall.
-  const before = (await browser.visibleText()).slice(0, 120);
-  await browser.clickText('Continue without email');
-  let moved = false;
-  for (let attempt = 0; attempt < 150; attempt++) {
-    const now = (await browser.visibleText()).slice(0, 120);
-    if (now !== before) {
-      moved = true;
-      break;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
+  // Screen 3: the flow has to move on by itself, not stall. The control appears before it
+  // Accepts a press, so the walk keeps pressing until the email step is gone instead of pressing
+  // Once and reading the same screen back.
+  const moved = await browser.advanceTo({
+    until: (text) => !text.includes('Continue without email'),
+    labels: ['Continue without email'],
+  });
   await browser.shot('03-after-email-skip.png');
   const afterSkip = await browser.visibleText();
   record('screen-3-progress', {
-    advanced: moved,
+    advanced: moved.reached,
+    screens: moved.screens,
     freeTierOffered: afterSkip.includes('Free, no key needed'),
     text: redact(afterSkip.slice(0, 400)),
   });
 
-  if (!moved)
+  if (!moved.reached)
     throw new Error(
       'onboarding did not move past the email step, which is the stall in the report',
     );
