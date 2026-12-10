@@ -1128,7 +1128,12 @@ export function createPiAgent(options: {
                                   freeTierDeclarationBudget,
                                   {
                                     countCap: freeTierDeclaredCount,
-                                    preferred: loadedToolsFor(input.sessionId),
+                                    // The search is the way back to every hidden tool, so the
+                                    // Count cap spends a slot on it before any other declaration.
+                                    preferred: new Set([
+                                      ...loadedToolsFor(input.sessionId),
+                                      'mute_tool_search',
+                                    ]),
                                   },
                                 )
                               : []),
