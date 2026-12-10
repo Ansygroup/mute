@@ -6,3 +6,7 @@ dist
 pnpm-lock.yaml
 src/server/trust-jev-model.json
 src/runtime/skills/security-audit/
+
+# Copied verbatim from the note that defines it: it records what the measure rows cover, and
+# Its own line breaks are part of the record. Do not reformat it, and do not drop this line.
+docs/measure-scope.md
