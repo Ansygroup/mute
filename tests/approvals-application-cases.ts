@@ -459,183 +459,190 @@ export const approvalCases = inParts(
                 // Every path below answers the owner. A turn that ends with nothing said is a
                 // Failure under the reply guard, so the fallback covers a path that forgets.
                 const inner = async () => {
-                prompts.set(options.turnId, text);
-                const tool = (name: string) => options.tools.find((item) => item.name === name)!;
-                if (
-                  repeatAfterConfirm &&
-                  (text.includes('executed once by the trusted worker') ||
-                    text.includes('confirmed failed or was interrupted') ||
-                    text.includes('confirmed did not run, so nothing was done'))
-                ) {
-                  const calls = repeatAfterConfirm;
-                  repeatAfterConfirm = undefined;
-                  for (const call of Array.isArray(calls) ? calls : [calls]) {
+                  prompts.set(options.turnId, text);
+                  const tool = (name: string) => options.tools.find((item) => item.name === name)!;
+                  if (
+                    repeatAfterConfirm &&
+                    (text.includes('executed once by the trusted worker') ||
+                      text.includes('confirmed failed or was interrupted') ||
+                      text.includes('confirmed did not run, so nothing was done'))
+                  ) {
+                    const calls = repeatAfterConfirm;
+                    repeatAfterConfirm = undefined;
+                    for (const call of Array.isArray(calls) ? calls : [calls]) {
+                      const name =
+                        call.tool === 'synthetic_mcp'
+                          ? options.tools.find((item) => item.name.endsWith('__execute_workflow'))!
+                              .name
+                          : (call.tool ?? 'apps');
+                      results.set(
+                        options.turnId,
+                        await tool(name).execute(
+                          call.tool === 'synthetic_mcp' || call.tool === 'sign_in'
+                            ? call.args
+                            : call.tool === 'files'
+                              ? { action: call.action, ...call.args }
+                              : call,
+                        ),
+                      );
+                    }
+                    if (!questionAfterConfirm) {
+                      options.onEvent({ type: 'final', text: 'Synthetic retry finished.' });
+                      return;
+                    }
+                  }
+                  if (
+                    questionAfterConfirm &&
+                    text.includes('executed once by the trusted worker')
+                  ) {
+                    const question = questionAfterConfirm;
+                    questionAfterConfirm = undefined;
+                    await tool('ask_user').execute({ question });
+                    return;
+                  }
+                  const part = parts.get(
+                    /one part of the owner's request: (\S+)/.exec(text)?.[1] ?? '',
+                  );
+                  if (part) {
+                    if (--partsWaiting === 0) partsArrived();
+                    options.onEvent({ type: 'final', text: 'Synthetic part finished.' });
+                    await partsReady;
+                    await tool('apps')
+                      .execute(part)
+                      .catch(() => {});
+                    return;
+                  }
+                  const planned =
+                    phase === 0
+                      ? batches.get(
+                          JSON.parse(text.split('Request data (JSON):\n')[1]!.split('\n')[0]!)
+                            .currentInstruction,
+                        )
+                      : undefined;
+                  const calls =
+                    planned?.chatOnly && options.sessionId !== options.threadId
+                      ? planned.taskCalls
+                      : planned?.calls;
+                  if (planned && calls) {
+                    if (planned.sequential) {
+                      options.onEvent({
+                        type: 'final',
+                        text:
+                          calls === planned.taskCalls && planned.taskResult
+                            ? planned.taskResult
+                            : 'Synthetic batch finished.',
+                      });
+                      for (const call of calls)
+                        await (call.tool === 'sign_in'
+                          ? tool(call.tool).execute(call.args)
+                          : call.tool
+                            ? tool(call.tool).execute({ action: call.action, ...call.args })
+                            : tool('apps').execute(call));
+                      return;
+                    }
+                    options.onEvent({ type: 'final', text: 'Synthetic batch finished.' });
+                    await Promise.allSettled(
+                      calls.map((call, index) => {
+                        if (call.tool)
+                          return tool(call.tool)
+                            .execute(
+                              call.tool === 'sign_in'
+                                ? call.args
+                                : { action: call.action, ...call.args },
+                            )
+                            .catch((error: Error) => batchErrors.push(error.message));
+                        if (!planned.subagents) return tool('apps').execute(call);
+                        const title = `${options.turnId}-${index}`;
+                        parts.set(title, call);
+                        return tool('delegate').execute({ title, instruction: 'Run this part.' });
+                      }),
+                    );
+                    return;
+                  }
+                  if (held) {
+                    held.entered(options.turnId);
+                    await held.wait;
+                    const messages = (await options.nextMessages?.()) ?? [];
+                    held.messages.push(...messages.map((message) => message.text));
+                    assert.equal(messages.length, 1);
+                    text = messages[0]!.text;
+                  }
+                  const instruction =
+                    phase === 0
+                      ? (JSON.parse(text.split('Request data (JSON):\n')[1]!.split('\n')[0]!)
+                          .currentInstruction as string)
+                      : undefined;
+                  const plan = instruction === undefined ? undefined : plans.get(instruction);
+                  if (plan && instruction !== undefined) {
+                    if (plan.tool === 'bash') {
+                      options.onEvent({
+                        type: 'final',
+                        text: 'Synthetic workspace command finished.',
+                      });
+                      const result = await options
+                        .runTool('bash', plan.args, async () => {
+                          workspaceDispatches.push(String(plan.args.command));
+                          return {
+                            content: [{ type: 'text', text: 'Synthetic workspace output' }],
+                            exitCode: 0,
+                          };
+                        })
+                        .catch((error: Error) => ({
+                          content: [
+                            {
+                              type: 'text' as const,
+                              text: JSON.stringify({ error: error.message }),
+                            },
+                          ],
+                        }));
+                      results.set(options.turnId, result);
+                      return;
+                    }
+
+                    if (plan.tool === 'synthetic_mcp' && workflowUpdate) {
+                      const update = workflowUpdate;
+                      workflowUpdate = undefined;
+                      await options.tools
+                        .find((item) => item.name.endsWith('__update_workflow'))!
+                        .execute(update);
+                    }
                     const name =
-                      call.tool === 'synthetic_mcp'
+                      plan.tool === 'synthetic_mcp'
                         ? options.tools.find((item) => item.name.endsWith('__execute_workflow'))!
                             .name
-                        : (call.tool ?? 'apps');
-                    results.set(
-                      options.turnId,
-                      await tool(name).execute(
-                        call.tool === 'synthetic_mcp' || call.tool === 'sign_in'
-                          ? call.args
-                          : call.tool === 'files'
-                            ? { action: call.action, ...call.args }
-                            : call,
-                      ),
+                        : (plan.tool ??
+                          (/^(memory_|history_search|notification_preferences_)/.test(plan.action)
+                            ? 'memory'
+                            : 'mute'));
+                    const pending = activePlan.run(instruction, () =>
+                      options.tools
+                        .find((tool) => tool.name === name)!
+                        .execute(
+                          plan.tool?.startsWith('mcp__')
+                            ? (plan.args.input as Record<string, unknown>)
+                            : plan.tool === 'synthetic_mcp' ||
+                                plan.tool === 'send_message' ||
+                                plan.tool === 'pay' ||
+                                plan.tool === 'sign_in'
+                              ? plan.args
+                              : plan.tool === 'read_source'
+                                ? { input: plan.args }
+                                : plan.tool === 'browser' ||
+                                    plan.tool === 'files' ||
+                                    plan.tool === 'task'
+                                  ? { action: plan.action, ...plan.args }
+                                  : { action: plan.action, args: plan.args },
+                        ),
                     );
-                  }
-                  if (!questionAfterConfirm) {
-                    options.onEvent({ type: 'final', text: 'Synthetic retry finished.' });
-                    return;
-                  }
-                }
-                if (questionAfterConfirm && text.includes('executed once by the trusted worker')) {
-                  const question = questionAfterConfirm;
-                  questionAfterConfirm = undefined;
-                  await tool('ask_user').execute({ question });
-                  return;
-                }
-                const part = parts.get(
-                  /one part of the owner's request: (\S+)/.exec(text)?.[1] ?? '',
-                );
-                if (part) {
-                  if (--partsWaiting === 0) partsArrived();
-                  await partsReady;
-                  await tool('apps')
-                    .execute(part)
-                    .catch(() => {});
-                  options.onEvent({ type: 'final', text: 'Synthetic part finished.' });
-                  return;
-                }
-                const planned =
-                  phase === 0
-                    ? batches.get(
-                        JSON.parse(text.split('Request data (JSON):\n')[1]!.split('\n')[0]!)
-                          .currentInstruction,
-                      )
-                    : undefined;
-                const calls =
-                  planned?.chatOnly && options.sessionId !== options.threadId
-                    ? planned.taskCalls
-                    : planned?.calls;
-                if (planned && calls) {
-                  if (planned.sequential) {
-                    for (const call of calls)
-                      await (call.tool === 'sign_in'
-                        ? tool(call.tool).execute(call.args)
-                        : call.tool
-                          ? tool(call.tool).execute({ action: call.action, ...call.args })
-                          : tool('apps').execute(call));
-                    options.onEvent({
-                      type: 'final',
-                      text:
-                        calls === planned.taskCalls && planned.taskResult
-                          ? planned.taskResult
-                          : 'Synthetic batch finished.',
-                    });
-                    return;
-                  }
-                  await Promise.allSettled(
-                    calls.map((call, index) => {
-                      if (call.tool)
-                        return tool(call.tool)
-                          .execute(
-                            call.tool === 'sign_in'
-                              ? call.args
-                              : { action: call.action, ...call.args },
-                          )
-                          .catch((error: Error) => batchErrors.push(error.message));
-                      if (!planned.subagents) return tool('apps').execute(call);
-                      const title = `${options.turnId}-${index}`;
-                      parts.set(title, call);
-                      return tool('delegate').execute({ title, instruction: 'Run this part.' });
-                    }),
-                  );
-                  options.onEvent({ type: 'final', text: 'Synthetic batch finished.' });
-                  return;
-                }
-                if (held) {
-                  held.entered(options.turnId);
-                  await held.wait;
-                  const messages = (await options.nextMessages?.()) ?? [];
-                  held.messages.push(...messages.map((message) => message.text));
-                  assert.equal(messages.length, 1);
-                  text = messages[0]!.text;
-                }
-                const instruction =
-                  phase === 0
-                    ? (JSON.parse(text.split('Request data (JSON):\n')[1]!.split('\n')[0]!)
-                        .currentInstruction as string)
-                    : undefined;
-                const plan = instruction === undefined ? undefined : plans.get(instruction);
-                if (plan && instruction !== undefined) {
-                  if (plan.tool === 'bash') {
-                    const result = await options
-                      .runTool('bash', plan.args, async () => {
-                        workspaceDispatches.push(String(plan.args.command));
-                        return {
-                          content: [{ type: 'text', text: 'Synthetic workspace output' }],
-                          exitCode: 0,
-                        };
-                      })
-                      .catch((error: Error) => ({
-                        content: [
-                          { type: 'text' as const, text: JSON.stringify({ error: error.message }) },
-                        ],
-                      }));
+                    await parallelRepeatWork?.(options);
+                    // A turn that runs the approved action still answers the owner first: a turn
+                    // That ends with nothing said is a failure, not a quiet success.
+                    options.onEvent({ type: 'final', text: 'Synthetic approved action handled.' });
+                    const result = await pending;
                     results.set(options.turnId, result);
-                    options.onEvent({
-                      type: 'final',
-                      text: 'Synthetic workspace command finished.',
-                    });
                     return;
                   }
-
-                  if (plan.tool === 'synthetic_mcp' && workflowUpdate) {
-                    const update = workflowUpdate;
-                    workflowUpdate = undefined;
-                    await options.tools
-                      .find((item) => item.name.endsWith('__update_workflow'))!
-                      .execute(update);
-                  }
-                  const name =
-                    plan.tool === 'synthetic_mcp'
-                      ? options.tools.find((item) => item.name.endsWith('__execute_workflow'))!.name
-                      : (plan.tool ??
-                        (/^(memory_|history_search|notification_preferences_)/.test(plan.action)
-                          ? 'memory'
-                          : 'mute'));
-                  const pending = activePlan.run(instruction, () =>
-                    options.tools
-                      .find((tool) => tool.name === name)!
-                      .execute(
-                        plan.tool?.startsWith('mcp__')
-                          ? (plan.args.input as Record<string, unknown>)
-                          : plan.tool === 'synthetic_mcp' ||
-                              plan.tool === 'send_message' ||
-                              plan.tool === 'pay' ||
-                              plan.tool === 'sign_in'
-                            ? plan.args
-                            : plan.tool === 'read_source'
-                              ? { input: plan.args }
-                              : plan.tool === 'browser' ||
-                                  plan.tool === 'files' ||
-                                  plan.tool === 'task'
-                                ? { action: plan.action, ...plan.args }
-                                : { action: plan.action, args: plan.args },
-                      ),
-                  );
-                  await parallelRepeatWork?.(options);
-                  const result = await pending;
-                  results.set(options.turnId, result);
-                  // A turn that ran the approved action still has to answer the owner: a turn
-                  // That ends with nothing said is a failure, not a quiet success.
-                  options.onEvent({ type: 'final', text: 'Synthetic approved action handled.' });
-                  return;
-                }
-                options.onEvent({ type: 'final', text: 'Synthetic personal request handled.' });
+                  options.onEvent({ type: 'final', text: 'Synthetic personal request handled.' });
                 };
                 const emit = options.onEvent;
                 let spoke = false;
