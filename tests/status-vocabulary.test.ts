@@ -13,7 +13,7 @@ const variants: Array<[string, Args[2], boolean]> = [
 
 test('every prompt variant fixes the status vocabulary to done, not done, blocked', () => {
   for (const [name, task, background] of variants) {
-    const prompt = systemPrompt(workspace, undefined, task, background, false);
+    const prompt = systemPrompt(workspace, undefined, task, background);
     assert.ok(
       prompt.includes('one of three words: done, not done, or blocked'),
       `${name} variant misses the status vocabulary`,

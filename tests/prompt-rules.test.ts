@@ -23,7 +23,6 @@ const prompts = {
   chat: systemPrompt(workspace, undefined, undefined, false, false),
   task: systemPrompt(workspace, undefined, { tools: ['read'] } as never, false, false),
   background: systemPrompt(workspace, undefined, undefined, true, false),
-  compact: systemPrompt(workspace, undefined, undefined, false, true),
 };
 
 type Mode = keyof typeof prompts | 'guide';

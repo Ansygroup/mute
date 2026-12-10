@@ -1354,11 +1354,10 @@ export function createAgentRuntime(dependencies: {
         context.proactivity?.instructions ??
         systemPrompt(workspace, dependencies.skills, context.taskContext, context.background);
       const system = saveFirst ? `${saveFirst}\n\n${baseSystem}` : baseSystem;
-      const compactBase =
-        context.proactivity?.instructions ??
-        systemPrompt(workspace, dependencies.skills, context.taskContext, context.background, true);
+      // The compact prompt variant is gone: it was the same text as the full one once the
+      // Compact-only blocks moved into the work-detail guide, so it carried no difference.
       const compactInstructions = {
-        systemPrompt: saveFirst ? `${saveFirst}\n\n${compactBase}` : compactBase,
+        systemPrompt: system,
         ownerContext: compactOwnerContext(context),
         ...(context.replyLanguage ? { replyLanguage: context.replyLanguage } : {}),
       };
