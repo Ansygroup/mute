@@ -43,6 +43,7 @@ import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
 import { providerDecision } from '../../shared/no-training.ts';
+import { ALWAYS_KEPT_TOOLS } from '../../shared/request-budget.ts';
 import { cardTypeValues } from '../../shared/presentation.ts';
 import {
   briefCardDeclaration,
@@ -150,6 +151,9 @@ export function toolExposure(
     heavy?: ReadonlySet<string>;
   },
 ): 'direct' | 'deferred' {
+  // The search is how a deferred tool comes back, so it is never itself deferred: a model told
+  // About a tool the request does not carry calls it, and the provider rejects the whole turn.
+  if (ALWAYS_KEPT_TOOLS.includes(tool.name)) return 'direct';
   if (options.freeTier && !options.freeTierCore.has(tool.name)) return 'deferred';
   // A tool in the allow list is the whole point of a task-scoped turn, so the heavy set never
   // Overrides it.
