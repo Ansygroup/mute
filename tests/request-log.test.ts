@@ -55,19 +55,49 @@ test('the instrument logs before sending and restores fetch when stopped', async
   const logged: string[] = [];
   const restore = instrumentFetch(true, (line) => logged.push(line));
   await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
-  assert.equal(logged.length, 4);
+  assert.equal(logged.length, 5);
+  assert.ok(logged[0]!.startsWith('[toolblock] example.test '));
   assert.equal(sent.length, 1);
   restore();
   assert.equal(globalThis.fetch === original, false);
   globalThis.fetch = original;
 });
 
-test('nothing is logged when the instrument is off', async () => {
+test('the breakdown is not logged when the instrument is off', async () => {
   const logged: string[] = [];
   const restore = instrumentFetch(false, (line) => logged.push(line));
   await globalThis.fetch('https://example.test/v1', { method: 'POST', body }).catch(() => {});
+  assert.equal(logged.length, 1, 'only the tool block line is left');
+  assert.ok(logged[0]!.startsWith('[toolblock] example.test '));
+  restore();
+});
+
+test('every provider request logs the tool block it carries', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('ok')) as typeof globalThis.fetch;
+  const tools = JSON.stringify((JSON.parse(body) as { tools: unknown[] }).tools).length;
+  const logged: string[] = [];
+  const restore = instrumentFetch(false, (line) => logged.push(line));
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body });
+  assert.deepEqual(logged, [
+    `[toolblock] example.test characters=${tools} count=2`,
+    `[toolblock] example.test characters=${tools} count=2`,
+  ]);
+  restore();
+  globalThis.fetch = original;
+});
+
+test('a request with no tools logs no tool block line', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response('ok')) as typeof globalThis.fetch;
+  const logged: string[] = [];
+  const restore = instrumentFetch(false, (line) => logged.push(line));
+  const bare = JSON.stringify({ messages: [{ role: 'user', content: 'Name one colour.' }] });
+  await globalThis.fetch('https://example.test/v1', { method: 'POST', body: bare });
   assert.deepEqual(logged, []);
   restore();
+  globalThis.fetch = original;
 });
 
 test('an oversized body is logged once per size and counted every time', async () => {

@@ -10,15 +10,17 @@ interface StreamState {
   trimStarved: boolean;
 }
 
+export type StreamDelta = {
+  turnId: string;
+  text: string;
+  streamId?: string;
+  done?: boolean;
+  threadId?: string;
+};
+
 export type StreamAction =
-  | {
-      type: 'delta';
-      turnId: string;
-      text: string;
-      streamId?: string;
-      done?: boolean;
-      threadId?: string;
-    }
+  | ({ type: 'delta' } & StreamDelta)
+  | { type: 'deltas'; items: StreamDelta[] }
   | {
       type: 'persisted';
       streamIds: string[];
@@ -49,7 +51,36 @@ function closeStreams(state: StreamState, ids: string[]): StreamState {
   return { ...state, active, completed };
 }
 
+function applyDelta(state: StreamState, action: StreamDelta): StreamState {
+  const threadId = action.threadId ?? state.threadId;
+  if (threadId !== state.threadId) {
+    if (state.threadId) return state;
+    state = { threadId, active: {}, completed: [], pending: [], trimmed: [], trimStarved: false };
+  }
+  const pending = state.pending.includes(action.turnId)
+    ? state.pending.filter((turnId) => turnId !== action.turnId)
+    : state.pending;
+  state = pending === state.pending ? state : { ...state, pending };
+  const id = action.streamId || `turn:${action.turnId}`;
+  if (action.done) return closeStreams(state, [id]);
+  if (!action.text || state.completed.includes(id)) return state;
+  const current = state.active[id];
+  if (current && current.turnId !== action.turnId) return state;
+  return {
+    ...state,
+    active: {
+      ...state.active,
+      [id]: { turnId: action.turnId, text: (current?.text ?? '') + action.text },
+    },
+  };
+}
+
 export function streamReducer(state: StreamState, action: StreamAction): StreamState {
+  if (action.type === 'deltas') {
+    let next = state;
+    for (const item of action.items) next = applyDelta(next, item);
+    return next;
+  }
   const threadId = action.threadId ?? state.threadId;
   if (threadId !== state.threadId) {
     if (action.type === 'delta' && state.threadId) return state;
@@ -77,20 +108,5 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
         .map(([id]) => id),
     ]);
   }
-  const pending = state.pending.includes(action.turnId)
-    ? state.pending.filter((turnId) => turnId !== action.turnId)
-    : state.pending;
-  state = pending === state.pending ? state : { ...state, pending };
-  const id = action.streamId || `turn:${action.turnId}`;
-  if (action.done) return closeStreams(state, [id]);
-  if (!action.text || state.completed.includes(id)) return state;
-  const current = state.active[id];
-  if (current && current.turnId !== action.turnId) return state;
-  return {
-    ...state,
-    active: {
-      ...state.active,
-      [id]: { turnId: action.turnId, text: (current?.text ?? '') + action.text },
-    },
-  };
+  return applyDelta(state, action);
 }
