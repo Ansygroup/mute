@@ -26,8 +26,8 @@ test('the github contract is a single read tool and the bundle carries no creden
   for (const file of [
     'plugin.json',
     'mcp.json',
-    'io.n8n.nod/app.json',
-    'io.n8n.nod/contract.json',
+    'io.mute.mute/app.json',
+    'io.mute.mute/contract.json',
   ]) {
     const body = readFileSync(new URL(`../src/apps/github/${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(

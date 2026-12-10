@@ -62,7 +62,7 @@ test('container and native checks follow their inputs', () => {
     assert.equal(selectChecks([`src/providers/synthetic/${name}`]).testMode, 'all');
   for (const name of ['workerpool.ts', 'workerless.ts', 'networkworker.ts'])
     assert.equal(selectChecks([`src/providers/synthetic/${name}`]).testMode, 'affected');
-  assert.equal(selectChecks(['deployment/n8n/install.ps1']).windows, true);
+  assert.equal(selectChecks(['deployment/release/install.ps1']).windows, true);
   assert.deepEqual(enabled(['evals/src/cli.ts']), ['evals']);
 });
 

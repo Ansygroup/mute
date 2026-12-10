@@ -35,7 +35,7 @@ import './components/attachment-images.css';
 import './components/attachment-card.css';
 import './components/artifact-drawer.css';
 import './components/trace-drawer.css';
-import './components/n8n-canvas.css';
+import './components/mute-canvas.css';
 import './components/vault-details.css';
 import './pages/browser.css';
 import './pages/privacy.css';

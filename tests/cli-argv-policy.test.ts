@@ -185,7 +185,7 @@ test('the read set was generated from the package version the app pins', () => {
   const pins = readdirSync(apps)
     .map((name) => {
       const manifest = JSON.parse(
-        readFileSync(new URL(`${name}/io.n8n.nod/app.json`, apps), 'utf8'),
+        readFileSync(new URL(`${name}/io.mute.mute/app.json`, apps), 'utf8'),
       ) as { connection?: { command?: string; source?: { npm?: string } } };
       const connection = manifest.connection ?? {};
       return connection.command === apiAnythingReadSet.package ? connection.source?.npm : undefined;

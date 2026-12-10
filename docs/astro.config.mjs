@@ -7,7 +7,7 @@ import mermaid from 'astro-mermaid';
 import starlightLinksValidator from 'starlight-links-validator';
 import starlightLlmsTxt from 'starlight-llms-txt';
 
-const site = 'https://nod.n8n.io';
+const site = 'https://mute.ansygroup.com';
 const base = '/docs/';
 const prefix = base.replace(/\/$/, '');
 const withBase = (url) =>

@@ -2238,7 +2238,7 @@ test('computer use refuses blocked apps, keeps browsers view-only and acts only 
     'org.gnome.Terminal',
     'org.gnome.Nautilus.desktop',
     'gnome-control-center',
-    'io.n8n.Nod',
+    'io.mute.mute',
   ])
     assert.equal(computerAppRule(bundle).kind, 'blocked', bundle);
   for (const bundle of [

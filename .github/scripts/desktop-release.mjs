@@ -1097,8 +1097,8 @@ async function draftAll({ stageOnly = false } = {}) {
   await copyFile(join(windows, 'SHA256SUMS'), sum);
   const installers = join(root, '.local/desktop-release-installers');
   await mkdir(installers, { recursive: true });
-  await copyFile(join(root, 'deployment/n8n/install.sh'), join(installers, 'nod-install.sh'));
-  await copyFile(join(root, 'deployment/n8n/install.ps1'), join(installers, 'nod-install.ps1'));
+  await copyFile(join(root, 'deployment/release/install.sh'), join(installers, 'nod-install.sh'));
+  await copyFile(join(root, 'deployment/release/install.ps1'), join(installers, 'nod-install.ps1'));
   const files = [
     ...appFiles.values(),
     ...linuxFiles,

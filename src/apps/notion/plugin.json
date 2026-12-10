@@ -6,12 +6,12 @@
   "homepage": "https://www.notion.so",
   "license": "Apache-2.0",
   "extensions": {
-    "io.n8n.nod": {
-      "app": "./io.n8n.nod/app.json"
+    "io.mute.mute": {
+      "app": "./io.mute.mute/app.json"
     }
   },
   "author": {
-    "name": "n8n",
+    "name": "automation",
     "url": "https://github.com/n8n-io/nod"
   }
 }

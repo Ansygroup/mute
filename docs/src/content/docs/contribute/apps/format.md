@@ -40,30 +40,30 @@ The standard root fields are `$schema`, `name`, `version`, `description`, `autho
 
 ```json
 {
-  "io.n8n.nod": { "app": "./io.n8n.nod/app.json" }
+  "io.mute.mute": { "app": "./io.mute.mute/app.json" }
 }
 ```
 
-This object is the value of `extensions`. Mute settings live in `io.n8n.nod/app.json`. The standard manifest keeps its official `$schema` value.
+This object is the value of `extensions`. Mute settings live in `io.mute.mute/app.json`. The standard manifest keeps its official `$schema` value.
 
 The canonical schemas are bundled in `src/server/agent-plugins/`. The loader does not download schemas. Schema sources are the [manifest schema](https://agent-plugins.org/schemas/1.0.0/plugin.schema.json) and [MCP schema](https://agent-plugins.org/schemas/1.0.0/mcp.schema.json).
 
 ## Mute extension
 
-The required `io.n8n.nod/app.json` starts with `"$schema": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json"`.
+The required `io.mute.mute/app.json` starts with `"$schema": "https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json"`.
 
 The [app schema](https://nod.n8n.io/docs/schemas/apps/v1/app.schema.json) and [fixture schema](https://nod.n8n.io/docs/schemas/apps/v1/contract.schema.json) are versioned JSON Schema documents. Editors can read them directly. Their source is `src/shared/app-definitions.ts`, which also supplies TypeScript types and runtime validation.
 
-| Field          | Requirement                                                          |
-| -------------- | -------------------------------------------------------------------- |
-| `$schema`      | Required app profile v1 schema URL                                   |
-| `displayName`  | Required display name on one line, up to 80 characters               |
-| `icon`         | Optional path under `./io.n8n.nod/`; SVG, PNG, or WebP, up to 128 KB |
-| `categories`   | Optional array of up to 10 category names                            |
-| `prompts`      | Two to four concrete example requests                                |
-| `requirements` | One to eight account, plan, scope, or version requirements           |
-| `limitations`  | One to eight statements of unsupported or restricted behavior        |
-| `connection`   | Required typed MCP, HTTP API, or CLI connection definition           |
+| Field          | Requirement                                                            |
+| -------------- | ---------------------------------------------------------------------- |
+| `$schema`      | Required app profile v1 schema URL                                     |
+| `displayName`  | Required display name on one line, up to 80 characters                 |
+| `icon`         | Optional path under `./io.mute.mute/`; SVG, PNG, or WebP, up to 128 KB |
+| `categories`   | Optional array of up to 10 category names                              |
+| `prompts`      | Two to four concrete example requests                                  |
+| `requirements` | One to eight account, plan, scope, or version requirements             |
+| `limitations`  | One to eight statements of unsupported or restricted behavior          |
+| `connection`   | Required typed MCP, HTTP API, or CLI connection definition             |
 
 Unknown fields and unsupported connection combinations fail validation. Other client extension namespaces keep their own meaning. A profile version change requires an explicit migration.
 
@@ -150,7 +150,7 @@ A hint is fixed text from the app definition. It contains no value, and Mute sho
 
 ## Required contract fixture
 
-Every folder includes `io.n8n.nod/contract.json`:
+Every folder includes `io.mute.mute/contract.json`:
 
 ```json
 {

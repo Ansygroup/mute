@@ -475,7 +475,7 @@ export async function createDiscoveredConnections(
   }
   async function nearby(service: string) {
     const server = apps.get(service);
-    const local = service === 'n8n' ? 'http://localhost:5678' : undefined;
+    const local = service === 'automation' ? 'http://localhost:5678' : undefined;
     if (!server?.instancePath || !local || !options.local) return undefined;
     const answer = await options
       .local(local)
@@ -542,7 +542,7 @@ export async function createDiscoveredConnections(
     let endpoint = `${url.origin}${servicePath}`;
     let local = false;
     await options.transport.validateEndpoint(endpoint).catch(async () => {
-      if (pending.service !== 'n8n' || !options.local)
+      if (pending.service !== 'automation' || !options.local)
         throw error(`Use a public HTTPS address for ${server.name}.`);
       if (schemeless) url.protocol = 'http:';
       endpoint = `${url.origin}${servicePath}`;
@@ -601,7 +601,7 @@ export async function createDiscoveredConnections(
     );
     if (!updated.rowCount) throw error('This connection request expired.', 409);
     const unreachable =
-      pending.service !== 'n8n'
+      pending.service !== 'automation'
         ? `${server.name} MCP setup failed.`
         : parsed.token
           ? `Mute could not use this token at ${url.host}. Check the address and the token in ${server.name} under Settings, Instance-level MCP.`

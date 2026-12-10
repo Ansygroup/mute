@@ -199,15 +199,15 @@ flowchart TB
 
 **Free-tier model chain.** An optional FreeLLMAPI sidecar (compose profile `freellmapi`) can sit in front of the chain and rotate several keys per provider; with it stopped, the chain starts at Groq. Work that can run on a free model goes through one OpenAI-compatible endpoint in the server, and a request a provider turns away moves to the next provider inside the same request. A key a provider rejects leaves the chain for 15 minutes without taking its provider's other keys with it, a spent quota cools that key until the window the provider names, and a model the provider no longer serves is dropped by a self-check at startup. Request and token counters are kept per provider, model and key, and survive a restart.
 
-| #   | Provider                 | Model                                 | Measured (2026-12-06, real requests)                                                                                                                                 |
-| --- | ------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Groq                     | `openai/gpt-oss-20b`                  | 0.24 s                                                                                                                                                               |
-| 2   | Google AI Studio         | `gemini-2.5-flash`                    | 0.51-0.69 s                                                                                                                                                          |
-| 3   | Cloudflare Workers AI    | `@cf/ibm-granite/granite-4.0-h-micro` | not measured: the day's 10,000 free neurons were spent, so it answered 429 and waits for the daily reset. A spent daily quota is a cooldown, not a provider failure. |
-| 4   | Mistral                  | `mistral-small-latest`                | not measured: key not wired yet                                                                                                                                      |
-| 5   | Cerebras                 | `llama3.1-8b`                         | deferred: its signup asks for a card, and this project takes no paid key                                                                                             |
-| 6   | Pollinations             | `openai-fast`                         | 0.24 s p50 (0.23-0.56 s over 5 real requests), no key needed                                                                                                         |
-| 7   | Ollama                   | `qwen3:0.6b` on `127.0.0.1:11434`     | local, skipped cleanly when Ollama is not running                                                                                                                    |
+| #   | Provider              | Model                                 | Measured (2026-12-06, real requests)                                                                                                                                 |
+| --- | --------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Groq                  | `openai/gpt-oss-20b`                  | 0.24 s                                                                                                                                                               |
+| 2   | Google AI Studio      | `gemini-2.5-flash`                    | 0.51-0.69 s                                                                                                                                                          |
+| 3   | Cloudflare Workers AI | `@cf/ibm-granite/granite-4.0-h-micro` | not measured: the day's 10,000 free neurons were spent, so it answered 429 and waits for the daily reset. A spent daily quota is a cooldown, not a provider failure. |
+| 4   | Mistral               | `mistral-small-latest`                | not measured: key not wired yet                                                                                                                                      |
+| 5   | Cerebras              | `llama3.1-8b`                         | deferred: its signup asks for a card, and this project takes no paid key                                                                                             |
+| 6   | Pollinations          | `openai-fast`                         | 0.24 s p50 (0.23-0.56 s over 5 real requests), no key needed                                                                                                         |
+| 7   | Ollama                | `qwen3:0.6b` on `127.0.0.1:11434`     | local, skipped cleanly when Ollama is not running                                                                                                                    |
 
 The order is the one the project owner set, with the added providers placed after it until their own timings exist. Model ids change more often than keys: a provider that drops a model id breaks its step in the chain even while its key still works, so check each provider's live model list first. **GitHub Models is not in the chain and will not come back**: GitHub retired its inference API on 2026-07-30 ([docs](https://docs.github.com/en/github-models), [changelog](https://github.blog/changelog/2026-07-30-github-models-is-now-retired/)).
 
@@ -257,10 +257,10 @@ Mute is free and open source. You bring your own model provider, which bills you
 </details>
 
 <details>
-<summary><strong>Do I need n8n?</strong></summary>
+<summary><strong>Do I need another automation service?</strong></summary>
 <br />
 
-No. Mute is a fork of Nod by [n8n](https://n8n.io), under the Apache-2.0 license. It runs on its own and is not the n8n AI Assistant.
+No. Mute is a modified fork of Nod, under the Apache-2.0 license. It runs on its own. The upstream copyright notice and the list of changes are in [NOTICE](NOTICE).
 
 </details>
 
@@ -268,7 +268,7 @@ No. Mute is a fork of Nod by [n8n](https://n8n.io), under the Apache-2.0 license
 <summary><strong>Where does my data go?</strong></summary>
 <br />
 
-Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs. App connections stay off unless a server or source install sets `NOD_COMPOSIO_PROXY_URL` to a connection service you trust; there is no built-in default. Usage analytics are off unless `NOD_ANALYTICS_ENABLED=true` is set. If you set it, usage data goes to the Mute team's PostHog project at n8n, and each owner can turn it off with **Share usage data** in **Settings → Privacy & data**. Conversation traces, onboarding email and bug reports send nothing until their service URLs are configured. The desktop app checks GitHub releases for updates.
+Your files, memory, and saved logins stay on the machine running Mute. Your model provider gets what each task needs. App connections stay off unless a server or source install sets `NOD_COMPOSIO_PROXY_URL` to a connection service you trust; there is no built-in default. Usage analytics are off unless `NOD_ANALYTICS_ENABLED=true` is set. If you set it, usage data goes to the Mute team's PostHog project, and each owner can turn it off with **Share usage data** in **Settings → Privacy & data**. Conversation traces, onboarding email and bug reports send nothing until their service URLs are configured. The desktop app checks GitHub releases for updates.
 
 </details>
 

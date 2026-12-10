@@ -271,7 +271,7 @@ The procedural half of the tool surface: 94 guides under `src/runtime/skills/<na
 
 **Wiring** (verified). `src/server/index.ts` reads `NOD_DESKTOP` through `config.ts`, which validates the loopback host, an absolute data root and a 43+ character `NOD_DESKTOP_AUTH_TOKEN`. The server receives its environment from the parent over `parentPort` (`nod-runtime`) and posts `nod-ready` with the listening port. `src/server/computer-readiness.ts` reports readiness, and `/api/desktop/status` exposes it.
 
-**Gaps.** `DEFERRED-WORK.md`: there is no published desktop build and no signing identity of this project's own. The release guide it names, `docs/src/content/docs/contribute/desktop-releases.mdx`, is not in the repository, and `AGENTS.md:21` and `desktop/README.md:7` link to the same missing file (checked with `git ls-files`); the release tooling that does exist is `deployment/n8n/desktop-releases.mjs` and `.github/scripts/desktop-release*.mjs`. Product strings still say Nod (`productName: "Nod"`, `nod://open`, `dev.nod.vault`).
+**Gaps.** `DEFERRED-WORK.md`: there is no published desktop build and no signing identity of this project's own. The release guide it names, `docs/src/content/docs/contribute/desktop-releases.mdx`, is not in the repository, and `AGENTS.md:21` and `desktop/README.md:7` link to the same missing file (checked with `git ls-files`); the release tooling that does exist is `deployment/release/desktop-releases.mjs` and `.github/scripts/desktop-release*.mjs`. Product strings still say Nod (`productName: "Nod"`, `nod://open`, `dev.nod.vault`).
 
 ---
 
@@ -300,7 +300,7 @@ The procedural half of the tool surface: 94 guides under `src/runtime/skills/<na
 
 ## 13. Surrounding subsystems
 
-**Apps and integrations.** `src/apps/` holds one folder per app (`api-anything`, `context7`, `designlang`, `github`, `linear`, `n8n`, `notion`, `parallel-search`, `qontext`) and contains no code: 33 JSON manifests (`plugin.json`, `mcp.json`, `io.n8n.nod/app.json`, `io.n8n.nod/contract.json`) plus icons and 3 Markdown notes, validated by `scripts/check-apps.ts` and `scripts/check-capabilities.mjs` and executed by the server and Composio. Server side: `src/server/integrations.ts` (3112 lines; `app_connections`, `app_setup_links`, `app_setup_completions`, `integration_events`), `app-catalog.ts`, `app-access.ts`, `app-reads.ts`, `app-requests.ts`, `integration-files.ts`, `integration-result.ts`, `integration-identity.ts` (`integration_identities`), `discovered-connections.ts` (1974 lines; `discovered_connections`, `discovered_connection_proposals`), `integration-browser.ts`, `integration-browser-hosted.ts`. `src/providers/composio/` executes connected tools.
+**Apps and integrations.** `src/apps/` holds one folder per app (`api-anything`, `context7`, `designlang`, `github`, `linear`, `n8n`, `notion`, `parallel-search`, `qontext`) and contains no code: 33 JSON manifests (`plugin.json`, `mcp.json`, `io.mute.mute/app.json`, `io.mute.mute/contract.json`) plus icons and 3 Markdown notes, validated by `scripts/check-apps.ts` and `scripts/check-capabilities.mjs` and executed by the server and Composio. Server side: `src/server/integrations.ts` (3112 lines; `app_connections`, `app_setup_links`, `app_setup_completions`, `integration_events`), `app-catalog.ts`, `app-access.ts`, `app-reads.ts`, `app-requests.ts`, `integration-files.ts`, `integration-result.ts`, `integration-identity.ts` (`integration_identities`), `discovered-connections.ts` (1974 lines; `discovered_connections`, `discovered_connection_proposals`), `integration-browser.ts`, `integration-browser-hosted.ts`. `src/providers/composio/` executes connected tools.
 
 **Trust and approvals.** `src/server/trust.ts` (502) is the single check every action goes through. It reads `trust-basis.ts` (272, `evaluateTrustBasis` and valid sources), `owner-instructions.ts` (381, saved and scheduled instruction revisions), `trust-review.ts`, `permission-rules.ts` (166, table `permission_rules`, `/api/rules*`), `approvals.ts` (1275, table `approvals`), `gates.ts` (252, `GateRefusal` and `honestyGate`), `trust-dimensions.ts`, `trust-facts.ts`, and the `trust-jev*.ts` justified-effect variants. Money: `ledger.ts` (`model_usage`, `app_actions`, `spending_limits`, `preparation_reservations`, `/api/trust*`, `/api/usage/work`), `payments.ts` (`vault_payments`), `approval-targets.ts`, `action-presentation.ts`. Shared shapes live in `src/shared/trust.ts`, `trust-gate.ts` and `permission-rules.ts`.
 
@@ -364,7 +364,7 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 
 1. Rename the `NOD_*` env names (109 in `.env.example`), the `dev.nod.vault` Keychain item, the `nod-local-workspace` and `nod-browser` containers, `nod://open`, the `nod-v*` tags and `nod.n8n.io`. Needs its own migration path.
 2. Desktop releases and signing: no published build, no signing identity of this project's own.
-3. `deployment/n8n/install.sh` (line 7: `releases='https://github.com/n8n-io/nod/releases'`) and `install.ps1` still install the upstream build and pin n8n's certificate.
+3. `deployment/release/install.sh` (line 7: `releases='https://github.com/n8n-io/nod/releases'`) and `install.ps1` still install the upstream build and pin n8n's certificate.
 
 **Structural gaps found while reading**
 

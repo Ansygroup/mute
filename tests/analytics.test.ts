@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { sourceAnalyticsVersion } from '../scripts/source-version.ts';
 import { runProcess } from '../src/providers/process.ts';
-import { createN8nOnboardingEmail } from '../src/providers/n8n/onboarding-email.ts';
+import { createN8nOnboardingEmail } from '../src/providers/webhooks/onboarding-email.ts';
 import { createPostHogAnalytics } from '../src/providers/posthog/analytics.ts';
 import { posthogConfig } from '../src/shared/analytics.ts';
 import {

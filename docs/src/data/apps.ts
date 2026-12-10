@@ -9,17 +9,17 @@ const manifests = import.meta.glob<AppManifest>('../../../src/apps/*/plugin.json
   import: 'default',
 });
 const definitions = import.meta.glob<AppDefinitionInput>(
-  '../../../src/apps/*/io.n8n.nod/app.json',
+  '../../../src/apps/*/io.mute.mute/app.json',
   {
     eager: true,
     import: 'default',
   },
 );
-const contracts = import.meta.glob<AppContract>('../../../src/apps/*/io.n8n.nod/contract.json', {
+const contracts = import.meta.glob<AppContract>('../../../src/apps/*/io.mute.mute/contract.json', {
   eager: true,
   import: 'default',
 });
-const icons = import.meta.glob<string>('../../../src/apps/*/io.n8n.nod/**/*.{svg,png,webp}', {
+const icons = import.meta.glob<string>('../../../src/apps/*/io.mute.mute/**/*.{svg,png,webp}', {
   eager: true,
   query: '?url&inline',
   import: 'default',
@@ -28,8 +28,8 @@ const icons = import.meta.glob<string>('../../../src/apps/*/io.n8n.nod/**/*.{svg
 export const apps = Object.entries(manifests)
   .map(([path, manifest]) => {
     const directory = path.slice(0, -'plugin.json'.length);
-    const details = definitions[`${directory}io.n8n.nod/app.json`];
-    const contract = contracts[`${directory}io.n8n.nod/contract.json`];
+    const details = definitions[`${directory}io.mute.mute/app.json`];
+    const contract = contracts[`${directory}io.mute.mute/contract.json`];
     return {
       slug: manifest.name,
       name: details.displayName,

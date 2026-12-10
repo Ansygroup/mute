@@ -130,9 +130,9 @@ export async function createApp(slug: string, input: CreateAppOptions) {
       description: `Connect ${name} to Nod.`,
       license: 'Apache-2.0',
       author: { name: 'Replace with the maintainer name' },
-      extensions: { 'io.n8n.nod': { app: './io.n8n.nod/app.json' } },
+      extensions: { 'io.mute.mute': { app: './io.mute.mute/app.json' } },
     } satisfies AppManifest,
-    'io.n8n.nod/app.json': {
+    'io.mute.mute/app.json': {
       $schema: appSchemaId,
       displayName: name,
       prompts: [`Find a record in ${name}.`, `Summarize a record in ${name}.`],
@@ -140,7 +140,7 @@ export async function createApp(slug: string, input: CreateAppOptions) {
       limitations: ['Replace with the limits of this connection.'],
       connection,
     } satisfies AppDefinitionInput,
-    'io.n8n.nod/contract.json': contract,
+    'io.mute.mute/contract.json': contract,
   };
   if (options.type === 'mcp')
     files['mcp.json'] = {
@@ -153,7 +153,7 @@ export async function createApp(slug: string, input: CreateAppOptions) {
   const directory = join(root, slug);
   await mkdir(root, { recursive: true });
   await mkdir(directory);
-  await mkdir(join(directory, 'io.n8n.nod'));
+  await mkdir(join(directory, 'io.mute.mute'));
   for (const [path, value] of Object.entries(files))
     await writeFile(join(directory, path), `${JSON.stringify(value, null, 2)}\n`, { flag: 'wx' });
   return directory;

@@ -10,7 +10,7 @@ Add an app folder, run the required checks, and submit a pull request.
 
 This guide is for community contributors and partners. An app is a service listed in **Apps**. A connection is one account or instance of that service. Mute stores account credentials separately from the app files.
 
-App folders use [Agent Plugins 1.0.0](https://agent-plugins.org/specification). The `io.n8n.nod` extension points to a settings file with Mute's display and setup fields. Versioned schemas, TypeScript types, runtime validation, and required checks share one source. Version one supports MCP servers, HTTP APIs, and command-line tools. Each method uses the same Apps entry, private setup, account controls, and public page. App folders contain metadata and optional guides. CLI apps use Mute’s existing sealed installer and runner.
+App folders use [Agent Plugins 1.0.0](https://agent-plugins.org/specification). The `io.mute.mute` extension points to a settings file with Mute's display and setup fields. Versioned schemas, TypeScript types, runtime validation, and required checks share one source. Version one supports MCP servers, HTTP APIs, and command-line tools. Each method uses the same Apps entry, private setup, account controls, and public page. App folders contain metadata and optional guides. CLI apps use Mute’s existing sealed installer and runner.
 
 ## Before you start
 

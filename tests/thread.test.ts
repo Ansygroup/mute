@@ -18,7 +18,7 @@ import Fastify from 'fastify';
 import pg from 'pg';
 import { z } from 'zod';
 import type { FeedbackEnvelope } from '../src/ports/feedback.ts';
-import { createN8nFeedback } from '../src/providers/n8n/feedback.ts';
+import { createN8nFeedback } from '../src/providers/webhooks/feedback.ts';
 import { registerFeedback } from '../src/server/feedback.ts';
 import { spendingLimitReached, spendingLimitText } from '../src/server/ledger.ts';
 import {

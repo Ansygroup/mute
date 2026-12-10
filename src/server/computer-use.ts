@@ -6,6 +6,7 @@ import { IntegrationError } from './integration-connection.ts';
 import { addKeepOut, removeKeepOut } from './keep-out.ts';
 import { assertStartedByOwner as startedByOwner, type OwnedTurn } from './owner-started.ts';
 import { redactSecretText } from './redaction.ts';
+import { isSelfApp } from '../shared/app-identity.ts';
 
 type Query = Pick<Pool, 'query'>;
 
@@ -180,7 +181,7 @@ export function appKey(id: string) {
 }
 
 const blockedApps: Array<[RegExp, string]> = [
-  [/^(dev\.nod\.desktop(\..+)?|com\.github\.electron|io\.n8n\.nod|nod)$/, 'Mute itself'],
+  [/^(com\.github\.electron)$/, 'Mute itself'],
   [
     /^(com\.apple\.terminal|com\.googlecode\.iterm2|dev\.warp\.warp.*|com\.mitchellh\.ghostty|net\.kovidgoyal\.kitty|(io|org)\.alacritty|co\.zeit\.hyper|com\.github\.wez\.wezterm|org\.wezfurlong\.wezterm|com\.raphaelamorim\.rio|org\.tabby|wt|windowsterminal|cmd|powershell(_ise)?|pwsh|conhost|openconsole|wsl|bash|mintty|org\.gnome\.terminal|org\.gnome\.console|org\.gnome\.ptyxis|ptyxis|kgx|gnome-terminal(-server)?|org\.kde\.konsole|konsole|org\.kde\.yakuake|yakuake|guake|xterm|uxterm|com\.gexperts\.tilix|tilix|terminator|kitty|alacritty|wezterm|xfce4-terminal|lxterminal|terminology|foot|x-terminal-emulator)$/,
     'a terminal',
@@ -269,6 +270,9 @@ export function isComputerAction(action: string): action is Action {
 
 export function computerAppRule(bundleId: string, keptOut: string[] = []) {
   const names = [appKey(bundleId), leaf(bundleId)];
+  // Mute never drives itself. The ids come from one list so a rename cannot leave one out.
+  if (isSelfApp(appKey(bundleId)) || isSelfApp(bundleId))
+    return { kind: 'blocked' as const, why: 'Mute itself' };
   const matches = (pattern: RegExp) => names.some((name) => pattern.test(name));
   if (keptOut.some((entry) => names.includes(appKey(entry))))
     return { kind: 'blocked' as const, why: 'an app the owner keeps Mute out of' };

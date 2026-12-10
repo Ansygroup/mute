@@ -61,10 +61,10 @@ A trace can lack `user_id` when Mute cannot load the analytics ID. Mute still se
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `user_id`                 | The analytics ID (`local:<UUID>`). It equals the PostHog `distinct_id`. It identifies a runtime profile, not a verified person.                   |
 | `thread_id`               | For saved sessions, a keyed hash that stays stable when the private key loads. Work without a saved session gets a new auxiliary ID for each job. |
-| `turn_id`                 | A pseudonymous ID for one unit of Mute's work: a user request, schedule fire, observer batch, or continuation. It is not a user-message count.     |
+| `turn_id`                 | A pseudonymous ID for one unit of Mute's work: a user request, schedule fire, observer batch, or continuation. It is not a user-message count.    |
 | `run_id`, `parent_run_id` | Pseudonymous agent execution IDs, when available. They connect helper calls to their parent.                                                      |
 | `error_type`              | A fixed error class, when the request fails. See the values below.                                                                                |
-| `cost_usd`                | Mute's known cost estimate for this model call, as a number in US dollars. A known zero stays zero. An unknown cost is absent.                     |
+| `cost_usd`                | Mute's known cost estimate for this model call, as a number in US dollars. A known zero stays zero. An unknown cost is absent.                    |
 
 Curator requests within a turn share its conversation and turn IDs. Curator requests outside a turn use `turn_id` for their auxiliary work. Retries keep that ID. Requests excluded for privacy stay excluded.
 
@@ -98,21 +98,21 @@ n8n's service sees the sending machine's IP address when it receives a trace. Fo
 
 Every trace passes through these layers on the machine running your assistant before it's sent.
 
-| Layer                       | What it removes                                                                                     | How it decides                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Layer                       | What it removes                                                                                      | How it decides                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Known secrets               | Keys you saved, model and app keys, Mute's own tokens, and text shaped like a key, token or password | Known values of at least eight characters, plus known key formats |
-| Secret fields               | The value of fields such as `password`, `token` or `api_key` in tool arguments and app data         | The field name                                                    |
-| Your name                   | The name on each app account you connected, such as Gmail or Slack, in full or in part              | An exact match                                                    |
-| Your home folder            | The path of your user folder, which often contains your name, becomes `~`                           | An exact match                                                    |
-| Mute's IDs                   | Task, message, connection and file IDs in messages and tool results                                 | The ID format; each gets a keyed hash that changes daily          |
-| Email addresses             | Every address, and the name written beside one, as in `Jane Doe <jane@example.com>`                 | The address format                                                |
-| Phone numbers               | Numbers that are valid in a country's numbering plan, using your region for local formats           | Google's libphonenumber rules                                     |
-| Payment cards               | Card numbers from Visa, Mastercard, American Express and other issuers                              | The issuer prefix and the Luhn checksum                           |
-| Bank accounts               | IBANs                                                                                               | The country's length and the IBAN checksum                        |
-| Crypto wallets              | Bitcoin and Ethereum addresses                                                                      | The Bitcoin address checksum, or the Ethereum address format      |
-| ID numbers                  | US Social Security, Spanish DNI and NIE, UK National Insurance, Brazilian CPF and Indian Aadhaar    | Each format's check digit or rules                                |
-| Network addresses           | IPv4, IPv6 and MAC addresses                                                                        | Address validation                                                |
-| Personal fields in app data | The value of fields such as `first_name`, `displayName`, `birthday`, `address` or `phone`           | The field name, whatever the value's type                         |
+| Secret fields               | The value of fields such as `password`, `token` or `api_key` in tool arguments and app data          | The field name                                                    |
+| Your name                   | The name on each app account you connected, such as Gmail or Slack, in full or in part               | An exact match                                                    |
+| Your home folder            | The path of your user folder, which often contains your name, becomes `~`                            | An exact match                                                    |
+| Mute's IDs                  | Task, message, connection and file IDs in messages and tool results                                  | The ID format; each gets a keyed hash that changes daily          |
+| Email addresses             | Every address, and the name written beside one, as in `Jane Doe <jane@example.com>`                  | The address format                                                |
+| Phone numbers               | Numbers that are valid in a country's numbering plan, using your region for local formats            | Google's libphonenumber rules                                     |
+| Payment cards               | Card numbers from Visa, Mastercard, American Express and other issuers                               | The issuer prefix and the Luhn checksum                           |
+| Bank accounts               | IBANs                                                                                                | The country's length and the IBAN checksum                        |
+| Crypto wallets              | Bitcoin and Ethereum addresses                                                                       | The Bitcoin address checksum, or the Ethereum address format      |
+| ID numbers                  | US Social Security, Spanish DNI and NIE, UK National Insurance, Brazilian CPF and Indian Aadhaar     | Each format's check digit or rules                                |
+| Network addresses           | IPv4, IPv6 and MAC addresses                                                                         | Address validation                                                |
+| Personal fields in app data | The value of fields such as `first_name`, `displayName`, `birthday`, `address` or `phone`            | The field name, whatever the value's type                         |
 
 Here's a synthetic request before and after scrubbing, for an owner called Marta in Spain:
 
@@ -167,18 +167,18 @@ If the private conversation key cannot load, Mute records `trace_conversation_ke
 
 The receiver accepts at most 20 input metadata keys. Contract checks send the full producer payload through the receiver, accept 20 keys, and reject 21. Keep this check when you add a metadata field.
 
-| Variable           | What it does                                                                                  |
-| ------------------ | --------------------------------------------------------------------------------------------- |
-| `NOD_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.         |
+| Variable           | What it does                                                                                   |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `NOD_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.          |
 | `NOD_TRACES_TOKEN` | The token sent as `x-nod-traces-token`. Without it, Mute sends no traces and hides the switch. |
 
-Official desktop builds take the token from the `NOD_TRACES_TOKEN` secret of the `release` environment, and only the packaging steps can read it. The service is defined in [`deployment/n8n/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/n8n/traces.mjs). It uses two n8n credentials: **Mute traces webhook** holds the token and **Mute LangSmith traces** holds the LangSmith tracing key. The tracing key expires after one year. Create a new **Tracing Only** key in LangSmith and update the credential before then. To change the token, update the n8n credential and the release secret together. Desktop builds made with the old token stop sending until people update.
+Official desktop builds take the token from the `NOD_TRACES_TOKEN` secret of the `release` environment, and only the packaging steps can read it. The service is defined in [`deployment/release/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/release/traces.mjs). It uses two n8n credentials: **Mute traces webhook** holds the token and **Mute LangSmith traces** holds the LangSmith tracing key. The tracing key expires after one year. Create a new **Tracing Only** key in LangSmith and update the credential before then. To change the token, update the n8n credential and the release secret together. Desktop builds made with the old token stop sending until people update.
 
 Before a desktop release with numeric `cost_usd` metadata, update the Mute Traces workflow from the same source revision. Earlier workflow validation accepts only string metadata and rejects traces with numeric cost metadata.
 
 ## Where this is enforced
 
-[`src/server/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/traces.ts) (switch, layers and pseudonymous IDs) · [`src/server/personal-data.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/personal-data.ts) (personal data detectors) · [`src/providers/pi/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/pi/traces.ts) (images and owner context) · [`src/providers/n8n/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/n8n/traces.ts) (sending) · [`deployment/n8n/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/n8n/traces.mjs) (the service)
+[`src/server/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/traces.ts) (switch, layers and pseudonymous IDs) · [`src/server/personal-data.ts`](https://github.com/Ansygroup/mute/blob/main/src/server/personal-data.ts) (personal data detectors) · [`src/providers/pi/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/pi/traces.ts) (images and owner context) · [`src/providers/webhooks/traces.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/webhooks/traces.ts) (sending) · [`deployment/release/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/release/traces.mjs) (the service)
 
 ## Related resources
 

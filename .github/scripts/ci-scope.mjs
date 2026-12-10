@@ -11,7 +11,7 @@ const checks = [
   'desktop',
   'macos',
   'windows',
-  'n8n',
+  'automation',
   'evals',
   'images',
   'network',
@@ -132,12 +132,12 @@ export function selectChecks(paths, event = 'workflow_dispatch') {
         enable('windows');
       if (/^desktop\/runtime\/|^desktop\/test\/runtime-assets\.test\.mjs$/.test(path))
         enable('network');
-      if (path === 'desktop/main/updates.mjs') enable('n8n');
+      if (path === 'desktop/main/updates.mjs') enable('automation');
       if (path === 'desktop/scripts/check-browser-image.mjs') enable('images');
       continue;
     }
-    if (path.startsWith('deployment/n8n/')) {
-      enable('n8n');
+    if (path.startsWith('deployment/release/')) {
+      enable('automation');
       if (
         /^deployment\/n8n\/(install\.ps1|(install\.test|install-workflow|desktop-releases)\.mjs)$/.test(
           path,

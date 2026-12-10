@@ -115,7 +115,7 @@ here: #14 (lazy editor), #15 (now empty against main), #91 (rules and review cha
 - Description: Mute's desktop version is 0.10.3; Nod has shipped four releases since. Port fixes in
   small PRs, in this order: WhatsApp and Telegram (#1744 with Baileys 7.0.0, #1802, #1797, #1801, #1798),
   turns (#1662), payments (#1697), schedules (#1627, #1792, #1800). Keep Mute's names, the
-  `io.n8n.nod` IDs and `NOD_*` variables. Read-only from Nod; nothing is sent upstream.
+  `io.mute.mute` IDs and `NOD_*` variables. Read-only from Nod; nothing is sent upstream.
 - Success measure: a checklist in the PR series lists all 63 fix entries, each marked ported or skipped
   with a reason; each ported fix brings its Nod test, and that test passes in Mute's CI.
 
@@ -153,7 +153,7 @@ here: #14 (lazy editor), #15 (now empty against main), #91 (rules and review cha
 
 - No spending, no secrets in code or tests, no real calls to models, phones or accounts from tests.
 - English UI only in Mute; no Arabic UI.
-- Internal `io.n8n.nod` IDs and `NOD_*` environment variables stay as they are.
+- Internal `io.mute.mute` IDs and `NOD_*` environment variables stay as they are.
 - Mute repo rules: no code comments or JSDoc; docs only in `docs/`; extend existing test files where
   possible; synthetic test data only.
 - Nothing is written to `n8n-io/nod`: no PRs, issues or comments. Nod is read only.
