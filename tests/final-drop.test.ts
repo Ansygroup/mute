@@ -10,10 +10,7 @@ test('a final that arrives after the turn stopped is recorded, and not delivered
   );
   assert.equal(lines.length, 1);
   assert.equal(line, lines[0]);
-  assert.match(
-    lines[0]!,
-    /^final dropped: turn=turn-1 reason=stopped chars=35 text=Studio planning is on the calendar\.$/,
-  );
+  assert.equal(lines[0], 'final dropped: turn=turn-1 reason=stopped chars=35');
 });
 
 test('a final dropped because the turn does not speak says so', () => {
@@ -22,7 +19,7 @@ test('a final dropped because the turn does not speak says so', () => {
     lines.push(entry),
   );
   assert.equal(lines.length, 1);
-  assert.match(lines[0]!, /reason=silent/);
+  assert.equal(lines[0], 'final dropped: turn=turn-2 reason=silent chars=6');
 });
 
 test('an ordinary cancellation with no text writes nothing', () => {
@@ -36,11 +33,17 @@ test('an ordinary cancellation with no text writes nothing', () => {
   assert.deepEqual(lines, []);
 });
 
-test('the recorded text is cut to eighty characters', () => {
+test('a secret in the dropped reply never reaches the log', () => {
   const lines: string[] = [];
-  const long = 'a'.repeat(200);
-  logDroppedFinal({ turnId: 'turn-4', stopped: true, speaks: true, text: long }, (entry) =>
-    lines.push(entry),
+  const secret = 'sk-live-4Q7x-SECRET-9f2b';
+  logDroppedFinal(
+    { turnId: 'turn-4', stopped: true, speaks: true, text: `Here it is: ${secret} and the rest.` },
+    (entry) => lines.push(entry),
   );
-  assert.match(lines[0]!, /chars=200 text=a{80}$/);
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0], 'final dropped: turn=turn-4 reason=stopped chars=50');
+  assert.doesNotMatch(lines[0]!, /sk-live/);
+  assert.doesNotMatch(lines[0]!, /SECRET/);
+  assert.doesNotMatch(lines[0]!, /9f2b/);
+  assert.doesNotMatch(lines[0]!, /Here it is/);
 });
