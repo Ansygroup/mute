@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  REQUEST_TOO_LONG,
-  modelFailureReason,
-  requestTooLong,
-} from '../src/shared/model-quota.ts';
+import { REQUEST_TOO_LONG, modelFailureReason, requestTooLong } from '../src/shared/model-quota.ts';
 
 // The text the owner saw on 2026-12-08, from the provider's own refusal.
 const measured =
