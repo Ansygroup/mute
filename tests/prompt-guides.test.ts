@@ -16,7 +16,7 @@ const guideSource = readFileSync(
 // Shortened them is gone. What still needs guarding is that the rules exist once, in the guide,
 // And that the prompt only points at them: a rule in both places is sent twice in one turn.
 const browserRules = [
-  'Check saved login metadata first; use the owner\'s method or a unique matching login and its password method; otherwise sign_in hands the owner the page.',
+  "Check saved login metadata first; use the owner's method or a unique matching login and its password method; otherwise sign_in hands the owner the page.",
   'Inspect before submission.',
   'An unidentified click needs another inspection, not owner approval.',
   'Passkeys always fail in your browser.',
