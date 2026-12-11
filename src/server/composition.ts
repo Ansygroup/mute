@@ -107,6 +107,7 @@ import { createComputerUse, isComputerAction } from './computer-use.ts';
 import { createTranslatorMode } from './translator-mode.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
+import { createLocalWorkspace } from '../providers/local-workspace/index.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
 import { createKeychainKeyStore } from '../providers/keychain/key-store.ts';
 import { createFilesystemKeyStore } from '../providers/filesystem/key-store.ts';
@@ -633,14 +634,22 @@ export function createDefaultAdapters(
     trash: desktopMode ? desktopTrash() : undefined,
     desktop: desktopMode ? desktopControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,
-    workspace: containerWorkspace({
-      env,
-      dataRoot,
-      run: dockerRun,
-      spawn: dockerSpawn,
-      ready: computer?.ready,
-      available: computer?.available,
-    }),
+    workspace:
+      env.NOD_WORKSPACE === 'local'
+        ? createLocalWorkspace({
+            dataRoot,
+            spawn: dockerSpawn,
+            ready: computer?.ready,
+            available: computer?.available,
+          })
+        : containerWorkspace({
+            env,
+            dataRoot,
+            run: dockerRun,
+            spawn: dockerSpawn,
+            ready: computer?.ready,
+            available: computer?.available,
+          }),
     localSpeech,
     localVoice: localTts,
     receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',

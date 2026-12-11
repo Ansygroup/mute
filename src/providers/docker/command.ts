@@ -6,6 +6,7 @@ import {
   type SpawnOptionsWithoutStdio,
 } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { serviceEnvironment } from '../process.ts';
 import type { ConnectedCli } from '../../ports/computer.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
@@ -311,8 +312,89 @@ export type WorkspaceCommandLauncher = (
   options: SpawnOptionsWithoutStdio,
 ) => ChildProcessWithoutNullStreams;
 
+/** Where one workspace command starts: the task directory, or the install directory for a CLI. */
+export interface WorkspaceTarget {
+  /** The identity of the thread, which is the directory name under the workspace root. */
+  id: string;
+  /** The task directory, already resolved by the caller for the deployment it runs in. */
+  directory: string;
+  /** True for a connected-CLI install, which runs outside the task directory. */
+  install: boolean;
+}
+
+/** The directory under the workspace root a target runs in, from the container path if it has one. */
+function workspaceDirectory(target: WorkspaceTarget): string {
+  const prefix = '/workspace/';
+  return target.directory.startsWith(prefix) ? target.directory.slice(prefix.length) : target.id;
+}
+
+/** How a deployment starts the workspace supervisor, and what it can stop afterwards. */
+export interface WorkspaceProcesses {
+  launch(target: WorkspaceTarget): () => CommandProcess;
+  /**
+   * Whether leftover processes can be stopped by user id. True inside a workspace container, whose
+   * user owns only the workspace's processes. False on the machine Mute itself runs on, where that
+   * same sweep would reach Mute's own processes.
+   */
+  sweep: boolean;
+}
+
+/** The supervisor started by docker exec inside the workspace container. */
+export function containerWorkspaceProcess(
+  launch: WorkspaceCommandLauncher,
+  options: { container: string; cli?: ConnectedCli },
+): WorkspaceProcesses {
+  return {
+    launch: (target) => () =>
+      launch(
+        'docker',
+        [
+          'exec',
+          '-i',
+          '--user',
+          options.cli ? `${connectedUser(options.cli)}:1002` : 'node',
+          '--workdir',
+          target.install ? '/var/tmp' : target.directory,
+          options.container,
+          '/usr/bin/python3',
+          '-I',
+          '-u',
+          '-c',
+          workspaceCommandProgram,
+        ],
+        { env: serviceEnvironment(), shell: false },
+      ),
+    sweep: true,
+  };
+}
+
+/**
+ * The same supervisor started in this process's own container, for a deployment that has no Docker.
+ *
+ * The command, the limits and the frames are the container's; only the way the process starts
+ * differs. The sweep is off here on purpose: the app runs under the user id that sweep matches, so
+ * stopping leftover processes that way would stop Mute itself. A command whose processes cannot be
+ * confirmed stopped stays uncertain and says so, instead of guessing.
+ */
+export function localWorkspaceProcess(
+  launch: WorkspaceCommandLauncher,
+  options: { workspaceRoot: string; tmp?: string },
+): WorkspaceProcesses {
+  return {
+    launch: (target) => () =>
+      launch('/usr/bin/python3', ['-I', '-u', '-c', workspaceCommandProgram], {
+        cwd: target.install
+          ? (options.tmp ?? '/var/tmp')
+          : join(options.workspaceRoot, workspaceDirectory(target)),
+        env: serviceEnvironment(),
+        shell: false,
+      }),
+    sweep: false,
+  };
+}
+
 export async function runWorkspaceCommand(options: {
-  container: string;
+  container?: string;
   threadId: string;
   args: string[];
   input?: string;
@@ -326,49 +408,44 @@ export async function runWorkspaceCommand(options: {
   drainTimeoutMs?: number;
   workdir?: string;
   sandboxSeconds?: number;
+  processes?: WorkspaceProcesses;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
-  if (!isWorkspaceContainerName(options.container))
-    throw new Error('WORKSPACE_CONTAINER must identify a Mute workspace.');
+  if (!options.processes) {
+    if (!options.container || !isWorkspaceContainerName(options.container))
+      throw new Error('WORKSPACE_CONTAINER must identify a Mute workspace.');
+  }
   if (
     options.sandboxSeconds !== undefined &&
     (!Number.isSafeInteger(options.sandboxSeconds) || options.sandboxSeconds < 1)
   )
     throw new Error('The sandbox seconds limit must be a positive whole number of seconds.');
   const id = threadIdentity(options.threadId);
-  const launch = (workdir: string) => () =>
-    (options.spawn ?? spawn)(
-      'docker',
-      [
-        'exec',
-        '-i',
-        '--user',
-        options.cli ? `${connectedUser(options.cli)}:1002` : 'node',
-        '--workdir',
-        workdir,
-        options.container,
-        '/usr/bin/python3',
-        '-I',
-        '-u',
-        '-c',
-        workspaceCommandProgram,
-      ],
-      { env: serviceEnvironment(), shell: false },
-    );
+  const processes =
+    options.processes ??
+    containerWorkspaceProcess(options.spawn ?? spawn, {
+      container: options.container ?? '',
+      cli: options.cli,
+    });
+  const target: WorkspaceTarget = {
+    id,
+    directory: options.workdir ?? `/workspace/${id}`,
+    install: options.cli !== undefined,
+  };
   try {
     return await runSupervisedCommand({
       ...options,
-      launch: launch(options.cli ? '/var/tmp' : (options.workdir ?? `/workspace/${id}`)),
+      launch: processes.launch(target),
     });
   } catch (error) {
     if (error instanceof WorkspaceCommandError && /no such container/i.test(error.message))
       throw new WorkspaceCommandError(false, error.message);
-    if (error instanceof WorkspaceCommandError && error.uncertain)
+    if (error instanceof WorkspaceCommandError && error.uncertain && processes.sweep)
       error.stop = async () => {
         const result = await runSupervisedCommand({
           args: ['/usr/bin/python3', '-I', '-c', commandStopProgram, '/proc'],
           timeoutMs: 30_000,
           maxBytes: 4096,
-          launch: launch('/var/tmp'),
+          launch: processes.launch({ ...target, install: true }),
         });
         if (result.exitCode)
           throw new Error(

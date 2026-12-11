@@ -215,6 +215,10 @@ export function parseWorkspaceList(
   return { files, truncated };
 }
 
+/** What a task is told the workspace has installed, so the same text is true in either driver. */
+export const workspaceInstructions =
+  'Installed: Node, Python (pypdf, pdfplumber, pillow_heif, openpyxl, python-docx, python-pptx), LibreOffice (soffice), ffmpeg, yt-dlp, poppler-utils, qpdf, Ghostscript, Tesseract OCR, git, curl, ripgrep, jq and pipx. Install trusted Python libraries with pip install <package>, trusted CLIs with npm install -g <package> or pipx install <package>; /home/node persists across tasks and restarts. Run nod-ready to check tools, disk space and internet before a long job. You have no sudo or display, so use a CLI or a web app in the browser, and IPv4 for internet access. Keep outputs in this workspace and never install on the owner\u2019s device.';
+
 export function createDockerWorkspace(options: {
   container: string;
   workspaceRoot: string;
@@ -224,7 +228,7 @@ export function createDockerWorkspace(options: {
   ready?(signal?: AbortSignal): Promise<void>;
   available?(): boolean;
 }): Workspace {
-  const command = (threadId: string, args: string[], input: CommandInput) =>
+  const command = (threadId: string, args: string[], input: WorkspaceCommandInput) =>
     runWorkspaceCommand({
       container: input.container ?? options.container,
       threadId,
@@ -234,15 +238,14 @@ export function createDockerWorkspace(options: {
     });
   const ready = options.ready;
   const run = ready
-    ? async (threadId: string, args: string[], input: CommandInput) => {
+    ? async (threadId: string, args: string[], input: WorkspaceCommandInput) => {
         await ready(input.signal);
         return command(threadId, args, input);
       }
     : command;
   const base = createCommandWorkspace({
     workspaceRoot: options.workspaceRoot,
-    instructions:
-      'Installed: Node, Python (pypdf, pdfplumber, pillow_heif, openpyxl, python-docx, python-pptx), LibreOffice (soffice), ffmpeg, yt-dlp, poppler-utils, qpdf, Ghostscript, Tesseract OCR, git, curl, ripgrep, jq and pipx. Install trusted Python libraries with pip install <package>, trusted CLIs with npm install -g <package> or pipx install <package>; /home/node persists across tasks and restarts. Run nod-ready to check tools, disk space and internet before a long job. You have no sudo or display, so use a CLI or a web app in the browser, and IPv4 for internet access. Keep outputs in this workspace and never install on the owner\u2019s device.',
+    instructions: workspaceInstructions,
     runCommand: run,
     runConnectedCommand: run,
     available: options.available,
@@ -322,7 +325,7 @@ export function createDockerWorkspace(options: {
   };
 }
 
-type CommandInput = {
+export type WorkspaceCommandInput = {
   input?: string;
   environment?: Record<string, string>;
   signal?: AbortSignal;
@@ -346,11 +349,16 @@ export type CommandWorkspace = Workspace & {
 export function createCommandWorkspace(options: {
   workspaceRoot: string;
   instructions: string;
-  runCommand(id: string, args: string[], input: CommandInput): Promise<CommandResult>;
+  /**
+   * The directory a task's files live in. A container deployment addresses them by the path inside
+   * the workspace container; a single-image deployment uses the directory on its own filesystem.
+   */
+  basePath?(id: string): string;
+  runCommand(id: string, args: string[], input: WorkspaceCommandInput): Promise<CommandResult>;
   runConnectedCommand?(
     id: string,
     args: string[],
-    input: CommandInput & { environment: Record<string, string>; cli: ConnectedCli },
+    input: WorkspaceCommandInput & { environment: Record<string, string>; cli: ConnectedCli },
   ): Promise<CommandResult>;
   available?(): boolean;
 }): CommandWorkspace {
@@ -400,9 +408,14 @@ export function createCommandWorkspace(options: {
       pending.delete(operation);
     }
   }
-  const command = (id: string, args: string[], input: CommandInput = {}) =>
+  const command = (id: string, args: string[], input: WorkspaceCommandInput = {}) =>
     supervise((signal) => options.runCommand(id, args, { ...input, signal }), input.signal);
-  async function helper(id: string, program: string, request: unknown, input: CommandInput) {
+  async function helper(
+    id: string,
+    program: string,
+    request: unknown,
+    input: WorkspaceCommandInput,
+  ) {
     const result = await command(id, ['/usr/bin/python3', '-I', '-c', program], {
       ...input,
       input: JSON.stringify(request),
@@ -422,7 +435,7 @@ export function createCommandWorkspace(options: {
     async writeArtifact(id, path, bytes, signal) {
       threadIdentity(id);
       if (!bytes.byteLength) throw new Error('A file needs at least one byte.');
-      const base = `/workspace/${id}`;
+      const base = options.basePath?.(id) ?? `/workspace/${id}`;
       const target = posix.relative(base, workspaceFile(id, path));
       const temporary = `.nod-upload-${randomUUID()}`;
       try {
@@ -456,7 +469,7 @@ export function createCommandWorkspace(options: {
       threadIdentity(id);
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
         throw new Error('The artifact size limit is invalid.');
-      const base = `/workspace/${id}`;
+      const base = options.basePath?.(id) ?? `/workspace/${id}`;
       const target = posix.relative(base, workspaceFile(id, path));
       const chunks: Buffer[] = [];
       let identity: string | undefined;
@@ -508,7 +521,7 @@ export function createCommandWorkspace(options: {
         path.split('/').includes('..')
       )
         throw new Error('A folder inside the task workspace is required.');
-      const base = `/workspace/${id}`;
+      const base = options.basePath?.(id) ?? `/workspace/${id}`;
       const target = path ? posix.relative(base, workspaceFile(id, path)) : '';
       const { stdout } = await helper(
         id,
@@ -524,7 +537,7 @@ export function createCommandWorkspace(options: {
         throw new Error('The task workspace does not match its configured root.');
       const connected = options.runConnectedCommand;
       return {
-        path: `/workspace/${id}`,
+        path: options.basePath?.(id) ?? `/workspace/${id}`,
         instructions: options.instructions,
         available,
         async exec(
