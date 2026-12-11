@@ -225,3 +225,15 @@ The CI shards run on separate runners with `--test-concurrency=1` inside each sh
 **What was not measured.** Whether the free tier would answer a turn if the chat let one start; the message never left the composer, so no provider was called and no time was measured.
 
 **If it happens again.** Open a fresh data root, pick "Free, no key needed", finish setup, and read the chat page. If it shows the no-provider block, this is the same path.
+
+## A connection stored without a credential never becomes selectable
+
+**Fingerprint.** A `model_connections` row with `status = 'connected'` and no credential cannot be selected: `service.select(...)` answers "Choose an available model and effort" (`src/server/models.ts:1699`) before any request is prepared.
+
+**Seen on 2026-12-11**, while writing the test that was meant to prove a normal connection still needs a credential. The row was inserted directly with `managed = false` and one model, and `select` refused it.
+
+**Why it matters for the free-tier work.** The case "a stored connection without a credential refuses to prepare a request" cannot be reached that way, because the service never gets that far. The reachable version is: a connection with a working credential is selected first, the credential is then removed, and the next request refuses.
+
+**Not established.** Whether the refusal message is the right one for a person whose key was deleted, and what the Settings page shows in that state; neither was measured.
+
+**If it happens again.** Insert such a row, select it, and read the error. If it is "Choose an available model and effort", this is the same path.
