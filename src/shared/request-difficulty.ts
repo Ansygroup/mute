@@ -10,7 +10,8 @@
  *
  *   light    one ask, no reasoning: a greeting, one fact, one action with a known shape. A single
  *            short draft counts here ("write me a line to send the team", "اكتبلي رسالة قصيرة"):
- *            one action, no lookup and no judgement to weigh.
+ *            one action, no lookup and no judgement to weigh - and only with proof of it: a
+ *            greeting or a thank-you with no ask in it, a reminder, or one short line.
  *   standard one ask that needs a judgement or an evaluation, with or without a lookup: "what is
  *            the difference between memory and notes", "what wastes the most time in our work",
  *            "how do you decide a task is done", "إيه رأيك في كذا" — the answer is a judgement over
@@ -116,6 +117,18 @@ const comparison = /\bcompare\b|(?:قارن|مقارنة)/i;
 const criterionBreak = /[,،]|\sو(?=[\u0600-\u06FF])|\band\b/gi;
 const arithmetic = /\d\s*[-+*/%=]\s*\d|\d+\s*%|\bpercent\b/;
 const listLine = /^\s*(?:[-*•]|\d+[.)]|[\u0660-\u0669]+[.)])\s+\S/gm;
+// A message that is only a greeting or a thank-you is conversation, not work: it has no ask in it
+// At all. Anything that carries an ask falls through to the floor like every other request.
+const socialOnly =
+  /\b(?:hi|hey|hello|thanks|thank you|that worked|good morning|good evening|how are you)\b|(?:السلام عليكم|صباح الخير|صباح الفل|مساء الخير|شكرا|شكراً|تسلم|تسلملي|تمام|عامل ايه|عامله ايه|كيفك|كيف حالك|بخير|ازيك|إزيك|اهلا|أهلا)/i;
+// A reminder is one line with a time in it, and the work is the reminder, not the reasoning.
+const reminderAsk = /\bremind me\b|(?:فكرني|فكّرني|ذكرني)/i;
+// A decision between two prices that has to be worked out: two numbers and a calculation, or two
+// Alternatives joined by "ولا". The numbers are the evidence, so the request is hard on its own.
+const numberToken = /(?:\d|[\u0660-\u0669])+(?:[.,](?:\d|[\u0660-\u0669])+)?/g;
+const calcWord =
+  /\b(?:calculate|compute|work out|how much)\b|(?<![\u0600-\u06FF])(?:احسب|احسبها|احسبه|احسبلي|كم)(?![\u0600-\u06FF])/i;
+const twoAlternatives = /(?<![\u0600-\u06FF])ولا(?![\u0600-\u06FF])/i;
 // A clause joined to another is a second thing to do: "find X and tell me Y" is two asks.
 const clauseBreak =
   /\b(?:and then|then|also|plus|after that|and)\b|\s(?:وبعدين|بعدين|وكمان|كمان|ثم)\s|(?<=\s)و(?=[\u0600-\u06FF])|[,،]/i;
@@ -164,6 +177,9 @@ export function difficultySignals(text: string, context: { historyRows?: number 
   )
     signals.push({ name: 'recommendation-over-criteria', weight: 3 });
   if (arithmetic.test(text2)) signals.push({ name: 'arithmetic', weight: 2 });
+  const numbers = (text2.match(numberToken) ?? []).length;
+  if (numbers >= 2 && (calcWord.test(text2) || twoAlternatives.test(text2)))
+    signals.push({ name: 'price-decision-with-calculation', weight: 3 });
   if ((context.historyRows ?? 0) >= 8) signals.push({ name: 'long-conversation', weight: 2 });
   return signals;
 }
@@ -181,13 +197,27 @@ const sentencesIn = (text: string): number =>
     .filter((sentence) => sentence.length > 0).length;
 
 /**
+ * Whether the request carries the proof that the cheap path is enough.
+ *
+ * The default is standard, and light has to be earned: a message that is only a greeting or a
+ * thank-you with no ask in it, a reminder, or one short line with at most one ask in it (a short
+ * draft, a single fact, one small edit). Everything else that matched no standard or hard signal
+ * stays standard, because the cost of sending real work to the smallest model is larger than the
+ * cost of sending a greeting to a bigger one.
+ */
+function lightProof(text: string, asks: number): boolean {
+  if (asks === 0 && socialOnly.test(text)) return true;
+  if (reminderAsk.test(text)) return true;
+  return sentencesIn(text) === 1 && asks <= 1 && wordsIn(text) <= 14;
+}
+
+/**
  * The class a request falls in: the strongest signal decides, and three points is hard.
  *
- * The signals alone leave a floor to fall through: a long request written without any of the words
- * they know would score light and be routed to the smallest model, which is the worst outcome the
- * router can produce. So the floor is on the request itself — a request longer than fifteen words,
- * or with more than one sentence, is never light, and one that matched no signal at all is not
- * light past eight words. The most a request can be under-read by is one class, not two.
+ * Standard is the default, and the cheap path has to be earned: a request that matched no standard
+ * signal is light only when it proves it is small — a greeting with no ask, a reminder, or one
+ * short line. A long request written in words the patterns have never seen therefore lands on
+ * standard rather than light, so the worst a request can be under-read by is one class, not two.
  */
 export function requestDifficulty(
   text: string,
@@ -196,10 +226,7 @@ export function requestDifficulty(
   const signals = difficultySignals(text, context);
   const score = Math.max(0, ...signals.map((signal) => signal.weight));
   let difficulty: RequestDifficulty = score >= 3 ? 'hard' : score >= 2 ? 'standard' : 'light';
-  if (difficulty === 'light') {
-    const words = wordsIn(text);
-    if (words > 15 || sentencesIn(text) > 1) difficulty = 'standard';
-    else if (signals.length === 0 && words > 8) difficulty = 'standard';
-  }
+  if (difficulty === 'light' && !lightProof(normaliseText(text), asksIn(text)))
+    difficulty = 'standard';
   return { difficulty, score, signals };
 }

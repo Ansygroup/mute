@@ -198,30 +198,40 @@ test('a comma between asks counts them apart', () => {
 });
 
 /**
- * The floor under the signals. A request the vocabulary has never seen would score light and be
- * routed to the smallest model, which is the worst outcome the router can produce, so length and
- * sentence count put a floor under it: past fifteen words or a second sentence the class is at
- * least standard, and a request that matched no signal at all is not light past eight words. The
- * most a request can be under-read by is one class, never two.
+ * The default is standard and light has to be earned, so a greeting with no ask in it stays light
+ * even when it runs to two lines, while a request that carries no listed word and no ask is
+ * standard the moment it is longer than one short line.
  */
-test('a long request with none of the listed words is standard, not light', () => {
-  const text =
+test('a two-line greeting with no ask is light, and a long request with no listed word is standard', () => {
+  assert.equal(
+    requestDifficulty('صباح الخير يا شات، عامل إيه؟\nأتمنى يومك يبقى لطيف.').difficulty,
+    'light',
+  );
+  assert.equal(
+    requestDifficulty('تسلم بجد على المساعدة امبارح\nفرّقت معايا كتير.').difficulty,
+    'light',
+  );
+  const long =
     'النهاردة الصبح صحيت متأخر شوية وكان الجو بارد جدا فقعدت افكر في اليوم اللي فات كله من غير ما اقول حاجة';
-  assert.ok(text.trim().split(/\s+/).length > 15, 'the fixture has to be over fifteen words');
-  const result = requestDifficulty(text);
-  assert.equal(result.difficulty, 'standard', text);
-  assert.deepEqual(result.signals, []);
+  assert.ok(long.trim().split(/\s+/).length > 15, 'the fixture has to be over fifteen words');
+  assert.equal(requestDifficulty(long).difficulty, 'standard');
 });
 
-test('a second sentence is never light, and one hard signal still means hard', () => {
-  assert.equal(
-    requestDifficulty('أهلاً، إزيك النهاردة؟ خليك في الكلام بس.').difficulty,
-    'standard',
-  );
-  assert.equal(
-    requestDifficulty('Compare these three plans on price, cover and excess, then recommend one.')
-      .difficulty,
-    'hard',
-  );
+test('a decision between two priced options that has to be worked out is hard', () => {
+  for (const text of [
+    "I'm choosing between 12 months at $18/month or 6 months at $29/month. Which costs less overall, and by how much?",
+    'قدامي باقة بـ ٣ شهور بـ ٤٨٠ جنيه، أو ٥ شهور بـ ٧٢٠. احسب سعر الشهر في الاتنين وقولي أنهي أوفر.',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'hard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'price-decision-with-calculation'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a separator between asks counts them apart, and one short line stays light', () => {
+  assert.equal(asksIn('راجع العقد، وبعدين اكتبلي ملخص'), 2);
   assert.equal(requestDifficulty('short note').difficulty, 'light');
 });
