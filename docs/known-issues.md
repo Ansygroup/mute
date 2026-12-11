@@ -123,3 +123,15 @@ The initialize call from this machine returned `loopback=200`, and the same call
 **Not established.** Anything about a four-core server: the 2- and 4-thread rows above measure oversubscription on one core, not a 4 vCPU machine, and the number for one needs a 4-core machine to measure. Nothing here covers a human speaker (the clip is a generated voice) or an ARM machine. The browser path was measured separately: `SpeechRecognition` reports en-US as available and `processLocally` as `downloadable`, while ar-SA and ar-EG are available only with the network, which sends the audio to Google's servers, so that path is not a default for Arabic.
 
 **If it happens again.** Take the clip's duration and the `total time` line, and divide: anything above 1.0 is slower than realtime. Record the core count next to it, because the thread count alone says nothing on a machine with fewer cores than threads.
+
+## Setup finishes without a model provider, on purpose
+
+**Intended, not a defect.** A first run with no provider used to stop at the last step: `PATCH /api/account` answered `409` with "Connect an AI provider before finishing setup", so the only way into the app was to edit the database. Finishing setup no longer needs a provider.
+
+**What a person sees.** The chat page opens with a composer and a line above it: "Choose a model to start chatting", "No eligible provider yet… add it in Settings > Models, then pick the model it offers", and one button, "Open Settings > Models". A message typed there stays in the composer and is not sent.
+
+**What still refuses.** Anything that needs a model still refuses on its own: a message that would call one fails with "Mute could not write this message because no model is selected" rather than running without a model.
+
+**Measured on 2026-12-11** in headless Chrome against a fresh data root and a new database, with no hand edit: Welcome, skip email, the about steps, skip the provider, skip notifications, Join, Start chatting reaches the chat page, and the no-provider line and button are on it.
+
+**Not covered.** Whether a message typed with no provider should say so at the moment it is refused is still open; in that run the text simply stayed in the composer.

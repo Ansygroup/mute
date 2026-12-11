@@ -3520,7 +3520,10 @@ async function initializeApplication(
     developerIds,
     turnTraceIds,
     start: welcome,
-    onboardingMissing: async () => (adapters.model.configured ? null : 'brain'),
+    // Finishing setup does not need a model: a first run has to be able to reach the chat page
+    // with no provider and be told there, rather than stop at the last step with a 409. Actions
+    // that need a model (sending a message) still refuse on their own.
+    onboardingMissing: async () => null,
     traces: adapters.traces?.available ?? false,
     onTraces: (enabled) => adapters.traces?.configure({ enabled }),
     updatesEmail: onboardingProfile.available,
