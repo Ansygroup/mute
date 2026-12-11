@@ -104,7 +104,18 @@ const saved = z
  * The route and any future caller go through here, so the rule that a mode with the same language
  * on both sides is never stored lives in one function instead of being repeated by each caller.
  */
-export function createTranslatorMode(database: TranslatorModeQuery, ownerId: string) {
+export interface TranslatorModeOptions {
+  /** The on-device model's state, so a first download is visible instead of a slow first line. */
+  model?: () => unknown;
+  /** Starts that download when the owner turns the mode on, not when the first line arrives. */
+  warm?: () => Promise<void>;
+}
+
+export function createTranslatorMode(
+  database: TranslatorModeQuery,
+  ownerId: string,
+  options: TranslatorModeOptions = {},
+) {
   async function read(): Promise<TranslatorMode> {
     const { rows } = await database('SELECT translator_mode FROM preferences WHERE owner_id=$1', [
       ownerId,
@@ -124,6 +135,7 @@ export function createTranslatorMode(database: TranslatorModeQuery, ownerId: str
        ON CONFLICT(owner_id) DO UPDATE SET translator_mode=EXCLUDED.translator_mode`,
       [ownerId, write.state],
     );
+    if (parsed.data.enabled) void options.warm?.().catch(() => {});
     return write;
   }
 
@@ -132,6 +144,12 @@ export function createTranslatorMode(database: TranslatorModeQuery, ownerId: str
       reply.header('cache-control', 'no-store');
       return { mode: await read() };
     });
+    if (options.model) {
+      app.get('/api/translator-model', async (_request, reply) => {
+        reply.header('cache-control', 'no-store');
+        return { model: options.model?.() };
+      });
+    }
     app.patch('/api/translator-mode', async (request, reply) => {
       const written = await save(request.body);
       if (!written.ok)

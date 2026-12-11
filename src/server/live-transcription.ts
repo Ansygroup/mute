@@ -88,6 +88,11 @@ export function registerLiveTranscription(
       mode: () => Promise<TranslatorMode>;
       /** How long a line waits for the transcriber to stop revising it. */
       settleMs?: number;
+      /**
+       * Starts whatever the translator needs before its first line, which for the on-device
+       * model is a download the owner should not discover mid-sentence.
+       */
+      warm?: () => Promise<void>;
     };
   },
 ) {
@@ -154,6 +159,7 @@ export function registerLiveTranscription(
     if (!translation) return;
     const mode = await translation.mode().catch(() => null);
     if (!mode?.enabled) return;
+    void translation.warm?.().catch(() => {});
     if (target.stopped) return;
     const speak = async (text: string, signal?: AbortSignal) => {
       if (signal?.aborted || target.stopped) return;

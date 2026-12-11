@@ -8,6 +8,7 @@
 
 import {
   engineFor,
+  type TranslationEngine,
   type TranslationRequest,
   type TranslationResult,
   type Translator,
@@ -33,12 +34,19 @@ export interface TranslationEngines {
   local: TranslationEngineRun;
   /** The model that runs the conversation, which is the one that reads colloquial Arabic. */
   chat: TranslationEngineRun;
+  /**
+   * Whether the local model was trained for this pair. A pair it never learned takes the chain,
+   * because a model asked for a direction it does not know answers fluently and wrongly.
+   */
+  supportsLocal?: (request: TranslationRequest) => boolean;
 }
 
 export function createTranslator(engines: TranslationEngines): Translator {
   return {
     async translate(request, signal) {
-      const engine = engineFor(request.from, request.to);
+      const wanted = engineFor(request.from, request.to);
+      const engine: TranslationEngine =
+        wanted === 'local' && (engines.supportsLocal?.(request) ?? true) ? 'local' : 'model';
       const started = performance.now();
       const run = await (engine === 'model' ? engines.chat : engines.local)(request, signal);
       const result: TranslationResult = {
