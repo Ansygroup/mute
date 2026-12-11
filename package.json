@@ -41,6 +41,7 @@
     "smoke:install": "node scripts/install-smoke.mjs",
     "perf": "node scripts/perf-report.mjs",
     "measure:attachment": "tsx scripts/attachment-read-measure.ts",
+    "measure:first-reply": "tsx scripts/first-reply-probe.mts --runs 3",
     "test:shell": "bash scripts/test-parallel.sh"
   },
   "dependencies": {
