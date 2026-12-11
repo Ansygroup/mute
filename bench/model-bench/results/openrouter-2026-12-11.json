@@ -1,0 +1,184 @@
+{
+  "runAt": "2026-12-11T02:48:29.740Z",
+  "taskSetVersion": "1",
+  "provider": "openrouter",
+  "model": "meta/muse-ember-1.1:free",
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 5623
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1675
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 802
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 970
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1480
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1975
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1528
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 2250
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 2661
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 8005,
+      "reason": "status 503"
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "total": 24,
+    "errors": 15,
+    "light": {
+      "passed": 8,
+      "total": 8
+    },
+    "standard": {
+      "passed": 1,
+      "total": 8
+    },
+    "hard": {
+      "passed": 0,
+      "total": 8
+    }
+  }
+}

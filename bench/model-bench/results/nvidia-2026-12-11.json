@@ -1,0 +1,173 @@
+{
+  "runAt": "2026-12-11T02:46:59.266Z",
+  "taskSetVersion": "1",
+  "provider": "nvidia",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 373
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 459
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 203
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 184
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 385
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 186
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 231,
+      "reason": "no match for صباح in Sabah al-khayr"
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 200
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 236
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 451
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 264
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 329,
+      "reason": "expected 5 words, got 3"
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 204
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 184
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 232
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 186
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 254
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 273
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 187,
+      "reason": "expected 5, got 50"
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 174,
+      "reason": "expected 5, got 100"
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 196
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 486
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 178
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 310
+    }
+  ],
+  "summary": {
+    "passed": 20,
+    "total": 24,
+    "errors": 0,
+    "light": {
+      "passed": 7,
+      "total": 8
+    },
+    "standard": {
+      "passed": 7,
+      "total": 8
+    },
+    "hard": {
+      "passed": 6,
+      "total": 8
+    }
+  }
+}
