@@ -21,7 +21,7 @@ import {
 import { chainForDifficulty, freeTierChain } from './providers.ts';
 import { newestAsk } from './ask-text.ts';
 import { reviewAnswerBody } from '../reply-review.ts';
-import { journalRequest } from '../request-journal.ts';
+import { journalRequest, journalRouting } from '../request-journal.ts';
 import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
@@ -588,6 +588,12 @@ export function registerFreeTierGateway(
         `[free-tier] skipped for size: ${tooBig.map(([name, reason]) => `${name} (${reason})`).join('; ')}`,
       );
     const ask = newestAsk(body);
+    // The class is taken once here so the routing line and the chain order agree on it.
+    const askDifficulty = requestDifficulty(ask).difficulty;
+    // Why the provider that answered got the request, from what this handler did: one attempt is
+    // The primary, a later one is the fallback, and the keyed retry is named as itself.
+    const routingReason = () =>
+      keyedRetryTaken ? 'keyed-retry' : attempted.length > 1 ? 'fallback' : 'primary';
     // A held-out set has to come from real traffic, so the request is kept when the deployment
     // Names a journal file. The reply does not wait for it and never fails because of it.
     void journalRequest(ask);
@@ -628,6 +634,12 @@ export function registerFreeTierGateway(
       }
       if (!route) {
         console.warn(`[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}`);
+        void journalRouting({
+          difficulty: askDifficulty,
+          reason: 'no-provider',
+          outcome: 'unavailable',
+          durationMs: Date.now() - requestStartedAt,
+        });
         return reply.code(503).type('application/json').send(noRouteBody());
       }
       attempted.push(route.provider.name);
@@ -699,6 +711,14 @@ export function registerFreeTierGateway(
         console.info(
           `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${streamedAt - callStartedAt}ms stream`,
         );
+        void journalRouting({
+          difficulty: askDifficulty,
+          provider: route.provider.name,
+          model: route.provider.model,
+          reason: routingReason(),
+          outcome: 'ok',
+          durationMs: streamedAt - requestStartedAt,
+        });
         return reply
           .code(status)
           .type('text/event-stream')
@@ -769,20 +789,46 @@ export function registerFreeTierGateway(
           console.warn(
             `[free-tier] reply review ${route.provider.name}: ${reviewed.findings.map((finding) => finding.name).join(',')} repaired=${reviewed.repaired} chars=${reviewed.text.length}`,
           );
-        if (reviewed.unusable)
+        if (reviewed.unusable) {
+          void journalRouting({
+            difficulty: askDifficulty,
+            provider: route.provider.name,
+            model: route.provider.model,
+            reason: routingReason(),
+            outcome: 'unavailable',
+            durationMs: Date.now() - requestStartedAt,
+          });
           return reply.code(502).type('application/json').send(unavailableBody());
+        }
         const answer = sanitizeAnswer(reviewed.text, body.model);
         if (cacheOn) {
           cache.set(key, { at, status, body: answer });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
         }
+        void journalRouting({
+          difficulty: askDifficulty,
+          provider: route.provider.name,
+          model: route.provider.model,
+          reason: routingReason(),
+          outcome: 'ok',
+          durationMs: Date.now() - requestStartedAt,
+        });
         return reply.code(status).type('application/json').send(answer);
       }
       console.warn(
         `[free-tier] ${route.provider.name} key ${route.key.id} answered ${status}: ${text.slice(0, 200)}`,
       );
-      if (!isFailoverStatus(status))
+      if (!isFailoverStatus(status)) {
+        void journalRouting({
+          difficulty: askDifficulty,
+          provider: route.provider.name,
+          model: route.provider.model,
+          reason: routingReason(),
+          outcome: 'unavailable',
+          durationMs: Date.now() - requestStartedAt,
+        });
         return reply.code(502).type('application/json').send(unavailableBody());
+      }
     }
   });
 

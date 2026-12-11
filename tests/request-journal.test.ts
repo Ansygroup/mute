@@ -3,7 +3,12 @@ import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { journalFile, journalRequest, recordRequest } from '../src/server/request-journal.ts';
+import {
+  journalFile,
+  journalRequest,
+  journalRouting,
+  recordRequest,
+} from '../src/server/request-journal.ts';
 
 // The journal exists so a held-out set can come from real traffic. These cases pin the two things
 // That make it safe: it writes nothing unless it is asked to, and a journal it cannot write never
@@ -76,4 +81,46 @@ test('the journal is documented and left off in the example environment', async 
   assert.match(example, /^# MUTE_REQUEST_JOURNAL=$/m);
   assert.match(docs, /MUTE_REQUEST_JOURNAL/);
   assert.match(docs, /mode `600`/);
+});
+
+// Routing facts are written where the reply lands, from what the call site actually knows. A fact
+// It does not have is written as "unknown": a default that claims knowledge is how a measurement
+// Starts lying, and the routing decision is measured from these lines.
+
+test('a routed request records the provider, model, reason, outcome and time', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'journal-'));
+  const path = join(dir, 'requests.jsonl');
+  await journalRouting(
+    {
+      difficulty: 'hard',
+      provider: 'gemini',
+      model: 'gemini-2.5-flash',
+      reason: 'fallback',
+      outcome: 'ok',
+      durationMs: 1234,
+    },
+    { MUTE_REQUEST_JOURNAL: path },
+  );
+  const line = JSON.parse((await readFile(path, 'utf8')).trim());
+  assert.equal(line.kind, 'routing');
+  assert.equal(line.difficulty, 'hard');
+  assert.equal(line.provider, 'gemini');
+  assert.equal(line.model, 'gemini-2.5-flash');
+  assert.equal(line.reason, 'fallback');
+  assert.equal(line.outcome, 'ok');
+  assert.equal(line.durationMs, 1234);
+  // The routing line carries no request text: the request line already holds it once.
+  assert.equal('ask' in line, false);
+});
+
+test('a fact the call site does not have is written as unknown, not guessed', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'journal-'));
+  const path = join(dir, 'requests.jsonl');
+  await journalRouting({ difficulty: 'light', outcome: 'unavailable' }, { MUTE_REQUEST_JOURNAL: path });
+  const line = JSON.parse((await readFile(path, 'utf8')).trim());
+  assert.equal(line.provider, 'unknown');
+  assert.equal(line.model, 'unknown');
+  assert.equal(line.reason, 'unknown');
+  assert.equal(line.durationMs, 'unknown');
+  assert.equal(line.outcome, 'unavailable');
 });

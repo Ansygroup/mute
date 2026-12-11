@@ -17,11 +17,43 @@ import { requestDifficulty, type RequestDifficulty } from '../shared/request-dif
  * without it can be counted but not labelled.
  */
 export interface JournalLine {
+  kind: 'request';
   at: string;
   difficulty: RequestDifficulty;
   score: number;
   chars: number;
   ask: string;
+}
+
+/**
+ * What a reply actually did, written when the reply lands rather than when the request arrives.
+ *
+ * The request line knows the text and the class; it cannot know which provider served the answer,
+ * because that is decided after it is written. Routing is measured from these lines, so every field
+ * is written from what the call site holds at that moment and a fact it does not hold is written as
+ * "unknown" instead of a default that would read as knowledge.
+ */
+export interface RoutingLine {
+  kind: 'routing';
+  at: string;
+  difficulty: RequestDifficulty;
+  provider: string;
+  model: string;
+  /** Why this provider and model answered: primary, fallback, keyed-retry, or no-provider. */
+  reason: string;
+  outcome: 'ok' | 'unavailable';
+  /** Wall time from the request arriving to the reply landing, or "unknown". */
+  durationMs: number | 'unknown';
+}
+
+/** The facts a call site holds when the reply lands. Anything left out is recorded as "unknown". */
+export interface RoutingFacts {
+  difficulty: RequestDifficulty;
+  provider?: string;
+  model?: string;
+  reason?: string;
+  outcome: 'ok' | 'unavailable';
+  durationMs?: number;
 }
 
 /** The file the journal is written to, or undefined when the deployment did not ask for one. */
@@ -67,12 +99,37 @@ export async function recordRequest(
 ): Promise<void> {
   const classified = requestDifficulty(text);
   const line: JournalLine = {
+    kind: 'request',
     at: now().toISOString(),
     difficulty: classified.difficulty,
     score: classified.score,
     chars: text.length,
     ask: text,
   };
+  await appendLine(path, line);
+}
+
+/** Append one routing line, filling a fact the call site did not hold with "unknown". */
+export async function recordRouting(
+  facts: RoutingFacts,
+  path: string,
+  now: () => Date = () => new Date(),
+): Promise<void> {
+  const line: RoutingLine = {
+    kind: 'routing',
+    at: now().toISOString(),
+    difficulty: facts.difficulty,
+    provider: facts.provider ?? 'unknown',
+    model: facts.model ?? 'unknown',
+    reason: facts.reason ?? 'unknown',
+    outcome: facts.outcome,
+    durationMs: facts.durationMs ?? 'unknown',
+  };
+  await appendLine(path, line);
+}
+
+/** Write one line, creating the directory once and never failing the reply that produced it. */
+async function appendLine(path: string, line: JournalLine | RoutingLine): Promise<void> {
   try {
     await mkdir(dirname(path), { recursive: true });
     await rotateJournal(path);
@@ -96,4 +153,14 @@ export async function journalRequest(
   const path = journalFile(env);
   if (!path || !text) return;
   await recordRequest(text, path);
+}
+
+/** Record what a reply did, when a journal is configured. */
+export async function journalRouting(
+  facts: RoutingFacts,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const path = journalFile(env);
+  if (!path) return;
+  await recordRouting(facts, path);
 }
