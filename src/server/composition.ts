@@ -205,6 +205,7 @@ import {
   publicOrigin,
 } from './config.ts';
 import { createAccountStore } from './account-store.ts';
+import { storedFreeTier } from './free-tier-choice.ts';
 import { createModelTraces, type ModelTraceGate } from './traces.ts';
 import { createTurnTraces } from './turn-traces.ts';
 import { createToolUsage } from './tool-usage.ts';
@@ -407,6 +408,7 @@ export function createModels(
     dataRoot?: string;
     origin?: string;
     changed?: () => void;
+    freeTier?: () => Promise<boolean>;
   } = {},
 ) {
   const database = options.database ?? pool;
@@ -435,6 +437,7 @@ export function createModels(
     origin: options.origin ?? publicOrigin,
     bootstrap: modelEnvironment(env),
     changed: options.changed ?? (() => {}),
+    freeTier: options.freeTier ?? storedFreeTier(database, owner),
   });
   return { keyStore, models };
 }

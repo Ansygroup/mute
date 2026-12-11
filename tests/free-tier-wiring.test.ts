@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { test } from 'node:test';
+import pg from 'pg';
+import { createAccountStore } from '../src/server/account-store.ts';
+import { storedFreeTier } from '../src/server/free-tier-choice.ts';
+import { createModelService } from '../src/server/models.ts';
+import { createPiModelBackend } from '../src/providers/pi/models.ts';
+
+const origin = 'http://127.0.0.1:4310';
+
+function service(pool: pg.Pool, ownerId: string, freeTier: () => Promise<boolean>) {
+  return createModelService({
+    database: pool,
+    ownerId,
+    keyStore: { id: 'free-tier-wiring', configured: true, getKey: async () => Buffer.alloc(32) },
+    backend: createPiModelBackend({
+      fetch: async () => assert.fail('The free tier wiring test must not reach the network.'),
+    }),
+    origin,
+    freeTier,
+  });
+}
+
+test('a stored free-tier choice reaches the model service as a connection', async (t) => {
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const store = createAccountStore(pool);
+  t.after(() => pool.end());
+  await store.initialize();
+  const ownerId = `free-tier-wiring-on-${randomUUID()}`;
+  await store.update(ownerId, { freeTier: true });
+  const owner = service(pool, ownerId, storedFreeTier(pool, ownerId));
+  t.after(() => owner.close());
+  await owner.initialize();
+  assert.equal(owner.configured, true);
+  assert.equal(owner.current.provider, 'compatible');
+  assert.equal(owner.current.name, 'openai-fast');
+});
+
+test('an owner who made no choice gets no free connection from the store', async (t) => {
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const store = createAccountStore(pool);
+  t.after(() => pool.end());
+  await store.initialize();
+  const ownerId = `free-tier-wiring-none-${randomUUID()}`;
+  const owner = service(pool, ownerId, storedFreeTier(pool, ownerId));
+  t.after(() => owner.close());
+  await owner.initialize();
+  assert.equal(owner.configured, false);
+  assert.equal(owner.current.provider, 'unconfigured');
+});
+
+test('a choice that cannot be read answers no, so no connection is added', async () => {
+  const unreadable = {
+    query: async () => {
+      throw new Error('relation "account_settings" does not exist');
+    },
+  } as unknown as pg.Pool;
+  const read = storedFreeTier(unreadable, 'free-tier-wiring-unreadable');
+  assert.equal(await read(), false);
+});
