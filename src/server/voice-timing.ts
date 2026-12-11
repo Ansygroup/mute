@@ -21,6 +21,8 @@ export interface TranslateLogLine {
   translate_ms: number;
   ok: boolean;
   error_code?: string;
+  /** Set when the engine dropped a value, so the line was spoken untranslated instead. */
+  values_dropped?: boolean;
 }
 
 export interface SpeechLogLine {
@@ -80,6 +82,7 @@ export function withTranslateTiming(
           to: result.to,
           translate_ms: elapsed(started),
           ok: true,
+          values_dropped: result.valuesDropped || undefined,
         });
         return result;
       } catch (error) {

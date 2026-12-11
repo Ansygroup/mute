@@ -13,6 +13,7 @@ import {
   type TranslationResult,
   type Translator,
 } from '../ports/translator.ts';
+import { protectValues, restoreValues } from './translate-values.ts';
 
 export interface TranslationEngineResult {
   /** The translated line. */
@@ -48,14 +49,31 @@ export function createTranslator(engines: TranslationEngines): Translator {
       const engine: TranslationEngine =
         wanted === 'local' && (engines.supportsLocal?.(request) ?? true) ? 'local' : 'model';
       const started = performance.now();
-      const run = await (engine === 'model' ? engines.chat : engines.local)(request, signal);
+      // A price, a date or a number is masked before the line is translated and put back after,
+      // So the engine only sees words to translate and cannot change what the listener hears.
+      const guard = protectValues(request.text);
+      const asked = guard.values.length > 0 ? { ...request, text: guard.masked } : request;
+      const run = await (engine === 'model' ? engines.chat : engines.local)(asked, signal);
+      let text = run.text;
+      let valuesDropped = false;
+      if (guard.values.length > 0) {
+        try {
+          text = restoreValues(run.text, guard.values);
+        } catch {
+          // A line with a changed total is worse than a line left in the language it was said in,
+          // So the source line is spoken and the log says the values were dropped.
+          text = request.text;
+          valuesDropped = true;
+        }
+      }
       const result: TranslationResult = {
-        text: run.text,
+        text,
         from: request.from,
         to: request.to,
         engine,
         model: run.model,
         ms: Math.round(performance.now() - started),
+        valuesDropped,
       };
       return result;
     },
