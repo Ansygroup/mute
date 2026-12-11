@@ -146,3 +146,15 @@ export function freeTierPromptTokens(provider: string) {
   const name = freeTierAliases[provider] ?? provider;
   return freeTierDefaults.find((item) => item.provider === name)?.requestTokens;
 }
+
+/**
+ * What the models page says about the stored free-tier choice. The free endpoint is a shared
+ * service outside the machine, so the page names it and says where the words go before the owner
+ * turns it on, and offers the way off as plainly as the way on.
+ */
+export const freeTierSettings = {
+  name: 'Free endpoint',
+  note: 'Answers without a key through a shared free service at text.pollinations.ai, outside this machine. Slower than your own key.',
+  on: 'Use the free endpoint',
+  off: 'Turn off',
+} as const;

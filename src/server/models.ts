@@ -482,6 +482,8 @@ export function createModelService(options: {
     for (const secret of values) secrets.add(secret);
     if (values.length) for (const observer of observers) observer(values);
   }
+  // The stored choice, read on every reload so the models page can show it and offer the way off.
+  let freeTierChosen = false;
   async function reload() {
     const state = await store.read();
     rows = state.connections.map(({ credential: saved, ...row }) => {
@@ -507,7 +509,8 @@ export function createModelService(options: {
           : {}),
       };
     });
-    if (rows.length === 0 && (await options.freeTier?.())) {
+    freeTierChosen = (await options.freeTier?.()) === true;
+    if (rows.length === 0 && freeTierChosen) {
       const row = freeTierRow();
       rows = [row];
       selection = { connectionId: row.id, modelId: 'openai-fast', effort: 'off' };
@@ -1586,6 +1589,7 @@ export function createModelService(options: {
         ...(trainingAck.length ? { trainingAck } : {}),
         light: lightModel(),
         ...(unpriced ? { unpricedPreparationModel: unpriced } : {}),
+        ...(freeTierChosen ? { freeTier: true } : {}),
       };
     },
     /**
