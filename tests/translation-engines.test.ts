@@ -345,3 +345,77 @@ test('a model that cannot be fetched says how big it is, where it goes and what 
     globalThis.fetch = realFetch;
   }
 });
+
+test('a value in the line reaches the engine masked and comes back exactly as it was said', async () => {
+  const asked: string[] = [];
+  const translator = createTranslator({
+    local: async (request) => {
+      asked.push(request.text);
+      return { text: 'الإيجار <P1> في الشهر', model: 'local-test' };
+    },
+    chat: async () => ({ text: '', model: 'chat-test' }),
+  });
+
+  const result = await translator.translate({
+    text: 'The rent is $1,200 a month.',
+    from: 'en',
+    to: 'ar',
+  });
+
+  assert.deepEqual(asked, ['The rent is <P1> a month.']);
+  assert.equal(result.text, 'الإيجار $1,200 في الشهر');
+  assert.equal(result.valuesDropped, false);
+});
+
+test('a value the engine dropped is spoken in the line it was said in, not as a changed number', async () => {
+  const translator = createTranslator({
+    local: async () => ({ text: 'الإيجار هو في الشهر', model: 'local-test' }),
+    chat: async () => ({ text: '', model: 'chat-test' }),
+  });
+
+  const result = await translator.translate({
+    text: 'The rent is $1,200 a month.',
+    from: 'en',
+    to: 'ar',
+  });
+
+  assert.equal(result.text, 'The rent is $1,200 a month.');
+  assert.equal(result.valuesDropped, true);
+});
+
+test('a line with no value is sent to the engine as it was said', async () => {
+  const asked: string[] = [];
+  const translator = createTranslator({
+    local: async (request) => {
+      asked.push(request.text);
+      return { text: 'صباح الخير', model: 'local-test' };
+    },
+    chat: async () => ({ text: '', model: 'chat-test' }),
+  });
+
+  const result = await translator.translate({
+    text: 'Good morning.',
+    from: 'en',
+    to: 'ar',
+  });
+
+  assert.deepEqual(asked, ['Good morning.']);
+  assert.equal(result.text, 'صباح الخير');
+  assert.equal(result.valuesDropped, false);
+});
+
+test('a time on its own comes back as the time it was said at, not as a date', async () => {
+  const asked: string[] = [];
+  const translator = createTranslator({
+    local: async (request) => {
+      asked.push(request.text);
+      return { text: 'الاجتماع الساعة <T1>', model: 'local-test' };
+    },
+    chat: async () => ({ text: '', model: 'chat-test' }),
+  });
+
+  const result = await translator.translate({ text: '09:15', from: 'en', to: 'ar' });
+
+  assert.deepEqual(asked, ['<T1>']);
+  assert.equal(result.text, 'الاجتماع الساعة 09:15');
+});

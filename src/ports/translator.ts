@@ -34,6 +34,11 @@ export interface TranslationResult {
   model: string;
   /** Wall time of the translation itself, in milliseconds. */
   ms: number;
+  /**
+   * True when the engine dropped a value the line carried, so the line is the source text
+   * rather than a translation that would have said a different price or date.
+   */
+  valuesDropped?: boolean;
 }
 
 export interface Translator {
