@@ -27,6 +27,8 @@ followed by `✖ tests/local-voice.test.ts (1776.295382ms)`. The file's duration
 
 **Not established.** The cause. The assertion is Node's, raised while a scope closes with an async callback still pending, so it points at a handle that outlives the test rather than at a test. Nothing here reproduces it, so no fix is claimed and no Node version is pinned for it.
 
+**Root candidate found on 2026-12-11, with the fix.** `tests/local-voice.test.ts` kills a local binary that never finishes on its own. The killed shell left its `sleep` grandchild holding the three pipes, so the file's own process stayed alive about 30 s after its last test, with four `PipeWrap` handles still open, and the runner tore that process down inside that window. Measured on one machine, three runs each: the file took 30,306 / 30,298 / 30,316 ms before and 525 / 536 / 520 ms after the provider started releasing the pipes when a run settles. The assertion is Node's, and the window it fires in is ours; whether that window is the whole cause cannot be claimed from here, because it was never reproduced on a runner. `tests/local-voice.test.ts` now fails if a cancelled run leaves a pipe open.
+
 **If it happens again.** Open the shard's job log and take the file the runner names plus the timestamps of the assertion and the file's start. Do not retry it away and do not pin the Node version: a green run from either would hide the cause instead of finding it. The shard file list is size-balanced (`scripts/test-shard.ts`), so it moves when a test file's size changes; regenerate the list from the commit that failed before trying to reproduce it.
 
 ## A queued turn's drain job is gone between two statements on the same thread

@@ -31,11 +31,21 @@ function run(
     let settled = false;
     // The failure that stopped the run, kept until the process itself has exited.
     let stopped: Error | undefined;
+    // The reply is done with the process, so its pipes are released here: a killed shell can
+    // Leave a grandchild holding them open, and a pipe still open at file teardown is what the
+    // Runner trips over.
+    const release = () => {
+      child.stdin?.destroy();
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      child.unref();
+    };
     const finish = (error: Error | null, out?: Buffer) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
+      release();
       if (error) reject(error);
       else resolve(out!);
     };
