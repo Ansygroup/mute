@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runOrchestrated } from '../src/server/orchestrator/wire.ts';
+import { awaitWorkerTurn } from '../src/server/orchestrator/turns.ts';
 
 const tasks = [
   { id: 'one', title: 'First', approach: 'Do the first thing' },
@@ -79,4 +80,63 @@ test('a run that has spent its ceiling enqueues no further turn', async (t) => {
   // Were waiting for a slot are refused before their turn is written.
   assert.equal(enqueued.length, 3, `enqueued ${enqueued.join(', ')}`);
   assert.equal(result.reports.filter((report) => report.status === 'dropped').length, 2);
+});
+
+/** A pool that answers the one query awaitWorkerTurn makes, from a list of rows in order. */
+function poolAnswering(rows: Array<Record<string, unknown>>) {
+  let index = 0;
+  return {
+    query: async () => ({ rows: [rows[Math.min(index++, rows.length - 1)]] }),
+  } as never;
+}
+
+test('a finished turn reports what it said and what it spent', async () => {
+  const outcome = await awaitWorkerTurn(
+    poolAnswering([
+      { status: 'succeeded', prompt_tokens: 900, completion_tokens: 100, text: 'done' },
+    ]),
+    'turn-1',
+    new AbortController().signal,
+  );
+  assert.deepEqual(outcome, {
+    text: 'done',
+    promptTokens: 900,
+    completionTokens: 100,
+  });
+});
+
+test('a turn whose provider reported no usage is reported as unmeasured, not as free', async () => {
+  const outcome = await awaitWorkerTurn(
+    poolAnswering([
+      { status: 'succeeded', prompt_tokens: null, completion_tokens: null, text: 'answered' },
+    ]),
+    'turn-2',
+    new AbortController().signal,
+  );
+  assert.equal(outcome.unmeasured, true);
+  assert.equal(outcome.promptTokens, 0);
+  assert.equal(outcome.text, 'answered');
+});
+
+test('a running turn is watched until it stops changing', async () => {
+  const pool = poolAnswering([
+    { status: 'running', prompt_tokens: null, completion_tokens: null, text: null },
+    { status: 'running', prompt_tokens: null, completion_tokens: null, text: null },
+    { status: 'succeeded', prompt_tokens: 10, completion_tokens: 5, text: 'late' },
+  ]);
+  const outcome = await awaitWorkerTurn(pool, 'turn-3', new AbortController().signal, {
+    intervalMs: 1,
+  });
+  assert.equal(outcome.text, 'late');
+  assert.equal(outcome.promptTokens, 10);
+});
+
+test('a turn that is stopped while running stops the watch', async () => {
+  const controller = new AbortController();
+  const pool = poolAnswering([
+    { status: 'running', prompt_tokens: null, completion_tokens: null, text: null },
+  ]);
+  const watching = awaitWorkerTurn(pool, 'turn-4', controller.signal, { intervalMs: 1 });
+  controller.abort();
+  await assert.rejects(() => watching, /was stopped while it was running/);
 });

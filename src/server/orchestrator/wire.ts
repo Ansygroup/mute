@@ -15,6 +15,8 @@ export interface TurnOutcome {
   completionTokens: number;
   /** What the turn answered, which is the worker's report. */
   text: string;
+  /** True when the turn reported no usage at all, which is not the same as spending nothing. */
+  unmeasured?: boolean;
 }
 
 export interface WireOptions {
