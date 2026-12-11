@@ -162,3 +162,13 @@ The interface is not the weight: the largest single script is tiptap at 481 KB a
 **What it does not cover.** No model provider was configured, so first token, total task time, five-worker behaviour and memory during a real task were not measured at all. A headless Chrome is not a person's Chrome with extensions.
 
 **If it happens again.** Read the server's RSS after five quiet minutes, then Chrome's RSS with one tab open, and compare the sum against the machine's memory. A server figure that stays near 280 MB while the machine dies points at the browser, not at the server.
+
+## The linter in `node_modules` can be older than the one CI pins
+
+**Fingerprint.** `oxlint` reports no errors on a change that then fails `fast` with a rule error, and the same files pass again when the pinned version is run by hand.
+
+**Seen on 2026-12-11.** `package.json` pins `oxlint` at `1.96.0`, and `node_modules/.bin/oxlint --version` reported `1.94.0`. Running the local binary over the whole repository said `Found 0 warnings and 0 errors`, while CI's `pnpm run lint` failed on `capitalized-comments`, which the newer version applies to every line of a wrapped comment rather than the first one. Two pushes to one pull request were spent on the same rule before the difference was found.
+
+**What to run instead.** `npx oxlint@1.96.0` with no file arguments, from the repository root, which is what `pnpm run lint` does in CI; the local binary is only the pinned version when the install is current. Run `pnpm install` after a version change, and check `--version` when a lint result disagrees with CI.
+
+**Not covered.** Whether a file list passed on the command line changes which rules apply; the runs above used no arguments, as CI does.
