@@ -3530,6 +3530,9 @@ async function initializeApplication(
     onboardingMissing: async () => null,
     traces: adapters.traces?.available ?? false,
     onTraces: (enabled) => adapters.traces?.configure({ enabled }),
+    onFreeTier: async () => {
+      await adapters.models?.reload();
+    },
     updatesEmail: onboardingProfile.available,
   }).register(app);
   ledger.registerRoutes(app);

@@ -50,6 +50,26 @@ test('an owner who made no choice gets no free connection from the store', async
   assert.equal(owner.current.provider, 'unconfigured');
 });
 
+test('a choice stored after the service started is picked up by a reload', async (t) => {
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const store = createAccountStore(pool);
+  t.after(() => pool.end());
+  await store.initialize();
+  const ownerId = `free-tier-wiring-reload-${randomUUID()}`;
+  const owner = service(pool, ownerId, storedFreeTier(pool, ownerId));
+  t.after(() => owner.close());
+  await owner.initialize();
+  assert.equal(owner.configured, false);
+  await store.update(ownerId, { freeTier: true });
+  assert.equal(owner.configured, false);
+  await owner.reload();
+  assert.equal(owner.configured, true);
+  assert.equal(owner.current.provider, 'compatible');
+  await store.update(ownerId, { freeTier: false });
+  await owner.reload();
+  assert.equal(owner.configured, false);
+});
+
 test('a choice that cannot be read answers no, so no connection is added', async () => {
   const unreadable = {
     query: async () => {
