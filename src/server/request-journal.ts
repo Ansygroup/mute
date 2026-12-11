@@ -1,4 +1,4 @@
-import { appendFile, mkdir } from 'node:fs/promises';
+import { mkdir, open, rename, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { requestDifficulty, type RequestDifficulty } from '../shared/request-difficulty.ts';
 
@@ -30,12 +30,35 @@ export function journalFile(env: NodeJS.ProcessEnv = process.env): string | unde
   return path ? path : undefined;
 }
 
+/** The size at which the journal is rotated, so a long-running deployment cannot grow it forever. */
+const MAX_JOURNAL_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Move the journal aside once it reaches the size cap.
+ *
+ * One backup and then a fresh file, so a deployment that runs for months keeps at most ten
+ * megabytes of requests instead of an unbounded file. The rename replaces any earlier backup, and
+ * two requests rotating at the same moment end with one of them winning the rename: nothing is
+ * lost that the cap did not already discard.
+ */
+async function rotateJournal(path: string): Promise<void> {
+  const size = await stat(path).then(
+    (entry) => entry.size,
+    () => 0,
+  );
+  if (size < MAX_JOURNAL_BYTES) return;
+  await rename(path, `${path}.1`);
+}
+
 /**
  * Append one request to the journal.
  *
  * A journal that cannot be written must not fail a reply: the owner's answer matters more than the
  * measurement, so a missing directory is created once and any other error is swallowed after being
  * reported on the console.
+ *
+ * The file holds the owner's own words, so it is created with mode 600 and tightened to 600 when it
+ * already exists, and it is rotated at five megabytes.
  */
 export async function recordRequest(
   text: string,
@@ -52,7 +75,14 @@ export async function recordRequest(
   };
   try {
     await mkdir(dirname(path), { recursive: true });
-    await appendFile(path, `${JSON.stringify(line)}\n`, 'utf8');
+    await rotateJournal(path);
+    const handle = await open(path, 'a', 0o600);
+    try {
+      await handle.chmod(0o600);
+      await handle.appendFile(`${JSON.stringify(line)}\n`, 'utf8');
+    } finally {
+      await handle.close();
+    }
   } catch (error) {
     console.warn(`[journal] could not record a request: ${(error as Error).message}`);
   }

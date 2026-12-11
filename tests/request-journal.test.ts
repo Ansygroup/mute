@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -41,4 +41,39 @@ test('an unset journal writes nothing at all', async () => {
 
 test('a journal that cannot be written does not throw', async () => {
   await recordRequest('anything', '/dev/null/not-a-directory/requests.jsonl');
+});
+
+// The file holds the owner's own words, so it is private to them and it cannot grow forever: these
+// two properties are the difference between a measurement aid and a leak or a full disk.
+test('the journal file is private to the owner, and an existing wide file is tightened', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'journal-'));
+  const path = join(dir, 'requests.jsonl');
+  await journalRequest('hey, you around?', { MUTE_REQUEST_JOURNAL: path });
+  assert.equal((await stat(path)).mode & 0o777, 0o600);
+  await writeFile(path, '', { mode: 0o644 });
+  await journalRequest('hey, you around?', { MUTE_REQUEST_JOURNAL: path });
+  assert.equal((await stat(path)).mode & 0o777, 0o600);
+});
+
+test('the journal rotates at five megabytes, keeping one backup', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'journal-'));
+  const path = join(dir, 'requests.jsonl');
+  const cap = 5 * 1024 * 1024;
+  await writeFile(path, 'x'.repeat(cap));
+  await journalRequest('اكتبلي ثلاث خطوات لمراجعة كود قبل الدمج.', { MUTE_REQUEST_JOURNAL: path });
+  assert.equal((await stat(`${path}.1`)).size, cap);
+  const lines = (await readFile(path, 'utf8')).trim().split('\n');
+  assert.equal(lines.length, 1);
+  assert.equal(JSON.parse(lines[0] as string).difficulty, 'hard');
+});
+
+test('the journal is documented and left off in the example environment', async () => {
+  const example = await readFile(new URL('../.env.example', import.meta.url), 'utf8');
+  const docs = await readFile(
+    new URL('../docs/src/content/docs/deploy/configuration.md', import.meta.url),
+    'utf8',
+  );
+  assert.match(example, /^# MUTE_REQUEST_JOURNAL=$/m);
+  assert.match(docs, /MUTE_REQUEST_JOURNAL/);
+  assert.match(docs, /mode `600`/);
 });
