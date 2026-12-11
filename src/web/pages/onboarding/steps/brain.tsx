@@ -876,7 +876,14 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
         backLabel={keepCurrent ? 'Keep current' : 'Back'}
         busy={c.locked}
         onNext={onNext}
-        onSkip={modelStepContinue({ connected: c.ready, free }).disabled ? onSkip : undefined}
+        onSkip={
+          modelStepContinue({ connected: c.ready, free }).disabled
+            ? () => {
+                onSkip?.();
+                onNext();
+              }
+            : undefined
+        }
         skipLabel="Continue without a provider"
         nextDisabled={
           modelStepContinue({ connected: c.ready, free }).disabled ||
