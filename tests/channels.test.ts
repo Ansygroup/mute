@@ -809,6 +809,7 @@ test(
           const dropped: WhatsAppDrop[] = [];
           const reacted: string[] = [];
           const presence: string[][] = [];
+          const pairingPhones: string[] = [];
           let downloads = 0;
           let logouts = 0;
           let failSend = false;
@@ -848,6 +849,10 @@ test(
                 },
               },
               end: () => {},
+              requestPairingCode: async (phone: string) => {
+                pairingPhones.push(phone);
+                return 'A1B2C3D4';
+              },
               logout: async () => {
                 logouts++;
                 if (failLogout) throw new Error('Synthetic sign-out response was lost.');
@@ -910,6 +915,14 @@ test(
           try {
             const initial = await transport.pairing!();
             assert.ok(initial.pairingId);
+            // The digits are asked for the owner's own number, and reported next to the QR. A link
+            // From the owner's own phone has no allowed number, so there is nothing to type there.
+            await new Promise((resolve) => setImmediate(resolve));
+            assert.deepEqual(pairingPhones, mode === 'other-phone' ? [owner] : []);
+            assert.equal(
+              (await transport.pairing!()).pairingCode,
+              mode === 'other-phone' ? 'A1B2C3D4' : undefined,
+            );
             assert.equal(sockets[0].config.logger?.level, 'silent');
             assert.equal(sockets[0].config.shouldSyncHistoryMessage?.({}), false);
             sockets[0].events.emit('connection.update', { qr: 'synthetic-qr' });
