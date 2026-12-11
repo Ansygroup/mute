@@ -36,3 +36,34 @@ test('with no stored choice there is no free connection and nothing is configure
   assert.equal(owner.configured, false);
   assert.equal(owner.current.provider, 'unconfigured');
 });
+
+test('a stored connection keeps the free tier out, so an existing account is unchanged', async (t) => {
+  const ownerId = `free-tier-stored-${randomUUID()}`;
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const owner = service(ownerId, async () => true);
+  t.after(async () => {
+    await owner.close();
+    await pool.end();
+  });
+  await owner.initialize();
+  const setup = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  await setup.query(
+    `INSERT INTO model_connections(id,owner_id,provider,method,label,models,managed,status,request_failures)
+     VALUES($1,$2,$3,$4,$5,$6,false,'connected','{}')`,
+    [
+      randomUUID(),
+      ownerId,
+      'compatible',
+      'api_key',
+      'My own server',
+      JSON.stringify([
+        { choice: { id: 'local-model', name: 'local-model', efforts: ['off'] }, spec: {} },
+      ]),
+    ],
+  );
+  await setup.end();
+  const fresh = service(ownerId, async () => true);
+  t.after(() => fresh.close());
+  await fresh.initialize();
+  assert.notEqual(fresh.current.name, 'openai-fast');
+});
