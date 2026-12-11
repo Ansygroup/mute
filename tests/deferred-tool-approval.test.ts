@@ -124,10 +124,26 @@ const payment = {
 
 const paymentUrl = '/payments/123e4567-e89b-12d3-a456-426614174000';
 
-const requestPayment = (asked: unknown[]) => async (request: unknown) => {
-  asked.push(request);
-  return { url: paymentUrl, question: 'Approve the payment?', action: 'Submit the checkout' };
-};
+const requestPayment =
+  (
+    asked: unknown[],
+    url: string | null = paymentUrl,
+    question = 'Approve the payment?',
+    action = 'Submit the checkout',
+  ) =>
+  async (request: unknown) => {
+    asked.push(request);
+    return { url: url ?? undefined, question, action };
+  };
+
+const loading = [
+  { tool: { name: 'mute_tool_search', arguments: { query: 'pay' } } },
+  { tool: { name: 'pay', arguments: payment } },
+  { text: 'Waiting for the owner.' },
+];
+
+const stopped = (result: { status: string }) =>
+  result as unknown as { status: string; message?: string };
 
 test('a deferred tool cannot run until the search loads it', async (t) => {
   const asked: unknown[] = [];
@@ -150,11 +166,7 @@ test('a deferred payment tool still stops for the owner after the search loads i
   const { requests, events, result } = await runScripted(
     t,
     'Buy the one item in the cart.',
-    [
-      { tool: { name: 'mute_tool_search', arguments: { query: 'pay' } } },
-      { tool: { name: 'pay', arguments: payment } },
-      { text: 'Waiting for the owner.' },
-    ],
+    loading,
     { requestPayment: requestPayment(asked) },
   );
 
@@ -169,14 +181,9 @@ test('a deferred payment tool still stops for the owner after the search loads i
     'waiting_credentials',
     'the turn waits for the owner instead of submitting',
   );
-  const waiting = result as unknown as { status: string; message?: string };
+  assert.match(stopped(result).message ?? '', /Approve the payment\?/, 'the owner is asked');
   assert.match(
-    waiting.message ?? '',
-    /Approve the payment\?/,
-    'the owner is asked the payment question',
-  );
-  assert.match(
-    waiting.message ?? '',
+    stopped(result).message ?? '',
     /\/payments\/[a-f0-9-]{36}/,
     'the question carries the private approval link, not a card form',
   );
@@ -184,4 +191,44 @@ test('a deferred payment tool still stops for the owner after the search loads i
     events.includes('agent_waiting'),
     'the turn ends waiting for the owner instead of finishing',
   );
+});
+
+test('a payment stops for the owner before its approval link is judged', async (t) => {
+  for (const item of [
+    {
+      url: 'https://pay.example/approve',
+      question: undefined,
+      action: undefined,
+      reported: 'is malformed',
+    },
+    { url: null, question: undefined, action: undefined, reported: 'is missing' },
+    { url: paymentUrl, question: '', action: undefined, reported: undefined },
+    { url: paymentUrl, question: undefined, action: '', reported: 'cannot be shown' },
+  ] as const) {
+    const asked: unknown[] = [];
+    const { result } = await runScripted(t, 'Buy the one item in the cart.', loading, {
+      requestPayment: requestPayment(asked, item.url, item.question, item.action),
+    });
+    const label = `${item.url}/${item.question === '' ? 'no question' : 'question'}/${item.action === '' ? 'no action' : 'action'}`;
+    const waiting = stopped(result);
+
+    // The stop is on the payment intent, so nothing about the link can be what skips it.
+    assert.equal(asked.length, 1, `${label}: the payment was prepared`);
+    assert.equal(waiting.status, 'waiting_credentials', `${label}: the owner is asked first`);
+    if (item.reported) {
+      assert.match(
+        waiting.message ?? '',
+        new RegExp(`Approve the payment\\?[\\s\\S]*approval link ${item.reported}`),
+        `${label}: the question comes first and the problem is reported after it`,
+      );
+      assert.doesNotMatch(waiting.message ?? '', /\/payments\//, `${label}: no unusable link`);
+    } else {
+      // A question Mute cannot render still stops, and the usable link is still shown.
+      assert.match(
+        waiting.message ?? '',
+        /A payment is waiting for your approval\.[\s\S]*\/payments\/[a-f0-9-]{36}/,
+        `${label}: the stop survives an empty question`,
+      );
+    }
+  }
 });
