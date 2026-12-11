@@ -142,3 +142,24 @@ test('only the allowed tools of a server that carries an allowlist reach the mod
   const all = mcpToolNames([open as never])[0]?.tools.map((entry) => entry.tool.name);
   assert.deepEqual(all, ['web_site_open', 'web_site_capture', 'web_site_sign_in']);
 });
+
+test('the tool that reopens a toolset is not offered, so the allowlist cannot be widened from inside', () => {
+  // Measured on 2026-12-11: in restricted mode enable_toolset still accepted native, runtime,
+  // Browser and application, and the tool list grew from 29 to 35 with the capture tools back.
+  assert.equal(craftToolAllowed('enable_toolset'), false);
+  assert.equal(craftToolAllowed('list_toolsets'), true, 'reading the toolset list is harmless');
+  const server = {
+    connectionId: 'c1',
+    pathId: 'p1',
+    service: 'mcp-0123456789abcdef01234567',
+    name: 'Craft Anything',
+    accountName: 'this machine',
+    allowlist: [...craftBridgeTools],
+    tools: [
+      { name: 'list_toolsets', description: 'list', inputSchema: { type: 'object' } },
+      { name: 'enable_toolset', description: 'enable', inputSchema: { type: 'object' } },
+    ],
+  };
+  const offered = mcpToolNames([server as never])[0]?.tools.map((entry) => entry.tool.name);
+  assert.deepEqual(offered, ['list_toolsets']);
+});
