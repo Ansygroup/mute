@@ -34,6 +34,9 @@ export function assignShards(files: TestFile[], shards: number): string[][] {
  */
 export const liveTests = [
   'tests/browser-live.test.ts',
+  // Bundles the bridge the way the image does and runs it, so it needs a browser as much as the
+  // Live browser tests do, and it starts one daemon per run.
+  'tests/browser-local-live.test.ts',
   'tests/browser-sign-in.test.ts',
   'tests/download-delivery.test.ts',
   'tests/downloads.test.ts',
