@@ -27,6 +27,7 @@ import type {
 import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
+import { blockedSendNotice } from '../../shared/composer-notice';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
 import { integrationMetadata, integrationServices } from '../../shared/integrations';
@@ -438,6 +439,7 @@ export function Chat({
     [connections],
   );
   const [text, setDraftText] = useState('');
+  const [blockedSend, setBlockedSend] = useState<string>();
   function setText(value: SetStateAction<string>) {
     setDraftText(value);
     setReplyNotice('');
@@ -2957,6 +2959,9 @@ export function Chat({
                   !recovering
                 }
                 busy={connected && working}
+                onBlockedSend={() =>
+                  setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
+                }
                 text={text}
                 setText={setText}
                 replyTo={replyTo}
@@ -2987,6 +2992,11 @@ export function Chat({
               />
             </Suspense>
           </div>
+          {blockedSend && !state.configuration.llmReady && (
+            <p role="status" className="composer-blocked-note">
+              {blockedSend}
+            </p>
+          )}
           {!state.configuration.llmReady &&
             !working &&
             !sending &&
