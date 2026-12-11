@@ -90,7 +90,7 @@ The shard runs its files in **one** Node process, one after another: the `check-
 
 **What the bridge itself offers.** The bridge is `craft-anything-cli mcp` published on loopback by `supergateway`. Since the command runs with `--restricted --allow-web` and without `--all-tools`, `--allow-run` or `--allow-capture`, the server does not offer a tool that runs code or changes the device, so the allowlist is the second gate rather than the only one.
 
-**Measured on 2026-12-11**, `MUTE_CRAFT_BRIDGE_LIVE=1 npx tsx --test tests/craft-bridge-address.test.ts`:
+**Measured on 2026-12-11**, `node scripts/check-craft-bridge.mjs`, which starts the real bridge and reads the machine's own listening table:
 
 ```
 LISTEN 0      511        127.0.0.1:8420      0.0.0.0:*    users:(("MainThread",pid=1028,fd=21))
