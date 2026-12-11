@@ -43,8 +43,8 @@ test('a journal that cannot be written does not throw', async () => {
   await recordRequest('anything', '/dev/null/not-a-directory/requests.jsonl');
 });
 
-// The file holds the owner's own words, so it is private to them and it cannot grow forever: these
-// two properties are the difference between a measurement aid and a leak or a full disk.
+// The file holds the owner's own words, so it is private to them and it cannot grow forever.
+// These two properties are the difference between a measurement aid and a leak or a full disk.
 test('the journal file is private to the owner, and an existing wide file is tightened', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'journal-'));
   const path = join(dir, 'requests.jsonl');
