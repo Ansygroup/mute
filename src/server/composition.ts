@@ -3520,9 +3520,9 @@ async function initializeApplication(
     developerIds,
     turnTraceIds,
     start: welcome,
-    // Finishing setup does not need a model: a first run has to be able to reach the chat page
-    // with no provider and be told there, rather than stop at the last step with a 409. Actions
-    // that need a model (sending a message) still refuse on their own.
+    // Finishing setup does not need a model. A first run has to reach the chat page with no
+    // provider and be told there, rather than stop at the last step with a 409. Anything that
+    // needs a model, such as sending a message, still refuses on its own.
     onboardingMissing: async () => null,
     traces: adapters.traces?.available ?? false,
     onTraces: (enabled) => adapters.traces?.configure({ enabled }),
