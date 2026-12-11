@@ -85,7 +85,10 @@ import { agentModels, defaultEffort, defaultModel } from '../shared/model-defaul
 import { createChatSdkTransport } from '../providers/chat-sdk/index.ts';
 import { combineMessagingTransports } from '../providers/chat-sdk/combined.ts';
 import { createChatSdkSetupVerifier } from '../providers/chat-sdk/settings.ts';
-import { createContainerBrowserComputer } from '../providers/container-browser/index.ts';
+import {
+  createContainerBrowserComputer,
+  createLocalBrowserComputer,
+} from '../providers/container-browser/index.ts';
 import { createAccountSessions, withAccountLock } from './account-sessions.ts';
 import { createComposioProvider } from '../providers/composio/integrations.ts';
 import { createComposioProxy } from '../providers/composio/proxy.ts';

@@ -36,6 +36,8 @@ export function serviceEnvironment(): NodeJS.ProcessEnv {
       'TEMP',
       'TMP',
       'NOD_WSL_DISTRIBUTION',
+      // The control socket a single-image deployment puts the browser on. A path, not a secret.
+      'NOD_BROWSER_SOCKET',
     ].flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
   );
 }

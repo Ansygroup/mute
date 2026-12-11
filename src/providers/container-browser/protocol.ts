@@ -4,6 +4,17 @@ import { browserHandoffInput } from '../../shared/browser-handoff.ts';
 import { fileBytes } from '../../shared/files.ts';
 
 export const browserSocketPath = '/data/control.sock';
+
+/**
+ * Where the bridge connects, when the deployment puts the control socket somewhere else.
+ *
+ * A single-image deployment runs the worker and the bridge in one container, and the socket is a
+ * path in that image rather than the browser container's `/data/control.sock`. Read once, at the
+ * bridge's entry point, so nothing else in the protocol has to know about it.
+ */
+export function bridgeSocketPath(env: NodeJS.ProcessEnv = process.env): string {
+  return env.NOD_BROWSER_SOCKET?.trim() || browserSocketPath;
+}
 export const responseBytes = 17 * 1024 * 1024;
 export const imageBytes = 12 * 1024 * 1024;
 export const transferBytes = 4 * 1024 * 1024;
