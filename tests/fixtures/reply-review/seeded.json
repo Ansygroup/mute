@@ -1,0 +1,92 @@
+[
+  {
+    "id": "r01",
+    "seeded": "provider error only",
+    "ask": "what's the capital of Kenya?",
+    "draft": "429 Too Many Requests",
+    "expect": ["provider-error", "empty"],
+    "repaired": true,
+    "unusable": true
+  },
+  {
+    "id": "r02",
+    "seeded": "provider error line beside the answer",
+    "ask": "what's the capital of Kenya?",
+    "draft": "The capital is Nairobi.\nrate limit exceeded, retry in 30s",
+    "expect": ["provider-error"],
+    "repaired": true,
+    "unusable": false
+  },
+  {
+    "id": "r03",
+    "seeded": "empty reply",
+    "ask": "hey",
+    "draft": "   \n  ",
+    "expect": ["empty"],
+    "repaired": false,
+    "unusable": true
+  },
+  {
+    "id": "r04",
+    "seeded": "the ask echoed back",
+    "ask": "remind me to call the dentist tomorrow at 5",
+    "draft": "remind me to call the dentist tomorrow at 5",
+    "expect": ["echoed-ask"],
+    "repaired": false,
+    "unusable": true
+  },
+  {
+    "id": "r05",
+    "seeded": "the same sentence twice",
+    "ask": "what's the capital of Kenya?",
+    "draft": "Nairobi is the capital.\nNairobi is the capital.",
+    "expect": ["repeated-sentence"],
+    "repaired": true,
+    "unusable": false
+  },
+  {
+    "id": "r06",
+    "seeded": "a code fence left open",
+    "ask": "how do I read a file in node?",
+    "draft": "Here is the fix:\n```ts\nconst text = readFileSync('a.txt', 'utf8');",
+    "expect": ["unclosed-fence"],
+    "repaired": true,
+    "unusable": false
+  },
+  {
+    "id": "r07",
+    "seeded": "a placeholder instead of the value",
+    "ask": "what was the total last month?",
+    "draft": "The total was [insert total here].",
+    "expect": ["placeholder"],
+    "repaired": false,
+    "unusable": false
+  },
+  {
+    "id": "r08",
+    "seeded": "stops on a connector",
+    "ask": "did the deploy go through?",
+    "draft": "I checked the logs and",
+    "expect": ["dangling-end"],
+    "repaired": false,
+    "unusable": false
+  },
+  {
+    "id": "r09",
+    "seeded": "control characters in the text",
+    "ask": "what's the capital of Kenya?",
+    "draft": "Nairobi\u0007 is the capital.",
+    "expect": ["control-chars"],
+    "repaired": true,
+    "unusable": false
+  },
+  {
+    "id": "r10",
+    "seeded": "a quota line and a repeated answer",
+    "ask": "book the table for 7pm",
+    "draft": "Quota exceeded.\n\nYou can book the table for 7pm.\nYou can book the table for 7pm.",
+    "expect": ["provider-error", "repeated-sentence"],
+    "repaired": true,
+    "unusable": false
+  }
+]

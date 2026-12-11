@@ -19,6 +19,8 @@ import {
   type RouterState,
 } from './router.ts';
 import { chainForDifficulty, freeTierChain } from './providers.ts';
+import { newestAsk } from './ask-text.ts';
+import { reviewAnswerBody } from '../reply-review.ts';
 import { journalRequest } from '../request-journal.ts';
 import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
@@ -344,23 +346,6 @@ export function keyedRetryRoute(
     .slice(0, Math.max(0, landing))
     .filter((provider) => attemptClass(provider) === 'keyed' && !attempted.includes(provider.name));
   return pickRoute(keyed, state, now, options);
-}
-
-/** The text of the newest user message: what this request is asking for. */
-function newestAsk(body: Record<string, unknown>): string {
-  const messages = Array.isArray(body.messages) ? body.messages : [];
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index] as { role?: string; content?: unknown };
-    if (message?.role !== 'user') continue;
-    const content = message.content;
-    if (typeof content === 'string') return content;
-    if (Array.isArray(content))
-      return content
-        .map((part: { text?: unknown }) => (typeof part?.text === 'string' ? part.text : ''))
-        .join('\n');
-    return '';
-  }
-  return '';
 }
 
 /**
@@ -775,7 +760,18 @@ export function registerFreeTierGateway(
           `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${route.state.lastReason ?? (timedOut ? 'timeout' : 'unknown')}`,
         );
       if (ok) {
-        const answer = sanitizeAnswer(text, body.model);
+        // Read the reply before it leaves: a provider can answer 200 with its own failure text, or
+        // With a draft that repeats itself or stops mid-sentence. The review repairs what it can,
+        // Names what it cannot in the log, and a reply with nothing usable left is not sent as an
+        // Answer at all. Only finding names and lengths are logged, never the reply's text.
+        const reviewed = reviewAnswerBody(text, newestAsk(body));
+        if (reviewed.findings.length)
+          console.warn(
+            `[free-tier] reply review ${route.provider.name}: ${reviewed.findings.map((finding) => finding.name).join(',')} repaired=${reviewed.repaired} chars=${reviewed.text.length}`,
+          );
+        if (reviewed.unusable)
+          return reply.code(502).type('application/json').send(unavailableBody());
+        const answer = sanitizeAnswer(reviewed.text, body.model);
         if (cacheOn) {
           cache.set(key, { at, status, body: answer });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
