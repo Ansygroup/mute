@@ -449,9 +449,9 @@ test(
       }
     };
     // The app saves to memory only when a model connection is selected, and the end-to-end app
-    // selects nothing. The connection itself is the app's own: it builds a managed connection from
-    // the provider key in its environment at startup. Selecting one of its models is the same
-    // choice a person makes in Settings, and the restart proves it was stored, not injected.
+    // Selects nothing. The connection itself is the app's own: it builds a managed connection from
+    // The provider key in its environment at startup. Selecting one of its models is the same
+    // Choice a person makes in Settings, and the restart proves it was stored, not injected.
     const store = await nod.query<{ model: string | null; messages: string | null }>(
       "SELECT to_regclass('model_connections')::text AS model, to_regclass('messages')::text AS messages",
     );
@@ -469,7 +469,7 @@ test(
     }>("SELECT id,provider,status,models FROM model_connections WHERE status='connected'");
     const wanted = process.env.LLM_PROVIDER;
     // Other providers the environment happens to carry would compete for the default selection,
-    // so this scenario keeps only the provider it was given a key for.
+    // So this scenario keeps only the provider it was given a key for.
     if (wanted) await nod.query('DELETE FROM model_connections WHERE provider<>$1', [wanted]);
     const connection =
       connections.find((row) => row.provider === wanted && row.models.length > 0) ??

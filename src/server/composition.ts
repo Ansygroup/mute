@@ -988,8 +988,8 @@ async function initializeApplication(
   await initializeDatabase();
   await adapters.initialize?.();
   // The model store is part of the app's own database, so it is initialized here and not only
-  // inside a caller's adapter bundle: a caller that supplies its own adapters still gets the
-  // store, in the schema this connection is on. A caller without a model service is unaffected.
+  // Inside a caller's adapter bundle: a caller that supplies its own adapters still gets the
+  // Store, in the schema this connection is on. A caller without a model service is unaffected.
   await adapters.models?.initialize();
   options.starting?.('threads');
   await initializeThreads();

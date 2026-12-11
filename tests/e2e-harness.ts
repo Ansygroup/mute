@@ -363,8 +363,8 @@ async function serve() {
         ? { memoryCurator: remembering, recallCurator: recalling }
         : {}),
       // The real curator needs the app's model service, and this scenario is the only one that
-      // asks for it: the service is built by the same factory the server uses, on this app's
-      // connection, so its store lands in this app's schema.
+      // Asks for it: the service is built by the same factory the server uses, on this app's
+      // Connection, so its store lands in this app's schema.
       ...(process.env.NOD_E2E_REAL_CURATOR === '1'
         ? { models: createModels(process.env, { changed: () => {} }).models }
         : {}),
