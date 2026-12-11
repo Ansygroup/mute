@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import pg from 'pg';
 import { createAccountStore } from '../src/server/account-store.ts';
 import { storedFreeTier } from '../src/server/free-tier-choice.ts';
-import { createModelService } from '../src/server/models.ts';
+import { createModelService, freeTierDefinition, freeTierUrl } from '../src/server/models.ts';
 import { createPiModelBackend } from '../src/providers/pi/models.ts';
 
 const origin = 'http://127.0.0.1:4310';
@@ -81,4 +81,16 @@ test('a choice that cannot be read answers no, so no connection is added', async
   } as unknown as pg.Pool;
   const read = storedFreeTier(unreadable, 'free-tier-wiring-unreadable');
   assert.equal(await read(), false);
+});
+
+test('the free connection carries the api and baseUrl a request needs, not an empty spec', () => {
+  const definition = freeTierDefinition();
+  assert.equal(definition.choice.id, 'openai-fast');
+  assert.deepEqual(Object.keys(definition.spec).length > 0, true);
+  assert.equal(definition.spec.api, 'openai-completions');
+  assert.equal(definition.spec.baseUrl, freeTierUrl);
+  assert.equal(definition.spec.provider, 'compatible');
+  assert.deepEqual(definition.spec.input, ['text']);
+  assert.equal(typeof definition.spec.contextWindow, 'number');
+  assert.equal(typeof definition.spec.maxTokens, 'number');
 });
