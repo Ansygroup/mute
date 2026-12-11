@@ -35,12 +35,16 @@ export function createLocalWorkspace(options: {
   const processes = localWorkspaceProcess(options.spawn ?? spawn, {
     workspaceRoot,
     tmp: options.tmp,
+    // Outside the task directory on purpose: a task cannot write here, so the group id it stops by
+    // Is the one Mute recorded, not one the task chose.
+    groupsRoot: join(options.dataRoot, 'groups'),
   });
   const command = async (threadId: string, args: string[], input: WorkspaceCommandInput) => {
     // The supervisor starts in the task's directory, and a container creates that path for the
     // Task; here nothing else does, so the driver does before the first command needs it.
     const directory = join(workspaceRoot, threadIdentity(threadId));
     await mkdir(directory, { recursive: true, mode: 0o700 });
+    await mkdir(join(options.dataRoot, 'groups'), { recursive: true, mode: 0o700 });
     return runWorkspaceCommand({ threadId, args, ...input, processes, workdir: directory });
   };
   const ready = options.ready;
