@@ -6,6 +6,7 @@ import {
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import type { Computer } from '../../ports/computer.ts';
+import { bridgeProgramPath } from './protocol.ts';
 import { serviceEnvironment } from '../process.ts';
 import { createBridgeComputer } from './client.ts';
 
@@ -46,13 +47,11 @@ export function containerBridgeProcess(
 
 /** The bridge started in this process's own container, for a deployment that has no Docker. */
 export function localBridgeProcess(launch: BrowserBridgeLauncher): BridgeProcesses {
+  const program = bridgeProgramPath();
   return {
-    launch: () => launch('node', ['/app/bridge.mjs'], { env: serviceEnvironment(), shell: false }),
+    launch: () => launch('node', [program], { env: serviceEnvironment(), shell: false }),
     launchPersistent: () =>
-      launch('node', ['/app/bridge.mjs', '--multiplex'], {
-        env: serviceEnvironment(),
-        shell: false,
-      }),
+      launch('node', [program, '--multiplex'], { env: serviceEnvironment(), shell: false }),
   };
 }
 
@@ -98,11 +97,35 @@ export function createLocalBrowserComputer(options: {
     timeoutMs: options.timeoutMs,
     drainTimeoutMs: options.drainTimeoutMs,
     ready: options.ready,
-    launch: () => launch('node', ['/app/bridge.mjs'], { env: serviceEnvironment(), shell: false }),
-    launchPersistent: () =>
-      launch('node', ['/app/bridge.mjs', '--multiplex'], {
-        env: serviceEnvironment(),
-        shell: false,
-      }),
+    ...localBridgeProcess(launch),
+  });
+}
+
+/**
+ * The browser driver this environment selects: the one it execs into a container, or the one it
+ * starts in its own container.
+ *
+ * The choice lives beside both drivers so it can be tested as a choice. A launcher that works on its
+ * own proves nothing about whether composition ever reaches it, which is how a deployment once
+ * shipped with the local driver built, tested and never selected.
+ */
+export function browserComputerFor(options: {
+  env: Record<string, string | undefined>;
+  dataRoot: string;
+  spawn?: BrowserBridgeLauncher;
+  ready?(signal?: AbortSignal): Promise<void>;
+}): Computer {
+  const container = options.env.BROWSER_CONTAINER?.trim() || 'nod-browser';
+  if (container === 'local')
+    return createLocalBrowserComputer({
+      dataRoot: options.dataRoot,
+      spawn: options.spawn,
+      ready: options.ready,
+    });
+  return createContainerBrowserComputer({
+    dataRoot: options.dataRoot,
+    container,
+    spawn: options.spawn,
+    ready: options.ready,
   });
 }
