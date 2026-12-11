@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
-import { freeTierTrainsOnPrompts } from '../../shared/free-tier';
+import { freeTierSettings, freeTierTrainsOnPrompts } from '../../shared/free-tier';
 import {
   Brain,
   Check,
@@ -37,6 +37,7 @@ import {
   repriceUsd,
 } from '../../shared/models';
 import { analyticsForCurrentSession } from '../lib/analytics';
+import { api, errorMessage } from '../lib/api';
 import { money } from '../lib/money';
 import { ModelSentences } from './model-choices';
 import {
@@ -444,6 +445,7 @@ type ModelPanel =
 
 export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean): void } = {}) {
   const models = useModels();
+  const [freeBusy, setFreeBusy] = useState(false);
   const keyErrorId = useId();
   const [panel, setPanel] = useState<ModelPanel | null>(null);
   const [key, setKey] = useState('');
@@ -548,8 +550,26 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
   if (!models.data) return models.loading ? <Loading /> : <Notice>{models.error}</Notice>;
   const data = models.data;
   const connections = data.connections.filter(
-    (connection) => !modelProviderInfo[connection.provider].speechOnly,
+    (connection) =>
+      !modelProviderInfo[connection.provider].speechOnly && connection.id !== 'free-tier',
   );
+  const freeTier = data.freeTier === true;
+  async function setFreeTier(chosen: boolean) {
+    if (freeBusy) return;
+    setFreeBusy(true);
+    models.setError('');
+    try {
+      await api('/api/account', {
+        method: 'PATCH',
+        body: JSON.stringify({ freeTier: chosen }),
+      });
+      await models.refresh();
+    } catch (error) {
+      models.setError(errorMessage(error));
+    } finally {
+      setFreeBusy(false);
+    }
+  }
   const providers = modelProviders.filter((provider) =>
     connections.some((connection) => connection.provider === provider),
   );
@@ -590,6 +610,23 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
           </Button>
         )}
       </div>
+      {freeTier && (
+        <div className="model-service model-free-tier">
+          <div className="model-service-identity">
+            <strong>{freeTierSettings.name}</strong>
+            <span>{freeTierSettings.note}</span>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={freeBusy}
+            onClick={() => void setFreeTier(false)}
+          >
+            {freeBusy ? 'Turning off…' : freeTierSettings.off}
+          </Button>
+        </div>
+      )}
       <div className="model-services">
         {providers.map((provider) => {
           const accounts = connections.filter((connection) => connection.provider === provider);
@@ -628,6 +665,16 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
       {!connections.length && (
         <div className="model-empty-state">
           <p>Use your plan, an API key or your own model server.</p>
+          {!freeTier && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={freeBusy}
+              onClick={() => void setFreeTier(true)}
+            >
+              {freeBusy ? 'Turning on…' : freeTierSettings.on}
+            </Button>
+          )}
           <Button
             type="button"
             variant="secondary"

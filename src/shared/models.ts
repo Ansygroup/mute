@@ -288,6 +288,8 @@ export interface ModelsResponse {
   trainingAck?: string[];
   light: ModelSelection | null;
   unpricedPreparationModel?: string;
+  /** True when the owner stored the free-tier choice, so the models page can show it. */
+  freeTier?: boolean;
 }
 
 export interface ModelWorkspace {

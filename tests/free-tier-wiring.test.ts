@@ -35,6 +35,7 @@ test('a stored free-tier choice reaches the model service as a connection', asyn
   assert.equal(owner.configured, true);
   assert.equal(owner.current.provider, 'compatible');
   assert.equal(owner.current.name, 'openai-fast');
+  assert.equal(owner.view().freeTier, true);
 });
 
 test('an owner who made no choice gets no free connection from the store', async (t) => {
@@ -48,6 +49,7 @@ test('an owner who made no choice gets no free connection from the store', async
   await owner.initialize();
   assert.equal(owner.configured, false);
   assert.equal(owner.current.provider, 'unconfigured');
+  assert.equal(owner.view().freeTier, undefined);
 });
 
 test('a choice stored after the service started is picked up by a reload', async (t) => {
@@ -68,6 +70,7 @@ test('a choice stored after the service started is picked up by a reload', async
   await store.update(ownerId, { freeTier: false });
   await owner.reload();
   assert.equal(owner.configured, false);
+  assert.equal(owner.view().freeTier, undefined);
 });
 
 test('a choice that cannot be read answers no, so no connection is added', async () => {
