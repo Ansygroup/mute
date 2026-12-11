@@ -54,6 +54,13 @@ test('equals ignores the spaces a model puts around a comma', async () => {
   assert.notEqual(await checkAnswer(byId('s7'), '1, 2, 5, 10'), undefined);
 });
 
+test('s1 accepts both correct sets of primary colours', async () => {
+  assert.equal(await checkAnswer(byId('s1'), 'red, green, blue'), undefined);
+  assert.equal(await checkAnswer(byId('s1'), 'red, yellow, blue'), undefined);
+  assert.notEqual(await checkAnswer(byId('s1'), 'red, yellow, green'), undefined);
+  assert.match(byId('s1').note ?? '', /Two answers are correct/);
+});
+
 test('the word-count check counts the answer, not the prompt', async () => {
   assert.equal(await checkAnswer(byId('s4'), 'The fox jumps over dog'), undefined);
   assert.match((await checkAnswer(byId('s4'), 'The fox jumps')) ?? '', /expected 5 words, got 3/);

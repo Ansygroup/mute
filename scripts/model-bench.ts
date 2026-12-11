@@ -32,6 +32,8 @@ export interface BenchTask {
   kind: 'text' | 'code';
   prompt: string;
   check: { type: CheckType; value: string };
+  /** Anything a reader of the set needs to know, such as a second correct answer. */
+  note?: string;
 }
 
 export interface TaskResult {

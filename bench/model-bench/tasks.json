@@ -88,8 +88,9 @@
       "prompt": "List the three primary colours, comma separated, lowercase, nothing else.",
       "check": {
         "type": "regex",
-        "value": "red\\W+green\\W+blue"
-      }
+        "value": "(?=[\\s\\S]*red)(?=[\\s\\S]*(?:green|yellow))(?=[\\s\\S]*blue)"
+      },
+      "note": "Two answers are correct here: red, green and blue for light, and red, yellow and blue for paint. The check accepts either set, so a correct answer is not recorded as a model failure."
     },
     {
       "id": "s2",
