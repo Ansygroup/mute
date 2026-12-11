@@ -57,6 +57,26 @@ export function artifactView(row: Record<string, any>): Artifact {
     url: `/api/artifacts/${row.id}`,
   };
 }
+
+export type ArtifactVersionSource = 'upload' | 'publish' | 'store' | 'restore';
+export const artifactVersionLimit = 20;
+export interface ArtifactVersionView {
+  version: number;
+  size: number;
+  mimeType: string;
+  source: ArtifactVersionSource;
+  createdAt: string;
+}
+
+export function artifactVersionView(row: Record<string, any>): ArtifactVersionView {
+  return {
+    version: row.version,
+    size: row.size,
+    mimeType: row.mime_type,
+    source: row.source,
+    createdAt: row.created_at,
+  };
+}
 async function readLocal(path: string, size: number) {
   const file = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
@@ -105,17 +125,73 @@ export function createArtifactService(options: {
       if (!(await lstat(parent)).isDirectory()) throw unavailable();
     }
   }
+  const versionLocation = (id: string, version: number) => join(directory, `${id}.${version}`);
+  const ownedPath = (id: string, value: unknown) => {
+    if (typeof value !== 'string') return undefined;
+    for (const base of [location(id), join(legacyDirectory, id)]) {
+      if (value === base) return { path: value, version: 1 };
+      if (value.startsWith(base + '.')) {
+        const suffix = value.slice(base.length + 1);
+        if (/^[1-9][0-9]{0,6}$/.test(suffix)) return { path: value, version: Number(suffix) };
+      }
+    }
+    return undefined;
+  };
   function storagePath(row: Record<string, any>) {
     if (
       !z.uuid().safeParse(row.id).success ||
-      (row.storage_path !== location(row.id) &&
-        row.storage_path !== join(legacyDirectory, row.id)) ||
       !Number.isInteger(row.size) ||
       row.size < 1 ||
       row.size > fileBytes
     )
       throw unavailable();
-    return row.storage_path as string;
+    const owned = ownedPath(row.id, row.storage_path);
+    if (!owned) throw unavailable();
+    return owned.path;
+  }
+  function versionStoragePath(row: Record<string, any>) {
+    if (
+      !z.uuid().safeParse(row.artifact_id).success ||
+      !Number.isInteger(row.version) ||
+      row.version < 1 ||
+      !Number.isInteger(row.size) ||
+      row.size < 1 ||
+      row.size > fileBytes
+    )
+      throw unavailable();
+    const owned = ownedPath(row.artifact_id, row.storage_path);
+    if (!owned || owned.version !== row.version) throw unavailable();
+    return owned.path;
+  }
+  async function removeFiles(paths: string[]) {
+    for (const path of new Set(paths)) await unlink(path).catch(() => {});
+  }
+  async function nextVersion(client: Pick<PoolClient, 'query'>, id: string) {
+    const row = (
+      await client.query(
+        'SELECT COALESCE(max(version),0)+1 AS version FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2',
+        [options.ownerId, id],
+      )
+    ).rows[0];
+    const version = Number(row.version);
+    if (!Number.isInteger(version) || version < 1) throw unavailable();
+    return version;
+  }
+  async function pruneVersions(client: Pick<PoolClient, 'query'>, id: string) {
+    const rows = (
+      await client.query(
+        `DELETE FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2 AND version <= (
+           SELECT COALESCE(max(version),0) - $3 FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2
+         ) RETURNING storage_path`,
+        [options.ownerId, id, artifactVersionLimit],
+      )
+    ).rows;
+    return rows.map((row) => String(row.storage_path));
+  }
+  async function readVersion(row: Record<string, any>) {
+    const path = versionStoragePath(row);
+    await checkDirectory(dirname(path));
+    return readLocal(path, row.size);
   }
   function checkRow(row: Record<string, any>) {
     if (row.deleting_at) throw unavailable();
@@ -160,13 +236,13 @@ export function createArtifactService(options: {
     database?: Pick<PoolClient, 'query'>,
     onCreated?: (cleanup: () => Promise<void>) => void,
     temporary = false,
+    source: ArtifactVersionSource = temporary ? 'upload' : 'store',
   ): Promise<Artifact> {
     if (!bytes.length || bytes.length > fileBytes)
       throw Object.assign(
         new Error(`Files must be between 1 byte and ${fileBytes / 1024 / 1024} MB.`),
         { statusCode: 400 },
       );
-    const id = randomUUID();
     const safeName = fileName(basename(name).replace(/[\r\n\x00-\x1f]/g, '')) || 'file';
     const store = async (client: Pick<PoolClient, 'query'>) => {
       if (
@@ -179,43 +255,73 @@ export function createArtifactService(options: {
         ).rowCount
       )
         throw new Error('The conversation is unavailable.');
+      const existing =
+        source === 'publish'
+          ? (
+              await client.query(
+                `SELECT id FROM artifacts WHERE owner_id=$1 AND thread_id IS NOT DISTINCT FROM $2::uuid
+                   AND name=$3 AND expires_at IS NULL AND deleting_at IS NULL
+                 ORDER BY id LIMIT 1 FOR UPDATE`,
+                [options.ownerId, threadId || null, safeName],
+              )
+            ).rows[0]
+          : undefined;
+      const id = (existing?.id as string | undefined) ?? randomUUID();
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
         `artifact:${options.ownerId}:${id}`,
       ]);
       await checkDirectory(directory, true);
+      const version = await nextVersion(client, id);
+      const path = version === 1 ? location(id) : versionLocation(id, version);
       try {
-        await writeFile(location(id), bytes, { mode: 0o600, flag: 'wx' });
-        const result = await client.query(
-          `INSERT INTO artifacts(id,owner_id,thread_id,name,mime_type,size,storage_path,expires_at)
-           VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8 THEN clock_timestamp()+interval '24 hours' END) RETURNING *`,
-          [
-            id,
-            options.ownerId,
-            threadId || null,
-            safeName,
-            mimeType,
-            bytes.length,
-            location(id),
-            temporary,
-          ],
+        await writeFile(path, bytes, { mode: 0o600, flag: 'wx' });
+        const row = existing
+          ? (
+              await client.query(
+                `UPDATE artifacts SET storage_path=$3,size=$4,mime_type=$5,
+                   expires_at=CASE WHEN $6 THEN expires_at ELSE NULL END
+                 WHERE owner_id=$1 AND id=$2 RETURNING *`,
+                [options.ownerId, id, path, bytes.length, mimeType, source === 'upload'],
+              )
+            ).rows[0]
+          : (
+              await client.query(
+                `INSERT INTO artifacts(id,owner_id,thread_id,name,mime_type,size,storage_path,expires_at)
+                 VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8 THEN clock_timestamp()+interval '24 hours' END) RETURNING *`,
+                [
+                  id,
+                  options.ownerId,
+                  threadId || null,
+                  safeName,
+                  mimeType,
+                  bytes.length,
+                  path,
+                  temporary,
+                ],
+              )
+            ).rows[0];
+        await client.query(
+          `INSERT INTO artifact_versions(id,artifact_id,owner_id,version,storage_path,size,mime_type,source)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [randomUUID(), id, options.ownerId, version, path, bytes.length, mimeType, source],
         );
+        const pruned = await pruneVersions(client, id);
         onCreated?.(async () => {
           const stored = await options.database.query(
-            'SELECT 1 FROM artifacts WHERE id=$1 AND owner_id=$2',
-            [id, options.ownerId],
+            'SELECT 1 FROM artifact_versions WHERE artifact_id=$1 AND version=$2 AND owner_id=$3',
+            [id, version, options.ownerId],
           );
-          if (!stored.rowCount)
-            await unlink(location(id)).catch((error: NodeJS.ErrnoException) => {
-              if (error.code !== 'ENOENT') throw error;
-            });
+          if (!stored.rowCount) await removeFiles([path]);
         });
-        return artifactView(result.rows[0]);
+        return { artifact: artifactView(row), pruned };
       } catch (error) {
-        await unlink(location(id)).catch(() => {});
+        await removeFiles([path]);
         throw error;
       }
     };
-    return database ? store(database) : transact(store);
+    const stored = database ? await store(database) : await transact(store);
+    await removeFiles(stored.pruned);
+    return stored.artifact;
   }
   function storeUpload(bytes: Buffer, name: string, mimeType: string) {
     return storeArtifact(bytes, name, mimeType, undefined, undefined, undefined, true);
@@ -300,7 +406,74 @@ export function createArtifactService(options: {
       threadId,
       database,
       onCreated,
+      false,
+      'publish',
     );
+  }
+  async function listVersions(id: string) {
+    z.uuid().parse(id);
+    const artifact = (
+      await options.database.query(
+        'SELECT * FROM artifacts WHERE id=$1 AND owner_id=$2 AND deleting_at IS NULL',
+        [id, options.ownerId],
+      )
+    ).rows[0];
+    if (!artifact) throw unavailable();
+    const versions = (
+      await options.database.query(
+        'SELECT * FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2 ORDER BY version DESC',
+        [options.ownerId, id],
+      )
+    ).rows;
+    return { artifact: artifactView(artifact), versions: versions.map(artifactVersionView) };
+  }
+  async function restoreVersion(id: string, version: number) {
+    z.uuid().parse(id);
+    if (!Number.isInteger(version) || version < 1) throw unavailable();
+    const restored = await transact(async (client) => {
+      const artifact = (
+        await client.query(
+          'SELECT id FROM artifacts WHERE id=$1 AND owner_id=$2 AND deleting_at IS NULL FOR UPDATE',
+          [id, options.ownerId],
+        )
+      ).rows[0];
+      if (!artifact) throw unavailable();
+      const source = (
+        await client.query(
+          'SELECT * FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2 AND version=$3',
+          [options.ownerId, id, version],
+        )
+      ).rows[0];
+      if (!source) throw unavailable();
+      const bytes = await readVersion(source);
+      const next = await nextVersion(client, id);
+      const path = versionLocation(id, next);
+      try {
+        await writeFile(path, bytes, { mode: 0o600, flag: 'wx' });
+        const row = (
+          await client.query(
+            `UPDATE artifacts SET storage_path=$3,size=$4,mime_type=$5,expires_at=NULL
+             WHERE owner_id=$1 AND id=$2 RETURNING *`,
+            [options.ownerId, id, path, bytes.length, source.mime_type],
+          )
+        ).rows[0];
+        await client.query(
+          `INSERT INTO artifact_versions(id,artifact_id,owner_id,version,storage_path,size,mime_type,source)
+           VALUES($1,$2,$3,$4,$5,$6,$7,'restore')`,
+          [randomUUID(), id, options.ownerId, next, path, bytes.length, source.mime_type],
+        );
+        return {
+          artifact: artifactView(row),
+          version: next,
+          pruned: await pruneVersions(client, id),
+        };
+      } catch (error) {
+        await removeFiles([path]);
+        throw error;
+      }
+    });
+    await removeFiles(restored.pruned);
+    return { artifact: restored.artifact, version: restored.version };
   }
   async function readThreadArtifacts(
     threadId: string,
@@ -344,6 +517,8 @@ export function createArtifactService(options: {
     const counts = { removed: 0, orphans: 0, failed: 0 };
     const eligible = `a.owner_id=$1 AND a.thread_id IS NULL
       AND (a.deleting_at IS NOT NULL OR a.expires_at<=clock_timestamp())
+      AND NOT EXISTS (SELECT 1 FROM artifact_versions v WHERE v.owner_id=$1
+        AND v.artifact_id=a.id AND v.source<>'upload')
       AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.owner_id=$1
         AND m.attachments @> jsonb_build_array(jsonb_build_object('id',a.id::text)))`;
     try {
@@ -357,7 +532,7 @@ export function createArtifactService(options: {
       for (const { id } of candidates) {
         if (closed || Date.now() >= deadline) break;
         try {
-          const row = await transact(async (client) => {
+          const locked = await transact(async (client) => {
             const row = (
               await client.query(
                 `SELECT a.* FROM artifacts a WHERE ${eligible} AND a.id=$2 FOR UPDATE SKIP LOCKED`,
@@ -369,17 +544,28 @@ export function createArtifactService(options: {
               'UPDATE artifacts SET deleting_at=clock_timestamp() WHERE owner_id=$1 AND id=$2',
               [options.ownerId, id],
             );
-            return row;
+            const versions = (
+              await client.query(
+                'SELECT storage_path FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2',
+                [options.ownerId, id],
+              )
+            ).rows.map((version) => String(version.storage_path));
+            return { row, versions };
           });
-          if (!row) continue;
-          const path = storagePath(row);
-          try {
-            await checkDirectory(dirname(path));
-            if (!(await lstat(path)).isFile()) throw unavailable();
-            await unlink(path);
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+          if (!locked) continue;
+          for (const path of [...new Set([...locked.versions, storagePath(locked.row)])]) {
+            try {
+              await checkDirectory(dirname(path));
+              if (!(await lstat(path)).isFile()) throw unavailable();
+              await unlink(path);
+            } catch (error) {
+              if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+            }
           }
+          await options.database.query(
+            'DELETE FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2',
+            [options.ownerId, id],
+          );
           const removed = await options.database.query(
             'DELETE FROM artifacts WHERE owner_id=$1 AND id=$2 AND deleting_at IS NOT NULL',
             [options.ownerId, id],
@@ -460,6 +646,8 @@ export function createArtifactService(options: {
     resolvePublication,
     readArtifact,
     readThreadArtifacts,
+    listVersions,
+    restoreVersion,
     renewUploads,
     retainArtifacts,
     sweep,

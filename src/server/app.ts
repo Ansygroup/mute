@@ -1111,6 +1111,17 @@ export async function createApp(dependencies: AppDependencies = {}) {
     if (!rows[0]) return reply.code(404).send({ error: 'File not found.' });
     return artifactView(rows[0]);
   });
+  app.get<{ Params: { id: string } }>('/api/artifacts/:id/versions', async (request) =>
+    artifacts.listVersions(request.params.id),
+  );
+  app.post<{ Params: { id: string; version: string } }>(
+    '/api/artifacts/:id/versions/:version/restore',
+    async (request) => {
+      if (!/^[1-9][0-9]{0,6}$/.test(request.params.version))
+        throw Object.assign(new Error('File not found.'), { statusCode: 404 });
+      return artifacts.restoreVersion(request.params.id, Number(request.params.version));
+    },
+  );
   app.get<{ Params: { id: string } }>('/api/artifacts/:id', async (request, reply) => {
     const result = await pool.query(
       'SELECT * FROM artifacts WHERE id=$1 AND owner_id=$2 AND deleting_at IS NULL',
