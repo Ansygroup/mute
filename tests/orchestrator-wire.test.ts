@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { runOrchestrated } from '../src/server/orchestrator/wire.ts';
 import { awaitWorkerTurn, enqueueWorkerTurn } from '../src/server/orchestrator/turns.ts';
+import { countingSlots } from '../src/server/orchestrator/limits.ts';
 
 const tasks = [
   { id: 'one', title: 'First', approach: 'Do the first thing' },
@@ -167,4 +168,28 @@ test('a worker turn without a source id of its own is refused before it is enque
     /needs a source id of its own/,
   );
   assert.equal(called, false);
+});
+
+test('a released slot goes to the worker already waiting, never to a third caller', async () => {
+  const gate = countingSlots(1);
+  let inside = 0;
+  let peak = 0;
+  const enter = async () => {
+    const release = await gate.acquire();
+    inside += 1;
+    peak = Math.max(peak, inside);
+    return () => {
+      inside -= 1;
+      release();
+    };
+  };
+  const first = await enter();
+  const second = enter();
+  first();
+  const third = enter();
+  await second;
+  await Promise.resolve();
+  assert.equal(peak, 1);
+  assert.equal(inside, 1);
+  void third;
 });
