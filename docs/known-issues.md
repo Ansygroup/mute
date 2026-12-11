@@ -28,3 +28,37 @@ followed by `✖ tests/local-voice.test.ts (1776.295382ms)`. The file's duration
 **Not established.** The cause. The assertion is Node's, raised while a scope closes with an async callback still pending, so it points at a handle that outlives the test rather than at a test. Nothing here reproduces it, so no fix is claimed and no Node version is pinned for it.
 
 **If it happens again.** Open the shard's job log and take the file the runner names plus the timestamps of the assertion and the file's start. Do not retry it away and do not pin the Node version: a green run from either would hide the cause instead of finding it. The shard file list is size-balanced (`scripts/test-shard.ts`), so it moves when a test file's size changes; regenerate the list from the commit that failed before trying to reproduce it.
+
+## A queued turn's drain job is gone between two statements on the same thread
+
+**Fingerprint.** The shard reports `tests/thread.test.ts` and its parent test, not the subtest:
+
+```
+✖ one thread runs every turn in order on the same session and workspace (58165.478132ms)
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+```
+
+and inside it the failing subtest is `a queued turn with no drain job runs after the queued-turn sweep`:
+
+```
+✖ a queued turn with no drain job runs after the queued-turn sweep (222.130062ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  1 !== 0
+```
+
+The subtest deletes the `thread-drain` job for the active thread from the `pgsql` boss schema, inserts a `queued` turn for that thread, and then asserts a `thread-drain` job for that thread exists again after the sweep. The `1 !== 0` is a job that was already there when the count was expected to be zero, or a second job where one was expected.
+
+**Seen.** Once in a job I read: job `149731903777` (`check-shard (1/3)`, run `48710270648`, head `7da2fd83`), 2026-12-11, in a shard whose other 957 tests passed. The same shard passed on `85068e02` and again on `b961dd2c` in the runs after it.
+
+**What was measured on 2026-12-11, and what was not.**
+
+| Condition                           | Result                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------- |
+| The same shard on `85068e02` (main) | green, no thread failure                                                   |
+| The same shard on `b961dd2c`        | green, no thread failure                                                   |
+| The failing job's own log           | the assertion only, no query text, no timing of the sweep that produced it |
+
+**Not established.** The cause. The subtest drives the queue through the real job table, so a sweep that runs between its delete and its insert, or a drain that claims the turn it just inserted, both produce this shape, and the log does not say which. Nothing here reproduces it, so no fix is claimed.
+
+**If it happens again.** Take the job id and the shard, and whether the failure landed on `tests/thread.test.ts:5367` or on the parent at `:67` only. Do not retry it away: the two green runs above are the evidence that it is intermittent, and a third green run would not add to that.
