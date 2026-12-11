@@ -250,6 +250,13 @@ export function pickRoute(
 ): Route | undefined {
   for (const provider of chain) {
     if (!providerConfigured(provider)) continue;
+    // A provider whose terms let it train on what it receives is an explicit choice, never a
+    // Default: it is skipped here, before a request is built for it, unless the caller allows
+    // Opt-in or the request is known to carry nothing of the owner's. Skipping before the call
+    // Rather than refusing after it means an unpermitted provider costs no latency and sees no
+    // Content at all.
+    if (provider.trainingPolicy === 'yes' && !options.allowOptIn && options.ownerContent !== false)
+      continue;
     if (isRetired(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {
       const entry = keyState(state, provider, key, now);
