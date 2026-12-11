@@ -10,7 +10,15 @@ import type { RunWorker, SlotGate } from './dispatch.ts';
  */
 export const maxParallelWorkers = 3;
 
-/** What a run may spend when the deployment does not say. */
+/**
+ * What a run may spend when the deployment does not say.
+ *
+ * This is 60% of the free Groq allowance, not a measurement of a run:
+ * `src/server/free-tier/providers.ts:124-126` records 200,000 tokens per day for that key, read on
+ * 2026-12-07, and the remaining 40% is left to the owner's own work. The ceiling is per run; the
+ * daily quota is per key per day, and what stops a day is the router comparing `tokenDayCount`
+ * against the day's allowance (`src/server/free-tier/router.ts:199`), not this number.
+ */
 export const defaultTokenCeiling = 120_000;
 
 /** The run's token ceiling, from `NOD_ORCHESTRATOR_TOKENS`, or the default. */
@@ -30,14 +38,18 @@ export function countingSlots(limit: number = maxParallelWorkers): SlotGate {
   const waiting: Array<() => void> = [];
   return {
     async acquire() {
+      // A waiting caller is handed the slot its releaser gave up, so the count never dips between
+      // the release and the next caller's increment. While it dipped, a third caller could take
+      // the free slot as well and the run would hold one more worker than its cap.
       if (inUse >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
-      inUse += 1;
+      else inUse += 1;
       let released = false;
       return () => {
         if (released) return;
         released = true;
-        inUse -= 1;
-        waiting.shift()?.();
+        const next = waiting.shift();
+        if (next) next();
+        else inUse -= 1;
       };
     },
   };

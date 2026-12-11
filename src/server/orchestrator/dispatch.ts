@@ -20,8 +20,11 @@ export type RunWorker = (
 ) => Promise<WorkerOutcome>;
 
 /**
- * One place a worker may run. The deployment supplies the existing lane leases
- * (`src/server/lanes.ts`); the dispatcher only takes a slot and gives it back.
+ * One place a worker may run. The dispatcher only takes a slot and gives it back.
+ *
+ * A deployment that has lane leases (`src/server/lanes.ts`) passes them and they are the gate;
+ * `countingSlots` in `limits.ts` is the default a run uses when nothing is deployed, which is what
+ * `wire.ts` supplies. Neither of them starts a model call.
  */
 export interface SlotGate {
   acquire(): Promise<() => void>;
