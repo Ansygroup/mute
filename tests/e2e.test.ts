@@ -410,6 +410,70 @@ test(
   },
 );
 
+/**
+ * The scripted memory curator only ever emits an add, so it cannot show what the app does with a
+ * fact the owner contradicts: that is the real curator's judgement, and testing it needs a live
+ * model. This scenario therefore runs only when a provider key is supplied, and it asserts the
+ * behaviour a person would see: the new fact is a note, and the old one is in the archive with a
+ * reason, not silently gone.
+ */
+test(
+  'end to end, the real memory curator archives the note the owner contradicted',
+  {
+    skip:
+      !process.env.TEST_DATABASE_URL || process.env.NOD_E2E_REAL_CURATOR !== '1'
+        ? 'set TEST_DATABASE_URL and NOD_E2E_REAL_CURATOR=1 with a provider key to run this'
+        : false,
+    timeout: 240_000,
+  },
+  async (t) => {
+    const nod = await startNod({ memory: 'real' });
+    t.after(() => nod.close());
+    type Memory = {
+      notes: Array<{ path: string; text: string }>;
+      archive: Array<{ text: string; reason: string }>;
+    };
+    const memory = () => nod.api<Memory>('GET', '/api/memory');
+    const waitFor = async (ready: (value: Memory) => boolean) => {
+      const deadline = Date.now() + 90_000;
+      for (;;) {
+        const value = await memory();
+        if (ready(value) || Date.now() > deadline) return value;
+        await new Promise((done) => setTimeout(done, 2_000));
+      }
+    };
+    await nod.send('remember: my favourite tea is synthetic jasmine');
+    await nod.settle();
+    const stated = await waitFor((value) => value.notes.length > 0);
+    assert.ok(
+      stated.notes.some((note) => note.text.includes('synthetic jasmine')),
+      JSON.stringify(stated),
+    );
+    await nod.send('remember: my favourite tea is green tea, not synthetic jasmine');
+    await nod.settle();
+    const contradicted = await waitFor((value) =>
+      value.archive.some((entry) => entry.text.includes('synthetic jasmine')),
+    );
+    assert.ok(
+      contradicted.archive.some(
+        (entry) =>
+          entry.text.includes('synthetic jasmine') &&
+          ['obsolete', 'contradicted', 'superseded'].includes(entry.reason),
+      ),
+      JSON.stringify(contradicted),
+    );
+    assert.ok(
+      contradicted.notes.some((note) => note.text.includes('green tea')),
+      JSON.stringify(contradicted),
+    );
+    assert.ok(
+      !contradicted.notes.some((note) => note.text.includes('synthetic jasmine')),
+      JSON.stringify(contradicted),
+    );
+    assert.deepEqual(await nod.violations(), []);
+  },
+);
+
 test(
   'end to end, a preference stated in chat is saved and recalled in a new conversation',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 120_000 },

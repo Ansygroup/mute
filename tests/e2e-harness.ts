@@ -376,8 +376,28 @@ async function freePort() {
   return port;
 }
 
+/**
+ * The provider settings the real curators need, forwarded only when a scenario asks for them.
+ *
+ * A scripted curator is the default because a test must not call a live model. The memory curator
+ * is the one place where the model's own judgement is the behaviour under test, so a scenario can
+ * ask for the real one; it then has to supply a provider and a key the app can use, and it makes
+ * real model calls.
+ */
+const curatorKeys = [
+  'LLM_PROVIDER',
+  'LLM_MODEL',
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'GEMINI_API_KEY',
+] as const;
+const curatorEnvironment = () =>
+  Object.fromEntries(
+    curatorKeys.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])),
+  );
+
 export async function startNod(
-  options: { checker?: boolean; memory?: boolean; nodeEnv?: string } = {},
+  options: { checker?: boolean; memory?: boolean | 'real'; nodeEnv?: string } = {},
 ) {
   const base = new URL(process.env.TEST_DATABASE_URL!);
   const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
@@ -410,7 +430,8 @@ export async function startNod(
         PORT: String(port),
         NODE_ENV: options.nodeEnv ?? 'test',
         ...(options.checker ? { NOD_E2E_CHECKER: '1' } : {}),
-        ...(options.memory ? { NOD_E2E_MEMORY: '1' } : {}),
+        ...(options.memory === true ? { NOD_E2E_MEMORY: '1' } : {}),
+        ...(options.memory === 'real' ? curatorEnvironment() : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
