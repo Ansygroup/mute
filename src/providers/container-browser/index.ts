@@ -18,6 +18,44 @@ export function browserNamespace(dataRoot: string) {
   return `sk-${createHash('sha256').update(resolve(dataRoot)).digest('hex').slice(0, 24)}`;
 }
 
+/** How the bridge starts for a deployment: the process command and arguments, and nothing else. */
+export interface BridgeProcesses {
+  launch(): ChildProcessWithoutNullStreams;
+  launchPersistent(): ChildProcessWithoutNullStreams;
+}
+
+/** The bridge started by Docker exec into the browser container. */
+export function containerBridgeProcess(
+  launch: BrowserBridgeLauncher,
+  container: string,
+): BridgeProcesses {
+  return {
+    launch: () =>
+      launch('docker', ['exec', '-i', '--user', 'node', container, 'node', '/app/bridge.mjs'], {
+        env: serviceEnvironment(),
+        shell: false,
+      }),
+    launchPersistent: () =>
+      launch(
+        'docker',
+        ['exec', '-i', '--user', 'node', container, 'node', '/app/bridge.mjs', '--multiplex'],
+        { env: serviceEnvironment(), shell: false },
+      ),
+  };
+}
+
+/** The bridge started in this process's own container, for a deployment that has no Docker. */
+export function localBridgeProcess(launch: BrowserBridgeLauncher): BridgeProcesses {
+  return {
+    launch: () => launch('node', ['/app/bridge.mjs'], { env: serviceEnvironment(), shell: false }),
+    launchPersistent: () =>
+      launch('node', ['/app/bridge.mjs', '--multiplex'], {
+        env: serviceEnvironment(),
+        shell: false,
+      }),
+  };
+}
+
 export function createContainerBrowserComputer(options: {
   dataRoot: string;
   container?: string;
@@ -35,19 +73,36 @@ export function createContainerBrowserComputer(options: {
     timeoutMs: options.timeoutMs,
     drainTimeoutMs: options.drainTimeoutMs,
     ready: options.ready,
-    launch: () =>
-      launch('docker', ['exec', '-i', '--user', 'node', container, 'node', '/app/bridge.mjs'], {
+    ...containerBridgeProcess(launch, container),
+  });
+}
+
+/**
+ * The same browser bridge, launched in this process's own container.
+ *
+ * A deployment that runs the app and Chromium in one image has no Docker daemon to exec into, so
+ * the bridge is started directly. The protocol, the namespace and the readiness gate are the
+ * container's; only the way the process starts differs, which is why this shares them instead of
+ * carrying a second copy.
+ */
+export function createLocalBrowserComputer(options: {
+  dataRoot: string;
+  spawn?: BrowserBridgeLauncher;
+  timeoutMs?: number;
+  drainTimeoutMs?: number;
+  ready?(signal?: AbortSignal): Promise<void>;
+}): Computer {
+  const launch = options.spawn ?? spawn;
+  return createBridgeComputer({
+    namespace: browserNamespace(options.dataRoot),
+    timeoutMs: options.timeoutMs,
+    drainTimeoutMs: options.drainTimeoutMs,
+    ready: options.ready,
+    launch: () => launch('node', ['/app/bridge.mjs'], { env: serviceEnvironment(), shell: false }),
+    launchPersistent: () =>
+      launch('node', ['/app/bridge.mjs', '--multiplex'], {
         env: serviceEnvironment(),
         shell: false,
       }),
-    launchPersistent: () =>
-      launch(
-        'docker',
-        ['exec', '-i', '--user', 'node', container, 'node', '/app/bridge.mjs', '--multiplex'],
-        {
-          env: serviceEnvironment(),
-          shell: false,
-        },
-      ),
   });
 }
