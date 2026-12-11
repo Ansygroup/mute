@@ -419,3 +419,25 @@ test('a time on its own comes back as the time it was said at, not as a date', a
   assert.deepEqual(asked, ['<T1>']);
   assert.equal(result.text, 'الاجتماع الساعة 09:15');
 });
+
+test('a number said as words reaches the engine as digits and is put back as the same number', async () => {
+  const asked: string[] = [];
+  const translator = createTranslator({
+    local: async (request) => {
+      asked.push(request.text);
+      return { text: 'تم بناء المبنى في <N1>', model: 'local-test' };
+    },
+    chat: async () => ({ text: '', model: 'chat-test' }),
+  });
+
+  const result = await translator.translate({
+    text: 'The building was finished in two thousand and nineteen.',
+    from: 'en',
+    to: 'ar',
+  });
+
+  // The number's full stop travels with the value, so the engine sees the marker alone.
+  assert.deepEqual(asked, ['The building was finished in <N1>']);
+  assert.equal(result.text, 'تم بناء المبنى في 2019.');
+  assert.equal(result.valuesDropped, false);
+});
