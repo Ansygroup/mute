@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { MemorySaveNotice } from '../components/memory-save-notice.tsx';
 import {
   CalendarClock,
   Check,
@@ -1551,6 +1552,7 @@ export function Memory({
             />
             Save new notes
           </label>
+          <MemorySaveNotice canSave={view.canSave} />
           <label className="memory-setting">
             <Switch
               checked={view.sensitive}
