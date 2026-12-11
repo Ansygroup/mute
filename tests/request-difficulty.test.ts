@@ -235,3 +235,34 @@ test('a separator between asks counts them apart, and one short line stays light
   assert.equal(asksIn('راجع العقد، وبعدين اكتبلي ملخص'), 2);
   assert.equal(requestDifficulty('short note').difficulty, 'light');
 });
+
+/**
+ * Two clarifications of the rubric. A definition or one known fact is light, and an explanation is
+ * standard only when it compares or breaks something down. Steps toward one output are one ask, so
+ * a conditional step on the same artefact stays in the chain while a conditional that names a new
+ * artefact is a second ask.
+ */
+test('a definition is light, and an explanation is a breakdown', () => {
+  for (const text of ['Define inertia.', 'what is inertia', 'إيه هو التضخم؟']) {
+    assert.equal(requestDifficulty(text).difficulty, 'light', text);
+  }
+  for (const text of ['اشرح إزاي الموديل بيختار', 'explain how the cache works']) {
+    assert.equal(requestDifficulty(text).difficulty, 'standard', text);
+  }
+});
+
+test('a conditional step on the same output is one ask, a new output is a second', () => {
+  const one = 'اقرا الإيميل وقوللي محتاج رد، ولو محتاج اكتب الرد';
+  const two = 'اقرا الإيميل وقوللي محتاج رد، ولو محتاج، وابعتلي كمان قايمة باللي ناقص';
+  assert.equal(asksIn(one), 1);
+  assert.equal(asksIn(two), 2);
+  assert.equal(requestDifficulty(one).difficulty, 'standard', one);
+  assert.equal(requestDifficulty(two).difficulty, 'standard', two);
+});
+
+test('pull out and extract are asks', () => {
+  const text =
+    'Please summarize this meeting note, pull out the decisions, and list who owns each follow-up.';
+  assert.equal(asksIn(text), 3);
+  assert.equal(requestDifficulty(text).difficulty, 'hard', text);
+});

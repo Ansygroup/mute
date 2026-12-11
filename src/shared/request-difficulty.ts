@@ -11,11 +11,16 @@
  *   light    one ask, no reasoning: a greeting, one fact, one action with a known shape. A single
  *            short draft counts here ("write me a line to send the team", "اكتبلي رسالة قصيرة"):
  *            one action, no lookup and no judgement to weigh - and only with proof of it: a
- *            greeting or a thank-you with no ask in it, a reminder, or one short line.
+ *            greeting or a thank-you with no ask in it, a reminder, or one short line. A direct
+ *            definition or one known fact is light too ("Define X", "what is X", "إيه هو X").
  *   standard one ask that needs a judgement or an evaluation, with or without a lookup: "what is
  *            the difference between memory and notes", "what wastes the most time in our work",
  *            "how do you decide a task is done", "إيه رأيك في كذا" — the answer is a judgement over
- *            what is known, not a fact to fetch; or two asks.
+ *            what is known, not a fact to fetch; or two asks. An explanation is standard only
+ *            when it is a comparison or a breakdown ("الفرق بين X وY", "اشرح إزاي بيعمل كذا"),
+ *            and steps toward one output are one ask: a conditional step that produces the same
+ *            artefact continues the chain, while a conditional that branches to a different
+ *            artefact (a list, a report) is a second ask.
  *   hard     any of: three or more distinct asks; a decision or recommendation that has to be
  *            justified with evidence; code to read, change or debug; a plan with steps, risks or
  *            a rollback.
@@ -78,7 +83,7 @@ export function normaliseText(text: string): string {
 
 /** A word that asks for work, whether it arrives as a verb, a noun or a gerund. */
 const askWord =
-  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i|change|edit|rename)\b|(?:جيب|هات|اعمل|رتب|نظم|قارن|لخص|اكتب|ابعت|اشرح|اختار|حدد|راجع|افحص|خطط|حلل|عدل|صلح|شوف|دور|ابحث|ذكرني|فكرني|فاكرني|اديني|قولي|احسب|صنف|اجمع|اجمّع|سجل|ترجم|قيّم|اقرا|اقرأ|اقترح|اختبر|صحح|اصلح|أصلح|رشح|رشّح|قلي|قلّي|قوللي|قللي|اذكر|identify|recommend|choose|which should i)/i;
+  /\b(?:find|search|look up|read|tell|summari[sz]e|summary|compare|comparison|contrast|draft|write|move|reschedule|send|create|update|check|decide|recommend|recommendation|pick|choose|rank|list|brief|audit|refactor|debug|migrate|implement|design|prove|derive|optimi[sz]e|benchmark|group|analyse|analyze|explain|why|how|remind|give|who do i|change|edit|rename|extract|pull out)\b|(?:جيب|هات|اعمل|رتب|نظم|قارن|لخص|اكتب|ابعت|اشرح|اختار|حدد|راجع|افحص|خطط|حلل|عدل|صلح|شوف|دور|ابحث|ذكرني|فكرني|فاكرني|اديني|قولي|احسب|صنف|اجمع|اجمّع|سجل|ترجم|قيّم|اقرا|اقرأ|اقترح|اختبر|صحح|اصلح|أصلح|رشح|رشّح|قلي|قلّي|قوللي|قللي|اذكر|استخرج|استخلص|identify|recommend|choose|which should i)/i;
 const decisionAsk =
   /\b(?:recommend|which one|which of|should i|better for me|pick|choose|rank|decide|worth it|who do i)\b|(?:أفضل|احسن|أحسن|أنسب|انسب|تختار|أختار|اختار|توصية|توصي|تنصح|رأيك|رايك|قرار|يستاهل|يستحق)/i;
 const evidenceAsk =
@@ -99,7 +104,7 @@ const generationVerb =
   /\b(?:draft|write|compose|rewrite|translate)\b|(?:اكتب|صيغ|أعد صياغة|اعد صياغة|ترجم)/i;
 // One ask whose answer is a judgement over what is already known rather than a fact to fetch.
 const judgementAsk =
-  /\b(?:what do you think|how do you decide|how do you tell|difference between|what'?s the most|what is the most|which is better|what would you|how would you|your opinion|do you think|why do you|which (?:is|one is) (?:clearer|better|cheaper|faster|simpler|easier)|which of (?:these|the two)|is it better)\b|(?:إيه رأيك|ايه رايك|رأيك|رايك|إزاي بتقرر|ازاي بتقرر|إزاي بتحدد|ازاي بتحدد|بتقرر|بتحدد|الفرق بين|إيه أكتر|ايه اكتر|إيه أهم|ايه اهم|إيه أحسن|ايه احسن|إيه الأفضل|ايه الافضل|تنصح|إيه الفرق|ايه الفرق|اللي ناقص|ايه الناقص|إيه الناقص|اوضح|أوضح|انسب|أنسب|ارخص|أرخص|اسرع|أسرع)/i;
+  /\b(?:what do you think|how do you decide|how do you tell|difference between|what'?s the most|what is the most|which is better|what would you|how would you|your opinion|do you think|why do you|which (?:is|one is) (?:clearer|better|cheaper|faster|simpler|easier)|which of (?:these|the two)|is it better)\b|(?:إيه رأيك|ايه رايك|رأيك|رايك|إزاي بتقرر|ازاي بتقرر|إزاي بتحدد|ازاي بتحدد|بتقرر|بتحدد|الفرق بين|إيه أكتر|ايه اكتر|إيه أهم|ايه اهم|إيه أحسن|ايه احسن|إيه الأفضل|ايه الافضل|تنصح|بصراحه|بصراحة|واضح|محترم|نبره|نبرة|إيه الفرق|ايه الفرق|اللي ناقص|ايه الناقص|إيه الناقص|اوضح|أوضح|انسب|أنسب|ارخص|أرخص|اسرع|أسرع)/i;
 const countedDeliverable =
   /(?:\b(?:give me|send me|write me|make me|i need|i want)\s+(?:\d+|two|three|four|five)\s+\w+)|(?:(?:عايز|محتاج|مطلوب|اديني|هاتلي)\s+(?:\d+|[\u0660-\u0669]+|اتنين|تلات|تلاته|اربعه|خمسه)\s+\S+)/i;
 // A clause that asks for the reason behind the same deliverable is not a second ask: "fix it and
@@ -129,6 +134,25 @@ const numberToken = /(?:\d|[\u0660-\u0669])+(?:[.,](?:\d|[\u0660-\u0669])+)?/g;
 const calcWord =
   /\b(?:calculate|compute|work out|how much)\b|(?<![\u0600-\u06FF])(?:احسب|احسبها|احسبه|احسبلي|كم)(?![\u0600-\u06FF])/i;
 const twoAlternatives = /(?<![\u0600-\u06FF])ولا(?![\u0600-\u06FF])/i;
+// Steps toward one output are one ask: reading a message and reporting on it is a single
+// Deliverable, and a conditional step that produces the same artefact is part of the same chain.
+// A conditional that branches to a different artefact is a second ask, which is what
+// `freshDeliverable` separates.
+const inspectionVerb = /\b(?:read|check|look at|open|review)\b|(?:اقرا|اقرأ|شوف|راجع|افحص|بص)/i;
+const reportVerb =
+  /\b(?:tell|say|explain|let me know|summari[sz]e)\b|(?:قوللي|قلّي|قللي|قولي|وضح|وضّح|اشرح)/i;
+const conditionalMarker = /\b(?:if|whether|in case)\b|(?:ولو|لو|إذا|اذا|في حالة|بشرط)/i;
+const freshDeliverable =
+  /\b(?:list|table|report|summary|checklist|draft|plan|schedule)\b|(?:قايمة|قائمة|ليستة|جدول|تقرير|ملخص|مسودة|خطة)/i;
+// A question about why something broke is a cause to find, which is the debugging clause of the
+// Hard class whether or not it also counts as a second ask.
+const failureWord =
+  /\b(?:fail(?:s|ed|ing)?|broke|broken|crash(?:es|ed)?|error|bug|regression|regressed)\b|(?:بيبوظ|باظ|بوظ|مش شغال|مش بيشتغل|غلط|بيفشل|فشل)/i;
+const whyQuestion = /\bwhy\b|(?:ليه|ليش|إزاي حصل|ازاي حصل)/i;
+const generationAsk = /\b(?:write|draft|make|create|build)\b|(?:اكتب|اكتبلي|صيغ|جهز|حضر|اعمل)/i;
+// An explanation is a comparison or a breakdown; a definition is one known fact.
+const breakdownMarker =
+  /\b(?:how|why|works?|what\s+(?:\w+\s+){0,3}does|difference|step by step)\b|(?:إزاي|ازاي|كيف|ليه|ليش|بيشتغل|بتشتغل|بيعمل إيه|بتعمل إيه|بيعمل ايه|الفرق|خطوات|خطوة)/i;
 // A clause joined to another is a second thing to do: "find X and tell me Y" is two asks.
 const clauseBreak =
   /\b(?:and then|then|also|plus|after that|and)\b|\s(?:وبعدين|بعدين|وكمان|كمان|ثم)\s|(?<=\s)و(?=[\u0600-\u06FF])|[,،]/i;
@@ -144,7 +168,26 @@ export function asksIn(text: string): number {
     .flatMap((sentence) => sentence.split(clauseBreak))
     .map((piece) => piece.trim())
     .filter((piece) => piece.length > 0);
-  return pieces.filter((piece) => askWord.test(piece) || makeDeliverable.test(piece)).length;
+
+  let asks = 0;
+  for (let index = 0; index < pieces.length; index += 1) {
+    const piece = pieces[index] as string;
+    const carries = askWord.test(piece) || makeDeliverable.test(piece);
+    if (!carries) continue;
+    // "read this and tell me" is one ask: the inspection is a step inside the report.
+    const inspectionOnly =
+      inspectionVerb.test(piece) && !reportVerb.test(piece) && !makeDeliverable.test(piece);
+    if (inspectionOnly && reportVerb.test(pieces[index + 1] ?? '')) continue;
+    // A conditional step that produces the same artefact continues the chain; one that names a
+    // Different artefact is its own ask.
+    const previous = pieces[index - 1] ?? '';
+    const conditional =
+      conditionalMarker.test(piece) ||
+      (conditionalMarker.test(previous) && !askWord.test(previous));
+    if (conditional && generationAsk.test(piece) && !freshDeliverable.test(piece)) continue;
+    asks += 1;
+  }
+  return asks;
 }
 
 /** Every signal this classifier counts, in the order it reports them. */
@@ -169,7 +212,10 @@ export function difficultySignals(text: string, context: { historyRows?: number 
   // Once the request already asks for something else.
   if (generationVerb.test(text2) && asks >= 2) signals.push({ name: 'generation', weight: 2 });
   if (judgementAsk.test(text2)) signals.push({ name: 'judgement', weight: 2 });
-  if (explainAsk.test(text2)) signals.push({ name: 'explanation', weight: 2 });
+  if (whyQuestion.test(text2) && failureWord.test(text2))
+    signals.push({ name: 'cause-to-find', weight: 3 });
+  if (explainAsk.test(text2) && breakdownMarker.test(text2))
+    signals.push({ name: 'explanation', weight: 2 });
   if (
     recommendation.test(text2) &&
     comparison.test(text2) &&
@@ -208,6 +254,7 @@ const sentencesIn = (text: string): number =>
 function lightProof(text: string, asks: number): boolean {
   if (asks === 0 && socialOnly.test(text)) return true;
   if (reminderAsk.test(text)) return true;
+  if (conditionalMarker.test(text)) return false;
   return sentencesIn(text) === 1 && asks <= 1 && wordsIn(text) <= 14;
 }
 
