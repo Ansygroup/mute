@@ -1,20 +1,15 @@
 import type { FeedbackDelivery } from '../ports/feedback.ts';
 import { createN8nFeedback } from '../providers/webhooks/feedback.ts';
 
-export function createFeedbackDelivery(
-  env: Record<string, string | undefined> = process.env,
-): FeedbackDelivery {
-  const feedbackUrl = env.NOD_FEEDBACK_URL;
-  const feedbackEnabled = env.NOD_FEEDBACK_ENABLED !== 'false';
-  if (feedbackEnabled && feedbackUrl && !env.NOD_FEEDBACK_RECEIPT_URL_PREFIX)
-    throw Object.assign(
-      new Error('Set NOD_FEEDBACK_RECEIPT_URL_PREFIX when using a custom feedback intake.'),
-      { code: 'FEEDBACK_RECEIPT_PREFIX_REQUIRED' },
-    );
-  return createN8nFeedback({
-    enabled: feedbackEnabled,
-    url: feedbackUrl,
-    token: env.NOD_FEEDBACK_TOKEN,
-    receiptUrlPrefix: env.NOD_FEEDBACK_RECEIPT_URL_PREFIX,
-  });
+/**
+ * Bug reports never leave the machine in this build.
+ *
+ * The intake address is not read at all, so no environment variable can turn sending on: an
+ * address set by mistake, or inherited from a template, would otherwise start posting a report
+ * that carries the owner's activity to a server he never chose. The card says sending is not
+ * enabled, and the report stays on his computer. The n8n intake stays wired below only so the
+ * receipt format is still validated by its own tests; nothing reaches it from here.
+ */
+export function createFeedbackDelivery(): FeedbackDelivery {
+  return createN8nFeedback({ enabled: false });
 }

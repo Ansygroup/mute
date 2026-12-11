@@ -266,18 +266,24 @@ process.exit(0);
       analytics: false,
       integrations: true,
       onboardingEmail: true,
-      feedback: true,
-      feedbackRecipient: 'feedback.example.test',
+      // Feedback sending is off in this build: the intake address is never read, so naming one
+      // Changes nothing and no report leaves the machine.
+      feedback: false,
+      feedbackRecipient: null,
       traces: true,
     },
   );
   const optedIn = await run({ NOD_ANALYTICS_ENABLED: 'true' });
   assert.equal(optedIn.analytics, false);
   assert.equal(optedIn.requests, 0);
-  await assert.rejects(
-    run({ NOD_FEEDBACK_URL: 'https://feedback.example.test/intake' }),
-    /NOD_FEEDBACK_RECEIPT_URL_PREFIX/,
-  );
+  const addressed = await run({
+    NOD_FEEDBACK_URL: 'https://feedback.example.test/intake',
+    NOD_FEEDBACK_ENABLED: 'true',
+    NOD_FEEDBACK_TOKEN: 'synthetic-token',
+  });
+  assert.equal(addressed.feedback, false);
+  assert.equal(addressed.feedbackRecipient, null);
+  assert.equal(addressed.requests, 0);
 });
 
 test('a build without an analytics key refuses every send', async (t) => {

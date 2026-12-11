@@ -829,7 +829,7 @@ export function createDefaultAdapters(
     onboardingEmail: createN8nOnboardingEmail({
       url: env.NOD_ONBOARDING_EMAIL_URL,
     }),
-    feedback: createFeedbackDelivery(env),
+    feedback: createFeedbackDelivery(),
     unrestricted: unrestrictedSettings(env),
     traces,
     get model() {
