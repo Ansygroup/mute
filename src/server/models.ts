@@ -332,6 +332,11 @@ export function createModelService(options: {
     model?: string;
     credentials: Partial<Record<ModelProvider, ModelCredential>>;
   };
+  /**
+   * Whether the owner chose the free tier. Off unless the caller passes it, so an account with
+   * connections and no choice behaves exactly as before.
+   */
+  freeTier?: () => Promise<boolean>;
   changed?(): void;
 }) {
   const { backend } = options;
@@ -368,7 +373,36 @@ export function createModelService(options: {
       throw error;
     }
   }
+  /**
+   * The free tier as a connection the model service can use.
+   *
+   * Pollinations' anonymous endpoint needs no account, so this record carries a placeholder
+   * credential whose value is a fixed literal: it is never stored, never loaded from the
+   * database and never shown. It exists only while the owner has chosen the free tier and has no
+   * connection of his own, which is why it is built here rather than written to a row.
+   */
+  const freeTierRow = (): ModelRecord & { keyless?: boolean } => ({
+    id: 'free-tier',
+    provider: 'compatible',
+    method: 'api_key',
+    label: 'Free tier',
+    status: 'connected',
+    managed: false,
+    models: [
+      {
+        choice: { id: 'openai-fast', name: 'openai-fast', efforts: ['off'] },
+        spec: {},
+      } as ModelDefinition,
+    ],
+    credential: {
+      type: 'endpoint',
+      url: 'https://text.pollinations.ai/openai',
+      key: 'free-tier-no-key',
+    },
+    keyless: true,
+  });
   let rows: (ModelRecord & {
+    keyless?: boolean;
     credentialTag?: string;
     keyEnding?: string;
     issue?: ModelIssue;
@@ -473,7 +507,11 @@ export function createModelService(options: {
           : {}),
       };
     });
-    selection = state.selection;
+    if (rows.length === 0 && (await options.freeTier?.())) {
+      const row = freeTierRow();
+      rows = [row];
+      selection = { connectionId: row.id, modelId: 'openai-fast', effort: 'off' };
+    } else selection = state.selection;
     routes = state.routes;
     backups = state.backups;
     trainingAck = state.trainingAck;
@@ -824,6 +862,9 @@ export function createModelService(options: {
     );
   }
   async function read(id: string) {
+    // The free tier's credential is the placeholder built with the row, not something stored.
+    const free = rows.find((row) => row.id === id && row.keyless);
+    if (free) return free.credential;
     const result = await store.change(async (state) => {
       const row = state.connections.find((item) => item.id === id);
       if (!row) return {};
