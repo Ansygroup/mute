@@ -17,11 +17,51 @@ import { requestDifficulty, type RequestDifficulty } from '../shared/request-dif
  * without it can be counted but not labelled.
  */
 export interface JournalLine {
+  kind: 'request';
   at: string;
   difficulty: RequestDifficulty;
   score: number;
   chars: number;
   ask: string;
+}
+
+/**
+ * What a reply actually did, written when the reply lands rather than when the request arrives.
+ *
+ * The request line knows the text and the class; it cannot know which provider served the answer,
+ * because that is decided after it is written. Routing is measured from these lines, so every field
+ * is written from what the call site holds at that moment and a fact it does not hold is written as
+ * "unknown" instead of a default that would read as knowledge.
+ */
+export interface RoutingLine {
+  kind: 'routing';
+  at: string;
+  difficulty: RequestDifficulty;
+  provider: string;
+  model: string;
+  /** Why this provider and model answered: primary, fallback, keyed-retry, or no-provider. */
+  reason: string;
+  /**
+   * "ok" is a whole reply that reached the caller; "streaming" is an upstream that accepted the
+   * stream and had its body relayed, with completion not observed here; "unavailable" is no reply.
+   */
+  outcome: 'ok' | 'streaming' | 'unavailable';
+  /** Wall time from the request arriving to the reply landing, or "unknown". */
+  durationMs: number | 'unknown';
+}
+
+/** The facts a call site holds when the reply lands. Anything left out is recorded as "unknown". */
+export interface RoutingFacts {
+  difficulty: RequestDifficulty;
+  provider?: string;
+  model?: string;
+  reason?: string;
+  /**
+   * "ok" is a whole reply that reached the caller; "streaming" is an upstream that accepted the
+   * stream and had its body relayed, with completion not observed here; "unavailable" is no reply.
+   */
+  outcome: 'ok' | 'streaming' | 'unavailable';
+  durationMs?: number;
 }
 
 /** The file the journal is written to, or undefined when the deployment did not ask for one. */
@@ -67,12 +107,63 @@ export async function recordRequest(
 ): Promise<void> {
   const classified = requestDifficulty(text);
   const line: JournalLine = {
+    kind: 'request',
     at: now().toISOString(),
     difficulty: classified.difficulty,
     score: classified.score,
     chars: text.length,
     ask: text,
   };
+  await appendLine(path, line);
+}
+
+/** Append one routing line, filling a fact the call site did not hold with "unknown". */
+export async function recordRouting(
+  facts: RoutingFacts,
+  path: string,
+  now: () => Date = () => new Date(),
+): Promise<void> {
+  const line: RoutingLine = {
+    kind: 'routing',
+    at: now().toISOString(),
+    difficulty: facts.difficulty,
+    provider: facts.provider ?? 'unknown',
+    model: facts.model ?? 'unknown',
+    reason: facts.reason ?? 'unknown',
+    outcome: facts.outcome,
+    durationMs: facts.durationMs ?? 'unknown',
+  };
+  await appendLine(path, line);
+}
+
+/**
+ * Writes run one at a time, in the order they were asked for.
+ *
+ * The request line is written when the request arrives and the routing line when the reply lands,
+ * and both are fired without waiting so neither delays the owner's answer. Two appends that open
+ * the same file at once can land in either order, which would put a routing line above the request
+ * it describes; the queue keeps the file in the order the events happened.
+ */
+export function createWriteQueue(): <T>(write: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(write: () => Promise<T>): Promise<T> => {
+    const run = tail.then(write, write);
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+}
+
+const enqueue = createWriteQueue();
+
+/** Write one line, creating the directory once and never failing the reply that produced it. */
+async function appendLine(path: string, line: JournalLine | RoutingLine): Promise<void> {
+  await enqueue(() => writeLine(path, line));
+}
+
+async function writeLine(path: string, line: JournalLine | RoutingLine): Promise<void> {
   try {
     await mkdir(dirname(path), { recursive: true });
     await rotateJournal(path);
@@ -96,4 +187,34 @@ export async function journalRequest(
   const path = journalFile(env);
   if (!path || !text) return;
   await recordRequest(text, path);
+}
+
+/** Record what a reply did, when a journal is configured. */
+export async function journalRouting(
+  facts: RoutingFacts,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const path = journalFile(env);
+  if (!path) return;
+  await recordRouting(facts, path);
+}
+
+/**
+ * Read one journal line, including the lines written before lines had a kind.
+ *
+ * The rows a deployment already holds have no `kind` field: they were all request lines. Reading a
+ * missing kind as anything but a request would make the older rows unreadable, and the measurement
+ * is built on them.
+ */
+export function parseJournalLine(text: string): JournalLine | RoutingLine | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!parsed || typeof parsed !== 'object') return undefined;
+  const line = parsed as Record<string, unknown>;
+  if (line.kind === 'routing') return line as unknown as RoutingLine;
+  return { ...line, kind: 'request' } as unknown as JournalLine;
 }
