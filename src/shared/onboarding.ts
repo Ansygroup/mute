@@ -122,5 +122,5 @@ export type TaskSuggestions = {
  */
 export function connectionsUnavailable(kind: 'email' | 'calendar'): string {
   const label = kind === 'email' ? 'Email' : 'Calendar';
-  return `${label} connections aren’t available right now. Linking an app needs a connection service: set NOD_COMPOSIO_PROXY_URL on the server and restart Mute. You can continue without it and connect later in Settings.`;
+  return `${label} connections aren’t set up on this server yet. You can continue without it and connect later in Settings.`;
 }
