@@ -36,11 +36,12 @@ test('the bridge listens on loopback and the app is the gate for code-running to
   assert.ok(args.includes('127.0.0.1'), `the host must be loopback: ${args.join(' ')}`);
   assert.ok(args.includes('--stateful'), 'a stateless bridge loses the open page');
   const stdio = args[args.indexOf('--stdio') + 1] ?? '';
-  assert.match(
-    stdio,
-    / mcp --allow-run --all-tools$/,
-    `the server runs with --allow-run: ${stdio}`,
-  );
+  // The server no longer offers tools that act on the machine: the app's allowlist is a second
+  // Gate, not the only one.
+  assert.match(stdio, / mcp --restricted --allow-web$/, `the server flags changed: ${stdio}`);
+  assert.doesNotMatch(stdio, /--allow-run|--all-tools|--allow-capture/, stdio);
+  // A pinned bridge is the only way --host keeps meaning what it means today.
+  assert.ok(args.includes('supergateway@4.4.0'), `the bridge is not pinned: ${args.join(' ')}`);
   assert.equal(isCraftBridgeEndpoint(craftBridgeEndpoint), true);
   assert.equal(isCraftBridgeEndpoint('https://example.com/mcp'), false);
   for (const name of craftBridgeTools) assert.equal(craftToolAllowed(name), true, name);

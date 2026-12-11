@@ -83,3 +83,19 @@ The shard runs its files in **one** Node process, one after another: the `check-
 **Not established.** The cause. Four hypotheses stay open and unproven: module-level caches or stores reused by a later file; a timer or background promise started by one file that fires during a later one; a server or socket left listening that a later file reaches; order-dependent fixture or database state. The open-handle comparison in the probe was dropped as evidence because every file shows the runner's own `ChildProcess,Socket` afterwards.
 
 **If it happens again.** Record the file and the assertion message, then check whether that test passes alone and whether its whole file passes alone. Do not retry it away, and do not treat one green run as a fix: the failing test changes between runs.
+
+## The craft bridge's tool allowlist is a filter, not a barrier
+
+**What it is.** `src/server/craft-bridge.ts` keeps a list of craft-anything tools (`craftBridgeTools`) and `discovered-connections.ts` filters what the model is offered through it. That filter runs inside Mute, in the same process as the model: it decides what the model is shown, and it cannot stop anything that reaches the bridge another way.
+
+**What the bridge itself offers.** The bridge is `craft-anything-cli mcp` published on loopback by `supergateway`. Since the command runs with `--restricted --allow-web` and without `--all-tools`, `--allow-run` or `--allow-capture`, the server does not offer a tool that runs code or changes the device, so the allowlist is the second gate rather than the only one.
+
+**Measured on 2026-12-11**, `MUTE_CRAFT_BRIDGE_LIVE=1 npx tsx --test tests/craft-bridge-address.test.ts`:
+
+```
+LISTEN 0      511        127.0.0.1:8420      0.0.0.0:*    users:(("MainThread",pid=1028,fd=21))
+```
+
+The initialize call from this machine returned `loopback=200`, and the same call to the machine's own non-loopback address returned `other-iface=000`, so nothing off this machine can reach the port. That is the network boundary; the allowlist above it is not one.
+
+**What it does not cover.** Any process already running as this user on this machine can connect to `127.0.0.1:8420/mcp` and use whatever the bridge offers, without passing through `craftToolAllowed`. Treat the allowlist as a guard against the model choosing the wrong tool, not as a sandbox.

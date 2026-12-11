@@ -74,11 +74,16 @@ export function craftBridgeCommand(cli = 'craft-anything-cli'): {
 } {
   return {
     command: 'npx',
+    // The version is pinned: `npx -y supergateway` resolves whatever is latest at run time, so a
+    // Release could change how --host is handled without this repository changing.
     args: [
       '-y',
-      'supergateway',
+      'supergateway@4.4.0',
       '--stdio',
-      `${cli} mcp --allow-run --all-tools`,
+      // Restricted mode turns off the tools that act on the machine and the web and capture tools;
+      // --allow-web turns the web ones back on. No --all-tools and no --allow-run, so the server
+      // Itself does not offer a tool that runs code, whatever this app's allowlist says.
+      `${cli} mcp --restricted --allow-web`,
       '--outputTransport',
       'streamableHttp',
       '--stateful',
