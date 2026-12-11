@@ -6,6 +6,7 @@ import {
   busyLineFor,
   busyLogLine,
   humanFailureText,
+  misconfiguredConnectionLine,
   presentedFailureText,
   toolRejectionLine,
 } from '../src/shared/failure-text.ts';
@@ -74,4 +75,17 @@ test('a busy line names the wait the provider gave when it is under a minute', (
   assert.equal(busyLineFor(now + 90_000, now), busyLine, 'a longer wait stays "in a minute"');
   assert.equal(busyLineFor(undefined, now), busyLine, 'no record keeps the plain line');
   assert.equal(busyLineFor(now - 5_000, now), busyLine, 'a wait already over keeps the plain line');
+});
+
+test('a connection whose own definition is incomplete does not show the composer’s words', () => {
+  const reason =
+    'Provider compatible, model undefined: no "api" specified. Set it at model level or provider level.';
+  assert.equal(humanFailureText(reason), misconfiguredConnectionLine);
+  assert.doesNotMatch(humanFailureText(reason), /no "api" specified|model undefined/);
+  assert.match(misconfiguredConnectionLine, /Settings > Models/);
+  assert.match(misconfiguredConnectionLine, /free endpoint/);
+  assert.equal(
+    humanFailureText('Provider compatible: "baseUrl" is required when defining custom models.'),
+    misconfiguredConnectionLine,
+  );
 });

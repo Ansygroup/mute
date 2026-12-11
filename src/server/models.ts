@@ -321,6 +321,45 @@ function failures(row: Pick<ModelRecord, 'requestFailures'> | undefined, tag: st
   );
 }
 
+/**
+ * The model definition of the free-tier connection.
+ *
+ * The provider composer needs `api` and `baseUrl` on the definition itself, and a request needs
+ * the model's limits, so the row cannot carry an empty spec: a row without them is a connection
+ * the models page offers and every turn fails on. The limits are conservative on purpose and come
+ * from the provider's own 16,000-character prompt cap, not from a measurement of this model.
+ */
+export const freeTierUrl = 'https://text.pollinations.ai/openai';
+
+export function freeTierDefinition(): ModelDefinition {
+  return {
+    choice: { id: 'openai-fast', name: 'openai-fast', efforts: ['off'], images: false, contextWindow: 4000 },
+    spec: {
+      id: 'openai-fast',
+      name: 'openai-fast',
+      provider: 'compatible',
+      api: 'openai-completions',
+      baseUrl: freeTierUrl,
+      reasoning: false,
+      input: ['text'],
+      // 16,000 characters is about 4,000 tokens; a reply is capped well below the prompt.
+      contextWindow: 4000,
+      maxTokens: 1024,
+      cost: { input: 0, output: 0 },
+    },
+  };
+}
+
+/**
+ * Whether a definition carries what a request needs before the provider composer sees it. The free
+ * row is built here rather than read from a row, so nothing else would catch an empty spec before
+ * a turn fails on it.
+ */
+function usableDefinition(definition: ModelDefinition) {
+  const spec = definition.spec;
+  return typeof spec.api === 'string' && spec.api.length > 0 && typeof spec.baseUrl === 'string';
+}
+
 export function createModelService(options: {
   database: Pool;
   ownerId: string;
@@ -388,15 +427,10 @@ export function createModelService(options: {
     label: 'Free tier',
     status: 'connected',
     managed: false,
-    models: [
-      {
-        choice: { id: 'openai-fast', name: 'openai-fast', efforts: ['off'] },
-        spec: {},
-      } as ModelDefinition,
-    ],
+    models: [freeTierDefinition()],
     credential: {
       type: 'endpoint',
-      url: 'https://text.pollinations.ai/openai',
+      url: freeTierUrl,
       key: 'free-tier-no-key',
     },
     keyless: true,
@@ -510,10 +544,20 @@ export function createModelService(options: {
       };
     });
     freeTierChosen = (await options.freeTier?.()) === true;
-    if (rows.length === 0 && freeTierChosen) {
-      const row = freeTierRow();
-      rows = [row];
-      selection = { connectionId: row.id, modelId: 'openai-fast', effort: 'off' };
+    const freeRow = rows.length === 0 && freeTierChosen ? freeTierRow() : undefined;
+    if (freeRow && !freeRow.models.every(usableDefinition)) {
+      // Nothing else checks this row before a turn does.
+      // A row the provider composer would refuse is worse than none: the page would offer it
+      // And every turn would fail on it. So the row is checked here, and the owner keeps the
+      // No-provider screen instead.
+      logFailure(
+        'free_tier_row_unusable',
+        new Error('The free-tier connection carries no api or baseUrl for the provider composer.'),
+        { phase: 'reload' },
+      );
+    } else if (freeRow) {
+      rows = [freeRow];
+      selection = { connectionId: freeRow.id, modelId: 'openai-fast', effort: 'off' };
     } else selection = state.selection;
     routes = state.routes;
     backups = state.backups;

@@ -43,6 +43,18 @@ const usageCap = /monthly|daily|per day|usage limit|allowance (?:exhausted|reach
 export const toolRejectionLine =
   'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.';
 
+/**
+ * A connection whose own definition is incomplete fails inside the provider composer, and the
+ * composer's sentence names its internals: "Provider compatible, model undefined: no \"api\"
+ * specified." The owner cannot act on that, and on the free endpoint he cannot fix it himself, so
+ * the turn says which connection is at fault and what he can do. The composer's words stay in the
+ * log.
+ */
+const misconfiguredConnection = /no "api" specified|"baseUrl" is required/i;
+
+export const misconfiguredConnectionLine =
+  'The connection Mute used is not set up correctly, so the reply could not start. In Settings > Models, check it, or use your own key instead of the free endpoint.';
+
 export const busyLine =
   'Every provider Mute can use is busy this minute. That clears on its own, so this is temporary, not a fault: send the message again in a minute.';
 
@@ -68,6 +80,7 @@ export function busyLineFor(retryAt: number | undefined, now = Date.now()): stri
 
 export function humanFailureText(reason: string, advised = false): string {
   if (providerToolRejection.test(reason)) return toolRejectionLine;
+  if (misconfiguredConnection.test(reason)) return misconfiguredConnectionLine;
   if (!advised && rateLimited.test(reason) && !usageCap.test(reason)) return busyLine;
   return reason;
 }
