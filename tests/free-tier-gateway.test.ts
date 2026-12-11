@@ -155,6 +155,49 @@ test('a 402 means the account has no budget: fail over and cool the key for hour
   assert.equal(pickRoute([C], state, now + BILLING_COOLDOWN_MS + 1)?.provider.name, 'c-quota');
 });
 
+test('a 402 that names a rate limit cools the key for the wait it asks, not for hours', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([C], state, now)!;
+  recordOutcome(
+    state,
+    route,
+    {
+      ok: false,
+      status: 402,
+      detail:
+        '{"status":402,"success":false,"error":{"code":"FREE_LIMIT","message":"Free limit reached: 1 reply every 45 seconds per IP. Retry after 40s, or get unlimited replies with a Pollinations API key"}}',
+    },
+    now,
+  );
+  assert.equal(route.state.lastReason, 'quota', 'a rate limit is not a billing failure');
+  assert.equal(pickRoute([C], state, now + 1_000), undefined, 'cooling for the wait it asked');
+  assert.equal(
+    pickRoute([C], state, now + 41_000)?.provider.name,
+    'c-quota',
+    'back after forty seconds, not after six hours',
+  );
+});
+
+test('a 402 that names missing credit still cools the key for hours', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([C], state, now)!;
+  recordOutcome(
+    state,
+    route,
+    {
+      ok: false,
+      status: 402,
+      detail:
+        '{"error":{"code":"insufficient_credit","message":"Not enough credits to run this request"}}',
+    },
+    now,
+  );
+  assert.equal(route.state.lastReason, 'billing');
+  assert.equal(pickRoute([C], state, now + 60 * 60_000), undefined, 'still cooling after an hour');
+});
+
 test('quota estimates skip a key at its per-minute ceiling', () => {
   const state = createRouterState();
   const now = Date.now();
