@@ -8,7 +8,8 @@ name: memory-curator-nightly
 #
 # It fails loudly. A red run opens one issue (or comments on the open one) with
 # the failing test and the log tail, because a nightly that goes quiet is worse
-# than no nightly at all.
+# than no nightly at all. The issue carries the label memory-curator-nightly so
+# the next red run finds it instead of opening a second one.
 #
 # The key comes from the repository secret GEMINI_API_KEY, which the owner adds;
 # nothing here reads a paid key and the scenario spends nothing beyond the free
