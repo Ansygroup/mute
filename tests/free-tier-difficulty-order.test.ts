@@ -77,3 +77,20 @@ test('an Arabic hard request takes the strong models first too', () => {
     [...strongFreeProviders],
   );
 });
+
+test('the strong group is the three providers that were measured to answer, in that order', () => {
+  // The measured table is bench/model-bench/RESULTS-2026-12-11.md, task set version 2:
+  // Gemini 123 of 127, nvidia 105 of 127, and groq, zai and ollama could not serve at all.
+  assert.deepEqual([...strongFreeProviders], ['cloudflare', 'gemini', 'nvidia']);
+  const known = new Set(names(freeTierChain));
+  for (const name of strongFreeProviders) assert.ok(known.has(name), name);
+});
+
+test('a hard request reaches a measured provider first, and nvidia before the untested ones', () => {
+  const order = names(chainForDifficulty('hard', freeTierChain));
+  assert.equal(order[0], 'cloudflare', order.join(' > '));
+  assert.equal(order.indexOf('gemini'), 1, order.join(' > '));
+  assert.equal(order.indexOf('nvidia'), 2, order.join(' > '));
+  assert.ok(order.indexOf('nvidia') < order.indexOf('openrouter'), order.join(' > '));
+  assert.ok(order.indexOf('nvidia') < order.indexOf('groq'), order.join(' > '));
+});

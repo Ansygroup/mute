@@ -1,5 +1,5 @@
 {
-  "version": "1",
+  "version": "2",
   "tasks": [
     {
       "id": "l1",
@@ -79,6 +79,326 @@
       "check": {
         "type": "equals",
         "value": "contract"
+      }
+    },
+    {
+      "id": "l9_1",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 23 + 48? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "71"
+      }
+    },
+    {
+      "id": "l9_10",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 9 * 6? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "54"
+      }
+    },
+    {
+      "id": "l9_11",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 12 * 11? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "132"
+      }
+    },
+    {
+      "id": "l9_12",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 5 * 14? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "70"
+      }
+    },
+    {
+      "id": "l9_13",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 3 kilometres to metres. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "3000"
+      }
+    },
+    {
+      "id": "l9_14",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 5 hours to minutes. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "300"
+      }
+    },
+    {
+      "id": "l9_15",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 2 minutes to seconds. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "120"
+      }
+    },
+    {
+      "id": "l9_16",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 4 kilograms to grams. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "4000"
+      }
+    },
+    {
+      "id": "l9_17",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 7 litres to millilitres. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "7000"
+      }
+    },
+    {
+      "id": "l9_18",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 2 days to hours. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "48"
+      }
+    },
+    {
+      "id": "l9_19",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 3 weeks to days. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "21"
+      }
+    },
+    {
+      "id": "l9_2",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 37 + 25? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "62"
+      }
+    },
+    {
+      "id": "l9_20",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Convert 9 centimetres to millimetres. Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "90"
+      }
+    },
+    {
+      "id": "l9_21",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "How many letters are in the word elephant? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "8"
+      }
+    },
+    {
+      "id": "l9_22",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "How many letters are in the word bicycle? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "7"
+      }
+    },
+    {
+      "id": "l9_23",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "How many letters are in the word umbrella? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "8"
+      }
+    },
+    {
+      "id": "l9_24",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "How many letters are in the word mountain? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "8"
+      }
+    },
+    {
+      "id": "l9_25",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "How many letters are in the word triangle? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "8"
+      }
+    },
+    {
+      "id": "l9_26",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "How many letters are in the word sandwich? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "8"
+      }
+    },
+    {
+      "id": "l9_27",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is the capital of France? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "paris"
+      }
+    },
+    {
+      "id": "l9_28",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is the capital of Japan? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "tokyo"
+      }
+    },
+    {
+      "id": "l9_29",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is the capital of Egypt? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "cairo"
+      }
+    },
+    {
+      "id": "l9_3",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 64 + 19? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "83"
+      }
+    },
+    {
+      "id": "l9_30",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is the capital of Italy? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "rome"
+      }
+    },
+    {
+      "id": "l9_31",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is the capital of Spain? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "madrid"
+      }
+    },
+    {
+      "id": "l9_32",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is the capital of Germany? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "berlin"
+      }
+    },
+    {
+      "id": "l9_4",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 85 + 47? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "132"
+      }
+    },
+    {
+      "id": "l9_5",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 52 + 38? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "90"
+      }
+    },
+    {
+      "id": "l9_6",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 71 + 29? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "100"
+      }
+    },
+    {
+      "id": "l9_7",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 46 + 57? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "103"
+      }
+    },
+    {
+      "id": "l9_8",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 93 + 16? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "109"
+      }
+    },
+    {
+      "id": "l9_9",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 7 * 8? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "56"
       }
     },
     {
@@ -163,6 +483,316 @@
       }
     },
     {
+      "id": "s9_33",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Sort these numbers ascending and reply with them comma separated, nothing else: 14, 3, 27, 9, 5",
+      "check": {
+        "type": "equals",
+        "value": "3,5,9,14,27"
+      }
+    },
+    {
+      "id": "s9_34",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Sort these numbers ascending and reply with them comma separated, nothing else: 42, 8, 31, 17, 2",
+      "check": {
+        "type": "equals",
+        "value": "2,8,17,31,42"
+      }
+    },
+    {
+      "id": "s9_35",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Sort these numbers ascending and reply with them comma separated, nothing else: 6, 25, 11, 40, 19",
+      "check": {
+        "type": "equals",
+        "value": "6,11,19,25,40"
+      }
+    },
+    {
+      "id": "s9_36",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Sort these numbers ascending and reply with them comma separated, nothing else: 33, 7, 22, 4, 18",
+      "check": {
+        "type": "equals",
+        "value": "4,7,18,22,33"
+      }
+    },
+    {
+      "id": "s9_37",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Sort these numbers ascending and reply with them comma separated, nothing else: 50, 12, 9, 28, 3",
+      "check": {
+        "type": "equals",
+        "value": "3,9,12,28,50"
+      }
+    },
+    {
+      "id": "s9_38",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is 15 percent of 240? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "36"
+      }
+    },
+    {
+      "id": "s9_39",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is 25 percent of 180? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "45"
+      }
+    },
+    {
+      "id": "s9_40",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is 12 percent of 350? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "42"
+      }
+    },
+    {
+      "id": "s9_41",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is 40 percent of 265? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "106"
+      }
+    },
+    {
+      "id": "s9_42",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is 5 percent of 480? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "24"
+      }
+    },
+    {
+      "id": "s9_43",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is 30 percent of 190? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "57"
+      }
+    },
+    {
+      "id": "s9_44",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is the average of 12, 18, 24, 30? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "21"
+      }
+    },
+    {
+      "id": "s9_45",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is the average of 45, 55, 65, 75? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "60"
+      }
+    },
+    {
+      "id": "s9_46",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is the average of 7, 9, 11, 13? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "10"
+      }
+    },
+    {
+      "id": "s9_47",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is the average of 100, 120, 140, 160? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "130"
+      }
+    },
+    {
+      "id": "s9_48",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "What is the average of 3, 6, 9, 14? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "8"
+      }
+    },
+    {
+      "id": "s9_49",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Which day of the week is 3 days after Monday? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "thursday"
+      }
+    },
+    {
+      "id": "s9_50",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Which day of the week is 4 days after Tuesday? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "saturday"
+      }
+    },
+    {
+      "id": "s9_51",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Which day of the week is 2 days after Wednesday? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "friday"
+      }
+    },
+    {
+      "id": "s9_52",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Which day of the week is 3 days after Friday? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "monday"
+      }
+    },
+    {
+      "id": "s9_53",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Which day of the week is 5 days after Sunday? Reply with one word only.",
+      "check": {
+        "type": "equals",
+        "value": "friday"
+      }
+    },
+    {
+      "id": "s9_54",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Reply with JSON only, with keys a and b, where a is the number 4 and b is the string \"y\".",
+      "check": {
+        "type": "regex",
+        "value": "\\{[\\s\\S]*\"a\"\\s*:\\s*4[\\s\\S]*\"b\"\\s*:\\s*\"y\"[\\s\\S]*\\}"
+      }
+    },
+    {
+      "id": "s9_55",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Reply with JSON only, with keys x and y, where x is the number 9 and y is the string \"z\".",
+      "check": {
+        "type": "regex",
+        "value": "\\{[\\s\\S]*\"x\"\\s*:\\s*9[\\s\\S]*\"y\"\\s*:\\s*\"z\"[\\s\\S]*\\}"
+      }
+    },
+    {
+      "id": "s9_56",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Reply with JSON only, with keys m and n, where m is the number 2 and n is the string \"q\".",
+      "check": {
+        "type": "regex",
+        "value": "\\{[\\s\\S]*\"m\"\\s*:\\s*2[\\s\\S]*\"n\"\\s*:\\s*\"q\"[\\s\\S]*\\}"
+      }
+    },
+    {
+      "id": "s9_57",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Reply with JSON only, with keys p and r, where p is the number 7 and r is the string \"w\".",
+      "check": {
+        "type": "regex",
+        "value": "\\{[\\s\\S]*\"p\"\\s*:\\s*7[\\s\\S]*\"r\"\\s*:\\s*\"w\"[\\s\\S]*\\}"
+      }
+    },
+    {
+      "id": "s9_58",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Reply with JSON only, with keys k and l, where k is the number 5 and l is the string \"t\".",
+      "check": {
+        "type": "regex",
+        "value": "\\{[\\s\\S]*\"k\"\\s*:\\s*5[\\s\\S]*\"l\"\\s*:\\s*\"t\"[\\s\\S]*\\}"
+      }
+    },
+    {
+      "id": "s9_59",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Summarise this in exactly five words: the sun rises in the east.",
+      "check": {
+        "type": "words",
+        "value": "5"
+      }
+    },
+    {
+      "id": "s9_60",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Summarise this in exactly five words: a rolling stone gathers no moss.",
+      "check": {
+        "type": "words",
+        "value": "5"
+      }
+    },
+    {
+      "id": "s9_61",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Summarise this in exactly five words: practice makes a thing perfect.",
+      "check": {
+        "type": "words",
+        "value": "5"
+      }
+    },
+    {
+      "id": "s9_62",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Summarise this in exactly five words: every cloud has a silver lining.",
+      "check": {
+        "type": "words",
+        "value": "5"
+      }
+    },
+    {
+      "id": "s9_63",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Summarise this in exactly five words: the early bird catches the worm.",
+      "check": {
+        "type": "words",
+        "value": "5"
+      }
+    },
+    {
       "id": "h1",
       "difficulty": "hard",
       "kind": "code",
@@ -240,6 +870,407 @@
       "check": {
         "type": "code",
         "value": "sumTo(4) === 10 && sumTo(1) === 1"
+      }
+    },
+    {
+      "id": "h9_1",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "A notebook and a pen cost 2.20 in total. The notebook costs 2.00 more than the pen. How many cents does the pen cost? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "10"
+      }
+    },
+    {
+      "id": "h9_10",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "How many distinct ways can the letters of the word BOOK be arranged? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "12"
+      },
+      "note": "BOOK has two O letters, so the answer is 4!/2! = 12, not 24."
+    },
+    {
+      "id": "h9_11",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function add(a, b) that returns the sum. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "add(2, 3) === 5 && add(-1, 1) === 0"
+      }
+    },
+    {
+      "id": "h9_12",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function subtract(a, b) that returns a minus b. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "subtract(9, 4) === 5 && subtract(0, 0) === 0"
+      }
+    },
+    {
+      "id": "h9_13",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function multiply(a, b) that returns the product. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "multiply(6, 7) === 42 && multiply(-2, 3) === -6"
+      }
+    },
+    {
+      "id": "h9_14",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function factorial(n) that returns n factorial. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "factorial(0) === 1 && factorial(5) === 120"
+      }
+    },
+    {
+      "id": "h9_15",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function fib(n) that returns the n-th Fibonacci number with fib(0) = 0 and fib(1) = 1. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "fib(0) === 0 && fib(1) === 1 && fib(7) === 13"
+      }
+    },
+    {
+      "id": "h9_16",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function gcd(a, b) that returns the greatest common divisor. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "gcd(12, 18) === 6 && gcd(7, 13) === 1"
+      }
+    },
+    {
+      "id": "h9_17",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function isPrime(n) that returns a boolean. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "isPrime(2) === true && isPrime(9) === false && isPrime(97) === true"
+      }
+    },
+    {
+      "id": "h9_18",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function reverse(s) that reverses a string. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "reverse('abc') === 'cba' && reverse('') === ''"
+      }
+    },
+    {
+      "id": "h9_19",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function isPalindrome(s) that returns true when a string reads the same backwards. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "isPalindrome('level') === true && isPalindrome('abc') === false"
+      }
+    },
+    {
+      "id": "h9_2",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "If four machines make four parts in four minutes, how many minutes do twelve machines need to make twelve parts? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "4"
+      }
+    },
+    {
+      "id": "h9_20",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function sumDigits(n) that returns the sum of the decimal digits. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "sumDigits(1234) === 10 && sumDigits(0) === 0"
+      }
+    },
+    {
+      "id": "h9_21",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function maxOf(a) that returns the largest number in an array. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "maxOf([3, 9, 4]) === 9 && maxOf([-5, -2]) === -2"
+      }
+    },
+    {
+      "id": "h9_22",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function minOf(a) that returns the smallest number in an array. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "minOf([3, 9, 4]) === 3 && minOf([7]) === 7"
+      }
+    },
+    {
+      "id": "h9_23",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function countVowels(s) that returns how many vowels the string has. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "countVowels('banana') === 3 && countVowels('xyz') === 0"
+      }
+    },
+    {
+      "id": "h9_24",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function absValue(n) that returns the absolute value without using Math.abs. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "absValue(-7) === 7 && absValue(4) === 4"
+      }
+    },
+    {
+      "id": "h9_25",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function clamp(n, low, high) that returns n kept between low and high. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "clamp(5, 1, 3) === 3 && clamp(0, 1, 3) === 1 && clamp(2, 1, 3) === 2"
+      }
+    },
+    {
+      "id": "h9_26",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function capitalize(s) that upper-cases the first letter and lower-cases the rest. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "capitalize('hELLO') === 'Hello'"
+      }
+    },
+    {
+      "id": "h9_27",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function repeatText(s, n) that returns the string repeated n times. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "repeatText('ab', 3) === 'ababab'"
+      }
+    },
+    {
+      "id": "h9_28",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function isAnagram(a, b) that returns true when two strings are anagrams. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "isAnagram('listen', 'silent') === true && isAnagram('aab', 'abb') === false"
+      }
+    },
+    {
+      "id": "h9_29",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function countChar(s, c) that counts how many times c appears in s. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "countChar('banana', 'a') === 3 && countChar('abc', 'z') === 0"
+      }
+    },
+    {
+      "id": "h9_3",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "A patch of algae doubles in size every day and covers the lake on day 30. On which day does it cover half the lake? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "29"
+      }
+    },
+    {
+      "id": "h9_30",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function sumTo(n) that returns the sum of every whole number from 1 to n. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "sumTo(4) === 10 && sumTo(1) === 1"
+      }
+    },
+    {
+      "id": "h9_31",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function range(n) that returns an array of the numbers 0 to n-1. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "range(3).join(',') === '0,1,2'"
+      }
+    },
+    {
+      "id": "h9_32",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function unique(a) that returns the array without duplicates, in first-seen order. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "unique([1, 2, 1, 3]).join(',') === '1,2,3'"
+      }
+    },
+    {
+      "id": "h9_33",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function average(a) that returns the mean of an array of numbers. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "average([2, 4, 6]) === 4"
+      }
+    },
+    {
+      "id": "h9_34",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function power(base, exp) that returns base to the power exp without using ** or Math.pow. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "power(2, 10) === 1024 && power(5, 0) === 1"
+      }
+    },
+    {
+      "id": "h9_35",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function isEven(n) that returns true for even numbers. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "isEven(2) === true && isEven(3) === false && isEven(0) === true"
+      }
+    },
+    {
+      "id": "h9_36",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function flatten(a) that turns one level of nested arrays into a single array. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "flatten([1, [2, 3], 4]).join(',') === '1,2,3,4'"
+      }
+    },
+    {
+      "id": "h9_37",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function indexOfMax(a) that returns the index of the largest number. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "indexOfMax([3, 9, 4]) === 1"
+      }
+    },
+    {
+      "id": "h9_38",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function truncate(s, n) that returns at most n characters. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "truncate('abcdef', 3) === 'abc' && truncate('ab', 5) === 'ab'"
+      }
+    },
+    {
+      "id": "h9_39",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function binaryCount(n) that returns how many ones are in the binary form of n. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "binaryCount(5) === 2 && binaryCount(7) === 3"
+      }
+    },
+    {
+      "id": "h9_4",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "A book and a bag cost 1.50 in total. The bag costs 1.00 more than the book. How many cents does the book cost? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "25"
+      }
+    },
+    {
+      "id": "h9_40",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function isSorted(a) that returns true when the array is in ascending order. Reply with code only.",
+      "check": {
+        "type": "code",
+        "value": "isSorted([1, 2, 2, 3]) === true && isSorted([3, 1]) === false"
+      }
+    },
+    {
+      "id": "h9_5",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "What number comes next: 3, 7, 11, 15, 19, ? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "23"
+      }
+    },
+    {
+      "id": "h9_6",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "What number comes next: 2, 4, 8, 16, 32, ? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "64"
+      }
+    },
+    {
+      "id": "h9_7",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "What number comes next: 1, 4, 9, 16, 25, ? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "36"
+      }
+    },
+    {
+      "id": "h9_8",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "What number comes next: 5, 10, 20, 40, 80, ? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "160"
+      }
+    },
+    {
+      "id": "h9_9",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "What number comes next: 100, 90, 81, 73, 66, ? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "60"
       }
     }
   ]

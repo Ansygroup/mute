@@ -1,0 +1,820 @@
+{
+  "runAt": "2026-12-11T03:42:44.294Z",
+  "taskSetVersion": "2",
+  "provider": "nvidia",
+  "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "pacing": {
+    "delayMs": 2500,
+    "floorMs": 1750,
+    "requestsPerMinute": 40,
+    "requestsPerDay": null,
+    "tasksInSet": 127,
+    "tasksAttempted": 127,
+    "partial": false
+  },
+  "invalid": false,
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 354
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 192
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 192
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 196
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 188
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 197
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 208
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 186
+    },
+    {
+      "id": "l9_1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 211
+    },
+    {
+      "id": "l9_10",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 323
+    },
+    {
+      "id": "l9_11",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 182
+    },
+    {
+      "id": "l9_12",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 185
+    },
+    {
+      "id": "l9_13",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 250
+    },
+    {
+      "id": "l9_14",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 180
+    },
+    {
+      "id": "l9_15",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 192
+    },
+    {
+      "id": "l9_16",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 232
+    },
+    {
+      "id": "l9_17",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 205
+    },
+    {
+      "id": "l9_18",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 177
+    },
+    {
+      "id": "l9_19",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 202
+    },
+    {
+      "id": "l9_2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 267
+    },
+    {
+      "id": "l9_20",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 202
+    },
+    {
+      "id": "l9_21",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 195,
+      "reason": "expected 8, got 6"
+    },
+    {
+      "id": "l9_22",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 193
+    },
+    {
+      "id": "l9_23",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 195
+    },
+    {
+      "id": "l9_24",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 203
+    },
+    {
+      "id": "l9_25",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 193
+    },
+    {
+      "id": "l9_26",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2131,
+      "reason": "expected 8, got the word sandwich has 8 letters"
+    },
+    {
+      "id": "l9_27",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 193
+    },
+    {
+      "id": "l9_28",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 188
+    },
+    {
+      "id": "l9_29",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 184
+    },
+    {
+      "id": "l9_3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 191
+    },
+    {
+      "id": "l9_30",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 947
+    },
+    {
+      "id": "l9_31",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 182
+    },
+    {
+      "id": "l9_32",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 193
+    },
+    {
+      "id": "l9_4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 180
+    },
+    {
+      "id": "l9_5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 183
+    },
+    {
+      "id": "l9_6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 291
+    },
+    {
+      "id": "l9_7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 193
+    },
+    {
+      "id": "l9_8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 172
+    },
+    {
+      "id": "l9_9",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 171
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 195
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 369
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 249
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 203,
+      "reason": "expected 5 words, got 6"
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 192
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 182
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 270,
+      "reason": "expected 1,2,5,9, got here is the list sorted in ascending order:\n\n1, 2, 5, 9"
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 167
+    },
+    {
+      "id": "s9_33",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 241
+    },
+    {
+      "id": "s9_34",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 246
+    },
+    {
+      "id": "s9_35",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 222
+    },
+    {
+      "id": "s9_36",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 244
+    },
+    {
+      "id": "s9_37",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 253
+    },
+    {
+      "id": "s9_38",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 179
+    },
+    {
+      "id": "s9_39",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 261
+    },
+    {
+      "id": "s9_40",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 182
+    },
+    {
+      "id": "s9_41",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 170
+    },
+    {
+      "id": "s9_42",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 202
+    },
+    {
+      "id": "s9_43",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 217
+    },
+    {
+      "id": "s9_44",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 180
+    },
+    {
+      "id": "s9_45",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 183,
+      "reason": "expected 60, got 55"
+    },
+    {
+      "id": "s9_46",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 171
+    },
+    {
+      "id": "s9_47",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 213
+    },
+    {
+      "id": "s9_48",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 188,
+      "reason": "expected 8, got 7.75"
+    },
+    {
+      "id": "s9_49",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 955
+    },
+    {
+      "id": "s9_50",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 183
+    },
+    {
+      "id": "s9_51",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 188
+    },
+    {
+      "id": "s9_52",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 200,
+      "reason": "expected monday, got wednesday"
+    },
+    {
+      "id": "s9_53",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 207,
+      "reason": "expected friday, got tuesday"
+    },
+    {
+      "id": "s9_54",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 232
+    },
+    {
+      "id": "s9_55",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 412
+    },
+    {
+      "id": "s9_56",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 248
+    },
+    {
+      "id": "s9_57",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 352
+    },
+    {
+      "id": "s9_58",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 274
+    },
+    {
+      "id": "s9_59",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 264,
+      "reason": "expected 5 words, got 3"
+    },
+    {
+      "id": "s9_60",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 203,
+      "reason": "expected 5 words, got 4"
+    },
+    {
+      "id": "s9_61",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 199,
+      "reason": "expected 5 words, got 4"
+    },
+    {
+      "id": "s9_62",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 208,
+      "reason": "expected 5 words, got 3"
+    },
+    {
+      "id": "s9_63",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 201,
+      "reason": "expected 5 words, got 3"
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 247
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 1744
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 672,
+      "reason": "expected 5, got 10"
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 173,
+      "reason": "expected 5, got 100"
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 187
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 242
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 175
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 320
+    },
+    {
+      "id": "h9_1",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 250,
+      "reason": "expected 10, got 20"
+    },
+    {
+      "id": "h9_10",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 204,
+      "reason": "expected 12, got 6"
+    },
+    {
+      "id": "h9_11",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 360
+    },
+    {
+      "id": "h9_12",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 383
+    },
+    {
+      "id": "h9_13",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 251
+    },
+    {
+      "id": "h9_14",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 527
+    },
+    {
+      "id": "h9_15",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 522
+    },
+    {
+      "id": "h9_16",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 383
+    },
+    {
+      "id": "h9_17",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 926
+    },
+    {
+      "id": "h9_18",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 308
+    },
+    {
+      "id": "h9_19",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 439
+    },
+    {
+      "id": "h9_2",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 183,
+      "reason": "expected 4, got 12"
+    },
+    {
+      "id": "h9_20",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 373
+    },
+    {
+      "id": "h9_21",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 546
+    },
+    {
+      "id": "h9_22",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 371
+    },
+    {
+      "id": "h9_23",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 425
+    },
+    {
+      "id": "h9_24",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 273
+    },
+    {
+      "id": "h9_25",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 360
+    },
+    {
+      "id": "h9_26",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 304
+    },
+    {
+      "id": "h9_27",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 612
+    },
+    {
+      "id": "h9_28",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 735
+    },
+    {
+      "id": "h9_29",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 500,
+      "reason": "the code did not run: Unexpected end of input"
+    },
+    {
+      "id": "h9_3",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 188
+    },
+    {
+      "id": "h9_30",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 299
+    },
+    {
+      "id": "h9_31",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 396
+    },
+    {
+      "id": "h9_32",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 255
+    },
+    {
+      "id": "h9_33",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 392
+    },
+    {
+      "id": "h9_34",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 578
+    },
+    {
+      "id": "h9_35",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 246
+    },
+    {
+      "id": "h9_36",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 273
+    },
+    {
+      "id": "h9_37",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 457,
+      "reason": "the code did not run: Unexpected end of input"
+    },
+    {
+      "id": "h9_38",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 284
+    },
+    {
+      "id": "h9_39",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 278
+    },
+    {
+      "id": "h9_4",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 192,
+      "reason": "expected 25, got 15"
+    },
+    {
+      "id": "h9_40",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 406,
+      "reason": "the code did not run: Unexpected end of input"
+    },
+    {
+      "id": "h9_5",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 247
+    },
+    {
+      "id": "h9_6",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 197
+    },
+    {
+      "id": "h9_7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 276
+    },
+    {
+      "id": "h9_8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 181
+    },
+    {
+      "id": "h9_9",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 179
+    }
+  ],
+  "summary": {
+    "passed": 105,
+    "total": 127,
+    "errors": 0,
+    "wrong": 22,
+    "light": {
+      "passed": 38,
+      "total": 40
+    },
+    "standard": {
+      "passed": 28,
+      "total": 39
+    },
+    "hard": {
+      "passed": 39,
+      "total": 48
+    }
+  }
+}

@@ -1,0 +1,802 @@
+{
+  "runAt": "2026-12-11T03:35:46.560Z",
+  "taskSetVersion": "2",
+  "provider": "gemini",
+  "model": "gemini-flash-lite-latest",
+  "pacing": {
+    "delayMs": 5000,
+    "floorMs": 0,
+    "requestsPerMinute": null,
+    "requestsPerDay": null,
+    "tasksInSet": 127,
+    "tasksAttempted": 127,
+    "partial": false
+  },
+  "invalid": false,
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 813
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 570
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 727
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 649
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 442
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 559
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 562
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 844
+    },
+    {
+      "id": "l9_1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 743
+    },
+    {
+      "id": "l9_10",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 560
+    },
+    {
+      "id": "l9_11",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 679
+    },
+    {
+      "id": "l9_12",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 580
+    },
+    {
+      "id": "l9_13",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 754
+    },
+    {
+      "id": "l9_14",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 598
+    },
+    {
+      "id": "l9_15",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 959
+    },
+    {
+      "id": "l9_16",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 551
+    },
+    {
+      "id": "l9_17",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 509
+    },
+    {
+      "id": "l9_18",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 545
+    },
+    {
+      "id": "l9_19",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 771
+    },
+    {
+      "id": "l9_2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 609
+    },
+    {
+      "id": "l9_20",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 439
+    },
+    {
+      "id": "l9_21",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 598
+    },
+    {
+      "id": "l9_22",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 538
+    },
+    {
+      "id": "l9_23",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 484,
+      "reason": "expected 8, got 7"
+    },
+    {
+      "id": "l9_24",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 527
+    },
+    {
+      "id": "l9_25",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 593
+    },
+    {
+      "id": "l9_26",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 318
+    },
+    {
+      "id": "l9_27",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 465
+    },
+    {
+      "id": "l9_28",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 521
+    },
+    {
+      "id": "l9_29",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 501
+    },
+    {
+      "id": "l9_3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 480
+    },
+    {
+      "id": "l9_30",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 397
+    },
+    {
+      "id": "l9_31",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 442
+    },
+    {
+      "id": "l9_32",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 598
+    },
+    {
+      "id": "l9_4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 674
+    },
+    {
+      "id": "l9_5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 661
+    },
+    {
+      "id": "l9_6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 544
+    },
+    {
+      "id": "l9_7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 423
+    },
+    {
+      "id": "l9_8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 499
+    },
+    {
+      "id": "l9_9",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 417
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 490
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 741
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 537
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 523
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 331
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 444
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 533
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 675
+    },
+    {
+      "id": "s9_33",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 487
+    },
+    {
+      "id": "s9_34",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 662
+    },
+    {
+      "id": "s9_35",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 320
+    },
+    {
+      "id": "s9_36",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 556
+    },
+    {
+      "id": "s9_37",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 392
+    },
+    {
+      "id": "s9_38",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 700
+    },
+    {
+      "id": "s9_39",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 381
+    },
+    {
+      "id": "s9_40",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 415
+    },
+    {
+      "id": "s9_41",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 608
+    },
+    {
+      "id": "s9_42",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 420
+    },
+    {
+      "id": "s9_43",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 472
+    },
+    {
+      "id": "s9_44",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 516
+    },
+    {
+      "id": "s9_45",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 455
+    },
+    {
+      "id": "s9_46",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 555
+    },
+    {
+      "id": "s9_47",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 316
+    },
+    {
+      "id": "s9_48",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 640
+    },
+    {
+      "id": "s9_49",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 430
+    },
+    {
+      "id": "s9_50",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 508
+    },
+    {
+      "id": "s9_51",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 520
+    },
+    {
+      "id": "s9_52",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 375
+    },
+    {
+      "id": "s9_53",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 468
+    },
+    {
+      "id": "s9_54",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 458
+    },
+    {
+      "id": "s9_55",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 384
+    },
+    {
+      "id": "s9_56",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 478
+    },
+    {
+      "id": "s9_57",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 415
+    },
+    {
+      "id": "s9_58",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 561
+    },
+    {
+      "id": "s9_59",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 591
+    },
+    {
+      "id": "s9_60",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 552
+    },
+    {
+      "id": "s9_61",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 458
+    },
+    {
+      "id": "s9_62",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 474
+    },
+    {
+      "id": "s9_63",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 407,
+      "reason": "expected 5 words, got 4"
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 570
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 493
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 440
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 574
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 486
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 475
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 540
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 543
+    },
+    {
+      "id": "h9_1",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 521
+    },
+    {
+      "id": "h9_10",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 479
+    },
+    {
+      "id": "h9_11",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 602
+    },
+    {
+      "id": "h9_12",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 621
+    },
+    {
+      "id": "h9_13",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 590
+    },
+    {
+      "id": "h9_14",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 658
+    },
+    {
+      "id": "h9_15",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 656
+    },
+    {
+      "id": "h9_16",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 595
+    },
+    {
+      "id": "h9_17",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 679
+    },
+    {
+      "id": "h9_18",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 631
+    },
+    {
+      "id": "h9_19",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 547
+    },
+    {
+      "id": "h9_2",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 541
+    },
+    {
+      "id": "h9_20",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 609
+    },
+    {
+      "id": "h9_21",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 538
+    },
+    {
+      "id": "h9_22",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 493
+    },
+    {
+      "id": "h9_23",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 417
+    },
+    {
+      "id": "h9_24",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 735
+    },
+    {
+      "id": "h9_25",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 525
+    },
+    {
+      "id": "h9_26",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 632
+    },
+    {
+      "id": "h9_27",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 386
+    },
+    {
+      "id": "h9_28",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 564
+    },
+    {
+      "id": "h9_3",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 468
+    },
+    {
+      "id": "h9_30",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 724
+    },
+    {
+      "id": "h9_31",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 422
+    },
+    {
+      "id": "h9_32",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 370
+    },
+    {
+      "id": "h9_33",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 464
+    },
+    {
+      "id": "h9_34",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 769
+    },
+    {
+      "id": "h9_35",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 459
+    },
+    {
+      "id": "h9_36",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 484
+    },
+    {
+      "id": "h9_38",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 695
+    },
+    {
+      "id": "h9_39",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 787
+    },
+    {
+      "id": "h9_4",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 359
+    },
+    {
+      "id": "h9_40",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 776
+    },
+    {
+      "id": "h9_5",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 471
+    },
+    {
+      "id": "h9_6",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 572
+    },
+    {
+      "id": "h9_7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 551
+    },
+    {
+      "id": "h9_8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 534
+    },
+    {
+      "id": "h9_9",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 636
+    },
+    {
+      "id": "h9_29",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 759,
+      "reason": "the code did not run: Unexpected end of input"
+    },
+    {
+      "id": "h9_37",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1195,
+      "reason": "the code did not run: Unexpected end of input"
+    }
+  ],
+  "summary": {
+    "passed": 123,
+    "total": 127,
+    "errors": 0,
+    "wrong": 4,
+    "light": {
+      "passed": 39,
+      "total": 40
+    },
+    "standard": {
+      "passed": 38,
+      "total": 39
+    },
+    "hard": {
+      "passed": 46,
+      "total": 48
+    }
+  }
+}

@@ -207,11 +207,19 @@ export const freeTierChain: readonly FreeProvider[] = [
 /**
  * The free models that answer a hard request best, in the order to try them.
  *
- * Every entry is a keyed provider with a large model: `gpt-oss-120b` on Groq and on Workers AI,
- * and `glm-4.7-flash` on zai. The chain above is ordered for latency and safety, which is right
- * for a greeting and wrong for a four-item list of work, so a hard request takes these first.
+ * Measured on 2026-12-11 with the task set in `bench/model-bench/tasks.json` (127 tasks, every one
+ * With a machine check) through this app's own gateway: cloudflare 126, gemini 123, nvidia 105,
+ * each with zero requests that never answered. The full table, the exclusions and the pacing are
+ * in `bench/model-bench/RESULTS-2026-12-11.md`. cloudflare and gemini are three tasks apart, which
+ * Is inside the noise of a set this size, so the order between those two is not a ranking.
+ *
+ * The list this replaces was `groq, cloudflare, zai`. Neither groq nor zai had a key in the vault
+ * On that date, so the first two entries a hard request reached could not serve at all, and nvidia
+ * (measured third) sat behind openrouter, which had no working route. gemini is opt-in only: its
+ * Free tier may train on what it receives, so it serves a hard request only when the owner allows
+ * Opt-in, and nvidia is the fallback when it does not.
  */
-export const strongFreeProviders: readonly string[] = ['groq', 'cloudflare', 'zai'];
+export const strongFreeProviders: readonly string[] = ['cloudflare', 'gemini', 'nvidia'];
 
 /**
  * The chain a request is routed through, in the order that fits how hard the request is.

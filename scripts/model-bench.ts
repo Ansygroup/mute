@@ -93,7 +93,9 @@ export async function checkAnswer(task: BenchTask, answer: string): Promise<stri
     case 'code': {
       const { runInNewContext } = await import('node:vm');
       try {
-        const result = runInNewContext(`${clean}\n;${task.check.value}`, {}, { timeout: 1_000 });
+        // The newline matters: an answer that ends in a line comment would otherwise swallow
+        // The assertion and fail as a syntax error that the model did not cause.
+        const result = runInNewContext(`${clean}\n;\n${task.check.value}`, {}, { timeout: 1_000 });
         return result === true ? undefined : `the check returned ${String(result)}`;
       } catch (error) {
         return `the code did not run: ${(error as Error).message}`;
@@ -116,10 +118,40 @@ export function summarise(results: TaskResult[]) {
     passed: results.filter((row) => row.pass).length,
     total: results.length,
     errors: errored,
+    wrong: results.length - results.filter((row) => row.pass).length - errored,
     light: by('light'),
     standard: by('standard'),
     hard: by('hard'),
   };
+}
+
+/**
+ * The gap between tasks that keeps a run under the provider's own published ceiling.
+ * A run that trips a rate limit measured the limiter, not the model, so the gap is a floor:
+ * a smaller `--delay-ms` is raised to it rather than obeyed.
+ */
+export function pacingFor(
+  provider: { requestsPerMinute?: number },
+  requestedDelayMs: number,
+): { delayMs: number; floorMs: number } {
+  const floorMs = provider.requestsPerMinute
+    ? Math.ceil(60_000 / provider.requestsPerMinute) + 250
+    : 0;
+  return { delayMs: Math.max(requestedDelayMs, floorMs), floorMs };
+}
+
+/**
+ * Why a run cannot stand as a measurement, or undefined when every task got an answer.
+ * A task that never answered is not a wrong answer, and a run that lost tasks to a rate limit
+ * or a cooling provider measured the pipeline rather than the model.
+ */
+export function invalidReason(results: TaskResult[]): string | undefined {
+  const errored = results.filter(
+    (row) => row.reason?.startsWith('status ') || row.reason?.startsWith('request failed'),
+  );
+  if (errored.length === 0) return undefined;
+  const statuses = [...new Set(errored.map((row) => row.reason?.split(' ')[1] ?? '?'))].sort();
+  return `${errored.length} task(s) never got an answer (status ${statuses.join(', ')})`;
 }
 
 async function main(): Promise<number> {
@@ -181,6 +213,13 @@ async function main(): Promise<number> {
     allowOptIn: args.includes('--allow-opt-in'),
     ownerContent: false,
   });
+  const pacing = pacingFor(chosen[0]!, delayMs);
+  const perDay = chosen[0]!.requestsPerDay;
+  const planned = perDay ? set.tasks.slice(0, perDay) : set.tasks;
+  if (planned.length < set.tasks.length)
+    console.log(
+      `${provider} allows ${perDay} requests a day, so this run covers ${planned.length} of ${set.tasks.length} tasks`,
+    );
   const results: TaskResult[] = [];
   if (out && args.includes('--resume')) {
     // A run that is cut short keeps what it measured: the file holds one row per task that
@@ -204,6 +243,11 @@ async function main(): Promise<number> {
           taskSetVersion: set.version,
           provider,
           model: chosen[0]!.model,
+          pacing: {
+            delayMs: pacing.delayMs,
+            floorMs: pacing.floorMs,
+            tasksAttempted: planned.length,
+          },
           results,
           summary: summarise(results),
         },
@@ -213,9 +257,10 @@ async function main(): Promise<number> {
     );
   };
   const done = new Set(results.map((row) => row.id));
-  for (const [index, task] of set.tasks.entries()) {
+  for (const [index, task] of planned.entries()) {
     if (done.has(task.id)) continue;
-    if (index > 0 && delayMs > 0) await new Promise((done) => setTimeout(done, delayMs));
+    if (index > 0 && pacing.delayMs > 0)
+      await new Promise((done) => setTimeout(done, pacing.delayMs));
     const startedAt = Date.now();
     let answer = '';
     let failure: string | undefined;
@@ -260,11 +305,23 @@ async function main(): Promise<number> {
     }
   }
   await app.close();
+  const invalid = invalidReason(results);
   const record = {
     runAt: new Date().toISOString(),
     taskSetVersion: set.version,
     provider,
     model: chosen[0]!.model,
+    pacing: {
+      delayMs: pacing.delayMs,
+      floorMs: pacing.floorMs,
+      requestsPerMinute: chosen[0]!.requestsPerMinute ?? null,
+      requestsPerDay: perDay ?? null,
+      tasksInSet: set.tasks.length,
+      tasksAttempted: planned.length,
+      partial: planned.length < set.tasks.length,
+    },
+    invalid: invalid !== undefined,
+    ...(invalid ? { invalidReason: invalid } : {}),
     results,
     summary: summarise(results),
   };
