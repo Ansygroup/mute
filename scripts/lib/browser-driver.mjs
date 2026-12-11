@@ -114,12 +114,17 @@ class Cdp {
  */
 export function removeProfile(
   profile,
-  { attempts = 5, waitMs = 50, remove = (target) => rmSync(target, { recursive: true, force: true }) } = {},
+  {
+    attempts = 5,
+    waitMs = 50,
+    remove = (target) => rmSync(target, { recursive: true, force: true }),
+  } = {},
 ) {
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       remove(profile);
-      if (attempt > 1) console.warn(`[browser] profile removed on attempt ${attempt} of ${attempts}`);
+      if (attempt > 1)
+        console.warn(`[browser] profile removed on attempt ${attempt} of ${attempts}`);
       return attempt;
     } catch (error) {
       if (attempt === attempts) {
