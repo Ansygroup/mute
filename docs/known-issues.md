@@ -211,3 +211,17 @@ The CI shards run on separate runners with `--test-concurrency=1` inside each sh
 **What this does and does not establish.** It does not establish that the code is sound, and it does not establish that the guard is broken. What the failure itself shows is that the guard works: a turn that ended with nothing reached the owner became a visible error instead of a silent empty reply. Why the turns ended that way on that runner is still unknown.
 
 **If it happens again.** Take the run id, the shard job ids and the failing test names, and compare the suite durations against the table above before concluding anything about the guard.
+
+## Choosing the free provider leaves the chat saying there is no provider
+
+**Fingerprint.** On a fresh data root, the provider step offers "Free, no key needed". Choosing it and continuing finishes setup, and the chat page then shows "Choose a model to start chatting" and "No eligible provider yet. A free Groq key is enough to start…", with a message typed there staying in the composer.
+
+**Seen on 2026-12-11**, in headless Chrome against a fresh data root and a new database, no hand edit: Welcome, skip email, the about steps, **Free, no key needed**, Continue, skip notifications, Join, Start chatting. The chat page carried the no-provider block and no assistant answered the message that was typed.
+
+**Why the code does this.** The free choice is interface state only: the button runs `setPicked(undefined); setFree(true)` (`src/web/pages/onboarding/steps/brain.tsx:682-694`), and its only effect is that `modelStepContinue({ connected, free })` enables Continue. No request is made and no `model_connections` row is written. The free tier is a fallback used at request time (`src/server/free-tier/fallback.ts`), and `freeTierDefaultModel` (`src/server/models.ts:1019`) only picks a default for a connection that already exists. The chat's readiness flag is `llmReady: adapters.model.configured` (`src/server/composition.ts:3454`), which the free choice never changes.
+
+**Why it matters.** The keyless option is the path a person without any key takes first, and it ends on a screen that tells them they have no provider.
+
+**What was not measured.** Whether the free tier would answer a turn if the chat let one start; the message never left the composer, so no provider was called and no time was measured.
+
+**If it happens again.** Open a fresh data root, pick "Free, no key needed", finish setup, and read the chat page. If it shows the no-provider block, this is the same path.
