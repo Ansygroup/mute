@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import {
   craftBridgeCommand,
@@ -162,4 +163,19 @@ test('the tool that reopens a toolset is not offered, so the allowlist cannot be
   };
   const offered = mcpToolNames([server as never])[0]?.tools.map((entry) => entry.tool.name);
   assert.deepEqual(offered, ['list_toolsets']);
+});
+
+test('the address check runs the app’s own command, not a second copy of it', async () => {
+  const script = await readFile(
+    new URL('../scripts/check-craft-bridge.mjs', import.meta.url),
+    'utf8',
+  );
+  // A second copy of the command could drift, and the check would then prove loopback for a
+  // Command nobody runs.
+  assert.match(script, /import\('\.\.\/src\/server\/craft-bridge\.ts'\)/);
+  assert.doesNotMatch(script, /supergateway@/);
+  assert.doesNotMatch(script, /craft-anything-cli mcp/);
+  const { args } = craftBridgeCommand();
+  const host = args[args.indexOf('--host') + 1];
+  assert.equal(host, '127.0.0.1');
 });
