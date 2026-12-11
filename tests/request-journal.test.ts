@@ -7,6 +7,7 @@ import {
   journalFile,
   journalRequest,
   journalRouting,
+  parseJournalLine,
   recordRequest,
 } from '../src/server/request-journal.ts';
 
@@ -116,11 +117,37 @@ test('a routed request records the provider, model, reason, outcome and time', a
 test('a fact the call site does not have is written as unknown, not guessed', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'journal-'));
   const path = join(dir, 'requests.jsonl');
-  await journalRouting({ difficulty: 'light', outcome: 'unavailable' }, { MUTE_REQUEST_JOURNAL: path });
+  await journalRouting(
+    { difficulty: 'light', outcome: 'unavailable' },
+    { MUTE_REQUEST_JOURNAL: path },
+  );
   const line = JSON.parse((await readFile(path, 'utf8')).trim());
   assert.equal(line.provider, 'unknown');
   assert.equal(line.model, 'unknown');
   assert.equal(line.reason, 'unknown');
   assert.equal(line.durationMs, 'unknown');
   assert.equal(line.outcome, 'unavailable');
+});
+
+// The journal has rows from before lines had a kind. They are all request lines, and reading them
+// As anything else would make the rows a deployment already holds unreadable - and the measurement
+// Is built on them. This row is copied verbatim from a journal file written before the change.
+
+test('a row written before kinds existed is read as a request row', () => {
+  const legacy =
+    '{"at":"2026-12-10T23:38:30.158Z","difficulty":"light","score":0,"chars":16,"ask":"hey, you around?"}';
+  const line = parseJournalLine(legacy);
+  assert.ok(line);
+  assert.equal(line.kind, 'request');
+  assert.equal(line.difficulty, 'light');
+  assert.equal((line as { ask?: string }).ask, 'hey, you around?');
+});
+
+test('a routing row keeps its own kind when it is read back', () => {
+  const line = parseJournalLine(
+    '{"kind":"routing","at":"2026-12-11T00:00:00.000Z","difficulty":"hard","provider":"gemini","model":"gemini-2.5-flash","reason":"primary","outcome":"ok","durationMs":900}',
+  );
+  assert.ok(line);
+  assert.equal(line.kind, 'routing');
+  assert.equal((line as { provider?: string }).provider, 'gemini');
 });

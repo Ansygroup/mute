@@ -716,7 +716,7 @@ export function registerFreeTierGateway(
           provider: route.provider.name,
           model: route.provider.model,
           reason: routingReason(),
-          outcome: 'ok',
+          outcome: 'streaming',
           durationMs: streamedAt - requestStartedAt,
         });
         return reply

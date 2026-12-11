@@ -41,7 +41,11 @@ export interface RoutingLine {
   model: string;
   /** Why this provider and model answered: primary, fallback, keyed-retry, or no-provider. */
   reason: string;
-  outcome: 'ok' | 'unavailable';
+  /**
+   * "ok" is a whole reply that reached the caller; "streaming" is an upstream that accepted the
+   * stream and had its body relayed, with completion not observed here; "unavailable" is no reply.
+   */
+  outcome: 'ok' | 'streaming' | 'unavailable';
   /** Wall time from the request arriving to the reply landing, or "unknown". */
   durationMs: number | 'unknown';
 }
@@ -52,7 +56,11 @@ export interface RoutingFacts {
   provider?: string;
   model?: string;
   reason?: string;
-  outcome: 'ok' | 'unavailable';
+  /**
+   * "ok" is a whole reply that reached the caller; "streaming" is an upstream that accepted the
+   * stream and had its body relayed, with completion not observed here; "unavailable" is no reply.
+   */
+  outcome: 'ok' | 'streaming' | 'unavailable';
   durationMs?: number;
 }
 
@@ -163,4 +171,24 @@ export async function journalRouting(
   const path = journalFile(env);
   if (!path) return;
   await recordRouting(facts, path);
+}
+
+/**
+ * Read one journal line, including the lines written before lines had a kind.
+ *
+ * The rows a deployment already holds have no `kind` field: they were all request lines. Reading a
+ * missing kind as anything but a request would make the older rows unreadable, and the measurement
+ * is built on them.
+ */
+export function parseJournalLine(text: string): JournalLine | RoutingLine | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  if (!parsed || typeof parsed !== 'object') return undefined;
+  const line = parsed as Record<string, unknown>;
+  if (line.kind === 'routing') return line as unknown as RoutingLine;
+  return { ...line, kind: 'request' } as unknown as JournalLine;
 }
