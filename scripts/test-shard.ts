@@ -42,16 +42,23 @@ export const liveTests = [
   'tests/downloads.test.ts',
   'tests/integrations.test.ts',
   'tests/url-guards.test.ts',
-  // Starts the workspace supervisor for real, so its evidence comes from the job that runs a
-  // Process, one file at a time, rather than from a shard's sandbox.
-  'tests/workspace-local-live.test.ts',
 ];
+
+/**
+ * Tests that are not browser tests but still need the job that runs one file at a time with a real
+ * Runtime: they start a process and read what it did. They run in the live job for the same reason
+ * The browser tests do, and they are listed separately so the browser list stays measurable.
+ */
+export const runtimeTests = ['tests/workspace-local-live.test.ts'];
 
 /** Every `tests/*.test.ts` file with its size, which is what the dealing is based on. */
 export function testFiles(directory = 'tests'): TestFile[] {
   return readdirSync(directory)
     .filter((name) => name.endsWith('.test.ts'))
-    .filter((name) => !liveTests.includes(join(directory, name)))
+    .filter(
+      (name) =>
+        !liveTests.includes(join(directory, name)) && !runtimeTests.includes(join(directory, name)),
+    )
     .map((name) => {
       const path = join(directory, name);
       return { path, bytes: statSync(path).size };
@@ -73,7 +80,7 @@ export function manifest(groups: string[][], files: TestFile[]): string {
 
 function main(argv: string[]): number {
   if (argv.includes('--live')) {
-    process.stdout.write(`${liveTests.join(' ')}\n`);
+    process.stdout.write(`${[...liveTests, ...runtimeTests].join(' ')}\n`);
     return 0;
   }
   const shard = Number(argv[argv.indexOf('--shard') + 1]);
