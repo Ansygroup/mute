@@ -80,18 +80,32 @@ turn_status=""
 
 if [ "$mode" != production ]; then
   say "development mode: the task numbers belong to the production row and are not measured here"
-elif [ -n "${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
+elif [ -n "${GOOGLE_API_KEY:-}${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
+  # The provider is whichever key the run was given. Groq was the only one wired when this was
+  # written, and the Groq key in this repository is empty, so every row carried request_failed=1.
+  if [ -n "${GOOGLE_API_KEY:-}" ]; then
+    measure_provider=google
+    measure_key=$GOOGLE_API_KEY
+  else
+    measure_provider=groq
+    measure_key=$GROQ_API_KEY
+  fi
   auth="Authorization: Bearer $token"
   curl -s -o /dev/null -X POST -H "$auth" -H 'content-type: application/json' \
-    --data "$(jq -nc --arg k "$GROQ_API_KEY" '{provider:"groq",key:$k}')" "$base/api/models/keys"
+    --data "$(jq -nc --arg p "$measure_provider" --arg k "$measure_key" '{provider:$p,key:$k}')" \
+    "$base/api/models/keys"
+  # The model is taken from the catalog rather than hardcoded, so a provider whose model names
+  # change does not silently turn every row into a null.
+  measure_model=$(curl -s -H "$auth" "$base/api/models" | jq -r --arg p "$measure_provider" \
+    '[.connections[]? | select(.provider==$p) | .models[].id] | first // empty')
   connection=""
   if command -v psql >/dev/null 2>&1; then
     connection=$(psql "$DATABASE_URL" -tA -c \
-      "select id from model_connections where provider='groq' order by created_at desc limit 1" 2>/dev/null)
+      "select id from model_connections where provider='$measure_provider' order by created_at desc limit 1" 2>/dev/null)
   fi
-  if [ -n "$connection" ]; then
+  if [ -n "$connection" ] && [ -n "$measure_model" ]; then
     curl -s -o /dev/null -X PUT -H "$auth" -H 'content-type: application/json' \
-      --data "{\"connectionId\":\"$connection\",\"modelId\":\"llama-3.3-70b-versatile\",\"effort\":\"off\"}" \
+      --data "$(jq -nc --arg c "$connection" --arg m "$measure_model" '{connectionId:$c,modelId:$m,effort:"off"}')" \
       "$base/api/models/selection"
 
     # --- 3. peak RAM and CPU while a real task runs -------------------------
@@ -116,11 +130,19 @@ elif [ -n "${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
       reply=$(psql "$DATABASE_URL" -tA -c \
         "select left(replace(coalesce(text,''),E'\n',' '),120) from messages where role='assistant' order by created_at desc limit 1" 2>/dev/null)
     fi
+
+    # --- the marks a person waits for, on the same server and the same provider --
+    # T1, T2 and T3 come from /api/timings, the same source the owner's machine
+    # reads, so a runner row and a local row are the same measurement. The probe
+    # reports a mark that never arrived as null instead of inventing one.
+    pnpm exec tsx scripts/first-reply-probe.mts --base-url "$base" --token "$token" \
+      --class A --runs 3 --wait-ms 120000 >"$out/first-reply-$mode.json" 2>"$out/first-reply-$mode.err" ||
+      say "first-reply probe did not finish; the marks are in first-reply-$mode.err"
   else
-    say "no groq connection row; the task numbers are not measured"
+    say "no $measure_provider connection row or model; the task numbers are not measured"
   fi
 else
-  say "no GROQ_API_KEY in this run; the task numbers are not measured"
+  say "no GOOGLE_API_KEY or GROQ_API_KEY in this run; the task numbers are not measured"
 fi
 
 # --- the idle memory report ------------------------------------------------
