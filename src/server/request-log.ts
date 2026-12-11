@@ -23,6 +23,7 @@ import { trainsOnPrompts } from '../shared/no-training.ts';
 import * as ceiling from '../shared/request-ceiling.ts';
 import { STAGE_AT, compactionStage, type Stage } from '../shared/compaction-stages.ts';
 import { withoutOldestHistory } from '../shared/request-budget.ts';
+import { addTurnUsage } from './turn-usage.ts';
 
 export type RequestPart = { role: string; characters: number; head: string };
 
@@ -712,6 +713,9 @@ export function instrumentFetch(
         .json()
         .then((parsed: { usage?: { prompt_tokens?: number; completion_tokens?: number } }) => {
           const usage = parsed?.usage;
+          // The turn this request belongs to adds it up, so a turn's spend is a stored number and
+          // Not only a line in this log.
+          addTurnUsage(usage);
           if (usage?.prompt_tokens === undefined && usage?.completion_tokens === undefined) return;
           log(
             `[usage] ${provider} prompt=${usage.prompt_tokens ?? 0} completion=${usage.completion_tokens ?? 0}`,
