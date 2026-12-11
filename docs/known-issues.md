@@ -162,3 +162,30 @@ The interface is not the weight: the largest single script is tiptap at 481 KB a
 **What it does not cover.** No model provider was configured, so first token, total task time, five-worker behaviour and memory during a real task were not measured at all. A headless Chrome is not a person's Chrome with extensions.
 
 **If it happens again.** Read the server's RSS after five quiet minutes, then Chrome's RSS with one tab open, and compare the sum against the machine's memory. A server figure that stays near 280 MB while the machine dies points at the browser, not at the server.
+
+## Eleven approvals tests failed on main once, and have not since
+
+**Fingerprint.** Two shards of the same push fail together, and every failure carries the same assertion:
+
+```
+AssertionError: The turn ended with an empty reply: nothing reached the owner.
+The reply failed and your message was not answered. Send it again.
+```
+
+All of them in `tests/approvals-application-cases.ts`, in tests that ask for an approval and then wait for the reply.
+
+**Seen once.** Run **48578944523** on main `0609df32479c81a63f73c0bd0723aa947d9124a2` (push, 2026-12-10, jobs started 15:20:54Z). `check-shard (1/3)` (job 149267680567) failed five tests and `check-shard (3/3)` (job 149267680444) failed six; `check-shard (2/3)`, `catalog`, `fast`, `compose` and `audio` passed. The suites that failed took 42,273 ms, 29,239 ms and 27,390 ms.
+
+**What was measured on 2026-12-11, and what was not.** `tests/approvals.test.ts` was run on a later main with a local Postgres 16 on one core:
+
+| Condition                                              | Result                                    |
+| ------------------------------------------------------ | ----------------------------------------- |
+| One run, nothing else on the machine                   | 130 pass, 0 fail, 13.5 s                  |
+| One run with four CPU loops saturating the single core | 130 pass, 0 fail, 44.98 s                 |
+| Twenty consecutive runs                                | 130 pass each, 0 fail, about 33 s per run |
+
+The CI shards run on separate runners with `--test-concurrency=1` inside each shard, so the failing tests were not competing with each other in one job. The environment difference left standing is Postgres 17 in a container in CI against Postgres 16 here, plus whatever load a shared runner carries.
+
+**What this does and does not establish.** It does not establish that the code is sound, and it does not establish that the guard is broken. What the failure itself shows is that the guard works: a turn that ended with nothing reached the owner became a visible error instead of a silent empty reply. Why the turns ended that way on that runner is still unknown.
+
+**If it happens again.** Take the run id, the shard job ids and the failing test names, and compare the suite durations against the table above before concluding anything about the guard.
