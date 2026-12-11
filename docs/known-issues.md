@@ -136,6 +136,20 @@ The initialize call from this machine returned `loopback=200`, and the same call
 
 **Not covered.** Whether a message typed with no provider should say so at the moment it is refused is still open; in that run the text simply stayed in the composer.
 
+## A Word file with headings reads back as an index, not as its first 4,000 characters
+
+**Intended, not a defect.** Recorded because it reads like a truncation the first time it is seen.
+
+**What you see.** `workspace_read` on a `.docx` that has headings returns `sectionsSent: []`, every heading in `sectionsOmitted`, and an `excerpt` that is the document's opening block plus one line per section: its heading and the first 120 characters. The section bodies are not in it.
+
+**Why.** No section text is sent for a section the request did not name, so a request that names none gets the index and reads a section when it needs one. A Word file's Heading 1-6 paragraphs are `## ` sections now, so this applies to `.docx` as well; before that, a Word file had no sections and the same read returned its first 4,000 characters as text.
+
+**How to get a section.** `workspace_read {path, section: "Experience"}` returns that section in full, not cut to fit: a named section has no budget.
+
+**Measured on 2026-12-11** against `tests/fixtures/long.docx` (9,957 characters, sections Term, Payment, Termination, Appendix). A whole-file read returned the index, all four headings in `sectionsOmitted`, and an excerpt of 4,000 characters. Reading `Appendix` by name returned that section whole, including a marker that sits past character 4,000 of the document. `tests/workspace-read-docx-sections.test.ts` holds both.
+
+**Still a limit, and not intended.** A file with no headings, Word or PDF, is read as its first 4,000 characters, and there is no way to ask for the next part: the tool takes `{path, request?, section?}` and no offset. `tests/fixtures/headingless.docx` (7,680 characters) reads as its first 4,000 and says so in `note`.
+
 ## The browser, not the interface, is what a 2 GB machine cannot carry
 
 **Fingerprint.** The chat page answers quickly and the machine still cannot hold the app: the server idles at about 280 MB and a single Chrome tab costs about 1.2 GB. On a 1,993 MB machine the two together are about 1.49 GB, so the ceiling is the browser, not the server and not the page.
