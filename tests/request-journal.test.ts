@@ -143,6 +143,24 @@ test('a row written before kinds existed is read as a request row', () => {
   assert.equal((line as { ask?: string }).ask, 'hey, you around?');
 });
 
+test('the routing row lands after the request row, even when both are fired at once', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'journal-'));
+  const path = join(dir, 'requests.jsonl');
+  const env = { MUTE_REQUEST_JOURNAL: path };
+  // The gateway fires both without waiting, so neither delays the owner's answer.
+  const request = journalRequest('write the brief and send it', env);
+  const routing = journalRouting({ difficulty: 'standard', outcome: 'ok' }, env);
+  await Promise.all([request, routing]);
+  const lines = (await readFile(path, 'utf8'))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line) as { kind: string; ask?: string });
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0]!.kind, 'request');
+  assert.equal(lines[0]!.ask, 'write the brief and send it');
+  assert.equal(lines[1]!.kind, 'routing');
+});
+
 test('a routing row keeps its own kind when it is read back', () => {
   const line = parseJournalLine(
     '{"kind":"routing","at":"2026-12-11T00:00:00.000Z","difficulty":"hard","provider":"gemini","model":"gemini-2.5-flash","reason":"primary","outcome":"ok","durationMs":900}',

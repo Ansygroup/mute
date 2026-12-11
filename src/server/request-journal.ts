@@ -136,8 +136,27 @@ export async function recordRouting(
   await appendLine(path, line);
 }
 
+/**
+ * Writes run one at a time, in the order they were asked for.
+ *
+ * The request line is written when the request arrives and the routing line when the reply lands,
+ * and both are fired without waiting so neither delays the owner's answer. Two appends that open
+ * the same file at once can land in either order, which would put a routing line above the request
+ * it describes; a queue keeps the file in the order the events happened.
+ */
+let writeQueue: Promise<void> = Promise.resolve();
+
 /** Write one line, creating the directory once and never failing the reply that produced it. */
 async function appendLine(path: string, line: JournalLine | RoutingLine): Promise<void> {
+  const write = writeQueue.then(() => writeLine(path, line));
+  writeQueue = write.then(
+    () => undefined,
+    () => undefined,
+  );
+  await write;
+}
+
+async function writeLine(path: string, line: JournalLine | RoutingLine): Promise<void> {
   try {
     await mkdir(dirname(path), { recursive: true });
     await rotateJournal(path);
