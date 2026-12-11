@@ -55,7 +55,7 @@ import { loopbackHost } from '../shared/loopback.ts';
 import { isMessageReaction } from '../shared/emoji.ts';
 import { accessCookie, accessKey, registerLocalAccess } from './access.ts';
 import type { TranslatorMode } from './translator-mode.ts';
-import { createTranslator } from './translator.ts';
+import { createTranslator, type TranslationEngineRun } from './translator.ts';
 import { createFreeTierTranslationEngines } from './translation-engines.ts';
 import { logFailure, withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { fileBytes } from '../shared/files.ts';
@@ -271,6 +271,15 @@ export interface AppDependencies {
   speech?: SpeechService;
   /** The stored live translator mode, read when a transcription session starts. */
   translatorMode?: () => Promise<TranslatorMode>;
+  /**
+   * The on-device translation engine, when the app has one. Without it every line takes the
+   * chain, which is what ran before the model was wired in.
+   */
+  localTranslation?: {
+    translate: TranslationEngineRun;
+    supports: (from: string, to: string) => boolean;
+    warm: () => Promise<void>;
+  };
   attributeAudioUsage?: (client: PoolClient, ids: string[], turnId: string) => Promise<void>;
   submitMessage?: typeof submitUserMessage;
   reactToMessage?: (
@@ -507,17 +516,24 @@ export async function createApp(dependencies: AppDependencies = {}) {
     if (authToken !== undefined) return { authorization: `Bearer ${authToken}` };
     return { cookie: `${accessCookie(port)}=${accessKeyValue}` };
   };
+  const chainEngines = createFreeTierTranslationEngines({
+    origin: `http://127.0.0.1:${port}`,
+    headers: translationHeaders(),
+  });
+  const onDevice = dependencies.localTranslation;
   mountLiveTranscription(app, {
     speech: dependencies.speech,
     translation: dependencies.translatorMode
       ? {
-          translator: createTranslator(
-            createFreeTierTranslationEngines({
-              origin: `http://127.0.0.1:${port}`,
-              headers: translationHeaders(),
-            }),
-          ),
+          translator: createTranslator({
+            local: onDevice ? onDevice.translate : chainEngines.local,
+            chat: chainEngines.chat,
+            supportsLocal: onDevice
+              ? (request) => onDevice.supports(request.from, request.to)
+              : undefined,
+          }),
           mode: dependencies.translatorMode,
+          warm: onDevice ? () => onDevice.warm() : undefined,
         }
       : undefined,
   });

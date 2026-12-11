@@ -102,6 +102,7 @@ import { bundledApps } from './app-catalog.ts';
 import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
 import { createTranslatorMode } from './translator-mode.ts';
+import { createLocalTranslation } from '../providers/local-translate/index.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
 import { createLocalWorkspace } from '../providers/local-workspace/index.ts';
@@ -1725,9 +1726,11 @@ async function initializeApplication(
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const unrestricted = adapters.unrestricted?.enabled === true;
   const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
+  const localTranslation = createLocalTranslation();
   const translatorMode = createTranslatorMode(
     (text, values) => pool.query(text, values as unknown[]),
     ownerId,
+    { model: () => localTranslation.status(), warm: () => localTranslation.warm() },
   );
   const localFiles = createLocalFiles(pool, ownerId, {
     dataRoot,
@@ -3423,6 +3426,11 @@ async function initializeApplication(
     reactToMessage,
     speech,
     translatorMode: () => translatorMode.read(),
+    localTranslation: {
+      translate: (request, signal) => localTranslation.translate(request, signal),
+      supports: (from, to) => localTranslation.supports(from, to),
+      warm: () => localTranslation.warm(),
+    },
     attributeAudioUsage: ledger.attributeMediaUsage,
     verification: chatVerification,
     taskLedger: tasks.read,
