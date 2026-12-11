@@ -226,6 +226,8 @@ The CI shards run on separate runners with `--test-concurrency=1` inside each sh
 
 **If it happens again.** Open a fresh data root, pick "Free, no key needed", finish setup, and read the chat page. If it shows the no-provider block, this is the same path.
 
+**Fixed on 2026-12-11.** The choice is now stored in `account_settings.free_tier` (#689), read when the model service loads (#690) and reloaded when it changes (#691), so `llmReady` follows it; the chat's empty state offers the choice and says where the words go (#692), and Settings > Models shows and clears it (#693). The fingerprint above is kept as it was seen: a build before those changes still behaves that way.
+
 ## A connection stored without a credential never becomes selectable
 
 **Fingerprint.** A `model_connections` row with `status = 'connected'` and no credential cannot be selected: `service.select(...)` answers "Choose an available model and effort" (`src/server/models.ts:1699`) before any request is prepared.
@@ -237,3 +239,19 @@ The CI shards run on separate runners with `--test-concurrency=1` inside each sh
 **Not established.** Whether the refusal message is the right one for a person whose key was deleted, and what the Settings page shows in that state; neither was measured.
 
 **If it happens again.** Insert such a row, select it, and read the error. If it is "Choose an available model and effort", this is the same path.
+
+## Choosing the free tier sends the text of a turn to a shared service outside the machine
+
+**What it is.** The free tier is the one path that answers without a key of the owner's own. Its connection is built in memory by `freeTierRow()` in `src/server/models.ts`: provider `compatible`, endpoint `https://text.pollinations.ai/openai`, model `openai-fast`, and a fixed placeholder credential (`free-tier-no-key`) that is never stored, never logged and never shown. The row exists only while the choice is stored and the owner has no connection of his own.
+
+**What leaves the machine.** The text of the turn, sent as the prompt to that endpoint. This entry claims nothing beyond that: the request is the app's own model request, so what the service receives is what a turn sends, and the prompt budget for that endpoint is 16,000 characters (`src/server/free-tier/providers.ts`).
+
+**What is not recorded.** `src/server/free-tier/providers.ts` lists pollinations with `trainingPolicy: 'unknown'` and says the anonymous tier's terms are not recorded there. So this entry does not claim the provider does, or does not, train on what it receives, and it does not claim what the provider logs or keeps.
+
+**What keeps turns in.** A key of the owner's own. The free row is only used when there is no connection of his (`rows.length === 0`), so adding one sends turns to the provider he chose instead.
+
+**How to stop it.** Settings > Models shows the stored choice as `Free endpoint`, names the service in the row, and `Turn off` clears it through `PATCH /api/account` with `freeTier: false`. The row disappears on the next reload. The chat's empty state offers the same choice as `Use the free endpoint` and says where the words go before it is pressed.
+
+**Measured on 2026-12-11.** With `free_tier = true` stored and no connection: `service.configured` true, `current.provider` `compatible`, `current.name` `openai-fast`, `view().freeTier` true (`tests/free-tier-wiring.test.ts`, 4 tests, 4 pass). In headless Chrome against a fresh database the models page rendered the row with its note naming `text.pollinations.ai`; `account_settings.free_tier` read `f` after `Turn off` and `t` after `Use the free endpoint`; no `model_connections` row was written at any point.
+
+**What was not measured.** Whether a full answer comes back through that endpoint in this build, and how long it takes. The free tier's own pacing is recorded from its documentation in `src/server/free-tier/providers.ts`, not measured here.
