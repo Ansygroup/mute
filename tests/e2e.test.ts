@@ -452,13 +452,28 @@ test(
     // selects nothing. The connection itself is the app's own: it builds a managed connection from
     // the provider key in its environment at startup. Selecting one of its models is the same
     // choice a person makes in Settings, and the restart proves it was stored, not injected.
+    const store = await nod.query<{ model: string | null; messages: string | null }>(
+      "SELECT to_regclass('model_connections')::text AS model, to_regclass('messages')::text AS messages",
+    );
+    assert.equal(store[0]?.messages, 'messages', 'the app schema is where the test looks');
+    assert.equal(
+      store[0]?.model,
+      'model_connections',
+      `the model store belongs to the same schema\n${nod.logs().slice(-2500)}`,
+    );
     const connections = await nod.query<{
       id: string;
       provider: string;
       status: string;
       models: Array<{ choice: { id: string; efforts: string[] } }>;
     }>("SELECT id,provider,status,models FROM model_connections WHERE status='connected'");
-    const connection = connections.find((row) => row.models.length > 0);
+    const wanted = process.env.LLM_PROVIDER;
+    // Other providers the environment happens to carry would compete for the default selection,
+    // so this scenario keeps only the provider it was given a key for.
+    if (wanted) await nod.query('DELETE FROM model_connections WHERE provider<>$1', [wanted]);
+    const connection =
+      connections.find((row) => row.provider === wanted && row.models.length > 0) ??
+      connections.find((row) => row.models.length > 0);
     const chosen = connection?.models.find((model) => model.choice.efforts.length > 0);
     assert.ok(
       connection && chosen,

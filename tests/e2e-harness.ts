@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createModels } from '../src/server/composition.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
@@ -361,6 +362,12 @@ async function serve() {
       ...(process.env.NOD_E2E_MEMORY === '1'
         ? { memoryCurator: remembering, recallCurator: recalling }
         : {}),
+      // The real curator needs the app's model service, and this scenario is the only one that
+      // asks for it: the service is built by the same factory the server uses, on this app's
+      // connection, so its store lands in this app's schema.
+      ...(process.env.NOD_E2E_REAL_CURATOR === '1'
+        ? { models: createModels(process.env, { changed: () => {} }).models }
+        : {}),
     },
     { heartbeat: false },
   );
@@ -431,7 +438,9 @@ export async function startNod(
         NODE_ENV: options.nodeEnv ?? 'test',
         ...(options.checker ? { NOD_E2E_CHECKER: '1' } : {}),
         ...(options.memory === true ? { NOD_E2E_MEMORY: '1' } : {}),
-        ...(options.memory === 'real' ? curatorEnvironment() : {}),
+        ...(options.memory === 'real'
+          ? { NOD_E2E_REAL_CURATOR: '1', ...curatorEnvironment() }
+          : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
