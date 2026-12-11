@@ -752,7 +752,7 @@ test(
       const clear = 'Clear everything you saved about me.';
       await ask(clear, [personal('memory_control', { clear: true, quote: clear })], 'Cleared.');
       assert.deepEqual((await view()).notes, []);
-      await t.test('setup requires a model and finishes without a connected inbox', async () => {
+      await t.test('setup finishes without a model and without a connected inbox', async () => {
         await pool.query('DELETE FROM messages WHERE owner_id=$1', [ownerId]);
         const session = async () =>
           (await application.app.inject({ method: 'GET', url: '/api/session', headers })).json();
@@ -768,9 +768,13 @@ test(
         const turnsBefore = (await pool.query('SELECT count(*) FROM turns')).rows[0].count;
         const openedBefore = contexts.length;
         model.configured = false;
-        assert.equal((await complete()).statusCode, 409);
-        assert.equal((await session()).settings.onboardingCompleted, false);
+        assert.equal((await complete()).statusCode, 200);
+        assert.equal((await session()).settings.onboardingCompleted, true);
         assert.equal(onboardingInboxReads, 0);
+        await pool.query(
+          'UPDATE account_settings SET onboarding_completed=false WHERE owner_id=$1',
+          [ownerId],
+        );
         model.configured = true;
         assert.equal((await complete()).statusCode, 200);
         assert.equal((await session()).settings.onboardingCompleted, true);
