@@ -50,6 +50,7 @@ import {
   freeChoice,
   modelStepContinue,
   pickProviderHint,
+  skipProviderNote,
 } from '../../../../shared/onboarding-model';
 
 const sequence: RevealStep[] = [{ typing: 450 }, { wait: 200 }, { wait: 300 }];
@@ -619,7 +620,7 @@ function Card({
   );
 }
 
-export function Brain({ arrived, onNext, onBack }: StepProps) {
+export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
   const { revealed, typing, done, skip } = useReveal(sequence, { enabled: arrived === 'forward' });
   const c = useConnect();
   const [picked, setPicked] = useState<ModelProvider>();
@@ -864,12 +865,19 @@ export function Brain({ arrived, onNext, onBack }: StepProps) {
       {modelStepContinue({ connected: c.ready, free }).hint && (
         <p className="ob-brain-note ob-brain-pick">{pickProviderHint}</p>
       )}
+      {modelStepContinue({ connected: c.ready, free }).disabled && (
+        <p role="status" className="ob-brain-note ob-brain-pick">
+          {skipProviderNote}
+        </p>
+      )}
       <Footer
         show={revealed >= 3}
         onBack={view === 'setup' ? back : (keepCurrent ?? onBack)}
         backLabel={keepCurrent ? 'Keep current' : 'Back'}
         busy={c.locked}
         onNext={onNext}
+        onSkip={modelStepContinue({ connected: c.ready, free }).disabled ? onSkip : undefined}
+        skipLabel="Continue without a provider"
         nextDisabled={
           modelStepContinue({ connected: c.ready, free }).disabled ||
           c.models.busy ||

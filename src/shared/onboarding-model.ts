@@ -10,6 +10,13 @@ export const freeChoice = {
 
 export const pickProviderHint = 'Pick a provider to continue';
 
+/**
+ * What the provider step says when nothing is connected, so the way past it is a choice the person
+ * makes rather than a dead button. It names what skipping costs and where to fix it later.
+ */
+export const skipProviderNote =
+  'Mute can’t answer anything until a provider is connected. You can continue now and add one later in Settings, under Models.';
+
 /** Whether the step can go on, and the line to show while it cannot. */
 export function modelStepContinue(input: { connected: boolean; free: boolean }): {
   disabled: boolean;
