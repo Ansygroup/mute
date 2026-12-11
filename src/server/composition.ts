@@ -85,10 +85,7 @@ import { agentModels, defaultEffort, defaultModel } from '../shared/model-defaul
 import { createChatSdkTransport } from '../providers/chat-sdk/index.ts';
 import { combineMessagingTransports } from '../providers/chat-sdk/combined.ts';
 import { createChatSdkSetupVerifier } from '../providers/chat-sdk/settings.ts';
-import {
-  createContainerBrowserComputer,
-  createLocalBrowserComputer,
-} from '../providers/container-browser/index.ts';
+import { browserComputerFor } from '../providers/container-browser/index.ts';
 import { createAccountSessions, withAccountLock } from './account-sessions.ts';
 import { createComposioProvider } from '../providers/composio/integrations.ts';
 import { createComposioProxy } from '../providers/composio/proxy.ts';
@@ -626,11 +623,7 @@ export function createDefaultAdapters(
       ownOrigin: publicOrigin,
       traces,
     }),
-    computer: createContainerBrowserComputer({
-      dataRoot,
-      container: env.BROWSER_CONTAINER,
-      ready: computer?.ready,
-    }),
+    computer: browserComputerFor({ env, dataRoot, ready: computer?.ready }),
     trash: desktopMode ? desktopTrash() : undefined,
     desktop: desktopMode ? desktopControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,

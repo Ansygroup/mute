@@ -15,6 +15,16 @@ export const browserSocketPath = '/data/control.sock';
 export function bridgeSocketPath(env: NodeJS.ProcessEnv = process.env): string {
   return env.NOD_BROWSER_SOCKET?.trim() || browserSocketPath;
 }
+
+/**
+ * Where the bridge program lives, when the deployment does not copy it to the image's /app.
+ *
+ * A single-image deployment builds the bundle into /app. A deployment that runs from a checkout
+ * puts it wherever its build wrote it, so the path is the deployment's to name.
+ */
+export function bridgeProgramPath(env: NodeJS.ProcessEnv = process.env): string {
+  return env.NOD_BRIDGE_PATH?.trim() || '/app/bridge.mjs';
+}
 export const responseBytes = 17 * 1024 * 1024;
 export const imageBytes = 12 * 1024 * 1024;
 export const transferBytes = 4 * 1024 * 1024;
