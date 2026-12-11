@@ -333,7 +333,13 @@ export const freeTierUrl = 'https://text.pollinations.ai/openai';
 
 export function freeTierDefinition(): ModelDefinition {
   return {
-    choice: { id: 'openai-fast', name: 'openai-fast', efforts: ['off'], images: false, contextWindow: 4000 },
+    choice: {
+      id: 'openai-fast',
+      name: 'openai-fast',
+      efforts: ['off'],
+      images: false,
+      contextWindow: 4000,
+    },
     spec: {
       id: 'openai-fast',
       name: 'openai-fast',
