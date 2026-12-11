@@ -854,7 +854,7 @@ export const toolDefinitions = {
   workspace_read: defineTool(
     toolClassifications.workspace_read,
     'workspace_read',
-    'Read a file from the workspace, including PDF and Word files; use it instead of bash for reads. Pass an attachment workspaceFile as path. Returns at most 4,000 characters: the opening block plus the named section, with sectionsCut naming what it left out.',
+    'Read a file from the workspace, including PDF and Word files; use it instead of bash for reads. Pass an attachment workspaceFile as path. A file with "## " headings, which a Word file\'s own headings become, comes back as its opening block and an index of sections within 4,000 characters; name one with section to get that section in full. A file with no headings returns its first 4,000 characters.',
     Type.Object({
       path: Type.String({ minLength: 1, maxLength: 1024 }),
       request: Type.Optional(Type.String({ maxLength: 2_000 })),
