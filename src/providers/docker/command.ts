@@ -99,6 +99,7 @@ try:
  timeout=float(r['timeoutMs'])/1000
  if limit<1 or not 0<timeout: raise ValueError()
  cli=r.get('cli')
+ group=r.get('groupFile')
  if cli is None:
   if not r['args'] or env: raise ValueError()
   steps=[(r['args'],os.environ.copy(),timeout)]
@@ -139,8 +140,19 @@ def send(value):
   cancel('connection')
 def output(kind,data):
  if connected: send({'type':kind,'data':base64.b64encode(data).decode('ascii')})
+def group_write():
+ if not group: return
+ try:
+  with open(group,'w') as f: f.write(str(p.pid))
+  os.chmod(group,0o600)
+ except OSError: pass
+def group_clear():
+ if not group: return
+ try: os.remove(group)
+ except OSError: pass
 def finish(frame):
  if home: shutil.rmtree(home,ignore_errors=True)
+ group_clear()
  if connected: send(frame)
  sys.exit(frame['type']!='exit')
 def members():
@@ -205,6 +217,7 @@ for index,(args,child_env,seconds) in enumerate(steps):
  except (OSError,ValueError) as error:
   output('stderr',(str(error)+'\\n').encode())
   finish({'type':'exit','code':127,'reason':None})
+ if last: group_write()
  sel.register(p.stdout,selectors.EVENT_READ,'stdout')
  sel.register(p.stderr,selectors.EVENT_READ,'stderr')
  if last: threading.Thread(target=input_data,daemon=True).start()
@@ -250,6 +263,39 @@ for index,(args,child_env,seconds) in enumerate(steps):
  if reason or code: break
 if code and not last and not reason: output('stderr',log[-limit:])
 finish({'type':'exit','code':code,'reason':reason})
+`;
+
+const commandGroupStopProgram = `import os,signal,sys,time
+path=sys.argv[1]
+try:
+ with open(path) as file: group=int(file.read().strip())
+except (OSError,ValueError):
+ sys.exit(0)
+if group<=1: sys.exit('The recorded process group is not usable.')
+def clear():
+ try: os.remove(path)
+ except OSError: pass
+def running():
+ if not os.path.isdir('/proc'): return False
+ for name in os.listdir('/proc'):
+  if not name.isdigit(): continue
+  try:
+   with open('/proc/'+name+'/stat') as file: values=file.read().rsplit(')',1)[1].split()
+   if values[0] in ['Z','X']: continue
+   if int(values[2])==group: return True
+  except (OSError,ValueError,IndexError): continue
+ return False
+try: os.killpg(group,signal.SIGKILL)
+except ProcessLookupError:
+ clear()
+ sys.exit(0)
+deadline=time.monotonic()+10
+while time.monotonic()<deadline:
+ if not running():
+  clear()
+  sys.exit(0)
+ time.sleep(0.05)
+sys.exit('The command group is still running after SIGKILL.')
 `;
 
 const commandStopProgram = `import os,sys,signal,time
@@ -331,6 +377,10 @@ function workspaceDirectory(target: WorkspaceTarget): string {
 /** How a deployment starts the workspace supervisor, and what it can stop afterwards. */
 export interface WorkspaceProcesses {
   launch(target: WorkspaceTarget): () => CommandProcess;
+  /** Where the running command records its process group, when the deployment can stop that group. */
+  groupFile?(id: string): string;
+  /** Stops the command whose supervisor is gone, scoped to that command and nothing else. */
+  stop?(target: WorkspaceTarget): () => Promise<void>;
   /**
    * Whether leftover processes can be stopped by user id. True inside a workspace container, whose
    * user owns only the workspace's processes. False on the machine Mute itself runs on, where that
@@ -378,9 +428,33 @@ export function containerWorkspaceProcess(
  */
 export function localWorkspaceProcess(
   launch: WorkspaceCommandLauncher,
-  options: { workspaceRoot: string; tmp?: string },
+  options: { workspaceRoot: string; tmp?: string; groupsRoot?: string },
 ): WorkspaceProcesses {
+  const groupPath = (id: string) =>
+    join(options.groupsRoot ?? options.workspaceRoot, `${id}.group`);
   return {
+    groupFile: groupPath,
+    stop: (target) => async () => {
+      const result = await new Promise<{ code: number | null; errors: string }>((resolve) => {
+        const child = launch(
+          '/usr/bin/python3',
+          ['-I', '-c', commandGroupStopProgram, groupPath(target.id)],
+          {
+            env: serviceEnvironment(),
+            shell: false,
+          },
+        );
+        let errors = '';
+        child.stderr?.setEncoding('utf8');
+        child.stderr?.on('data', (chunk: string) => (errors += chunk));
+        child.on('error', (error) => resolve({ code: null, errors: error.message }));
+        child.on('close', (code) => resolve({ code, errors }));
+      });
+      if (result.code)
+        throw new Error(
+          result.errors.trim() || `The process group check exited with ${result.code}.`,
+        );
+    },
     launch: (target) => () =>
       launch('/usr/bin/python3', ['-I', '-u', '-c', workspaceCommandProgram], {
         cwd: target.install
@@ -431,15 +505,19 @@ export async function runWorkspaceCommand(options: {
     directory: options.workdir ?? `/workspace/${id}`,
     install: options.cli !== undefined,
   };
+  const groupFile = processes.groupFile?.(id);
   try {
     return await runSupervisedCommand({
       ...options,
+      ...(groupFile && { groupFile }),
       launch: processes.launch(target),
     });
   } catch (error) {
     if (error instanceof WorkspaceCommandError && /no such container/i.test(error.message))
       throw new WorkspaceCommandError(false, error.message);
-    if (error instanceof WorkspaceCommandError && error.uncertain && processes.sweep)
+    if (error instanceof WorkspaceCommandError && error.uncertain && processes.stop)
+      error.stop = processes.stop(target);
+    else if (error instanceof WorkspaceCommandError && error.uncertain && processes.sweep)
       error.stop = async () => {
         const result = await runSupervisedCommand({
           args: ['/usr/bin/python3', '-I', '-c', commandStopProgram, '/proc'],
@@ -469,6 +547,7 @@ function runSupervisedCommand(options: {
   drainTimeoutMs?: number;
   transportGraceMs?: number;
   sandboxSeconds?: number;
+  groupFile?: string;
   launch(): CommandProcess;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
   options.signal?.throwIfAborted();
@@ -485,6 +564,7 @@ function runSupervisedCommand(options: {
       timeoutMs,
       maxBytes,
       ...(options.sandboxSeconds !== undefined && { sandboxSeconds: options.sandboxSeconds }),
+      ...(options.groupFile && { groupFile: options.groupFile }),
       ...(options.cli && { cli: options.cli, installTimeoutMs: cliInstallTimeoutMs }),
     }) + '\n';
   if (Buffer.byteLength(request) > 1024 * 1024)
