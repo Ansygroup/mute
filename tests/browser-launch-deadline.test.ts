@@ -42,6 +42,11 @@ test('a browser that never opens its port is waited for the deadline it was give
         // Poll; anything near ten seconds means the deadline the caller gave was ignored.
         const waited = Number(/after (\d+)ms/.exec(error.message)?.[1]);
         assert.ok(waited >= 150 && waited < 600, `waited ${waited}ms for a 150ms deadline`);
+        assert.match(error.message, /2 attempts, 150ms deadline each/);
+        // The total names every attempt's wait plus the pause between them, so a message alone says
+        // Whether three attempts were spent or one.
+        const total = Number(/(\d+)ms in total/.exec(error.message)?.[1]);
+        assert.ok(total >= waited * 2, `total ${total}ms for two waits of ${waited}ms`);
         assert.match(error.message, /attempt 1:/);
         assert.match(error.message, /attempt 2:/);
         assert.doesNotMatch(error.message, /attempt 3:/);

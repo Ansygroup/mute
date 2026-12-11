@@ -173,6 +173,7 @@ export async function openBrowser({
   }
 
   const failures = [];
+  const attemptsStartedAt = Date.now();
   let launched;
   for (let attempt = 1; attempt <= launchAttempts && !launched; attempt++) {
     const result = await launch();
@@ -181,11 +182,15 @@ export async function openBrowser({
       failures.push(
         `attempt ${attempt}: ${result.why}${result.stderr ? `; stderr: ${result.stderr}` : '; stderr was empty'}`,
       );
-      if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, 2_000));
+      if (attempt < launchAttempts) await new Promise((resolve) => setTimeout(resolve, 2_000));
     }
   }
-  if (!launched)
-    throw new Error(`the browser never reported a debugging port (${failures.join(' | ')})`);
+  if (!launched) {
+    const totalMs = Date.now() - attemptsStartedAt;
+    throw new Error(
+      `the browser never reported a debugging port: ${launchAttempts} attempts, ${launchDeadlineMs}ms deadline each, ${totalMs}ms in total (${failures.join(' | ')})`,
+    );
+  }
   const { chrome, profile, port, browserPath } = launched;
 
   const cdp = await Cdp.open(port, browserPath);
