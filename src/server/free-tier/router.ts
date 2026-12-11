@@ -113,7 +113,8 @@ export const QUOTA_COOLDOWN_MS = 60_000;
 /**
  * A key whose account has no budget (402) will not recover on its own: the
  * provider wants a paid subscription. Cool it for hours so every request does
- * not pay a round trip to learn the same thing.
+ * not pay a round trip to learn the same thing. A 402 whose body names a rate
+ * limit is throttling and is cooled for the wait it asks instead, below.
  */
 export const BILLING_COOLDOWN_MS = 6 * 60 * 60_000;
 
@@ -299,6 +300,35 @@ export function retireModel(
   state.retired.set(retiredKey(provider), now + ms);
 }
 
+/** Body codes that mean throttling rather than an account without budget. */
+const RATE_LIMIT_BODY = /free_limit|rate[_-]?limit|too many requests|throttl/i;
+/** Body codes that mean the account itself has no budget, whatever the status. */
+const BILLING_BODY =
+  /insufficient[_-]?(credit|quota|balance|funds)|no credit|payment required|billing/i;
+
+/** The wait a provider names inside its body: "Retry after 40s", "retry in 2 minutes". */
+function bodyWaitMs(detail: string): number | undefined {
+  const match = /retry(?:\s+after|\s+in)?\s+(\d+)\s*(s\b|sec|second|m\b|min|minute)?/i.exec(detail);
+  if (!match) return undefined;
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || value <= 0) return undefined;
+  const unit = (match[2] ?? 's').toLowerCase();
+  return unit.startsWith('m') ? value * 60_000 : value * 1_000;
+}
+
+/**
+ * How long a 402 should cool the key, or undefined when the 402 is about money.
+ * A body that names missing credit stays a billing failure even if it also asks to retry,
+ * And a 402 with nothing to read stays a billing failure as the conservative default.
+ */
+function rateLimitWait(outcome: Outcome): number | undefined {
+  const detail = outcome.detail ?? '';
+  if (BILLING_BODY.test(detail)) return undefined;
+  if (RATE_LIMIT_BODY.test(detail))
+    return bodyWaitMs(detail) ?? outcome.retryAfterMs ?? QUOTA_COOLDOWN_MS;
+  return bodyWaitMs(detail) ?? outcome.retryAfterMs;
+}
+
 /**
  * Record one attempt for one key.
  * A 429 is a quota event, not a failure: the key cools down for the window the
@@ -332,6 +362,15 @@ export function recordOutcome(
     return;
   }
   if (outcome.status === 402) {
+    const wait = rateLimitWait(outcome);
+    if (wait !== undefined) {
+      // A provider that answers 402 while throttling is not asking for money: Pollinations
+      // Answers `FREE_LIMIT ... Retry after 40s` with 402. Cool the key for the wait it names
+      // Instead of retiring a working provider for six hours.
+      entry.lastReason = 'quota';
+      entry.cooldownUntil = now + wait;
+      return;
+    }
     entry.lastReason = 'billing';
     entry.cooldownUntil = now + BILLING_COOLDOWN_MS;
     return;
