@@ -15,6 +15,8 @@ export interface AccountSettings {
   onboardingCompleted: boolean;
   usageData: boolean;
   traces: boolean;
+  /** True when the owner chose the free tier instead of connecting a provider of his own. */
+  freeTier: boolean;
 }
 
 export interface SessionResponse {
@@ -34,6 +36,7 @@ export interface AccountUpdate {
   onboardingCompleted?: true;
   usageData?: boolean;
   traces?: boolean;
+  freeTier?: boolean;
 }
 
 export type AccountPreferences = Preferences;

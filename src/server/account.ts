@@ -127,6 +127,7 @@ export function createAccountSession(options: {
           usageData: account.usageData,
           usageDataRevision: account.usageDataRevision,
           traces: account.traces,
+          freeTier: account.freeTier,
         },
         capabilities: {
           developer: Boolean(options.developerIds?.has(owner)),

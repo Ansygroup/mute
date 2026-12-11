@@ -2045,6 +2045,7 @@ describe('account routes', () => {
       onboardingCompleted: false,
       usageData: false,
       traces: false,
+      freeTier: false,
     };
     let usageRevision = 0;
     const calls = { writes: 0, started: 0 };
@@ -2074,6 +2075,7 @@ describe('account routes', () => {
           onboardingCompleted: input.onboardingCompleted ?? saved.onboardingCompleted,
           usageData: input.usageData ?? saved.usageData,
           traces: input.traces ?? saved.traces,
+          freeTier: input.freeTier ?? saved.freeTier,
         };
         return {
           ...record,
