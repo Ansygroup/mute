@@ -3675,7 +3675,7 @@ test(
     const owner = 'fixture-owner';
     const threadId = await createFixtureTables(pool, owner);
     await pool.query(
-      'CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid,name text,mime_type text,size int,storage_path text,expires_at timestamptz,deleting_at timestamptz)',
+      'CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid,name text,mime_type text,size int,storage_path text,expires_at timestamptz,deleting_at timestamptz); CREATE TABLE artifact_versions(id uuid PRIMARY KEY,artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,owner_id text NOT NULL,version integer NOT NULL,storage_path text NOT NULL,size integer NOT NULL,mime_type text NOT NULL,source text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(artifact_id,version))',
     );
     const artifacts = createArtifactService({ database: pool, ownerId: owner, localRoot: root });
     let reads = 0;

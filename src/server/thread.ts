@@ -2735,6 +2735,8 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
                 threadId,
                 client,
                 (remove) => cleanup.push(remove),
+                false,
+                'publish',
               );
               await client.query('RELEASE SAVEPOINT reply_file');
             } catch (error) {
@@ -3361,7 +3363,16 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             await read(threadId, resolved.relativePath, fileBytes, 'publication'),
           );
           const artifact = await current((client) =>
-            artifacts.storeArtifact(bytes, resolved.fileName, resolved.mimeType, threadId, client),
+            artifacts.storeArtifact(
+              bytes,
+              resolved.fileName,
+              resolved.mimeType,
+              threadId,
+              client,
+              undefined,
+              false,
+              'publish',
+            ),
           );
           published.set(
             posix.resolve(

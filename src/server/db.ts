@@ -232,6 +232,13 @@ export async function initializeDatabase() {
       mime_type text NOT NULL, size integer NOT NULL, storage_path text NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    CREATE TABLE IF NOT EXISTS artifact_versions (
+      id uuid PRIMARY KEY, artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE, owner_id text NOT NULL,
+      version integer NOT NULL CHECK (version > 0), storage_path text NOT NULL, size integer NOT NULL,
+      mime_type text NOT NULL, source text NOT NULL CHECK (source IN ('upload','publish','store','restore')),
+      created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (artifact_id, version)
+    );
+    CREATE INDEX IF NOT EXISTS artifact_versions_artifact ON artifact_versions(owner_id,artifact_id,version DESC);
     CREATE TABLE IF NOT EXISTS audio_messages (
       owner_id text NOT NULL, message_id uuid NOT NULL, thread_id uuid NOT NULL REFERENCES threads(id),
       fingerprint text NOT NULL, response jsonb, created_at timestamptz NOT NULL DEFAULT now(),
