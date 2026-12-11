@@ -82,6 +82,8 @@ interface ComposerProps {
   privateReply?: boolean;
   restoreReply?(reply: Message['replyTo']): void;
   ready: boolean;
+  /** Called when a send is refused because Mute has no model to answer with. */
+  onBlockedSend?(): void;
   busy?: boolean;
   text: string;
   setText(value: string): void;
@@ -103,6 +105,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   {
     active = true,
     ready,
+    onBlockedSend,
     busy = false,
     text,
     setText,
@@ -629,6 +632,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
   }, [active, recorder.phase, speech?.transcription]);
   async function submit() {
+    if (!editor) return;
+    if (!ready) {
+      if (composerMarkdown(editor.state.doc).trim()) onBlockedSend?.();
+      return;
+    }
     if (
       !editor ||
       !ready ||
