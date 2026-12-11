@@ -901,6 +901,27 @@ export async function createApplication(
   }
 }
 
+/**
+ * The memory curator for these adapters.
+ *
+ * A caller that supplies its own adapters may pass a model service without a curator. That
+ * curator then follows the service - the same selection, the same memory model and the same
+ * readiness check the server uses - instead of a provider name taken from a static descriptor,
+ * which has no model behind it. Without a model service the behaviour is unchanged.
+ */
+export function memoryCuratorFor(adapters: ApplicationAdapters): MemoryCurator {
+  if (adapters.memoryCurator) return adapters.memoryCurator;
+  const models = adapters.models;
+  if (!models) return createPiMemoryCurator({ provider: adapters.model.provider });
+  return createPiMemoryCurator({
+    get provider() {
+      return models.current.provider;
+    },
+    resolve: () => models.resolveMemory(),
+    configured: () => models.configured,
+  });
+}
+
 async function initializeApplication(
   adapters: ApplicationAdapters,
   options: {
@@ -1033,8 +1054,7 @@ async function initializeApplication(
   adapters.models?.onSecrets((values) => {
     for (const value of values) if (!secrets.includes(value)) secrets.push(value);
   });
-  const memoryCurator =
-    adapters.memoryCurator ?? createPiMemoryCurator({ provider: adapters.model.provider });
+  const memoryCurator = memoryCuratorFor(adapters);
   const ledger = createLedger({
     pool,
     ownerId,

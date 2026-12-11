@@ -489,14 +489,14 @@ test(
     await nod.crash();
     await nod.restart();
     await nod.send('remember: my favourite tea is synthetic jasmine');
-    await nod.settle();
+    await nod.settle(90);
     const stated = await waitFor((value) => value.notes.length > 0);
     assert.ok(
       stated.notes.some((note) => note.text.includes('synthetic jasmine')),
       `${JSON.stringify(stated)}\n${nod.logs().slice(-4000)}`,
     );
     await nod.send('remember: my favourite tea is green tea, not synthetic jasmine');
-    await nod.settle();
+    await nod.settle(90);
     const contradicted = await waitFor((value) =>
       value.archive.some((entry) => entry.text.includes('synthetic jasmine')),
     );
