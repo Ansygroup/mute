@@ -104,7 +104,18 @@ class Cdp {
   }
 }
 
-export async function openBrowser({ outDir, redact, carries, width = 1440, height = 900 }) {
+export async function openBrowser({
+  outDir,
+  redact,
+  carries,
+  width = 1440,
+  height = 900,
+  // A runner under load can take longer than ten seconds to open the port, and a browser that is
+  // Still running is worth waiting for rather than reporting as absent: run 48692434281 job
+  // 149671274582 failed twice at ten seconds with the browser alive and an empty stderr.
+  launchDeadlineMs = 20_000,
+  launchAttempts = 3,
+}) {
   // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
   // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
   // Browser killed before it opens a port writes no line anywhere. Measured need: run 48653612083
@@ -138,7 +149,7 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     const started = Date.now();
     let port;
     let browserPath;
-    while (Date.now() - started < 10_000 && !ended) {
+    while (Date.now() - started < launchDeadlineMs && !ended) {
       try {
         const [first, second] = readFileSync(portFile, 'utf8').split('\n');
         port = Number(first);
@@ -163,7 +174,7 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
 
   const failures = [];
   let launched;
-  for (let attempt = 1; attempt <= 2 && !launched; attempt++) {
+  for (let attempt = 1; attempt <= launchAttempts && !launched; attempt++) {
     const result = await launch();
     if (result.ok) launched = result;
     else {
