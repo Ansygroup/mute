@@ -151,3 +151,118 @@ test('a reason asked about the same deliverable is not a second ask', () => {
   assert.equal(asksIn('الموقع بيرجع 500، صلحه وقوللي السبب'), 1);
   assert.equal(requestDifficulty('الموقع بيرجع 500، صلحه وقوللي السبب').difficulty, 'hard');
 });
+
+// Code asked for in words carries no fence and no filename, so the text-only code signal cannot see
+// It; a request to write a function with tests is the same hard clause as a pasted stack trace.
+test('code asked for in words is hard', () => {
+  for (const text of [
+    'Write a Python function that groups transactions by month, and include tests for empty input.',
+    'write a script that renames the files in this folder',
+    'fix this error: the checkout button stays disabled',
+    'اكتب دالة تقرأ الملف وترجع الصفوف',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'hard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'code'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a comparison question is a judgement without a decision verb', () => {
+  for (const text of [
+    'Which of these two headlines is clearer for a general audience?',
+    'which one is better for a small team?',
+    'قوللي أي العنوانين أوضح للعميل',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'standard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'judgement'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a comma between asks counts them apart', () => {
+  assert.equal(
+    asksIn('summarise the sales, draft a follow-up email, and make a list of invoices'),
+    3,
+  );
+  assert.equal(
+    requestDifficulty('summarise the sales, draft a follow-up email, and make a list of invoices')
+      .difficulty,
+    'hard',
+  );
+});
+
+/**
+ * The default is standard and light has to be earned, so a greeting with no ask in it stays light
+ * even when it runs to two lines, while a request that carries no listed word and no ask is
+ * standard the moment it is longer than one short line.
+ */
+test('a two-line greeting with no ask is light, and a long request with no listed word is standard', () => {
+  assert.equal(
+    requestDifficulty('صباح الخير يا شات، عامل إيه؟\nأتمنى يومك يبقى لطيف.').difficulty,
+    'light',
+  );
+  assert.equal(
+    requestDifficulty('تسلم بجد على المساعدة امبارح\nفرّقت معايا كتير.').difficulty,
+    'light',
+  );
+  const long =
+    'النهاردة الصبح صحيت متأخر شوية وكان الجو بارد جدا فقعدت افكر في اليوم اللي فات كله من غير ما اقول حاجة';
+  assert.ok(long.trim().split(/\s+/).length > 15, 'the fixture has to be over fifteen words');
+  assert.equal(requestDifficulty(long).difficulty, 'standard');
+});
+
+test('a decision between two priced options that has to be worked out is hard', () => {
+  for (const text of [
+    "I'm choosing between 12 months at $18/month or 6 months at $29/month. Which costs less overall, and by how much?",
+    'قدامي باقة بـ ٣ شهور بـ ٤٨٠ جنيه، أو ٥ شهور بـ ٧٢٠. احسب سعر الشهر في الاتنين وقولي أنهي أوفر.',
+  ]) {
+    const result = requestDifficulty(text);
+    assert.equal(result.difficulty, 'hard', text);
+    assert.ok(
+      result.signals.some((signal) => signal.name === 'price-decision-with-calculation'),
+      `${text} carried ${result.signals.map((signal) => signal.name).join(',') || 'no signal'}`,
+    );
+  }
+});
+
+test('a separator between asks counts them apart, and one short line stays light', () => {
+  assert.equal(asksIn('راجع العقد، وبعدين اكتبلي ملخص'), 2);
+  assert.equal(requestDifficulty('short note').difficulty, 'light');
+});
+
+/**
+ * Two clarifications of the rubric. A definition or one known fact is light, and an explanation is
+ * standard only when it compares or breaks something down. Steps toward one output are one ask, so
+ * a conditional step on the same artefact stays in the chain while a conditional that names a new
+ * artefact is a second ask.
+ */
+test('a definition is light, and an explanation is a breakdown', () => {
+  for (const text of ['Define inertia.', 'what is inertia', 'إيه هو التضخم؟']) {
+    assert.equal(requestDifficulty(text).difficulty, 'light', text);
+  }
+  for (const text of ['اشرح إزاي الموديل بيختار', 'explain how the cache works']) {
+    assert.equal(requestDifficulty(text).difficulty, 'standard', text);
+  }
+});
+
+test('a conditional step on the same output is one ask, a new output is a second', () => {
+  const one = 'اقرا الإيميل وقوللي محتاج رد، ولو محتاج اكتب الرد';
+  const two = 'اقرا الإيميل وقوللي محتاج رد، ولو محتاج، وابعتلي كمان قايمة باللي ناقص';
+  assert.equal(asksIn(one), 1);
+  assert.equal(asksIn(two), 2);
+  assert.equal(requestDifficulty(one).difficulty, 'standard', one);
+  assert.equal(requestDifficulty(two).difficulty, 'standard', two);
+});
+
+test('pull out and extract are asks', () => {
+  const text =
+    'Please summarize this meeting note, pull out the decisions, and list who owns each follow-up.';
+  assert.equal(asksIn(text), 3);
+  assert.equal(requestDifficulty(text).difficulty, 'hard', text);
+});
