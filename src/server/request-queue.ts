@@ -17,18 +17,46 @@ export const serialHosts: ReadonlySet<string> = new Set(['text.pollinations.ai']
 export const minimumProviderIntervalMs = 1_500;
 
 /**
- * The gap kept when no other provider can take the request.
+ * The ceiling a host's interval may reach when it refuses requests.
  *
- * Measured 2026-12-09 against text.pollinations.ai: a 200, a 3,000 and a 12,000 character
- * request all answered 402 FREE_LIMIT "Free limit reached: 1 reply every 45 seconds per IP",
- * so the ceiling is the clock, not the size. With nowhere to fail over to, waiting is the
- * only way the second call of a turn can succeed at all.
+ * Measured 2026-12-09 against text.pollinations.ai: a 200, a 3,000 and a 12,000 character request
+ * all answered 402 FREE_LIMIT "Free limit reached: 1 reply every 45 seconds per IP", so the clock
+ * is real when the host says so. Waiting 45 seconds before every request, to protect against a
+ * refusal that has not happened, makes a working product feel slow: the first reply of a turn took
+ * 88,557 ms for that reason and 3,960 ms with the wait at 1,500 ms. The wait therefore starts at
+ * the short interval, grows only when the host refuses, and falls back on the next success.
  */
 export const soleProviderIntervalMs = 45_000;
 
-/** The interval to keep: short when another provider can serve, the host's own when none can. */
-export function paceInterval(hasAlternative: boolean): number {
-  return hasAlternative ? minimumProviderIntervalMs : soleProviderIntervalMs;
+/** The interval to keep between calls: the short gap, whether or not another provider exists. */
+export function paceInterval(_hasAlternative: boolean): number {
+  return minimumProviderIntervalMs;
+}
+
+/** The interval each host is currently on, so a refusal is remembered across requests. */
+export const paceBackoffMs = new Map<string, number>();
+
+/** The interval to keep for this host: the short gap until it refuses, then what it grew to. */
+export function paceIntervalFor(provider: string, hasAlternative = false): number {
+  const grown = paceBackoffMs.get(provider);
+  return grown !== undefined && grown > minimumProviderIntervalMs
+    ? grown
+    : paceInterval(hasAlternative);
+}
+
+/**
+ * Records what the host answered: a refusal doubles the gap up to the ceiling, a success puts it
+ * back to the short one. Only 429 and 403 count as a refusal; anything else is not the host asking
+ * for space.
+ */
+export function notePaceResult(provider: string, status: number | 'ok'): void {
+  if (status === 'ok') {
+    paceBackoffMs.delete(provider);
+    return;
+  }
+  if (status !== 429 && status !== 403) return;
+  const current = paceBackoffMs.get(provider) ?? minimumProviderIntervalMs;
+  paceBackoffMs.set(provider, Math.min(current * 2, soleProviderIntervalMs));
 }
 
 /** How long to wait before each retry: never sooner than the provider's own interval. */

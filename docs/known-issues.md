@@ -135,3 +135,28 @@ The initialize call from this machine returned `loopback=200`, and the same call
 **Measured on 2026-12-11** in headless Chrome against a fresh data root and a new database, with no hand edit: Welcome, skip email, the about steps, skip the provider, skip notifications, Join, Start chatting reaches the chat page, and the no-provider line and button are on it.
 
 **Not covered.** Whether a message typed with no provider should say so at the moment it is refused is still open; in that run the text simply stayed in the composer.
+
+## The browser, not the interface, is what a 2 GB machine cannot carry
+
+**Fingerprint.** The chat page answers quickly and the machine still cannot hold the app: the server idles at about 280 MB and a single Chrome tab costs about 1.2 GB. On a 1,993 MB machine the two together are about 1.49 GB, so the ceiling is the browser, not the server and not the page.
+
+**Seen.** Measured on 2026-12-11 between 10:20 and 10:42 EET by the browser measurement agent, on main `23d528a`, production build, Node 24.11.0, one vCPU AMD EPYC 9655 with 1,993 MB RAM, Chrome 157 headless, local Postgres 16.16, fresh data root. The numbers below are that agent's; they were not re-measured here.
+
+| Metric                                                  | Value                                              |
+| ------------------------------------------------------- | -------------------------------------------------- |
+| Server boot to "Mute is ready"                          | 3,151 ms                                           |
+| First paint (chat page, cold profile)                   | 280 ms                                             |
+| LCP                                                     | 892 ms                                             |
+| First interactive (composer present and accepting text) | 703 ms                                             |
+| Page transfer                                           | 2.67 MB over 65 requests, 2.19 MB of it JavaScript |
+| Server idle RSS after 5 quiet minutes                   | 284,028 KB, CPU 0.8%                               |
+| Server RSS during UI work                               | 281,296 KB (flat)                                  |
+| Chrome RSS, one tab                                     | 1,240,932 KB over 11 processes                     |
+| Console errors                                          | one per page: `404 /api/transcription/status`      |
+| Server errors                                           | one: `task_container_sweep_failed`                 |
+
+The interface is not the weight: the largest single script is tiptap at 481 KB and `index.css` is 368 KB, which is worth a second look but does not explain 1.2 GB.
+
+**What it does not cover.** No model provider was configured, so first token, total task time, five-worker behaviour and memory during a real task were not measured at all. A headless Chrome is not a person's Chrome with extensions.
+
+**If it happens again.** Read the server's RSS after five quiet minutes, then Chrome's RSS with one tab open, and compare the sum against the machine's memory. A server figure that stays near 280 MB while the machine dies points at the browser, not at the server.
