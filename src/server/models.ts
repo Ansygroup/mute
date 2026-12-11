@@ -1588,6 +1588,11 @@ export function createModelService(options: {
         ...(unpriced ? { unpricedPreparationModel: unpriced } : {}),
       };
     },
+    /**
+     * Read the connections and the stored free-tier choice again, so a choice made outside this
+     * service - in the account settings - reaches it without a restart.
+     */
+    reload,
     async initialize() {
       if (initialized) return;
       await store.initialize();

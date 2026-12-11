@@ -15,6 +15,7 @@ const accountUpdate = z
     onboardingCompleted: z.literal(true).optional(),
     usageData: z.boolean().optional(),
     traces: z.boolean().optional(),
+    freeTier: z.boolean().optional(),
   })
   .strict();
 
@@ -29,6 +30,8 @@ export function createAccountSession(options: {
   onboardingMissing?(): Promise<'brain' | 'email' | null>;
   traces?: boolean;
   onTraces?(enabled: boolean): void;
+  /** Called after the stored free-tier choice changes, so the model service can pick it up. */
+  onFreeTier?(chosen: boolean): Promise<void> | void;
   updatesEmail?: boolean;
 }) {
   const user = options.localUser;
@@ -82,6 +85,15 @@ export function createAccountSession(options: {
       .then(async () => {
         const before = await options.accounts.read(owner);
         const account = await options.accounts.update(owner, input);
+        if (input.freeTier !== undefined) {
+          try {
+            await options.onFreeTier?.(input.freeTier);
+          } catch (error) {
+            // The choice is stored either way and the next reload reads it again. A failed
+            // Request here would report an unsaved setting that was in fact saved.
+            logFailure('free_tier_reload_failed', error, { phase: 'reload' });
+          }
+        }
         const consent = await options.accounts.readConsent(owner);
         if (
           input.usageData === true &&

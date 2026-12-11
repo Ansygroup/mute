@@ -2106,6 +2106,29 @@ describe('account routes', () => {
     return { app, calls, activity, record: () => record };
   }
 
+  test('the free-tier choice is accepted and reloads the model service', async (t) => {
+    const reloads: boolean[] = [];
+    const f = await fixture(undefined, undefined, undefined, undefined, undefined, {
+      onFreeTier: async (chosen: boolean) => {
+        reloads.push(chosen);
+      },
+    });
+    t.after(() => f.app.close());
+    const update = (payload: object) =>
+      f.app.inject({ method: 'PATCH', url: '/api/account', headers: { origin }, payload });
+    const chosen = await update({ freeTier: true });
+    assert.equal(chosen.statusCode, 200);
+    assert.equal(chosen.json().settings.freeTier, true);
+    assert.deepEqual(reloads, [true]);
+    const other = await update({ theme: 'dark' });
+    assert.equal(other.statusCode, 200);
+    assert.deepEqual(reloads, [true]);
+    const cleared = await update({ freeTier: false });
+    assert.equal(cleared.statusCode, 200);
+    assert.equal(cleared.json().settings.freeTier, false);
+    assert.deepEqual(reloads, [true, false]);
+  });
+
   test('first completion requires setup readiness without rechecking a completed profile', async (t) => {
     let ready = false;
     let failed = false;
