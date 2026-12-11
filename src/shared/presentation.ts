@@ -584,7 +584,7 @@ export const pictureAlt = (value: Presentation, index: number) =>
       : 'Picture';
 
 export const bugReportReplyHint =
-  'Reply "send" to share this summary with the n8n team, or ignore it. To add a diagnostic report, send it from Mute on your computer.';
+  'Reply "send" to share this summary, or ignore it. To add a diagnostic report, send it from Mute on your computer.';
 
 export const presentationSchema = z
   .discriminatedUnion('type', [

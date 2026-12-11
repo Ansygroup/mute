@@ -8127,6 +8127,8 @@ describe('persisted setting analytics privacy', { skip: !process.env.TEST_DATABA
     const f = await fixture(t, 'America/Los_Angeles');
     const accounts = createAccountStore(f.database);
     await accounts.initialize();
+    // Usage sharing is off by default in this build, and surveys are offered only with it on.
+    await accounts.update(f.owner, { usageData: true });
     const app = Fastify();
     t.after(() => app.close());
     createAccountSession({

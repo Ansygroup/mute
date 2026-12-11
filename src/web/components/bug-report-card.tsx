@@ -220,7 +220,7 @@ export function BugReportCard({
           <div className="action-card-footer">
             <span className="action-card-status" data-state="done" role="status">
               <Check size={16} aria-hidden="true" />
-              Sent to the n8n team
+              Sent
             </span>
             {sent.issueUrl && (
               <a
