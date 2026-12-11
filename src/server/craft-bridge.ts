@@ -12,9 +12,12 @@ export const craftBridgeEndpoint = `http://127.0.0.1:${craftBridgePort}/mcp`;
 /**
  * The only craft-anything tools the model may call.
  *
- * The bridge runs the server with `--allow-run` so a capture can follow an open without a
- * consent stop on every call. The gate is here instead: a tool that runs code or writes to
- * disk is not in this list, so the model never sees it, whatever the server exposes.
+ * The gate is here: a tool that runs code or writes to disk is not in this list, so the model
+ * never sees it, whatever the server exposes. `enable_toolset` is not here either: it accepts
+ * the native, runtime, browser and application toolsets and reopens the tools this list leaves
+ * out, so offering it would make the list advisory. Measured on 2026-12-11: with the bridge
+ * started in restricted mode the model could enable those toolsets and the tool list grew from
+ * 29 to 35, bringing back the capture and compare tools.
  */
 export const craftBridgeTools = [
   'web_site_open',
@@ -23,7 +26,6 @@ export const craftBridgeTools = [
   'web_pixels_compare',
   'core_brief_write',
   'list_toolsets',
-  'enable_toolset',
 ] as const;
 
 const allowed = new Set<string>(craftBridgeTools);
@@ -74,11 +76,16 @@ export function craftBridgeCommand(cli = 'craft-anything-cli'): {
 } {
   return {
     command: 'npx',
+    // The version is pinned: `npx -y supergateway` resolves whatever is latest at run time, so a
+    // Release could change how --host is handled without this repository changing.
     args: [
       '-y',
-      'supergateway',
+      'supergateway@4.4.0',
       '--stdio',
-      `${cli} mcp --allow-run --all-tools`,
+      // Restricted mode turns off the tools that act on the machine and the web and capture tools;
+      // --allow-web turns the web ones back on. No --all-tools and no --allow-run, so the server
+      // Itself does not offer a tool that runs code, whatever this app's allowlist says.
+      `${cli} mcp --restricted --allow-web`,
       '--outputTransport',
       'streamableHttp',
       '--stateful',

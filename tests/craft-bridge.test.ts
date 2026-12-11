@@ -36,11 +36,12 @@ test('the bridge listens on loopback and the app is the gate for code-running to
   assert.ok(args.includes('127.0.0.1'), `the host must be loopback: ${args.join(' ')}`);
   assert.ok(args.includes('--stateful'), 'a stateless bridge loses the open page');
   const stdio = args[args.indexOf('--stdio') + 1] ?? '';
-  assert.match(
-    stdio,
-    / mcp --allow-run --all-tools$/,
-    `the server runs with --allow-run: ${stdio}`,
-  );
+  // The server no longer offers tools that act on the machine: the app's allowlist is a second
+  // Gate, not the only one.
+  assert.match(stdio, / mcp --restricted --allow-web$/, `the server flags changed: ${stdio}`);
+  assert.doesNotMatch(stdio, /--allow-run|--all-tools|--allow-capture/, stdio);
+  // A pinned bridge is the only way --host keeps meaning what it means today.
+  assert.ok(args.includes('supergateway@4.4.0'), `the bridge is not pinned: ${args.join(' ')}`);
   assert.equal(isCraftBridgeEndpoint(craftBridgeEndpoint), true);
   assert.equal(isCraftBridgeEndpoint('https://example.com/mcp'), false);
   for (const name of craftBridgeTools) assert.equal(craftToolAllowed(name), true, name);
@@ -140,4 +141,25 @@ test('only the allowed tools of a server that carries an allowlist reach the mod
   const open = { ...server, allowlist: undefined };
   const all = mcpToolNames([open as never])[0]?.tools.map((entry) => entry.tool.name);
   assert.deepEqual(all, ['web_site_open', 'web_site_capture', 'web_site_sign_in']);
+});
+
+test('the tool that reopens a toolset is not offered, so the allowlist cannot be widened from inside', () => {
+  // Measured on 2026-12-11: in restricted mode enable_toolset still accepted native, runtime,
+  // Browser and application, and the tool list grew from 29 to 35 with the capture tools back.
+  assert.equal(craftToolAllowed('enable_toolset'), false);
+  assert.equal(craftToolAllowed('list_toolsets'), true, 'reading the toolset list is harmless');
+  const server = {
+    connectionId: 'c1',
+    pathId: 'p1',
+    service: 'mcp-0123456789abcdef01234567',
+    name: 'Craft Anything',
+    accountName: 'this machine',
+    allowlist: [...craftBridgeTools],
+    tools: [
+      { name: 'list_toolsets', description: 'list', inputSchema: { type: 'object' } },
+      { name: 'enable_toolset', description: 'enable', inputSchema: { type: 'object' } },
+    ],
+  };
+  const offered = mcpToolNames([server as never])[0]?.tools.map((entry) => entry.tool.name);
+  assert.deepEqual(offered, ['list_toolsets']);
 });

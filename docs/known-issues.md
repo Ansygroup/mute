@@ -86,6 +86,24 @@ The shard runs its files in **one** Node process, one after another: the `check-
 
 **If it happens again.** Record the file and the assertion message, then check whether that test passes alone and whether its whole file passes alone. Do not retry it away, and do not treat one green run as a fix: the failing test changes between runs.
 
+## The craft bridge's tool allowlist is a filter, not a barrier
+
+**What it is.** `src/server/craft-bridge.ts` keeps a list of craft-anything tools (`craftBridgeTools`) and `discovered-connections.ts` filters what the model is offered through it. That filter runs inside Mute, in the same process as the model: it decides what the model is shown, and it cannot stop anything that reaches the bridge another way.
+
+**What the bridge itself offers.** The bridge is `craft-anything-cli mcp` published on loopback by `supergateway`. Since the command runs with `--restricted --allow-web` and without `--all-tools`, `--allow-run` or `--allow-capture`, the server does not offer a tool that runs code or changes the device, so the allowlist is the second gate rather than the only one.
+
+**Measured on 2026-12-11**, `node scripts/check-craft-bridge.mjs`, which starts the real bridge and reads the machine's own listening table:
+
+```
+LISTEN 0      511        127.0.0.1:8420      0.0.0.0:*    users:(("MainThread",pid=1028,fd=21))
+```
+
+The initialize call from this machine returned `loopback=200`, and the same call to the machine's own non-loopback address returned `other-iface=000`, so nothing off this machine can reach the port. That is the network boundary; the allowlist above it is not one.
+
+**What it does not cover.** Any process already running as this user on this machine can connect to `127.0.0.1:8420/mcp` and use whatever the bridge offers, without passing through `craftToolAllowed`. Treat the allowlist as a guard against the model choosing the wrong tool, not as a sandbox.
+
+**The CLI's help and its behaviour disagree.** `craft-anything-cli mcp --help` says `--allow-web` turns on web tools (`web_site_open`) in restricted mode. Measured on 2026-12-11 with `supergateway@4.4.0`: `web_site_open` did not appear in a restricted bridge until the `browser` toolset was enabled at run time with `enable_toolset`, and that same call also brought back `web_page_screenshot_take`, `web_pixels_compare`, `runtime_captures_compare`, `web_site_close` and `web_walkthrough_check`. Treat the flag as a request, not a promise, and check the tool list the server actually returns.
+
 ## Live transcription runs about 3.6 times slower than realtime on one core
 
 **Fingerprint.** The transcript of a short utterance arrives long after the speaker stopped: the live session's first transcript for a 6.864 s line came 25,554 ms after the audio started, and the session reported a 1,376 ms lag behind the last chunk. The translation after it finished at 27,846 ms. The same shape appears when `whisper-cli` is run by hand on the same clip: `whisper_print_timings: total time = 24988.57 ms` for 6.864 s of audio.
