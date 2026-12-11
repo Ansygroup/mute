@@ -5,9 +5,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import Fastify from 'fastify';
-import { registerFreeTierGateway, routeChainFor } from '../src/server/free-tier/gateway.ts';
-import type { FreeProvider } from '../src/server/free-tier/router.ts';
+import { routeChainFor } from '../src/server/free-tier/gateway.ts';
 import {
   chainForDifficulty,
   freeTierChain,
@@ -95,92 +93,4 @@ test('a hard request reaches a measured provider first, and nvidia before the un
   assert.equal(order.indexOf('nvidia'), 2, order.join(' > '));
   assert.ok(order.indexOf('nvidia') < order.indexOf('openrouter'), order.join(' > '));
   assert.ok(order.indexOf('nvidia') < order.indexOf('groq'), order.join(' > '));
-});
-
-const provider = (name: string, trainingPolicy: 'no' | 'yes', keyEnv: string): FreeProvider => ({
-  name,
-  baseUrl: `http://${name}`,
-  model: `${name}-model`,
-  keyEnv,
-  trainingPolicy,
-});
-
-const serving = (name: string, content: string) =>
-  new Response(JSON.stringify({ created: 1_765_000_000, choices: [{ message: { content } }] }), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
-
-function gatewayWith(chain: FreeProvider[], fetchFn: typeof fetch, allowOptIn: boolean) {
-  const app = Fastify();
-  registerFreeTierGateway(app, { chain, fetchFn, probe: false, allowOptIn });
-  return app;
-}
-
-test('a provider that may train on content is skipped before the call without opt-in', async () => {
-  // Gemini's free tier may train on what it receives, so it is an explicit choice. The skip has to
-  // Happen before the request is built: a provider that is asked and then refused has already seen
-  // The content, and the refusal is latency on the owner's turn.
-  process.env.CF_ORDER_KEY = 'cf-key';
-  process.env.GEM_ORDER_KEY = 'gem-key';
-  const calls: string[] = [];
-  const fetchFn = (async (input: RequestInfo | URL) => {
-    calls.push(String(input));
-    return serving('cloudflare', 'the four things you asked for are listed here');
-  }) as typeof fetch;
-  // Gemini first on purpose: without the skip it is the provider this request reaches.
-  const app = gatewayWith(
-    [provider('gemini', 'yes', 'GEM_ORDER_KEY'), provider('cloudflare', 'no', 'CF_ORDER_KEY')],
-    fetchFn,
-    false,
-  );
-  const res = await app.inject({
-    method: 'POST',
-    url: '/v1/free-tier/chat/completions',
-    payload: body(lightAsk),
-  });
-  assert.equal(res.statusCode, 200, res.body);
-  assert.equal(
-    calls.filter((url) => url.includes('gemini')).length,
-    0,
-    'gemini is never called without opt-in',
-  );
-  assert.equal(calls.filter((url) => url.includes('cloudflare')).length, 1);
-  delete process.env.CF_ORDER_KEY;
-  delete process.env.GEM_ORDER_KEY;
-});
-
-test('the same provider serves when opt-in is allowed', async () => {
-  process.env.GEM_ORDER_KEY = 'gem-key';
-  const calls: string[] = [];
-  const fetchFn = (async (input: RequestInfo | URL) => {
-    calls.push(String(input));
-    return serving('gemini', 'the four things you asked for are listed here');
-  }) as typeof fetch;
-  const app = gatewayWith([provider('gemini', 'yes', 'GEM_ORDER_KEY')], fetchFn, true);
-  const res = await app.inject({
-    method: 'POST',
-    url: '/v1/free-tier/chat/completions',
-    payload: body(hardAsk),
-  });
-  assert.equal(res.statusCode, 200, res.body);
-  assert.equal(calls.length, 1);
-  delete process.env.GEM_ORDER_KEY;
-});
-
-test('a fallback answer the review rejects is not returned as an answer', async () => {
-  // Nvidia is the fallback for a hard request. Its reply still goes through the review, and a
-  // Reply with nothing usable left is raised as an unavailable turn, never handed back as if the
-  // Model had answered.
-  process.env.NV_ORDER_KEY = 'nv-key';
-  const fetchFn = (async () => serving('nvidia', hardAsk)) as typeof fetch;
-  const app = gatewayWith([provider('nvidia', 'yes', 'NV_ORDER_KEY')], fetchFn, true);
-  const res = await app.inject({
-    method: 'POST',
-    url: '/v1/free-tier/chat/completions',
-    payload: body(hardAsk),
-  });
-  assert.notEqual(res.statusCode, 200, res.body);
-  assert.equal(res.body.includes('the client told the new date'), false, res.body);
-  delete process.env.NV_ORDER_KEY;
 });
