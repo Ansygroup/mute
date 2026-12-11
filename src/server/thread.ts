@@ -116,6 +116,7 @@ import {
 } from './communication.ts';
 import { resemblesTaskAcknowledgement } from '../shared/task-ack.ts';
 import { createCardInteractions } from './card-interactions.ts';
+import { turnUsage, withinTurnUsage } from './turn-usage.ts';
 
 const queue = 'thread-drain';
 const cardInteractions = createCardInteractions(pool, ownerId);
@@ -3083,336 +3084,347 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         logFailure('schedule_cache_policy_failed', error, { threadId, turnId });
       }
     if (routeError) throw routeError;
-    const result = await dependencies.runTurn({
-      threadId,
-      turnId,
-      sessionId: turn.session_id,
-      resumed:
-        turn.source === 'resume' ||
-        Boolean(turn.parent_turn_id) ||
-        Number(turn.restart_resumes) > 0,
-      prompt: initialPrompt,
-      background: turn.background,
-      ...(scheduleCache ? { scheduleCache } : {}),
-      ...(routed ? { model: routed.selection } : {}),
-      channel: String(turn.channel).split(':')[0],
-      ...loaded.context,
-      speech,
-      ...(proactivity ? { proactivity } : {}),
-      taskContext,
-      tasks,
-      ...(checkIn ? { checkIn } : {}),
-      ...(stretch
-        ? {
-            sessionCeiling: {
-              kind: ceilingKind,
-              maxCalls: ceilingKind === 'run' ? runCeilingCalls : sessionCeilingCalls,
-              maxMinutes: ceilingKind === 'run' ? runCeilingMinutes : sessionCeilingMinutes,
-              callsUsed: stretch.calls,
-              startedAt: stretch.startedAt,
-            },
-          }
-        : {}),
-      ...(limit ? { spendingLimitReached: { monthlyUsd: limit.monthlyUsd } } : {}),
-      currentMessageId: burst.at(-1),
-      automatic:
-        !loaded.sourceMessageId &&
-        (turn.source !== 'resume' || String(turn.source_id).startsWith('task-check:')),
-      ...(loaded.audioCaption !== undefined ? { audioCaption: loaded.audioCaption } : {}),
-      replyTo: loaded.replyTo && describe(loaded.replyTo),
-      history: loaded.history.map(describe),
-      workspacePath,
-      signal,
-      attachments,
-      readAttachment,
-      readAudio: (audio, requestSignal) =>
-        readAttachment(audio, 25 * 1024 * 1024, requestSignal, 'audio/'),
-      emit,
-      reply: async (text, streamId, replyToMessageId, presentation, handoff, options) => {
-        const pending = shared.slice();
-        await post(
-          text,
-          pending,
-          streamId,
-          replyToMessageId,
-          presentation,
-          handoff,
-          options?.retryable === true,
-        );
-        shared.splice(0, pending.length);
-      },
-      recordToolResult: (tool, output) => replyGate.record(tool, output),
-      delta: (text, streamId, done) => {
-        if (!signal.aborted) markFirstToken(turnId);
-        if (!signal.aborted && !turn.background && turn.channel === 'web') {
-          delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
-        }
-      },
-      reactToMessage:
-        reactToMessage &&
-        fenced((messageId, reaction) =>
-          reactToMessage({ threadId, turnId, messageId, reaction, signal }),
-        ),
-      connections:
-        connections &&
-        fenced((action, service, proposal, newAccount, query, connectionId) =>
-          connections(action, service, ref, proposal, newAccount, query, connectionId),
-        ),
-      requestCredential: fenced((input, admit) =>
-        dependencies.requestCredential(ref, input, admit),
-      ),
-      browserStep: fenced(
-        (request: BrowserStep, admit?: (asks: boolean, read?: boolean) => Promise<void>) =>
-          dependencies.browserStep(
-            ref,
-            request.step.action === 'upload' && taskContext
-              ? {
-                  ...request,
-                  step: {
-                    ...request.step,
-                    path: posix.resolve(
-                      `/workspace/${threadId}/tasks/${taskContext.id}`,
-                      request.step.path,
-                    ),
-                  },
-                }
-              : request,
-            signal,
-            admit,
-          ),
-      ),
-      ...(dependencies.selfImprovement
-        ? {
-            selfImprovement: fenced((action: string, args: Record<string, unknown>) =>
-              dependencies.selfImprovement!(ref, action, args),
-            ),
-          }
-        : {}),
-      ...(dependencies.requestPayment
-        ? {
-            requestPayment: fenced(
-              (input: unknown, admit?: (asks: boolean, read?: boolean) => Promise<void>) =>
-                dependencies.requestPayment!(
-                  ref,
-                  input,
-                  async (image) => {
-                    if (turn.channel === 'web')
-                      await attach(
-                        image,
-                        'checkout.jpg',
-                        'image/jpeg',
-                        '',
-                        true,
-                        'browser_screenshot',
-                      );
-                  },
-                  admit,
-                ),
-            ),
-          }
-        : {}),
-      integration: fenced(async (action, args, callSignal?: AbortSignal, admit?, nested?) => {
-        const operation = callSignal ? AbortSignal.any([signal, callSignal]) : signal;
-        operation.throwIfAborted();
-        const result = await dependencies.integration(ref, action, args, {
-          signal: operation,
-          admit,
-        });
-        operation.throwIfAborted();
-        if (result && typeof result === 'object' && appConfirmation in result) return result;
-        const saved = await saveIntegrationFiles(result, async (file) =>
-          workspaceReference(await stage(randomUUID(), file.name, file.bytes, operation)),
-        );
-        const value = await inline(action, saved.value, operation, nested);
-        return saved.images.length
-          ? { content: [{ type: 'text', text: JSON.stringify(value) }, ...saved.images] }
-          : value;
-      }),
-      manage: fenced((action, args, admit) =>
-        dependencies.manage(ref, action, args, { sourceMessageId, signal, admit }),
-      ),
-      saveOffers: fenced((kind, offers) =>
-        cardInteractions.saveOffers(pool, threadId, kind, offers),
-      ),
-      loadOffers: fenced((kind, ids) => cardInteractions.loadOffers(pool, threadId, kind, ids)),
-      task:
-        dependencies.task &&
-        fenced(async (raw) => {
-          const { request, ...input } = (raw ?? {}) as {
-            request?: unknown;
-            action?: unknown;
-            message?: string;
-            now?: string;
-            title?: string;
-          };
-          const bound =
-            input.action === 'start' || input.action === 'reply'
-              ? ownerRequest(request)
-              : sourceMessageId;
-          const prior =
-            input.action === 'start' && bound
-              ? plainReplies.findLast(
-                  (reply) =>
-                    reply.sourceMessageId === bound &&
-                    resemblesTaskAcknowledgement(
-                      reply.text,
-                      String(input.message ?? input.now ?? input.title ?? ''),
-                      reply.handoff,
-                    ),
-                )
-              : undefined;
-          const sourcePrompt =
-            bound && burst.length > 1 && bound === burst.at(-1) ? initialPrompt : undefined;
-          return dependencies.task!(
-            ref,
-            input,
-            bound,
-            prior?.id,
-            prior?.handoff,
-            sourcePrompt,
-          ).then((res) => {
-            if (input.action === 'start') taskStarted = true;
-            return res;
-          });
-        }),
-      takeMessages:
-        turn.background && !taskContext
-          ? undefined
-          : async () => {
-              if (signal.aborted) throw turnStopped();
-              try {
-                if (await dependencies.spendingLimit?.()) return [];
-              } catch (error) {
-                logFailure('queued_message_limit_failed', error, { threadId, turnId });
-                return [];
-              }
-              const taken = await takeQueuedMessages(turnId, turn.session_id, turn.channel);
-              if (taken.length) {
-                sourceMessageId = taken.at(-1)!.id;
-                ownerMessageIds.push(...taken.map((message) => message.id));
-                refresh();
-                if (intentLine && taken.at(-1)!.text.trim()) {
-                  const steers = (
-                    await pool.query<{ n: number }>(
-                      "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='steered'",
-                      [turnId],
-                    )
-                  ).rows[0]!.n;
-                  void showIntent(
-                    turn,
-                    taken.at(-1)!.text,
-                    steers + 1,
-                    intentLine,
-                    signal,
-                    current,
-                  ).catch(intentFailed);
-                }
-              }
-              const messages = [];
-              for (const message of taken) {
-                const loadedMessage = await loadMessage(message.id);
-                const { uploads, replyTo } = loadedMessage;
-                voice ||= loadedMessage.voice;
-                ownerMessage = true;
-                messages.push({
-                  ...message,
-                  ...(loadedMessage.audioCaption !== undefined
-                    ? { audioCaption: loadedMessage.audioCaption }
-                    : {}),
-                  attachments: await stageUploads(uploads, loadedMessage.inputAttachments, {
-                    transcribeAudio: loadedMessage.audioCaption === undefined,
-                  }),
-                  ...(replyTo ? { replyTo: describe(replyTo) } : {}),
-                });
-              }
-              return messages;
-            },
-      hasQueuedMessages:
-        turn.background && !taskContext
-          ? undefined
-          : async () =>
-              !(await Promise.resolve(dependencies.spendingLimit?.()).catch(() => true)) &&
-              hasQueuedMessages(turn.session_id, turn.channel),
-      currentLanguage:
-        turn.background && ownerTask
-          ? () =>
-              loadConversationLanguage(pool, ownerId, threadId, undefined, {
-                turnId,
-                sessionId: turn.session_id,
-              })
-          : undefined,
-      createAudio: async (text) => {
-        explicitAudio = true;
-        const audio = await fenced(() => dependencies.speech.synthesize(text, signal))();
-        return attach(audio.bytes, audio.fileName, audio.mimeType);
-      },
-      publish: async (path, name) => {
-        const read = dependencies.readArtifact;
-        if (!read) throw new Error('Workspace file delivery is unavailable.');
-        const targetPath = taskContext
-          ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
-          : path;
-        const resolved = artifacts.resolvePublication(threadId, targetPath, name);
-        await ensureCurrent();
-        const bytes = Buffer.from(
-          await read(threadId, resolved.relativePath, fileBytes, 'publication'),
-        );
-        const artifact = await current((client) =>
-          artifacts.storeArtifact(bytes, resolved.fileName, resolved.mimeType, threadId, client),
-        );
-        published.set(
-          posix.resolve(
-            `/workspace/${threadId}${taskContext ? `/tasks/${taskContext.id}` : ''}`,
-            path,
-          ),
-          artifact,
-        );
-        shared.push(artifact);
-        return artifact;
-      },
-      readProjectIndex: async () => {
-        try {
-          return await readFile(join(dataRoot, 'projects', 'index.md'), 'utf8');
-        } catch {
-          return '';
-        }
-      },
-      readProjectFile: async (slug: string) => {
-        try {
-          return await readFile(join(dataRoot, 'projects', `${slug}.md`), 'utf8');
-        } catch {
-          return null;
-        }
-      },
-      readWorkspaceFile:
-        dependencies.readArtifact &&
-        fenced(async (path, maxBytes) => {
-          const bytes = await dependencies.readArtifact!(
-            threadId,
-            taskContext
-              ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
-              : path,
-            maxBytes,
+    // The turn's spend is what its own requests reported, so the store is open for the whole run.
+    const result = await withinTurnUsage(() =>
+      dependencies.runTurn({
+        threadId,
+        turnId,
+        sessionId: turn.session_id,
+        resumed:
+          turn.source === 'resume' ||
+          Boolean(turn.parent_turn_id) ||
+          Number(turn.restart_resumes) > 0,
+        prompt: initialPrompt,
+        background: turn.background,
+        ...(scheduleCache ? { scheduleCache } : {}),
+        ...(routed ? { model: routed.selection } : {}),
+        channel: String(turn.channel).split(':')[0],
+        ...loaded.context,
+        speech,
+        ...(proactivity ? { proactivity } : {}),
+        taskContext,
+        tasks,
+        ...(checkIn ? { checkIn } : {}),
+        ...(stretch
+          ? {
+              sessionCeiling: {
+                kind: ceilingKind,
+                maxCalls: ceilingKind === 'run' ? runCeilingCalls : sessionCeilingCalls,
+                maxMinutes: ceilingKind === 'run' ? runCeilingMinutes : sessionCeilingMinutes,
+                callsUsed: stretch.calls,
+                startedAt: stretch.startedAt,
+              },
+            }
+          : {}),
+        ...(limit ? { spendingLimitReached: { monthlyUsd: limit.monthlyUsd } } : {}),
+        currentMessageId: burst.at(-1),
+        automatic:
+          !loaded.sourceMessageId &&
+          (turn.source !== 'resume' || String(turn.source_id).startsWith('task-check:')),
+        ...(loaded.audioCaption !== undefined ? { audioCaption: loaded.audioCaption } : {}),
+        replyTo: loaded.replyTo && describe(loaded.replyTo),
+        history: loaded.history.map(describe),
+        workspacePath,
+        signal,
+        attachments,
+        readAttachment,
+        readAudio: (audio, requestSignal) =>
+          readAttachment(audio, 25 * 1024 * 1024, requestSignal, 'audio/'),
+        emit,
+        reply: async (text, streamId, replyToMessageId, presentation, handoff, options) => {
+          const pending = shared.slice();
+          await post(
+            text,
+            pending,
+            streamId,
+            replyToMessageId,
+            presentation,
+            handoff,
+            options?.retryable === true,
           );
-          replyGate.record('read_workspace_file', bytes);
-          return bytes;
+          shared.splice(0, pending.length);
+        },
+        recordToolResult: (tool, output) => replyGate.record(tool, output),
+        delta: (text, streamId, done) => {
+          if (!signal.aborted) markFirstToken(turnId);
+          if (!signal.aborted && !turn.background && turn.channel === 'web') {
+            delta({ ownerId, channel: turn.channel, threadId, turnId, text, streamId, done });
+          }
+        },
+        reactToMessage:
+          reactToMessage &&
+          fenced((messageId, reaction) =>
+            reactToMessage({ threadId, turnId, messageId, reaction, signal }),
+          ),
+        connections:
+          connections &&
+          fenced((action, service, proposal, newAccount, query, connectionId) =>
+            connections(action, service, ref, proposal, newAccount, query, connectionId),
+          ),
+        requestCredential: fenced((input, admit) =>
+          dependencies.requestCredential(ref, input, admit),
+        ),
+        browserStep: fenced(
+          (request: BrowserStep, admit?: (asks: boolean, read?: boolean) => Promise<void>) =>
+            dependencies.browserStep(
+              ref,
+              request.step.action === 'upload' && taskContext
+                ? {
+                    ...request,
+                    step: {
+                      ...request.step,
+                      path: posix.resolve(
+                        `/workspace/${threadId}/tasks/${taskContext.id}`,
+                        request.step.path,
+                      ),
+                    },
+                  }
+                : request,
+              signal,
+              admit,
+            ),
+        ),
+        ...(dependencies.selfImprovement
+          ? {
+              selfImprovement: fenced((action: string, args: Record<string, unknown>) =>
+                dependencies.selfImprovement!(ref, action, args),
+              ),
+            }
+          : {}),
+        ...(dependencies.requestPayment
+          ? {
+              requestPayment: fenced(
+                (input: unknown, admit?: (asks: boolean, read?: boolean) => Promise<void>) =>
+                  dependencies.requestPayment!(
+                    ref,
+                    input,
+                    async (image) => {
+                      if (turn.channel === 'web')
+                        await attach(
+                          image,
+                          'checkout.jpg',
+                          'image/jpeg',
+                          '',
+                          true,
+                          'browser_screenshot',
+                        );
+                    },
+                    admit,
+                  ),
+              ),
+            }
+          : {}),
+        integration: fenced(async (action, args, callSignal?: AbortSignal, admit?, nested?) => {
+          const operation = callSignal ? AbortSignal.any([signal, callSignal]) : signal;
+          operation.throwIfAborted();
+          const result = await dependencies.integration(ref, action, args, {
+            signal: operation,
+            admit,
+          });
+          operation.throwIfAborted();
+          if (result && typeof result === 'object' && appConfirmation in result) return result;
+          const saved = await saveIntegrationFiles(result, async (file) =>
+            workspaceReference(await stage(randomUUID(), file.name, file.bytes, operation)),
+          );
+          const value = await inline(action, saved.value, operation, nested);
+          return saved.images.length
+            ? { content: [{ type: 'text', text: JSON.stringify(value) }, ...saved.images] }
+            : value;
         }),
-      publishScreenshot: async (bytes, name) => {
-        const fileName =
-          name && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.png$/.test(name) ? name : 'screenshot.png';
-        const artifact = await attach(
-          bytes,
-          fileName,
-          'image/png',
-          '',
-          false,
-          'browser_screenshot',
-        );
-        shared.push(artifact);
-        return artifact;
-      },
-      publishBrowserFile: attachFile,
-    });
+        manage: fenced((action, args, admit) =>
+          dependencies.manage(ref, action, args, { sourceMessageId, signal, admit }),
+        ),
+        saveOffers: fenced((kind, offers) =>
+          cardInteractions.saveOffers(pool, threadId, kind, offers),
+        ),
+        loadOffers: fenced((kind, ids) => cardInteractions.loadOffers(pool, threadId, kind, ids)),
+        task:
+          dependencies.task &&
+          fenced(async (raw) => {
+            const { request, ...input } = (raw ?? {}) as {
+              request?: unknown;
+              action?: unknown;
+              message?: string;
+              now?: string;
+              title?: string;
+            };
+            const bound =
+              input.action === 'start' || input.action === 'reply'
+                ? ownerRequest(request)
+                : sourceMessageId;
+            const prior =
+              input.action === 'start' && bound
+                ? plainReplies.findLast(
+                    (reply) =>
+                      reply.sourceMessageId === bound &&
+                      resemblesTaskAcknowledgement(
+                        reply.text,
+                        String(input.message ?? input.now ?? input.title ?? ''),
+                        reply.handoff,
+                      ),
+                  )
+                : undefined;
+            const sourcePrompt =
+              bound && burst.length > 1 && bound === burst.at(-1) ? initialPrompt : undefined;
+            return dependencies.task!(
+              ref,
+              input,
+              bound,
+              prior?.id,
+              prior?.handoff,
+              sourcePrompt,
+            ).then((res) => {
+              if (input.action === 'start') taskStarted = true;
+              return res;
+            });
+          }),
+        takeMessages:
+          turn.background && !taskContext
+            ? undefined
+            : async () => {
+                if (signal.aborted) throw turnStopped();
+                try {
+                  if (await dependencies.spendingLimit?.()) return [];
+                } catch (error) {
+                  logFailure('queued_message_limit_failed', error, { threadId, turnId });
+                  return [];
+                }
+                const taken = await takeQueuedMessages(turnId, turn.session_id, turn.channel);
+                if (taken.length) {
+                  sourceMessageId = taken.at(-1)!.id;
+                  ownerMessageIds.push(...taken.map((message) => message.id));
+                  refresh();
+                  if (intentLine && taken.at(-1)!.text.trim()) {
+                    const steers = (
+                      await pool.query<{ n: number }>(
+                        "SELECT count(*)::int AS n FROM turn_events WHERE turn_id=$1 AND type='steered'",
+                        [turnId],
+                      )
+                    ).rows[0]!.n;
+                    void showIntent(
+                      turn,
+                      taken.at(-1)!.text,
+                      steers + 1,
+                      intentLine,
+                      signal,
+                      current,
+                    ).catch(intentFailed);
+                  }
+                }
+                const messages = [];
+                for (const message of taken) {
+                  const loadedMessage = await loadMessage(message.id);
+                  const { uploads, replyTo } = loadedMessage;
+                  voice ||= loadedMessage.voice;
+                  ownerMessage = true;
+                  messages.push({
+                    ...message,
+                    ...(loadedMessage.audioCaption !== undefined
+                      ? { audioCaption: loadedMessage.audioCaption }
+                      : {}),
+                    attachments: await stageUploads(uploads, loadedMessage.inputAttachments, {
+                      transcribeAudio: loadedMessage.audioCaption === undefined,
+                    }),
+                    ...(replyTo ? { replyTo: describe(replyTo) } : {}),
+                  });
+                }
+                return messages;
+              },
+        hasQueuedMessages:
+          turn.background && !taskContext
+            ? undefined
+            : async () =>
+                !(await Promise.resolve(dependencies.spendingLimit?.()).catch(() => true)) &&
+                hasQueuedMessages(turn.session_id, turn.channel),
+        currentLanguage:
+          turn.background && ownerTask
+            ? () =>
+                loadConversationLanguage(pool, ownerId, threadId, undefined, {
+                  turnId,
+                  sessionId: turn.session_id,
+                })
+            : undefined,
+        createAudio: async (text) => {
+          explicitAudio = true;
+          const audio = await fenced(() => dependencies.speech.synthesize(text, signal))();
+          return attach(audio.bytes, audio.fileName, audio.mimeType);
+        },
+        publish: async (path, name) => {
+          const read = dependencies.readArtifact;
+          if (!read) throw new Error('Workspace file delivery is unavailable.');
+          const targetPath = taskContext
+            ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
+            : path;
+          const resolved = artifacts.resolvePublication(threadId, targetPath, name);
+          await ensureCurrent();
+          const bytes = Buffer.from(
+            await read(threadId, resolved.relativePath, fileBytes, 'publication'),
+          );
+          const artifact = await current((client) =>
+            artifacts.storeArtifact(bytes, resolved.fileName, resolved.mimeType, threadId, client),
+          );
+          published.set(
+            posix.resolve(
+              `/workspace/${threadId}${taskContext ? `/tasks/${taskContext.id}` : ''}`,
+              path,
+            ),
+            artifact,
+          );
+          shared.push(artifact);
+          return artifact;
+        },
+        readProjectIndex: async () => {
+          try {
+            return await readFile(join(dataRoot, 'projects', 'index.md'), 'utf8');
+          } catch {
+            return '';
+          }
+        },
+        readProjectFile: async (slug: string) => {
+          try {
+            return await readFile(join(dataRoot, 'projects', `${slug}.md`), 'utf8');
+          } catch {
+            return null;
+          }
+        },
+        readWorkspaceFile:
+          dependencies.readArtifact &&
+          fenced(async (path, maxBytes) => {
+            const bytes = await dependencies.readArtifact!(
+              threadId,
+              taskContext
+                ? posix.resolve(`/workspace/${threadId}/tasks/${taskContext.id}`, path)
+                : path,
+              maxBytes,
+            );
+            replyGate.record('read_workspace_file', bytes);
+            return bytes;
+          }),
+        publishScreenshot: async (bytes, name) => {
+          const fileName =
+            name && /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.png$/.test(name) ? name : 'screenshot.png';
+          const artifact = await attach(
+            bytes,
+            fileName,
+            'image/png',
+            '',
+            false,
+            'browser_screenshot',
+          );
+          shared.push(artifact);
+          return artifact;
+        },
+        publishBrowserFile: attachFile,
+      }),
+    );
+    const tokens = turnUsage();
+    if (tokens)
+      await pool
+        .query(
+          'UPDATE turns SET prompt_tokens=$1, completion_tokens=$2 WHERE id=$3 AND owner_id=$4',
+          [tokens.prompt, tokens.completion, turnId, ownerId],
+        )
+        .catch((error) => logFailure('turn_usage_write_failed', error, { threadId, turnId }));
     if (result.trimmedContext && turn.channel === 'web' && !turn.background) {
       const noticed = await pool.query(
         'UPDATE threads SET trimmed_noticed_at = now() WHERE id = $1 AND trimmed_noticed_at IS NULL RETURNING id',
