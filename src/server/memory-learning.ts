@@ -211,7 +211,8 @@ export function createMemoryLearning(options: {
     signal?.throwIfAborted();
     const refs = rememberRefs(raw);
     if (!sourceMessageId) throw new Error('Only a message from the owner can save to memory.');
-    if (!options.curator.configured) throw new Error('Saving to memory needs the memory model.');
+    if (!options.curator.configured)
+      throw new Error('Saving to memory needs a model: choose one in Settings, then ask again.');
     const tree = await options.memory.load();
     if (!tree.enabled) throw new Error('Memory is turned off.');
     const candidates = refs.some((ref) => !z.uuid().safeParse(ref).success)

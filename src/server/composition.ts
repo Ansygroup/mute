@@ -1222,6 +1222,7 @@ async function initializeApplication(
     ownerId,
     store: memoryStore,
     analytics: captureAnalytics,
+    canSave: () => memoryCurator.configured,
   });
   const onboardingProfile = createOnboardingProfile({
     memory,

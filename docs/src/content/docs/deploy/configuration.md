@@ -273,6 +273,14 @@ The packaged server supplies these values. Change them only when you run a custo
 
 Variables beginning `NOD_DESKTOP_` and `NOD_TEST_` are internal runtime and test settings. Do not use them to configure a self-hosted server.
 
+## Request journal
+
+| Variable               | What it does                                                                                                                                                                            | Default |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `MUTE_REQUEST_JOURNAL` | Path of a local file that gets one JSON line per request: the time, the difficulty class the router gave it, the score, the character count and the text. Off unless this names a path. | Unset   |
+
+The journal exists so the model routing can be measured against the requests the assistant actually receives rather than against examples written by hand. It is off by default and nothing is kept without it. Turn it on deliberately, on a machine you control: the file holds the text of your own requests. It is created readable by your user only (mode `600`), and it rotates at five megabytes, keeping one backup at `<path>.1` and then starting again, so it cannot grow without limit. Delete the file, or clear the variable and restart, to stop keeping requests.
+
 ## Related resources
 
 - [Host your own server](/deploy/self-host/)
