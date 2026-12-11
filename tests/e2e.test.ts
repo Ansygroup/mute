@@ -416,6 +416,12 @@ test(
  * model. This scenario therefore runs only when a provider key is supplied, and it asserts the
  * behaviour a person would see: the new fact is a note, and the old one is in the archive with a
  * reason, not silently gone.
+ *
+ * Measured 2026-12-11 with a free-tier key: this scenario fails before any note is written, at
+ * `Saving to memory needs the memory model.` The app saves to memory only when a model connection
+ * is selected, and the end-to-end app has none: `GET /api/models` answers 404 there, so the
+ * scenario cannot select one either. That is why it stays opt-in and unverified: the gap is a
+ * missing model connection in the harness, not the curator's answer.
  */
 test(
   'end to end, the real memory curator archives the note the owner contradicted',
@@ -447,7 +453,7 @@ test(
     const stated = await waitFor((value) => value.notes.length > 0);
     assert.ok(
       stated.notes.some((note) => note.text.includes('synthetic jasmine')),
-      JSON.stringify(stated),
+      `${JSON.stringify(stated)}\n${nod.logs().slice(-4000)}`,
     );
     await nod.send('remember: my favourite tea is green tea, not synthetic jasmine');
     await nod.settle();

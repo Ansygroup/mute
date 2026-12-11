@@ -546,6 +546,8 @@ export async function startNod(
     },
     close,
     directory,
+    /** Everything the child process wrote, for a scenario that has to explain a missing result. */
+    logs: () => output.join('\n'),
     async violations(expected: { failed?: number } = {}) {
       const problems: string[] = [];
       const stuck = await query<{ id: string; status: string }>(
