@@ -42,6 +42,9 @@ export const liveTests = [
   'tests/downloads.test.ts',
   'tests/integrations.test.ts',
   'tests/url-guards.test.ts',
+  // Starts the workspace supervisor for real, so its evidence comes from the job that runs a
+  // Process, one file at a time, rather than from a shard's sandbox.
+  'tests/workspace-local-live.test.ts',
 ];
 
 /** Every `tests/*.test.ts` file with its size, which is what the dealing is based on. */
