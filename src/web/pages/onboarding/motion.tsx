@@ -201,7 +201,7 @@ export function Footer({
       <div className="ob-footer-end">
         {summary && <div className="ob-footer-summary">{summary}</div>}
         {onSkip && (
-          <Button variant="ghost" onClick={onSkip} disabled={!show || busy}>
+          <Button variant="ghost" onClick={onSkip} disabled={busy}>
             {skipLabel}
           </Button>
         )}
