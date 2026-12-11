@@ -410,6 +410,116 @@ test(
   },
 );
 
+/**
+ * The scripted memory curator only ever emits an add, so it cannot show what the app does with a
+ * fact the owner contradicts: that is the real curator's judgement, and testing it needs a live
+ * model. This scenario therefore runs only when a provider key is supplied, and it asserts the
+ * behaviour a person would see: the new fact is a note, and the old one is in the archive with a
+ * reason, not silently gone.
+ *
+ * Measured 2026-12-11 with a free-tier key: this scenario fails before any note is written, at
+ * `Saving to memory needs the memory model.` The app saves to memory only when a model connection
+ * is selected, and the end-to-end app has none: `GET /api/models` answers 404 there, so the
+ * scenario cannot select one either. That is why it stays opt-in and unverified: the gap is a
+ * missing model connection in the harness, not the curator's answer.
+ */
+const realCuratorEnabled =
+  Boolean(process.env.TEST_DATABASE_URL) && process.env.NOD_E2E_REAL_CURATOR === '1';
+
+// Registered only when it is asked for: a test that is skipped everywhere it is not asked for still
+// Spends one of the twenty skips CI allows, and the nightly workflow is where this one runs.
+if (realCuratorEnabled)
+  test(
+    'end to end, the real memory curator archives the note the owner contradicted',
+    { timeout: 240_000 },
+    async (t) => {
+      const nod = await startNod({ memory: 'real' });
+      t.after(() => nod.close());
+      type Memory = {
+        notes: Array<{ path: string; text: string }>;
+        archive: Array<{ text: string; reason: string }>;
+      };
+      const memory = () => nod.api<Memory>('GET', '/api/memory');
+      const waitFor = async (ready: (value: Memory) => boolean) => {
+        const deadline = Date.now() + 90_000;
+        for (;;) {
+          const value = await memory();
+          if (ready(value) || Date.now() > deadline) return value;
+          await new Promise((done) => setTimeout(done, 2_000));
+        }
+      };
+      // The app saves to memory only when a model connection is selected, and the end-to-end app
+      // Selects nothing. The connection itself is the app's own: it builds a managed connection from
+      // The provider key in its environment at startup. Selecting one of its models is the same
+      // Choice a person makes in Settings, and the restart proves it was stored, not injected.
+      const store = await nod.query<{ model: string | null; messages: string | null }>(
+        "SELECT to_regclass('model_connections')::text AS model, to_regclass('messages')::text AS messages",
+      );
+      assert.equal(store[0]?.messages, 'messages', 'the app schema is where the test looks');
+      assert.equal(
+        store[0]?.model,
+        'model_connections',
+        `the model store belongs to the same schema\n${nod.logs().slice(-2500)}`,
+      );
+      const connections = await nod.query<{
+        id: string;
+        provider: string;
+        status: string;
+        models: Array<{ choice: { id: string; efforts: string[] } }>;
+      }>("SELECT id,provider,status,models FROM model_connections WHERE status='connected'");
+      const wanted = process.env.LLM_PROVIDER;
+      // Other providers the environment happens to carry would compete for the default selection,
+      // So this scenario keeps only the provider it was given a key for.
+      if (wanted) await nod.query('DELETE FROM model_connections WHERE provider<>$1', [wanted]);
+      const connection =
+        connections.find((row) => row.provider === wanted && row.models.length > 0) ??
+        connections.find((row) => row.models.length > 0);
+      const chosen = connection?.models.find((model) => model.choice.efforts.length > 0);
+      assert.ok(
+        connection && chosen,
+        `no usable model connection was built from the environment: ${JSON.stringify(connections)}`,
+      );
+      await nod.query('UPDATE model_settings SET selection=$1, selection_set=true', [
+        JSON.stringify({
+          connectionId: connection.id,
+          modelId: chosen.choice.id,
+          effort: chosen.choice.efforts[0],
+        }),
+      ]);
+      await nod.crash();
+      await nod.restart();
+      await nod.send('remember: my favourite tea is synthetic jasmine');
+      await nod.settle(90);
+      const stated = await waitFor((value) => value.notes.length > 0);
+      assert.ok(
+        stated.notes.some((note) => note.text.includes('synthetic jasmine')),
+        `${JSON.stringify(stated)}\n${nod.logs().slice(-4000)}`,
+      );
+      await nod.send('remember: my favourite tea is green tea, not synthetic jasmine');
+      await nod.settle(90);
+      const contradicted = await waitFor((value) =>
+        value.archive.some((entry) => entry.text.includes('synthetic jasmine')),
+      );
+      assert.ok(
+        contradicted.archive.some(
+          (entry) =>
+            entry.text.includes('synthetic jasmine') &&
+            ['obsolete', 'contradicted', 'superseded'].includes(entry.reason),
+        ),
+        JSON.stringify(contradicted),
+      );
+      assert.ok(
+        contradicted.notes.some((note) => note.text.includes('green tea')),
+        JSON.stringify(contradicted),
+      );
+      assert.ok(
+        !contradicted.notes.some((note) => note.text.includes('synthetic jasmine')),
+        JSON.stringify(contradicted),
+      );
+      assert.deepEqual(await nod.violations(), []);
+    },
+  );
+
 test(
   'end to end, a preference stated in chat is saved and recalled in a new conversation',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 120_000 },

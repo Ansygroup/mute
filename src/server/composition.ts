@@ -389,37 +389,62 @@ export function modelEnvironment(
   };
 }
 
-export function createDefaultAdapters(
+/**
+ * The model service and the key store that seals its credentials, built from the environment the
+ * way the server builds them.
+ *
+ * Exported for a caller that supplies its own adapters - a test that needs the real model store,
+ * for instance - so it gets the same service on its own connection instead of a second copy of
+ * this code. Every default is the server's own, so the caller only names what it replaces.
+ */
+export function createModels(
   env: Record<string, string | undefined> = process.env,
-  computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
-): ApplicationAdapters {
-  const bootstrap = modelEnvironment(env);
-  const { provider } = bootstrap;
-  const model = bootstrap.model || agentModels[provider];
+  options: {
+    database?: Parameters<typeof createModelService>[0]['database'];
+    ownerId?: string;
+    dataRoot?: string;
+    origin?: string;
+    changed?: () => void;
+  } = {},
+) {
+  const database = options.database ?? pool;
+  const owner = options.ownerId ?? ownerId;
+  const root = options.dataRoot ?? dataRoot;
   const keyStore = checkedKeyStore(
-    pool,
+    database,
     env.NOD_VAULT_KEY
       ? createEnvironmentKeyStore(env.NOD_VAULT_KEY)
       : desktopMode
         ? createEnvironmentKeyStore()
         : process.platform === 'darwin'
-          ? createKeychainKeyStore({ canCreate: async () => !(await sealedDataExists(pool)) })
+          ? createKeychainKeyStore({ canCreate: async () => !(await sealedDataExists(database)) })
           : process.platform === 'linux'
             ? createFilesystemKeyStore({
-                dataRoot,
-                canCreate: async () => !(await sealedDataExists(pool)),
+                dataRoot: root,
+                canCreate: async () => !(await sealedDataExists(database)),
               })
             : createEnvironmentKeyStore(),
   );
   const models = createModelService({
-    database: pool,
-    ownerId,
+    database,
+    ownerId: owner,
     keyStore,
     backend: createPiModelBackend(),
-    origin: publicOrigin,
-    bootstrap,
-    changed: refresh,
+    origin: options.origin ?? publicOrigin,
+    bootstrap: modelEnvironment(env),
+    changed: options.changed ?? (() => {}),
   });
+  return { keyStore, models };
+}
+
+export function createDefaultAdapters(
+  env: Record<string, string | undefined> = process.env,
+  computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
+): ApplicationAdapters {
+  const { keyStore, models } = createModels(env, { changed: refresh });
+  const bootstrap = modelEnvironment(env);
+  const { provider } = bootstrap;
+  const model = bootstrap.model || agentModels[provider];
   // The GPL local-speech provider was removed in this fork; local voice is
   // Served by whisper.cpp (transcription) and piper (synthesis) when configured.
   let piperVoices: Record<string, { model: string; name: string; language: string }> | undefined;
@@ -983,6 +1008,10 @@ async function initializeApplication(
   options.starting?.('database');
   await initializeDatabase();
   await adapters.initialize?.();
+  // The model store is part of the app's own database, so it is initialized here and not only
+  // Inside a caller's adapter bundle: a caller that supplies its own adapters still gets the
+  // Store, in the schema this connection is on. A caller without a model service is unaffected.
+  await adapters.models?.initialize();
   options.starting?.('threads');
   await initializeThreads();
   const artifacts = localArtifacts;

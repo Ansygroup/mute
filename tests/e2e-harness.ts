@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createModels } from '../src/server/composition.ts';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
@@ -361,6 +362,12 @@ async function serve() {
       ...(process.env.NOD_E2E_MEMORY === '1'
         ? { memoryCurator: remembering, recallCurator: recalling }
         : {}),
+      // The real curator needs the app's model service, and this scenario is the only one that
+      // Asks for it: the service is built by the same factory the server uses, on this app's
+      // Connection, so its store lands in this app's schema.
+      ...(process.env.NOD_E2E_REAL_CURATOR === '1'
+        ? { models: createModels(process.env, { changed: () => {} }).models }
+        : {}),
     },
     { heartbeat: false },
   );
@@ -376,8 +383,28 @@ async function freePort() {
   return port;
 }
 
+/**
+ * The provider settings the real curators need, forwarded only when a scenario asks for them.
+ *
+ * A scripted curator is the default because a test must not call a live model. The memory curator
+ * is the one place where the model's own judgement is the behaviour under test, so a scenario can
+ * ask for the real one; it then has to supply a provider and a key the app can use, and it makes
+ * real model calls.
+ */
+const curatorKeys = [
+  'LLM_PROVIDER',
+  'LLM_MODEL',
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'GEMINI_API_KEY',
+] as const;
+const curatorEnvironment = () =>
+  Object.fromEntries(
+    curatorKeys.flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : [])),
+  );
+
 export async function startNod(
-  options: { checker?: boolean; memory?: boolean; nodeEnv?: string } = {},
+  options: { checker?: boolean; memory?: boolean | 'real'; nodeEnv?: string } = {},
 ) {
   const base = new URL(process.env.TEST_DATABASE_URL!);
   const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
@@ -410,7 +437,10 @@ export async function startNod(
         PORT: String(port),
         NODE_ENV: options.nodeEnv ?? 'test',
         ...(options.checker ? { NOD_E2E_CHECKER: '1' } : {}),
-        ...(options.memory ? { NOD_E2E_MEMORY: '1' } : {}),
+        ...(options.memory === true ? { NOD_E2E_MEMORY: '1' } : {}),
+        ...(options.memory === 'real'
+          ? { NOD_E2E_REAL_CURATOR: '1', ...curatorEnvironment() }
+          : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -525,6 +555,8 @@ export async function startNod(
     },
     close,
     directory,
+    /** Everything the child process wrote, for a scenario that has to explain a missing result. */
+    logs: () => output.join('\n'),
     async violations(expected: { failed?: number } = {}) {
       const problems: string[] = [];
       const stuck = await query<{ id: string; status: string }>(
