@@ -13,7 +13,8 @@ import { registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import { routingJournalFile } from '../src/server/request-journal.ts';
 import type { FreeProvider } from '../src/server/free-tier/router.ts';
 
-const ask = 'here is what I need before Friday: the contract signed and the invoice sent';
+const marker = `marker-${Math.random().toString(36).slice(2)}-${Date.now()}`;
+const ask = `here is what I need before Friday: the contract signed and the invoice sent ${marker}`;
 
 const plain: FreeProvider = {
   name: 'plain',
@@ -68,6 +69,7 @@ test('one real request writes one line with the provider, its terms and the outc
   assert.equal(line.outcome, 'ok');
   assert.match(line.at, /^\d{4}-\d{2}-\d{2}T/);
   const raw = await readFile(path, 'utf8');
+  assert.equal(raw.includes(marker), false, 'the request text never reaches the journal');
   assert.equal(raw.includes('contract signed'), false, 'no request text reaches the journal');
   assert.equal(/owner|user_id|userId|email/i.test(raw), false, raw);
   delete process.env.PLAIN_JOURNAL_KEY;
@@ -89,4 +91,27 @@ test('a day of routing lines closes into its own file', async () => {
   const files = await readdir(dir);
   assert.deepEqual(files.sort(), ['routing.jsonl', 'routing.jsonl.2026-12-09']);
   delete process.env.MUTE_ROUTING_JOURNAL;
+});
+
+test('a key that shows up in a provider error never reaches the journal', async () => {
+  const { recordRouting, redactSecrets } = await import('../src/server/request-journal.ts');
+  const dir = await mkdtemp(join(tmpdir(), 'routing-redact-'));
+  const path = join(dir, 'routing.jsonl');
+  const key = 'cf_live_9f4c1d7a2b3e5f60718293a4b5c6d7e8';
+  assert.equal(redactSecrets(`Bearer ${key}`).includes(key), false);
+  await recordRouting(
+    {
+      difficulty: 'light',
+      provider: 'plain',
+      model: 'plain-1',
+      trainingPolicy: 'no',
+      reason: `401 from upstream, sent authorization: Bearer ${key}`,
+      outcome: 'unavailable',
+      durationMs: 5,
+    },
+    path,
+  );
+  const raw = await readFile(path, 'utf8');
+  assert.equal(raw.includes(key), false, raw);
+  assert.equal(raw.includes('[redacted]'), true, raw);
 });

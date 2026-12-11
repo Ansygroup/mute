@@ -144,6 +144,20 @@ export async function recordRequest(
   await appendLine(path, line);
 }
 
+/**
+ * Take anything key-shaped out of a value before it is written.
+ *
+ * A provider error can carry the header it was sent with, and a journal that keeps a key turns a
+ * record of routing into a copy of a credential. The patterns are the shapes a key takes in an
+ * error message: an authorization header, and one long run of key characters on its own. A model
+ * name carries a slash or a dot, so it never matches the second one.
+ */
+export function redactSecrets(value: string): string {
+  return value
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[redacted]');
+}
+
 /** Append one routing line, filling a fact the call site did not hold with "unknown". */
 export async function recordRouting(
   facts: RoutingFacts,
@@ -154,10 +168,10 @@ export async function recordRouting(
     kind: 'routing',
     at: now().toISOString(),
     difficulty: facts.difficulty,
-    provider: facts.provider ?? 'unknown',
-    model: facts.model ?? 'unknown',
+    provider: redactSecrets(facts.provider ?? 'unknown'),
+    model: redactSecrets(facts.model ?? 'unknown'),
     trainingPolicy: facts.trainingPolicy ?? 'unknown',
-    reason: facts.reason ?? 'unknown',
+    reason: redactSecrets(facts.reason ?? 'unknown'),
     outcome: facts.outcome,
     durationMs: facts.durationMs ?? 'unknown',
   };
