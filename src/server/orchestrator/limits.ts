@@ -49,6 +49,8 @@ export interface BudgetedRun {
   spent(): number;
   /** True once the ceiling is met, so nothing else may start. */
   exhausted(): boolean;
+  /** False once a worker reported no tokens, which means the run cannot price itself. */
+  measurable(): boolean;
 }
 
 /**
@@ -60,16 +62,26 @@ export interface BudgetedRun {
  */
 export function withTokenCeiling(run: RunWorker, ceiling: number): BudgetedRun {
   let spent = 0;
+  let unmeasurable: string | undefined;
   return {
     spent: () => spent,
     exhausted: () => spent >= ceiling,
+    measurable: () => unmeasurable === undefined,
     run: async (task, attempt, signal) => {
+      if (unmeasurable !== undefined) throw new Error(unmeasurable);
       if (spent >= ceiling)
         throw new Error(
           `The run spent its ${ceiling} tokens, so the worker for ${task.id} was not started.`,
         );
       const outcome = await run(task, attempt, signal);
-      spent += outcome.promptTokens + outcome.completionTokens;
+      const used = outcome.promptTokens + outcome.completionTokens;
+      // A worker that reports no tokens is a worker this run cannot price, and a ceiling that
+      // Counts zeros is a ceiling that never stops: the run fails closed instead.
+      if (used <= 0) {
+        unmeasurable = `The worker for ${task.id} reported no tokens, so the run cannot measure what it spends.`;
+        throw new Error(unmeasurable);
+      }
+      spent += used;
       return outcome;
     },
   };
