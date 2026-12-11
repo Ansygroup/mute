@@ -35,7 +35,7 @@
       "test": "memory-application, memory-note.sh, project-memory",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 64
+      "testCount": 65
     },
     {
       "name": "Browser",
@@ -152,7 +152,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 31
+      "testCount": 32
     },
     {
       "name": "Per-task limits",

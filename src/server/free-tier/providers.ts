@@ -1,3 +1,4 @@
+import type { RequestDifficulty } from '../../shared/request-difficulty.ts';
 import type { FreeProvider } from './router.ts';
 
 // The free-tier provider chain, in the order the project owner asked for:
@@ -202,3 +203,33 @@ export const freeTierChain: readonly FreeProvider[] = [
     // So it cannot be a fast route. It answers only when every provider above is spent.
   },
 ];
+
+/**
+ * The free models that answer a hard request best, in the order to try them.
+ *
+ * Every entry is a keyed provider with a large model: `gpt-oss-120b` on Groq and on Workers AI,
+ * and `glm-4.7-flash` on zai. The chain above is ordered for latency and safety, which is right
+ * for a greeting and wrong for a four-item list of work, so a hard request takes these first.
+ */
+export const strongFreeProviders: readonly string[] = ['groq', 'cloudflare', 'zai'];
+
+/**
+ * The chain a request is routed through, in the order that fits how hard the request is.
+ *
+ * The owner's order stands for everything that is not hard: this only moves the strong models to
+ * the front, and it never adds or removes a provider, so a request that could not be served before
+ * still cannot be served now. Everything after the strong group keeps its original order.
+ */
+export function chainForDifficulty<T extends { name: string }>(
+  difficulty: RequestDifficulty,
+  chain: readonly T[],
+): readonly T[] {
+  if (difficulty !== 'hard') return chain;
+  // The strong group follows the order declared above, not the chain's, so the strongest of them
+  // Is tried first; every other provider keeps the position the owner gave it.
+  const strong = strongFreeProviders
+    .map((name) => chain.find((provider) => provider.name === name))
+    .filter((provider) => provider !== undefined);
+  const rest = chain.filter((provider) => !strongFreeProviders.includes(provider.name));
+  return [...strong, ...rest];
+}

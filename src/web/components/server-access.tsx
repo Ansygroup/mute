@@ -66,6 +66,11 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
         <p className="server-access-note">
           Your chats, files and connected apps stay on this server.
         </p>
+        <p className="server-access-note">
+          Mute printed this token when the server started, inside the access link it showed in the
+          terminal. Restart Mute to print that link again, or see Troubleshooting to issue a new
+          one.
+        </p>
       </form>
     </main>
   );
