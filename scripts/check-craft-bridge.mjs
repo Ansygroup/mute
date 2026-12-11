@@ -12,22 +12,14 @@ import { execFileSync, spawn } from 'node:child_process';
 import { request } from 'node:http';
 import { networkInterfaces } from 'node:os';
 
-const port = 8420;
-const host = '127.0.0.1';
-const command = 'npx';
-const args = [
-  '-y',
-  'supergateway@4.4.0',
-  '--stdio',
-  'craft-anything-cli mcp --restricted --allow-web',
-  '--outputTransport',
-  'streamableHttp',
-  '--stateful',
-  '--port',
-  String(port),
-  '--host',
-  host,
-];
+// The command comes from the app, not from a second copy here.
+// This script proves that the bridge the app starts listens on loopback only, so a copy that
+// Drifted from the app would prove it about a command nobody runs.
+const { craftBridgeCommand, craftBridgePort } = await import('../src/server/craft-bridge.ts');
+
+const port = craftBridgePort;
+const { command, args } = craftBridgeCommand();
+const host = args[args.indexOf('--host') + 1];
 
 function listeners() {
   const table = execFileSync('ss', ['-ltn'], { encoding: 'utf8' });
