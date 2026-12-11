@@ -448,6 +448,31 @@ test(
         await new Promise((done) => setTimeout(done, 2_000));
       }
     };
+    // The app saves to memory only when a model connection is selected, and the end-to-end app
+    // selects nothing. The connection itself is the app's own: it builds a managed connection from
+    // the provider key in its environment at startup. Selecting one of its models is the same
+    // choice a person makes in Settings, and the restart proves it was stored, not injected.
+    const connections = await nod.query<{
+      id: string;
+      provider: string;
+      status: string;
+      models: Array<{ choice: { id: string; efforts: string[] } }>;
+    }>("SELECT id,provider,status,models FROM model_connections WHERE status='connected'");
+    const connection = connections.find((row) => row.models.length > 0);
+    const chosen = connection?.models.find((model) => model.choice.efforts.length > 0);
+    assert.ok(
+      connection && chosen,
+      `no usable model connection was built from the environment: ${JSON.stringify(connections)}`,
+    );
+    await nod.query('UPDATE model_settings SET selection=$1, selection_set=true', [
+      JSON.stringify({
+        connectionId: connection.id,
+        modelId: chosen.choice.id,
+        effort: chosen.choice.efforts[0],
+      }),
+    ]);
+    await nod.crash();
+    await nod.restart();
     await nod.send('remember: my favourite tea is synthetic jasmine');
     await nod.settle();
     const stated = await waitFor((value) => value.notes.length > 0);
