@@ -304,20 +304,22 @@ export function PersonalConnection({
           })}
         </div>
         {!connected && !unavailable && <p className="ob-personal-muted">{note}</p>}
-        {unavailable && (
-          <div className="ob-personal-retry">
-            <p className="ob-personal-muted">{unavailable}</p>
-            <Button variant="ghost" size="sm" disabled={reloading} onClick={() => void reload()}>
-              Try again
-            </Button>
-          </div>
-        )}
         {error && !provider && (
           <p role="alert" className="connect-row-error" data-analytics-private>
             {error}
           </p>
         )}
       </Rise>
+      {unavailable && (
+        <div className="ob-personal-retry">
+          <p role="status" className="ob-personal-muted">
+            {unavailable}
+          </p>
+          <Button variant="ghost" size="sm" disabled={reloading} onClick={() => void reload()}>
+            Try again
+          </Button>
+        </div>
+      )}
       <Footer
         show={revealed >= 3}
         onBack={onBack}

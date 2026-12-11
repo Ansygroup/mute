@@ -1,7 +1,8 @@
 import {
   ProviderBusy,
+  notePaceResult,
   paceDelay,
-  paceInterval,
+  paceIntervalFor,
   providerWaitLimitMs,
   retryBackoffMs,
   serialHosts,
@@ -676,7 +677,7 @@ export function instrumentFetch(
       const hasAlternative = freeTierChain.some(
         (entry) => entry.name !== provider && entry.keyEnv && providerConfigured(entry),
       );
-      const interval = paceInterval(hasAlternative);
+      const interval = paceIntervalFor(provider, hasAlternative);
       const startedAt = turnStartedAt.get(provider) ?? now;
       if (now - startedAt > providerWaitLimitMs) {
         turnStartedAt.set(provider, now);
@@ -703,6 +704,8 @@ export function instrumentFetch(
       lastCallAt.set(provider, Date.now());
     }
     const response = await original(input as never, send as never);
+    // The host's own answer sets the next gap: a refusal doubles it, a success puts it back.
+    notePaceResult(provider, response.ok ? 'ok' : response.status);
     if (response.ok) {
       // A successful answer carries the token counts the provider billed.
       // Recorded so a request's size can be read in tokens, not only in characters.

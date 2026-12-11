@@ -47,11 +47,38 @@ export function paymentExplanation(message: string) {
     .join('\n');
 }
 
+/** Why a payment approval link cannot be used, or undefined when it can. */
+export function paymentLinkProblem(url: string | undefined) {
+  if (!url) return 'The payment approval link is missing.';
+  if (!/^\/payments\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(url))
+    return 'The payment approval link is malformed.';
+  return undefined;
+}
+
 export function paymentInvitation(url: string | undefined, message: string, action: string) {
-  if (
-    !url ||
-    !/^\/payments\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(url)
-  )
-    throw new Error('The payment link is unavailable.');
+  if (paymentLinkProblem(url)) throw new Error('The payment link is unavailable.');
   return `${paymentExplanation(message)}\n\n${actionLink(url, action)}`;
+}
+
+/**
+ * The approval question, the private link when it can be shown, and the reason it cannot. Never
+ * throws: a stop that protects money may not be skipped because one of its parts was unusable.
+ */
+export function paymentApproval(url: string | undefined, message: string, action: string) {
+  let question: string;
+  try {
+    question = paymentExplanation(message);
+  } catch {
+    question = 'A payment is waiting for your approval.';
+  }
+  let problem = paymentLinkProblem(url);
+  let link: string | undefined;
+  if (!problem) {
+    try {
+      link = actionLink(url, action);
+    } catch {
+      problem = 'The payment approval link cannot be shown.';
+    }
+  }
+  return { text: [question, link, problem].filter(Boolean).join('\n\n'), problem };
 }

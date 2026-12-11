@@ -1,0 +1,97 @@
+import type { Pool } from 'pg';
+import type { EnqueueTurnOptions } from '../thread.ts';
+import type { TaskSpec } from './dispatch.ts';
+import type { TurnOutcome } from './wire.ts';
+
+/**
+ * What one worker is asked, and how its turn is read back.
+ *
+ * A worker is an ordinary turn, so nothing here runs a model itself: the turn is enqueued through
+ * the same path a scheduled turn uses, and this module only watches the row it creates.
+ */
+export function workerPrompt(task: TaskSpec, attempt: number): string {
+  const retry =
+    attempt > 1
+      ? `\n\nThis is attempt ${attempt}: the previous attempt did not finish, so try a different approach.`
+      : '';
+  return `${task.title}\n\n${task.approach}${retry}\n\nWrite what you found, and say plainly what you could not check.`;
+}
+
+/** Enqueues a turn and returns its id, as `enqueueTurn` does. */
+export type EnqueueWorker = (prompt: string, options: EnqueueTurnOptions) => Promise<string>;
+
+/** The options a worker's turn is created with: an ordinary task turn, named after its worker. */
+export function workerTurnOptions(sourceId: string): EnqueueTurnOptions {
+  return { source: 'task', sourceId, channel: 'task', background: true };
+}
+
+/**
+ * Enqueues one worker's turn.
+ *
+ * The source id is the run, task and attempt, so a worker that is enqueued twice for the same
+ * attempt lands on the same row instead of running twice.
+ */
+export async function enqueueWorkerTurn(
+  prompt: string,
+  sourceId: string,
+  enqueue: EnqueueWorker,
+): Promise<string> {
+  if (!sourceId.trim()) throw new Error('A worker turn needs a source id of its own.');
+  return enqueue(prompt, workerTurnOptions(sourceId));
+}
+
+/** The statuses after which a turn will not change again. */
+export const finishedStatuses = ['succeeded', 'failed', 'cancelled', 'waiting'] as const;
+
+export interface AwaitOptions {
+  /** How often the row is read. */
+  intervalMs?: number;
+  /** How long to watch before giving up, so a stuck turn cannot hold a slot forever. */
+  timeoutMs?: number;
+}
+
+/**
+ * Watches a turn until it stops changing, then reports what it said and what it spent.
+ *
+ * The tokens come from the two columns the turn writes when it finishes; when the provider
+ * reported none they stay null, and this reports that plainly rather than as zero, so a run can
+ * refuse to price a turn it cannot measure.
+ */
+export async function awaitWorkerTurn(
+  pool: Pool,
+  turnId: string,
+  signal: AbortSignal,
+  options: AwaitOptions = {},
+): Promise<TurnOutcome> {
+  const intervalMs = options.intervalMs ?? 500;
+  const deadline = Date.now() + (options.timeoutMs ?? 10 * 60 * 1000);
+  for (;;) {
+    const row = (
+      await pool.query<{
+        status: string;
+        prompt_tokens: number | null;
+        completion_tokens: number | null;
+        text: string | null;
+      }>(
+        `SELECT t.status, t.prompt_tokens, t.completion_tokens,
+                (SELECT m.text FROM messages m WHERE m.turn_id = t.id AND m.role = 'assistant'
+                  ORDER BY m.created_at DESC LIMIT 1) AS text
+           FROM turns t WHERE t.id = $1`,
+        [turnId],
+      )
+    ).rows[0];
+    if (!row) throw new Error(`No turn ${turnId} to read.`);
+    if ((finishedStatuses as readonly string[]).includes(row.status)) {
+      const measured = row.prompt_tokens !== null || row.completion_tokens !== null;
+      return {
+        text: row.text ?? '',
+        promptTokens: row.prompt_tokens ?? 0,
+        completionTokens: row.completion_tokens ?? 0,
+        ...(measured ? {} : { unmeasured: true }),
+      };
+    }
+    if (signal.aborted) throw new Error(`The turn ${turnId} was stopped while it was running.`);
+    if (Date.now() > deadline) throw new Error(`The turn ${turnId} did not finish in time.`);
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
