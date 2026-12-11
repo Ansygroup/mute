@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkAnswer, summarise, type BenchTask } from '../scripts/model-bench.ts';
+import { checkAnswer, pacingFor, summarise, type BenchTask } from '../scripts/model-bench.ts';
 
 const set = JSON.parse(
   readFileSync(new URL('../bench/model-bench/tasks.json', import.meta.url), 'utf8'),
@@ -13,12 +13,52 @@ const byId = (id: string): BenchTask => {
   return found;
 };
 
-test('the task set has 24 tasks, eight at each difficulty', () => {
-  assert.equal(set.tasks.length, 24);
+test('the task set holds at least a hundred tasks, spread over the three tiers', () => {
+  assert.ok(set.tasks.length >= 100, `the set has ${set.tasks.length} tasks`);
   for (const difficulty of ['light', 'standard', 'hard'] as const) {
-    assert.equal(set.tasks.filter((task) => task.difficulty === difficulty).length, 8, difficulty);
+    assert.ok(set.tasks.filter((task) => task.difficulty === difficulty).length >= 30, difficulty);
   }
-  assert.equal(new Set(set.tasks.map((task) => task.id)).size, 24);
+  assert.equal(new Set(set.tasks.map((task) => task.id)).size, set.tasks.length, 'ids are unique');
+  assert.equal(
+    new Set(set.tasks.map((task) => task.prompt)).size,
+    set.tasks.length,
+    'no two tasks ask the same thing',
+  );
+});
+
+test('every expected answer passes its own check and a corrupted one fails', async () => {
+  for (const task of set.tasks) {
+    const value = task.check.value;
+    if (task.check.type === 'equals') {
+      assert.equal(await checkAnswer(task, value), undefined, `${task.id} expected value`);
+      assert.notEqual(
+        await checkAnswer(task, `${value}zzz`),
+        undefined,
+        `${task.id} corrupted value`,
+      );
+    }
+    if (task.check.type === 'words') {
+      assert.equal(await checkAnswer(task, 'one two three four five'), undefined, task.id);
+      assert.notEqual(await checkAnswer(task, 'one two'), undefined, task.id);
+    }
+  }
+});
+
+test('the pacing floor keeps a run under the provider ceiling', () => {
+  assert.deepEqual(pacingFor({ requestsPerMinute: 20 }, 0), { delayMs: 3_250, floorMs: 3_250 });
+  assert.deepEqual(pacingFor({ requestsPerMinute: 20 }, 5_000), { delayMs: 5_000, floorMs: 3_250 });
+  assert.deepEqual(pacingFor({}, 1_000), { delayMs: 1_000, floorMs: 0 });
+});
+
+test('the summary counts wrong answers apart from errors', () => {
+  const summary = summarise([
+    { id: 'l1', difficulty: 'light', pass: true, ms: 1 },
+    { id: 'l2', difficulty: 'light', pass: false, ms: 1, reason: 'expected 43, got 44' },
+    { id: 'l3', difficulty: 'light', pass: false, ms: 1, reason: 'status 429' },
+  ]);
+  assert.equal(summary.wrong, 1);
+  assert.equal(summary.errors, 1);
+  assert.equal(summary.passed, 1);
 });
 
 test('every task has a prompt and a check the runner knows how to run', () => {
@@ -98,6 +138,7 @@ test('the summary reports each tier and never invents a total', () => {
     passed: 2,
     total: 3,
     errors: 0,
+    wrong: 1,
     light: { passed: 1, total: 2 },
     standard: { passed: 0, total: 0 },
     hard: { passed: 1, total: 1 },

@@ -116,10 +116,26 @@ export function summarise(results: TaskResult[]) {
     passed: results.filter((row) => row.pass).length,
     total: results.length,
     errors: errored,
+    wrong: results.length - results.filter((row) => row.pass).length - errored,
     light: by('light'),
     standard: by('standard'),
     hard: by('hard'),
   };
+}
+
+/**
+ * The gap between tasks that keeps a run under the provider's own published ceiling.
+ * A run that trips a rate limit measured the limiter, not the model, so the gap is a floor:
+ * a smaller `--delay-ms` is raised to it rather than obeyed.
+ */
+export function pacingFor(
+  provider: { requestsPerMinute?: number },
+  requestedDelayMs: number,
+): { delayMs: number; floorMs: number } {
+  const floorMs = provider.requestsPerMinute
+    ? Math.ceil(60_000 / provider.requestsPerMinute) + 250
+    : 0;
+  return { delayMs: Math.max(requestedDelayMs, floorMs), floorMs };
 }
 
 async function main(): Promise<number> {
@@ -181,6 +197,13 @@ async function main(): Promise<number> {
     allowOptIn: args.includes('--allow-opt-in'),
     ownerContent: false,
   });
+  const pacing = pacingFor(chosen[0]!, delayMs);
+  const perDay = chosen[0]!.requestsPerDay;
+  const planned = perDay ? set.tasks.slice(0, perDay) : set.tasks;
+  if (planned.length < set.tasks.length)
+    console.log(
+      `${provider} allows ${perDay} requests a day, so this run covers ${planned.length} of ${set.tasks.length} tasks`,
+    );
   const results: TaskResult[] = [];
   if (out && args.includes('--resume')) {
     // A run that is cut short keeps what it measured: the file holds one row per task that
@@ -204,6 +227,11 @@ async function main(): Promise<number> {
           taskSetVersion: set.version,
           provider,
           model: chosen[0]!.model,
+          pacing: {
+            delayMs: pacing.delayMs,
+            floorMs: pacing.floorMs,
+            tasksAttempted: planned.length,
+          },
           results,
           summary: summarise(results),
         },
@@ -213,9 +241,10 @@ async function main(): Promise<number> {
     );
   };
   const done = new Set(results.map((row) => row.id));
-  for (const [index, task] of set.tasks.entries()) {
+  for (const [index, task] of planned.entries()) {
     if (done.has(task.id)) continue;
-    if (index > 0 && delayMs > 0) await new Promise((done) => setTimeout(done, delayMs));
+    if (index > 0 && pacing.delayMs > 0)
+      await new Promise((done) => setTimeout(done, pacing.delayMs));
     const startedAt = Date.now();
     let answer = '';
     let failure: string | undefined;
@@ -260,11 +289,26 @@ async function main(): Promise<number> {
     }
   }
   await app.close();
+  // A run that hit a rate limit is recorded as invalid: it measured our pacing, not the model.
+  const limited = results.filter(
+    (row) => row.reason === 'status 429' || row.reason?.startsWith('status 402'),
+  );
   const record = {
     runAt: new Date().toISOString(),
     taskSetVersion: set.version,
     provider,
     model: chosen[0]!.model,
+    pacing: {
+      delayMs: pacing.delayMs,
+      floorMs: pacing.floorMs,
+      requestsPerMinute: chosen[0]!.requestsPerMinute ?? null,
+      requestsPerDay: perDay ?? null,
+      tasksInSet: set.tasks.length,
+      tasksAttempted: planned.length,
+      partial: planned.length < set.tasks.length,
+    },
+    invalid: limited.length > 0,
+    ...(limited.length > 0 ? { invalidReason: `${limited.length} task(s) hit a rate limit` } : {}),
     results,
     summary: summarise(results),
   };
