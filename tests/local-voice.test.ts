@@ -148,3 +148,21 @@ test('a local run past its timeout is killed the same way', async (t) => {
   await assert.rejects(running, { message: /took too long/ });
   assert.throws(() => process.kill(pid, 0), /ESRCH/, `process ${pid} is still running`);
 });
+
+test('a cancelled local run leaves no pipe of the killed process open', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-pipes-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const { piper, voice, pidFile } = await stallingPiper(root);
+  const provider = createLocalVoiceProvider({ piperBin: piper, piperVoice: voice });
+  const pipes = () => process.getActiveResourcesInfo().filter((name) => name === 'PipeWrap').length;
+  const before = pipes();
+  const controller = new AbortController();
+  const running = provider.synthesize('hello', controller.signal);
+  const pid = await waitForPid(pidFile);
+  controller.abort();
+  await assert.rejects(running, (error: Error) => error.name === 'AbortError');
+  // The killed shell leaves a grandchild holding its pipes, so the run releases its own ends:
+  // A pipe still open when the file ends is what the test runner trips over.
+  assert.equal(pipes(), before, 'the killed process left a pipe open');
+  assert.throws(() => process.kill(pid, 0), /ESRCH/, `process ${pid} is still running`);
+});
