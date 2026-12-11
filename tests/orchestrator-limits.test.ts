@@ -69,3 +69,23 @@ test('a worker is not started once the run has spent its ceiling', async () => {
   );
   assert.deepEqual(started, ['one'], 'the second worker was started after the ceiling');
 });
+
+test('a worker that reports no tokens stops the run instead of counting zero', async () => {
+  const started: string[] = [];
+  const worker: RunWorker = async (task) => {
+    started.push(task.id);
+    return { wallMs: 1, promptTokens: 0, completionTokens: 0, summary: 'no usage reported' };
+  };
+  const budgeted = withTokenCeiling(worker, 1_000);
+  const task = { id: 'one', title: 'First', approach: 'Do it' };
+  await assert.rejects(
+    () => budgeted.run(task, 1, new AbortController().signal),
+    /cannot measure what it spends/,
+  );
+  assert.equal(budgeted.measurable(), false);
+  await assert.rejects(
+    () => budgeted.run({ ...task, id: 'two' }, 1, new AbortController().signal),
+    /cannot measure what it spends/,
+  );
+  assert.deepEqual(started, ['one'], 'a run that cannot be priced started another worker');
+});
