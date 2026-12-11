@@ -38,9 +38,9 @@ export function countingSlots(limit: number = maxParallelWorkers): SlotGate {
   const waiting: Array<() => void> = [];
   return {
     async acquire() {
-      // A waiting caller is handed the slot its releaser gave up, so the count never dips between
-      // the release and the next caller's increment. While it dipped, a third caller could take
-      // the free slot as well and the run would hold one more worker than its cap.
+      // A waiting caller is handed the slot its releaser gave up.
+      // The count therefore never dips between a release and the next caller's increment.
+      // While it dipped, a third caller could take the free slot too, one over the cap.
       if (inUse >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
       else inUse += 1;
       let released = false;
