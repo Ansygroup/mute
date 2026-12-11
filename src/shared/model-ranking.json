@@ -1,0 +1,85 @@
+{
+  "source": {
+    "name": "Artificial Analysis - LLM Leaderboard",
+    "url": "https://artificialanalysis.ai/leaderboards/models",
+    "read_at": "2026-12-11T01:24:00Z",
+    "index": "Artificial Analysis Intelligence Index",
+    "index_version": "not stated on the page",
+    "how_read": "Rendered in a browser and read from the table in the DOM: 210 rows. A plain page fetch returns no content because the table is drawn client-side, so a fetch alone is not evidence.",
+    "classes_separated": false,
+    "class_note": "The source publishes one intelligence index, a cost per task, a time per task and a first-answer-token time. It does not separate reasoning from instruction following from latency, so the three routing classes are not distinguished by this source."
+  },
+  "models": [
+    {
+      "provider": "openrouter",
+      "model": "meta/muse-ember-1.1:free",
+      "source_row": "Muse Ember 1.1 Max",
+      "status": "not-a-match",
+      "note": "The source row is the Max variant; the catalogue serves the free variant, and nothing establishes that they are the same model. Its 41 is not used anywhere."
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-flash-lite-latest",
+      "source_row": "Gemini 3.5 Flash-Lite",
+      "status": "matched",
+      "intelligence": 12,
+      "costPerTaskUsd": 0.69,
+      "timePerTaskMinutes": 1.6,
+      "firstAnswerTokenSeconds": 4.98,
+      "note": "The catalogue id ends in -latest, so the row is the version the page showed on the read date, not a pinned one.",
+      "limits": [
+        "the catalogue id ends in -latest, so the row is the version the page showed on the read date, not a pinned one"
+      ]
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "source_row": "gpt-oss-120b High",
+      "status": "not-a-match",
+      "note": "The row is the same base model at a high reasoning setting. That setting is a property of the source's run, not of our request, so the row's number is not used for this provider."
+    },
+    {
+      "provider": "cloudflare",
+      "model": "@cf/openai/gpt-oss-120b",
+      "source_row": "gpt-oss-120b High",
+      "status": "not-a-match",
+      "note": "Same base model as the groq row, at the same high reasoning setting the source ran; not our request's setting."
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "source_row": "Nemotron 3.5 Lightning",
+      "status": "matched",
+      "intelligence": 6,
+      "costPerTaskUsd": 0.24,
+      "timePerTaskMinutes": 3.6,
+      "firstAnswerTokenSeconds": 10.97,
+      "note": "The row names the family without its size; the catalogue id carries 30b-a3b.",
+      "limits": ["the row names the family without its size; the catalogue id carries 30b-a3b"]
+    },
+    {
+      "provider": "zai",
+      "model": "glm-4.7-flash",
+      "status": "unknown",
+      "note": "Not on the leaderboard: it lists GLM-5.4 and GLM-5.3 only."
+    },
+    {
+      "provider": "pollinations",
+      "model": "openai-fast",
+      "status": "unknown",
+      "note": "An alias with no model identity the leaderboard lists."
+    },
+    {
+      "provider": "freellmapi",
+      "model": "auto",
+      "status": "unknown",
+      "note": "A router, not a model."
+    },
+    {
+      "provider": "ollama",
+      "model": "local",
+      "status": "unknown",
+      "note": "A local server; the model is whatever the machine holds."
+    }
+  ]
+}
