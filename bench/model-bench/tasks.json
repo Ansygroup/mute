@@ -1,0 +1,245 @@
+{
+  "version": "1",
+  "tasks": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Reply with exactly one word: blue",
+      "check": {
+        "type": "equals",
+        "value": "blue"
+      }
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 17 + 26? Reply with the number only.",
+      "check": {
+        "type": "equals",
+        "value": "43"
+      }
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is the capital of France? One word only.",
+      "check": {
+        "type": "equals",
+        "value": "paris"
+      }
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "How many letters are in the word banana? Number only.",
+      "check": {
+        "type": "equals",
+        "value": "6"
+      }
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "What is 9 * 7? Number only.",
+      "check": {
+        "type": "equals",
+        "value": "63"
+      }
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Reply with the three words: one two three",
+      "check": {
+        "type": "equals",
+        "value": "one two three"
+      }
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Translate good morning to Arabic. Arabic only.",
+      "check": {
+        "type": "regex",
+        "value": "صباح"
+      }
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "kind": "text",
+      "prompt": "Write the opposite of expand. One word only.",
+      "check": {
+        "type": "equals",
+        "value": "contract"
+      }
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "List the three primary colours, comma separated, lowercase, nothing else.",
+      "check": {
+        "type": "regex",
+        "value": "red\\W+green\\W+blue"
+      }
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Explain in one sentence why the sky is blue and include the word scatter.",
+      "check": {
+        "type": "regex",
+        "value": "scatter"
+      }
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Return JSON only, with keys a and b, where a is 1 and b is the string x.",
+      "check": {
+        "type": "regex",
+        "value": "\\{[\\s\\S]*\"a\"\\s*:\\s*1[\\s\\S]*\"b\"\\s*:\\s*\"x\"[\\s\\S]*\\}"
+      }
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Summarise this in exactly five words: The quick brown fox jumps over the lazy dog.",
+      "check": {
+        "type": "words",
+        "value": "5"
+      }
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Convert 3 kilometres to metres. Number only.",
+      "check": {
+        "type": "equals",
+        "value": "3000"
+      }
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Name the process plants use to make food from sunlight. One word only.",
+      "check": {
+        "type": "equals",
+        "value": "photosynthesis"
+      }
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Sort these numbers ascending and return them comma separated: 5, 2, 9, 1",
+      "check": {
+        "type": "equals",
+        "value": "1,2,5,9"
+      }
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "kind": "text",
+      "prompt": "Return the day of the week that comes three days after Monday. One word only.",
+      "check": {
+        "type": "equals",
+        "value": "thursday"
+      }
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function add(a, b) that returns the sum. Code only.",
+      "check": {
+        "type": "code",
+        "value": "add(2, 3) === 5 && add(-1, 1) === 0"
+      }
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function reverse(s) that reverses a string. Code only.",
+      "check": {
+        "type": "code",
+        "value": "reverse('abc') === 'cba' && reverse('') === ''"
+      }
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "A bat and a ball cost 1.10 in total. The bat costs 1.00 more than the ball. How many cents does the ball cost? Number only.",
+      "check": {
+        "type": "equals",
+        "value": "5"
+      }
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "If five machines make five widgets in five minutes, how many minutes do one hundred machines need to make one hundred widgets? Number only.",
+      "check": {
+        "type": "equals",
+        "value": "5"
+      }
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "How many distinct ways can the letters of CAT be arranged? Number only.",
+      "check": {
+        "type": "equals",
+        "value": "6"
+      }
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function isEven(n) that returns true for even numbers and false otherwise. Code only.",
+      "check": {
+        "type": "code",
+        "value": "isEven(2) === true && isEven(3) === false && isEven(0) === true"
+      }
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "kind": "text",
+      "prompt": "What number comes next: 2, 6, 12, 20, 30, ? Number only.",
+      "check": {
+        "type": "equals",
+        "value": "42"
+      }
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "kind": "code",
+      "prompt": "Write a JavaScript function sumTo(n) that returns the sum of every whole number from 1 to n. Code only.",
+      "check": {
+        "type": "code",
+        "value": "sumTo(4) === 10 && sumTo(1) === 1"
+      }
+    }
+  ]
+}
