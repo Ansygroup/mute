@@ -104,6 +104,41 @@ class Cdp {
   }
 }
 
+/**
+ * Remove a browser profile after the browser was killed.
+ *
+ * Chrome writes into its profile on the way out, so the directory can be refilled between the kill
+ * and the removal and rmSync throws ENOTEMPTY: run 48689699611, job 149662487505 failed that way.
+ * Five attempts fifty milliseconds apart settle it, and the attempt count is reported when more than
+ * one was needed, so a cleanup that keeps needing retries is visible instead of silent.
+ */
+export function removeProfile(
+  profile,
+  {
+    attempts = 5,
+    waitMs = 50,
+    remove = (target) => rmSync(target, { recursive: true, force: true }),
+  } = {},
+) {
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      remove(profile);
+      if (attempt > 1)
+        console.warn(`[browser] profile removed on attempt ${attempt} of ${attempts}`);
+      return attempt;
+    } catch (error) {
+      if (attempt === attempts) {
+        console.warn(
+          `[browser] profile left behind after ${attempts} attempts: ${error?.code ?? error?.message}`,
+        );
+        return attempt;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+    }
+  }
+  return attempts;
+}
+
 export async function openBrowser({ outDir, redact, carries, width = 1440, height = 900 }) {
   // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
   // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
@@ -152,7 +187,7 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     const waited = Date.now() - started;
     if (port && browserPath) return { ok: true, chrome, profile, port, browserPath };
     chrome.kill('SIGKILL');
-    rmSync(profile, { recursive: true, force: true });
+    removeProfile(profile);
     const why = ended
       ? ended.error
         ? `the browser could not start: ${ended.error}`
@@ -433,7 +468,7 @@ export async function openBrowser({ outDir, redact, carries, width = 1440, heigh
     close() {
       cdp.close();
       chrome.kill('SIGKILL');
-      rmSync(profile, { recursive: true, force: true });
+      removeProfile(profile);
     },
   };
 }

@@ -1548,6 +1548,7 @@ export function createModelService(options: {
       };
     },
     async initialize() {
+      if (initialized) return;
       await store.initialize();
       initialized = true;
       await store.change((state) => {
