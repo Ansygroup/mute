@@ -1551,6 +1551,12 @@ export function Memory({
             />
             Save new notes
           </label>
+          {!view.canSave && (
+            <p className="memory-setting-hint">
+              Notes cannot be saved until you choose a model.{' '}
+              <a href="/settings/models">Choose a model</a>
+            </p>
+          )}
           <label className="memory-setting">
             <Switch
               checked={view.sensitive}

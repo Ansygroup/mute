@@ -85,6 +85,8 @@ export interface LearnedSkill {
 
 export interface MemoryView {
   saving: boolean;
+  /** Whether a model is connected and selected, so a note can actually be saved. */
+  canSave: boolean;
   sensitive: boolean;
   notes: MemoryNote[];
   archive: MemoryArchived[];

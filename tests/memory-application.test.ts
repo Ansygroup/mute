@@ -914,6 +914,22 @@ test('memory refuses card numbers and login links but keeps links with long nume
     assert.equal(unsafe(text), false, text);
 });
 
+test('memory reports whether it can save separately from the owner preference', async () => {
+  const view = async (canSave: boolean) =>
+    createMemoryService({
+      pool: { query: async () => ({ rows: [] }) } as unknown as pg.Pool,
+      ownerId: 'saving-owner',
+      store: memoryObjectStore(),
+      canSave: () => canSave,
+    }).view();
+  const saving = await view(true);
+  assert.equal(saving.saving, true);
+  assert.equal(saving.canSave, true);
+  const stuck = await view(false);
+  assert.equal(stuck.saving, true, 'the owner preference stays as the owner set it');
+  assert.equal(stuck.canSave, false, 'a page must not claim saving works without a model');
+});
+
 test('memory notes keep their line breaks from every writer while other control characters stay out', async () => {
   const memory = createMemoryService({
     pool: {} as pg.Pool,

@@ -480,6 +480,7 @@ export function view(
   tree: Tree,
   source: (id: string) => MemorySource,
   task: (turn: string | undefined) => string | null = () => null,
+  canSave: () => boolean = () => true,
 ): MemoryView {
   const sources = (entry: Entry) =>
     entry.sources.map((id) => {
@@ -490,6 +491,7 @@ export function view(
     });
   return {
     saving: tree.enabled,
+    canSave: canSave(),
     sensitive: tree.sensitive,
     notes: tree.entries
       .toSorted((a, b) => b.updated.localeCompare(a.updated) || pathOf(a).localeCompare(pathOf(b)))

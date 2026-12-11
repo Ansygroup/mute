@@ -88,6 +88,7 @@ export function createMemoryService(options: {
   ownerId: string;
   store: PrivateObjectStore & { forClient?(client: Pick<Pool, 'query'>): PrivateObjectStore };
   analytics?: CaptureAnalytics;
+  canSave?: () => boolean;
 }) {
   const storeFor = (client?: Pick<Pool, 'query'>) =>
     client && options.store.forClient ? options.store.forClient(client) : options.store;
@@ -505,6 +506,7 @@ export function createMemoryService(options: {
       tree,
       (source) => found.get(source) ?? { id: source, text: null, at: null, channel: null },
       (turn) => (turn && turns.get(turn)) || null,
+      options.canSave,
     );
   }
 
