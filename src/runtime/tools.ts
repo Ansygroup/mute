@@ -48,7 +48,7 @@ import { pdfText } from '../shared/pdf-text.ts';
 import { parseIndex, projectSlug, renderIndex, searchIndex } from './project-registry.ts';
 import { basename } from 'node:path';
 import { isMessageReaction } from '../shared/emoji.ts';
-import { actionLink, paymentExplanation, paymentInvitation } from './communication.ts';
+import { actionLink, paymentApproval } from './communication.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { withoutSchemaPatterns } from '../shared/json-schema.ts';
 import type { Turn } from './turn.ts';
@@ -2192,13 +2192,13 @@ export function nodTools(
     bind(toolDefinitions.pay, async (p) => {
       if (!context.requestPayment) throw new Error('Payments are unavailable.');
       const result = await context.requestPayment(p);
-      await pause(
-        'credentials',
-        result.url
-          ? paymentInvitation(result.url, result.question, result.action)
-          : paymentExplanation(result.question),
-      );
-      return 'Waiting for private payment approval.';
+      // The owner is asked before the link is judged.
+      // A malformed approval link reports a problem after the stop, never instead of it.
+      const approval = paymentApproval(result.url, result.question, result.action);
+      await pause('credentials', approval.text);
+      return approval.problem
+        ? `Waiting for private payment approval, but the approval link is unusable: ${approval.problem}`
+        : 'Waiting for private payment approval.';
     }),
     ...(context.localFiles
       ? [
