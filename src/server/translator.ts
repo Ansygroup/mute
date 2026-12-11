@@ -13,6 +13,7 @@ import {
   type TranslationResult,
   type Translator,
 } from '../ports/translator.ts';
+import { digitsForNumberWords } from './number-words.ts';
 import { protectValues, restoreValues } from './translate-values.ts';
 
 export interface TranslationEngineResult {
@@ -49,9 +50,12 @@ export function createTranslator(engines: TranslationEngines): Translator {
       const engine: TranslationEngine =
         wanted === 'local' && (engines.supportsLocal?.(request) ?? true) ? 'local' : 'model';
       const started = performance.now();
+      // A number said as words is written as digits first, so "two thousand and nineteen" is not
+      // Left for the engine to read as two numbers.
+      const said = digitsForNumberWords(request.text);
       // A price, a date or a number is masked before the line is translated and put back after,
       // So the engine only sees words to translate and cannot change what the listener hears.
-      const guard = protectValues(request.text);
+      const guard = protectValues(said);
       const asked = guard.values.length > 0 ? { ...request, text: guard.masked } : request;
       const run = await (engine === 'model' ? engines.chat : engines.local)(asked, signal);
       let text = run.text;

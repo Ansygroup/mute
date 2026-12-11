@@ -808,6 +808,10 @@ export function createDefaultAdapters(
           createChatSdkTransport(pool, { ...configured, WHATSAPP_ENABLED: 'false' }),
           createWhatsAppLinkedTransport({
             allowedNumber: configured.WHATSAPP_ALLOWED_NUMBER || undefined,
+            // Kept apart from the allowed number: changing who may message Mute must not silently
+            // Change which number a pairing code is asked for.
+            pairingNumber:
+              configured.WHATSAPP_PAIRING_NUMBER || configured.WHATSAPP_ALLOWED_NUMBER || undefined,
             allowedLid: configured.WHATSAPP_ALLOWED_LID || undefined,
             store: createChannelSessionStore({ pool, ownerId, keyStore }),
             onDrop: (drop) =>

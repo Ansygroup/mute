@@ -416,6 +416,8 @@ export interface ChannelLinkStatus {
     | 'expired'
     | 'failed';
   qr?: string;
+  /** The eight digits the owner types on the phone, for linking with one screen. */
+  pairingCode?: string;
   expiresAt?: string;
   rescan?: boolean;
   linkedAt?: string;
