@@ -138,6 +138,20 @@ export function pacingFor(
   return { delayMs: Math.max(requestedDelayMs, floorMs), floorMs };
 }
 
+/**
+ * Why a run cannot stand as a measurement, or undefined when every task got an answer.
+ * A task that never answered is not a wrong answer, and a run that lost tasks to a rate limit
+ * or a cooling provider measured the pipeline rather than the model.
+ */
+export function invalidReason(results: TaskResult[]): string | undefined {
+  const errored = results.filter(
+    (row) => row.reason?.startsWith('status ') || row.reason?.startsWith('request failed'),
+  );
+  if (errored.length === 0) return undefined;
+  const statuses = [...new Set(errored.map((row) => row.reason?.split(' ')[1] ?? '?'))].sort();
+  return `${errored.length} task(s) never got an answer (status ${statuses.join(', ')})`;
+}
+
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const provider = args[args.indexOf('--provider') + 1];
@@ -289,10 +303,7 @@ async function main(): Promise<number> {
     }
   }
   await app.close();
-  // A run that hit a rate limit is recorded as invalid: it measured our pacing, not the model.
-  const limited = results.filter(
-    (row) => row.reason === 'status 429' || row.reason?.startsWith('status 402'),
-  );
+  const invalid = invalidReason(results);
   const record = {
     runAt: new Date().toISOString(),
     taskSetVersion: set.version,
@@ -307,8 +318,8 @@ async function main(): Promise<number> {
       tasksAttempted: planned.length,
       partial: planned.length < set.tasks.length,
     },
-    invalid: limited.length > 0,
-    ...(limited.length > 0 ? { invalidReason: `${limited.length} task(s) hit a rate limit` } : {}),
+    invalid: invalid !== undefined,
+    ...(invalid ? { invalidReason: invalid } : {}),
     results,
     summary: summarise(results),
   };

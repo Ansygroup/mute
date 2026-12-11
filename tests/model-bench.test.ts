@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { checkAnswer, pacingFor, summarise, type BenchTask } from '../scripts/model-bench.ts';
+import {
+  checkAnswer,
+  invalidReason,
+  pacingFor,
+  summarise,
+  type BenchTask,
+} from '../scripts/model-bench.ts';
 
 const set = JSON.parse(
   readFileSync(new URL('../bench/model-bench/tasks.json', import.meta.url), 'utf8'),
@@ -42,6 +48,21 @@ test('every expected answer passes its own check and a corrupted one fails', asy
       assert.notEqual(await checkAnswer(task, 'one two'), undefined, task.id);
     }
   }
+});
+
+test('a run with a task that never answered is invalid, and a run of wrong answers is not', () => {
+  assert.equal(
+    invalidReason([{ id: 'a', difficulty: 'light', pass: true, ms: 1 }]),
+    undefined,
+    'wrong answers alone do not invalidate a run',
+  );
+  assert.match(
+    invalidReason([
+      { id: 'a', difficulty: 'light', pass: false, ms: 1, reason: 'status 503' },
+      { id: 'b', difficulty: 'light', pass: false, ms: 1, reason: 'expected 4, got 5' },
+    ]) ?? '',
+    /1 task\(s\) never got an answer \(status 503\)/,
+  );
 });
 
 test('the pacing floor keeps a run under the provider ceiling', () => {
