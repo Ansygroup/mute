@@ -36,7 +36,7 @@ const nodActions: Array<[string, string]> = [
   ['NOD_browser', 'Continue in the browser'],
   ['NOD_vault_allow', 'Use a saved sign-in'],
   ['NOD_limits_update', 'Change spending limits'],
-  ['NOD_bug_report_send', 'Send a bug report to the n8n team'],
+  ['NOD_bug_report_send', 'Send a bug report'],
   ['NOD_model_select', 'Change the model'],
   ['NOD_notification_preferences_update', 'Change Mute settings'],
   ['NOD_schedule_pause', 'Pause a schedule'],

@@ -194,12 +194,12 @@ export function createOnboardingProfile(options: {
       if (!options.updatesEmail.enabled())
         return response.code(409).send({
           error:
-            'Sharing was turned off while submitting. Your email may already have been saved. Write to privacy@n8n.io to request deletion.',
+            'Sharing was turned off while submitting. Your email may already have been saved. Ask whoever runs this copy of Mute to delete it.',
         });
       if (!saved)
         return response.code(502).send({
           error:
-            'Mute couldn’t finish signing you up. Your email may already be saved. Try again, or write to privacy@n8n.io to request deletion.',
+            'Mute couldn’t finish signing you up. Your email may already be saved. Try again, or ask whoever runs this copy of Mute to delete it.',
         });
       return { ok: true };
     });

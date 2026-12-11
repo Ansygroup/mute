@@ -6,7 +6,6 @@ import {
   type IntegrationConnectionBrowser,
 } from '../ports/integrations.ts';
 import { logFailure } from './failure-log.ts';
-import { defaultConnectionService } from '../shared/integrations.ts';
 
 const icon = (paths: string) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -21,11 +20,8 @@ export const integrationPageStyle = `:root{color-scheme:light dark;--ink:light-d
 export function integrationNotice(brokerOrigin: string, app?: string) {
   const label = app?.trim();
   const name = label ? escapeHtml(label) : undefined;
-  const managed = brokerOrigin === defaultConnectionService;
-  const service = managed ? 'automation' : escapeHtml(new URL(brokerOrigin).host);
-  const kept = managed
-    ? 'Composio can keep a copy for up to a year.'
-    : 'That service sets what Composio keeps.';
+  const service = escapeHtml(new URL(brokerOrigin).host);
+  const kept = 'That service sets what Composio keeps.';
   return {
     title: name ? `Connect ${name}` : 'Connect your app',
     button: name ? `Continue to ${name}` : 'Continue to sign in',

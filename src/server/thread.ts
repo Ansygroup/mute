@@ -703,7 +703,7 @@ export async function insertBugReportDraft(
   );
   return insertAssistantMessage(client, turn, text, [], streamId, undefined, {
     version: 1,
-    title: 'Bug report for the n8n team',
+    title: 'Bug report',
     sources: [],
     type: 'bug-report',
     draftId,

@@ -8,22 +8,27 @@ import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion'
 
 export function Privacy({ arrived, onNext, onBack, nextLabel, traces, usageShared }: StepProps) {
   const items = [
+    <Bubble>
+      Your messages go to the model you choose. With the free endpoint they go to
+      text.pollinations.ai, outside this computer; a key of your own sends them to that provider
+      instead.
+    </Bubble>,
     ...(traces
       ? [
-          <Bubble>Will you help the n8n team make me better?</Bubble>,
+          <Bubble>Will you help me get better?</Bubble>,
           <Bubble>
-            I can send our conversations, including what I read and do, to the n8n team so they can
-            see where I go wrong. I remove the personal details I can recognize first. Kept 14 days,
-            never used to train AI.
+            I can send our conversations, including what I read and do, to the trace service whoever
+            runs this copy of Mute set up, so it can see where I go wrong. I remove the personal
+            details I can recognize first, and that service sets how long it keeps them.
           </Bubble>,
         ]
       : []),
     ...(usageShared
       ? [
           <Bubble>
-            {traces ? 'I also share' : 'I share'} basic usage data, including your About you choices
-            and the screens you open, but never your messages or screen recordings. You can turn it
-            off in Settings.
+            {traces ? 'I also share' : 'I share'} basic usage data with the analytics service this
+            copy is set up with, including your About you choices and the screens you open, but
+            never your messages or screen recordings. You can turn it off in Settings.
           </Bubble>,
         ]
       : []),
