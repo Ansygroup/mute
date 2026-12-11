@@ -47,6 +47,9 @@ function decode(value: string): string {
     .replace(/&amp;/g, '&');
 }
 
+/** A Word paragraph styled as a heading, so a reader can ask for that section by name. */
+const wordHeading = /<w:pStyle\s+w:val="heading\s*[1-6]"/i;
+
 /** Turns document.xml into the paragraphs a reader sees, one per line. */
 function paragraphs(xml: string): string {
   const lines: string[] = [];
@@ -55,7 +58,11 @@ function paragraphs(xml: string): string {
       (match) => match[1] ?? '',
     );
     const text = decode(runs.join(''));
-    if (text.trim()) lines.push(text);
+    if (!text.trim()) continue;
+    // Word's Heading 1 is a document's top-level section, the level a `## ` line marks in the text
+    // This reader returns, so every heading level maps to that one marker. Without it a Word file
+    // Reads as headings and body run together, and no part of it can be asked for.
+    lines.push(wordHeading.test(paragraph) ? `## ${text.trim()}` : text);
   }
   return lines.join('\n');
 }
