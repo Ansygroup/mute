@@ -93,7 +93,9 @@ export async function checkAnswer(task: BenchTask, answer: string): Promise<stri
     case 'code': {
       const { runInNewContext } = await import('node:vm');
       try {
-        const result = runInNewContext(`${clean}\n;${task.check.value}`, {}, { timeout: 1_000 });
+        // The newline matters: an answer that ends in a line comment would otherwise swallow
+        // The assertion and fail as a syntax error that the model did not cause.
+        const result = runInNewContext(`${clean}\n;\n${task.check.value}`, {}, { timeout: 1_000 });
         return result === true ? undefined : `the check returned ${String(result)}`;
       } catch (error) {
         return `the code did not run: ${(error as Error).message}`;

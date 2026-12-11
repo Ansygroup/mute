@@ -137,6 +137,11 @@ test('code checks run the answer and reject code that does not work', async () =
     /the check returned false/,
   );
   assert.match((await checkAnswer(byId('h1'), 'no code here')) ?? '', /the code did not run/);
+  assert.equal(
+    await checkAnswer(byId('h1'), '```js\nfunction add(a, b) { return a + b; } // sums them\n```'),
+    undefined,
+    'an answer that ends in a line comment still runs',
+  );
 });
 
 test('the summary counts a request that never answered apart from a wrong answer', () => {
