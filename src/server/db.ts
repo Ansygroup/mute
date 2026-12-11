@@ -100,6 +100,10 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_send_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS complete_at timestamptz;
+    -- What the turn spent, as the provider reported it. Null means the provider did not say,
+    -- Which is not the same as zero: a turn with no usage recorded cannot be priced.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS prompt_tokens integer;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS completion_tokens integer;
     CREATE INDEX IF NOT EXISTS turns_received ON turns(owner_id,received_at) WHERE received_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS turns_running_lease ON turns(owner_id,lease_expires_at) WHERE status='running';
     CREATE INDEX IF NOT EXISTS turns_withdrawn_message ON turns(message_id) WHERE withdrawn;
