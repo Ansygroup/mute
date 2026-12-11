@@ -3,7 +3,13 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { assignShards, liveTests, manifest, testFiles } from '../scripts/test-shard.ts';
+import {
+  assignShards,
+  liveTests,
+  manifest,
+  runtimeTests,
+  testFiles,
+} from '../scripts/test-shard.ts';
 
 // The pull request runs the suite in three jobs, so the split has to be exact: a file in two shards
 // Runs twice and a file in none runs nowhere, which is how a red pull request turns green.
@@ -78,6 +84,17 @@ test('the live list is exactly the tests that turn on a real browser', () => {
     .map((name) => join('tests', name))
     .sort();
   assert.deepEqual([...liveTests].sort(), measured);
+});
+
+// The live job also runs the tests that need a real runtime without a browser. They are listed
+// Apart so the browser list above stays measured, and they are held to the same rules: they exist,
+// And they are not dealt into a shard as well.
+test('the runtime tests run in the live job and stay out of the shards', () => {
+  const dealt = testFiles().map((file) => file.path);
+  for (const runtime of runtimeTests) {
+    assert.ok(existsSync(runtime), `${runtime} is listed as a runtime test but is missing`);
+    assert.ok(!dealt.includes(runtime), `${runtime} is dealt into a shard as well`);
+  }
 });
 
 test('the manifest names every file in every shard, with its size', () => {
