@@ -66,11 +66,20 @@ export type WhatsAppDrop = {
 
 type Socket = Pick<
   WASocket,
-  'ev' | 'sendMessage' | 'sendPresenceUpdate' | 'logout' | 'end' | 'user' | 'signalRepository'
+  | 'ev'
+  | 'sendMessage'
+  | 'sendPresenceUpdate'
+  | 'logout'
+  | 'end'
+  | 'user'
+  | 'signalRepository'
+  | 'requestPairingCode'
 >;
 
 export function createWhatsAppLinkedTransport(options: {
   allowedNumber?: string;
+  /** The number the pairing digits are asked for, which defaults to the allowed number. */
+  pairingNumber?: string;
   allowedLid?: string;
   store: ChannelSessionStore;
   createSocket?: (configuration: Parameters<typeof makeWASocket>[0]) => Socket | Promise<Socket>;
@@ -434,6 +443,7 @@ export function createWhatsAppLinkedTransport(options: {
       ...state,
       state: 'connecting',
       qr: undefined,
+      pairingCode: undefined,
       expiresAt: undefined,
       error: undefined,
     };
@@ -459,6 +469,18 @@ export function createWhatsAppLinkedTransport(options: {
     }
     socket = current;
     learnedLid = undefined;
+    // A phone pairing code links with one screen: the owner types these digits on the phone
+    // Instead of scanning a code that would have to be shown somewhere else.
+    const pairingNumber = options.pairingNumber ?? allowedNumber;
+    if (pairingNumber && typeof current.requestPairingCode === 'function') {
+      void Promise.resolve(current.requestPairingCode(pairingNumber))
+        .then((code) => {
+          if (closed || halted || socket !== current) return;
+          if (state.state === 'connected') return;
+          state = { ...state, state: 'awaiting_scan', pairingCode: code };
+        })
+        .catch(() => {});
+    }
     current.ev.on('lid-mapping.update', ({ lid, pn }) => {
       if (
         closed ||
@@ -509,7 +531,13 @@ export function createWhatsAppLinkedTransport(options: {
       if (closed || halted || socket !== current) return;
       if (update.isNewLogin) {
         clearTimeout(expiry);
-        state = { ...state, state: 'connecting', qr: undefined, expiresAt: undefined };
+        state = {
+          ...state,
+          state: 'connecting',
+          qr: undefined,
+          pairingCode: undefined,
+          expiresAt: undefined,
+        };
       } else if (update.qr)
         state = {
           ...state,
@@ -530,6 +558,7 @@ export function createWhatsAppLinkedTransport(options: {
           ...state,
           state: 'connected',
           qr: undefined,
+          pairingCode: undefined,
           expiresAt: undefined,
           error: undefined,
         };
@@ -543,7 +572,13 @@ export function createWhatsAppLinkedTransport(options: {
       }
       if (update.connection === 'close') {
         channel.available = false;
-        state = { ...state, state: 'disconnected', qr: undefined, expiresAt: undefined };
+        state = {
+          ...state,
+          state: 'disconnected',
+          qr: undefined,
+          pairingCode: undefined,
+          expiresAt: undefined,
+        };
         const code = (
           update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined
         )?.output?.statusCode;
