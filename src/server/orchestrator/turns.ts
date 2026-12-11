@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import type { EnqueueTurnOptions } from '../thread.ts';
 import type { TaskSpec } from './dispatch.ts';
 import type { TurnOutcome } from './wire.ts';
 
@@ -14,6 +15,29 @@ export function workerPrompt(task: TaskSpec, attempt: number): string {
       ? `\n\nThis is attempt ${attempt}: the previous attempt did not finish, so try a different approach.`
       : '';
   return `${task.title}\n\n${task.approach}${retry}\n\nWrite what you found, and say plainly what you could not check.`;
+}
+
+/** Enqueues a turn and returns its id, as `enqueueTurn` does. */
+export type EnqueueWorker = (prompt: string, options: EnqueueTurnOptions) => Promise<string>;
+
+/** The options a worker's turn is created with: an ordinary task turn, named after its worker. */
+export function workerTurnOptions(sourceId: string): EnqueueTurnOptions {
+  return { source: 'task', sourceId, channel: 'task', background: true };
+}
+
+/**
+ * Enqueues one worker's turn.
+ *
+ * The source id is the run, task and attempt, so a worker that is enqueued twice for the same
+ * attempt lands on the same row instead of running twice.
+ */
+export async function enqueueWorkerTurn(
+  prompt: string,
+  sourceId: string,
+  enqueue: EnqueueWorker,
+): Promise<string> {
+  if (!sourceId.trim()) throw new Error('A worker turn needs a source id of its own.');
+  return enqueue(prompt, workerTurnOptions(sourceId));
 }
 
 /** The statuses after which a turn will not change again. */

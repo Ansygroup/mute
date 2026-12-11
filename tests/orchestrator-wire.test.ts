@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runOrchestrated } from '../src/server/orchestrator/wire.ts';
-import { awaitWorkerTurn } from '../src/server/orchestrator/turns.ts';
+import { awaitWorkerTurn, enqueueWorkerTurn } from '../src/server/orchestrator/turns.ts';
 
 const tasks = [
   { id: 'one', title: 'First', approach: 'Do the first thing' },
@@ -139,4 +139,32 @@ test('a turn that is stopped while running stops the watch', async () => {
   const watching = awaitWorkerTurn(pool, 'turn-4', controller.signal, { intervalMs: 1 });
   controller.abort();
   await assert.rejects(() => watching, /was stopped while it was running/);
+});
+
+test('a worker turn is asked as an ordinary task turn, named after the worker', async () => {
+  const seen: Array<[string, unknown]> = [];
+  const id = await enqueueWorkerTurn('do the thing', 'orchestrator:run-1:t1:1', async (p, o) => {
+    seen.push([p, o]);
+    return 'turn-9';
+  });
+  assert.equal(id, 'turn-9');
+  assert.deepEqual(seen, [
+    [
+      'do the thing',
+      { source: 'task', sourceId: 'orchestrator:run-1:t1:1', channel: 'task', background: true },
+    ],
+  ]);
+});
+
+test('a worker turn without a source id of its own is refused before it is enqueued', async () => {
+  let called = false;
+  await assert.rejects(
+    () =>
+      enqueueWorkerTurn('x', '   ', async () => {
+        called = true;
+        return 'never';
+      }),
+    /needs a source id of its own/,
+  );
+  assert.equal(called, false);
 });

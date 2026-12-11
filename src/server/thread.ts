@@ -330,7 +330,7 @@ export interface TurnRef {
   browserId?: string;
   taskMessageId?: string;
 }
-interface EnqueueTurnOptions {
+export interface EnqueueTurnOptions {
   source: Exclude<TurnSource, 'user'>;
   sourceId?: string;
   channel?: string;
