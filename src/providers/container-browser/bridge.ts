@@ -1,7 +1,7 @@
 import { connect } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import type { Readable, Writable } from 'node:stream';
-import { browserFrame, browserSocketPath } from './protocol.ts';
+import { bridgeSocketPath, browserFrame, browserSocketPath } from './protocol.ts';
 
 export function runBrowserBridge(options: {
   input: Readable;
@@ -88,6 +88,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.exitCode = await runBrowserBridge({
     input: process.stdin,
     output: process.stdout,
+    socketPath: bridgeSocketPath(),
     multiplex: process.argv.includes('--multiplex'),
   });
   process.stdin.destroy();

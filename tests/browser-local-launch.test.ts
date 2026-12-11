@@ -10,6 +10,7 @@ import {
   containerBridgeProcess,
   localBridgeProcess,
 } from '../src/providers/container-browser/index.ts';
+import { bridgeSocketPath } from '../src/providers/container-browser/protocol.ts';
 
 const captured: { command: string; args: string[] }[] = [];
 
@@ -49,4 +50,12 @@ test('the container launcher still goes through docker exec', () => {
 test('both deployments address the same browser namespace', () => {
   assert.equal(browserNamespace('/srv/mute'), browserNamespace('/srv/mute'));
   assert.notEqual(browserNamespace('/srv/mute'), browserNamespace('/srv/other'));
+});
+
+test('the bridge socket is the image path unless the deployment names another', () => {
+  assert.equal(bridgeSocketPath({}), '/data/control.sock');
+  assert.equal(
+    bridgeSocketPath({ NOD_BROWSER_SOCKET: ' /run/mute/control.sock ' }),
+    '/run/mute/control.sock',
+  );
 });
