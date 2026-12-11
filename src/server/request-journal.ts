@@ -142,18 +142,25 @@ export async function recordRouting(
  * The request line is written when the request arrives and the routing line when the reply lands,
  * and both are fired without waiting so neither delays the owner's answer. Two appends that open
  * the same file at once can land in either order, which would put a routing line above the request
- * it describes; a queue keeps the file in the order the events happened.
+ * it describes; the queue keeps the file in the order the events happened.
  */
-let writeQueue: Promise<void> = Promise.resolve();
+export function createWriteQueue(): <T>(write: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(write: () => Promise<T>): Promise<T> => {
+    const run = tail.then(write, write);
+    tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
+}
+
+const enqueue = createWriteQueue();
 
 /** Write one line, creating the directory once and never failing the reply that produced it. */
 async function appendLine(path: string, line: JournalLine | RoutingLine): Promise<void> {
-  const write = writeQueue.then(() => writeLine(path, line));
-  writeQueue = write.then(
-    () => undefined,
-    () => undefined,
-  );
-  await write;
+  await enqueue(() => writeLine(path, line));
 }
 
 async function writeLine(path: string, line: JournalLine | RoutingLine): Promise<void> {

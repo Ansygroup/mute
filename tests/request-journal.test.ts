@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  createWriteQueue,
   journalFile,
   journalRequest,
   journalRouting,
@@ -141,6 +142,22 @@ test('a row written before kinds existed is read as a request row', () => {
   assert.equal(line.kind, 'request');
   assert.equal(line.difficulty, 'light');
   assert.equal((line as { ask?: string }).ask, 'hey, you around?');
+});
+
+test('a slow first write still lands before a fast second one', async () => {
+  // Without the queue the second write finishes first: the first is held here for 30 ms, which is
+  // The same interleaving that put a routing row above its request row in CI.
+  const queue = createWriteQueue();
+  const order: string[] = [];
+  const slow = queue(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    order.push('first');
+  });
+  const fast = queue(async () => {
+    order.push('second');
+  });
+  await Promise.all([slow, fast]);
+  assert.deepEqual(order, ['first', 'second']);
 });
 
 test('the routing row lands after the request row, even when both are fired at once', async () => {
