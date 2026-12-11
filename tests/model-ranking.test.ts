@@ -50,6 +50,16 @@ test('only matched rows carry numbers', () => {
   }
 });
 
+test('a matched row carries the limits of the match on the row itself', () => {
+  const gemini = rankingFor('gemini', 'gemini-flash-lite-latest');
+  assert.equal(gemini.status, 'matched');
+  assert.ok(gemini.limits?.some((limit) => limit.includes('-latest')));
+
+  const nemotron = rankingFor('nvidia', 'nvidia/nemotron-3.5-lightning-30b-a3b');
+  assert.equal(nemotron.status, 'matched');
+  assert.ok(nemotron.limits?.some((limit) => limit.includes('size')));
+});
+
 test('the source names where the numbers came from and how they were read', () => {
   const source = rankingSource();
   assert.match(source.url, /^https:\/\//);

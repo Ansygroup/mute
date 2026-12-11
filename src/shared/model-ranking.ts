@@ -22,6 +22,8 @@ export interface RankingRow {
   costPerTaskUsd?: number;
   timePerTaskMinutes?: number;
   firstAnswerTokenSeconds?: number;
+  /** What the row cannot establish about our model, kept on the row rather than in a report. */
+  limits?: string[];
   note?: string;
 }
 

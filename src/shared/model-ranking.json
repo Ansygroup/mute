@@ -26,7 +26,10 @@
       "costPerTaskUsd": 0.69,
       "timePerTaskMinutes": 1.6,
       "firstAnswerTokenSeconds": 4.98,
-      "note": "The catalogue id ends in -latest, so the row is the version the page showed on the read date, not a pinned one."
+      "note": "The catalogue id ends in -latest, so the row is the version the page showed on the read date, not a pinned one.",
+      "limits": [
+        "the catalogue id ends in -latest, so the row is the version the page showed on the read date, not a pinned one"
+      ]
     },
     {
       "provider": "groq",
@@ -51,7 +54,8 @@
       "costPerTaskUsd": 0.24,
       "timePerTaskMinutes": 3.6,
       "firstAnswerTokenSeconds": 10.97,
-      "note": "The row names the family without its size; the catalogue id carries 30b-a3b."
+      "note": "The row names the family without its size; the catalogue id carries 30b-a3b.",
+      "limits": ["the row names the family without its size; the catalogue id carries 30b-a3b"]
     },
     {
       "provider": "zai",
