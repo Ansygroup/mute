@@ -1528,7 +1528,6 @@ export function createPiAgent(options: {
         if (preferred && !active.includes(name)) session.setActiveToolsByName([...active, name]);
       }
       const activeTools = session.getActiveToolNames();
-      console.log('[active]', JSON.stringify(activeTools), 'compact=', budget.compact, 'restricted=', Boolean(input.restricted));
       const contextBudget = fitFixedOverhead(
         model.contextWindow,
         budget.toolBudget,
@@ -1822,7 +1821,6 @@ export function createPiAgent(options: {
           }
         }
         if (event.type === 'message_end' && event.message.role === 'assistant') {
-          console.log('[msg_end]', event.message.stopReason, event.message.content.map((part) => part.type).join(','));
           const overflow = isContextOverflow(event.message, model.contextWindow);
           toolCallCount = Math.max(
             1,
