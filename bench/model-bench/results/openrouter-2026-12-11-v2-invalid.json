@@ -1,0 +1,340 @@
+{
+  "runAt": "2026-12-11T03:46:27.487Z",
+  "taskSetVersion": "2",
+  "provider": "openrouter",
+  "model": "meta/muse-ember-1.1:free",
+  "pacing": {
+    "delayMs": 3250,
+    "floorMs": 3250,
+    "tasksAttempted": 50
+  },
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 2461
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1134
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1063
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1146
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1428
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1214
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1319
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 2385
+    },
+    {
+      "id": "l9_1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 641
+    },
+    {
+      "id": "l9_10",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 853
+    },
+    {
+      "id": "l9_11",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1084
+    },
+    {
+      "id": "l9_12",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 936
+    },
+    {
+      "id": "l9_13",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1045
+    },
+    {
+      "id": "l9_14",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1833
+    },
+    {
+      "id": "l9_15",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 6602
+    },
+    {
+      "id": "l9_16",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1098
+    },
+    {
+      "id": "l9_17",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1928
+    },
+    {
+      "id": "l9_18",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1850
+    },
+    {
+      "id": "l9_19",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1294
+    },
+    {
+      "id": "l9_2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 564
+    },
+    {
+      "id": "l9_20",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1970
+    },
+    {
+      "id": "l9_21",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1085
+    },
+    {
+      "id": "l9_22",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 987
+    },
+    {
+      "id": "l9_23",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 8029,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_24",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_25",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_26",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_27",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_28",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_29",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_3",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_30",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_31",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_32",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_4",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_5",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_6",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_7",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_8",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l9_9",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 997
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 7089
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 2660
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 1973
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 3522
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 1013
+    }
+  ],
+  "summary": {
+    "passed": 29,
+    "total": 48,
+    "errors": 19,
+    "wrong": 0,
+    "light": {
+      "passed": 23,
+      "total": 40
+    },
+    "standard": {
+      "passed": 6,
+      "total": 8
+    },
+    "hard": {
+      "passed": 0,
+      "total": 0
+    }
+  },
+  "invalid": true,
+  "invalidReason": "19 task(s) never got an answer (status 503): our own per-minute counter stopped the run, so this measures the router, not the model"
+}

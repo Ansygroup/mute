@@ -1,13 +1,18 @@
 {
-  "runAt": "2026-12-11T03:42:13.303Z",
+  "runAt": "2026-12-11T03:42:44.294Z",
   "taskSetVersion": "2",
   "provider": "nvidia",
   "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
   "pacing": {
     "delayMs": 2500,
     "floorMs": 1750,
-    "tasksAttempted": 127
+    "requestsPerMinute": 40,
+    "requestsPerDay": null,
+    "tasksInSet": 127,
+    "tasksAttempted": 127,
+    "partial": false
   },
+  "invalid": false,
   "results": [
     {
       "id": "l1",
@@ -774,11 +779,29 @@
       "difficulty": "hard",
       "pass": true,
       "ms": 197
+    },
+    {
+      "id": "h9_7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 276
+    },
+    {
+      "id": "h9_8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 181
+    },
+    {
+      "id": "h9_9",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 179
     }
   ],
   "summary": {
-    "passed": 102,
-    "total": 124,
+    "passed": 105,
+    "total": 127,
     "errors": 0,
     "wrong": 22,
     "light": {
@@ -790,8 +813,8 @@
       "total": 39
     },
     "hard": {
-      "passed": 36,
-      "total": 45
+      "passed": 39,
+      "total": 48
     }
   }
 }
