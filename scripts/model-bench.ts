@@ -107,9 +107,15 @@ export function summarise(results: TaskResult[]) {
     const rows = results.filter((row) => row.difficulty === difficulty);
     return { passed: rows.filter((row) => row.pass).length, total: rows.length };
   };
+  // A request that never produced an answer is counted apart from an answer that was wrong.
+  // The first is a provider or network problem; the second is the model's answer.
+  const errored = results.filter(
+    (row) => row.reason?.startsWith('status ') || row.reason?.startsWith('request failed'),
+  ).length;
   return {
     passed: results.filter((row) => row.pass).length,
     total: results.length,
+    errors: errored,
     light: by('light'),
     standard: by('standard'),
     hard: by('hard'),

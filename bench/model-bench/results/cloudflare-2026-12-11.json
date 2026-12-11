@@ -1,0 +1,168 @@
+{
+  "runAt": "2026-12-11T02:45:10.550Z",
+  "taskSetVersion": "1",
+  "provider": "cloudflare",
+  "model": "@cf/openai/gpt-oss-120b",
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 754
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 420
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 890
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 640
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 566
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 1126
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 572
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 918
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 1163
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 814
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 760
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 1446
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 1055
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 739
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 433
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 796
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 836
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 1824
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 866
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 1369
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 524
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 1368
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 1634
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 2155
+    }
+  ],
+  "summary": {
+    "passed": 24,
+    "total": 24,
+    "light": {
+      "passed": 8,
+      "total": 8
+    },
+    "standard": {
+      "passed": 8,
+      "total": 8
+    },
+    "hard": {
+      "passed": 8,
+      "total": 8
+    }
+  }
+}

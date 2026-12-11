@@ -78,6 +78,16 @@ test('code checks run the answer and reject code that does not work', async () =
   assert.match((await checkAnswer(byId('h1'), 'no code here')) ?? '', /the code did not run/);
 });
 
+test('the summary counts a request that never answered apart from a wrong answer', () => {
+  const summary = summarise([
+    { id: 'l1', difficulty: 'light', pass: false, ms: 3, reason: 'status 429' },
+    { id: 'l2', difficulty: 'light', pass: false, ms: 3, reason: 'expected 43, got 44' },
+    { id: 'h1', difficulty: 'hard', pass: false, ms: 3, reason: 'request failed: timeout' },
+  ]);
+  assert.equal(summary.errors, 2);
+  assert.equal(summary.total, 3);
+});
+
 test('the summary reports each tier and never invents a total', () => {
   const summary = summarise([
     { id: 'l1', difficulty: 'light', pass: true, ms: 1 },
@@ -87,6 +97,7 @@ test('the summary reports each tier and never invents a total', () => {
   assert.deepEqual(summary, {
     passed: 2,
     total: 3,
+    errors: 0,
     light: { passed: 1, total: 2 },
     standard: { passed: 0, total: 0 },
     hard: { passed: 1, total: 1 },

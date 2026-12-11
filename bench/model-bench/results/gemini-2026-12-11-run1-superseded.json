@@ -1,0 +1,172 @@
+{
+  "runAt": "2026-12-11T02:32:51.290Z",
+  "taskSetVersion": "1",
+  "provider": "gemini",
+  "model": "gemini-flash-lite-latest",
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 628
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 463
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 532
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 544
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 761
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 452
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 565
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 785
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 2792,
+      "reason": "no match for red\\W+green\\W+blue in red, yellow, blue"
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 646
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 507
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 557
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 626
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 440
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 573
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 444
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 840
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 408
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 510
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 538
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 446
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 588
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "pass": true,
+      "ms": 553
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": true,
+      "ms": 1036
+    }
+  ],
+  "summary": {
+    "passed": 23,
+    "total": 24,
+    "light": {
+      "passed": 8,
+      "total": 8
+    },
+    "standard": {
+      "passed": 7,
+      "total": 8
+    },
+    "hard": {
+      "passed": 8,
+      "total": 8
+    }
+  },
+  "superseded": true,
+  "superseded_reason": "Measured with the first grader. s7 was scored wrong on spacing around commas, and s1 was scored wrong because the question has two correct answers. Kept as the record of what was run, not as a result.",
+  "superseded_by": "gemini-2026-12-11.json"
+}
