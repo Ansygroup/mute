@@ -1,0 +1,192 @@
+{
+  "runAt": "2026-12-11T02:49:14.824Z",
+  "taskSetVersion": "1",
+  "provider": "pollinations",
+  "model": "openai-fast",
+  "results": [
+    {
+      "id": "l1",
+      "difficulty": "light",
+      "pass": true,
+      "ms": 6419
+    },
+    {
+      "id": "l2",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 264,
+      "reason": "status 503"
+    },
+    {
+      "id": "l3",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "l4",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "l5",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l6",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l7",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "l8",
+      "difficulty": "light",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "s1",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "s2",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "s3",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s4",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s5",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s6",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s7",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "s8",
+      "difficulty": "standard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h1",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h2",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h3",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h4",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 2,
+      "reason": "status 503"
+    },
+    {
+      "id": "h5",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 3,
+      "reason": "status 503"
+    },
+    {
+      "id": "h6",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h7",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    },
+    {
+      "id": "h8",
+      "difficulty": "hard",
+      "pass": false,
+      "ms": 1,
+      "reason": "status 503"
+    }
+  ],
+  "summary": {
+    "passed": 1,
+    "total": 24,
+    "errors": 23,
+    "light": {
+      "passed": 1,
+      "total": 8
+    },
+    "standard": {
+      "passed": 0,
+      "total": 8
+    },
+    "hard": {
+      "passed": 0,
+      "total": 8
+    }
+  }
+}

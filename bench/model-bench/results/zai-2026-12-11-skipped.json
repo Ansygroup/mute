@@ -1,0 +1,12 @@
+{
+  "runAt": "2026-12-11T02:49:19.875Z",
+  "taskSetVersion": "1",
+  "provider": "zai",
+  "model": "glm-4.7-flash",
+  "skipped": "no key in ZAI_API_KEY",
+  "results": [],
+  "summary": {
+    "passed": 0,
+    "total": 0
+  }
+}

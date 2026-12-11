@@ -1,0 +1,13 @@
+{
+  "runAt": "2026-12-11T02:48:00Z",
+  "taskSetVersion": "1",
+  "provider": "ollama",
+  "model": "local",
+  "skipped": "needs a local server on 127.0.0.1:11434, and none is running here",
+  "results": [],
+  "summary": {
+    "passed": 0,
+    "total": 0,
+    "errors": 0
+  }
+}
