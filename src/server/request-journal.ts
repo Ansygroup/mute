@@ -1,5 +1,6 @@
 import { mkdir, open, rename, stat } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { requestDifficulty, type RequestDifficulty } from '../shared/request-difficulty.ts';
 
 /**
@@ -39,6 +40,8 @@ export interface RoutingLine {
   difficulty: RequestDifficulty;
   provider: string;
   model: string;
+  /** Whether that provider may train on what it receives, as its terms were read. */
+  trainingPolicy: 'no' | 'yes' | 'unknown';
   /** Why this provider and model answered: primary, fallback, keyed-retry, or no-provider. */
   reason: string;
   /**
@@ -55,6 +58,12 @@ export interface RoutingFacts {
   difficulty: RequestDifficulty;
   provider?: string;
   model?: string;
+  /**
+   * Whether the provider may train on what it receives, as its terms were read. Kept beside every
+   * routing line so the question "did anything reach a provider that trains" is answered from the
+   * record rather than from a provider list that changes under it.
+   */
+  trainingPolicy?: 'no' | 'yes' | 'unknown';
   reason?: string;
   /**
    * "ok" is a whole reply that reached the caller; "streaming" is an upstream that accepted the
@@ -91,6 +100,24 @@ async function rotateJournal(path: string): Promise<void> {
 }
 
 /**
+ * Move a journal aside once the day changes.
+ *
+ * A day of routing lines is the unit the question is asked in, so a file that keeps several days
+ * makes every count a filter. The rename carries the day it closed, one file per day, and a
+ * rotation that races another write ends with one of them winning: nothing is lost that the day
+ * boundary did not already close.
+ */
+async function rotateDaily(path: string, at: string): Promise<void> {
+  const written = at.slice(0, 10);
+  const day = await stat(path).then(
+    (entry) => entry.mtime.toISOString().slice(0, 10),
+    () => written,
+  );
+  if (day >= written) return;
+  await rename(path, `${path}.${day}`);
+}
+
+/**
  * Append one request to the journal.
  *
  * A journal that cannot be written must not fail a reply: the owner's answer matters more than the
@@ -117,6 +144,20 @@ export async function recordRequest(
   await appendLine(path, line);
 }
 
+/**
+ * Take anything key-shaped out of a value before it is written.
+ *
+ * A provider error can carry the header it was sent with, and a journal that keeps a key turns a
+ * record of routing into a copy of a credential. The patterns are the shapes a key takes in an
+ * error message: an authorization header, and one long run of key characters on its own. A model
+ * name carries a slash or a dot, so it never matches the second one.
+ */
+export function redactSecrets(value: string): string {
+  return value
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[redacted]');
+}
+
 /** Append one routing line, filling a fact the call site did not hold with "unknown". */
 export async function recordRouting(
   facts: RoutingFacts,
@@ -127,9 +168,10 @@ export async function recordRouting(
     kind: 'routing',
     at: now().toISOString(),
     difficulty: facts.difficulty,
-    provider: facts.provider ?? 'unknown',
-    model: facts.model ?? 'unknown',
-    reason: facts.reason ?? 'unknown',
+    provider: redactSecrets(facts.provider ?? 'unknown'),
+    model: redactSecrets(facts.model ?? 'unknown'),
+    trainingPolicy: facts.trainingPolicy ?? 'unknown',
+    reason: redactSecrets(facts.reason ?? 'unknown'),
     outcome: facts.outcome,
     durationMs: facts.durationMs ?? 'unknown',
   };
@@ -167,6 +209,7 @@ async function writeLine(path: string, line: JournalLine | RoutingLine): Promise
   try {
     await mkdir(dirname(path), { recursive: true });
     await rotateJournal(path);
+    await rotateDaily(path, line.at);
     const handle = await open(path, 'a', 0o600);
     try {
       await handle.chmod(0o600);
@@ -189,14 +232,38 @@ export async function journalRequest(
   await recordRequest(text, path);
 }
 
+/**
+ * Where the routing journal is written when the deployment does not name a path.
+ *
+ * A routing line holds no request text and no user identity, so this journal is on by default: the
+ * question it answers, which provider served a real request and whether that provider may train on
+ * what it receives, had no answer at all while the only journal was the one that also holds the
+ * owner's words. `MUTE_ROUTING_JOURNAL` names another path, or `off` stops it.
+ */
+export function routingJournalFile(env: NodeJS.ProcessEnv = process.env): string {
+  const named = env.MUTE_ROUTING_JOURNAL?.trim();
+  if (named === 'off') return '';
+  return named || join(homedir(), '.mute', 'routing.jsonl');
+}
+
+/** Record one routing line in the routing journal, which is on unless it was turned off. */
+export async function journalRoute(
+  facts: RoutingFacts,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  const path = routingJournalFile(env);
+  if (!path) return;
+  await recordRouting(facts, path);
+}
+
 /** Record what a reply did, when a journal is configured. */
 export async function journalRouting(
   facts: RoutingFacts,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<void> {
   const path = journalFile(env);
-  if (!path) return;
-  await recordRouting(facts, path);
+  if (path) await recordRouting(facts, path);
+  await journalRoute(facts, env);
 }
 
 /**
