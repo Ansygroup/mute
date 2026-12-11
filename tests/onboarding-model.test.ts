@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { connectionsUnavailable } from '../src/shared/onboarding.ts';
 import {
   freeChoice,
+  freeEndpointAction,
+  freeEndpointNote,
   modelStepContinue,
   pickProviderHint,
   skipProviderNote,
@@ -50,4 +52,13 @@ test('a provider step with nothing connected offers a way past itself', () => {
   assert.match(skipProviderNote, /can’t answer anything until a provider is connected/);
   assert.match(skipProviderNote, /Settings/);
   assert.doesNotMatch(skipProviderNote, /NOD_[A-Z_]+|API key/i);
+});
+
+test('the chat offers the free endpoint where the dead end is, and says where the words go', () => {
+  assert.match(freeEndpointNote, /without a key/);
+  assert.match(freeEndpointNote, /text\.pollinations\.ai/);
+  assert.match(freeEndpointNote, /outside this machine/);
+  assert.doesNotMatch(freeEndpointNote, /Groq/i);
+  assert.match(freeChoice.hint, /text\.pollinations\.ai/);
+  assert.equal(freeEndpointAction, 'Use the free endpoint');
 });

@@ -488,6 +488,13 @@
 .chat-bottom .model-setup > .brand-glyph {
   display: none;
 }
+.model-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 12px;
+}
 @container model-picker (max-width: 460px) {
   .model-picker-toolbar {
     align-items: stretch;

@@ -32,6 +32,7 @@ import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
 import { integrationMetadata, integrationServices } from '../../shared/integrations';
 import { moreIdeasLine } from '../../shared/sender-apps';
+import { freeEndpointAction, freeEndpointNote } from '../../shared/onboarding-model';
 import { presentationChoices, presentationPick, presentationText } from '../../shared/presentation';
 import { classifyVerificationReply, securityCodeIn } from '../../shared/verification-code';
 import { ChatTools } from '../components/chat-tools';
@@ -50,6 +51,7 @@ import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import { usePageData } from '../hooks/use-page-data';
 import { api, apiResponse, ApiError, errorMessage, post } from '../lib/api';
+import { sessionStore } from '../lib/session';
 import { analyticsForCurrentSession, captureAnalytics } from '../lib/analytics';
 import {
   collapseScreenshotMessages,
@@ -404,6 +406,20 @@ export function Chat({
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
   const trustRefreshKey = state.turns.map((turn) => `${turn.id}:${turn.status}`).join(',');
   const spendingPaused = trust?.limit?.reached === true;
+  const [freeBusy, setFreeBusy] = useState(false);
+  const [freeError, setFreeError] = useState('');
+  async function useFreeEndpoint() {
+    setFreeBusy(true);
+    setFreeError('');
+    try {
+      await sessionStore.update({ freeTier: true });
+      await refresh();
+    } catch (error) {
+      setFreeError(errorMessage(error));
+    } finally {
+      setFreeBusy(false);
+    }
+  }
   const modelSetup = (
     <div className="welcome model-setup">
       <BrandMark />
@@ -412,13 +428,20 @@ export function Chat({
           ? 'Reconnect your model to keep chatting'
           : 'Choose a model to start chatting'}
       </h2>
-      <p className="welcome-note">
-        No eligible provider yet. A free Groq key is enough to start: add it in{' '}
-        {appPages['/settings/models']}, then pick the model it offers.
-      </p>
-      <Button variant="outline" asChild>
-        <a href="/settings/models">Open {appPages['/settings/models']}</a>
-      </Button>
+      <p className="welcome-note">{freeEndpointNote}</p>
+      <div className="model-setup-actions">
+        <Button onClick={() => void useFreeEndpoint()} disabled={freeBusy}>
+          {freeBusy ? 'Turning the free endpoint on…' : freeEndpointAction}
+        </Button>
+        <Button variant="outline" asChild>
+          <a href="/settings/models">Open {appPages['/settings/models']}</a>
+        </Button>
+      </div>
+      {freeError && (
+        <p role="status" className="welcome-note">
+          {freeError}
+        </p>
+      )}
     </div>
   );
   useEffect(() => {

@@ -5,8 +5,18 @@
  */
 export const freeChoice = {
   name: 'Free, no key needed',
-  hint: 'A shared free endpoint. Slower than your own key, and no account to make.',
+  hint: 'A shared free endpoint. Slower than your own key, and what you write goes to text.pollinations.ai.',
 } as const;
+
+/**
+ * What the chat says when nothing can answer yet. The free endpoint is a shared service outside
+ * this machine, so the way out is offered where the person meets the dead end, and it says where
+ * the words go before they are sent.
+ */
+export const freeEndpointNote =
+  'Mute can answer without a key through a shared free endpoint. What you write is sent to text.pollinations.ai, outside this machine; your own key keeps it here.';
+
+export const freeEndpointAction = 'Use the free endpoint';
 
 export const pickProviderHint = 'Pick a provider to continue';
 
