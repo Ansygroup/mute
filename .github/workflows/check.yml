@@ -317,7 +317,22 @@ jobs:
             exit 1
           fi
           pnpm exec agent-browser --version || true
+      - name: Point the browser driver at this checkout
+        run: |
+          driver="$PWD/node_modules/agent-browser/bin/agent-browser-linux-$(node -p process.arch)"
+          test -x "$driver" || { echo "::error::no agent-browser driver at $driver"; exit 1; }
+          printf '#!/bin/sh\nexec %s "$@"\n' "$CHROME_BIN" > "$RUNNER_TEMP/chromium.sh"
+          chmod +x "$RUNNER_TEMP/chromium.sh"
+          echo "driver: $driver"
+          echo "chromium: $CHROME_BIN"
+          {
+            echo "NOD_BROWSER_DRIVER=$driver"
+            echo "NOD_BROWSER_CHROMIUM=$RUNNER_TEMP/chromium.sh"
+          } >> "$GITHUB_ENV"
       - name: Measure the browser acceptance numbers
+        # pipefail matters here: without it `tee` reports its own status and a red test would
+        # Leave this job green, which is the one thing a measurement job must never do.
+        shell: bash -eo pipefail {0}
         env:
           MUTE_ACCEPTANCE: '1'
         run: |
