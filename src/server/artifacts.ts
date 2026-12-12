@@ -54,6 +54,7 @@ export function artifactView(row: Record<string, any>): Artifact {
     name: row.name,
     mimeType: row.mime_type,
     size: row.size,
+    version: Number.isInteger(row.version) ? row.version : 1,
     url: `/api/artifacts/${row.id}`,
   };
 }
@@ -278,16 +279,16 @@ export function createArtifactService(options: {
         const row = existing
           ? (
               await client.query(
-                `UPDATE artifacts SET storage_path=$3,size=$4,mime_type=$5,
+                `UPDATE artifacts SET storage_path=$3,size=$4,mime_type=$5,version=$7,
                    expires_at=CASE WHEN $6 THEN expires_at ELSE NULL END
                  WHERE owner_id=$1 AND id=$2 RETURNING *`,
-                [options.ownerId, id, path, bytes.length, mimeType, source === 'upload'],
+                [options.ownerId, id, path, bytes.length, mimeType, source === 'upload', version],
               )
             ).rows[0]
           : (
               await client.query(
-                `INSERT INTO artifacts(id,owner_id,thread_id,name,mime_type,size,storage_path,expires_at)
-                 VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8 THEN clock_timestamp()+interval '24 hours' END) RETURNING *`,
+                `INSERT INTO artifacts(id,owner_id,thread_id,name,mime_type,size,storage_path,expires_at,version)
+                 VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8 THEN clock_timestamp()+interval '24 hours' END,$9) RETURNING *`,
                 [
                   id,
                   options.ownerId,
@@ -297,6 +298,7 @@ export function createArtifactService(options: {
                   bytes.length,
                   path,
                   temporary,
+                  version,
                 ],
               )
             ).rows[0];
@@ -452,9 +454,9 @@ export function createArtifactService(options: {
         await writeFile(path, bytes, { mode: 0o600, flag: 'wx' });
         const row = (
           await client.query(
-            `UPDATE artifacts SET storage_path=$3,size=$4,mime_type=$5,expires_at=NULL
+            `UPDATE artifacts SET storage_path=$3,size=$4,mime_type=$5,version=$6,expires_at=NULL
              WHERE owner_id=$1 AND id=$2 RETURNING *`,
-            [options.ownerId, id, path, bytes.length, source.mime_type],
+            [options.ownerId, id, path, bytes.length, source.mime_type, next],
           )
         ).rows[0];
         await client.query(

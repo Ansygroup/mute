@@ -12,7 +12,7 @@ const schema = `
   CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text NOT NULL,attachments jsonb NOT NULL DEFAULT '[]');
   CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid REFERENCES threads(id),
     name text NOT NULL,mime_type text NOT NULL,size integer NOT NULL,storage_path text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,deleting_at timestamptz);
+    created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,deleting_at timestamptz,version integer NOT NULL DEFAULT 1);
   CREATE TABLE artifact_versions(id uuid PRIMARY KEY,artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,
     owner_id text NOT NULL,version integer NOT NULL CHECK(version > 0),storage_path text NOT NULL,
     size integer NOT NULL,mime_type text NOT NULL,

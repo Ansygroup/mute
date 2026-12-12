@@ -3,7 +3,7 @@ import { Download, ExternalLink, MapPin, UserRound } from './icons';
 import { contactCards, sharedLocation, type SharedLocation } from '../../shared/channel-content';
 import { textPreviewBytes } from '../lib/attachment-kind';
 import { apiBytes } from '../lib/api';
-import { ownedArtifactUrl } from '../lib/attachment-url';
+import { artifactDisplayUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { Button } from './ui';
 
@@ -121,7 +121,7 @@ export function SharedMessageCard({
         <p>{content.contacts.length - 3} more contacts in the file</p>
       )}
       <Button variant="ghost" size="sm" className="shared-message-download" asChild>
-        <a href={item.url} download={item.name}>
+        <a href={artifactDisplayUrl(item.url)} download={item.name}>
           <Download size={14} aria-hidden="true" />
           {locationFile ? 'Location file' : 'Save contact'}
         </a>

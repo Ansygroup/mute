@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { Copy, Download, List, Plus } from './icons';
+import { Clock, Copy, Download, List, Plus } from './icons';
+import { ArtifactVersions } from './artifact-versions';
 import type { Artifact } from '../../shared/contracts';
 import type { ImagePreview } from './attachment-images';
-import { ownedArtifactUrl } from '../lib/attachment-url';
+import { artifactDisplayUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import { copyImage, selectedText } from '../lib/clipboard';
 import { desktopFileAction, desktopFilesAvailable, nativeFileMenu } from '../lib/desktop';
 import { errorMessage } from '../lib/api';
@@ -213,10 +214,40 @@ export function FileActions({
             </>
           ) : (
             <Button variant="ghost" size="icon" title="Download file" asChild>
-              <a href={artifact.url} download={item.name} aria-label={`Download ${item.name}`}>
+              <a
+                href={artifactDisplayUrl(artifact.url)}
+                download={item.name}
+                aria-label={`Download ${item.name}`}
+              >
                 <Download size={15} />
               </a>
             </Button>
+          )}
+          {artifact.version !== undefined && artifact.version > 1 && (
+            <Popover.Root>
+              <Popover.Trigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Versions of ${item.name}`}
+                  title="Versions"
+                >
+                  <Clock size={15} />
+                </Button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  className="file-action-notice artifact-versions-popover"
+                  data-analytics-private
+                  side="bottom"
+                  align="end"
+                  sideOffset={4}
+                  collisionPadding={12}
+                >
+                  <ArtifactVersions artifact={artifact} />
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
           )}
         </span>
       </Popover.Anchor>
@@ -311,6 +342,7 @@ export function artifactFromPreview(item: ImagePreview): Artifact {
     name: item.name,
     mimeType: item.mimeType ?? 'application/octet-stream',
     size: item.size,
+    ...(item.version === undefined ? {} : { version: item.version }),
     url,
   };
 }
