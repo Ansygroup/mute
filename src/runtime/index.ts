@@ -1,5 +1,12 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
+import {
+  anchorReply,
+  noteDelta,
+  noteSend,
+  replyTiming,
+  replyTimingLine,
+} from '../shared/reply-timing.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
   askedToRemember,
@@ -505,6 +512,7 @@ export function createAgentRuntime(dependencies: {
     const persistedStreams = new Set<string>();
     let streamId: string | undefined;
     let bufferedText = '';
+    const timing = replyTiming(performance.now());
     let streamedText = '';
     let streamSubmitted = false;
     let speakNext = !context.taskContext;
@@ -670,8 +678,10 @@ export function createAgentRuntime(dependencies: {
 
     const flushText = () => {
       if (bufferedText && !stopped && speaks) {
-        if ((speakNext || owed.length) && (taskStartRevision !== requestRevision || owed.length))
+        if ((speakNext || owed.length) && (taskStartRevision !== requestRevision || owed.length)) {
+          noteSend(timing, performance.now(), bufferedText.length);
           context.delta(bufferedText, (streamId ??= randomUUID()));
+        }
         streamedText += bufferedText;
       }
       bufferedText = '';
@@ -1953,6 +1963,7 @@ export function createAgentRuntime(dependencies: {
             streamId = randomUUID();
             modelError = undefined;
             contextExhausted = false;
+            anchorReply(timing, performance.now());
           }
           if (event.type === 'message_end') {
             if (event.status === 'succeeded') {
@@ -2002,6 +2013,8 @@ export function createAgentRuntime(dependencies: {
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
             answered ||= Boolean(event.text.trim());
+            const timingLine = replyTimingLine(context.turnId, timing);
+            if (timingLine) console.log(timingLine);
           }
           if (stopped || !speaks) {
             if (event.type === 'final')
@@ -2015,6 +2028,7 @@ export function createAgentRuntime(dependencies: {
           }
           if (event.type === 'text_delta') {
             streamId ??= randomUUID();
+            noteDelta(timing, performance.now());
             bufferedText += event.text;
             if (/[.!?\n]\s*$/.test(bufferedText)) flushText();
           }
