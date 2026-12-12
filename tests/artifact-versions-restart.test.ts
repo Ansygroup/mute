@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import pg from 'pg';
+import { retryOnRestart } from './helpers/db-retry.ts';
 
 const run = promisify(execFile);
 
@@ -17,7 +18,7 @@ test(
   async (t) => {
     const name = 'test_artifacts_restart_' + randomUUID().replaceAll('-', '');
     const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    await admin.query(`CREATE DATABASE ${name}`);
+    await retryOnRestart(() => admin.query(`CREATE DATABASE ${name}`));
     const databaseUrl = new URL(process.env.TEST_DATABASE_URL!);
     databaseUrl.pathname = `/${name}`;
     const root = await mkdtemp(join(tmpdir(), 'nod-artifact-restart-'));
@@ -27,7 +28,8 @@ test(
       await rm(root, { recursive: true, force: true });
     });
     const database = new pg.Pool({ connectionString: databaseUrl.toString() });
-    await database.query(`
+    await retryOnRestart(() =>
+      database.query(`
       CREATE TABLE threads(id uuid PRIMARY KEY, owner_id text NOT NULL);
       CREATE TABLE messages(id uuid PRIMARY KEY, owner_id text NOT NULL, attachments jsonb NOT NULL DEFAULT '[]');
       CREATE TABLE artifacts(id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid REFERENCES threads(id),
@@ -39,17 +41,20 @@ test(
         version integer NOT NULL CHECK (version > 0), storage_path text NOT NULL, size integer NOT NULL,
         mime_type text NOT NULL, source text NOT NULL CHECK (source IN ('upload','publish','store','restore')), sha256 text,
         created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (artifact_id, version));
-    `);
+    `),
+    );
     await database.end();
     const helper = join(import.meta.dirname, 'helpers', 'artifact-restart.ts');
     const child = (mode: string) =>
-      run(
-        globalThis.process.execPath,
-        ['--import', 'tsx', helper, mode, databaseUrl.toString(), root],
-        {
-          timeout: 60_000,
-        },
-      ).then((result) => JSON.parse(result.stdout.trim().split('\n').at(-1)!));
+      retryOnRestart(() =>
+        run(
+          globalThis.process.execPath,
+          ['--import', 'tsx', helper, mode, databaseUrl.toString(), root],
+          {
+            timeout: 60_000,
+          },
+        ).then((result) => JSON.parse(result.stdout.trim().split('\n').at(-1)!)),
+      );
 
     const written = await child('write');
     assert.equal(written.sameArtifact, true);
