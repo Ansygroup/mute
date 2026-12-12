@@ -662,8 +662,13 @@ export async function watchCall(
   let firstDelta: number | undefined;
   let outChars = 0;
   let outTokens: number | undefined;
+  let pending = '';
   const readContent = (chunk: string) => {
-    for (const line of chunk.split('\n')) {
+    pending += chunk;
+    const lines = pending.split('\n');
+    // The last piece may be half an event, so it waits for the next read instead of being dropped.
+    pending = lines.pop() ?? '';
+    for (const line of lines) {
       const trimmed = line.trim();
       if (!trimmed.startsWith('data:')) continue;
       const payload = trimmed.slice(5).trim();
@@ -678,7 +683,7 @@ export async function watchCall(
         if (parsed.usage?.completion_tokens !== undefined)
           outTokens = parsed.usage.completion_tokens;
       } catch {
-        // A chunk that is not one whole event is counted by the next read of the same event.
+        // A line that is not one whole event is counted by the next read of the same event.
       }
     }
   };
