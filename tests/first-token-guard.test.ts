@@ -48,7 +48,7 @@ test('a stream that answers at once reaches the caller unchanged', async () => {
   }
 });
 
-test('a stream that stays silent is dropped and retried once', async () => {
+test('a stream that stays silent is dropped and repeated, then runs unguarded', async () => {
   const lines: string[] = [];
   const original = globalThis.fetch;
   let calls = 0;
@@ -64,13 +64,18 @@ test('a stream that stays silent is dropped and retried once', async () => {
   );
   try {
     const response = await globalThis.fetch(url, { method: 'POST', body });
-    assert.equal(calls, 2, 'the call is repeated once');
-    assert.equal(response.status, 429);
-    assert.equal(response.headers.get('x-provider-busy'), '1');
+    assert.equal(calls, 3, 'two guarded calls and one unguarded');
+    assert.equal(
+      response.status,
+      200,
+      'a slow provider still answers rather than failing the turn',
+    );
+    assert.match(await response.text(), /late/);
     const silent = lines.filter((line) => line.startsWith('[first-token]'));
-    assert.equal(silent.length, 2);
+    assert.equal(silent.length, 3);
     assert.match(silent[0]!, /silent=60ms attempt=1 of 2/);
     assert.match(silent[1]!, /attempt=2 of 2/);
+    assert.match(silent[2]!, /one more call without the guard/);
   } finally {
     restore();
     globalThis.fetch = original;

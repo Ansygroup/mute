@@ -801,19 +801,26 @@ export function instrumentFetch(
       : { ...init, signal: AbortSignal.timeout(providerWaitLimitMs) };
     const attempt = async () => {
       let silent = 0;
+      let guarded = true;
       for (let tries = 0; ; tries += 1) {
         let response = await handle(input, bounded);
-        if (response.status !== 429 && isEventStream(response)) {
-          const guarded = await firstEventWithin(response, firstTokenMs);
-          if (!guarded) {
+        if (guarded && response.status !== 429 && isEventStream(response)) {
+          const first = await firstEventWithin(response, firstTokenMs);
+          if (!first) {
             silent += 1;
             log(
               `[first-token] ${host} silent=${firstTokenMs}ms attempt=${silent} of ${firstTokenRetries + 1}`,
             );
-            if (silent > firstTokenRetries) throw new ProviderBusy(host, Date.now() - started);
+            if (silent > firstTokenRetries) {
+              // The guard has had its attempts. A provider that answers slowly is still a provider
+              // That answers, so the last call runs unguarded rather than turning the turn into a
+              // Failure the person has to read.
+              guarded = false;
+              log(`[first-token] ${host} still silent, one more call without the guard`);
+            }
             continue;
           }
-          response = guarded;
+          response = first;
         }
         if (response.status !== 429 || tries >= retryBackoffMs.length) return response;
         const wait = retryBackoffMs[tries]!;
