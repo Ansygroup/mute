@@ -3047,7 +3047,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           )),
           ...(source ? { source } : {}),
         };
-        if (kept) captured.add(artifact.id);
+        captured.add(artifact.id);
         if (publish)
           await insertAssistantMessage(
             client,
@@ -3405,7 +3405,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
               kept,
             ),
           );
-          if (kept) captured.add(artifact.id);
+          captured.add(artifact.id);
           published.set(
             posix.resolve(
               `/workspace/${threadId}${taskContext ? `/tasks/${taskContext.id}` : ''}`,
