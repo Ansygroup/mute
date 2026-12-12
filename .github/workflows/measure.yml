@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     # Three memory samples on an idle server (boot, 5 minutes, 15 minutes) add ten
     # minutes of deliberate sleep, so the job needs more room than the old 45.
-    timeout-minutes: 60
+    timeout-minutes: 150
     services:
       postgres:
         image: postgres:16-alpine

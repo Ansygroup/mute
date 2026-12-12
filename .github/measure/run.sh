@@ -204,6 +204,12 @@ if [ -n "$ready_ms" ]; then
   if [ "$mode" = production ]; then
     sleep 600
     memory_sample after_15min
+    # A ten-minute sample said "no growth"; that cannot clear a leak whose cycle is longer.
+    # The hour is the row that can: four idle samples, 5, 15, 30 and 60 minutes in.
+    sleep 900
+    memory_sample after_30min
+    sleep 1800
+    memory_sample after_60min
   fi
 else
   idle_rss=""
