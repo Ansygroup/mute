@@ -66,6 +66,7 @@ import {
   replyFileReferences,
   type ArtifactService,
 } from './artifacts.ts';
+import { captureDecision, createCaptureBudget } from './artifact-capture.ts';
 import type { SpeechService } from './speech.ts';
 import type { GeneratedAudio } from '../ports/speech.ts';
 import type { PreviewImage } from '../ports/link-preview.ts';
@@ -2515,6 +2516,20 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     'failed';
   let waitingReason: 'question' | 'approval' | 'credentials' | undefined;
   let limited = false;
+  // Files the turn publishes are drafts until the turn ends. A task that fails leaves nothing in the file list, while the message that showed the file is already written.
+  const captured = new Set<string>();
+  const captureBudget = createCaptureBudget();
+  const capture = (name: string, source?: string, path?: string) => {
+    const policy = captureDecision({ name, source, path });
+    const decision = policy.captured ? captureBudget.take() : policy;
+    if (!decision.captured)
+      logFailure('artifact_capture_skipped', new Error(decision.reason), {
+        threadId,
+        turnId,
+        name,
+      });
+    return decision.captured;
+  };
   let failure: 'model' | 'offline' | 'unknown' = 'unknown';
   let modelFailure: ModelFailure = { kind: 'unknown' };
   let modelOutput = false;
@@ -3016,10 +3031,23 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     ) => {
       const artifact = await current(async (client) => {
         attachmentsStored += 1;
+        const kept = capture(name, source);
         const artifact = {
-          ...(await artifacts.storeArtifact(Buffer.from(bytes), name, mimeType, threadId, client)),
+          ...(await artifacts.storeArtifact(
+            Buffer.from(bytes),
+            name,
+            mimeType,
+            threadId,
+            client,
+            undefined,
+            false,
+            'store',
+            'draft',
+            kept,
+          )),
           ...(source ? { source } : {}),
         };
+        captured.add(artifact.id);
         if (publish)
           await insertAssistantMessage(
             client,
@@ -3362,6 +3390,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           const bytes = Buffer.from(
             await read(threadId, resolved.relativePath, fileBytes, 'publication'),
           );
+          const kept = capture(resolved.fileName, undefined, resolved.relativePath);
           const artifact = await current((client) =>
             artifacts.storeArtifact(
               bytes,
@@ -3372,8 +3401,11 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
               undefined,
               false,
               'publish',
+              'draft',
+              kept,
             ),
           );
+          captured.add(artifact.id);
           published.set(
             posix.resolve(
               `/workspace/${threadId}${taskContext ? `/tasks/${taskContext.id}` : ''}`,
@@ -3796,6 +3828,20 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
   } finally {
     clearInterval(leaseTimer);
     clearTimeout(wallClockTimer);
+    if (captured.size)
+      try {
+        const status = (
+          await pool.query('SELECT status FROM turns WHERE id=$1 AND owner_id=$2', [
+            turnId,
+            ownerId,
+          ])
+        ).rows[0]?.status as string | undefined;
+        if (status === 'succeeded' || status === 'waiting')
+          await artifacts.promoteArtifacts([...captured]);
+        else await artifacts.abandonArtifacts([...captured]);
+      } catch (error) {
+        logFailure('turn_artifact_settle_failed', error, { threadId, turnId });
+      }
     if (signal.aborted && !stopping && !timedOut && !leaseLost)
       await cancellationTransaction((client) =>
         client.query(

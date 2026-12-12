@@ -584,6 +584,11 @@ test(
       interruptedText;
     const dependencies: ThreadDependencies = {
       browserStep: async () => 'run',
+      readArtifact: async (threadId: string, path: string, maxBytes: number) => {
+        const bytes = await readFile(join(root, 'workspaces', threadId, path));
+        if (bytes.length > maxBytes) throw new Error('Synthetic file is too large.');
+        return bytes;
+      },
       taskChecks: (threadId) => tasks.resumeDue(threadId),
       analytics: captureAnalytics,
       currentModel: () => ({
@@ -645,6 +650,17 @@ test(
           await context.reply('The synthetic answer is ready.');
           await context.reply('Should I compare the other options?');
           return { status: 'succeeded', spokenReply: 'The synthetic answer is ready.' };
+        }
+        if (context.prompt === 'capture fixture' || context.prompt === 'capture failure fixture') {
+          for (const name of ['report.txt', 'table.csv', 'slides.pptx']) {
+            await writeFile(join(context.workspacePath, name), `synthetic ${name}`);
+            await context.publish(name);
+          }
+          await context.publish('report.txt');
+          await context.publishScreenshot!(Buffer.from('synthetic screenshot'), 'check.png');
+          if (context.prompt === 'capture failure fixture')
+            throw new Error('Synthetic runtime failure.');
+          return { status: 'succeeded' };
         }
         if (context.prompt === 'audio-workspace-link-fixture') {
           await writeFile(join(context.workspacePath, 'spoken-update.txt'), 'Synthetic update');
@@ -2282,6 +2298,66 @@ test(
           );
         },
       );
+
+      await t.test('a task captures the three files it delivered and nothing else', async () => {
+        const currentThread = (await thread.activeThread()).id;
+        const since = new Date();
+        const rows = () =>
+          db.pool
+            .query(
+              'SELECT name,visibility,captured,version,expires_at FROM artifacts WHERE owner_id=$1 AND thread_id=$2 AND created_at>=$3 ORDER BY name',
+              [ownerId, currentThread, since],
+            )
+            .then((result) => result.rows as Record<string, any>[]);
+        const { turnId } = await thread.submitUserMessage('capture fixture', [], {
+          channel: 'web',
+        });
+        await waitFor(async () => {
+          const settled = await rows();
+          return (
+            settled.length >= 4 &&
+            settled.filter((row) => row.captured).every((row) => row.visibility === 'published')
+          );
+        });
+        await waitFor(async () => {
+          const status = (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId]))
+            .rows[0]?.status;
+          return status === 'succeeded';
+        });
+        const captured = (await rows()).filter((row) => row.captured);
+        assert.deepEqual(
+          captured.map((row) => row.name),
+          ['report.txt', 'slides.pptx', 'table.csv'],
+        );
+        assert.ok(captured.every((row) => row.visibility === 'published'));
+        assert.ok(captured.every((row) => row.version === 1));
+        assert.deepEqual(
+          (await rows()).filter((row) => !row.captured).map((row) => row.name),
+          ['check.png'],
+        );
+
+        const failureSince = new Date();
+        const failure = await thread.submitUserMessage('capture failure fixture', [], {
+          channel: 'web',
+        });
+        await waitFor(async () => {
+          const status = (
+            await db.pool.query('SELECT status FROM turns WHERE id=$1', [failure.turnId])
+          ).rows[0]?.status;
+          return status !== 'running' && status !== 'queued';
+        });
+        const afterFailure = (
+          await db.pool.query(
+            'SELECT name,visibility FROM artifacts WHERE owner_id=$1 AND thread_id=$2 AND created_at>=$3',
+            [ownerId, currentThread, failureSince],
+          )
+        ).rows as { name: string; visibility: string }[];
+        assert.equal(
+          afterFailure.filter((row) => row.visibility === 'published').length,
+          0,
+          'a failed task publishes nothing',
+        );
+      });
 
       await t.test(
         'a transient model failure requeues the turn and the retry answers once',

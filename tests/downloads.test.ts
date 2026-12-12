@@ -424,7 +424,7 @@ test(
     });
     try {
       await database.query(
-        `CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL); CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid REFERENCES threads(id),name text NOT NULL CHECK(name <> 'reject'),mime_type text NOT NULL,size integer NOT NULL,storage_path text NOT NULL,expires_at timestamptz,deleting_at timestamptz,version integer NOT NULL DEFAULT 1); CREATE TABLE artifact_versions(id uuid PRIMARY KEY,artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,owner_id text NOT NULL,version integer NOT NULL,storage_path text NOT NULL,size integer NOT NULL,mime_type text NOT NULL,source text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(artifact_id,version))`,
+        `CREATE TABLE threads(id uuid PRIMARY KEY,owner_id text NOT NULL); CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid REFERENCES threads(id),name text NOT NULL CHECK(name <> 'reject'),mime_type text NOT NULL,size integer NOT NULL,storage_path text NOT NULL,expires_at timestamptz,deleting_at timestamptz,version integer NOT NULL DEFAULT 1,visibility text NOT NULL,captured boolean NOT NULL); CREATE TABLE artifact_versions(id uuid PRIMARY KEY,artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,owner_id text NOT NULL,version integer NOT NULL,storage_path text NOT NULL,size integer NOT NULL,mime_type text NOT NULL,source text NOT NULL,sha256 text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(artifact_id,version))`,
       );
       const thread = randomUUID();
       const foreignThread = randomUUID();
@@ -521,10 +521,10 @@ test(
       CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text NOT NULL,attachments jsonb NOT NULL DEFAULT '[]');
       CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid REFERENCES threads(id),
         name text NOT NULL,mime_type text NOT NULL,size integer NOT NULL,storage_path text NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,deleting_at timestamptz,version integer NOT NULL DEFAULT 1);
+        created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,deleting_at timestamptz,version integer NOT NULL DEFAULT 1,visibility text NOT NULL,captured boolean NOT NULL);
       CREATE TABLE artifact_versions(id uuid PRIMARY KEY,artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,owner_id text NOT NULL,
         version integer NOT NULL,storage_path text NOT NULL,size integer NOT NULL,mime_type text NOT NULL,
-        source text NOT NULL,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(artifact_id,version));
+        source text NOT NULL,sha256 text,created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(artifact_id,version));
     `);
 
     await t.test(
