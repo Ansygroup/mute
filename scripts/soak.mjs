@@ -9,6 +9,7 @@
 // Leaves the rows it already wrote and the next leg starts a fresh server on the same artifact.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -40,11 +41,33 @@ async function json(path, init = {}) {
   return text ? JSON.parse(text) : undefined;
 }
 
-const threadId = async () => (await json('/api/state'))?.thread?.id;
+// `/api/state` returns the id at the top level. Reading `state.thread.id` gave undefined, and every
+// Exchange then asked for `?threadId=undefined`, which the server refused with a 400. The leg ran
+// Five hours and forty-five minutes that way, sent nothing, and still reported success.
+export const threadIdFrom = (state) => state?.threadId;
+
+// How many exchanges the leg was meant to make in the time it was given.
+export const plannedExchanges = (minutes, everyMs) =>
+  Math.max(1, Math.floor((minutes * 60_000) / everyMs));
+
+// The leg fails for one of two reasons, and they are not the same reason: fewer exchanges than it
+// Planned means the measurement is invalid (the tool broke), while a leg that made its exchanges and
+// Mostly failed means the measurement is valid and the product broke. Both exit 1; the message says
+// Which, because a green job for either one hides the wrong story.
+export const answerFloor = 0.9;
+
+export const legVerdict = (planned, sent, ok) => {
+  if (sent < planned) return { code: 1, reason: 'invalid' };
+  if (sent === 0 || ok / sent < answerFloor) return { code: 1, reason: 'product' };
+  return { code: 0, reason: 'ok' };
+};
+
+const threadId = async () => threadIdFrom(await json('/api/state'));
 
 /** Sends one message and waits for the assistant message that answers it. */
 async function turn(text, attachmentIds = []) {
   const thread = await threadId();
+  if (!thread) throw new Error('no thread id: /api/state returned no threadId');
   const before = (await json(`/api/messages?threadId=${thread}`)).messages ?? [];
   const known = new Set(before.map((one) => one.id));
   const started = Date.now();
@@ -253,7 +276,9 @@ async function main() {
   );
   if (withCapabilities) await capabilities();
   const stopAt = Date.now() + minutes * 60_000;
+  const planned = plannedExchanges(minutes, every);
   let sent = 0;
+  let ok = 0;
   let failed = 0;
   while (Date.now() < stopAt) {
     const question = `Soak turn ${sent + 1}: in one short sentence, what is ${sent + 1} plus ${sent + 1}?`;
@@ -261,6 +286,7 @@ async function main() {
     try {
       const answer = await turn(question);
       sent += 1;
+      ok += 1;
       record({ kind: 'turn', n: sent, ms: answer.ms, ok: true, replyChars: answer.text.length });
     } catch (error) {
       failed += 1;
@@ -275,12 +301,28 @@ async function main() {
     const pause = every - (Date.now() - started);
     if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
   }
-  record({ kind: 'summary', sent, failed });
-  console.log(JSON.stringify({ out, sent, failed }));
+  const verdict = legVerdict(planned, sent, ok);
+  // Said on the row itself, not only in a review: the six capability checks are recorded and do not
+  // Decide the verdict, so a green leg must not be read as "all six were measured".
+  const capabilities = 'not gated';
+  record({ kind: 'summary', planned, sent, ok, failed, verdict: verdict.reason, capabilities });
+  console.log(
+    JSON.stringify({ out, planned, sent, ok, failed, verdict: verdict.reason, capabilities }),
+  );
+  if (verdict.code !== 0) {
+    const why =
+      verdict.reason === 'invalid'
+        ? `invalid measurement: sent=${sent} planned=${planned} failed=${failed} - the leg did not run the exchanges it planned`
+        : `product failure: sent=${sent} ok=${ok} failed=${failed} planned=${planned} - answered below the ${answerFloor} floor`;
+    console.error(why);
+    process.exit(verdict.code);
+  }
 }
 
-main().catch((error) => {
-  record({ kind: 'fatal', error: String(error).slice(0, 500) });
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    record({ kind: 'fatal', error: String(error).slice(0, 500) });
+    console.error(error);
+    process.exit(1);
+  });
+}
