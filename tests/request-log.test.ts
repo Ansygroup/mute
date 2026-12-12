@@ -133,7 +133,12 @@ test('a failed request is counted and logged with its status', async () => {
     method: 'POST',
     body: '{}',
   });
-  assert.deepEqual(logged, ['[request] groq.example.test failed 413 at 2 characters']);
+  // A refused call now leaves two lines: the tally, and a call line carrying the status, so a 429
+  // Reads as a provider refusal instead of an unexplained gap.
+  assert.deepEqual(logged, [
+    '[call] groq.example.test turn=- idx=- model=? stream=no prompt_chars=2 first_delta=none total=0ms out_tokens=none out_chars=0 status=413 msgs=[none]',
+    '[request] groq.example.test failed 413 at 2 characters',
+  ]);
   assert.deepEqual(requestTallies.get('groq.example.test'), {
     requests: 1,
     overLimit: 0,

@@ -636,6 +636,8 @@ export type CallTiming = {
   total: number;
   outTokens?: number;
   outChars: number;
+  /** The provider's HTTP status; absent means the call came back ok. */
+  status?: number;
 };
 
 // One line per model call. The gap between the first token and the total is what separates a model
@@ -645,7 +647,8 @@ export function callLine(host: string, facts: CallFacts, timing: CallTiming, idx
   const turn = currentTurnId() ?? '-';
   const first = timing.firstDelta === undefined ? 'none' : `${timing.firstDelta}ms`;
   const tokens = timing.outTokens === undefined ? 'none' : String(timing.outTokens);
-  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} stream=${facts.stream ? 'yes' : 'no'} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} msgs=[${facts.byRole}]`;
+  const status = timing.status === undefined ? 'ok' : String(timing.status);
+  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} stream=${facts.stream ? 'yes' : 'no'} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} status=${status} msgs=[${facts.byRole}]`;
 }
 
 // Reads a copy of the response to time the first token and count what came back, without taking
@@ -892,6 +895,17 @@ export function instrumentFetch(
       lastCallAt.set(provider, Date.now());
     }
     const response = await original(input as never, send as never);
+    // A refused call is still a call that happened, and its status is the only thing that says
+    // Whether the provider or Mute is the reason: a 429 here is quota, not a broken turn.
+    if (facts && !response.ok)
+      log(
+        callLine(
+          provider,
+          facts,
+          { total: Date.now() - callStarted, outChars: 0, status: response.status },
+          callIdx,
+        ),
+      );
     if (facts && response.ok)
       void watchCall(response, facts, provider, callStarted, callIdx, log).catch(() => {});
     // The host's own answer sets the next gap: a refusal doubles it, a success puts it back.

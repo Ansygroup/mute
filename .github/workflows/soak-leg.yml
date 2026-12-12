@@ -74,7 +74,8 @@ jobs:
           extra=""
           if [ "${{ inputs.leg }}" = "1" ]; then extra="--capabilities"; fi
           node scripts/soak.mjs --base http://127.0.0.1:4310 --token "$NOD_AUTH_TOKEN" \
-            --minutes 345 --every 300 --out soak/leg-${{ inputs.leg }}.jsonl $extra
+            --minutes 345 --every 300 --out soak/leg-${{ inputs.leg }}.jsonl \
+            --log soak/server-leg-${{ inputs.leg }}.log $extra
       - name: Keep the leg
         if: always()
         uses: actions/upload-artifact@v4

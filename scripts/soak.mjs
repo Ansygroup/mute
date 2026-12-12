@@ -7,7 +7,7 @@
 //
 // The server is booted by the workflow; this script only speaks HTTP to it, so a leg that dies
 // Leaves the rows it already wrote and the next leg starts a fresh server on the same artifact.
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -21,6 +21,9 @@ const token = option('token', process.env.NOD_AUTH_TOKEN ?? '');
 const minutes = Number(option('minutes', '345'));
 const every = Number(option('every', '300')) * 1000;
 const out = option('out', 'soak/leg.jsonl');
+// The leg job boots the server and keeps its log beside the artifact, so the quota refusals the
+// Provider wrote there are the one place a leg can learn it was blocked rather than broken.
+const serverLog = option('log', '');
 const withCapabilities = argv.includes('--capabilities');
 const turnLimitMs = 180_000;
 
@@ -56,11 +59,19 @@ export const plannedExchanges = (minutes, everyMs) =>
 // Which, because a green job for either one hides the wrong story.
 export const answerFloor = 0.9;
 
-export const legVerdict = (planned, sent, ok) => {
+// A provider that refused the calls is not a product failure: the leg was blocked before Mute could
+// Answer, so it gets its own reason and its own message. Quota has to account for at least as many
+// Exchanges as the leg lost (unsent or unanswered) before it can explain the shortfall.
+export const legVerdict = (planned, sent, ok, quota = 0) => {
+  const lost = Math.max(planned - sent, sent - ok);
+  if (lost > 0 && quota > 0 && quota >= lost) return { code: 1, reason: 'quota' };
   if (sent < planned) return { code: 1, reason: 'invalid' };
   if (sent === 0 || ok / sent < answerFloor) return { code: 1, reason: 'product' };
   return { code: 0, reason: 'ok' };
 };
+
+/** How many model calls the provider refused for quota, read off the server log. */
+export const quotaRefusals = (text) => (text.match(/\[call\][^\n]*status=429/g) ?? []).length;
 
 const threadId = async () => threadIdFrom(await json('/api/state'));
 
@@ -301,19 +312,40 @@ async function main() {
     const pause = every - (Date.now() - started);
     if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
   }
-  const verdict = legVerdict(planned, sent, ok);
+  const quota = serverLog ? quotaRefusals(readFileSync(serverLog, 'utf8')) : 0;
+  const verdict = legVerdict(planned, sent, ok, quota);
   // Said on the row itself, not only in a review: the six capability checks are recorded and do not
   // Decide the verdict, so a green leg must not be read as "all six were measured".
   const capabilities = 'not gated';
-  record({ kind: 'summary', planned, sent, ok, failed, verdict: verdict.reason, capabilities });
+  record({
+    kind: 'summary',
+    planned,
+    sent,
+    ok,
+    failed,
+    quota,
+    verdict: verdict.reason,
+    capabilities,
+  });
   console.log(
-    JSON.stringify({ out, planned, sent, ok, failed, verdict: verdict.reason, capabilities }),
+    JSON.stringify({
+      out,
+      planned,
+      sent,
+      ok,
+      failed,
+      quota,
+      verdict: verdict.reason,
+      capabilities,
+    }),
   );
   if (verdict.code !== 0) {
     const why =
-      verdict.reason === 'invalid'
-        ? `invalid measurement: sent=${sent} planned=${planned} failed=${failed} - the leg did not run the exchanges it planned`
-        : `product failure: sent=${sent} ok=${ok} failed=${failed} planned=${planned} - answered below the ${answerFloor} floor`;
+      verdict.reason === 'quota'
+        ? `provider quota blocked the leg: planned=${planned} sent=${sent} ok=${ok} failed=${failed} status429=${quota} - Mute was not given the calls`
+        : verdict.reason === 'invalid'
+          ? `invalid measurement: sent=${sent} planned=${planned} failed=${failed} - the leg did not run the exchanges it planned`
+          : `product failure: sent=${sent} ok=${ok} failed=${failed} planned=${planned} - answered below the ${answerFloor} floor`;
     console.error(why);
     process.exit(verdict.code);
   }
