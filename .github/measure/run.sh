@@ -28,6 +28,10 @@ baselines="$(cd "$(dirname "$0")" && pwd)/baselines.json"
 mkdir -p "$out"
 base="http://127.0.0.1:4310"
 log="$out/server-$mode.log"
+# Events that report a decision, not a failure. A tool schema the model could not satisfy is
+# printed on purpose so the shape can be inspected, and counting it as an error made the row
+# read four failures that never happened.
+informational_events='tool_schema'
 steps="$out/steps-$mode.txt"
 token="${NOD_AUTH_TOKEN:-measuretoken0123456789abcdefghijklmnopqrstuvwxyz}"
 task_text="${MEASURE_TASK:-Reply with the single word: ready}"
@@ -226,7 +230,8 @@ say "baseline $mode: fs_event ${boot_fs_event:-?} (max $fs_max), handles ${boot_
   grep -oE '\b(ERROR|WARN|WARNING|FATAL|CRITICAL|error|warn|fatal)\b' "$log" 2>/dev/null |
     tr '[:lower:]' '[:upper:]' | sed 's/WARNING/WARN/;s/CRITICAL/FATAL/' | sort | uniq -c |
     awk '{printf "%s=%s ", $2, $1}'
-  grep -oE '"event":"[^"]+"' "$log" 2>/dev/null | sort | uniq -c |
+  grep -oE '"event":"[^"]+"' "$log" 2>/dev/null |
+    grep -vE "\"event\":\"($informational_events)\"" | sort | uniq -c |
     awk -F'"' '{printf "%s=%s ", $4, $1}'
   grep -icE 'could not close|failed to|unhandled|exception' "$log" 2>/dev/null |
     awk '$1>0 {printf "failed_lines=%s ", $1}'
