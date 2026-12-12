@@ -1,0 +1,49 @@
+name: soak
+
+# The 24-hour conversation soak: a real server, a real conversation, every interruption a row.
+#
+# GitHub stops a hosted job at six hours, so the day is four legs of five and three quarter hours,
+# each starting a fresh server on the same data root and handing its log to the next through an
+# artifact. Four restarts are not a compromise: a restart is one of the interruptions the owner
+# asked to have recorded separately.
+#
+# Started by a push, because a workflow dispatch returns 403 for this repository's token.
+
+on:
+  push:
+    paths:
+      - '.github/workflows/soak.yml'
+      - 'scripts/soak.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soak
+  cancel-in-progress: false
+
+jobs:
+  leg-1:
+    uses: ./.github/workflows/soak-leg.yml
+    with:
+      leg: '1'
+      previous: ''
+  leg-2:
+    needs: leg-1
+    uses: ./.github/workflows/soak-leg.yml
+    with:
+      leg: '2'
+      previous: 'soak-1'
+  leg-3:
+    needs: leg-2
+    uses: ./.github/workflows/soak-leg.yml
+    with:
+      leg: '3'
+      previous: 'soak-1,soak-2'
+  leg-4:
+    needs: leg-3
+    uses: ./.github/workflows/soak-leg.yml
+    with:
+      leg: '4'
+      previous: 'soak-1,soak-2,soak-3'

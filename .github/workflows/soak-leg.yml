@@ -1,0 +1,88 @@
+name: soak leg
+
+# One leg of the 24-hour soak. The caller passes which leg this is and which earlier legs' logs to
+# Carry forward, so the final artifact holds the whole day in order.
+
+on:
+  workflow_call:
+    inputs:
+      leg:
+        required: true
+        type: string
+      previous:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    # Five and three quarter hours of conversation plus the boot, with room to write the log.
+    timeout-minutes: 380
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: mute
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/mute
+      NOD_AUTH_TOKEN: soaktoken0123456789abcdefghijklmnopqrstuvwxyz
+      NOD_DATA_ROOT: ${{ github.workspace }}/.soak-data
+      PORT: '4310'
+      NODE_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Carry the earlier legs forward
+        if: inputs.previous != ''
+        uses: actions/download-artifact@v4
+        with:
+          path: soak
+          pattern: ${{ inputs.previous == 'soak-1' && 'soak-1' || 'soak-*' }}
+          merge-multiple: true
+      - name: Boot the server
+        run: |
+          mkdir -p .soak-data soak
+          nohup pnpm exec tsx src/server/index.ts > soak/server-leg-${{ inputs.leg }}.log 2>&1 &
+          for i in $(seq 1 180); do
+            grep -q 'is ready at' soak/server-leg-${{ inputs.leg }}.log && break
+            sleep 2
+          done
+          grep -q 'is ready at' soak/server-leg-${{ inputs.leg }}.log || {
+            echo "::error::the server did not report ready"
+            tail -n 60 soak/server-leg-${{ inputs.leg }}.log
+            exit 1
+          }
+          grep -o 'is ready at[^ ]*' soak/server-leg-${{ inputs.leg }}.log || true
+      - name: Converse for one leg
+        run: |
+          extra=""
+          if [ "${{ inputs.leg }}" = "1" ]; then extra="--capabilities"; fi
+          node scripts/soak.mjs --base http://127.0.0.1:4310 --token "$NOD_AUTH_TOKEN" \
+            --minutes 345 --every 300 --out soak/leg-${{ inputs.leg }}.jsonl $extra
+      - name: Keep the leg
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-${{ inputs.leg }}
+          path: soak/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop the server
+        if: always()
+        run: pkill -f 'tsx src/server/index.ts' || true

@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// One leg of the 24-hour conversation soak: talk to a running Mute the way a person would, and
+// Record every exchange so an interruption is a row with a reason rather than a gap.
+//
+// Usage: node scripts/soak.mjs --base http://127.0.0.1:4310 --token TOKEN --minutes 345 \
+//     --out soak/leg-1.jsonl [--every 300] [--capabilities]
+//
+// The server is booted by the workflow; this script only speaks HTTP to it, so a leg that dies
+// Leaves the rows it already wrote and the next leg starts a fresh server on the same artifact.
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+const argv = process.argv.slice(2);
+const option = (name, fallback) => {
+  const at = argv.indexOf(`--${name}`);
+  return at >= 0 && argv[at + 1] !== undefined ? argv[at + 1] : fallback;
+};
+const base = option('base', 'http://127.0.0.1:4310').replace(/\/$/, '');
+const token = option('token', process.env.NOD_AUTH_TOKEN ?? '');
+const minutes = Number(option('minutes', '345'));
+const every = Number(option('every', '300')) * 1000;
+const out = option('out', 'soak/leg.jsonl');
+const withCapabilities = argv.includes('--capabilities');
+const turnLimitMs = 180_000;
+
+const headers = { authorization: `Bearer ${token}` };
+const record = (row) => {
+  mkdirSync(dirname(out), { recursive: true });
+  appendFileSync(out, `${JSON.stringify({ at: new Date().toISOString(), ...row })}\n`);
+};
+
+async function json(path, init = {}) {
+  const response = await fetch(`${base}${path}`, {
+    ...init,
+    headers: { ...headers, ...init.headers },
+  });
+  const text = await response.text();
+  if (!response.ok)
+    throw new Error(`${init.method ?? 'GET'} ${path} -> ${response.status}: ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : undefined;
+}
+
+const threadId = async () => (await json('/api/state'))?.thread?.id;
+
+/** Sends one message and waits for the assistant message that answers it. */
+async function turn(text, attachmentIds = []) {
+  const thread = await threadId();
+  const before = (await json(`/api/messages?threadId=${thread}`)).messages ?? [];
+  const known = new Set(before.map((one) => one.id));
+  const started = Date.now();
+  await json('/api/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text, threadId: thread, attachmentIds }),
+  });
+  let last = '';
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const rows = (await json(`/api/messages?threadId=${thread}`)).messages ?? [];
+    const answer = rows.find((one) => !known.has(one.id) && one.role === 'assistant' && one.text);
+    if (answer) return { ms: Date.now() - started, text: answer.text, at: answer.createdAt };
+    const failed = rows.find((one) => !known.has(one.id) && one.role === 'assistant' && !one.text);
+    if (failed) last = JSON.stringify(failed).slice(0, 200);
+    if (Date.now() - started > turnLimitMs)
+      throw new Error(`no answer in ${turnLimitMs}ms ${last}`);
+  }
+}
+
+/** A tiny but real file of each kind, so a capability is tested by a real upload and a real read. */
+function sampleFiles() {
+  const pdf = Buffer.from(
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n' +
+      '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+  );
+  const word = (() => {
+    const name = 'word/document.xml';
+    const body =
+      '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>soak word file</w:t></w:r></w:p></w:body></w:document>';
+    const files = [
+      [
+        '[Content_Types].xml',
+        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+      ],
+      [name, body],
+    ];
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+    for (const [entry, content] of files) {
+      const data = Buffer.from(content);
+      const name = Buffer.from(entry);
+      const crc = crc32(data);
+      const local = Buffer.alloc(30);
+      local.writeUInt32LE(0x04034b50, 0);
+      local.writeUInt16LE(20, 4);
+      local.writeUInt32LE(crc, 14);
+      local.writeUInt32LE(data.length, 18);
+      local.writeUInt32LE(data.length, 22);
+      local.writeUInt16LE(name.length, 26);
+      chunks.push(local, name, data);
+      const dir = Buffer.alloc(46);
+      dir.writeUInt32LE(0x02014b50, 0);
+      dir.writeUInt16LE(20, 4);
+      dir.writeUInt16LE(20, 6);
+      dir.writeUInt32LE(crc, 16);
+      dir.writeUInt32LE(data.length, 20);
+      dir.writeUInt32LE(data.length, 24);
+      dir.writeUInt16LE(name.length, 28);
+      dir.writeUInt32LE(offset, 42);
+      central.push(dir, name);
+      offset += local.length + name.length + data.length;
+    }
+    const dir = Buffer.concat(central);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(files.length, 8);
+    end.writeUInt16LE(files.length, 10);
+    end.writeUInt32LE(dir.length, 12);
+    end.writeUInt32LE(offset, 16);
+    return Buffer.concat([...chunks, dir, end]);
+  })();
+  return [
+    ['pdf', 'soak.pdf', 'application/pdf', pdf],
+    [
+      'word',
+      'soak.docx',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      word,
+    ],
+    ['audio', 'soak.wav', 'audio/wav', wav()],
+    [
+      'video',
+      'soak.mp4',
+      'video/mp4',
+      Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(64)]),
+    ],
+  ];
+}
+
+function wav() {
+  const samples = 8_000;
+  const data = Buffer.alloc(samples * 2);
+  for (let at = 0; at < samples; at += 1)
+    data.writeInt16LE(Math.round(Math.sin((at / 8_000) * 2 * Math.PI * 440) * 8_000), at * 2);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(8_000, 24);
+  header.writeUInt32LE(16_000, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
+}
+
+let table;
+function crc32(buffer) {
+  if (!table) {
+    table = new Int32Array(256);
+    for (let at = 0; at < 256; at += 1) {
+      let value = at;
+      for (let bit = 0; bit < 8; bit += 1)
+        value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+      table[at] = value;
+    }
+  }
+  let crc = -1;
+  for (const byte of buffer) crc = (crc >>> 8) ^ table[(crc ^ byte) & 0xff];
+  return (crc ^ -1) >>> 0;
+}
+
+async function upload(name, mime, bytes) {
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: mime }), name);
+  const response = await fetch(`${base}/api/uploads`, { method: 'POST', headers, body: form });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${response.status}: ${text.slice(0, 160)}`);
+  return JSON.parse(text);
+}
+
+async function capabilities() {
+  const results = [];
+  for (const [kind, name, mime, bytes] of sampleFiles()) {
+    const started = Date.now();
+    try {
+      const stored = await upload(name, mime, bytes);
+      const answer = await turn(
+        `Read the attached ${kind} and tell me in one line what it contains.`,
+        [stored.id],
+      );
+      results.push({
+        capability: kind,
+        outcome: 'pass',
+        ms: Date.now() - started,
+        answer: answer.text.slice(0, 200),
+      });
+    } catch (error) {
+      results.push({
+        capability: kind,
+        outcome: 'fail',
+        ms: Date.now() - started,
+        error: String(error).slice(0, 200),
+      });
+    }
+    record({ kind: 'capability', ...results.at(-1) });
+  }
+  // An edit and a read-only browser task are asked in words, because the outcome is the reply.
+  for (const [capability, prompt] of [
+    ['edit', 'Write the words "soak edit ok" to a file called soak-edit.txt and tell me the path.'],
+    [
+      'browser',
+      'Open example.com in the browser and tell me its title. Do not click anything else.',
+    ],
+  ]) {
+    const started = Date.now();
+    try {
+      const answer = await turn(prompt);
+      results.push({
+        capability,
+        outcome: 'pass',
+        ms: Date.now() - started,
+        answer: answer.text.slice(0, 200),
+      });
+    } catch (error) {
+      results.push({
+        capability,
+        outcome: 'fail',
+        ms: Date.now() - started,
+        error: String(error).slice(0, 200),
+      });
+    }
+    record({ kind: 'capability', ...results.at(-1) });
+  }
+  return results;
+}
+
+async function main() {
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(
+    join(dirname(out), `build-${out.replace(/\W+/g, '-')}.json`),
+    JSON.stringify({
+      base,
+      startedAt: new Date().toISOString(),
+      minutes,
+      everyMs: every,
+      capabilities: withCapabilities,
+    }),
+  );
+  if (withCapabilities) await capabilities();
+  const stopAt = Date.now() + minutes * 60_000;
+  let sent = 0;
+  let failed = 0;
+  while (Date.now() < stopAt) {
+    const question = `Soak turn ${sent + 1}: in one short sentence, what is ${sent + 1} plus ${sent + 1}?`;
+    const started = Date.now();
+    try {
+      const answer = await turn(question);
+      sent += 1;
+      record({ kind: 'turn', n: sent, ms: answer.ms, ok: true, replyChars: answer.text.length });
+    } catch (error) {
+      failed += 1;
+      record({
+        kind: 'turn',
+        n: sent + failed,
+        ms: Date.now() - started,
+        ok: false,
+        error: String(error).slice(0, 300),
+      });
+    }
+    const pause = every - (Date.now() - started);
+    if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
+  }
+  record({ kind: 'summary', sent, failed });
+  console.log(JSON.stringify({ out, sent, failed }));
+}
+
+main().catch((error) => {
+  record({ kind: 'fatal', error: String(error).slice(0, 500) });
+  console.error(error);
+  process.exit(1);
+});
