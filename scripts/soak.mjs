@@ -50,11 +50,17 @@ export const threadIdFrom = (state) => state?.threadId;
 export const plannedExchanges = (minutes, everyMs) =>
   Math.max(1, Math.floor((minutes * 60_000) / everyMs));
 
-// A leg is valid when it made the exchanges it planned. Fewer than that means the run measured less
-// Than it set out to, whatever the reason, and a green job would say otherwise. A failed exchange
-// Still counts as an exchange: whether the product answered is a separate number, printed and not
-// Turned into an exit code, so a bad turn is never confused with a broken tool.
-export const legExitCode = (sent, planned) => (sent >= planned ? 0 : 1);
+// The leg fails for one of two reasons, and they are not the same reason: fewer exchanges than it
+// Planned means the measurement is invalid (the tool broke), while a leg that made its exchanges and
+// Mostly failed means the measurement is valid and the product broke. Both exit 1; the message says
+// Which, because a green job for either one hides the wrong story.
+export const answerFloor = 0.9;
+
+export const legVerdict = (planned, sent, ok) => {
+  if (sent < planned) return { code: 1, reason: 'invalid' };
+  if (sent === 0 || ok / sent < answerFloor) return { code: 1, reason: 'product' };
+  return { code: 0, reason: 'ok' };
+};
 
 const threadId = async () => threadIdFrom(await json('/api/state'));
 
@@ -272,6 +278,7 @@ async function main() {
   const stopAt = Date.now() + minutes * 60_000;
   const planned = plannedExchanges(minutes, every);
   let sent = 0;
+  let ok = 0;
   let failed = 0;
   while (Date.now() < stopAt) {
     const question = `Soak turn ${sent + 1}: in one short sentence, what is ${sent + 1} plus ${sent + 1}?`;
@@ -279,6 +286,7 @@ async function main() {
     try {
       const answer = await turn(question);
       sent += 1;
+      ok += 1;
       record({ kind: 'turn', n: sent, ms: answer.ms, ok: true, replyChars: answer.text.length });
     } catch (error) {
       failed += 1;
