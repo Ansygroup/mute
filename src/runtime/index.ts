@@ -1,5 +1,13 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
+import {
+  anchorReply,
+  noteDelta,
+  noteSend,
+  replyTiming,
+  replyTimingLine,
+} from '../shared/reply-timing.ts';
+import { enterTurn } from '../shared/turn-scope.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
   askedToRemember,
@@ -434,6 +442,7 @@ export function createAgentRuntime(dependencies: {
     if (disposed) throw new Error('The runtime has stopped.');
     threadIdentity(input.threadId);
     if (activeTurns.has(input.turnId)) throw new Error('This turn is already active.');
+    enterTurn(input.turnId);
     const lifecycle = new AbortController();
     const context = { ...input, signal: AbortSignal.any([input.signal, lifecycle.signal]) };
     const { signal, threadId } = context;
@@ -505,6 +514,15 @@ export function createAgentRuntime(dependencies: {
     const persistedStreams = new Set<string>();
     let streamId: string | undefined;
     let bufferedText = '';
+    const timing = replyTiming(performance.now());
+    let timingReported = false;
+    const reportTiming = () => {
+      if (timingReported) return;
+      const line = replyTimingLine(context.turnId, timing);
+      if (!line) return;
+      timingReported = true;
+      console.log(line);
+    };
     let streamedText = '';
     let streamSubmitted = false;
     let speakNext = !context.taskContext;
@@ -670,8 +688,11 @@ export function createAgentRuntime(dependencies: {
 
     const flushText = () => {
       if (bufferedText && !stopped && speaks) {
-        if ((speakNext || owed.length) && (taskStartRevision !== requestRevision || owed.length))
+        if ((speakNext || owed.length) && (taskStartRevision !== requestRevision || owed.length)) {
+          noteSend(timing, performance.now(), bufferedText.length);
           context.delta(bufferedText, (streamId ??= randomUUID()));
+          reportTiming();
+        }
         streamedText += bufferedText;
       }
       bufferedText = '';
@@ -1953,6 +1974,7 @@ export function createAgentRuntime(dependencies: {
             streamId = randomUUID();
             modelError = undefined;
             contextExhausted = false;
+            anchorReply(timing, performance.now());
           }
           if (event.type === 'message_end') {
             if (event.status === 'succeeded') {
@@ -1990,6 +2012,7 @@ export function createAgentRuntime(dependencies: {
             }
             speakNext = false;
             completeStream();
+            reportTiming();
           }
           if (event.type === 'error') {
             modelError = event.message;
@@ -2002,6 +2025,7 @@ export function createAgentRuntime(dependencies: {
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
             answered ||= Boolean(event.text.trim());
+            reportTiming();
           }
           if (stopped || !speaks) {
             if (event.type === 'final')
@@ -2015,6 +2039,7 @@ export function createAgentRuntime(dependencies: {
           }
           if (event.type === 'text_delta') {
             streamId ??= randomUUID();
+            noteDelta(timing, performance.now());
             bufferedText += event.text;
             if (/[.!?\n]\s*$/.test(bufferedText)) flushText();
           }

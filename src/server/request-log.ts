@@ -25,6 +25,7 @@ import * as ceiling from '../shared/request-ceiling.ts';
 import { STAGE_AT, compactionStage, type Stage } from '../shared/compaction-stages.ts';
 import { withoutOldestHistory } from '../shared/request-budget.ts';
 import { addTurnUsage } from './turn-usage.ts';
+import { currentTurnId, nextCallIndex } from '../shared/turn-scope.ts';
 
 export type RequestPart = { role: string; characters: number; head: string };
 
@@ -596,6 +597,107 @@ export function describeRequest(url: string, body: string): string[] {
   return lines;
 }
 
+export type CallFacts = { model: string; promptChars: number; byRole: string };
+
+// What the request carries, read off the wire: which model, how many characters, and how those
+// Characters split across the roles. The memory brief is not a role of its own: it is already
+// Inside the system message by the time the request is built, so it cannot be sized here.
+export function callFacts(body: string): CallFacts {
+  let parsed: { model?: string; messages?: Array<{ role?: string; content?: unknown }> } = {};
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return { model: '?', promptChars: body.length, byRole: '?' };
+  }
+  const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
+  const sizes = new Map<string, number>();
+  for (const message of messages) {
+    const role = message.role ?? 'unknown';
+    sizes.set(role, (sizes.get(role) ?? 0) + JSON.stringify(message).length);
+  }
+  const byRole = [...sizes.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([role, size]) => `${role}:${size}`)
+    .join(',');
+  return { model: parsed.model ?? '?', promptChars: body.length, byRole: byRole || 'none' };
+}
+
+export type CallTiming = {
+  firstDelta?: number;
+  total: number;
+  outTokens?: number;
+  outChars: number;
+};
+
+// One line per model call. The gap between the first token and the total is what separates a model
+// That generates slowly from a request that waited: a small first token and a long total is
+// Throughput, a long first token is waiting.
+export function callLine(host: string, facts: CallFacts, timing: CallTiming, idx?: number): string {
+  const turn = currentTurnId() ?? '-';
+  const first = timing.firstDelta === undefined ? 'none' : `${timing.firstDelta}ms`;
+  const tokens = timing.outTokens === undefined ? 'none' : String(timing.outTokens);
+  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} msgs=[${facts.byRole}]`;
+}
+
+// Reads a copy of the response to time the first token and count what came back, without taking
+// Anything from the caller's own stream. A body that is not a stream of events reads as one chunk,
+// So its first token time equals its total.
+export async function watchCall(
+  response: Response,
+  facts: CallFacts,
+  host: string,
+  startedAt: number,
+  idx: number | undefined,
+  log: (line: string) => void,
+): Promise<void> {
+  let copy: Response;
+  try {
+    copy = response.clone();
+  } catch {
+    return;
+  }
+  const reader = copy.body?.getReader();
+  if (!reader) return;
+  const decoder = new TextDecoder();
+  let firstDelta: number | undefined;
+  let outChars = 0;
+  let outTokens: number | undefined;
+  let pending = '';
+  const readContent = (chunk: string) => {
+    pending += chunk;
+    const lines = pending.split('\n');
+    // The last piece may be half an event, so it waits for the next read instead of being dropped.
+    pending = lines.pop() ?? '';
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith('data:')) continue;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === '[DONE]') continue;
+      try {
+        const parsed = JSON.parse(payload) as {
+          choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+          usage?: { completion_tokens?: number };
+        };
+        for (const choice of parsed.choices ?? [])
+          outChars += (choice.delta?.content ?? choice.message?.content ?? '').length;
+        if (parsed.usage?.completion_tokens !== undefined)
+          outTokens = parsed.usage.completion_tokens;
+      } catch {
+        // A line that is not one whole event is counted by the next read of the same event.
+      }
+    }
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    firstDelta ??= Date.now() - startedAt;
+    readContent(decoder.decode(value, { stream: true }));
+  }
+  log(
+    callLine(host, facts, { firstDelta, total: Date.now() - startedAt, outTokens, outChars }, idx),
+  );
+}
+
 /**
  * Measures every outgoing request and logs only what needs a person: a body over the budget
  * Once per new size, and any request that came back not ok. The breakdown itself stays behind
@@ -611,6 +713,9 @@ export function instrumentFetch(
     const url = String(input);
     const body = init?.body;
     const provider = providerOf(url);
+    const callStarted = Date.now();
+    const callIdx = nextCallIndex();
+    const facts = typeof body === 'string' ? callFacts(body) : undefined;
     const tally = tallyFor(provider);
     tally.requests += 1;
     const size = typeof body === 'string' ? body.length : 0;
@@ -704,6 +809,8 @@ export function instrumentFetch(
       lastCallAt.set(provider, Date.now());
     }
     const response = await original(input as never, send as never);
+    if (facts && response.ok)
+      void watchCall(response, facts, provider, callStarted, callIdx, log).catch(() => {});
     // The host's own answer sets the next gap: a refusal doubles it, a success puts it back.
     notePaceResult(provider, response.ok ? 'ok' : response.status);
     if (response.ok) {
