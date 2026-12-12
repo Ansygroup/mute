@@ -709,8 +709,11 @@ export const firstTokenLimitMs = 8_000;
 /** How many times a silent call is repeated before the host is left for another provider. */
 export const firstTokenRetries = 1;
 
-const isEventStream = (response: Response): boolean =>
-  (response.headers?.get?.('content-type') ?? '').includes('text/event-stream');
+// Whether this request asked for a streamed answer. The response header is not the test: a provider
+// That streams server-sent events under `text/plain` is still a stream, and reading the header alone
+// Left the guard asleep on the one host it was written for.
+const wantsStream = (body: unknown): boolean =>
+  typeof body === 'string' && /"stream"\s*:\s*true/.test(body);
 
 // Holds a streamed response until its first event arrives, so a provider that took the request and
 // Then went quiet is caught here instead of leaving the screen empty for the whole wait. The first
@@ -721,24 +724,45 @@ async function firstEventWithin(
 ): Promise<Response | undefined> {
   const reader = response.body?.getReader();
   if (!reader) return response;
+  const decoder = new TextDecoder();
+  const heads: Uint8Array[] = [];
+  let seen = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   const silent: { silent: true } = { silent: true };
   const limit = new Promise<{ silent: true }>((resolve) => {
     timer = setTimeout(() => resolve(silent), limitMs);
   });
-  const first = await Promise.race([reader.read(), limit]);
-  if (timer) clearTimeout(timer);
-  if (first === silent) {
-    await reader.cancel().catch(() => {});
-    return undefined;
+  let ended = false;
+  for (;;) {
+    const next = await Promise.race([reader.read(), limit]);
+    if (next === silent) {
+      if (timer) clearTimeout(timer);
+      await reader.cancel().catch(() => {});
+      return undefined;
+    }
+    const chunk = next as ReadableStreamReadResult<Uint8Array>;
+    if (chunk.done) {
+      ended = true;
+      break;
+    }
+    heads.push(chunk.value);
+    seen += decoder.decode(chunk.value, { stream: true });
+    // The first event with data is what counts, whatever the content type says. A body that is not
+    // Server-sent events at all is accepted as soon as it carries anything that is not whitespace.
+    if (seen.includes('data:')) break;
+    if (!/^\s*:/.test(seen) && seen.trim().length > 0) break;
   }
-  const head = first as ReadableStreamReadResult<Uint8Array>;
-  if (head.done) return new Response(null, { status: response.status, headers: response.headers });
-  const stream = new ReadableStream<Uint8Array>({
+  if (timer) clearTimeout(timer);
+  const replay = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(head.value);
+      for (const head of heads) controller.enqueue(head);
+      if (ended) controller.close();
     },
     async pull(controller) {
+      if (ended) {
+        controller.close();
+        return;
+      }
       const next = await reader.read();
       if (next.done) controller.close();
       else controller.enqueue(next.value);
@@ -747,7 +771,7 @@ async function firstEventWithin(
       return reader.cancel(reason);
     },
   });
-  return new Response(stream, { status: response.status, headers: response.headers });
+  return new Response(replay, { status: response.status, headers: response.headers });
 }
 
 export function instrumentFetch(
@@ -906,12 +930,13 @@ export function instrumentFetch(
     const bounded = init?.signal
       ? init
       : { ...init, signal: AbortSignal.timeout(providerWaitLimitMs) };
+    const streamed = wantsStream(init?.body);
     const attempt = async () => {
       let silent = 0;
       let guarded = true;
       for (let tries = 0; ; tries += 1) {
         let response = await handle(input, bounded);
-        if (guarded && response.status !== 429 && isEventStream(response)) {
+        if (guarded && response.status !== 429 && streamed) {
           const first = await firstEventWithin(response, firstTokenMs);
           if (!first) {
             silent += 1;
