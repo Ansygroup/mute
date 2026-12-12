@@ -88,6 +88,9 @@ importers:
       agent-browser:
         specifier: 0.43.0
         version: 0.43.0
+      api-anything:
+        specifier: 0.7.0
+        version: 0.7.0(@cfworker/json-schema@4.1.6)
       chat:
         specifier: ^4.45.0
         version: 4.45.0(zod@4.6.7)
@@ -2260,6 +2263,11 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
+  api-anything@0.7.0:
+    resolution: {integrity: sha512-ItF3pUz8PQixb0DVgtL+mFDGJZ6U6nSq1zctnKIsbWmsMNUVZeVPwuFjZ33cFiIEHkw7Ybf+6+XDqKfFjkH9JA==}
+    engines: {node: '>=22.13.0'}
+    hasBin: true
+
   argparse@1.0.10:
     resolution: {integrity: sha512-o5Roy6tNG4SL/FOkCAN6RzjiakZS25RLYFrcMttJqbdd8BWrnA+fGz57iN5Pb06pvBGvl5gQ0B48dJlslXvoTg==}
 
@@ -3665,6 +3673,9 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
+  node-html-parser@9.0.20:
+    resolution: {integrity: sha512-onYQmUhGIfgfHyP3PSNg4ButHyiOlSXGQraAPpP/FP0VSgfq/3oQfNkdZCLe5Ssbn3cfX0ejtZ6a7lxIlDsr4A==}
+
   nodejs-file-downloader@4.13.0:
     resolution: {integrity: sha512-nI2fKnmJWWFZF6SgMPe1iBodKhfpztLKJTtCtNYGhm/9QXmWa/Pk9Sv00qHgzEvNLe1x7hjGDRor7gcm/ChaIQ==}
 
@@ -3950,6 +3961,11 @@ packages:
 
   platform@1.3.6:
     resolution: {integrity: sha512-fnWVljUchTro6RiCFvCXBbNhJc2NijN7oIQxbwsyL0buWJPG85v81ehlHI9fXrJsMNgTofEoWIQeClKpgxFLrg==}
+
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   possible-typed-array-names@1.1.0:
     resolution: {integrity: sha512-/+5VFTchJDoVj3bhoqi6UeymcD00DAwb1nJwamzPvHEszJ4FpF6SNNbUbOS8yI56qHzdV8eK0qEfOSiodkTdxg==}
@@ -6788,6 +6804,18 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
+  api-anything@0.7.0(@cfworker/json-schema@4.1.6):
+    dependencies:
+      '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.6)(zod@4.6.7)
+      node-html-parser: 9.0.20
+      playwright-core: 1.66.0
+      tldts: 7.5.5
+      undici: 7.30.2
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - supports-color
+
   argparse@1.0.10:
     dependencies:
       sprintf-js: 1.0.3
@@ -6864,8 +6892,7 @@ snapshots:
 
   boolbase@1.0.0: {}
 
-  boolbase@2.0.0:
-    optional: true
+  boolbase@2.0.0: {}
 
   bowser@2.15.1: {}
 
@@ -7012,12 +7039,10 @@ snapshots:
       domhandler: 6.0.1
       domutils: 4.0.2
       nth-check: 3.0.1
-    optional: true
 
   css-what@6.2.2: {}
 
-  css-what@8.0.0:
-    optional: true
+  css-what@8.0.0: {}
 
   cssom@0.5.0: {}
 
@@ -7112,12 +7137,10 @@ snapshots:
       domelementtype: 3.0.0
       domhandler: 6.0.1
       entities: 8.1.0
-    optional: true
 
   domelementtype@2.3.0: {}
 
-  domelementtype@3.0.0:
-    optional: true
+  domelementtype@3.0.0: {}
 
   domhandler@5.0.3:
     dependencies:
@@ -7126,7 +7149,6 @@ snapshots:
   domhandler@6.0.1:
     dependencies:
       domelementtype: 3.0.0
-    optional: true
 
   dompurify@3.4.17:
     optionalDependencies:
@@ -7143,7 +7165,6 @@ snapshots:
       dom-serializer: 3.1.1
       domelementtype: 3.0.0
       domhandler: 6.0.1
-    optional: true
 
   dotenv@18.0.10: {}
 
@@ -7182,8 +7203,7 @@ snapshots:
   entities@7.0.1:
     optional: true
 
-  entities@8.1.0:
-    optional: true
+  entities@8.1.0: {}
 
   entities@9.0.0: {}
 
@@ -8612,6 +8632,11 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
+  node-html-parser@9.0.20:
+    dependencies:
+      css-select: 7.0.0
+      entities: 8.1.0
+
   nodejs-file-downloader@4.13.0:
     dependencies:
       follow-redirects: 1.16.3
@@ -8631,7 +8656,6 @@ snapshots:
   nth-check@3.0.1:
     dependencies:
       boolbase: 2.0.0
-    optional: true
 
   object-assign@4.1.1: {}
 
@@ -8906,6 +8930,8 @@ snapshots:
   pkce-challenge@5.0.2: {}
 
   platform@1.3.6: {}
+
+  playwright-core@1.66.0: {}
 
   possible-typed-array-names@1.1.0: {}
 
