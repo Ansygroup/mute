@@ -295,6 +295,7 @@ export async function initializeDatabase() {
     await artifacts.query(`
       ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS expires_at timestamptz;
       ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS deleting_at timestamptz;
+      ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
       CREATE INDEX IF NOT EXISTS artifacts_cleanup ON artifacts(owner_id,COALESCE(deleting_at,expires_at),id)
         WHERE expires_at IS NOT NULL OR deleting_at IS NOT NULL;
     `);

@@ -3,7 +3,8 @@ import { useEffect, useRef } from 'react';
 import { FileActions, fileDrag, prepareFile } from './file-actions';
 import type { Artifact } from '../../shared/contracts';
 import type { Presentation } from '../../shared/presentation';
-import { ownedArtifactUrl } from '../lib/attachment-url';
+import { artifactDisplayUrl, ownedArtifactUrl } from '../lib/attachment-url';
+import { useArtifactVersionTick } from '../lib/use-artifact-versions';
 import { attachmentKind, previewableImage, vectorImage } from '../lib/attachment-kind';
 import { FileGlyph } from './attachment-glyph';
 import { useArtifactDrawer } from './artifact-context';
@@ -19,6 +20,7 @@ export interface ImagePreview {
   size: number;
   mimeType?: string;
   downloadUrl?: string;
+  version?: number;
   /** A voice that is made while it plays, for a reply that was spoken. */
   streamUrl?: string;
   source?: Artifact['source'];
@@ -49,13 +51,14 @@ export function restoreAttachmentFocus(trigger: AttachmentTrigger | null) {
 }
 
 function AttachmentThumbnail({ image }: { image: ImagePreview }) {
+  useArtifactVersionTick();
   const kind = attachmentKind(image.mimeType ?? 'image/png', image.name);
   if (kind === 'sticker') return <StickerPlayer item={image} />;
   if (kind === 'video' && image.source === 'sticker') return <StickerVideo item={image} />;
   if (kind === 'image')
     return (
       <img
-        src={image.url}
+        src={artifactDisplayUrl(image.url)}
         alt=""
         loading="lazy"
         className={vectorImage(image.mimeType ?? '', image.name) ? 'is-vector' : undefined}
@@ -80,11 +83,13 @@ function AttachmentThumbnail({ image }: { image: ImagePreview }) {
 }
 
 function StickerVideo({ item }: { item: ImagePreview }) {
+  useArtifactVersionTick();
   const video = useRef<HTMLVideoElement>(null);
+  const source = artifactDisplayUrl(item.url);
   useEffect(() => {
     const element = video.current;
     if (!element) return;
-    element.src = item.url;
+    element.src = source;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let visible = false;
     const update = () => {
@@ -106,7 +111,7 @@ function StickerVideo({ item }: { item: ImagePreview }) {
       element.removeAttribute('src');
       element.load();
     };
-  }, [item.url]);
+  }, [source]);
   return (
     <video ref={video} preload="metadata" muted loop playsInline tabIndex={-1} aria-hidden="true" />
   );

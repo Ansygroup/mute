@@ -2,7 +2,7 @@ import { Tooltip } from './tooltip';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Download, LoaderCircle, Pause, Play, RotateCcw } from './icons';
 import { loadAudioWaveform } from '../lib/audio-waveform';
-import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
+import { artifactDisplayUrl, localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { Button } from './ui';
 
@@ -249,7 +249,7 @@ function Player({ item, selected = false, onDuration }: AudioPlayerProps) {
           title="Download audio"
           asChild
         >
-          <a href={item.url} download={item.name} aria-label={`Download ${item.name}`}>
+          <a href={artifactDisplayUrl(item.url)} download={item.name} aria-label={`Download ${item.name}`}>
             <Download size={16} aria-hidden="true" />
           </a>
         </Button>

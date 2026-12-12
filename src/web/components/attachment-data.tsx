@@ -17,7 +17,7 @@ import { Download, ExternalLink, FileText, Folder } from './icons';
 import { safeMessageLink } from '../lib/message-links';
 import { formatNumber } from '../lib/date-format';
 import { fileSize, textPreviewBytes } from '../lib/attachment-kind';
-import { ownedArtifactUrl } from '../lib/attachment-url';
+import { artifactDisplayUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import type { ImagePreview } from './attachment-images';
 import { FileGlyph } from './attachment-glyph';
 import { CodeView, codeLanguage, formatJson } from './attachment-code';
@@ -74,7 +74,7 @@ export function PreviewUnavailable({
       <span>{message}</span>
       {item.downloadUrl && ownedArtifactUrl(item.downloadUrl) && (
         <Button variant="outline" size="sm" asChild>
-          <a href={item.downloadUrl} download={item.name}>
+          <a href={artifactDisplayUrl(item.downloadUrl ?? item.url)} download={item.name}>
             <Download size={16} aria-hidden="true" />
             Download
           </a>

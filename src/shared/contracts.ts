@@ -9,6 +9,8 @@ export interface Artifact {
   name: string;
   mimeType: string;
   size: number;
+  /** The newest saved version of this file; a published file that is saved again keeps its id. */
+  version?: number;
   url: string;
   source?: 'browser_screenshot' | 'sticker' | 'sticker-preview' | 'location' | 'contact';
 }

@@ -89,6 +89,76 @@
   font: inherit;
 }
 
+.artifact-versions-popover {
+  display: block;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 24px), var(--radix-popover-content-available-width));
+  padding: 8px 10px;
+}
+
+.artifact-versions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.artifact-versions-heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.artifact-versions-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.artifact-versions-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.artifact-versions-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.artifact-versions-row[aria-current='true'] .artifact-versions-number {
+  font-weight: 600;
+}
+
+.artifact-versions-number {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.artifact-versions-meta {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.artifact-versions-current {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.artifact-versions-status,
+.artifact-versions-failure {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .attachment-cards {
   display: flex;
   flex-direction: column;

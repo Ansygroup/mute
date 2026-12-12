@@ -22,7 +22,7 @@ import {
   X,
 } from './icons';
 import { attachmentKind, fileSize, fileType, vectorImage } from '../lib/attachment-kind';
-import { localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
+import { artifactDisplayUrl, localPreviewUrl, ownedArtifactUrl } from '../lib/attachment-url';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import { ArtifactDrawerContext } from './artifact-context';
 import { FileGlyph } from './attachment-glyph';
@@ -83,7 +83,7 @@ function ImageView({
       <img
         draggable
         onDragStart={(event) => fileDrag(event, item)}
-        src={item.url}
+        src={artifactDisplayUrl(item.url)}
         alt={item.name}
         className={vectorImage(item.mimeType ?? '', item.name) ? 'is-vector' : undefined}
         onLoad={(event) => {
@@ -199,7 +199,7 @@ const ArtifactView = memo(function ArtifactView({
         <AudioPlayer item={item} onDuration={(seconds) => onDetail(duration(seconds))} />
       </div>
     );
-  if (kind === 'pdf') return <PdfPreview url={item.url} onDetail={onDetail} />;
+  if (kind === 'pdf') return <PdfPreview url={artifactDisplayUrl(item.url)} onDetail={onDetail} />;
   return <AttachmentData item={item} kind={kind} mode={mode} stage={stage} onDetail={onDetail} />;
 });
 
