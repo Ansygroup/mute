@@ -131,8 +131,14 @@ if (enabled)
       assert.equal(profiles.length, 2, `two profiles were expected, found ${profiles.join(', ')}`);
       const stores = await Promise.all(
         profiles.map(async (profile) => {
-          const file = join(directory, 'runtime', 'profiles', profile, 'Default', 'Cookies');
-          return readFile(file).catch(() => Buffer.alloc(0));
+          // Chrome keeps the store under Default/Network in current builds, and under Default in
+          // Older ones: read whichever exists rather than assume one layout.
+          const root = join(directory, 'runtime', 'profiles', profile, 'Default');
+          for (const file of [join(root, 'Network', 'Cookies'), join(root, 'Cookies')]) {
+            const bytes = await readFile(file).catch(() => undefined);
+            if (bytes?.length) return bytes;
+          }
+          return Buffer.alloc(0);
         }),
       );
       assert.ok(
