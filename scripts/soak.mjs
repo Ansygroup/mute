@@ -301,14 +301,21 @@ async function main() {
     const pause = every - (Date.now() - started);
     if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
   }
-  record({ kind: 'summary', sent, failed, planned });
-  console.log(JSON.stringify({ out, sent, failed, planned }));
-  const code = legExitCode(sent, planned);
-  if (code !== 0) {
-    console.error(
-      `the leg measured less than it planned: sent=${sent} planned=${planned} failed=${failed}`,
-    );
-    process.exit(code);
+  const verdict = legVerdict(planned, sent, ok);
+  // Said on the row itself, not only in a review: the six capability checks are recorded and do not
+  // Decide the verdict, so a green leg must not be read as "all six were measured".
+  const capabilities = 'not gated';
+  record({ kind: 'summary', planned, sent, ok, failed, verdict: verdict.reason, capabilities });
+  console.log(
+    JSON.stringify({ out, planned, sent, ok, failed, verdict: verdict.reason, capabilities }),
+  );
+  if (verdict.code !== 0) {
+    const why =
+      verdict.reason === 'invalid'
+        ? `invalid measurement: sent=${sent} planned=${planned} failed=${failed} - the leg did not run the exchanges it planned`
+        : `product failure: sent=${sent} ok=${ok} failed=${failed} planned=${planned} - answered below the ${answerFloor} floor`;
+    console.error(why);
+    process.exit(verdict.code);
   }
 }
 

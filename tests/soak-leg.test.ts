@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerFloor, legVerdict, plannedExchanges, threadIdFrom } from '../scripts/soak.mjs';
@@ -42,4 +43,15 @@ test('every exchange made and most of them unanswered is a product failure', () 
 test('a leg that made its exchanges and answered them is green', () => {
   assert.deepEqual(legVerdict(69, 69, 69), { code: 0, reason: 'ok' });
   assert.deepEqual(legVerdict(69, 69, 63), { code: 0, reason: 'ok' }, '91% clears the floor');
+});
+
+test('the run path uses the verdict, not an unwired helper', () => {
+  const source = readFileSync(new URL('../scripts/soak.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('legVerdict(planned, sent, ok)'), 'main() must call legVerdict');
+  assert.ok(!source.includes('legExitCode'), 'no leftover call to a helper that is not defined');
+  assert.ok(
+    source.includes("capabilities = 'not gated'") &&
+      source.includes('verdict: verdict.reason, capabilities'),
+    'the summary row must say on its face that the capability checks are not gated',
+  );
 });
