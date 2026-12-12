@@ -20,8 +20,18 @@ async function dom(t: test.TestContext) {
     Node: window.window.Node,
     Event: window.window.Event,
     CustomEvent: window.window.CustomEvent,
+    getComputedStyle: window.window.getComputedStyle.bind(window.window),
+    NodeFilter: window.window.NodeFilter,
+    DOMRect: window.window.DOMRect,
     IS_REACT_ACT_ENVIRONMENT: true,
   };
+  Object.defineProperty(window.window, 'ResizeObserver', {
+    value: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
   const originals = new Map(
     Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
   );
@@ -140,5 +150,12 @@ test('a file keeps its versions button until it has more than one version', asyn
   assert.equal(document.querySelector('button[aria-label="Versions of report.txt"]'), null);
   await act(async () => root.render(createElement(FileActions, { item: { ...item, version: 2 } })));
   await flush();
-  assert.ok(document.querySelector('button[aria-label="Versions of report.txt"]'));
+  const button = document.querySelector<HTMLButtonElement>(
+    'button[aria-label="Versions of report.txt"]',
+  );
+  assert.ok(button);
+  await act(async () => button.click());
+  await flush();
+  assert.ok(document.querySelector('.artifact-versions'), 'the menu opens the version list');
+  assert.equal(document.querySelectorAll('.artifact-versions-row').length, 2);
 });

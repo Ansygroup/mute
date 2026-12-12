@@ -225,7 +225,7 @@ export function FileActions({
           )}
           {artifact.version !== undefined && artifact.version > 1 && (
             <Popover.Root>
-              <Popover.Anchor asChild>
+              <Popover.Trigger asChild>
                 <Button
                   variant="ghost"
                   size="icon"
@@ -234,7 +234,7 @@ export function FileActions({
                 >
                   <Clock size={15} />
                 </Button>
-              </Popover.Anchor>
+              </Popover.Trigger>
               <Popover.Portal>
                 <Popover.Content
                   className="file-action-notice artifact-versions-popover"
