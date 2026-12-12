@@ -109,8 +109,11 @@ describe('a dispatch of three workers', { skip: !process.env.TEST_DATABASE_URL }
       await lanes.dispose();
     }
     const report = await createDispatchCost(pool, owner)(ids);
+    // Sorted by title: three tasks created in the same millisecond have no order of their own, and
+    // A report is read by its numbers, not by which insert landed first.
+    const byTitle = [...report.workers].sort((one, other) => one.title.localeCompare(other.title));
     assert.deepEqual(
-      report.workers.map((one) => [one.title, one.turns, one.wallMs, one.costUsd]),
+      byTitle.map((one) => [one.title, one.turns, one.wallMs, one.costUsd]),
       [
         ['alpha', 2, 1_500, 0.375],
         ['beta', 1, 2_000, 0.5],
