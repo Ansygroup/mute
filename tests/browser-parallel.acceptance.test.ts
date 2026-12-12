@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -73,3 +73,70 @@ if (enabled)
       }
     },
   );
+
+// The isolation number for per-project browsers.
+// Two projects sign in to the same site at the same time. Each one must keep its own cookie, and
+// The proof is on disk: two profiles, each holding its own cookie store, and neither holding the
+// Other's account.
+if (enabled)
+  test('two projects signed in to one site share no cookie', { timeout: 300_000 }, async () => {
+    const server = createServer((request, response) => {
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      if (url.pathname === '/login') {
+        response.setHeader('set-cookie', `session=${url.searchParams.get('account')}; Path=/`);
+        response.setHeader('content-type', 'text/html');
+        response.end('<h1>signed in</h1>');
+        return;
+      }
+      response.setHeader('content-type', 'text/html');
+      response.end(`<h1>work</h1><p>cookie: ${request.headers.cookie ?? 'none'}</p>`);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const origin = `http://127.0.0.1:${address.port}`;
+    const directory = await mkdtemp(join(tmpdir(), 'nod-acceptance-isolation-'));
+    const owner = new Map([
+      ['alpha-thread', 'alpha'],
+      ['beta-thread', 'beta'],
+    ]);
+    const computer = createAgentBrowserComputer({
+      ...containerBrowserOptions(directory),
+      perProject: true,
+      privateNetwork: true,
+      projectOf: (id) => owner.get(id),
+    });
+    try {
+      await computer.act('alpha-thread', { action: 'open', url: `${origin}/login?account=alpha` });
+      await computer.act('beta-thread', { action: 'open', url: `${origin}/login?account=beta` });
+      const alpha = await computer.act('alpha-thread', { action: 'open', url: `${origin}/work` });
+      const beta = await computer.act('beta-thread', { action: 'open', url: `${origin}/work` });
+      assert.match(alpha.text, /cookie: session=alpha/);
+      assert.match(beta.text, /cookie: session=beta/);
+      const profiles = (await readdir(join(directory, 'runtime', 'profiles'))).filter((name) =>
+        name.startsWith('project-'),
+      );
+      assert.equal(profiles.length, 2, `two profiles were expected, found ${profiles.join(', ')}`);
+      const stores = await Promise.all(
+        profiles.map(async (profile) => {
+          const file = join(directory, 'runtime', 'profiles', profile, 'Default', 'Cookies');
+          return readFile(file).catch(() => Buffer.alloc(0));
+        }),
+      );
+      assert.ok(
+        stores.every((bytes) => bytes.length > 0),
+        'each profile holds a cookie store',
+      );
+      assert.notEqual(stores[0]!.toString('base64'), stores[1]!.toString('base64'));
+      const holds = stores.map((bytes) => ({
+        alpha: bytes.includes(Buffer.from('session=alpha')),
+        beta: bytes.includes(Buffer.from('session=beta')),
+      }));
+      assert.equal(holds.filter((one) => one.alpha && !one.beta).length, 1);
+      assert.equal(holds.filter((one) => one.beta && !one.alpha).length, 1);
+    } finally {
+      await computer.dispose();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await rm(directory, { recursive: true, force: true });
+    }
+  });

@@ -37,6 +37,11 @@ const transferData = z
 const identity = {
   id: z.uuid(),
   namespace: z.string().regex(/^sk-[a-f0-9]{24}$/),
+  // The project a thread works in, when it works in one. Absent means the thread identity decides the profile, which is what every caller got before this field existed.
+  project: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,100}$/)
+    .optional(),
 };
 const thread = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const selector = z.string().min(1);
