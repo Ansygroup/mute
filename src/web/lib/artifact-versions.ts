@@ -1,6 +1,6 @@
 // The newest version a file is known to have in this browser. A restore keeps the artifact id and
-// replaces the bytes behind it, so every view of that file keys its URL on this number to fetch
-// them again instead of showing what it already had.
+// Replaces the bytes behind it, so every view of that file keys its URL on this number to fetch
+// Them again instead of showing what it already had.
 const versions = new Map<string, number>();
 const listeners = new Set<() => void>();
 let tick = 0;

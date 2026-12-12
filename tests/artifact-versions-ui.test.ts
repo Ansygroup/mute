@@ -90,7 +90,10 @@ test('the version list shows the newest version first and restores an older one 
   const restore = items()[1].querySelector('button');
   assert.ok(restore);
   assert.equal(restore.textContent, 'Restore as new version');
-  assert.match(restore.getAttribute('aria-label') ?? '', /version 1 of report\.txt as a new version/);
+  assert.match(
+    restore.getAttribute('aria-label') ?? '',
+    /version 1 of report\.txt as a new version/,
+  );
   assert.match(
     document.querySelector('.artifact-versions-hint')?.textContent ?? '',
     /Restoring adds a new version\. Nothing is deleted\./,
@@ -132,14 +135,10 @@ test('a file keeps its versions button until it has more than one version', asyn
   t.mock.method(globalThis, 'fetch', async () => Response.json({ artifact, versions: rows(2) }));
   const { FileActions } = await import('../src/web/components/file-actions.tsx');
   const item = { id: artifact.id, url: artifact.url, name: artifact.name, size: artifact.size };
-  await act(async () =>
-    root.render(createElement(FileActions, { item: { ...item, version: 1 } })),
-  );
+  await act(async () => root.render(createElement(FileActions, { item: { ...item, version: 1 } })));
   await flush();
   assert.equal(document.querySelector('button[aria-label="Versions of report.txt"]'), null);
-  await act(async () =>
-    root.render(createElement(FileActions, { item: { ...item, version: 2 } })),
-  );
+  await act(async () => root.render(createElement(FileActions, { item: { ...item, version: 2 } })));
   await flush();
   assert.ok(document.querySelector('button[aria-label="Versions of report.txt"]'));
 });

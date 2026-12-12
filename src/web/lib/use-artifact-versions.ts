@@ -3,9 +3,5 @@ import { artifactVersionTick, subscribeArtifactVersions } from './artifact-versi
 
 // Re-renders a view of a file when a restore changes the version it should load.
 export function useArtifactVersionTick() {
-  return useSyncExternalStore(
-    subscribeArtifactVersions,
-    artifactVersionTick,
-    artifactVersionTick,
-  );
+  return useSyncExternalStore(subscribeArtifactVersions, artifactVersionTick, artifactVersionTick);
 }

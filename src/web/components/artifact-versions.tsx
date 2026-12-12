@@ -22,7 +22,7 @@ const sourceWords: Record<ArtifactVersionRow['source'], string> = {
 };
 
 // The versions of one file, shown in the conversation on the file itself. A restore adds a version
-// and leaves the later ones alone, so the wording says so instead of promising a rollback.
+// And leaves the later ones alone, so the wording says so instead of promising a rollback.
 export function ArtifactVersions({ artifact }: { artifact: Artifact }) {
   const format = useDateFormat();
   const [versions, setVersions] = useState<ArtifactVersionRow[]>([]);
@@ -86,9 +86,7 @@ export function ArtifactVersions({ artifact }: { artifact: Artifact }) {
   return (
     <div className="artifact-versions">
       <p className="artifact-versions-heading">Versions</p>
-      <p className="artifact-versions-hint">
-        Restoring adds a new version. Nothing is deleted.
-      </p>
+      <p className="artifact-versions-hint">Restoring adds a new version. Nothing is deleted.</p>
       <ol className="artifact-versions-list">
         {versions.map((row) => (
           <li

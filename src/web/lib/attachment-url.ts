@@ -16,8 +16,8 @@ export function artifactIdFromUrl(url: string) {
 }
 
 // The URL to load or download a file from. A restore keeps the artifact id and replaces its bytes,
-// so the newest version this browser knows about is part of the URL: without it a preview can show
-// the bytes it already had while the version list shows the new one.
+// So the newest version this browser knows about is part of the URL: without it a preview can show
+// The bytes it already had while the version list shows the new one.
 export function artifactDisplayUrl(url: string) {
   const id = artifactIdFromUrl(url);
   const version = id ? artifactVersion(id) : undefined;
