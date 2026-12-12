@@ -56,7 +56,7 @@ export function createDispatchCost(pool: Pool, ownerId: string) {
        LEFT JOIN model_usage m ON m.turn_id = u.id AND m.owner_id = t.owner_id
        WHERE t.owner_id = $1 AND t.id = ANY($2::uuid[])
        GROUP BY t.id, t.title, t.state
-       ORDER BY t.created_at`,
+       ORDER BY t.created_at, t.id`,
       [ownerId, ids],
     );
     const workers = rows.map((row) => ({
