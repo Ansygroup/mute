@@ -513,6 +513,14 @@ export function createAgentRuntime(dependencies: {
     let streamId: string | undefined;
     let bufferedText = '';
     const timing = replyTiming(performance.now());
+    let timingReported = false;
+    const reportTiming = () => {
+      if (timingReported) return;
+      const line = replyTimingLine(context.turnId, timing);
+      if (!line) return;
+      timingReported = true;
+      console.log(line);
+    };
     let streamedText = '';
     let streamSubmitted = false;
     let speakNext = !context.taskContext;
@@ -681,6 +689,7 @@ export function createAgentRuntime(dependencies: {
         if ((speakNext || owed.length) && (taskStartRevision !== requestRevision || owed.length)) {
           noteSend(timing, performance.now(), bufferedText.length);
           context.delta(bufferedText, (streamId ??= randomUUID()));
+          reportTiming();
         }
         streamedText += bufferedText;
       }
@@ -2001,6 +2010,7 @@ export function createAgentRuntime(dependencies: {
             }
             speakNext = false;
             completeStream();
+            reportTiming();
           }
           if (event.type === 'error') {
             modelError = event.message;
@@ -2013,8 +2023,7 @@ export function createAgentRuntime(dependencies: {
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
             answered ||= Boolean(event.text.trim());
-            const timingLine = replyTimingLine(context.turnId, timing);
-            if (timingLine) console.log(timingLine);
+            reportTiming();
           }
           if (stopped || !speaks) {
             if (event.type === 'final')
