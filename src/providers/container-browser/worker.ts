@@ -140,8 +140,13 @@ export async function startContainerBrowserWorker(
 ) {
   const path = options.socketPath ?? browserSocketPath;
   const dataRoot = options.dataRoot ?? '/data';
+  // A thread's project arrives with its requests, so the profile a browser opens can be the
+  // Project's own even though the worker never sees the project store.
+  const projects = new Map<string, string>();
+  const projectOf = (threadId: string) => projects.get(threadId);
   const createComputer =
-    options.createComputer ?? ((root) => createAgentBrowserComputer(containerBrowserOptions(root)));
+    options.createComputer ??
+    ((root) => createAgentBrowserComputer({ ...containerBrowserOptions(root), projectOf }));
   const namespaces = new Map<string, Namespace>();
   const connections = new Set<Socket>();
   let closing = false;
@@ -303,6 +308,8 @@ export async function startContainerBrowserWorker(
             metadata: metadata(),
           };
         } else {
+          if (input.project !== undefined && 'threadId' in input)
+            projects.set(input.threadId, input.project);
           entry = namespace(input.namespace);
           if (entry.pending.has(input.id)) throw new Error();
           if (input.method === 'view') viewing = entry.computer;

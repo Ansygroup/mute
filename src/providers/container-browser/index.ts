@@ -61,6 +61,7 @@ export function createContainerBrowserComputer(options: {
   spawn?: BrowserBridgeLauncher;
   timeoutMs?: number;
   drainTimeoutMs?: number;
+  projectOf?(threadId: string): string | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
   const container = options.container ?? 'nod-browser';
@@ -71,6 +72,7 @@ export function createContainerBrowserComputer(options: {
     namespace: browserNamespace(options.dataRoot),
     timeoutMs: options.timeoutMs,
     drainTimeoutMs: options.drainTimeoutMs,
+    projectOf: options.projectOf,
     ready: options.ready,
     ...containerBridgeProcess(launch, container),
   });
@@ -89,6 +91,7 @@ export function createLocalBrowserComputer(options: {
   spawn?: BrowserBridgeLauncher;
   timeoutMs?: number;
   drainTimeoutMs?: number;
+  projectOf?(threadId: string): string | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
   const launch = options.spawn ?? spawn;
@@ -96,6 +99,7 @@ export function createLocalBrowserComputer(options: {
     namespace: browserNamespace(options.dataRoot),
     timeoutMs: options.timeoutMs,
     drainTimeoutMs: options.drainTimeoutMs,
+    projectOf: options.projectOf,
     ready: options.ready,
     ...localBridgeProcess(launch),
   });
@@ -113,6 +117,7 @@ export function browserComputerFor(options: {
   env: Record<string, string | undefined>;
   dataRoot: string;
   spawn?: BrowserBridgeLauncher;
+  projectOf?(threadId: string): string | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
   const container = options.env.BROWSER_CONTAINER?.trim() || 'nod-browser';
@@ -120,12 +125,14 @@ export function browserComputerFor(options: {
     return createLocalBrowserComputer({
       dataRoot: options.dataRoot,
       spawn: options.spawn,
+      projectOf: options.projectOf,
       ready: options.ready,
     });
   return createContainerBrowserComputer({
     dataRoot: options.dataRoot,
     container,
     spawn: options.spawn,
+    projectOf: options.projectOf,
     ready: options.ready,
   });
 }
