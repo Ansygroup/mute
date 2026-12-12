@@ -2,7 +2,7 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-- Anchor: `main` at `73f810a46` (2026-12-12). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, and 101 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `db4f82e8a` (2026-12-12, 13:13). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, and 21 more the same day to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -182,6 +182,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 **Gaps.** Script references are now checked; the prose is not. A guide can still describe behaviour the tool no longer has, and `check-capabilities.mjs` validates capability declarations, not the guides' claims.
 
 **Loaded-tool bookkeeping (new this pass).** `src/providers/pi/loaded-tools.ts` remembers which deferred tools a session has already loaded (`rememberLoadedTools` `:13`, `loadedToolsFor` `:25`, `forgetLoadedTools` `:29`), so a later turn does not re-search for a tool the session already holds. `src/runtime/tools.ts` adds `toolGuidance(name)`, which returns the guide line for one tool by name.
+
+**Site reads without a browser (new this pass, #705).** A new tool `site_read` (`src/runtime/tools.ts`) answers a read from an installed site list instead of driving a page: the port is `src/ports/site-reads.ts` (`SiteReadRequest`, `SiteReadResult`, `SiteOperation`, `SiteReads`) and the adapter is `src/providers/api-anything.ts`, which runs the installed `api-anything` package in a child process with a clean environment and local-only mode, refuses a site or operation the package's own `sites/` directory does not declare, refuses any operation not marked read-only, and caps a result at 8,000 characters. Its state lives under the app's data directory. Wired in `src/server/composition.ts`; tests in `tests/site-reads.test.ts`.
 
 ---
 
@@ -366,6 +368,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 
 **On-device translation (new this pass).** `src/providers/local-translate/` is the on-device half of the live translator, wired at `src/server/composition.ts:105`: `createLocalTranslation` (`index.ts:62`) runs the quantized model `opus-mt-en-ar-quantized` (`index.ts:21`) through ONNX Runtime borrowed from local TTS (`index.ts:9`), with `engine.ts` (`opusMtEnAr`, `translateLine`), `models.ts` (`ensureModels`, `MODEL_BYTES`, `modelDirectory`) and `tokenizer.ts` (`createTokenizer`). The model is fetched on first use, verified against a checksum and reported while it downloads (112 MB), and the provider answers only the direction it was trained for (`supports`); other pairs go to the free-tier chain. `src/server/translator.ts:16` also turns spelled-out numbers into digits (`digitsForNumberWords`, `src/server/number-words.ts:93`) before a line is translated.
 
+**Artifact capture (#702).** `src/server/artifact-capture.ts` decides what counts as a deliverable a user should find later: `captureLimit = 20`, a noise-directory set (`.cache`, `.git`, `logs`, `node_modules`, `temp`, `tmp`, `__pycache__`, `dist`, `build`) and an intermediate-extension set, called from `src/server/thread.ts` after a task turn.
+
 **Artifact versions (new this pass, #699).** `src/server/artifacts.ts` keeps a history in `artifact_versions` (created at `src/server/db.ts:235`): `artifactVersionLimit = 20`, sources `upload` / `publish` / `store` / `restore`, a per-version storage path of the form `<id>.<version>`, and `artifactVersionView`; rows past the limit are deleted (`artifacts.ts:183-184`).
 
 ---
@@ -478,6 +482,8 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 **Weight at `762f60b43` (2026-12-11, this pass).** `node scripts/code-stats.mjs . --json`: 2,687 files, 632,660 lines. TypeScript 1,573 files and 426,353 lines; JavaScript 212 and 72,624; Markdown 559 and 53,446; CSS 83 and 26,405. Since yesterday at `5957fdd22`: +86 files and +14,980 lines (+2.4%), of which TypeScript is +60 files and +8,174 lines. The additions are spread over new server modules (reply review, request journal, craft bridge, backup, orchestrator run and slots, translation engines) rather than one file; nothing grew by more than about 290 lines in a single module. `node scripts/dep-audit.mjs --root .`: still 50 dependencies and 52 dev dependencies, the same five heavy deps must stay lazy; `node_modules` absent so install size is skipped. `node scripts/lazy-load-check.mjs --root .`: 714 files scanned (was 695), all five heavy deps still dynamic. Still unmeasured: install size, web bundle size, cold server load.
 
 **Weight at `73f810a46` (2026-12-12, this pass).** `node scripts/code-stats.mjs . --json`: 2,714 files, 636,455 lines. TypeScript 1,598 files and 429,800 lines; JavaScript 213 and 72,697; Markdown 560 and 53,679; CSS 83 and 26,412. Since yesterday at `762f60b43`: +27 files and +3,795 lines (+0.6%), of which TypeScript is +25 files and +3,447 lines. The largest single addition is `src/providers/local-translate/` (four files: engine, models, tokenizer, index); the rest is the orchestrator glue and the artifact version history. `node scripts/dep-audit.mjs --root .`: still 50 dependencies and 52 dev dependencies, the same five heavy deps must stay lazy, `node_modules` absent so install size is skipped. `node scripts/lazy-load-check.mjs --root .`: 725 files scanned (was 714), all five heavy deps still dynamic. Still unmeasured: install size, web bundle size, cold server load.
+
+**Weight at `db4f82e8a` (2026-12-12, second measurement the same day).** `node scripts/code-stats.mjs . --json`: 2,725 files, 637,949 lines; TypeScript 1,609 files and 431,184 lines. That is +11 files and +1,494 lines over the `73f810a46` measurement earlier the same day, from site reads, artifact capture and the logging fixes. `node scripts/lazy-load-check.mjs --root .`: 731 files scanned (was 725), all five heavy deps still dynamic. Dependencies unchanged at 50 and 52. Still unmeasured: install size, web bundle size, cold server load.
 
 ## 17. What others do differently
 
