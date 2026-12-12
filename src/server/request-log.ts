@@ -760,10 +760,18 @@ export function instrumentFetch(
         await sleep(wait);
       }
     };
-    return serialized(host, attempt)
+    // The queue and the call are logged apart: the number this used to print was the whole span
+    // From the first attempt to the response, so a slow call and a blocked slot read the same.
+    let callStarted = 0;
+    return serialized(host, () => {
+      callStarted = Date.now();
+      return attempt();
+    })
       .then((response) => {
-        const waited = Date.now() - started;
-        if (waited > 50) log(`[queue] ${host} waited=${waited}ms`);
+        const total = Date.now() - started;
+        const waited = callStarted ? callStarted - started : 0;
+        const call = callStarted ? Date.now() - callStarted : total;
+        if (total > 50) log(`[queue] ${host} wait=${waited}ms call=${call}ms`);
         return response;
       })
       .catch((error: unknown) => {
