@@ -579,6 +579,9 @@ test(
     let limitReached = false;
     const interruptedText = 'Synthetic interrupted turn.';
     const modelErrors = new Map<string, string | ModelRequestError>();
+    // A fixture in here fails once and then answers, so a test that needs one retry does not have to
+    // Race the retry to clear the error: under a loaded shard the retry could fire first.
+    const failOnce = new Set<string>();
     let beforeRuntimeFailure = async (_context: RuntimeContext) => {};
     let presentInterruption: NonNullable<ThreadDependencies['present']> = async () =>
       interruptedText;
@@ -833,8 +836,10 @@ test(
           stagedReads.set(context.prompt, await readFile(context.attachments[0].path, 'utf8'));
         workspaceListings.set(context.prompt, await readdir(context.workspacePath));
         const modelError = modelErrors.get(context.prompt);
-        if (modelError)
+        if (modelError) {
+          if (failOnce.has(context.prompt)) modelErrors.delete(context.prompt);
           throw typeof modelError === 'string' ? new ModelRequestError(modelError) : modelError;
+        }
         if (context.prompt === 'runtime-failure') {
           await beforeRuntimeFailure(context);
           throw Object.assign(new Error('Synthetic runtime failure for private-fixture'), {
@@ -2430,6 +2435,7 @@ test(
         async () => {
           const failing = 'queue-order-retry-fixture';
           const next = 'queue-order-next-fixture';
+          failOnce.add(failing);
           modelErrors.set(
             failing,
             Object.assign(
@@ -2446,7 +2452,6 @@ test(
           // Wait until the first message is waiting to retry, then send the second one.
           await waitFor(async () => (await retryCount()) === 1);
           const second = await thread.submitUserMessage(next, [], { channel: 'web' });
-          modelErrors.delete(failing);
           await waitFor(settled(first.turnId), 60_000);
           await waitFor(settled(second.turnId), 60_000);
           assert.equal(await turnStatus(first.turnId), 'succeeded');
