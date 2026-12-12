@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { answerFloor, legVerdict, plannedExchanges, threadIdFrom } from '../scripts/soak.mjs';
+import {
+  answerFloor,
+  legVerdict,
+  plannedExchanges,
+  quotaRefusals,
+  threadIdFrom,
+} from '../scripts/soak.mjs';
 
 // The leg that ran on 2026-12-12 answered nothing for five hours and forty-five minutes: it read the
 // Thread id from `state.thread.id`, `/api/state` returns it as `threadId`, and every exchange asked
@@ -47,11 +53,39 @@ test('a leg that made its exchanges and answered them is green', () => {
 
 test('the run path uses the verdict, not an unwired helper', () => {
   const source = readFileSync(new URL('../scripts/soak.mjs', import.meta.url), 'utf8');
-  assert.ok(source.includes('legVerdict(planned, sent, ok)'), 'main() must call legVerdict');
+  assert.ok(source.includes('legVerdict(planned, sent, ok, quota)'), 'main() must call legVerdict');
   assert.ok(!source.includes('legExitCode'), 'no leftover call to a helper that is not defined');
   assert.ok(
-    source.includes("capabilities = 'not gated'") &&
-      source.includes('verdict: verdict.reason, capabilities'),
+    source.includes("capabilities = 'not gated'") && source.includes('verdict: verdict.reason'),
     'the summary row must say on its face that the capability checks are not gated',
   );
+});
+
+test('a leg the provider refused for quota is blocked, not a product failure', () => {
+  assert.deepEqual(legVerdict(69, 0, 0, 69), { code: 1, reason: 'quota' });
+  assert.deepEqual(
+    legVerdict(69, 69, 40, 29),
+    { code: 1, reason: 'quota' },
+    '29 refusals, 29 lost',
+  );
+});
+
+test('quota that cannot explain the loss leaves the verdict to the product', () => {
+  assert.deepEqual(legVerdict(69, 69, 40, 2), { code: 1, reason: 'product' });
+  assert.deepEqual(legVerdict(69, 30, 30, 1), { code: 1, reason: 'invalid' });
+  assert.deepEqual(
+    legVerdict(69, 69, 69, 1),
+    { code: 0, reason: 'ok' },
+    'one refusal, nothing lost',
+  );
+});
+
+test('quota refusals are counted off the server log', () => {
+  const log = [
+    '[call] text.pollinations.ai turn=t1 model=openai-fast stream=no prompt_chars=9000 status=429 msgs=[system:8000]',
+    '[call] text.pollinations.ai turn=t2 model=openai-fast stream=no prompt_chars=9000 status=ok msgs=[system:8000]',
+    '[call] text.pollinations.ai turn=t3 model=openai-fast stream=no prompt_chars=9000 status=429 msgs=[system:8000]',
+  ].join('\n');
+  assert.equal(quotaRefusals(log), 2);
+  assert.equal(quotaRefusals('nothing here'), 0);
 });

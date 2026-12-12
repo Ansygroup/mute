@@ -7,4 +7,6 @@ export const legVerdict: (
   planned: number,
   sent: number,
   ok: number,
-) => { code: number; reason: 'invalid' | 'product' | 'ok' };
+  quota?: number,
+) => { code: number; reason: 'invalid' | 'product' | 'quota' | 'ok' };
+export const quotaRefusals: (text: string) => number;
