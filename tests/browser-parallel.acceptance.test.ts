@@ -87,7 +87,12 @@ if (enabled)
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? '/', 'http://127.0.0.1');
       if (url.pathname === '/login') {
-        response.setHeader('set-cookie', `session=${url.searchParams.get('account')}; Path=/`);
+        // Max-Age matters: a session cookie stays in memory and never reaches the store on disk,
+        // Which is the thing this test reads.
+        response.setHeader(
+          'set-cookie',
+          `session=${url.searchParams.get('account')}; Path=/; Max-Age=3600`,
+        );
         response.setHeader('content-type', 'text/html');
         response.end('<h1>signed in</h1>');
         return;
