@@ -20,11 +20,17 @@ test('the facts name the model and split the messages by role', () => {
   const user = Number(/user:(\d+)/.exec(facts.byRole)![1]);
   assert.ok(system > user);
   assert.ok(facts.promptChars > system + user);
+  assert.equal(facts.stream, false);
 });
 
 test('a body that is not JSON still gets a line', () => {
   const facts = callFacts('not json at all');
-  assert.deepEqual(facts, { model: '?', promptChars: 'not json at all'.length, byRole: '?' });
+  assert.deepEqual(facts, {
+    model: '?',
+    promptChars: 'not json at all'.length,
+    byRole: '?',
+    stream: false,
+  });
   assert.match(callLine('host', facts, { total: 12, outChars: 0 }), /first_delta=none total=12ms/);
 });
 
@@ -62,8 +68,23 @@ test('a streamed answer reports the first token apart from the total', async () 
   );
   assert.equal(lines.length, 1);
   const line = lines[0]!;
-  assert.match(line, /^\[call\] text\.pollinations\.ai turn=turn-7 idx=1 model=openai-fast /);
+  assert.match(
+    line,
+    /^\[call\] text\.pollinations\.ai turn=turn-7 idx=1 model=openai-fast stream=no /,
+  );
   assert.match(line, /out_tokens=7 out_chars=8/);
   assert.match(line, /msgs=\[user:\d+\]$/);
   assert.match(line, /first_delta=\d+ms total=\d+ms/);
+});
+
+test('a streamed request says so in the line', () => {
+  const facts = callFacts(
+    JSON.stringify({
+      model: 'openai-fast',
+      stream: true,
+      messages: [{ role: 'user', content: 'x' }],
+    }),
+  );
+  assert.equal(facts.stream, true);
+  assert.match(callLine('h', facts, { total: 5, outChars: 0 }), /stream=yes/);
 });
