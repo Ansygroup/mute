@@ -18,7 +18,7 @@ const eventStream = (chunks: string[], silenceMs = 0): Response =>
         controller.close();
       },
     }),
-    { status: 200, headers: { 'content-type': 'text/event-stream' } },
+    { status: 200, headers: { 'content-type': 'text/plain' } },
   );
 
 test('a stream that answers at once reaches the caller unchanged', async () => {
@@ -127,6 +127,61 @@ test('a host that is not serialized keeps its old path', async () => {
     const response = await globalThis.fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       body,
+    });
+    assert.equal(calls, 1);
+    assert.equal(response.status, 200);
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
+});
+
+test('a silent stream under text/plain is caught, because the request asked for a stream', async () => {
+  const lines: string[] = [];
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return eventStream(['data: {"choices":[{"delta":{"content":"plain"}}]}\n\n'], 300);
+  }) as typeof globalThis.fetch;
+  const restore = instrumentFetch(
+    false,
+    (line) => lines.push(line),
+    async () => {},
+    60,
+  );
+  try {
+    const response = await globalThis.fetch(url, { method: 'POST', body });
+    assert.equal(calls, 3, 'the plain-text stream is guarded and repeated like any other');
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /plain/);
+    assert.equal(lines.filter((line) => line.startsWith('[first-token]')).length, 3);
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
+});
+
+test('a request that did not ask for a stream is left alone', async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ choices: [] }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as typeof globalThis.fetch;
+  const restore = instrumentFetch(
+    false,
+    () => {},
+    async () => {},
+    60,
+  );
+  try {
+    const response = await globalThis.fetch(url, {
+      method: 'POST',
+      body: JSON.stringify({ model: 'openai-fast', stream: false, messages: [] }),
     });
     assert.equal(calls, 1);
     assert.equal(response.status, 200);
