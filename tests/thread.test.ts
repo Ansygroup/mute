@@ -2312,7 +2312,13 @@ test(
         const { turnId } = await thread.submitUserMessage('capture fixture', [], {
           channel: 'web',
         });
-        await waitFor(async () => (await rows()).length >= 4);
+        await waitFor(async () => {
+          const settled = await rows();
+          return (
+            settled.length >= 4 &&
+            settled.filter((row) => row.captured).every((row) => row.visibility === 'published')
+          );
+        });
         await waitFor(async () => {
           const status = (await db.pool.query('SELECT status FROM turns WHERE id=$1', [turnId]))
             .rows[0]?.status;
