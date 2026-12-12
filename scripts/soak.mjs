@@ -46,8 +46,15 @@ async function json(path, init = {}) {
 // Five hours and forty-five minutes that way, sent nothing, and still reported success.
 export const threadIdFrom = (state) => state?.threadId;
 
-// A leg that answered nothing measured nothing: it must not leave a green job behind.
-export const legExitCode = (sent) => (sent === 0 ? 1 : 0);
+// How many exchanges the leg was meant to make in the time it was given.
+export const plannedExchanges = (minutes, everyMs) =>
+  Math.max(1, Math.floor((minutes * 60_000) / everyMs));
+
+// A leg is valid when it made the exchanges it planned. Fewer than that means the run measured less
+// Than it set out to, whatever the reason, and a green job would say otherwise. A failed exchange
+// Still counts as an exchange: whether the product answered is a separate number, printed and not
+// Turned into an exit code, so a bad turn is never confused with a broken tool.
+export const legExitCode = (sent, planned) => (sent >= planned ? 0 : 1);
 
 const threadId = async () => threadIdFrom(await json('/api/state'));
 
@@ -263,6 +270,7 @@ async function main() {
   );
   if (withCapabilities) await capabilities();
   const stopAt = Date.now() + minutes * 60_000;
+  const planned = plannedExchanges(minutes, every);
   let sent = 0;
   let failed = 0;
   while (Date.now() < stopAt) {
@@ -285,11 +293,13 @@ async function main() {
     const pause = every - (Date.now() - started);
     if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
   }
-  record({ kind: 'summary', sent, failed });
-  console.log(JSON.stringify({ out, sent, failed }));
-  const code = legExitCode(sent);
+  record({ kind: 'summary', sent, failed, planned });
+  console.log(JSON.stringify({ out, sent, failed, planned }));
+  const code = legExitCode(sent, planned);
   if (code !== 0) {
-    console.error(`the leg answered nothing: sent=${sent} failed=${failed}`);
+    console.error(
+      `the leg measured less than it planned: sent=${sent} planned=${planned} failed=${failed}`,
+    );
     process.exit(code);
   }
 }
