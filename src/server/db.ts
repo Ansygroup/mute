@@ -236,7 +236,7 @@ export async function initializeDatabase() {
       id uuid PRIMARY KEY, artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE, owner_id text NOT NULL,
       version integer NOT NULL CHECK (version > 0), storage_path text NOT NULL, size integer NOT NULL,
       mime_type text NOT NULL, source text NOT NULL CHECK (source IN ('upload','publish','store','restore')),
-      created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (artifact_id, version)
+      sha256 text, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (artifact_id, version)
     );
     CREATE INDEX IF NOT EXISTS artifact_versions_artifact ON artifact_versions(owner_id,artifact_id,version DESC);
     CREATE TABLE IF NOT EXISTS audio_messages (
@@ -296,6 +296,10 @@ export async function initializeDatabase() {
       ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS expires_at timestamptz;
       ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS deleting_at timestamptz;
       ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS version integer NOT NULL DEFAULT 1;
+      ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS visibility text NOT NULL DEFAULT 'published'
+        CHECK (visibility IN ('draft','published'));
+      ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS captured boolean NOT NULL DEFAULT true;
+      CREATE INDEX IF NOT EXISTS artifacts_drafts ON artifacts(owner_id,expires_at) WHERE visibility='draft';
       CREATE INDEX IF NOT EXISTS artifacts_cleanup ON artifacts(owner_id,COALESCE(deleting_at,expires_at),id)
         WHERE expires_at IS NOT NULL OR deleting_at IS NOT NULL;
     `);

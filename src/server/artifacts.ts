@@ -238,6 +238,8 @@ export function createArtifactService(options: {
     onCreated?: (cleanup: () => Promise<void>) => void,
     temporary = false,
     source: ArtifactVersionSource = temporary ? 'upload' : 'store',
+    visibility: 'draft' | 'published' = 'published',
+    captured = true,
   ): Promise<Artifact> {
     if (!bytes.length || bytes.length > fileBytes)
       throw Object.assign(
@@ -260,7 +262,7 @@ export function createArtifactService(options: {
         source === 'publish'
           ? (
               await client.query(
-                `SELECT id FROM artifacts WHERE owner_id=$1 AND thread_id IS NOT DISTINCT FROM $2::uuid
+                `SELECT * FROM artifacts WHERE owner_id=$1 AND thread_id IS NOT DISTINCT FROM $2::uuid
                    AND name=$3 AND expires_at IS NULL AND deleting_at IS NULL
                  ORDER BY id LIMIT 1 FOR UPDATE`,
                 [options.ownerId, threadId || null, safeName],
@@ -268,6 +270,17 @@ export function createArtifactService(options: {
             ).rows[0]
           : undefined;
       const id = (existing?.id as string | undefined) ?? randomUUID();
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      if (existing) {
+        const newest = (
+          await client.query(
+            'SELECT sha256 FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2 ORDER BY version DESC LIMIT 1',
+            [options.ownerId, id],
+          )
+        ).rows[0];
+        if (newest?.sha256 === digest)
+          return { artifact: artifactView(existing), pruned: [] as string[] };
+      }
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
         `artifact:${options.ownerId}:${id}`,
       ]);
@@ -280,15 +293,26 @@ export function createArtifactService(options: {
           ? (
               await client.query(
                 `UPDATE artifacts SET storage_path=$3,size=$4,mime_type=$5,version=$7,
+                   visibility=$8,captured=$9,
                    expires_at=CASE WHEN $6 THEN expires_at ELSE NULL END
                  WHERE owner_id=$1 AND id=$2 RETURNING *`,
-                [options.ownerId, id, path, bytes.length, mimeType, source === 'upload', version],
+                [
+                  options.ownerId,
+                  id,
+                  path,
+                  bytes.length,
+                  mimeType,
+                  source === 'upload',
+                  version,
+                  visibility,
+                  captured,
+                ],
               )
             ).rows[0]
           : (
               await client.query(
-                `INSERT INTO artifacts(id,owner_id,thread_id,name,mime_type,size,storage_path,expires_at,version)
-                 VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8 THEN clock_timestamp()+interval '24 hours' END,$9) RETURNING *`,
+                `INSERT INTO artifacts(id,owner_id,thread_id,name,mime_type,size,storage_path,expires_at,version,visibility,captured)
+                 VALUES($1,$2,$3,$4,$5,$6,$7,CASE WHEN $8 THEN clock_timestamp()+interval '24 hours' END,$9,$10,$11) RETURNING *`,
                 [
                   id,
                   options.ownerId,
@@ -299,13 +323,25 @@ export function createArtifactService(options: {
                   path,
                   temporary,
                   version,
+                  visibility,
+                  captured,
                 ],
               )
             ).rows[0];
         await client.query(
-          `INSERT INTO artifact_versions(id,artifact_id,owner_id,version,storage_path,size,mime_type,source)
-           VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-          [randomUUID(), id, options.ownerId, version, path, bytes.length, mimeType, source],
+          `INSERT INTO artifact_versions(id,artifact_id,owner_id,version,storage_path,size,mime_type,source,sha256)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            randomUUID(),
+            id,
+            options.ownerId,
+            version,
+            path,
+            bytes.length,
+            mimeType,
+            source,
+            digest,
+          ],
         );
         const pruned = await pruneVersions(client, id);
         onCreated?.(async () => {
@@ -412,6 +448,26 @@ export function createArtifactService(options: {
       'publish',
     );
   }
+  async function promoteArtifacts(ids: string[], database?: Pick<PoolClient, 'query'>) {
+    const unique = ownedIds(ids, 500);
+    if (!unique.length) return;
+    const run = (client: Pick<PoolClient, 'query'>) =>
+      client.query(
+        "UPDATE artifacts SET visibility='published' WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND visibility='draft' AND deleting_at IS NULL",
+        [options.ownerId, unique],
+      );
+    await (database ? run(database) : transact(run));
+  }
+  async function abandonArtifacts(ids: string[], database?: Pick<PoolClient, 'query'>) {
+    const unique = ownedIds(ids, 500);
+    if (!unique.length) return;
+    const run = (client: Pick<PoolClient, 'query'>) =>
+      client.query(
+        "UPDATE artifacts SET expires_at=clock_timestamp()+interval '1 hour' WHERE owner_id=$1 AND id=ANY($2::uuid[]) AND visibility='draft' AND deleting_at IS NULL",
+        [options.ownerId, unique],
+      );
+    await (database ? run(database) : transact(run));
+  }
   async function listVersions(id: string) {
     z.uuid().parse(id);
     const artifact = (
@@ -421,6 +477,7 @@ export function createArtifactService(options: {
       )
     ).rows[0];
     if (!artifact) throw unavailable();
+    if (artifact.visibility !== 'published' || !artifact.captured) throw unavailable();
     const versions = (
       await options.database.query(
         'SELECT * FROM artifact_versions WHERE owner_id=$1 AND artifact_id=$2 ORDER BY version DESC',
@@ -460,9 +517,18 @@ export function createArtifactService(options: {
           )
         ).rows[0];
         await client.query(
-          `INSERT INTO artifact_versions(id,artifact_id,owner_id,version,storage_path,size,mime_type,source)
-           VALUES($1,$2,$3,$4,$5,$6,$7,'restore')`,
-          [randomUUID(), id, options.ownerId, next, path, bytes.length, source.mime_type],
+          `INSERT INTO artifact_versions(id,artifact_id,owner_id,version,storage_path,size,mime_type,source,sha256)
+           VALUES($1,$2,$3,$4,$5,$6,$7,'restore',$8)`,
+          [
+            randomUUID(),
+            id,
+            options.ownerId,
+            next,
+            path,
+            bytes.length,
+            source.mime_type,
+            createHash('sha256').update(bytes).digest('hex'),
+          ],
         );
         return {
           artifact: artifactView(row),
@@ -517,12 +583,12 @@ export function createArtifactService(options: {
   }
   async function collect() {
     const counts = { removed: 0, orphans: 0, failed: 0 };
-    const eligible = `a.owner_id=$1 AND a.thread_id IS NULL
+    const eligible = `a.owner_id=$1 AND (a.thread_id IS NULL OR a.visibility='draft')
       AND (a.deleting_at IS NOT NULL OR a.expires_at<=clock_timestamp())
       AND NOT EXISTS (SELECT 1 FROM artifact_versions v WHERE v.owner_id=$1
-        AND v.artifact_id=a.id AND v.source<>'upload')
-      AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.owner_id=$1
-        AND m.attachments @> jsonb_build_array(jsonb_build_object('id',a.id::text)))`;
+        AND v.artifact_id=a.id AND v.source<>'upload' AND a.visibility<>'draft')
+      AND (a.visibility='draft' OR NOT EXISTS (SELECT 1 FROM messages m WHERE m.owner_id=$1
+        AND m.attachments @> jsonb_build_array(jsonb_build_object('id',a.id::text))))`;
     try {
       const candidates = (
         await options.database.query(
@@ -650,6 +716,8 @@ export function createArtifactService(options: {
     readThreadArtifacts,
     listVersions,
     restoreVersion,
+    promoteArtifacts,
+    abandonArtifacts,
     renewUploads,
     retainArtifacts,
     sweep,

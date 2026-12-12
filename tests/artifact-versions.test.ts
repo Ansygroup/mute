@@ -12,11 +12,11 @@ const schema = `
   CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text NOT NULL,attachments jsonb NOT NULL DEFAULT '[]');
   CREATE TABLE artifacts(id uuid PRIMARY KEY,owner_id text NOT NULL,thread_id uuid REFERENCES threads(id),
     name text NOT NULL,mime_type text NOT NULL,size integer NOT NULL,storage_path text NOT NULL,
-    created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,deleting_at timestamptz,version integer NOT NULL DEFAULT 1);
+    created_at timestamptz NOT NULL DEFAULT now(),expires_at timestamptz,deleting_at timestamptz,version integer NOT NULL DEFAULT 1,visibility text NOT NULL,captured boolean NOT NULL);
   CREATE TABLE artifact_versions(id uuid PRIMARY KEY,artifact_id uuid NOT NULL REFERENCES artifacts(id) ON DELETE CASCADE,
     owner_id text NOT NULL,version integer NOT NULL CHECK(version > 0),storage_path text NOT NULL,
     size integer NOT NULL,mime_type text NOT NULL,
-    source text NOT NULL CHECK(source IN ('upload','publish','store','restore')),
+    source text NOT NULL CHECK(source IN ('upload','publish','store','restore')),sha256 text,
     created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(artifact_id,version));
 `;
 
@@ -112,7 +112,7 @@ test(
   'a restore adds a version with the old bytes and keeps the later ones',
   { skip: !process.env.TEST_DATABASE_URL },
   async (t) => {
-    const { create, thread } = await fixture(t);
+    const { create, thread, database } = await fixture(t);
     const service = create();
     const publish = (text: string) =>
       service.publishArtifact(thread, 'report.txt', undefined, async () => Buffer.from(text));
@@ -162,6 +162,69 @@ test(
     assert.equal(restored.version, 26);
     assert.equal(Buffer.from(await service.readArtifact(id)).toString(), 'save 6');
     assert.equal((await service.listVersions(id)).versions.length, 20);
+  },
+);
+
+test(
+  'the same bytes are not saved again and a draft stays out of the list until it is published',
+  { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
+  async (t) => {
+    const { create, thread, database } = await fixture(t);
+    const service = create();
+    const publish = (text: string) =>
+      service.publishArtifact(thread, 'report.txt', undefined, async () => Buffer.from(text));
+    const first = await publish('identical bytes');
+    const again = await publish('identical bytes');
+    assert.equal(again.id, first.id);
+    assert.deepEqual(
+      (await service.listVersions(first.id)).versions.map((version) => version.version),
+      [1],
+    );
+
+    const draft = await service.storeArtifact(
+      Buffer.from('draft bytes'),
+      'draft.txt',
+      'text/plain',
+      thread,
+      undefined,
+      undefined,
+      false,
+      'publish',
+      'draft',
+      true,
+    );
+    await assert.rejects(service.listVersions(draft.id), /unavailable/);
+    await service.promoteArtifacts([draft.id]);
+    assert.deepEqual(
+      (await service.listVersions(draft.id)).versions.map((version) => version.version),
+      [1],
+    );
+
+    const abandoned = await service.storeArtifact(
+      Buffer.from('abandoned bytes'),
+      'abandoned.txt',
+      'text/plain',
+      thread,
+      undefined,
+      undefined,
+      false,
+      'publish',
+      'draft',
+      true,
+    );
+    await service.abandonArtifacts([abandoned.id]);
+    const row = (
+      await database.query('SELECT visibility,expires_at FROM artifacts WHERE id=$1', [
+        abandoned.id,
+      ])
+    ).rows[0];
+    assert.equal(row.visibility, 'draft');
+    assert.ok(row.expires_at, 'an abandoned draft is given an expiry');
+    await database.query("UPDATE artifacts SET expires_at=now()-interval '1 minute' WHERE id=$1", [
+      abandoned.id,
+    ]);
+    assert.equal((await service.sweep()).removed, 1);
+    await assert.rejects(service.listVersions(abandoned.id), /unavailable/);
   },
 );
 
