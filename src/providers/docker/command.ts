@@ -1,4 +1,4 @@
-import { logFailure } from '../../ports/failure-log.ts';
+import { logFailure, safeFailureReason } from '../../ports/failure-log.ts';
 import { isWorkspaceContainerName } from '../../shared/container-per-task.ts';
 import {
   spawn,
@@ -609,7 +609,9 @@ function runSupervisedCommand(options: {
     const unavailable = (reason: string) => {
       if (settled) return;
       settled = true;
-      logFailure('workspace_command_failed', new Error(reason));
+      logFailure('workspace_command_failed', new Error(reason), {
+        message: safeFailureReason(reason),
+      });
       cleanup();
       child.stdin.destroy();
       child.kill('SIGKILL');
