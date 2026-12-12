@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { callFacts, callLine, watchCall } from '../src/server/request-log.ts';
+import { enterTurn, nextCallIndex } from '../src/shared/turn-scope.ts';
+
+const body = (messages: Array<{ role: string; content: string }>, model = 'openai-fast') =>
+  JSON.stringify({ model, messages, tools: [{ function: { name: 'send_message' } }] });
+
+test('the facts name the model and split the messages by role', () => {
+  const facts = callFacts(
+    body([
+      { role: 'system', content: 'a'.repeat(100) },
+      { role: 'user', content: 'b'.repeat(10) },
+      { role: 'user', content: 'c'.repeat(10) },
+    ]),
+  );
+  assert.equal(facts.model, 'openai-fast');
+  assert.match(facts.byRole, /^system:\d+,user:\d+$/);
+  const system = Number(/system:(\d+)/.exec(facts.byRole)![1]);
+  const user = Number(/user:(\d+)/.exec(facts.byRole)![1]);
+  assert.ok(system > user);
+  assert.ok(facts.promptChars > system + user);
+});
+
+test('a body that is not JSON still gets a line', () => {
+  const facts = callFacts('not json at all');
+  assert.deepEqual(facts, { model: '?', promptChars: 'not json at all'.length, byRole: '?' });
+  assert.match(callLine('host', facts, { total: 12, outChars: 0 }), /first_delta=none total=12ms/);
+});
+
+test('the call index counts within a turn and is absent outside one', () => {
+  assert.equal(nextCallIndex(), undefined);
+  enterTurn('turn-9');
+  assert.equal(nextCallIndex(), 1);
+  assert.equal(nextCallIndex(), 2);
+});
+
+test('a streamed answer reports the first token apart from the total', async () => {
+  const chunks = [
+    'data: {"choices":[{"delta":{"content":"hi "}}]}\n\n',
+    'data: {"choices":[{"delta":{"content":"there"}}]}\n\n',
+    'data: {"choices":[{"delta":{}}],"usage":{"completion_tokens":7}}\n\n',
+  ];
+  const response = new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+        controller.close();
+      },
+    }),
+  );
+  const lines: string[] = [];
+  enterTurn('turn-7');
+  const idx = nextCallIndex();
+  await watchCall(
+    response,
+    callFacts(body([{ role: 'user', content: 'hello' }])),
+    'text.pollinations.ai',
+    Date.now(),
+    idx,
+    (line) => lines.push(line),
+  );
+  assert.equal(lines.length, 1);
+  const line = lines[0]!;
+  assert.match(line, /^\[call\] text\.pollinations\.ai turn=turn-7 idx=1 model=openai-fast /);
+  assert.match(line, /out_tokens=7 out_chars=8/);
+  assert.match(line, /msgs=\[user:\d+\]$/);
+  assert.match(line, /first_delta=\d+ms total=\d+ms/);
+});

@@ -7,6 +7,7 @@ import {
   replyTiming,
   replyTimingLine,
 } from '../shared/reply-timing.ts';
+import { enterTurn } from '../shared/turn-scope.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
   askedToRemember,
@@ -441,6 +442,7 @@ export function createAgentRuntime(dependencies: {
     if (disposed) throw new Error('The runtime has stopped.');
     threadIdentity(input.threadId);
     if (activeTurns.has(input.turnId)) throw new Error('This turn is already active.');
+    enterTurn(input.turnId);
     const lifecycle = new AbortController();
     const context = { ...input, signal: AbortSignal.any([input.signal, lifecycle.signal]) };
     const { signal, threadId } = context;
