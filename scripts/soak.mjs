@@ -9,6 +9,7 @@
 // Leaves the rows it already wrote and the next leg starts a fresh server on the same artifact.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const argv = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -40,11 +41,20 @@ async function json(path, init = {}) {
   return text ? JSON.parse(text) : undefined;
 }
 
-const threadId = async () => (await json('/api/state'))?.thread?.id;
+// `/api/state` returns the id at the top level. Reading `state.thread.id` gave undefined, and every
+// Exchange then asked for `?threadId=undefined`, which the server refused with a 400. The leg ran
+// Five hours and forty-five minutes that way, sent nothing, and still reported success.
+export const threadIdFrom = (state) => state?.threadId;
+
+// A leg that answered nothing measured nothing: it must not leave a green job behind.
+export const legExitCode = (sent) => (sent === 0 ? 1 : 0);
+
+const threadId = async () => threadIdFrom(await json('/api/state'));
 
 /** Sends one message and waits for the assistant message that answers it. */
 async function turn(text, attachmentIds = []) {
   const thread = await threadId();
+  if (!thread) throw new Error('no thread id: /api/state returned no threadId');
   const before = (await json(`/api/messages?threadId=${thread}`)).messages ?? [];
   const known = new Set(before.map((one) => one.id));
   const started = Date.now();
@@ -277,10 +287,17 @@ async function main() {
   }
   record({ kind: 'summary', sent, failed });
   console.log(JSON.stringify({ out, sent, failed }));
+  const code = legExitCode(sent);
+  if (code !== 0) {
+    console.error(`the leg answered nothing: sent=${sent} failed=${failed}`);
+    process.exit(code);
+  }
 }
 
-main().catch((error) => {
-  record({ kind: 'fatal', error: String(error).slice(0, 500) });
-  console.error(error);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error) => {
+    record({ kind: 'fatal', error: String(error).slice(0, 500) });
+    console.error(error);
+    process.exit(1);
+  });
+}
