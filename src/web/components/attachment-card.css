@@ -91,6 +91,7 @@
 
 .artifact-versions-popover {
   display: block;
+  outline: none;
   width: max-content;
   max-width: min(360px, calc(100vw - 24px), var(--radix-popover-content-available-width));
   padding: 8px 10px;
