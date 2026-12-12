@@ -45,4 +45,5 @@ not smaller on every site: amazon is 6.4 times smaller, google-flights 1.6 times
 even, and youtube and bbc came out smaller in the browser. The browser side also moved between two
 loads of the same URL (youtube 10,285 then 1,909 bytes), so only the total is stable. Wall time was
 307 to 1,380 ms per read against 2,190 to 2,783 ms per page plus a 1,500 ms settle, and the reader
-opens no browser at all.
+opens no browser at all. Every number in this section was measured on 0.10.9; the token counts are
+`gpt-tokenizer` estimates, not a provider's own count.
