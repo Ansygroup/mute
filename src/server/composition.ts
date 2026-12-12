@@ -136,7 +136,9 @@ import { createPiMemoryCurator } from '../providers/pi/memory-curator.ts';
 import { createPublicLinkPreviewProvider } from '../providers/public-web/link-preview.ts';
 import { createPublicWeather } from '../providers/public-web/weather.ts';
 import { createGoogleFlights } from '../providers/google-flights.ts';
+import { createApiAnything } from '../providers/api-anything.ts';
 import type { FlightSearch } from '../ports/flights.ts';
+import type { SiteReads } from '../ports/site-reads.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
 import { coreSkills } from '../runtime/prompt.ts';
 import { cardStats } from '../runtime/card-stats.ts';
@@ -322,6 +324,7 @@ export interface ApplicationAdapters {
   linkPreviews?: LinkPreviewProvider;
   weather?: WeatherProvider;
   flights?: FlightSearch;
+  siteReads?: SiteReads;
   feedback?: FeedbackDelivery;
   traces?: ModelTraceGate;
   telemetry?: UsageTelemetry;
@@ -826,6 +829,7 @@ export function createDefaultAdapters(
     linkPreviews: createPublicLinkPreviewProvider(),
     weather: createPublicWeather(),
     flights: createGoogleFlights(),
+    siteReads: createApiAnything({ stateDir: join(dataRoot, 'api-anything') }),
     onboardingEmail: createN8nOnboardingEmail({
       url: env.NOD_ONBOARDING_EMAIL_URL,
     }),
@@ -1171,6 +1175,7 @@ async function initializeApplication(
       fileURLToPath(new URL('../../docs/src/content/docs/', import.meta.url)),
     ),
     flights: adapters.flights,
+    siteReads: adapters.siteReads,
     computer,
     workspace,
     redactError: createErrorRedactor(secrets),

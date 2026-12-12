@@ -1,4 +1,5 @@
 import type { FlightSearch } from '../ports/flights.ts';
+import type { SiteReads } from '../ports/site-reads.ts';
 import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
   askedToRemember,
@@ -347,6 +348,7 @@ export function createAgentRuntime(dependencies: {
   skills?: SkillLibrary;
   documentation?: Documentation;
   flights?: FlightSearch;
+  siteReads?: SiteReads;
   redactError?(text: string): string;
   redactCommand?(text: string): string;
   observe?(turnId: string, event: RuntimeObservation): void;
@@ -1235,7 +1237,13 @@ export function createAgentRuntime(dependencies: {
       const allowTool = taskTools && ((name: string) => taskToolAllowed(taskTools, name));
       const bind = (turn: Turn, take: () => Promise<unknown>): AgentTool[] =>
         [
-          ...nodTools(turn, skills, dependencies.documentation, dependencies.flights),
+          ...nodTools(
+            turn,
+            skills,
+            dependencies.documentation,
+            dependencies.flights,
+            dependencies.siteReads,
+          ),
           ...(context.proactivity ? [] : connectedTools(turn)),
         ]
           .filter(

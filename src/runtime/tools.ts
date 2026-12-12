@@ -53,6 +53,7 @@ import { untrustedBlock } from '../shared/untrusted.ts';
 import { withoutSchemaPatterns } from '../shared/json-schema.ts';
 import type { Turn } from './turn.ts';
 import type { FlightOption, FlightSearch } from '../ports/flights.ts';
+import type { SiteReads } from '../ports/site-reads.ts';
 import { createPageDiffer } from './browser-diff.ts';
 import { landedNotice } from './landed-check.ts';
 import { typedNotice } from './typed-check.ts';
@@ -487,6 +488,8 @@ const toolDetails: Record<string, string> = {
     'List, read, prepare, or resolve a private update. Put action and all its fields directly in input: {input:{action:"list"}}, {input:{action:"read",id}}, {input:{action:"save",...}}, or {input:{action:"resolve",id,sources}}. read needs id and returns the complete saved draft. save identifies one matter with a stable matterKey and explicit primary {sourceId,id}; omit id. Reuse the returned matterKey for that matter. Different matters can share a source record. save needs a short descriptive category, title, summary, benefit, delayCost, a complete plain-text draft, unknowns, sources [{sourceId,id,version}], impact (low,medium,high), delivery (private to save without a nudge, offer to request attention), evidence (strong,uncertain), deadline and nextCheck (ISO timestamps or null), and materialChange (none,deadline_advanced,condition_changed,new_option). summary is the nudge text; the server adds a link to the saved result. resolve needs id and fresh sources. The server checks evidence and controls notification delivery. It never sends the draft to another person.',
   flights:
     'Search live Google Flights fares and schedules. Each search is one way, or a round trip with returnDate. Put nearby airports in one search, and list up to six searches to compare dates or routes in one call. For a multi-city trip or stopover, search each leg; those are separate tickets. Use IATA codes, the conversation language code and the owner\'s currency. Prices are totals for all travellers with taxes, before bags and seat fees. Show options with send_message presentation {version:1,type:"flights",title,options:[{id,recommended?,label?}],pick?:{question}}; Mute fills each id from these results with its source. Join legs of one trip with +, such as A3+B2, and Mute shows them as one itinerary with the total price.',
+  site_read:
+    "Read one site that the installed site list covers, without a browser: give the site, an operation it declares as a read, and that operation's parameters. It returns the operation's own structured fields, not page text, and no sign-in, cookie or session is used. A site or operation the list does not declare is refused, and so is any operation that writes. Use the browser for a site the list does not cover.",
   skills:
     'Read a guide or learned procedure: read {name,file?,section?} returns the part of the guide this request needs and names the sections it left out, so ask for one by section when the answer needs it (built-in guides automatically include any owner overlays). list returns guide names. save {name,description,body,overlayFor?} saves a verified procedure (use overlayFor to customize a built-in guide without overwriting it); patch {name,old,new} edits one exact passage. Skip one-step actions and unresolved failures; never store personal data or secrets. Skills grant no permission.',
   read_source:
@@ -549,6 +552,19 @@ export const toolDefinitions = {
         maxStops: Type.Optional(Type.Integer({ minimum: 0, maximum: 2 })),
         currency: Type.String({ pattern: '^[A-Z]{3}$' }),
         language: Type.String({ pattern: '^[a-z]{2,3}(-[A-Z]{2})?$' }),
+      },
+      { additionalProperties: false },
+    ),
+  ),
+  site_read: defineTool(
+    toolClassifications.site_read,
+    'site_read',
+    "Read one site from the installed site list without a browser: the site, a read operation it declares, and that operation's parameters. Returns that operation's structured fields, not page text. A site, operation or write the list does not allow is refused.",
+    Type.Object(
+      {
+        site: Type.String({ pattern: '^[a-z0-9][a-z0-9-]{0,40}$' }),
+        operation: Type.String({ pattern: '^[A-Za-z][A-Za-z0-9]{0,40}$' }),
+        params: Type.Optional(Type.Record(Type.String(), Type.String())),
       },
       { additionalProperties: false },
     ),
@@ -1498,6 +1514,7 @@ export function nodTools(
   skills?: SkillLibrary,
   documentation?: Documentation,
   flights?: FlightSearch,
+  siteReads?: SiteReads,
 ): NodTool[] {
   const { context, computer, pause, confirm } = turn;
   const found = new Map<
@@ -1795,6 +1812,17 @@ export function nodTools(
           bind(toolDefinitions.proactive_issue, async (p) =>
             confirm(await context.proactivity!.update(p.input, signal)),
           ),
+        ]
+      : []),
+    ...(siteReads
+      ? [
+          bind(toolDefinitions.site_read, async (p) => {
+            const result = await siteReads.read(
+              { site: p.site, operation: p.operation, params: p.params ?? {} },
+              signal,
+            );
+            return result.data;
+          }),
         ]
       : []),
     ...(flights

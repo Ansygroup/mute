@@ -15,6 +15,8 @@ const flags = (classification: Partial<ToolClassification>): ToolClassification 
 
 export const toolClassifications: Readonly<Record<string, ToolClassification>> = {
   flights: flags({ network: true, delimited: true }),
+  // Structured fields from a site's own specification, read without a browser.
+  site_read: flags({ network: true, delimited: true }),
   // Its own catalog: first-party guide text from this repository, not a payload from outside.
   skills: flags({}),
   send_message: flags({}),

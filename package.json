@@ -65,6 +65,7 @@
     "@sinclair/typebox": "^0.34.41",
     "@whiskeysockets/baileys": "7.0.0-rc14",
     "agent-browser": "0.43.0",
+    "api-anything": "0.7.0",
     "chat": "^4.45.0",
     "dotenv": "^18.0.10",
     "fastify": "^5.12.8",
