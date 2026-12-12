@@ -24,6 +24,25 @@ function httpStatus(value: unknown) {
     : undefined;
 }
 
+// A failure reason can carry a path, a token or a command line, so the log keeps a short, sanitized line: if anything in it looks like a secret, the whole line becomes [redacted] rather than the reason being printed in part.
+const secretShapes = [
+  /token/i,
+  /api[-_ ]?key/i,
+  /bearer/i,
+  /password/i,
+  /passwd/i,
+  /secret/i,
+  /[\da-f]{32,}/i,
+];
+
+export function safeFailureReason(reason: unknown) {
+  if (typeof reason !== 'string') return undefined;
+  const text = reason.replace(/\s+/g, ' ').trim();
+  if (!text) return undefined;
+  if (secretShapes.some((shape) => shape.test(text))) return '[redacted]';
+  return text.slice(0, 200);
+}
+
 export function logFailure(event: string, error: unknown, context?: Record<string, unknown>) {
   try {
     void Promise.resolve(failures.getStore()?.(event, error, context)).catch(() => {});

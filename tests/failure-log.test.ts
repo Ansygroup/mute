@@ -1,39 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { logFailure } from '../src/ports/failure-log.ts';
+import { safeFailureReason } from '../src/ports/failure-log.ts';
 
-function capture(run: () => void) {
-  const lines: string[] = [];
-  const original = console.error;
-  console.error = (line: string) => {
-    lines.push(line);
-  };
-  try {
-    run();
-  } finally {
-    console.error = original;
-  }
-  return lines.map((line) => JSON.parse(line) as Record<string, unknown>);
-}
-
-test('a failure logs the message the caller gives it', () => {
-  const [line] = capture(() =>
-    logFailure('turn_failed', new Error('boom'), { message: 'gemini-3.8-flash returned 429' }),
+test('a failure reason is kept short and a secret in it hides the whole line', () => {
+  assert.equal(
+    safeFailureReason('the command did not stop safely: timeout'),
+    'the command did not stop safely: timeout',
   );
-  assert.equal(line.event, 'turn_failed');
-  assert.equal(line.message, 'gemini-3.8-flash returned 429');
-});
-
-test('without a message from the caller the line keeps its old shape', () => {
-  const [line] = capture(() => logFailure('turn_failed', new Error('boom')));
-  assert.equal(line.name, 'Error');
-  assert.equal('message' in line, false);
-});
-
-test('a long message is clipped, and other events stay quiet', () => {
-  const long = 'x'.repeat(1_000);
-  const [line] = capture(() => logFailure('turn_failed', new Error('boom'), { message: long }));
-  assert.equal((line.message as string).length, 300);
-  const [quiet] = capture(() => logFailure('connection_abandon', new Error('boom')));
-  assert.equal('message' in quiet, false);
+  assert.equal(safeFailureReason('  two\nlines  '), 'two lines');
+  assert.equal(safeFailureReason('x'.repeat(400))?.length, 200);
+  for (const secret of [
+    'token=abc',
+    'Authorization: Bearer abc',
+    'api_key 12345',
+    'API-KEY=1',
+    'password hunter2',
+    'passwd hunter2',
+    'client secret abc',
+    'deadbeefdeadbeefdeadbeefdeadbeef',
+    'sha 0123456789abcdef0123456789abcdef99',
+  ])
+    assert.equal(safeFailureReason(secret), '[redacted]', secret);
+  assert.equal(safeFailureReason(undefined), undefined);
+  assert.equal(safeFailureReason('   '), undefined);
+  assert.equal(safeFailureReason(7), undefined);
 });
