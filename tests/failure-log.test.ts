@@ -21,6 +21,10 @@ test('a failure reason is kept short and a secret in it hides the whole line', (
     'sha 0123456789abcdef0123456789abcdef99',
   ])
     assert.equal(safeFailureReason(secret), '[redacted]', secret);
+  assert.equal(
+    safeFailureReason('the command did not stop safely: token=abc'),
+    'the command did not stop safely: [redacted]',
+  );
   assert.equal(safeFailureReason(undefined), undefined);
   assert.equal(safeFailureReason('   '), undefined);
   assert.equal(safeFailureReason(7), undefined);

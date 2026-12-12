@@ -39,8 +39,16 @@ export function safeFailureReason(reason: unknown) {
   if (typeof reason !== 'string') return undefined;
   const text = reason.replace(/\s+/g, ' ').trim();
   if (!text) return undefined;
-  if (secretShapes.some((shape) => shape.test(text))) return '[redacted]';
-  return text.slice(0, 200);
+  let kept = text;
+  for (const shape of secretShapes) {
+    const match = shape.exec(text);
+    if (!match) continue;
+    const before = text.slice(0, match.index).trim();
+    // A short label such as "Authorization:" says nothing on its own, so only a real phrase is kept.
+    kept = before.includes(' ') && before.length >= 12 ? `${before} [redacted]` : '[redacted]';
+    break;
+  }
+  return kept.slice(0, 200);
 }
 
 export function logFailure(event: string, error: unknown, context?: Record<string, unknown>) {
