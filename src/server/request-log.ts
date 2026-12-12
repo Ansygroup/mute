@@ -597,17 +597,21 @@ export function describeRequest(url: string, body: string): string[] {
   return lines;
 }
 
-export type CallFacts = { model: string; promptChars: number; byRole: string };
+export type CallFacts = { model: string; promptChars: number; byRole: string; stream: boolean };
 
 // What the request carries, read off the wire: which model, how many characters, and how those
 // Characters split across the roles. The memory brief is not a role of its own: it is already
 // Inside the system message by the time the request is built, so it cannot be sized here.
 export function callFacts(body: string): CallFacts {
-  let parsed: { model?: string; messages?: Array<{ role?: string; content?: unknown }> } = {};
+  let parsed: {
+    model?: string;
+    stream?: boolean;
+    messages?: Array<{ role?: string; content?: unknown }>;
+  } = {};
   try {
     parsed = JSON.parse(body);
   } catch {
-    return { model: '?', promptChars: body.length, byRole: '?' };
+    return { model: '?', promptChars: body.length, byRole: '?', stream: false };
   }
   const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
   const sizes = new Map<string, number>();
@@ -619,7 +623,12 @@ export function callFacts(body: string): CallFacts {
     .sort((a, b) => b[1] - a[1])
     .map(([role, size]) => `${role}:${size}`)
     .join(',');
-  return { model: parsed.model ?? '?', promptChars: body.length, byRole: byRole || 'none' };
+  return {
+    model: parsed.model ?? '?',
+    promptChars: body.length,
+    byRole: byRole || 'none',
+    stream: parsed.stream === true,
+  };
 }
 
 export type CallTiming = {
@@ -636,7 +645,7 @@ export function callLine(host: string, facts: CallFacts, timing: CallTiming, idx
   const turn = currentTurnId() ?? '-';
   const first = timing.firstDelta === undefined ? 'none' : `${timing.firstDelta}ms`;
   const tokens = timing.outTokens === undefined ? 'none' : String(timing.outTokens);
-  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} msgs=[${facts.byRole}]`;
+  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} stream=${facts.stream ? 'yes' : 'no'} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} msgs=[${facts.byRole}]`;
 }
 
 // Reads a copy of the response to time the first token and count what came back, without taking
