@@ -53,6 +53,8 @@ const pageSchema = z
 
 export function createBridgeComputer(options: {
   namespace: string;
+  /** The project a thread belongs to, when it belongs to one. */
+  projectOf?(threadId: string): string | undefined;
   launch(input: BrowserCall): CommandProcess;
   launchPersistent?(): CommandProcess;
   available?(input: BrowserCall): boolean;
@@ -284,18 +286,20 @@ export function createBridgeComputer(options: {
     forceOneShot = false,
   ): Promise<unknown> {
     signal?.throwIfAborted();
-    const request = browserRequest.parse({
-      ...input,
-      id: randomUUID(),
-      namespace: options.namespace,
-    });
-    const encoded = JSON.stringify({ type: 'request', request }) + '\n';
     const browserId =
       'threadId' in input
         ? input.threadId
         : input.method === 'injectCredentials' || input.method === 'fillCard'
           ? input.input.threadId
           : undefined;
+    const project = browserId === undefined ? undefined : options.projectOf?.(browserId);
+    const request = browserRequest.parse({
+      ...input,
+      id: randomUUID(),
+      namespace: options.namespace,
+      ...(project === undefined ? {} : { project }),
+    });
+    const encoded = JSON.stringify({ type: 'request', request }) + '\n';
     const fenced = uncertain || (browserId !== undefined && uncertainBrowsers.has(browserId));
     const available = options.available?.(input) !== false;
     if (input.method !== 'dispose' && (disposed || (!recovery && fenced) || !available)) {

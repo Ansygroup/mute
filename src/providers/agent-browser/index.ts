@@ -281,6 +281,14 @@ export function createAgentBrowserComputer(options: {
   daemonCommand?: typeof existingDaemonCommand;
   privateNetwork?: boolean;
   perProject?: boolean;
+  /**
+   * The project a thread belongs to, when it belongs to one.
+   *
+   * A profile is the isolation: two threads of one project share a browser profile and its
+   * cookies, and two projects never do. Without a project the thread identity stands in,
+   * which is what the flag did before there was a project to name.
+   */
+  projectOf?(threadId: string): string | undefined;
   onDiagnostic?(event: BrowserDiagnostic): void;
 }): Computer & { canCheckpoint(): boolean } {
   const browsers = new Map<string, BrowserState>();
@@ -295,7 +303,10 @@ export function createAgentBrowserComputer(options: {
     options.perProject ?? /^(1|true|on|yes)$/i.test(process.env.NOD_BROWSER_PER_PROJECT ?? '');
   function scopeOf(id: string): string {
     if (!perProjectBrowser) return ownerSession;
-    return 'project-' + createHash('sha256').update(threadIdentity(id)).digest('hex').slice(0, 16);
+    const thread = threadIdentity(id);
+    const project = options.projectOf?.(thread);
+    const key = project ? `project:${threadIdentity(project)}` : thread;
+    return 'project-' + createHash('sha256').update(key).digest('hex').slice(0, 16);
   }
   const profileOf = (scope: string) => resolve(runtimeRoot, 'profiles', scope);
   const ownerProfile = profileOf(ownerSession);

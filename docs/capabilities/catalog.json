@@ -44,7 +44,7 @@
       "test": "browser, browser-live, browser-sign-in, browser-neko, browser-idle.sh",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 131
+      "testCount": 137
     },
     {
       "name": "Web search",
@@ -456,6 +456,15 @@
       "spec": "behavior.md",
       "reason": "unverified: no test drives an inbound note, the fix it causes, and the return message",
       "testCount": 0
+    },
+    {
+      "name": "Site reads",
+      "status": "working",
+      "path": "providers/api-anything.ts, ports/site-reads.ts, runtime/tools.ts",
+      "test": "site-reads",
+      "measurement": "five sites: 5,172 tokens against 9,125 through the browser, 43% fewer in total",
+      "spec": "site-reads.md",
+      "testCount": 11
     }
   ]
 }

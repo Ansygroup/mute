@@ -325,6 +325,14 @@ export interface ApplicationAdapters {
   weather?: WeatherProvider;
   flights?: FlightSearch;
   siteReads?: SiteReads;
+  /**
+   * The project each thread works in, as the browser side last heard it.
+   *
+   * A browser profile is the isolation, so the profile a thread opens is the project's own.
+   * The browser runs in its own process and cannot read the project store, so the server
+   * writes the answer here and it travels with each request.
+   */
+  browserProjects?: Map<string, string>;
   feedback?: FeedbackDelivery;
   traces?: ModelTraceGate;
   telemetry?: UsageTelemetry;
@@ -449,6 +457,7 @@ export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
   computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
 ): ApplicationAdapters {
+  const browserProjects = new Map<string, string>();
   const { keyStore, models } = createModels(env, { changed: refresh });
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
@@ -630,7 +639,13 @@ export function createDefaultAdapters(
       ownOrigin: publicOrigin,
       traces,
     }),
-    computer: browserComputerFor({ env, dataRoot, ready: computer?.ready }),
+    computer: browserComputerFor({
+      env,
+      dataRoot,
+      projectOf: (threadId) => browserProjects.get(threadId),
+      ready: computer?.ready,
+    }),
+    browserProjects,
     trash: desktopMode ? desktopTrash() : undefined,
     desktop: desktopMode ? desktopControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,
@@ -2745,6 +2760,9 @@ async function initializeApplication(
       learnedSkills: learnedSkills.index,
       taskContext: async (turn) => {
         const task = await tasks.context(turn);
+        // The browser side reads this to choose the profile: a project's threads share one
+        // Profile, and two projects never do.
+        if (task?.project) adapters.browserProjects?.set(turn.threadId, task.project);
         if (!task?.project) return task;
         const brief = await projectBriefText(projectMemory, task.project);
         return projectTaskContext(task, brief, { codeGraph: Boolean(codeGraph) });
