@@ -51,13 +51,24 @@ export const liveTests = [
  */
 export const runtimeTests = ['tests/workspace-local-live.test.ts'];
 
+/**
+ * Tests that load the local voice runtime. onnxruntime aborts the whole process when it is loaded
+ * Next to a shard's other work: on 2026-12-12 a shard died with `Assertion failed:
+ * (env_->execution_async_id()) == (0)` inside `node::InternalCallbackScope::Close()` right after
+ * This file ran its model, and the whole shard went red with one test failed out of 1,247. They get
+ * Their own job so a native abort cannot take a shard with it, and they still run on every check.
+ */
+export const voiceTests = ['tests/local-voice.test.ts'];
+
 /** Every `tests/*.test.ts` file with its size, which is what the dealing is based on. */
 export function testFiles(directory = 'tests'): TestFile[] {
   return readdirSync(directory)
     .filter((name) => name.endsWith('.test.ts'))
     .filter(
       (name) =>
-        !liveTests.includes(join(directory, name)) && !runtimeTests.includes(join(directory, name)),
+        !liveTests.includes(join(directory, name)) &&
+        !runtimeTests.includes(join(directory, name)) &&
+        !voiceTests.includes(join(directory, name)),
     )
     .map((name) => {
       const path = join(directory, name);
@@ -81,6 +92,10 @@ export function manifest(groups: string[][], files: TestFile[]): string {
 function main(argv: string[]): number {
   if (argv.includes('--live')) {
     process.stdout.write(`${[...liveTests, ...runtimeTests].join(' ')}\n`);
+    return 0;
+  }
+  if (argv.includes('--voice')) {
+    process.stdout.write(`${voiceTests.join(' ')}\n`);
     return 0;
   }
   const shard = Number(argv[argv.indexOf('--shard') + 1]);

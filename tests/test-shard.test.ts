@@ -9,6 +9,7 @@ import {
   manifest,
   runtimeTests,
   testFiles,
+  voiceTests,
 } from '../scripts/test-shard.ts';
 
 // The pull request runs the suite in three jobs, so the split has to be exact: a file in two shards
@@ -118,4 +119,17 @@ test('the manifest names every file in every shard, with its size', () => {
     manifest(assignShards([...files].reverse(), 2), files),
     'the same tree prints the same manifest',
   );
+});
+
+// The local voice runtime aborted a shard's whole process on 2026-12-12 (`Assertion failed:
+// (env_->execution_async_id()) == (0)`), so those files run in their own job. The same two rules
+// Hold: they exist, and they are not dealt into a shard as well.
+test('the voice tests run in their own job and stay out of the shards', () => {
+  const dealt = testFiles().map((file) => file.path);
+  assert.ok(voiceTests.length > 0, 'no voice test is listed');
+  for (const voice of voiceTests) {
+    assert.ok(existsSync(voice), `${voice} is listed as a voice test but is missing`);
+    assert.ok(!dealt.includes(voice), `${voice} is dealt into a shard as well`);
+    assert.ok(!liveTests.includes(voice), `${voice} is in the live list as well`);
+  }
 });

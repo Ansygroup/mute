@@ -165,7 +165,7 @@ jobs:
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
   check-skipped:
-    needs: [check-shard, check-live]
+    needs: [check-shard, check-live, check-voice]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -188,7 +188,7 @@ jobs:
   # skipped required check counts as acceptable, so a red shard could reach main.
   check:
     if: always()
-    needs: [check-shard, check-skipped, check-live]
+    needs: [check-shard, check-skipped, check-live, check-voice]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -196,17 +196,19 @@ jobs:
         env:
           SHARDS: ${{ needs.check-shard.result }}
           LIVE: ${{ needs.check-live.result }}
+          VOICE: ${{ needs.check-voice.result }}
           SKIPPED: ${{ needs.check-skipped.result }}
         run: |
           echo "check-shard: $SHARDS"
           echo "check-live: $LIVE"
+          echo "check-voice: $VOICE"
           echo "check-skipped: $SKIPPED"
           # A job GitHub cancelled is not a job that failed: a run superseded by a newer push, or a
           # Matrix entry left over from an older workflow shape, reports cancelled. Failing on that
           # made every rebased branch red for a shard that never ran; run 48467257500 on #291 is the
           # reproduction. A real red is failure or timed_out, and those still stop the merge.
           fail() { echo "::error::$1"; exit 1; }
-          for pair in "shard:$SHARDS" "live:$LIVE" "skip ceiling:$SKIPPED"; do
+          for pair in "shard:$SHARDS" "live:$LIVE" "voice:$VOICE" "skip ceiling:$SKIPPED"; do
             name="${pair%%:*}"; result="${pair#*:}"
             case "$result" in
               success) ;;
@@ -479,6 +481,60 @@ jobs:
         with:
           name: test-results-live
           path: live-results.tap
+          if-no-files-found: warn
+
+  check-voice:
+    # Its own job because the local voice runtime aborts the process it runs in: on 2026-12-12 a
+    # Shard died with `Assertion failed: (env_->execution_async_id()) == (0)` inside
+    # `node::InternalCallbackScope::Close()` right after this file ran its model, and a shard of
+    # 1,247 tests went red with one failure that was not the test's. Isolated, the same abort is one
+    # Red job that names the file, and the test keeps running on every check.
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nod
+          POSTGRES_PASSWORD: nod_ci
+          POSTGRES_DB: nod_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nod -d nod_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache the local voice runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mute-voice-runtime
+          key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
+      - name: The local voice tests, in a process of their own
+        timeout-minutes: 20
+        env:
+          TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
+        run: |
+          files=$(pnpm exec tsx scripts/test-shard.ts --voice)
+          echo "voice tests: $(echo "$files" | wc -w) files"
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=voice-results.tap $files
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' voice-results.tap
+      - name: Keep the voice summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-voice
+          path: voice-results.tap
           if-no-files-found: warn
 
   audio:
