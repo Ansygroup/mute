@@ -601,10 +601,58 @@ export function describeRequest(url: string, body: string): string[] {
  * Once per new size, and any request that came back not ok. The breakdown itself stays behind
  * `enabled`, because it is for reading a single request, not for a running server.
  */
+/** The longest a streamed answer may stay silent before its first event counts as no answer. */
+export const firstTokenLimitMs = 8_000;
+
+/** How many times a silent call is repeated before the host is left for another provider. */
+export const firstTokenRetries = 1;
+
+const isEventStream = (response: Response): boolean =>
+  (response.headers?.get?.('content-type') ?? '').includes('text/event-stream');
+
+// Holds a streamed response until its first event arrives, so a provider that took the request and
+// Then went quiet is caught here instead of leaving the screen empty for the whole wait. The first
+// Chunk is put back in front of the stream the caller reads, so nothing is lost.
+async function firstEventWithin(
+  response: Response,
+  limitMs: number,
+): Promise<Response | undefined> {
+  const reader = response.body?.getReader();
+  if (!reader) return response;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silent: { silent: true } = { silent: true };
+  const limit = new Promise<{ silent: true }>((resolve) => {
+    timer = setTimeout(() => resolve(silent), limitMs);
+  });
+  const first = await Promise.race([reader.read(), limit]);
+  if (timer) clearTimeout(timer);
+  if (first === silent) {
+    await reader.cancel().catch(() => {});
+    return undefined;
+  }
+  const head = first as ReadableStreamReadResult<Uint8Array>;
+  if (head.done) return new Response(null, { status: response.status, headers: response.headers });
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(head.value);
+    },
+    async pull(controller) {
+      const next = await reader.read();
+      if (next.done) controller.close();
+      else controller.enqueue(next.value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return new Response(stream, { status: response.status, headers: response.headers });
+}
+
 export function instrumentFetch(
   enabled: boolean,
   log: (line: string) => void = (line) => console.log(line),
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  firstTokenMs: number = firstTokenLimitMs,
 ): () => void {
   const original = globalThis.fetch;
   const handle = async (input: unknown, init?: { body?: unknown; signal?: AbortSignal }) => {
@@ -752,8 +800,21 @@ export function instrumentFetch(
       ? init
       : { ...init, signal: AbortSignal.timeout(providerWaitLimitMs) };
     const attempt = async () => {
+      let silent = 0;
       for (let tries = 0; ; tries += 1) {
-        const response = await handle(input, bounded);
+        let response = await handle(input, bounded);
+        if (response.status !== 429 && isEventStream(response)) {
+          const guarded = await firstEventWithin(response, firstTokenMs);
+          if (!guarded) {
+            silent += 1;
+            log(
+              `[first-token] ${host} silent=${firstTokenMs}ms attempt=${silent} of ${firstTokenRetries + 1}`,
+            );
+            if (silent > firstTokenRetries) throw new ProviderBusy(host, Date.now() - started);
+            continue;
+          }
+          response = guarded;
+        }
         if (response.status !== 429 || tries >= retryBackoffMs.length) return response;
         const wait = retryBackoffMs[tries]!;
         log(`[retry] ${host} attempt=${tries + 1} waited=${wait}ms`);
