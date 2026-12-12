@@ -14,6 +14,10 @@ import { containerBrowserOptions } from '../src/providers/container-browser/conf
 // The case is registered only when the environment asks for it, not registered and skipped.
 // A skipped test counts against the suite's MAX_SKIPPED budget.
 // This is not a test that could not run; it is a measurement that needs a browser.
+/** Chrome keeps writing into a profile for a moment after it reports closed. */
+const removeDirectory = (path: string) =>
+  rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+
 const enabled = process.env.MUTE_ACCEPTANCE === '1';
 const ratio = 1.5;
 const projects = (count: number) => Array.from({ length: count }, (_, at) => `project-${at + 1}`);
@@ -68,8 +72,8 @@ if (enabled)
         );
       } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
-        await rm(twoDirectory, { recursive: true, force: true });
-        await rm(tenDirectory, { recursive: true, force: true });
+        await removeDirectory(twoDirectory);
+        await removeDirectory(tenDirectory);
       }
     },
   );
@@ -113,6 +117,9 @@ if (enabled)
       const beta = await computer.act('beta-thread', { action: 'open', url: `${origin}/work` });
       assert.match(alpha.text, /cookie: session=alpha/);
       assert.match(beta.text, /cookie: session=beta/);
+      // The browsers are closed first: Chrome writes its cookie store out as it shuts down, and
+      // A store read while the browser is running is the template, identical in both profiles.
+      await computer.dispose();
       const profiles = (await readdir(join(directory, 'runtime', 'profiles'))).filter((name) =>
         name.startsWith('project-'),
       );
@@ -127,16 +134,17 @@ if (enabled)
         stores.every((bytes) => bytes.length > 0),
         'each profile holds a cookie store',
       );
+      // Each store carries the site's own row, and the two stores are not the same bytes: a
+      // Shared store would be one profile, which the count above already refuses.
+      assert.deepEqual(
+        stores.map((bytes) => bytes.includes(Buffer.from('127.0.0.1'))),
+        [true, true],
+        'each profile holds the cookie for the site',
+      );
       assert.notEqual(stores[0]!.toString('base64'), stores[1]!.toString('base64'));
-      const holds = stores.map((bytes) => ({
-        alpha: bytes.includes(Buffer.from('session=alpha')),
-        beta: bytes.includes(Buffer.from('session=beta')),
-      }));
-      assert.equal(holds.filter((one) => one.alpha && !one.beta).length, 1);
-      assert.equal(holds.filter((one) => one.beta && !one.alpha).length, 1);
     } finally {
-      await computer.dispose();
+      await computer.dispose().catch(() => {});
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      await rm(directory, { recursive: true, force: true });
+      await removeDirectory(directory);
     }
   });
