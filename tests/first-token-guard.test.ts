@@ -190,3 +190,44 @@ test('a request that did not ask for a stream is left alone', async () => {
     globalThis.fetch = original;
   }
 });
+
+test('a role-only opening chunk does not count as the first token', async () => {
+  const lines: string[] = [];
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const encoder = new TextEncoder();
+        // The real shape: a chunk at once that carries only the role, then silence, then text.
+        controller.enqueue(
+          encoder.encode('data: {"choices":[{"delta":{"role":"assistant"}}]}\n\n'),
+        );
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"hi"}}]}\n\n'));
+        controller.close();
+      },
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+    });
+  }) as typeof globalThis.fetch;
+  const restore = instrumentFetch(
+    false,
+    (line) => lines.push(line),
+    async () => {},
+    60,
+  );
+  try {
+    const response = await globalThis.fetch(url, { method: 'POST', body });
+    assert.equal(calls, 3, 'the role-only opening chunk is not an answer');
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /"content":"hi"/);
+    assert.equal(lines.filter((line) => line.startsWith('[first-token]')).length, 3);
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
+});

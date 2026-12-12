@@ -747,10 +747,12 @@ async function firstEventWithin(
     }
     heads.push(chunk.value);
     seen += decoder.decode(chunk.value, { stream: true });
-    // The first event with data is what counts, whatever the content type says. A body that is not
-    // Server-sent events at all is accepted as soon as it carries anything that is not whitespace.
-    if (seen.includes('data:')) break;
-    if (!/^\s*:/.test(seen) && seen.trim().length > 0) break;
+    // The first event with text is what counts. The provider opens with a chunk that carries only
+    // `"delta":{"role":"assistant"}`, so waiting for any chunk, or for any `data:` line, passes in
+    // Milliseconds and leaves the real wait untouched. A body that is not server-sent events is
+    // Accepted as soon as it carries anything that is not whitespace.
+    if (/"(?:content|text)":"[^"]/.test(seen)) break;
+    if (!/^\s*:/.test(seen) && !seen.includes('data:') && seen.trim().length > 0) break;
   }
   if (timer) clearTimeout(timer);
   const replay = new ReadableStream<Uint8Array>({
