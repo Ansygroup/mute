@@ -30,6 +30,7 @@ import { cancellationTransaction } from './db.ts';
 import { snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import { createPreferencesStore, deliveryTime, isQuietTime } from './preferences.ts';
 import { personalSecret } from './memory-tree.ts';
+import { createDispatchCost } from './dispatch-cost.ts';
 import { texts as codeTexts } from './chat-verification.ts';
 import {
   reactionReplySql,
@@ -60,6 +61,7 @@ const wakeCheck = z
 const credentialUrl = /(?<![\w/])(?:[a-z][a-z\d+.-]*:)?\/\/[^/\s?#<>]*@/iu;
 const input = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list') }).strict(),
+  z.object({ action: z.literal('cost'), ids: z.array(z.uuid()).min(1).max(20) }).strict(),
   z
     .object({
       action: z.literal('reply'),
@@ -527,6 +529,8 @@ export function createTasks(options: {
     return cancelled;
   }
 
+  const dispatchCost = createDispatchCost(pool, ownerId);
+
   async function act(
     client: PoolClient,
     turn: TurnRef,
@@ -539,6 +543,8 @@ export function createTasks(options: {
   ) {
     const request = input.parse(raw);
     if (request.action === 'list') return { tasks: await read(client) };
+    // What each worker of a dispatch spent, read from the rows that already record it.
+    if (request.action === 'cost') return dispatchCost(request.ids);
     const current = (
       await client.query('SELECT * FROM turns WHERE id=$1 AND owner_id=$2', [turn.turnId, ownerId])
     ).rows[0];
