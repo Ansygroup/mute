@@ -2,7 +2,7 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-- Anchor: `main` at `762f60b43` (2026-12-11). The first version was written at `af4ef33`; the pass on 2026-12-09 folded in 95 commits to `728f9baff`, the pass on 2026-12-10 folded in 111 more to `5957fdd22`, and this pass folds in 167 more. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `73f810a46` (2026-12-12). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, and 101 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -77,7 +77,7 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 
 **Gaps.** `thread.ts` mixes queueing, message persistence, failure text, restart recovery and reactions in one file. Failure classification is spread across `transientProviderFailure`, `failureParts`/`failureText`, `hostFailure`, `errorType` and `failAtLimit` with no single table of outcomes. The one-bounded-retry rule lives only in `retriesTransientFailure` (148).
 
-**Orchestrator: the run layer arrived, the caller did not (changed this pass).** `orchestrator/run.ts:29` (`orchestrate`) now wraps `dispatch` and writes each worker's result to `files/result.md` under its own tree, and `slots.ts:20` (`laneSlots`) turns the existing lane leases into the `SlotGate` the dispatcher takes. It is still behind `NOD_ORCHESTRATOR` (`flag.ts:5`) and **nothing in `src` imports `orchestrator/run` or `orchestrator/slots`** (checked this pass), so the pieces are now complete enough to wire but no turn reaches them; `scripts/orchestrate-measure.ts` is the only caller and it needs a provider key.
+**Orchestrator: the glue is complete, the caller is still missing (re-read 2026-12-12).** `wire.ts:41` (`runOrchestrated`) makes a worker a real turn: the caller supplies `enqueue` and `awaitTurn`, each worker gets the source id `orchestrator:<runId>:<taskId>:<attempt>` (`:47`), `turns.ts:12` builds the worker prompt and `:24` its turn options, and `limits.ts:11` caps a run at `maxParallelWorkers = 3` with `defaultTokenCeiling = 120_000` (`:22`, described there as 60% of the 200k/day Groq allowance recorded at `src/server/free-tier/providers.ts:124-126`), overridable with `NOD_ORCHESTRATOR_TOKENS` (`:25`). Bounds are checked before a turn is enqueued (`wire.ts:35-38`); spend is known only after a worker answers, so a run starts as many workers as it has slots and the ceiling stops the ones still waiting. **Still unreachable from a turn:** a whole-repo search this pass finds importers only in tests (`tests/orchestrator-{run,slots,wire,limits,dispatch}.test.ts`); nothing in `src` imports `wire.ts`, `run.ts` or `slots.ts`, and `NOD_ORCHESTRATOR` (`flag.ts:5`) is still the switch. `docs/orchestrator-glue.md` describes the design; it is a note, not a caller.
 
 ---
 
@@ -210,6 +210,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 
 **Local craft bridge and the browser driver switch (new this pass).** `src/server/craft-bridge.ts` starts craft-anything as a local MCP server on `127.0.0.1:8420/mcp` (`craftBridgePort` `:7`, `craftBridgeEndpoint` `:10`) and exposes only seven named tools (`craftBridgeTools` `:19`: open, capture, screenshot, pixel compare, brief write, list toolsets, enable toolset); a tool that runs code or writes to disk is not on the list, so the model never sees it even though the server runs with `--allow-run`. It is wired into `src/server/discovered-connections.ts:31`. Separately, `BROWSER_CONTAINER=local` now actually selects a driver: `src/server/composition.ts` asks `browserComputerFor`, and the bridge path comes from `NOD_BRIDGE_PATH` instead of a hardcoded `/app` (#662, `762f60b43`); `src/shared/browser-budget.ts:5` (`browserSessionBudget`) feeds both the container config and `src/server/lanes.ts:16`.
 
+**Owner's free-tier choice and per-turn usage (new this pass).** `src/server/free-tier-choice.ts:11` (`storedFreeTier`) reads the owner's stored choice of free-tier provider and is wired at `src/server/composition.ts:208`. `src/server/turn-usage.ts` carries a turn's tokens through `AsyncLocalStorage` (`withinTurnUsage` `:18`, `addTurnUsage` `:23`, `turnUsage` `:35`), filled at `src/server/request-log.ts:721` and read at `src/server/thread.ts:3090` and `:3431`.
+
 ---
 
 ## 8. Container browser and computer use
@@ -329,6 +331,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 
 **Gaps.** `app.tsx` routes by a chain of `path === '...'` comparisons plus a fallback, so a new page needs three edits (lazy import, render branch, and `app-pages.json` for agent links). Settings pages come from `account-settings.tsx` rather than `pages/`, and several pages keep CSS as a sibling file rather than one system. `unverified`: which pages are reachable in desktop mode.
 
+**Composer notices and the usage view (new this pass).** `src/shared/composer-notice.ts` decides what the composer says when a send is blocked (`blockedSendNotice` `:11`) and when no provider is set (`noProviderNotice` `:7`), used at `src/web/pages/chat.tsx:30`; `src/web/lib/turn-usage-view.ts` and `src/web/components/turn-usage-summary.tsx` render the per-turn usage on the usage page (`src/web/pages/usage.tsx:41`).
+
 ---
 
 ## 13. Surrounding subsystems
@@ -360,11 +364,15 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 
 **Backup, skill runs and app identity (new this pass).** `src/server/backup.ts` defines one archive: the database as SQL, the owner's directories (`backedUpDirectories` `:16`: artifacts, workspaces, sessions, pi, feedback-logs, integration-identity), a manifest with row counts and a sha256, and `excludedEntries` `:26` keeping `vault`, `access-key` and `trace-key` out on purpose; the CLI is `scripts/backup.ts`. `src/server/skill-runs.ts:8` records each skill run with its source (`library` or `learned`), called from `src/server/skill-outcomes.ts:3` and `composition.ts:228`. `src/shared/app-identity.ts` (`isSelfApp`) stops the agent from driving its own UI, used in `src/server/computer-use.ts:9`. `src/server/dev-passthrough.ts:10` (`reachesApp`) decides whether a dev URL reaches the app, used in `src/server/index.ts:15`. A new local driver lives in `src/providers/local-workspace/index.ts`.
 
+**On-device translation (new this pass).** `src/providers/local-translate/` is the on-device half of the live translator, wired at `src/server/composition.ts:105`: `createLocalTranslation` (`index.ts:62`) runs the quantized model `opus-mt-en-ar-quantized` (`index.ts:21`) through ONNX Runtime borrowed from local TTS (`index.ts:9`), with `engine.ts` (`opusMtEnAr`, `translateLine`), `models.ts` (`ensureModels`, `MODEL_BYTES`, `modelDirectory`) and `tokenizer.ts` (`createTokenizer`). The model is fetched on first use, verified against a checksum and reported while it downloads (112 MB), and the provider answers only the direction it was trained for (`supports`); other pairs go to the free-tier chain. `src/server/translator.ts:16` also turns spelled-out numbers into digits (`digitsForNumberWords`, `src/server/number-words.ts:93`) before a line is translated.
+
+**Artifact versions (new this pass, #699).** `src/server/artifacts.ts` keeps a history in `artifact_versions` (created at `src/server/db.ts:235`): `artifactVersionLimit = 20`, sources `upload` / `publish` / `store` / `restore`, a per-version storage path of the form `<id>.<version>`, and `artifactVersionView`; rows past the limit are deleted (`artifacts.ts:183-184`).
+
 ---
 
 ## 14. Database table index
 
-Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns it. There is no migration directory, so the schema is the union of those statements.
+Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns it. There is no migration directory, so the schema is the union of those statements. The set is 71 tables as of 2026-12-12 (`rg -o "CREATE TABLE IF NOT EXISTS [a-z_]+" src`); the newest is `artifact_versions` (`src/server/db.ts:235`).
 
 | Table                                                                                                                                                                                                                  | Owner                                  |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -430,7 +438,7 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 
 - Correction, 2026-12-11: an earlier version of this map called `src/server/live-session.ts`, `live-translator.ts` and `live-transcript-feed.ts` dead code. They are not. `src/server/live-transcription.ts:14-15` imports two of them, `live-session.ts:11` imports the third, and three test files import all three (`tests/live-translator-direction.test.ts`, `tests/live-translator-loop.test.ts`, `tests/transcript-feed.test.ts`). Nothing here is removable.
 - `src/shared/model-ranking.ts` (and `src/shared/model-ranking.json`) has no importer in `src` or `scripts`; it is a table with no reader yet.
-- `src/server/orchestrator/run.ts` and `slots.ts` are complete but have no caller in `src`, so the orchestrator still cannot run from a turn.
+- `src/server/orchestrator/` is complete through the glue (`wire.ts`, `turns.ts`, `limits.ts`, `run.ts`, `slots.ts`) and has no caller in `src`: only tests import it, so the orchestrator still cannot run from a turn. Its ceiling is checked before a turn is enqueued, so a run can overshoot by the workers already in flight.
 
 ## 16. Weight
 
@@ -469,6 +477,8 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 
 **Weight at `762f60b43` (2026-12-11, this pass).** `node scripts/code-stats.mjs . --json`: 2,687 files, 632,660 lines. TypeScript 1,573 files and 426,353 lines; JavaScript 212 and 72,624; Markdown 559 and 53,446; CSS 83 and 26,405. Since yesterday at `5957fdd22`: +86 files and +14,980 lines (+2.4%), of which TypeScript is +60 files and +8,174 lines. The additions are spread over new server modules (reply review, request journal, craft bridge, backup, orchestrator run and slots, translation engines) rather than one file; nothing grew by more than about 290 lines in a single module. `node scripts/dep-audit.mjs --root .`: still 50 dependencies and 52 dev dependencies, the same five heavy deps must stay lazy; `node_modules` absent so install size is skipped. `node scripts/lazy-load-check.mjs --root .`: 714 files scanned (was 695), all five heavy deps still dynamic. Still unmeasured: install size, web bundle size, cold server load.
 
+**Weight at `73f810a46` (2026-12-12, this pass).** `node scripts/code-stats.mjs . --json`: 2,714 files, 636,455 lines. TypeScript 1,598 files and 429,800 lines; JavaScript 213 and 72,697; Markdown 560 and 53,679; CSS 83 and 26,412. Since yesterday at `762f60b43`: +27 files and +3,795 lines (+0.6%), of which TypeScript is +25 files and +3,447 lines. The largest single addition is `src/providers/local-translate/` (four files: engine, models, tokenizer, index); the rest is the orchestrator glue and the artifact version history. `node scripts/dep-audit.mjs --root .`: still 50 dependencies and 52 dev dependencies, the same five heavy deps must stay lazy, `node_modules` absent so install size is skipped. `node scripts/lazy-load-check.mjs --root .`: 725 files scanned (was 714), all five heavy deps still dynamic. Still unmeasured: install size, web bundle size, cold server load.
+
 ## 17. What others do differently
 
 Only where it touches a subsystem above. Each entry says what that project does, and where Mute stands, so a change can be judged against a working alternative rather than an opinion.
@@ -492,6 +502,9 @@ Only where it touches a subsystem above. Each entry says what that project does,
 - **Local MCP servers are not sandboxed by the protocol (§7).** The MCP project's own guidance says a local server is an ordinary OS process with all the access of the user who launched it: the stdio transport is not a sandbox, the security decisions happen before launch (what you install, how you isolate it), a tool catalog is itself instructions the model reads, and configuration-level allowlists are cooperative because nothing stops a compromised server from reading anything. Mute's craft bridge matches the shape (loopback HTTP, a seven-tool allowlist, `--allow-run` on the server) but the server still runs as the owner, so the allowlist is the only boundary. https://modelcontextprotocol.io/docs/draft/tutorials/security/local-server-security
 - **Output guardrails as a stage, not a prompt line (§4).** Langfuse's gateway guardrails inspect requests and responses against pattern rules or decision models and then block, redact or log; LangChain's guardrails do the same at named points in an agent run. Mute's `reviewAnswerBody` is the same idea in code, but it runs on the free-tier answer path only, not on every reply. https://langfuse.com/docs/gateway/features/guardrails https://docs.langchain.com/oss/python/langchain/guardrails
 - **Request and response logging as a requirement (§4).** OWASP's AISVS has a whole chapter section (C12.1) for request and response logging with four numbered requirements, which is the shape Mute's `request-journal.ts` now has: a redacted record per request, with `redactSecrets` before anything is written. https://github.com/OWASP/AISVS/blob/main/1.0/research/chapters/C12-Monitoring-and-Logging/C12-01-Request-Response-Logging.md
+
+- **Budgets at turn boundaries, not mid-call (§3).** open-multi-agent's budgets page states the rule Mute's orchestrator now follows: budgets are checked at turn and task boundaries, so a run can overshoot its ceiling by up to one model turn, and a budget that trips is reported as an event rather than thrown. Mute checks before a turn is enqueued and reports the ceiling by stopping the waiting workers, which is the same trade made in a different place. https://github.com/open-multi-agent/open-multi-agent/blob/main/docs/budgets-and-limits.md
+- **On-device translation (§13).** Mozilla's Project Bergamot ports a Marian-based translation engine to WebAssembly with per-pair models and runs it locally in Firefox, which is the same trade Mute makes in `src/providers/local-translate/`: a small quantized model in-process for the direction it knows, and a hosted model for the rest. Bergamot runs in wasm in the browser; Mute runs ONNX in Node, so the difference is the runtime, not the design. https://blog.mozilla.org/en/mozilla/local-translation-add-on-project-bergamot/ https://github.com/browsermt/bergamot-translator
 
 ## 18. What Mute already has, against ten named products
 
