@@ -286,6 +286,56 @@ jobs:
         if: always()
         run: docker compose down -v
 
+  # The two numbers that need a real browser are gated behind MUTE_ACCEPTANCE=1, and a gate nobody
+  # Opens is a number nobody measures. This job opens it: the runner carries Chrome, so the
+  # Per-project profile isolation and the parallel-browser ratio are both measured here, in one
+  # Log, on every push. It is deliberately absent from the `check` rollup until it has been green
+  # Once; a job that has never passed cannot be a merge condition.
+  acceptance:
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Report the browser this runner carries
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME_BIN" ]; then echo "::error::no Chrome on this runner"; exit 1; fi
+          echo "chrome: $CHROME_BIN"
+          "$CHROME_BIN" --version
+          echo "CHROME_BIN=$CHROME_BIN" >> "$GITHUB_ENV"
+      - name: Report the browser driver this runner carries
+        run: |
+          if ! command -v agent-browser >/dev/null 2>&1 && [ ! -x node_modules/.bin/agent-browser ]; then
+            echo "::error::agent-browser is not installed, so no acceptance number can be measured"
+            exit 1
+          fi
+          pnpm exec agent-browser --version || true
+      - name: Measure the browser acceptance numbers
+        env:
+          MUTE_ACCEPTANCE: '1'
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=900000 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination=acceptance.tap \
+            tests/browser-parallel.acceptance.test.ts 2>&1 | tee acceptance.log
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance
+          path: |
+            acceptance.log
+            acceptance.tap
+          if-no-files-found: warn
+          retention-days: 14
+
   # Does a new person reach a chat thread and see an answer? The model is the synthetic stub in
   # Scripts/synthetic-model-server.mjs on 127.0.0.1, so nothing leaves the runner: no key, no
   # Outbound call, no account linking. Green here is local coverage of the chat entry, not proof
