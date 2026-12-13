@@ -2,7 +2,7 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-- Anchor: `main` at `12687cb89` (2026-12-13). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, and 59 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `cde8e5085` (2026-12-13, 14:00). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, and 2 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -220,6 +220,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 
 **First-token gate (new this pass, #716).** `src/server/request-log.ts` holds a streamed response until its first event arrives: `firstTokenLimitMs = 8_000`, `firstTokenRetries = 1`, and `firstEventWithin(...)` racing the stream against a timer. A provider that took the request and then went quiet is retried once and then left for another provider, instead of leaving the screen empty for the whole wait; a related fix guards the stream the request asked for rather than the header the provider sent.
 
+**Two free-tier fixes after the morning pass (2026-12-13 12:17, `c42b26331`).** `src/server/free-tier-choice.ts` now brings its own table: `ready()` awaits `accounts.initialize()` (which is `CREATE TABLE IF NOT EXISTS`) before the read, because the model service loads its connections before the account store is initialised, so on a fresh database the first read met `42P01` and reported "no choice" on an install whose owner had made one. `src/server/request-log.ts` counts a bare JSON event as well as a `data:`-prefixed one: the free tier streams both, and a parser that only accepted the prefix logged `out_chars=0` on every answer and left the first-token guard blind to the first token.
+
 ---
 
 ## 8. Container browser and computer use
@@ -294,6 +296,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 **Gaps.** All background work shares one pg-boss instance and one worker loop with `localConcurrency: 1`, so a slow schedule turn delays tasks queued on the same thread. `proactivity.ts` is the largest decision surface in the repository with no test named for it in the required set. `unverified`: the exact `laneCaps` defaults.
 
 **Soak harness (new this pass, #713).** `scripts/soak.mjs` runs a long conversation in four legs against a live build (`plannedExchanges`, `answerFloor` 0.9, `threadIdFrom`), driven by `.github/workflows/soak.yml` and `soak-leg.yml` with a concurrency group per run. A leg is judged by the exchanges it planned rather than whether they answered, provider quota refusals count as blocked rather than failed, and an invalid measurement or a failed product fails the leg.
+
+**The soak picks the free tier before it runs (2026-12-13).** `scripts/soak.mjs` calls `chooseFreeTier()` first, which posts the owner's stored choice through the same route the UI uses, so a soak leg measures the free tier the install is actually configured for instead of whatever the default was.
 
 ---
 
@@ -455,6 +459,9 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 - Correction, 2026-12-11: an earlier version of this map called `src/server/live-session.ts`, `live-translator.ts` and `live-transcript-feed.ts` dead code. They are not. `src/server/live-transcription.ts:14-15` imports two of them, `live-session.ts:11` imports the third, and three test files import all three (`tests/live-translator-direction.test.ts`, `tests/live-translator-loop.test.ts`, `tests/transcript-feed.test.ts`). Nothing here is removable.
 - `src/shared/model-ranking.ts` (and `src/shared/model-ranking.json`) has no importer in `src` or `scripts`; it is a table with no reader yet.
 - `src/server/orchestrator/` is complete through the glue (`wire.ts`, `turns.ts`, `limits.ts`, `run.ts`, `slots.ts`) and has no caller in `src`: only tests import it, so the orchestrator still cannot run from a turn. Its ceiling is checked before a turn is enqueued, so a run can overshoot by the workers already in flight.
+
+- The soak harness (`scripts/soak.mjs`, `.github/workflows/soak.yml`, `soak-leg.yml`) has no entry in `docs/capabilities/catalog.json`: it was touched 19 times in the 24 hours to 2026-12-13 and no capability names it. Same shape as the site reader before #714.
+- The catalog's own taxonomy is uneven: 51 capabilities, 28 of them with a `spec`, across 17 distinct spec files. `Free-tier router` and `Browser`, two of the most-touched areas, have no spec at all.
 
 ## 16. Weight
 
