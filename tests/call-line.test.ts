@@ -88,3 +88,29 @@ test('a streamed request says so in the line', () => {
   assert.equal(facts.stream, true);
   assert.match(callLine('h', facts, { total: 5, outChars: 0 }), /stream=yes/);
 });
+
+test('a stream of bare JSON objects is counted, not skipped for missing the data prefix', async () => {
+  const chunks = [
+    '{"choices":[{"index":0,"delta":{"role":"assistant"}}]}\n',
+    '{"choices":[{"index":0,"delta":{"content":"pong!"}}],"usage":{"completion_tokens":3}}\n',
+  ];
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+      controller.close();
+    },
+  });
+  const lines: string[] = [];
+  enterTurn('turn-9');
+  await watchCall(
+    new Response(body),
+    callFacts(JSON.stringify({ model: 'openai-fast', stream: true, messages: [] })),
+    'text.pollinations.ai',
+    Date.now(),
+    nextCallIndex(),
+    (line) => lines.push(line),
+  );
+  assert.equal(lines.length, 1);
+  assert.match(lines[0]!, /out_chars=5/);
+  assert.match(lines[0]!, /first_delta=\d+ms/);
+});

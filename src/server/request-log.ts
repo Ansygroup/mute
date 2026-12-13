@@ -682,8 +682,14 @@ export async function watchCall(
     pending = lines.pop() ?? '';
     for (const line of lines) {
       const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) continue;
-      const payload = trimmed.slice(5).trim();
+      // The free tier streams bare JSON objects as often as it prefixes them with `data:`, and a
+      // Parser that only accepted the prefix counted nothing: every answer logged out_chars=0 and
+      // The first-token guard never saw a token.
+      const payload = trimmed.startsWith('data:')
+        ? trimmed.slice(5).trim()
+        : trimmed.startsWith('{')
+          ? trimmed
+          : '';
       if (!payload || payload === '[DONE]') continue;
       try {
         const parsed = JSON.parse(payload) as {
