@@ -135,10 +135,14 @@ test('a failed request is counted and logged with its status', async () => {
   });
   // A refused call now leaves two lines: the tally, and a call line carrying the status, so a 429
   // Reads as a provider refusal instead of an unexplained gap.
-  assert.deepEqual(logged, [
-    '[call] groq.example.test turn=- idx=- model=? stream=no prompt_chars=2 first_delta=none total=0ms out_tokens=none out_chars=0 status=413 msgs=[none]',
-    '[request] groq.example.test failed 413 at 2 characters',
-  ]);
+  assert.equal(logged.length, 2);
+  // The elapsed time is not part of what this test is about, and pinning it made the test fail on a
+  // Runner that took one millisecond longer.
+  assert.match(
+    logged[0]!,
+    /^\[call\] groq\.example\.test turn=- idx=- model=\? stream=no prompt_chars=2 first_delta=none total=\d+ms out_tokens=none out_chars=0 status=413 msgs=\[none\]$/,
+  );
+  assert.equal(logged[1], '[request] groq.example.test failed 413 at 2 characters');
   assert.deepEqual(requestTallies.get('groq.example.test'), {
     requests: 1,
     overLimit: 0,
