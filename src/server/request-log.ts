@@ -648,7 +648,10 @@ export function callLine(host: string, facts: CallFacts, timing: CallTiming, idx
   const first = timing.firstDelta === undefined ? 'none' : `${timing.firstDelta}ms`;
   const tokens = timing.outTokens === undefined ? 'none' : String(timing.outTokens);
   const status = timing.status === undefined ? 'ok' : String(timing.status);
-  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} stream=${facts.stream ? 'yes' : 'no'} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} status=${status} msgs=[${facts.byRole}]`;
+  // The time the call ended, so a reader can line a refusal up with the turn that paid for it.
+  // Without it a leg-wide count cannot tell "this turn was refused" from "something was, somewhere".
+  const at = new Date().toISOString();
+  return `[call] ${host} turn=${turn} idx=${idx ?? '-'} model=${facts.model} stream=${facts.stream ? 'yes' : 'no'} prompt_chars=${facts.promptChars} first_delta=${first} total=${timing.total}ms out_tokens=${tokens} out_chars=${timing.outChars} at=${at} status=${status} msgs=[${facts.byRole}]`;
 }
 
 // Reads a copy of the response to time the first token and count what came back, without taking

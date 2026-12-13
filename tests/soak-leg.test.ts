@@ -11,6 +11,7 @@ import {
   legVerdict,
   plannedExchanges,
   quotaRefusals,
+  refusalsIn,
   threadIdFrom,
 } from '../scripts/soak.mjs';
 
@@ -86,14 +87,26 @@ test('quota that cannot explain the loss leaves the verdict to the product', () 
   );
 });
 
-test('quota refusals are counted off the server log', () => {
+test('quota refusals are counted off the server log, with the time each one ended', () => {
   const log = [
-    '[call] text.pollinations.ai turn=t1 model=openai-fast stream=no prompt_chars=9000 status=429 msgs=[system:8000]',
-    '[call] text.pollinations.ai turn=t2 model=openai-fast stream=no prompt_chars=9000 status=ok msgs=[system:8000]',
-    '[call] text.pollinations.ai turn=t3 model=openai-fast stream=no prompt_chars=9000 status=429 msgs=[system:8000]',
+    '[call] text.pollinations.ai turn=t1 model=openai-fast stream=no prompt_chars=9000 out_chars=0 at=2026-12-13T10:00:00.000Z status=429 msgs=[system:8000]',
+    '[call] text.pollinations.ai turn=t2 model=openai-fast stream=no prompt_chars=9000 out_chars=0 at=2026-12-13T10:05:00.000Z status=ok msgs=[system:8000]',
+    '[call] text.pollinations.ai turn=t3 model=openai-fast stream=no prompt_chars=9000 out_chars=0 at=2026-12-13T10:10:00.000Z status=429 msgs=[system:8000]',
   ].join('\n');
-  assert.equal(quotaRefusals(log), 2);
-  assert.equal(quotaRefusals('nothing here'), 0);
+  const refusals = quotaRefusals(log);
+  assert.equal(refusals.length, 2);
+  assert.equal(quotaRefusals('nothing here').length, 0);
+  const at = (iso: string) => Date.parse(iso);
+  assert.equal(
+    refusalsIn(refusals, at('2026-12-13T09:59:00.000Z'), at('2026-12-13T10:01:00.000Z')),
+    1,
+    'only the refusal inside the window counts',
+  );
+  assert.equal(
+    refusalsIn(refusals, at('2026-12-13T10:02:00.000Z'), at('2026-12-13T10:06:00.000Z')),
+    0,
+    'a refusal outside the turn does not explain it',
+  );
 });
 
 test('the script runs end to end: picks the free tier, plans, and reports a verdict', async () => {

@@ -70,8 +70,17 @@ export const legVerdict = (planned, sent, ok, quota = 0) => {
   return { code: 0, reason: 'ok' };
 };
 
-/** How many model calls the provider refused for quota, read off the server log. */
-export const quotaRefusals = (text) => (text.match(/\[call\][^\n]*status=429/g) ?? []).length;
+/** Every model call the provider refused for quota, with the time it ended, read off the log. */
+export const quotaRefusals = (text) =>
+  [...text.matchAll(/\[call\][^\n]*?at=(\S+) status=429/g)].map((match) => Date.parse(match[1]));
+
+/**
+ * Refusals that happened inside one turn. A leg-wide count cannot tell "this turn was refused" from
+ * "something was, somewhere": the one lost turn of the first real leg was a 180 s timeout, and the
+ * single 429 in that leg was counted against it and the leg was called quota.
+ */
+export const refusalsIn = (refusals, startedAt, endedAt) =>
+  refusals.filter((at) => Number.isFinite(at) && at >= startedAt && at <= endedAt).length;
 
 const threadId = async () => threadIdFrom(await json('/api/state'));
 
@@ -310,6 +319,7 @@ async function main() {
   let sent = 0;
   let ok = 0;
   let failed = 0;
+  const lostWindows = [];
   while (Date.now() < stopAt) {
     const question = `Soak turn ${sent + 1}: in one short sentence, what is ${sent + 1} plus ${sent + 1}?`;
     const started = Date.now();
@@ -327,11 +337,18 @@ async function main() {
         ok: false,
         error: String(error).slice(0, 300),
       });
+      lostWindows.push([started, Date.now()]);
     }
     const pause = every - (Date.now() - started);
     if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
   }
-  const quota = serverLog ? quotaRefusals(readFileSync(serverLog, 'utf8')) : 0;
+  const refusals = serverLog ? quotaRefusals(readFileSync(serverLog, 'utf8')) : [];
+  // A refusal only explains a turn that was lost while it happened; a 429 somewhere else in the leg
+  // Does not make that turn the provider's fault.
+  const quota = lostWindows.reduce(
+    (total, [startedAt, endedAt]) => total + refusalsIn(refusals, startedAt, endedAt),
+    0,
+  );
   const verdict = legVerdict(planned, sent, ok, quota);
   // Said on the row itself, not only in a review: the six capability checks are recorded and do not
   // Decide the verdict, so a green leg must not be read as "all six were measured". The name is not
