@@ -19,8 +19,12 @@ on:
 permissions:
   contents: read
 
+# Every run gets its own group. A shared group made a broken run hold the queue: while one leg was
+# Running for five and three quarter hours, a fixed run could not start at all, so a run that measured
+# Nothing blocked the measurement that would have replaced it. Independent groups cost nothing when a
+# Leg fails fast, and two legs at once is not a problem the soak has.
 concurrency:
-  group: soak
+  group: soak-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
