@@ -2,7 +2,7 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-- Anchor: `main` at `db4f82e8a` (2026-12-12, 13:13). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, and 21 more the same day to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `12687cb89` (2026-12-13). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, and 59 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -79,6 +79,8 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 
 **Orchestrator: the glue is complete, the caller is still missing (re-read 2026-12-12).** `wire.ts:41` (`runOrchestrated`) makes a worker a real turn: the caller supplies `enqueue` and `awaitTurn`, each worker gets the source id `orchestrator:<runId>:<taskId>:<attempt>` (`:47`), `turns.ts:12` builds the worker prompt and `:24` its turn options, and `limits.ts:11` caps a run at `maxParallelWorkers = 3` with `defaultTokenCeiling = 120_000` (`:22`, described there as 60% of the 200k/day Groq allowance recorded at `src/server/free-tier/providers.ts:124-126`), overridable with `NOD_ORCHESTRATOR_TOKENS` (`:25`). Bounds are checked before a turn is enqueued (`wire.ts:35-38`); spend is known only after a worker answers, so a run starts as many workers as it has slots and the ceiling stops the ones still waiting. **Still unreachable from a turn:** a whole-repo search this pass finds importers only in tests (`tests/orchestrator-{run,slots,wire,limits,dispatch}.test.ts`); nothing in `src` imports `wire.ts`, `run.ts` or `slots.ts`, and `NOD_ORCHESTRATOR` (`flag.ts:5`) is still the switch. `docs/orchestrator-glue.md` describes the design; it is a note, not a caller.
 
+**What a dispatch cost (new this pass, #708).** `src/server/dispatch-cost.ts:42` (`createDispatchCost`) reads what each worker of a dispatch spent rather than tracking it again: turns run, wall time and the cost already recorded on its model calls, returned as `workers` plus a `total` with a `running` flag so a total is not read as final while a worker is still going. Wired at `src/server/tasks.ts:33`; `#712` fixed the report ordering to sort on a tie that exists.
+
 ---
 
 ## 4. Prompt assembly and its fixed parts
@@ -114,6 +116,8 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 **The request ceiling now trims the history these blocks live in (new this pass, #592).** `src/shared/request-ceiling.ts:10` sets `REQUEST_HARD_LIMIT = 16_000` characters, `:19` `requestTargetShare = 0.92`, `:27` `summariseAtCharacters`; `src/server/request-log.ts:151` (`fitRequest`) fits a body to that ceiling and `:179` targets the share. `src/shared/request-budget.ts:170-192` drops history rows second, after the saved-memory block and before any tool, oldest first (`:211`), keeps the newest message and its instruction whole, and flags the case where the message alone is over the cap (`:206`) so the turn is refused rather than truncated. Consequence for the repeated blocks above: the older owner-context copies are history rows inside the request message, so a turn that hits the ceiling can drop them, and the trim is recorded rather than silent (`:193-206`). Sizes are measured before the call in `src/providers/pi/request-size.ts:12` (`requestCharacters`), `:23` (`historyCharacters`) and `:36` (`rememberRequestCharacters`).
 
 **Reply review, difficulty and the request journal (new this pass).** Three things now sit between the model and the wire. `src/server/reply-review.ts:58` (`reviewReply`) and `:127` (`reviewAnswerBody`) check a draft before it is sent or relayed, and the free-tier gateway calls `reviewAnswerBody` (`src/server/free-tier/gateway.ts:23`). `src/shared/request-difficulty.ts:58` classifies a request `light` / `standard` / `hard` and the gateway and the provider list both read it (`gateway.ts:25`, `free-tier/providers.ts:1`). `src/server/request-journal.ts` writes a redacted record of each request (`recordRequest` `:130`, `redactSecrets` `:155`, `journalFile` `:77`), called from `gateway.ts:24` as `journalRequest` / `journalRouting`. Also new: `src/shared/deferred-reply.ts` (`deferredReply` `:25`, `unfinishedReply` `:42`, used by `src/server/thread.ts:98`) and `src/shared/final-drop.ts` (`logDroppedFinal`, used by `src/runtime/index.ts:75`).
+
+**Reply timing and call placement (new this pass).** `src/shared/reply-timing.ts:16` (`replyTiming`) and `:25` (`anchorReply`) measure the wait between the first token and the first text, entered in `src/runtime/index.ts:9` and reported when the reply settles. `src/shared/turn-scope.ts` carries the turn id and the call index in `AsyncLocalStorage` (`enterTurn` `:10`, `nextCallIndex` `:15`, `currentTurnId`), entered at `src/runtime/index.ts:10` and read by `src/server/request-log.ts:28`, so one call line can be placed inside the turn that waited for it.
 
 ---
 
@@ -214,6 +218,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 
 **Owner's free-tier choice and per-turn usage (new this pass).** `src/server/free-tier-choice.ts:11` (`storedFreeTier`) reads the owner's stored choice of free-tier provider and is wired at `src/server/composition.ts:208`. `src/server/turn-usage.ts` carries a turn's tokens through `AsyncLocalStorage` (`withinTurnUsage` `:18`, `addTurnUsage` `:23`, `turnUsage` `:35`), filled at `src/server/request-log.ts:721` and read at `src/server/thread.ts:3090` and `:3431`.
 
+**First-token gate (new this pass, #716).** `src/server/request-log.ts` holds a streamed response until its first event arrives: `firstTokenLimitMs = 8_000`, `firstTokenRetries = 1`, and `firstEventWithin(...)` racing the stream against a timer. A provider that took the request and then went quiet is retried once and then left for another provider, instead of leaving the screen empty for the whole wait; a related fix guards the stream the request asked for rather than the header the provider sent.
+
 ---
 
 ## 8. Container browser and computer use
@@ -241,6 +247,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 **Gaps.** In `compose.yaml` the browser service is `read_only`, `cap_drop: [ALL]`, `mem_limit: ${NOD_BROWSER_MEMORY:-1536m}`, `cpus: ${NOD_BROWSER_CPUS:-6}` and `shm_size: 1g`, and the workspace service carries `mem_limit: ${NOD_WORKSPACE_MEMORY:-2048m}`. `pnpm start` replaces both ceilings with an eighth of the memory the Docker daemon reports (`scripts/host-limits.ts`: 1 GB on an 8 GB daemon, 2 GB on 16 GB, never above the 8g default), which is what makes `containerBrowserOptions` see a container under 2 GiB on a small host and cap live sessions there; a direct `docker compose up` gets 1536m for the browser, which is under 2 GiB, so the session cap is on by default there too, and a bigger machine raises the variable. A heavy page fails inside the container with no server-side signal beyond a bridge timeout. Idle eviction means a session can be gone between two steps, and the recovery is a restart rather than a resumed page. `deployment/neko/` is a separate live-view path; its relationship to `browser-neko.ts` is `unverified`.
 
 **Browser restarts are counted (new this pass).** `src/providers/agent-browser/restarts.ts` records a restart by step (`recordBrowserRestart` `:12`) and exposes the tally (`browserRestartStats` `:19`, `resetBrowserRestartStats` `:23`), so a browser that keeps dying is visible as a number rather than as a slow turn.
+
+**One browser profile per project (new this pass, #707).** The container browser now takes `projectOf?(threadId)` through `src/providers/container-browser/index.ts`, `client.ts`, `protocol.ts` and `worker.ts`, so two projects never share a cookie jar even inside one thread. `tests/browser-project-profile.test.ts` proves the isolation by what each browser can see, and `tests/browser-parallel.acceptance.test.ts` measures the parallel case.
 
 ---
 
@@ -284,6 +292,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 - `src/web/pages/tasks.tsx`, `tasks-board.tsx`, `prepared.tsx` — scheduled and prepared-work UI.
 
 **Gaps.** All background work shares one pg-boss instance and one worker loop with `localConcurrency: 1`, so a slow schedule turn delays tasks queued on the same thread. `proactivity.ts` is the largest decision surface in the repository with no test named for it in the required set. `unverified`: the exact `laneCaps` defaults.
+
+**Soak harness (new this pass, #713).** `scripts/soak.mjs` runs a long conversation in four legs against a live build (`plannedExchanges`, `answerFloor` 0.9, `threadIdFrom`), driven by `.github/workflows/soak.yml` and `soak-leg.yml` with a concurrency group per run. A leg is judged by the exchanges it planned rather than whether they answered, provider quota refusals count as blocked rather than failed, and an invalid measurement or a failed product fails the leg.
 
 ---
 
@@ -371,6 +381,8 @@ The procedural half of the tool surface: 203 guides under `src/runtime/skills/<n
 **Artifact capture (#702).** `src/server/artifact-capture.ts` decides what counts as a deliverable a user should find later: `captureLimit = 20`, a noise-directory set (`.cache`, `.git`, `logs`, `node_modules`, `temp`, `tmp`, `__pycache__`, `dist`, `build`) and an intermediate-extension set, called from `src/server/thread.ts` after a task turn.
 
 **Artifact versions (new this pass, #699).** `src/server/artifacts.ts` keeps a history in `artifact_versions` (created at `src/server/db.ts:235`): `artifactVersionLimit = 20`, sources `upload` / `publish` / `store` / `restore`, a per-version storage path of the form `<id>.<version>`, and `artifactVersionView`; rows past the limit are deleted (`artifacts.ts:183-184`).
+
+**The capability catalog caught up (2026-12-13).** `docs/capabilities/catalog.json` now holds 51 capabilities: `Site reads` was added with its own page at `docs/capabilities/site-reads.md` (#714), which closes the gap recorded here on 2026-12-12 when the site reader landed without a catalog entry.
 
 ---
 
@@ -485,6 +497,8 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 
 **Weight at `db4f82e8a` (2026-12-12, second measurement the same day).** `node scripts/code-stats.mjs . --json`: 2,725 files, 637,949 lines; TypeScript 1,609 files and 431,184 lines. That is +11 files and +1,494 lines over the `73f810a46` measurement earlier the same day, from site reads, artifact capture and the logging fixes. `node scripts/lazy-load-check.mjs --root .`: 731 files scanned (was 725), all five heavy deps still dynamic. Dependencies unchanged at 50 and 52. Still unmeasured: install size, web bundle size, cold server load.
 
+**Weight at `12687cb89` (2026-12-13, this pass).** `node scripts/code-stats.mjs . --json`: 2,740 files, 640,128 lines; TypeScript 1,620 files and 432,668 lines. Since the second measurement on 2026-12-12 (`db4f82e8a`): +15 files and +2,179 lines (+0.3%), of which TypeScript is +11 files and +1,484 lines. The additions are the soak harness, the dispatch cost reader, reply timing and turn scope. `node scripts/dep-audit.mjs --root .`: 50 dependencies, 52 dev dependencies, the same five heavy deps must stay lazy; `node_modules` absent so install size is skipped. `node scripts/lazy-load-check.mjs --root .`: 734 files scanned (was 731), all five heavy deps still dynamic. Tables stay at 71 and the guide library at 203. Still unmeasured: install size, web bundle size, cold server load.
+
 ## 17. What others do differently
 
 Only where it touches a subsystem above. Each entry says what that project does, and where Mute stands, so a change can be judged against a working alternative rather than an opinion.
@@ -511,6 +525,9 @@ Only where it touches a subsystem above. Each entry says what that project does,
 
 - **Budgets at turn boundaries, not mid-call (§3).** open-multi-agent's budgets page states the rule Mute's orchestrator now follows: budgets are checked at turn and task boundaries, so a run can overshoot its ceiling by up to one model turn, and a budget that trips is reported as an event rather than thrown. Mute checks before a turn is enqueued and reports the ceiling by stopping the waiting workers, which is the same trade made in a different place. https://github.com/open-multi-agent/open-multi-agent/blob/main/docs/budgets-and-limits.md
 - **On-device translation (§13).** Mozilla's Project Bergamot ports a Marian-based translation engine to WebAssembly with per-pair models and runs it locally in Firefox, which is the same trade Mute makes in `src/providers/local-translate/`: a small quantized model in-process for the direction it knows, and a hosted model for the rest. Bergamot runs in wasm in the browser; Mute runs ONNX in Node, so the difference is the runtime, not the design. https://blog.mozilla.org/en/mozilla/local-translation-add-on-project-bergamot/ https://github.com/browsermt/bergamot-translator
+
+- **Holding the first chunk before answering (§7).** TrueFoundry's first chunk gate reads the first chunk from a streaming provider before it starts the response to the client, because once a `200` and the first bytes are written the request can no longer be retried or routed elsewhere; a provider can answer `200 OK` and then report the failure inside the stream. Mute's `firstEventWithin` with `firstTokenLimitMs = 8_000` is the same gate with a clock instead of a content check, and one retry before the provider is left. https://www.truefoundry.com/docs/ai-gateway/first-chunk-gate
+- **Soak testing as a release gate (§10).** Switchyard's soak test sends sustained closed-loop traffic through a release candidate for 48 hours before code freeze, covering streaming and non-streaming, growing conversations, large tool catalogs and tool-call bursts, and checks `/health` and `/metrics` every minute. Mute's soak runs 24 hours in four legs and judges each leg by the exchanges it planned; the gap is the health and metrics sampling between legs, which Mute does not do in the harness. https://nvidia-nemo.github.io/Switchyard/operations/soak_test/
 
 ## 18. What Mute already has, against ten named products
 
