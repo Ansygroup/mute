@@ -1,4 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -56,7 +59,8 @@ test('the run path uses the verdict, not an unwired helper', () => {
   assert.ok(source.includes('legVerdict(planned, sent, ok, quota)'), 'main() must call legVerdict');
   assert.ok(!source.includes('legExitCode'), 'no leftover call to a helper that is not defined');
   assert.ok(
-    source.includes("capabilities = 'not gated'") && source.includes('verdict: verdict.reason'),
+    source.includes("capabilitiesState = 'not gated'") &&
+      source.includes('capabilities: capabilitiesState'),
     'the summary row must say on its face that the capability checks are not gated',
   );
 });
@@ -88,4 +92,31 @@ test('quota refusals are counted off the server log', () => {
   ].join('\n');
   assert.equal(quotaRefusals(log), 2);
   assert.equal(quotaRefusals('nothing here'), 0);
+});
+
+test('the script runs end to end without the shadowed name that broke the last leg', () => {
+  const out = join(tmpdir(), `soak-run-${process.pid}.jsonl`);
+  const run = spawnSync(
+    process.execPath,
+    [
+      'scripts/soak.mjs',
+      '--base',
+      'http://127.0.0.1:1',
+      '--token',
+      'x',
+      '--minutes',
+      '0',
+      '--every',
+      '1',
+      '--out',
+      out,
+      '--capabilities',
+    ],
+    { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' },
+  );
+  assert.ok(!/ReferenceError/.test(run.stderr), run.stderr.slice(0, 300));
+  const summary = JSON.parse(run.stdout.trim().split('\n').at(-1) ?? '{}');
+  assert.equal(summary.capabilities, 'not gated');
+  assert.equal(summary.verdict, 'invalid');
+  assert.equal(run.status, 1);
 });

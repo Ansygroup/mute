@@ -315,8 +315,10 @@ async function main() {
   const quota = serverLog ? quotaRefusals(readFileSync(serverLog, 'utf8')) : 0;
   const verdict = legVerdict(planned, sent, ok, quota);
   // Said on the row itself, not only in a review: the six capability checks are recorded and do not
-  // Decide the verdict, so a green leg must not be read as "all six were measured".
-  const capabilities = 'not gated';
+  // Decide the verdict, so a green leg must not be read as "all six were measured". The name is not
+  // `capabilities`, because that is the function main() already called above and a const of the same
+  // Name is in its temporal dead zone for the whole body.
+  const capabilitiesState = 'not gated';
   record({
     kind: 'summary',
     planned,
@@ -325,7 +327,7 @@ async function main() {
     failed,
     quota,
     verdict: verdict.reason,
-    capabilities,
+    capabilities: capabilitiesState,
   });
   console.log(
     JSON.stringify({
@@ -336,7 +338,7 @@ async function main() {
       failed,
       quota,
       verdict: verdict.reason,
-      capabilities,
+      capabilities: capabilitiesState,
     }),
   );
   if (verdict.code !== 0) {
