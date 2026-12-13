@@ -273,6 +273,17 @@ async function capabilities() {
   return results;
 }
 
+// A fresh install has no model until the owner picks the free tier, and every leg boots a fresh
+// Database: without this the leg talks to a server that cannot answer. The first real leg measured
+// Exactly that - 69 turns planned, 69 refused, every one a 503, and no [call] line for an answer.
+async function chooseFreeTier() {
+  await json('/api/account', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ freeTier: true }),
+  });
+}
+
 async function main() {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(
@@ -285,6 +296,14 @@ async function main() {
       capabilities: withCapabilities,
     }),
   );
+  try {
+    await chooseFreeTier();
+    record({ kind: 'free-tier', chosen: true });
+  } catch (error) {
+    record({ kind: 'free-tier', chosen: false, error: String(error).slice(0, 300) });
+    console.error(`the free tier could not be chosen: ${String(error).slice(0, 300)}`);
+    process.exit(1);
+  }
   if (withCapabilities) await capabilities();
   const stopAt = Date.now() + minutes * 60_000;
   const planned = plannedExchanges(minutes, every);

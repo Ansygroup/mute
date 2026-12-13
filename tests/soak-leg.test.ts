@@ -1,4 +1,6 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -94,8 +96,62 @@ test('quota refusals are counted off the server log', () => {
   assert.equal(quotaRefusals('nothing here'), 0);
 });
 
-test('the script runs end to end without the shadowed name that broke the last leg', () => {
-  const out = join(tmpdir(), `soak-run-${process.pid}.jsonl`);
+test('the script runs end to end: picks the free tier, plans, and reports a verdict', async () => {
+  const requests: string[] = [];
+  const server = createServer((request, response) => {
+    requests.push(`${request.method} ${request.url}`);
+    if (request.url === '/api/account') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end('{}');
+      return;
+    }
+    if (request.url === '/api/state') {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ threadId: 'thread-1' }));
+      return;
+    }
+    response.writeHead(503, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ error: 'no model' }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  const out = join(tmpdir(), `soak-run-${process.pid}-${port}.jsonl`);
+  const child = spawn(
+    process.execPath,
+    [
+      'scripts/soak.mjs',
+      '--base',
+      `http://127.0.0.1:${port}`,
+      '--token',
+      'x',
+      '--minutes',
+      '0',
+      '--every',
+      '1',
+      '--out',
+      out,
+    ],
+    { cwd: new URL('..', import.meta.url).pathname },
+  );
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => (stdout += String(chunk)));
+  child.stderr.on('data', (chunk) => (stderr += String(chunk)));
+  const status = await new Promise<number | null>((resolve) => child.on('close', resolve));
+  server.close();
+  assert.ok(!/ReferenceError/.test(stderr), stderr.slice(0, 300));
+  assert.ok(
+    requests.some((one) => one === 'PATCH /api/account'),
+    `the leg must choose the free tier first, saw ${requests.join(', ')}`,
+  );
+  const summary = JSON.parse(stdout.trim().split('\n').at(-1) ?? '{}');
+  assert.equal(summary.capabilities, 'not gated');
+  assert.equal(summary.verdict, 'invalid');
+  assert.equal(status, 1);
+});
+
+test('a leg that cannot pick the free tier stops before it spends five hours', () => {
+  const out = join(tmpdir(), `soak-run-${process.pid}-refused.jsonl`);
   const run = spawnSync(
     process.execPath,
     [
@@ -110,13 +166,10 @@ test('the script runs end to end without the shadowed name that broke the last l
       '1',
       '--out',
       out,
-      '--capabilities',
     ],
     { cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8' },
   );
   assert.ok(!/ReferenceError/.test(run.stderr), run.stderr.slice(0, 300));
-  const summary = JSON.parse(run.stdout.trim().split('\n').at(-1) ?? '{}');
-  assert.equal(summary.capabilities, 'not gated');
-  assert.equal(summary.verdict, 'invalid');
+  assert.match(run.stderr, /the free tier could not be chosen/);
   assert.equal(run.status, 1);
 });
