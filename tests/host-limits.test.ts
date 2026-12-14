@@ -6,8 +6,8 @@ import { containerBrowserOptions } from '../src/providers/container-browser/conf
 import { formatMemoryLimit, hostMemoryLimit, parseMemoryLimit } from '../scripts/host-limits.ts';
 
 // The Compose defaults are the ones a machine of 8 GB or less gets without anyone choosing a value,
-// so they have to be small enough to leave the host room and, for the browser, small enough to turn
-// the two-session mode on. A direct `docker compose up` must never hand one container the whole host.
+// So they have to be small enough to leave the host room and, for the browser, small enough to turn
+// The two-session mode on. A direct `docker compose up` must never hand one container the whole host.
 
 const compose = await readFile(fileURLToPath(new URL('../compose.yaml', import.meta.url)), 'utf8');
 
