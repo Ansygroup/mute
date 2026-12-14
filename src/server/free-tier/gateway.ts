@@ -581,7 +581,10 @@ export function registerFreeTierGateway(
   const inboundCeiling = () =>
     chain.reduce<number>(
       (lowest, provider) => Math.min(lowest, provider.requestChars ?? lowest),
-      Number.POSITIVE_INFINITY,
+      // The fit target may never sit above the gateway's own hard limit. A provider ceiling
+      // Higher than REQUEST_SIZE_LIMIT would trim a body into the band between the two, and the
+      // Oversized check would then refuse a request the gateway had just spent work fitting.
+      REQUEST_SIZE_LIMIT,
     );
 
   // The gateway has its own path on purpose. At /v1/chat/completions it would collide with

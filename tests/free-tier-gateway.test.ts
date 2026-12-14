@@ -6,6 +6,7 @@ import test from 'node:test';
 import Fastify from 'fastify';
 import {
   PROBE_INTERVAL_MS,
+  REQUEST_SIZE_LIMIT,
   STATUS_PATH,
   keyedRetryRoute,
   registerFreeTierGateway,
@@ -905,6 +906,43 @@ test('a body over the provider ceiling is trimmed on the way in, not refused', a
   assert.ok(
     (JSON.parse(sent).messages as unknown[]).length < 3,
     'the oldest message is the one that went',
+  );
+});
+
+// A provider ceiling above the gateway's own hard limit used to trim a body into the refusal band:
+// Fitted to 16,000 and then refused for being over REQUEST_SIZE_LIMIT.
+test('a provider ceiling above the hard limit still trims below the hard limit', async () => {
+  const roomy: FreeProvider = {
+    name: 'roomy',
+    baseUrl: 'http://r',
+    model: 'r-1',
+    trainingPolicy: 'no',
+    requestChars: 16_000,
+  };
+  let sent = '';
+  const fetchFn = (async (_url: string, init?: RequestInit) => {
+    sent = String(init?.body ?? '');
+    return okResponse('roomy');
+  }) as unknown as typeof fetch;
+  const { app } = gateway([roomy], fetchFn);
+  // A body just over the hard limit but under the provider ceiling: the old target saw nothing to
+  // Trim and refused it, and the fixed target drops the oldest message to get under the limit.
+  const request = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: {
+      model: 'free-tier',
+      messages: [
+        { role: 'assistant', content: 'x'.repeat(15_200) },
+        { role: 'user', content: 'y'.repeat(400) },
+      ],
+    },
+  });
+  assert.equal(request.statusCode, 200, 'the turn is answered instead of refused');
+  assert.ok(sent.length > 0, 'the provider was asked');
+  assert.ok(
+    sent.length <= REQUEST_SIZE_LIMIT,
+    `the provider saw ${sent.length} characters, over the ${REQUEST_SIZE_LIMIT} hard limit`,
   );
 });
 
