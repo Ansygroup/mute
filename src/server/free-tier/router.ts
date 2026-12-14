@@ -79,6 +79,14 @@ export interface RouterState {
   keys: Map<string, KeyState>;
   /** `${provider}|${model}` -> epoch ms until which the model is out of the chain. */
   retired: Map<string, number>;
+  /**
+   * `${provider}|${model}` -> epoch ms until which every key of that account is
+   * skipped. A key variable may hold several keys of one account, and a 402 that
+   * names no budget is a fact about the account, not about the one string that was
+   * tried: with the cooldown on the key alone, the same request paid a second round
+   * trip to learn the same thing about the next key.
+   */
+  accounts: Map<string, number>;
 }
 
 export interface ProviderKey {
@@ -94,7 +102,7 @@ export interface Route {
 }
 
 export function createRouterState(): RouterState {
-  return { keys: new Map(), retired: new Map() };
+  return { keys: new Map(), retired: new Map(), accounts: new Map() };
 }
 
 /** A key a provider rejected stays out of the chain for this long. */
@@ -186,6 +194,16 @@ export function keyState(
   return entry;
 }
 
+/** True when the account behind a provider is out of budget, so every key of it is skipped. */
+export function accountCooling(
+  state: RouterState,
+  provider: StateKeyed,
+  now = Date.now(),
+): boolean {
+  const until = state.accounts.get(retiredKey(provider));
+  return until !== undefined && until > now;
+}
+
 export function isRetired(state: RouterState, provider: FreeProvider, now = Date.now()): boolean {
   const until = state.retired.get(retiredKey(provider));
   return until !== undefined && until > now;
@@ -251,6 +269,7 @@ export function pickRoute(
   for (const provider of chain) {
     if (!providerConfigured(provider)) continue;
     if (isRetired(state, provider, now)) continue;
+    if (accountCooling(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {
       const entry = keyState(state, provider, key, now);
       if (!keyAvailable(provider, entry, now)) continue;
@@ -266,6 +285,7 @@ export function hasUsableKey(
   state: RouterState,
   now = Date.now(),
 ): boolean {
+  if (accountCooling(state, provider, now)) return false;
   return providerKeys(provider).some(
     (key) => keyState(state, provider, key, now).cooldownUntil <= now,
   );
@@ -345,6 +365,7 @@ export function recordOutcome(
     entry.minuteCount++;
     entry.dayCount++;
     entry.cooldownUntil = 0;
+    state.accounts.delete(retiredKey(route.provider));
     entry.lastStatus = outcome.status;
     entry.lastReason = undefined;
     return;
@@ -373,6 +394,9 @@ export function recordOutcome(
     }
     entry.lastReason = 'billing';
     entry.cooldownUntil = now + BILLING_COOLDOWN_MS;
+    // An account without budget is out for every key it owns, so the rest of its keys
+    // Are skipped instead of each paying a round trip to learn the same 402.
+    state.accounts.set(retiredKey(route.provider), now + BILLING_COOLDOWN_MS);
     return;
   }
   if (outcome.status === 401 || outcome.status === 403) {
