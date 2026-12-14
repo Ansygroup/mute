@@ -230,6 +230,20 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     }
   }
   if (historyBudget <= 0) {
+    // The fixed part left no room under the share the turn is built to, and nothing in the
+    // Conversation can be dropped to make room. The share is headroom for what a turn adds
+    // After the body is built; it is not the size that refuses a body. A request that fits the
+    // Provider's own ceiling is sent instead of being refused for the owner.
+    const fixedProviderCharacters = providerCharactersOf(parsed);
+    if (fixedProviderCharacters <= limit)
+      return {
+        ...unchanged,
+        providerCharacters: fixedProviderCharacters,
+        fits: true,
+        fixedCharacters,
+        historyBudget,
+        target,
+      };
     return {
       body,
       before: body.length,
@@ -237,7 +251,7 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       dropped: 0,
       deduped,
       trimmed: false,
-      providerCharacters: providerCharactersOf(parsed),
+      providerCharacters: fixedProviderCharacters,
       fits: false,
       refused: true,
       allowedDrop: 0,
@@ -847,7 +861,7 @@ export function instrumentFetch(
       const fixed = fitted.fixedCharacters ?? 0;
       const message =
         fitted.historyBudget !== undefined && fitted.historyBudget <= 0
-          ? `The system prompt, the newest message and the tool declarations take ${fixed} characters, which leaves no room under this provider's ${fitted.target ?? limit} character budget for any history. The turn stops here with its conversation intact; shorten the system prompt or start a new turn.`
+          ? `This message is too long for the current model: the system prompt, the newest message and the tool declarations take ${fixed} characters, over the ${limit} this model accepts. Shorten the message, or start a new conversation.`
           : `This turn needs ${fitted.dropped} earlier messages dropped to fit ${fitted.target ?? limit} characters, and it did not come under. It stops here with its conversation intact; start a new turn to continue.`;
       return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
         status: 413,

@@ -60,6 +60,23 @@ test('a fixed part that leaves no room for history refuses the turn with the num
   assert.equal(fitted.target, target);
 });
 
+test('a fixed part over the target but inside the ceiling is sent, not refused', (t) => {
+  // The share is headroom for what a turn adds after the body is built; it is not the size
+  // That refuses a body. Measured on a real turn: a fixed part of 15,905 characters was
+  // Refused at the 14,720 share while the provider accepts 16,000.
+  const big = { role: 'system', content: 's'.repeat(14_000) };
+  const raw = body([big, newest]);
+  const fitted = fitRequest(raw, limit);
+  t.diagnostic(
+    `fixed=${fitted.fixedCharacters} providerCharacters=${fitted.providerCharacters} target=${target} refused=${fitted.refused} fits=${fitted.fits}`,
+  );
+  assert.ok((fitted.fixedCharacters ?? 0) > target, 'the fixed part is over the share');
+  assert.ok((fitted.fixedCharacters ?? 0) <= limit, 'and inside the provider ceiling');
+  assert.equal(fitted.refused, false, 'the provider would take it, so it is sent');
+  assert.equal(fitted.fits, true);
+  assert.equal(fitted.body, raw, 'nothing was dropped to make it fit');
+});
+
 test('a turn with no room for history is refused with the fixed part and the target', async () => {
   const original = globalThis.fetch;
   let sent = 0;
@@ -78,10 +95,8 @@ test('a turn with no room for history is refused with the fixed part and the tar
     const payload = (await response.json()) as { error: { message: string; code: string } };
     assert.equal(response.status, 413);
     assert.equal(payload.error.code, 'turn_too_large');
-    assert.match(
-      payload.error.message,
-      /leaves no room under this provider's 14720 character budget/,
-    );
+    assert.match(payload.error.message, /too long for the current model/);
+    assert.match(payload.error.message, /over the 16000 this model accepts/);
     assert.match(payload.error.message, /take 16184 characters/);
     assert.equal(sent, 0, 'nothing reaches the provider');
   } finally {
