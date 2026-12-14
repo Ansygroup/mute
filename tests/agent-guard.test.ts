@@ -4465,10 +4465,12 @@ describe('memory evidence resend through the runtime', () => {
       compactDuring: false,
       fail: false,
       prompts: [] as string[],
+      toolCounts: [] as number[],
       brief: brief([]),
     };
     const agent: Agent = {
       async open(options) {
+        state.toolCounts.push(options.tools?.length ?? 0);
         return {
           resumed: state.resumed,
           compactContext: state.compact,
@@ -4547,11 +4549,40 @@ describe('memory evidence resend through the runtime', () => {
     return {
       turn,
       sessionId,
+      count: () => state.prompts.length,
+      toolCounts: () => state.toolCounts,
       restart: () => {
         runtime = makeRuntime();
       },
     };
   }
+
+  // The free tier counts replies, and a bookkeeping call spends a reply like any other: one call a
+  // Turn is a hundred turns a day, nine calls a turn is eleven. This test exists so a future
+  // Change that adds a second call has to argue with a failure instead of with a paragraph.
+  test('a keyless turn costs exactly one model call', async (t) => {
+    const { turn, count, toolCounts } = await harness(t);
+    await turn({ ids: [] }, { keylessModel: true });
+    assert.deepEqual(
+      toolCounts(),
+      [0],
+      'a keyless turn must declare no tools: a tool call is a second model call, and a second call halves the free tier day',
+    );
+    assert.equal(
+      count(),
+      1,
+      'a turn must cost exactly one model call: two halves the free tier day, zero means no answer',
+    );
+  });
+
+  test('a keyed turn still declares its tools', async (t) => {
+    const { turn, toolCounts } = await harness(t);
+    await turn({ ids: [] });
+    assert.ok(
+      (toolCounts()[0] ?? 0) > 0,
+      'the keyless rule is a filter on one case, not an empty tool list for every turn',
+    );
+  });
 
   test('a resumed conversation gets only evidence it has not seen', async (t) => {
     const { turn } = await harness(t);
