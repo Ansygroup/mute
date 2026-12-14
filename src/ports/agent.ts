@@ -125,21 +125,12 @@ export interface RuntimeContext {
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;
-<<<<<<< Updated upstream
-=======
-  /**
-   * True when the selected connection carries no key of the owner's (the free tier). The turn
-   * Declares no tools at all: on a keyless provider every extra call is another 45-second pace
-   * Wait, and a turn that asks twice costs the owner a minute of silence for one answer.
-   */
-  keylessModel?: boolean;
   /**
    * The owner this turn belongs to, carried in the request so two owners never build the same
    * Body. The free tier's provider caches by the request it is sent, so two owners with the same
    * Opening line and the same system prompt would otherwise share one cached answer.
    */
   ownerRef?: string;
->>>>>>> Stashed changes
   delegateModel?: ModelSelection;
   channel?: string;
   runtimeHost?: 'desktop' | 'server';

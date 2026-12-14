@@ -2707,11 +2707,7 @@ async function initializeApplication(
                 .runTurn({
                   ...context,
                   ...(modelChosen ? { modelChosen } : {}),
-<<<<<<< Updated upstream
-=======
-                  ...(keylessModel ? { keylessModel } : {}),
                   ownerRef: ownerId,
->>>>>>> Stashed changes
                   ...(delegateModel ? { delegateModel } : {}),
                   runtimeHost: desktopMode ? 'desktop' : 'server',
                 })
