@@ -684,14 +684,23 @@ export function registerFreeTierGateway(
         }
       }
       if (!route) {
-        console.warn(`[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}`);
+        // A chain that is cooling and a chain that has nothing for this request fail the same way
+        // To the caller, so the log has to tell them apart: one is a wait and the other is a gap.
+        const soonest = soonestAvailable(fitting, state, Date.now());
+        const coolingFor = soonest !== undefined && soonest > Date.now() ? soonest - Date.now() : 0;
+        console.warn(
+          `[free-tier] no provider can serve; tried: ${attempted.join(', ') || 'none'}; ${
+            coolingFor
+              ? `cooling ${Math.ceil(coolingFor / 1000)}s more`
+              : 'nothing configured for this request'
+          }`,
+        );
         void journalRouting({
           difficulty: askDifficulty,
           reason: 'no-provider',
           outcome: 'unavailable',
           durationMs: Date.now() - requestStartedAt,
         });
-        const soonest = soonestAvailable(fitting, state, Date.now());
         if (soonest !== undefined && soonest > Date.now())
           return reply
             .code(503)
