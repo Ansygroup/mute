@@ -77,8 +77,37 @@ test('a worker id that could escape the run folder is refused', () => {
   assert.throws(() => workerPaths('/runs/r1', 'Upper'), /lowercase letters/);
 });
 
-test('a worker only sees the tools it was given', () => {
-  assert.deepEqual(workerToolSurface(['a', 'b', 'c'], ['c', 'a', 'z']), ['a', 'c']);
+test('a worker is never given a tool that moves money, uses a secret or changes permissions', () => {
+  const surface = workerToolSurface([
+    'search',
+    'read_file',
+    'pay',
+    'checkout',
+    'buy_now',
+    'vault_get',
+    'password_fill',
+    'api_key_read',
+    'sign_in',
+    'grant_access',
+    'account_update',
+    'send_email',
+    'send_message',
+    'post_update',
+    'publish_page',
+    'share_file',
+    'submit_form',
+    'write_file',
+  ]);
+  assert.deepEqual(surface, ['search', 'read_file', 'write_file']);
+});
+
+test('a tool nobody has decided about yet reaches the worker', () => {
+  assert.deepEqual(workerToolSurface(['search', 'render_chart', 'read_mail', 'postgres_query']), [
+    'search',
+    'render_chart',
+    'read_mail',
+    'postgres_query',
+  ]);
 });
 
 test('the run totals are the sum of what each worker reported', () => {
