@@ -36,6 +36,9 @@ jobs:
           --health-retries 20
     env:
       DATABASE_URL: postgres://postgres@127.0.0.1:5432/mute
+      # The keyed provider the leg should answer through. Absent, the chain falls back to the
+      # Keyless path, which does not complete a reply reliably, and every row records that.
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       NOD_AUTH_TOKEN: soaktoken0123456789abcdefghijklmnopqrstuvwxyz
       NOD_DATA_ROOT: ${{ github.workspace }}/.soak-data
       PORT: '4310'
