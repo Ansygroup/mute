@@ -28,13 +28,30 @@ export function workerPaths(runRoot: string, workerId: string): WorkerPaths {
 }
 
 /**
- * The tool surface one worker may use. A worker never sees a tool it was not
- * given, so the dispatcher's list is the whole surface.
+ * What a worker may never use, by kind rather than by name.
+ *
+ * A deny list, not an allow list: a tool added tomorrow reaches a worker without anyone
+ * Remembering this file, and only a tool that moves money, uses a secret or changes
+ * Permissions needs a decision before it does.
  */
-export function workerToolSurface(
-  allTools: readonly string[],
-  allowed: readonly string[],
-): string[] {
-  const keep = new Set(allowed);
-  return [...new Set(allTools)].filter((tool) => keep.has(tool));
+export const workerDenied = [
+  // Money: paying, checking out, buying.
+  /pay|checkout|check_out|purchase|billing|^buy|order/i,
+  // Secrets: reading, using or revealing one.
+  /vault|password|passcode|secret|api[_-]?key|credential|token/i,
+  // Permissions: signing in, accounts, granting access.
+  /sign[_-]?in|signin|log[_-]?in|login|account|permission|grant|access/i,
+] as const;
+
+/** Whether this tool is one a worker may not use. */
+export function deniedForWorker(tool: string): boolean {
+  return workerDenied.some((rule) => rule.test(tool));
+}
+
+/**
+ * The tool surface one worker may use: everything the run offers, minus the three kinds above.
+ * A worker never sees a tool it was not given, so this list is the whole surface.
+ */
+export function workerToolSurface(allTools: readonly string[]): string[] {
+  return [...new Set(allTools)].filter((tool) => !deniedForWorker(tool));
 }
