@@ -1641,7 +1641,7 @@ test('many task tabs stay open together and each keeps its own page, while low-m
   for (const limit of [2 * 1024 ** 3, 0, 2 ** 64])
     assert.equal(containerBrowserOptions('/data', 'arm64', limit).maxLiveSessions, undefined);
   // The per-project switch is read where the computer is built, so the mode does not depend
-  // on the worker inheriting the variable, and it is off unless the environment asks for it.
+  // On the worker inheriting the variable, and it is off unless the environment asks for it.
   assert.equal(containerBrowserOptions('/data', 'arm64', 0, {}).perProject, false);
   assert.equal(
     containerBrowserOptions('/data', 'arm64', 0, { NOD_BROWSER_PER_PROJECT: '1' }).perProject,
