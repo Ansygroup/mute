@@ -1,0 +1,64 @@
+name: measure pacing
+
+# Twenty turns in one conversation against the free tier, so the number reported is the
+# conversational one: the provider's interval plus the queue that waits it out.
+on:
+  push:
+    paths:
+      - '.github/workflows/measure-pacing.yml'
+      - 'scripts/measure-pacing.mjs'
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: mute
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:5432/mute
+      NOD_AUTH_TOKEN: pacetoken0123456789abcdefghijklmnopqrstuvwxyz
+      NOD_DATA_ROOT: ${{ github.workspace }}/.pace-data
+      PORT: '4310'
+      NODE_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Boot the server
+        run: |
+          mkdir -p .pace-data soak
+          nohup pnpm exec tsx src/server/index.ts > soak/pacing-server.log 2>&1 &
+          for i in $(seq 1 180); do
+            grep -q 'is ready at' soak/pacing-server.log && break
+            sleep 2
+          done
+          grep -q 'is ready at' soak/pacing-server.log || { tail -n 60 soak/pacing-server.log; exit 1; }
+      - name: Twenty turns
+        run: |
+          node scripts/measure-pacing.mjs
+      - name: Keep the rows and the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pacing-20
+          path: |
+            soak/pacing.jsonl
+            soak/pacing-server.log
