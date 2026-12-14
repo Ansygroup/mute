@@ -90,16 +90,23 @@ test('a worker is never given a tool that moves money, uses a secret or changes 
     'sign_in',
     'grant_access',
     'account_update',
+    'send_email',
+    'send_message',
+    'post_update',
+    'publish_page',
+    'share_file',
+    'submit_form',
     'write_file',
   ]);
   assert.deepEqual(surface, ['search', 'read_file', 'write_file']);
 });
 
 test('a tool nobody has decided about yet reaches the worker', () => {
-  assert.deepEqual(workerToolSurface(['search', 'render_chart', 'send_email']), [
+  assert.deepEqual(workerToolSurface(['search', 'render_chart', 'read_mail', 'postgres_query']), [
     'search',
     'render_chart',
-    'send_email',
+    'read_mail',
+    'postgres_query',
   ]);
 });
 

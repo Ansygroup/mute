@@ -31,8 +31,8 @@ export function workerPaths(runRoot: string, workerId: string): WorkerPaths {
  * What a worker may never use, by kind rather than by name.
  *
  * A deny list, not an allow list: a tool added tomorrow reaches a worker without anyone
- * Remembering this file, and only a tool that moves money, uses a secret or changes
- * Permissions needs a decision before it does.
+ * Remembering this file, and only a tool that moves money, uses a secret, changes permissions
+ * Or speaks to someone outside needs a decision before it does.
  */
 export const workerDenied = [
   // Money: paying, checking out, buying.
@@ -41,6 +41,10 @@ export const workerDenied = [
   /vault|password|passcode|secret|api[_-]?key|credential|token/i,
   // Permissions: signing in, accounts, granting access.
   /sign[_-]?in|signin|log[_-]?in|login|account|permission|grant|access/i,
+  // Speaking to someone outside: an outbound message is the owner's voice, not a worker's.
+  /send[_-]?(email|mail|message|sms|dm)/i,
+  /(^|[_-])post([_-]|$)/i,
+  /publish|share|submit[_-]?form/i,
 ] as const;
 
 /** Whether this tool is one a worker may not use. */
