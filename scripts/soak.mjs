@@ -70,9 +70,35 @@ export const legVerdict = (planned, sent, ok, quota = 0) => {
   return { code: 0, reason: 'ok' };
 };
 
-/** Every model call the provider refused for quota, with the time it ended, read off the log. */
+/**
+ * Every model call the provider refused for quota, with the time it ended, read off the log.
+ *
+ * A 429 is throttling and a 402 is the provider saying the account or the address has no budget
+ * left: both refuse the call. Only the 429 was read, so a leg that ran into pollinations' daily
+ * cap went on being counted as answered while every call came back 402.
+ */
 export const quotaRefusals = (text) =>
-  [...text.matchAll(/\[call\][^\n]*?at=(\S+) status=429/g)].map((match) => Date.parse(match[1]));
+  [...text.matchAll(/\[call\][^\n]*?at=(\S+) status=(?:429|402)/g)].map((match) =>
+    Date.parse(match[1]),
+  );
+
+/**
+ * What a turn's answer is worth.
+ *
+ * A refused turn still produces a reply: the notice the client renders. Counting it as an answer
+ * made a leg whose provider had hit its daily cap read 69 of 69, and 36 of those 69 were the same
+ * 461-character notice. A refusal inside the turn means the model did not answer it, and a reply
+ * identical to the previous one is a repeat, not an answer to this turn.
+ * @param {string} text the reply this turn got
+ * @param {string | undefined} previousText the reply the turn before it got
+ * @param {number} refused quota refusals inside this turn's window
+ * @returns {'ok' | 'quota' | 'repeat'}
+ */
+export const turnOutcome = (text, previousText, refused) => {
+  if (refused > 0) return 'quota';
+  if (previousText !== undefined && text === previousText) return 'repeat';
+  return 'ok';
+};
 
 /**
  * Refusals that happened inside one turn. A leg-wide count cannot tell "this turn was refused" from
@@ -319,15 +345,37 @@ async function main() {
   let sent = 0;
   let ok = 0;
   let failed = 0;
+  let previousAnswer;
   const lostWindows = [];
   while (Date.now() < stopAt) {
     const question = `Soak turn ${sent + 1}: in one short sentence, what is ${sent + 1} plus ${sent + 1}?`;
     const started = Date.now();
     try {
       const answer = await turn(question);
+      const refused = serverLog
+        ? refusalsIn(quotaRefusals(readFileSync(serverLog, 'utf8')), started, Date.now())
+        : 0;
+      const outcome = turnOutcome(answer.text, previousAnswer, refused);
       sent += 1;
-      ok += 1;
-      record({ kind: 'turn', n: sent, ms: answer.ms, ok: true, replyChars: answer.text.length });
+      if (outcome === 'ok') {
+        ok += 1;
+        previousAnswer = answer.text;
+        record({ kind: 'turn', n: sent, ms: answer.ms, ok: true, replyChars: answer.text.length });
+      } else {
+        failed += 1;
+        lostWindows.push([started, Date.now()]);
+        record({
+          kind: 'turn',
+          n: sent,
+          ms: answer.ms,
+          ok: false,
+          replyChars: answer.text.length,
+          error:
+            outcome === 'quota'
+              ? 'the provider refused a call inside this turn, so the reply is its notice'
+              : 'the reply repeated the previous answer, so the model did not answer this turn',
+        });
+      }
     } catch (error) {
       failed += 1;
       record({

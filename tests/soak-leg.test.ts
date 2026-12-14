@@ -13,6 +13,7 @@ import {
   quotaRefusals,
   refusalsIn,
   threadIdFrom,
+  turnOutcome,
 } from '../scripts/soak.mjs';
 
 // The leg that ran on 2026-12-12 answered nothing for five hours and forty-five minutes: it read the
@@ -185,4 +186,29 @@ test('a leg that cannot pick the free tier stops before it spends five hours', (
   assert.ok(!/ReferenceError/.test(run.stderr), run.stderr.slice(0, 300));
   assert.match(run.stderr, /the free tier could not be chosen/);
   assert.equal(run.status, 1);
+});
+
+test('a provider that ran out of budget is a quota refusal, not an answered turn', () => {
+  const log = [
+    '[call] text.pollinations.ai turn=a idx=1 model=openai-fast stream=yes prompt_chars=9045 first_delta=none total=391ms out_tokens=none out_chars=0 at=2026-12-13T20:03:43.622Z status=402 msgs=[user:8337]',
+    '[call] text.pollinations.ai turn=b idx=1 model=openai-fast stream=yes prompt_chars=2994 first_delta=none total=547ms out_tokens=none out_chars=0 at=2026-12-13T21:10:00.000Z status=429 msgs=[user:40]',
+  ].join('\n');
+  const refusals = quotaRefusals(log);
+  assert.equal(refusals.length, 2, 'both the 402 and the 429 refuse a call');
+  assert.equal(
+    refusalsIn(
+      refusals,
+      Date.parse('2026-12-13T20:03:00.000Z'),
+      Date.parse('2026-12-13T20:04:00.000Z'),
+    ),
+    1,
+  );
+});
+
+test('a repeated notice is not an answer, and a refusal inside the turn is quota', () => {
+  const notice = 'x'.repeat(461);
+  assert.equal(turnOutcome('60.', undefined, 0), 'ok');
+  assert.equal(turnOutcome(notice, '60.', 1), 'quota', 'a refused call inside the turn');
+  assert.equal(turnOutcome(notice, notice, 0), 'repeat', 'the same reply twice is not an answer');
+  assert.equal(turnOutcome('62.', '60.', 0), 'ok', 'a new short answer is an answer');
 });
