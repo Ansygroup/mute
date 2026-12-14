@@ -981,6 +981,38 @@ test('a provider ceiling above the hard limit still trims below the hard limit',
   );
 });
 
+// A provider that bills reasoning tokens against the output budget needs a cap of its own, and the
+// Request's own cap must never be raised to reach it.
+test('a provider cap is sent when the request has none, and never raises the request cap', async () => {
+  const capped: FreeProvider = {
+    name: 'capped',
+    baseUrl: 'http://c',
+    model: 'c-1',
+    trainingPolicy: 'no',
+    maxTokens: 2_048,
+  };
+  const sent: Array<Record<string, unknown>> = [];
+  const fetchFn = (async (_url: string, init?: RequestInit) => {
+    sent.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+    return okResponse('capped');
+  }) as unknown as typeof fetch;
+  const { app } = gateway([capped], fetchFn);
+  const ask = (extra: Record<string, unknown> = {}) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/free-tier/chat/completions',
+      payload: { model: 'free-tier', messages: [{ role: 'user', content: 'hi' }], ...extra },
+    });
+  await ask();
+  assert.equal(
+    sent[0]?.max_tokens,
+    2_048,
+    'the provider cap is sent when the request carries none',
+  );
+  await ask({ max_tokens: 512 });
+  assert.equal(sent[1]?.max_tokens, 512, 'a request cap below the provider cap is left alone');
+});
+
 test('a body that cannot fit is refused with the plain sentence and never sent', async () => {
   const tiny: FreeProvider = {
     name: 'tiny',
