@@ -1,12 +1,17 @@
 /**
  * How many model calls one turn may make.
  *
- * Measured 2026-12-09: the free provider answers one reply per 45 seconds per address, so a
- * turn of eight calls took more than five minutes. Three calls cover the common turn: a
- * tool call, its result, and an answer, with one call to spare for a wrong first guess. A turn that wants more stops with a
- * reply that says what was done and what is left. A keyed provider is not limited here.
+ * The free tier counts replies, not seconds: one call a turn is about a hundred turns a day,
+ * three calls a turn is about thirty-three, and nine is eleven. That is why the cap is one.
+ * Measured 2026-12-14 on the real server: a keyless turn spent its one provider slot on
+ * memory-select and summarisation calls, took a 429 and a status 0, and the answer request
+ * reached a chain that had already gone cold at 70.3 s.
+ *
+ * One call is enough because a keyless turn declares no tools (src/runtime/index.ts:1260), so
+ * there is no tool result to come back for. A turn that wants more stops with a reply that says
+ * what was done and what is left. A keyed provider is not limited here.
  */
-export const defaultFreeTierTurnCalls = 3;
+export const defaultFreeTierTurnCalls = 1;
 
 export function turnCallCap(
   freeTier: boolean,
