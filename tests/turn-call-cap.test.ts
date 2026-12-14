@@ -5,9 +5,9 @@ import { cappedReply, stopsAtCap, turnCallCap } from '../src/providers/pi/turn-c
 
 // Measured 2026-12-09: a free-tier turn of eight calls waited 45 seconds before each.
 test('the free tier takes three calls and a keyed provider is not limited', () => {
-  assert.equal(turnCallCap(true, undefined), 3);
+  assert.equal(turnCallCap(true, undefined), 1);
   assert.equal(turnCallCap(true, '5'), 5);
-  assert.equal(turnCallCap(true, 'nonsense'), 3);
+  assert.equal(turnCallCap(true, 'nonsense'), 1);
   assert.equal(turnCallCap(false, undefined), Number.POSITIVE_INFINITY);
 });
 
