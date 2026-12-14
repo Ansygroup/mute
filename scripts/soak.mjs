@@ -444,3 +444,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   });
 }
+
+// Leg started 2026-12-14 after the free-tier gateway fix (#747), so the numbers are measured
+// On the path a real turn takes and not on the broken one.
