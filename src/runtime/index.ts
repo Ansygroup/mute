@@ -1255,7 +1255,11 @@ export function createAgentRuntime(dependencies: {
           return admitted ? pending.finally(admitted.settle) : pending;
         };
       const taskTools = context.taskContext?.tools;
-      const allowTool = taskTools && ((name: string) => taskToolAllowed(taskTools, name));
+      // A keyless provider gets one ask and one answer: no tool is declared, so nothing can call
+      // Back into the same 45-second pace and turn one reply into four.
+      const allowTool = context.keylessModel
+        ? () => false
+        : taskTools && ((name: string) => taskToolAllowed(taskTools, name));
       const bind = (turn: Turn, take: () => Promise<unknown>): AgentTool[] =>
         [
           ...nodTools(

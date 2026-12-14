@@ -80,3 +80,17 @@ test('a stored connection stays, and the free tier is the default until the owne
     'nothing was chosen, so the free tier is the default instead of nothing',
   );
 });
+
+test('the free row says it is keyless, and an owner connection does not', async (t) => {
+  const owner = service(`free-tier-keyless-${randomUUID()}`, async () => true);
+  t.after(() => owner.close());
+  await owner.initialize();
+  const free = owner.describe({ connectionId: 'free-tier', modelId: 'openai-fast', effort: 'off' });
+  assert.equal(free.keyless, true, 'the free tier carries no key of the owner');
+  assert.equal(free.configured, true);
+  assert.equal(
+    owner.describe({ connectionId: 'no-such-connection', modelId: 'x', effort: 'off' }).keyless,
+    false,
+    'anything the owner connected himself is not keyless',
+  );
+});

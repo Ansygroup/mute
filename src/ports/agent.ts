@@ -125,6 +125,12 @@ export interface RuntimeContext {
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;
+  /**
+   * True when the selected connection carries no key of the owner's (the free tier). The turn
+   * Declares no tools at all: on a keyless provider every extra call is another 45-second pace
+   * Wait, and a turn that asks twice costs the owner a minute of silence for one answer.
+   */
+  keylessModel?: boolean;
   delegateModel?: ModelSelection;
   channel?: string;
   runtimeHost?: 'desktop' | 'server';
