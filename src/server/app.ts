@@ -497,7 +497,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
         ? messageTooLongError
         : error instanceof z.ZodError
           ? 'Check the supplied values.'
-          : status < 500
+          : status < 500 || known?.code === 'no_model_provider'
             ? known?.message
             : 'This request could not be completed. Check the local service and try again.',
     });
@@ -1004,8 +1004,10 @@ export async function createApp(dependencies: AppDependencies = {}) {
       });
     if (!publicConfiguration().llmReady)
       throw Object.assign(
-        new Error('Configure an agent provider before starting a conversation.'),
-        { statusCode: 503 },
+        new Error(
+          'Add an AI provider in Settings, or turn on the free tier, before starting a conversation.',
+        ),
+        { statusCode: 503, code: 'no_model_provider' },
       );
     const result = await pool.query(
       'SELECT * FROM artifacts WHERE id=ANY($1::uuid[]) AND owner_id=$2 AND deleting_at IS NULL',

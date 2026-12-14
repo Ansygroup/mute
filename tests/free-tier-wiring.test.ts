@@ -136,3 +136,40 @@ test('a definition built without an origin still points at the provider', () => 
     'http://127.0.0.1:4310/v1/free-tier/chat/completions',
   );
 });
+
+test('a provider key in the environment does not hide the free tier from the owner', async (t) => {
+  const { modelEnvironment } = await import('../src/server/composition.ts');
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const store = createAccountStore(pool);
+  t.after(() => pool.end());
+  await store.initialize();
+  const ownerId = `free-tier-wiring-key-${randomUUID()}`;
+  await store.update(ownerId, { freeTier: true });
+  const owner = createModelService({
+    database: pool,
+    ownerId,
+    keyStore: { id: 'free-tier-wiring', configured: true, getKey: async () => Buffer.alloc(32) },
+    backend: createPiModelBackend({
+      fetch: async () => assert.fail('The free tier wiring test must not reach the network.'),
+    }),
+    origin,
+    freeTier: storedFreeTier(pool, ownerId),
+    // The shape a deployment has: the gateway's keys come from the environment, and a key there
+    // Also saves a managed connection. Before this test's fix that connection was the only row,
+    // So the free row was never built and the owner's first message was refused with a 503.
+    bootstrap: modelEnvironment({ OPENROUTER_API_KEY: 'fixture-openrouter-key' }),
+  });
+  t.after(() => owner.close());
+  await owner.initialize();
+  assert.equal(owner.configured, true, 'the owner has a model to talk to');
+  assert.equal(owner.current.name, 'openai-fast', 'the free tier is the default selection');
+  const connections = owner.view().connections.map((row) => row.provider);
+  assert.ok(
+    connections.includes('openrouter'),
+    `the keyed connection is still offered: ${connections}`,
+  );
+  assert.ok(
+    connections.includes('compatible'),
+    `the free row is offered beside it: ${connections}`,
+  );
+});

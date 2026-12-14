@@ -565,10 +565,11 @@ export function createModelService(options: {
       };
     });
     freeTierChosen = (await options.freeTier?.()) === true;
-    const freeRow =
-      rows.length === 0 && freeTierChosen
-        ? freeTierRow(freeTierEndpoint(options.origin))
-        : undefined;
+    // The free row is a connection like any other, not a replacement for the owner's own. It was
+    // Built only when the owner had no connection at all, and a provider key in the environment
+    // Creates one, so the owner who set a key and chose the free tier had neither: no selection,
+    // No free row, and every message refused before a turn began.
+    const freeRow = freeTierChosen ? freeTierRow(freeTierEndpoint(options.origin)) : undefined;
     if (freeRow && !freeRow.models.every(usableDefinition)) {
       // Nothing else checks this row before a turn does.
       // A row the provider composer would refuse is worse than none: the page would offer it
@@ -580,8 +581,11 @@ export function createModelService(options: {
         { phase: 'reload' },
       );
     } else if (freeRow) {
-      rows = [freeRow];
-      selection = { connectionId: freeRow.id, modelId: 'openai-fast', effort: 'off' };
+      if (!rows.some((row) => row.id === freeRow.id)) rows = [...rows, freeRow];
+      const stored = rows.some((row) => row.id === state.selection?.connectionId);
+      selection = stored
+        ? state.selection
+        : { connectionId: freeRow.id, modelId: 'openai-fast', effort: 'off' };
     } else selection = state.selection;
     routes = state.routes;
     backups = state.backups;

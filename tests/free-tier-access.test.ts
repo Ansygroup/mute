@@ -37,7 +37,10 @@ test('with no stored choice there is no free connection and nothing is configure
   assert.equal(owner.current.provider, 'unconfigured');
 });
 
-test('a stored connection keeps the free tier out, so an existing account is unchanged', async (t) => {
+// The owner's own connection used to keep the free row out of the list entirely, and an owner
+// With a key but no model chosen then had nothing to talk to. The row is offered beside the
+// Owner's connection now, and it is the selection only while the owner has chosen nothing.
+test('a stored connection stays, and the free tier is the default until the owner chooses', async (t) => {
   const ownerId = `free-tier-stored-${randomUUID()}`;
   const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
   const owner = service(ownerId, async () => true);
@@ -65,5 +68,15 @@ test('a stored connection keeps the free tier out, so an existing account is unc
   const fresh = service(ownerId, async () => true);
   t.after(() => fresh.close());
   await fresh.initialize();
-  assert.notEqual(fresh.current.name, 'openai-fast');
+  const labels = fresh.view().connections.map((row) => row.label ?? row.provider);
+  assert.ok(
+    labels.includes('My own server'),
+    `the owner's own connection is still offered: ${labels}`,
+  );
+  assert.ok(labels.includes('Free tier'), `the free row is offered beside it: ${labels}`);
+  assert.equal(
+    fresh.current.name,
+    'openai-fast',
+    'nothing was chosen, so the free tier is the default instead of nothing',
+  );
 });
