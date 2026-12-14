@@ -6,6 +6,33 @@ import test from 'node:test';
 import { runOrchestrated } from '../src/server/orchestrator/wire.ts';
 import { awaitWorkerTurn, enqueueWorkerTurn } from '../src/server/orchestrator/turns.ts';
 import { countingSlots } from '../src/server/orchestrator/limits.ts';
+import type { Lanes } from '../src/server/lanes.ts';
+
+/** A lane that always grants, so a test can watch what the run does with its slot. */
+const freeLanes = {
+  acquire: async () => ({ release: async () => {} }),
+  tryAcquire: async () => undefined,
+} as unknown as Lanes;
+
+/** A lane with a fixed number of permits, so a test can hold workers at the gate. */
+function boundedLanes(permits: number): Lanes {
+  let free = permits;
+  const waiting: Array<() => void> = [];
+  return {
+    acquire: async () => {
+      if (free === 0) await new Promise<void>((resolve) => waiting.push(resolve));
+      else free -= 1;
+      return {
+        release: async () => {
+          const next = waiting.shift();
+          if (next) next();
+          else free += 1;
+        },
+      };
+    },
+    tryAcquire: async () => undefined,
+  } as unknown as Lanes;
+}
 
 const tasks = [
   { id: 'one', title: 'First', approach: 'Do the first thing' },
@@ -20,6 +47,7 @@ test('the orchestrator stays off unless the deployment turns it on', async () =>
         runId: 'run-off',
         tasks,
         runRoot,
+        lanes: freeLanes,
         enqueue: async () => 'never',
         awaitTurn: async () => ({ promptTokens: 0, completionTokens: 0, text: '' }),
         env: {},
@@ -36,6 +64,7 @@ test('a worker is a turn: it is enqueued with its own source id and its answer i
     runId: 'run-1',
     tasks,
     runRoot,
+    lanes: freeLanes,
     enqueue: async (task, attempt, sourceId) => {
       enqueued.push({ task: task.id, attempt, sourceId });
       return `turn-${task.id}`;
@@ -70,6 +99,7 @@ test('a run that has spent its ceiling enqueues no further turn', async (t) => {
     runId: 'run-2',
     tasks: many,
     runRoot,
+    lanes: boundedLanes(3),
     enqueue: async (task) => {
       enqueued.push(task.id);
       return `turn-${task.id}`;

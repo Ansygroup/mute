@@ -1,6 +1,8 @@
 import type { TaskSpec } from './dispatch.ts';
 import { orchestratorEnabled } from './flag.ts';
-import { countingSlots, maxParallelWorkers, tokenCeiling, withTokenCeiling } from './limits.ts';
+import { tokenCeiling, withTokenCeiling } from './limits.ts';
+import { laneSlots } from './slots.ts';
+import type { Lanes } from '../lanes.ts';
 import { orchestrate, type OrchestratedRun } from './run.ts';
 
 /**
@@ -27,6 +29,11 @@ export interface WireOptions {
   runRoot: string;
   enqueue: (task: TaskSpec, attempt: number, sourceId: string) => Promise<string>;
   awaitTurn: (turnId: string, signal: AbortSignal) => Promise<TurnOutcome>;
+  /**
+   * The deployment's lanes. A worker's slot is a lane lease, so the lane caps bound how many
+   * Workers run at once and a worker waits behind the owner's own turn, not ahead of it.
+   */
+  lanes: Lanes;
   env?: NodeJS.ProcessEnv;
 }
 
@@ -56,7 +63,7 @@ export async function runOrchestrated(options: WireOptions): Promise<Orchestrate
   return orchestrate({
     tasks: options.tasks,
     runRoot: options.runRoot,
-    slots: countingSlots(maxParallelWorkers),
+    slots: laneSlots({ lanes: options.lanes, holder: `orchestrator:${options.runId}` }),
     run: budgeted.run,
     env: options.env,
   });
