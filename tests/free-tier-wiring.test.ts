@@ -116,7 +116,12 @@ test('the free connection calls our own gateway instead of the provider directly
     effort: 'off',
   });
   assert.equal(primary.definition.spec.baseUrl, freeTierEndpoint(origin));
-  assert.equal(primary.definition.spec.baseUrl, `${origin}/v1/free-tier/chat/completions`);
+  assert.equal(primary.definition.spec.baseUrl, `${origin}/v1/free-tier`);
+  assert.equal(
+    `${primary.definition.spec.baseUrl}/chat/completions`,
+    `${origin}/v1/free-tier/chat/completions`,
+    'the composer appends the path, so the base must not carry it',
+  );
   assert.notEqual(
     primary.definition.spec.baseUrl,
     freeTierUrl,
