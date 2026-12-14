@@ -4669,11 +4669,12 @@ describe('memory evidence resend through the runtime', () => {
 
   test('the omitted count survives the final budget when the block is nearly full', async (t) => {
     const { turn } = await harness(t);
-    // The shape is the runtime's own numbers, so this test cannot drift from them: three items of
-    // 120 characters cannot all fit one block, so at least one is dropped by the final budget.
+    // The shape is the runtime's own numbers, so this test cannot drift from them: twelve items
+    // Of 500 characters are shortened to the per-item cap and still cannot all fit one block,
+    // So at least one is dropped by the final budget.
     const wide = (id: string): Message => ({ ...message(id), text: 'x'.repeat(500) });
     const name = (index: number) => `m${String(index).padStart(3, '0')}`;
-    const items = [wide(name(0)), wide(name(1)), wide(name(2)), wide(name(3)), wide(name(4))];
+    const items = Array.from({ length: 12 }, (_, index) => wide(name(index)));
     const everything = [message('a'), ...items];
     await turn({ ids: [], messages: [message('a')], resumed: false });
     const second = await turn({ ids: [], messages: everything });
