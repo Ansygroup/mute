@@ -95,9 +95,11 @@ test('a turn with no room for history is refused with the fixed part and the tar
     const payload = (await response.json()) as { error: { message: string; code: string } };
     assert.equal(response.status, 413);
     assert.equal(payload.error.code, 'turn_too_large');
-    assert.match(payload.error.message, /too long for the current model/);
-    assert.match(payload.error.message, /over the 16000 this model accepts/);
-    assert.match(payload.error.message, /take 16184 characters/);
+    assert.equal(
+      payload.error.message,
+      'This message is too long for the current model. Shorten it, or start a new conversation.',
+      'the owner reads what to do, not our internals',
+    );
     assert.equal(sent, 0, 'nothing reaches the provider');
   } finally {
     restore();
