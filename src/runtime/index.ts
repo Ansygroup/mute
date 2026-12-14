@@ -349,6 +349,8 @@ export interface ReplyGate {
   check(text: string, plain: boolean, retryable?: boolean): string;
 }
 
+const MEMORY_SELECT_BOX_MS = 2_000;
+
 export function createAgentRuntime(dependencies: {
   agent: Agent;
   computer: Computer;
@@ -396,6 +398,13 @@ export function createAgentRuntime(dependencies: {
     execution: ExecutionScope & { onEvent(event: AgentEvent): void },
     canContinue: () => boolean,
   ): Promise<MemoryBrief | undefined>;
+  /**
+   * How long the answer waits for the memory select. The select is optional work and the answer is
+   * not: a free-tier connection answers one request at a time, so a select that runs first spends
+   * the slot the answer needed. Past this box the turn goes on without a brief and the select's
+   * result waits for the next turn.
+   */
+  memorySelectBoxMs?: number;
   withExecution?<T>(
     execution: ExecutionScope & { onEvent(event: AgentEvent): void },
     work: () => T,
@@ -437,6 +446,9 @@ export function createAgentRuntime(dependencies: {
   let disposed = false;
   let disposal: Promise<void> | undefined;
   const completedDisposals = new Set<string>();
+
+  // A brief from a select that missed its box, waiting for the next turn in the same thread.
+  const pendingMemory = new Map<string, MemoryBrief>();
 
   async function runTurn(input: RuntimeContext): Promise<RuntimeResult> {
     if (disposed) throw new Error('The runtime has stopped.');
@@ -1156,15 +1168,40 @@ export function createAgentRuntime(dependencies: {
         return { status };
       }
       if (dependencies.prepareMemory && !overBudget() && !context.spendingLimitReached) {
-        context.memoryBrief = await untilAborted(
-          dependencies.prepareMemory(
-            context,
-            { ...execution, onEvent: countUsage },
-            () => !stopped && !overBudget(),
-          ),
-          signal,
+        const box = dependencies.memorySelectBoxMs ?? MEMORY_SELECT_BOX_MS;
+        const select = dependencies.prepareMemory(
+          context,
+          { ...execution, onEvent: countUsage },
+          () => !stopped && !overBudget(),
         );
+        // The select is not abandoned, only waited on for the box: it finishes in the background
+        // And its brief waits for the next turn in this thread.
+        const late = select.then(
+          (brief) => {
+            if (brief) pendingMemory.set(threadId, brief);
+          },
+          () => {},
+        );
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const boxed = await untilAborted(
+          Promise.race([
+            select,
+            new Promise<undefined>((resolve) => {
+              timer = setTimeout(() => resolve(undefined), box);
+            }),
+          ]),
+          signal,
+        ).finally(() => clearTimeout(timer));
         signal.throwIfAborted();
+        if (boxed) context.memoryBrief = boxed;
+        else {
+          const cached = pendingMemory.get(threadId);
+          if (cached) context.memoryBrief = cached;
+          console.warn(
+            `[memory] the select missed its ${box}ms box; the answer went without a fresh brief`,
+          );
+        }
+        void late;
         if (overBudget())
           throw new Error(
             `This work has used ${checkInUsed()}, past the ${dollars(context.checkIn!.budgetUsd)} check-in. Reply to keep going.`,

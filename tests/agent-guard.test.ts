@@ -4466,6 +4466,8 @@ describe('memory evidence resend through the runtime', () => {
       fail: false,
       prompts: [] as string[],
       toolCounts: [] as number[],
+      delayMs: 0,
+      boxMs: undefined as number | undefined,
       brief: brief([]),
     };
     const agent: Agent = {
@@ -4504,7 +4506,13 @@ describe('memory evidence resend through the runtime', () => {
         agent,
         computer: fakeComputer(),
         workspace: fakeWorkspace(),
-        prepareMemory: async () => state.brief,
+        get memorySelectBoxMs() {
+          return state.boxMs;
+        },
+        prepareMemory: async () => {
+          if (state.delayMs) await new Promise((resolve) => setTimeout(resolve, state.delayMs));
+          return state.brief;
+        },
       });
       t.after(() => instance.dispose());
       return instance;
@@ -4519,11 +4527,15 @@ describe('memory evidence resend through the runtime', () => {
         compact?: boolean;
         compactDuring?: boolean;
         fail?: boolean;
+        delayMs?: number;
+        boxMs?: number;
       },
       extra: Partial<RuntimeContext> = {},
       session = sessionId,
     ) => {
       state.brief = next.messages ? { ...brief([]), messages: next.messages } : brief(next.ids);
+      state.delayMs = next.delayMs ?? 0;
+      state.boxMs = next.boxMs;
       state.resumed = next.resumed ?? true;
       state.compact = next.compact ?? false;
       state.compactDuring = next.compactDuring ?? false;
@@ -4581,6 +4593,35 @@ describe('memory evidence resend through the runtime', () => {
     assert.ok(
       (toolCounts()[0] ?? 0) > 0,
       'the keyless rule is a filter on one case, not an empty tool list for every turn',
+    );
+  });
+
+  // The answer is the product; the select is optional work. A free-tier connection answers one
+  // Request at a time, so a select that runs first spends the slot the answer needed.
+  test('the answer never waits past the box for the memory select', async (t) => {
+    const { turn } = await harness(t);
+    const started = Date.now();
+    const prompt = await turn({ ids: ['a'], delayMs: 5_000, boxMs: 20 });
+    const waited = Date.now() - started;
+    assert.ok(waited < 1_000, `the turn waited ${waited}ms for a select that was still running`);
+    assert.equal(
+      memory(prompt),
+      undefined,
+      'a select that missed the box must not put a brief in this turn',
+    );
+  });
+
+  test('a select that misses the box lands in the next turn', async (t) => {
+    const { turn } = await harness(t);
+    await turn({ ids: ['a', 'b'], delayMs: 60, boxMs: 10 });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    // Turn two's own select misses too, which is when the late brief from turn one is used: the
+    // Cache is the fallback, not the rule, so a turn whose select is fast still gets its own brief.
+    const second = await turn({ ids: ['c'], delayMs: 60, boxMs: 10 });
+    assert.deepEqual(
+      ids(second),
+      ['a', 'b'],
+      "the late brief from turn one is turn two's fallback, so a missed box costs one turn, not the memory",
     );
   });
 
