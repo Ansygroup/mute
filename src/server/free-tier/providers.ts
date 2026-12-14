@@ -126,10 +126,13 @@ export const freeTierChain: readonly FreeProvider[] = [
     // 200K TPD, read 2026-12-07).
     model: 'openai/gpt-oss-120b',
     keyEnv: 'GROQ_API_KEY',
-    requestsPerMinute: 30,
+    // Read from the Groq console on 2026-12-14: 10 requests a minute and 100 a day per model,
+    // Not the 30 and 1,000 a December 7 note recorded. The limits are per account and per model,
+    // And there is one key, so the day is the wall: at one call a turn this is a hundred turns.
+    requestsPerMinute: 10,
     // No training: OpenRouter's provider table lists Groq as zero retention and
     // "Does not train" (read 2026-12-07), so it serves the default route.
-    requestsPerDay: 1_000,
+    requestsPerDay: 100,
     tokensPerMinute: 8_000,
     tokensPerDay: 200_000,
   },
