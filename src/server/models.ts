@@ -331,7 +331,19 @@ function failures(row: Pick<ModelRecord, 'requestFailures'> | undefined, tag: st
  */
 export const freeTierUrl = 'https://text.pollinations.ai/openai';
 
-export function freeTierDefinition(): ModelDefinition {
+/**
+ * The address the free-tier connection calls: this server's own gateway, not the provider.
+ *
+ * Calling the provider directly skipped everything the gateway does with the request: the
+ * provider chain, the per-request fit check, the keyed retry, and the training-policy gate.
+ * The gateway answers on the same origin, so a turn that the owner marked as carrying his
+ * content is decided by that gate instead of by whichever provider the row named.
+ */
+export function freeTierEndpoint(origin: string): string {
+  return new URL('/v1/free-tier/chat/completions', origin).toString();
+}
+
+export function freeTierDefinition(baseUrl: string = freeTierUrl): ModelDefinition {
   return {
     choice: {
       id: 'openai-fast',
@@ -345,7 +357,7 @@ export function freeTierDefinition(): ModelDefinition {
       name: 'openai-fast',
       provider: 'compatible',
       api: 'openai-completions',
-      baseUrl: freeTierUrl,
+      baseUrl,
       reasoning: false,
       input: ['text'],
       // 16,000 characters is about 4,000 tokens; a reply is capped well below the prompt.
@@ -426,17 +438,17 @@ export function createModelService(options: {
    * database and never shown. It exists only while the owner has chosen the free tier and has no
    * connection of his own, which is why it is built here rather than written to a row.
    */
-  const freeTierRow = (): ModelRecord & { keyless?: boolean } => ({
+  const freeTierRow = (baseUrl: string = freeTierUrl): ModelRecord & { keyless?: boolean } => ({
     id: 'free-tier',
     provider: 'compatible',
     method: 'api_key',
     label: 'Free tier',
     status: 'connected',
     managed: false,
-    models: [freeTierDefinition()],
+    models: [freeTierDefinition(baseUrl)],
     credential: {
       type: 'endpoint',
-      url: freeTierUrl,
+      url: baseUrl,
       key: 'free-tier-no-key',
     },
     keyless: true,
@@ -550,7 +562,10 @@ export function createModelService(options: {
       };
     });
     freeTierChosen = (await options.freeTier?.()) === true;
-    const freeRow = rows.length === 0 && freeTierChosen ? freeTierRow() : undefined;
+    const freeRow =
+      rows.length === 0 && freeTierChosen
+        ? freeTierRow(freeTierEndpoint(options.origin))
+        : undefined;
     if (freeRow && !freeRow.models.every(usableDefinition)) {
       // Nothing else checks this row before a turn does.
       // A row the provider composer would refuse is worse than none: the page would offer it
