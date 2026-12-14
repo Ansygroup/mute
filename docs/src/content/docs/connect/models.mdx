@@ -300,9 +300,11 @@ A free model has no charge and a small, published cap. The cap is the provider's
 | Anonymous free tier, no key         | one reply every 45 seconds per address | 100 per address                                                                | Measured 2026-12-14 on a five-hour run: the median wait for the first token was **39.6 seconds per request**, and once the daily cap was reached every request answered `402 FREE_LIMIT` until midnight UTC. |
 | OpenRouter models ending in `:free` | 20                                     | 50 while the account has purchased fewer than 10 credits, 1000 from 10 credits | Measured on a free account 2026-12-14: `free_model_daily_requests` reported a limit of 50.                                                                                                                   |
 
-One conversation turn is not always one request: a turn that uses a tool makes another request for each step. A turn here used a median of two requests, so a 50-request day is about 25 short turns, and fewer when the turn loads tools.
+One conversation turn is not always one request: a turn that uses a tool makes another request for each step. A turn in that run used a median of two requests, and as many as five when it loaded tools. So a 50-request day is about **25 short turns**, or about **10 turns** once turns load tools.
 
-Free access is not a substitute for a paid connection when a conversation runs long. Mute never buys credit on your behalf; the numbers above are the providers' own published caps.
+A second ceiling is the request size. The anonymous tier takes 16,000 characters for the whole request, and the system prompt and tool declarations are already 9,687 of them. In the same run the request reached **15,831 characters at the fourth turn**, and from there Mute drops earlier turns to stay under the ceiling. A long conversation keeps its last turns and loses the ones before them.
+
+Free access is not a substitute for a paid connection when a conversation runs long. Mute never buys credit on your behalf; the numbers above are the providers' own published caps, and the two that matter for a long conversation are the daily request cap and the request-size ceiling.
 
 ## Backup models
 
