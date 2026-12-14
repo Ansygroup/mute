@@ -19,6 +19,7 @@ import {
 } from '@earendil-works/pi-ai';
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
+import { turnCallBudget } from '../../shared/turn-budget.ts';
 import { languageStep } from './language-guard.ts';
 import { detectReplyLanguage } from '../../shared/language.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
@@ -895,7 +896,17 @@ export function createPiAgent(options: {
       // To satisfy, and its size must not replace the size of the request it is summarising.
       let compacting = false;
       const measured = runtime.streamSimple.bind(runtime);
+      // The cap is spent here, on every attempt, because this is the one place a call can leave:
+      // A retry and a fallback both come back through this function. Counting message_end events
+      // Instead missed every call that failed, which is how a capped turn made eight.
+      // The cap is spent here, on every attempt, because this is the one place a call can leave:
+      // A retry and a fallback both come back through this function. Counting message_end events
+      // Instead missed every call that failed, which is how a capped turn made eight.
+      const callBudget = turnCallBudget(
+        turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin)),
+      );
       runtime.streamSimple = (target, context, options) => {
+        callBudget.spend();
         if (compacting) return measured(target, context, options);
         const characters = requestCharacters(context);
         const history = historyCharacters(context);
