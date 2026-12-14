@@ -965,3 +965,95 @@ test('a configured journal keeps the newest user text of a served request', asyn
   assert.equal(line.ask, 'write the brief and send it');
   assert.equal(line.difficulty, 'standard');
 });
+
+test('a throttled primary hands the turn over, and a throttled fallback hands it back', async () => {
+  // The owner's rule: the failover works in both directions inside one turn. The refusal names a
+  // Rate limit (FREE_LIMIT), so it cools the key for the wait it asks rather than the account for
+  // Six hours, which is what lets the same gateway be asked again in the other direction.
+  const calls: string[] = [];
+  const throttle = () =>
+    new Response(
+      JSON.stringify({
+        error: { code: 'FREE_LIMIT', message: 'Free limit reached. Retry after 40s' },
+      }),
+      { status: 402, headers: { 'content-type': 'application/json' } },
+    );
+  process.env.B_KEY = 'secret';
+  try {
+    let keyedDown = true;
+    let keylessDown = false;
+    const fetchFn = (async (url: string) => {
+      calls.push(url);
+      if (url.startsWith('http://b')) return keyedDown ? throttle() : okResponse('b');
+      if (url.startsWith('http://a')) return keylessDown ? throttle() : okResponse('a');
+      return okResponse('?');
+    }) as unknown as typeof fetch;
+    const { app, handle } = gateway([B, A], fetchFn);
+    const body = { model: 'anything', messages: [{ role: 'user', content: 'hi' }] };
+
+    const first = await app.inject({
+      method: 'POST',
+      url: '/v1/free-tier/chat/completions',
+      payload: body,
+    });
+    assert.equal(
+      first.statusCode,
+      200,
+      `the fallback answered instead of the user seeing 402: ${first.body}`,
+    );
+    assert.deepEqual(calls.slice(0, 2), ['http://b/chat/completions', 'http://a/chat/completions']);
+    assert.match(first.body, /ok from a/, 'the keyless provider is the one that answered');
+
+    // The other direction needs its own router state: the first request cooled both keys for the
+    // Wait they asked, which is the gateway working, not a reason to expect them back at once.
+    calls.length = 0;
+    keyedDown = false;
+    keylessDown = true;
+    handle.close();
+    const reverse = gateway([B, A], fetchFn);
+    const second = await reverse.app.inject({
+      method: 'POST',
+      url: '/v1/free-tier/chat/completions',
+      payload: { ...body, messages: [{ role: 'user', content: 'again' }] },
+    });
+    assert.equal(second.statusCode, 200);
+    assert.ok(!second.body.includes('402'), 'the reply never carries the provider status');
+    assert.ok(
+      calls.includes('http://b/chat/completions'),
+      `the keyed provider was asked again: ${calls.join(', ')}`,
+    );
+    assert.match(second.body, /ok from b/, 'the keyed provider is the one that answered');
+    reverse.handle.close();
+  } finally {
+    delete process.env.B_KEY;
+  }
+});
+
+test('the real chain ends at pollinations, and a chain that is entirely cooling says how long', async () => {
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  assert.equal(freeTierChain.length, 9, 'the chain the deployment actually walks');
+  assert.equal(freeTierChain.at(-1)?.name, 'pollinations', 'the keyless provider is last');
+  // With every key unset, only pollinations can serve; when it refuses, the owner hears the wait
+  // In minutes instead of being told to add a key.
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    return new Response(
+      JSON.stringify({
+        error: { code: 'FREE_LIMIT', message: 'Free limit reached. Retry after 40s' },
+      }),
+      { status: 402, headers: { 'content-type': 'application/json' } },
+    );
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([...freeTierChain], fetchFn);
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.equal(answer.statusCode, 503, `the whole chain is spent: ${answer.body}`);
+  assert.match(answer.body, /minute/, 'the wait is named');
+  assert.doesNotMatch(answer.body, /Add a free provider key/, 'not a demand for a key');
+  assert.ok(calls.length >= 1, 'the keyless provider was tried');
+  handle.close();
+});
