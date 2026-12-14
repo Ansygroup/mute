@@ -4,7 +4,12 @@ import { test } from 'node:test';
 import pg from 'pg';
 import { createAccountStore } from '../src/server/account-store.ts';
 import { storedFreeTier } from '../src/server/free-tier-choice.ts';
-import { createModelService, freeTierDefinition, freeTierUrl } from '../src/server/models.ts';
+import {
+  createModelService,
+  freeTierDefinition,
+  freeTierEndpoint,
+  freeTierUrl,
+} from '../src/server/models.ts';
 import { createPiModelBackend } from '../src/providers/pi/models.ts';
 
 const origin = 'http://127.0.0.1:4310';
@@ -93,4 +98,36 @@ test('the free connection carries the api and baseUrl a request needs, not an em
   assert.deepEqual(definition.spec.input, ['text']);
   assert.equal(typeof definition.spec.contextWindow, 'number');
   assert.equal(typeof definition.spec.maxTokens, 'number');
+});
+
+test('the free connection calls our own gateway instead of the provider directly', async (t) => {
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const store = createAccountStore(pool);
+  t.after(() => pool.end());
+  await store.initialize();
+  const ownerId = `free-tier-gateway-${randomUUID()}`;
+  await store.update(ownerId, { freeTier: true });
+  const owner = service(pool, ownerId, storedFreeTier(pool, ownerId));
+  t.after(() => owner.close());
+  await owner.initialize();
+  const [primary] = await owner.candidates({
+    connectionId: 'free-tier',
+    modelId: 'openai-fast',
+    effort: 'off',
+  });
+  assert.equal(primary.definition.spec.baseUrl, freeTierEndpoint(origin));
+  assert.equal(primary.definition.spec.baseUrl, `${origin}/v1/free-tier/chat/completions`);
+  assert.notEqual(
+    primary.definition.spec.baseUrl,
+    freeTierUrl,
+    'calling the provider directly skipped the gateway: chain, fit, keyed retry and policy gate',
+  );
+});
+
+test('a definition built without an origin still points at the provider', () => {
+  assert.equal(freeTierDefinition().spec.baseUrl, freeTierUrl);
+  assert.equal(
+    freeTierDefinition('http://127.0.0.1:4310/v1/free-tier/chat/completions').spec.baseUrl,
+    'http://127.0.0.1:4310/v1/free-tier/chat/completions',
+  );
 });
