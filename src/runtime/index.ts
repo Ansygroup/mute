@@ -1,5 +1,6 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
+import { asAnswer } from '../shared/request-priority.ts';
 import {
   anchorReply,
   noteDelta,
@@ -2164,11 +2165,15 @@ export function createAgentRuntime(dependencies: {
         firstInstruction(nativeContext, resumed && !compact, omitted, analysis),
       );
       const ask = () =>
-        session!.prompt(
-          audio ? (resumeNote ? `${resumeNote}\n\n${nativePrompt}` : nativePrompt) : fallback,
-          images,
-          audio,
-          audio ? undefined : (observer?.stable ?? scheduled?.stable),
+        // The answer runs in its own lane: the provider queue lets it past internal work, so a
+        // Memory select or a summary can never hold the slot the answer needs.
+        asAnswer(() =>
+          session!.prompt(
+            audio ? (resumeNote ? `${resumeNote}\n\n${nativePrompt}` : nativePrompt) : fallback,
+            images,
+            audio,
+            audio ? undefined : (observer?.stable ?? scheduled?.stable),
+          ),
         );
       await ask();
       if (modelError) {
