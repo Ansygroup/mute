@@ -1155,3 +1155,13 @@ test('a request walks at most two roads and never asks the same provider twice',
   assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
   assert.match(refused.body, /tried once and none answered: a-keyless, then b-keyed/);
 });
+
+test('a provider that names a wait is left alone for that long, whatever status it sent', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([A], state, now)!;
+  // A 503 with a wait: not a quota status, but the provider still said when to come back.
+  recordOutcome(state, route, { ok: false, status: 503, retryAfterMs: 120_000 }, now);
+  assert.equal(pickRoute([A], state, now + 60_000), undefined, 'skipped inside the named window');
+  assert.ok(pickRoute([A], state, now + 121_000), 'available again after it');
+});
