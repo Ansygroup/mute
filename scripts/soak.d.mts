@@ -10,4 +10,9 @@ export const legVerdict: (
   quota?: number,
 ) => { code: number; reason: 'invalid' | 'product' | 'quota' | 'ok' };
 export const quotaRefusals: (text: string) => number[];
+export const turnOutcome: (
+  text: string,
+  previousText: string | undefined,
+  refused: number,
+) => 'ok' | 'quota' | 'repeat';
 export const refusalsIn: (refusals: number[], startedAt: number, endedAt: number) => number;
