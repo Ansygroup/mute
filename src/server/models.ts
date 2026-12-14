@@ -1492,6 +1492,7 @@ export function createModelService(options: {
           row?.models.find((model) => model.choice.id === choice.modelId)?.choice.name ??
           choice.modelId,
         configured: usable(rows, choice),
+        keyless: row?.keyless === true,
       };
     },
     validateChoice(value: ModelSelection) {

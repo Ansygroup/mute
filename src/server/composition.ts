@@ -2697,6 +2697,8 @@ async function initializeApplication(
             ));
         const origin = adapters.models && (await workOrigin(context.turnId));
         const follows = origin ? adapters.models!.workModel(origin).follows : 'chat';
+        const chosen = origin ? adapters.models!.workModel(origin).selection : null;
+        const keylessModel = chosen ? adapters.models!.describe(chosen).keyless : false;
         const modelChosen = follows !== 'chat' && follows !== 'light';
         const delegateModel = modelChosen ? undefined : (adapters.models?.light() ?? undefined);
         const run = () =>
@@ -2707,6 +2709,7 @@ async function initializeApplication(
                 .runTurn({
                   ...context,
                   ...(modelChosen ? { modelChosen } : {}),
+                  ...(keylessModel ? { keylessModel } : {}),
                   ...(delegateModel ? { delegateModel } : {}),
                   runtimeHost: desktopMode ? 'desktop' : 'server',
                 })

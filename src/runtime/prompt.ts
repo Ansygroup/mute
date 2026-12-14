@@ -520,6 +520,12 @@ function requestParts(
           ),
         }
       : {}),
+    ...(context.keylessModel
+      ? {
+          toolsUnavailable:
+            'No tool is available on this keyless free tier. Answer from what you know and from the conversation, and if the request needs a tool say once, plainly, that tools need a provider key in Settings and offer to continue without one.',
+        }
+      : {}),
     ...(context.spendingLimitReached ? { spendingLimitReached: context.spendingLimitReached } : {}),
     currentMessageId: context.currentMessageId ?? null,
     replyTo: context.replyTo ?? null,
