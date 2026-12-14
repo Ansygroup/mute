@@ -1130,3 +1130,28 @@ test('the real chain ends at pollinations, and a chain that is entirely cooling 
   assert.ok(calls.length >= 1, 'the keyless provider was tried');
   handle.close();
 });
+
+test('a request walks at most two roads and never asks the same provider twice', async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    // A 500 is a failover status, so the gateway walks on; it is not a refusal that names a wait.
+    return new Response(JSON.stringify({ error: { message: 'busy' } }), {
+      status: 500,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as unknown as typeof fetch;
+  process.env.B_KEY = 'secret';
+  const { app, handle } = gateway([A, B, C], fetchFn);
+  const refused = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  handle.close();
+  delete process.env.B_KEY;
+  assert.equal(refused.statusCode, 503);
+  // Two roads, each asked once: the third provider is not tried and no provider repeats.
+  assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
+  assert.match(refused.body, /tried once and none answered: a-keyless, then b-keyed/);
+});

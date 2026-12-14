@@ -79,6 +79,27 @@ export const coolingBody = (minutes: number) => ({
   },
 });
 
+/** How many different providers one request may walk to. Two roads, then the turn says so. */
+export const maxProvidersPerRequest = 2;
+
+/**
+ * The refusal after every road has been tried: which roads, in order, and the wait if one named
+ * one. The owner reads this, so it states what happened instead of apologising for it.
+ */
+export const triedBody = (tried: readonly string[], coolingFor: number) => ({
+  error: {
+    message: tried.length
+      ? `Every provider was tried once and none answered: ${tried.join(', then ')}.${
+          coolingFor > 0
+            ? ` Every provider that can answer is busy right now. Try again in about ${Math.ceil(coolingFor / 60_000)} minute${Math.ceil(coolingFor / 60_000) === 1 ? '' : 's'}.`
+            : ' Add a key in Settings to give the next turn another road.'
+        }`
+      : 'Nothing could answer this message: no provider that may see this conversation is available.',
+    type: 'service_unavailable',
+    code: 'exhausted',
+  },
+});
+
 export const noRouteBody = () => ({
   error: {
     message:
@@ -667,7 +688,21 @@ export function registerFreeTierGateway(
           ? body.has_owner_content
           : (options.ownerContent ?? true);
       const pickOptions = { allowOptIn: options.allowOptIn, ownerContent };
-      let route = pickRoute(fitting, state, Date.now(), pickOptions);
+      // A provider already asked in this request is not asked again, and the request walks to at
+      // Most two roads. Measured 2026-12-14: one client request asked pollinations twice, eight
+      // Seconds apart, and got a network failure both times; the second ask bought nothing.
+      const untried = fitting.filter((provider) => !attempted.includes(provider.name));
+      if (untried.length === 0 || attempted.length >= maxProvidersPerRequest) {
+        const soonest = soonestAvailable(fitting, state, Date.now());
+        const coolingFor = soonest !== undefined && soonest > Date.now() ? soonest - Date.now() : 0;
+        console.warn(
+          `[free-tier] every road tried; tried: ${attempted.join(', ') || 'none'}${
+            coolingFor ? `; cooling ${Math.ceil(coolingFor / 1000)}s more` : ''
+          }`,
+        );
+        return reply.code(503).type('application/json').send(triedBody(attempted, coolingFor));
+      }
+      let route = pickRoute(untried, state, Date.now(), pickOptions);
       if (route && attemptClass(route.provider) === 'keyless' && !keyedRetryTaken) {
         const keyed = keyedRetryRoute(
           fitting,
