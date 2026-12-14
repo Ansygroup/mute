@@ -57,7 +57,7 @@ import {
   shallowDeclaration,
 } from '../../shared/tool-declaration.ts';
 import { createTurnFallback, modelKey, truncationFinishTurn } from './fallback.ts';
-import { modelContext } from './context.ts';
+import { modelContext, summarisesOnRequest } from './context.ts';
 import {
   earlierResultCharacters,
   estimateConversationTokens,
@@ -84,6 +84,7 @@ import {
 } from './checkpoint.ts';
 import { threadIdentity } from '../../ports/thread-identity.ts';
 import { historyCharacters, rememberRequestCharacters, requestCharacters } from './request-size.ts';
+import { currentPurpose } from '../../shared/request-priority.ts';
 import {
   needsSummary,
   summariseAtCharacters,
@@ -903,13 +904,19 @@ export function createPiAgent(options: {
         // Window fills: the ceiling the provider refuses is the real limit. The tool budget is
         // Read from its own numbers, so this moves the summary and leaves the tool fit alone.
         settings.applyOverrides({
-          compaction: needsSummary(history)
-            ? {
-                enabled: true,
-                reserveTokens: model.contextWindow,
-                keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
-              }
-            : budget.compaction,
+          compaction: {
+            // The answer request never summarises first. A summary is internal work, and on a
+            // Free-tier connection it spends the one slot the answer needs: measured 2026-12-14,
+            // Two summarisation calls ran before the answer on every turn of a keyed conversation.
+            // Internal requests still summarise, so a long history is still compacted.
+            enabled: summarisesOnRequest(history, currentPurpose()),
+            ...(needsSummary(history)
+              ? {
+                  reserveTokens: model.contextWindow,
+                  keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
+                }
+              : {}),
+          },
         });
         return measured(target, context, options);
       };
@@ -1848,7 +1855,11 @@ export function createPiAgent(options: {
           )
             settings.applyOverrides({ compaction: { enabled: false } });
           else if (overflow || isRecoverableLength(event.message, model.maxTokens)) {
-            settings.applyOverrides({ compaction: { keepRecentTokens: 0 } });
+            // The provider has just said the context is too big, so the answer request's
+            // Refusal to summarise first no longer applies: recovering is the only way this
+            // Turn gets an answer, and a turn that ends on "Context length exceeded" is worse
+            // Than one summary call.
+            settings.applyOverrides({ compaction: { enabled: true, keepRecentTokens: 0 } });
           }
           if (
             !['stop', 'toolUse'].includes(event.message.stopReason) &&

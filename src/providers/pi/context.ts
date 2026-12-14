@@ -1,3 +1,5 @@
+import { needsSummary } from '../../shared/request-ceiling.ts';
+
 export function modelContext<
   T extends { provider: string; id: string; contextWindow: number; maxTokens: number },
 >(model: T, companion?: Pick<T, 'contextWindow' | 'maxTokens'>) {
@@ -44,4 +46,19 @@ export function modelContext<
       previewCharacters: 1000,
     },
   };
+}
+
+/**
+ * Whether this request may summarise older turns before it runs.
+ *
+ * The answer request never does: a summary is internal work, and on a free-tier connection it
+ * spends the one provider slot the answer needs. Measured 2026-12-14 on a keyed conversation, two
+ * summarisation calls ran before the answer on every turn, which is the difference between a
+ * hundred turns a day and fifty.
+ */
+export function summarisesOnRequest(
+  characters: number | undefined,
+  purpose: 'answer' | 'internal',
+): boolean {
+  return purpose !== 'answer' && needsSummary(characters);
 }
