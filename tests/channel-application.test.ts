@@ -10,7 +10,7 @@ import pg from 'pg';
 import { createChannelSettings } from '../src/server/channel-settings.ts';
 import { createChannelSessionStore } from '../src/server/channel-session.ts';
 import { createChatSdkSetupVerifier } from '../src/providers/chat-sdk/settings.ts';
-import { createWhatsAppLinkedTransport } from '../src/providers/chat-sdk/whatsapp.ts';
+import { createWhatsAppLinkedTransport, nodMessageId } from '../src/providers/chat-sdk/whatsapp.ts';
 import type { ApplicationAdapters } from '../src/server/composition.ts';
 import type { MessagingTransport } from '../src/ports/messaging.ts';
 import type { SpeechProvider } from '../src/ports/speech.ts';
@@ -1260,7 +1260,7 @@ test(
     const approvalMessages = new Map<string, string>();
     const acknowledgements: string[] = [];
     const whatsapp = new EventEmitter();
-    const whatsappReplies: { jid: string; text: string }[] = [];
+    const whatsappReplies: { jid: string; text: string; id: string }[] = [];
     const allowedNumber = '12025550101';
     let incomingFile: MessagingAttachment | undefined;
     let voiceCalls = 0;
@@ -1383,7 +1383,8 @@ test(
                     content: { text?: string },
                     { messageId }: { messageId: string },
                   ) => {
-                    if (content.text) whatsappReplies.push({ jid, text: content.text });
+                    if (content.text)
+                      whatsappReplies.push({ jid, text: content.text, id: messageId });
                     return { key: { id: messageId } };
                   },
                 }) as unknown as ReturnType<Factory>,
@@ -1935,17 +1936,13 @@ test(
         assert.equal(phone.statusCode, 200, phone.body);
         const code = new URL(phone.json().pairingUrl).searchParams.get('text')!;
         const lid = '77777777@lid';
+        const envelope = (id: string, text: string) => ({
+          key: { id, remoteJid: lid, fromMe: false, addressingMode: 'lid' },
+          messageTimestamp: Math.floor(Date.now() / 1000),
+          message: { conversation: text },
+        });
         const upsert = (id: string, text: string) =>
-          whatsapp.emit('messages.upsert', {
-            type: 'notify',
-            messages: [
-              {
-                key: { id, remoteJid: lid, fromMe: false, addressingMode: 'lid' },
-                messageTimestamp: Math.floor(Date.now() / 1000),
-                message: { conversation: text },
-              },
-            ],
-          });
+          whatsapp.emit('messages.upsert', { type: 'notify', messages: [envelope(id, text)] });
         const appliedBefore = applied.length;
         upsert('before-code', 'A request before linking');
         upsert('code', code);
@@ -1977,11 +1974,39 @@ test(
           [randomUUID(), reply, message.id],
         );
         await channels.drain();
+        const replied = whatsappReplies.filter((item) => item.text === reply);
         assert.deepEqual(
-          whatsappReplies.filter((item) => item.text === reply),
-          [{ jid: lid, text: reply }],
+          replied.map((item) => item.jid),
+          [lid],
         );
         assert.ok(whatsappReplies.every((item) => item.jid === lid));
+        const sentBeforeRelink = nodMessageId();
+        await pool.query(
+          `UPDATE channel_outbox SET provider_message_ids=provider_message_ids||$2::text
+           WHERE $1=ANY(provider_message_ids)`,
+          [replied[0].id, sentBeforeRelink],
+        );
+        const quoting = (id: string, stanzaId: string) => ({
+          ...envelope(id, ''),
+          message: { extendedTextMessage: { text: id, contextInfo: { stanzaId } } },
+        });
+        whatsapp.emit('messages.upsert', {
+          type: 'notify',
+          messages: [
+            quoting('quotes-other-nod', nodMessageId()),
+            quoting('quotes-earlier-reply', sentBeforeRelink),
+            quoting('quotes-reply', replied[0].id),
+          ],
+        });
+        await channels.drain();
+        const quotes = async () =>
+          (
+            await pool.query(
+              "SELECT text FROM channel_inbox WHERE text LIKE 'quotes-%' ORDER BY created_at",
+            )
+          ).rows.map((row) => row.text);
+        await waitFor(async () => (await quotes()).includes('quotes-reply'));
+        assert.deepEqual(await quotes(), ['quotes-earlier-reply', 'quotes-reply']);
       });
     } finally {
       try {
