@@ -117,3 +117,31 @@ test('the history window keeps the request under the fitted size, not the provid
   assert.ok(capped.omitted > 0, 'older rows are dropped');
   assert.equal(capped.rows.at(-1)?.index, 39, 'the newest row always stays');
 });
+
+test('a one-token cache-warm request is not trimmed or refused for size', async () => {
+  const original = globalThis.fetch;
+  let seen = '';
+  globalThis.fetch = (async (_input: unknown, init?: { body?: unknown }) => {
+    seen = String(init?.body ?? '');
+    return new Response('ok');
+  }) as typeof globalThis.fetch;
+  const huge = { role: 'system', content: 's'.repeat(20_000) };
+  const warm = JSON.stringify({
+    model: 'm',
+    max_completion_tokens: 1,
+    messages: [huge, newest],
+    tools,
+  });
+  const restore = instrumentFetch(false, () => {});
+  try {
+    const response = await globalThis.fetch('https://example.test/v1/chat/completions', {
+      method: 'POST',
+      body: warm,
+    });
+    assert.equal(response.status, 200, 'the warm request is not refused');
+    assert.equal(seen, warm, 'and it is sent untouched');
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
+});

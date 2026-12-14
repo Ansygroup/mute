@@ -811,6 +811,22 @@ async function firstEventWithin(
   return new Response(replay, { status: response.status, headers: response.headers });
 }
 
+/** True for the one-token cache-warm request the provider SDK sends beside a turn. */
+function isCacheWarm(body: unknown): boolean {
+  if (typeof body !== 'string') return false;
+  try {
+    const parsed = JSON.parse(body) as {
+      max_completion_tokens?: unknown;
+      max_tokens?: unknown;
+      messages?: unknown;
+    };
+    if (!Array.isArray(parsed.messages)) return false;
+    return parsed.max_completion_tokens === 1 || parsed.max_tokens === 1;
+  } catch {
+    return false;
+  }
+}
+
 export function instrumentFetch(
   enabled: boolean,
   log: (line: string) => void = (line) => console.log(line),
@@ -843,6 +859,11 @@ export function instrumentFetch(
       for (const line of describeRequest(url, body)) log(line);
     let send = init;
     const limit = requestLimitFor(url);
+    // The provider SDK warms a prompt cache with a one-token request of the same conversation
+    // (pi-ai/cache-warming.js sets maxTokens 1, no continuation, no retries). It is not the
+    // Turn: it is never trimmed, never refused for size, and never counts against the request
+    // Budget the owner's answer is measured by.
+    if (isCacheWarm(body)) return original(input as RequestInfo, init as RequestInit);
     // Every request is held to the compaction stage its size falls in, not only the ones already
     // Over the ceiling: a request at 99% leaves no room for the tool result the turn adds next.
     const fitted = typeof body === 'string' ? compactRequest(body, limit) : undefined;
