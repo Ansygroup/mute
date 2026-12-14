@@ -237,6 +237,86 @@ test('a model the provider no longer serves leaves the chain', () => {
   delete process.env.B_KEY;
 });
 
+test('a chain that is cooling says how long, not to add a key', async () => {
+  const fetchFn = (async () =>
+    new Response(JSON.stringify({ error: { code: 'rate_limit' } }), {
+      status: 429,
+      headers: { 'content-type': 'application/json' },
+    })) as unknown as typeof fetch;
+  const { app, handle } = gateway([A], fetchFn);
+  const body = { model: 'anything', messages: [{ role: 'user', content: 'hi' }] };
+  const first = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: body,
+  });
+  assert.equal(first.statusCode, 503);
+  assert.match(first.body, /busy right now/);
+  assert.match(first.body, /minute/);
+  assert.doesNotMatch(first.body, /Add a free provider key/);
+  const second = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { ...body, messages: [{ role: 'user', content: 'again' }] },
+  });
+  assert.equal(second.statusCode, 503);
+  assert.match(second.body, /minute/, 'the wait is named while the provider cools');
+  assert.doesNotMatch(second.body, /Add a free provider key/);
+  handle.close();
+});
+
+test('a keyless daily cap cools until midnight UTC, not for a minute', () => {
+  const state = createRouterState();
+  const now = Date.parse('2026-12-14T10:14:00.000Z');
+  const route = pickRoute([A], state, now)!;
+  recordOutcome(
+    state,
+    route,
+    {
+      ok: false,
+      status: 402,
+      detail: '{"code":"FREE_LIMIT","message":"Free limit reached: 100 replies a day per IP."}',
+    },
+    now,
+  );
+  const until = route.state.cooldownUntil;
+  assert.equal(until, Date.parse('2026-12-15T00:00:00.000Z'), 'cooled to the next midnight UTC');
+  assert.ok(until - now > 60 * 60_000, 'not a minute');
+});
+
+test('the whole request stops at its budget instead of walking every provider', async () => {
+  const calls: string[] = [];
+  const slow = (async (url: string) => {
+    calls.push(url);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    return new Response(JSON.stringify({ error: { code: 'server' } }), {
+      status: 500,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [A, B, C, A],
+    fetchFn: slow,
+    probe: false,
+    requestBudgetMs: 50,
+  });
+  process.env.B_KEY = 'secret';
+  const started = Date.now();
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  const spent = Date.now() - started;
+  assert.equal(answer.statusCode, 503);
+  assert.ok(spent < 400, `answered at ${spent}ms instead of walking the chain`);
+  assert.ok(calls.length < 4, `tried ${calls.length} of 4 providers`);
+  handle.close();
+  delete process.env.B_KEY;
+});
+
 test('isRetiredModel reads the provider message, not only the status', () => {
   assert.ok(
     isRetiredModel({ ok: false, status: 400, detail: '{"error":{"code":"model_not_found"}}' }),

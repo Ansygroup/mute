@@ -11,6 +11,8 @@ import {
   requestFit,
   requestSize,
   providerConfigured,
+  providerKeys,
+  keyState,
   recordOutcome,
   recordTokens,
   setLocalAvailable,
@@ -46,6 +48,37 @@ export const unavailableBody = () => ({
  * until a key is added or the conversation stops being marked sensitive. The same rule as
  * `unavailableBody` holds: no provider name, model id, status code or quota.
  */
+/**
+ * The earliest moment a provider that may see this conversation is free again.
+ *
+ * A chain whose providers are all cooling is not the same as a chain with nothing to use: the
+ * First case has a time, and telling the owner "add a key" when the answer is "in nine minutes"
+ * Is both wrong and unhelpful.
+ */
+export function soonestAvailable(
+  chain: readonly FreeProvider[],
+  state: RouterState,
+  now: number,
+): number | undefined {
+  let soonest: number | undefined;
+  for (const provider of chain) {
+    for (const key of providerKeys(provider)) {
+      const until = keyState(state, provider, key, now).cooldownUntil;
+      if (until > now && (soonest === undefined || until < soonest)) soonest = until;
+    }
+  }
+  return soonest;
+}
+
+/** One clear sentence with the wait, for a chain that is cooling rather than unconfigured. */
+export const coolingBody = (minutes: number) => ({
+  error: {
+    message: `Every provider that can answer is busy right now. Try again in about ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+    type: 'service_unavailable',
+    code: 'cooling',
+  },
+});
+
 export const noRouteBody = () => ({
   error: {
     message:
@@ -62,6 +95,9 @@ interface CacheEntry {
 }
 
 const CACHE_TTL_MS = 10 * 60_000;
+
+/** How long one request may spend walking the chain before it answers with what it has. */
+export const REQUEST_BUDGET_MS = 25_000;
 const CACHE_MAX = 200;
 const PROBE_TIMEOUT_MS = 20_000;
 /**
@@ -379,11 +415,17 @@ export function registerFreeTierGateway(
     ownerContent?: boolean;
     /** Ceiling for one provider attempt, in milliseconds. */
     attemptTimeoutMs?: number;
+    /**
+     * Ceiling for the whole request, in milliseconds. Nine providers at eight seconds each is
+     * Seventy-two seconds before the owner is told anything; this stops the walk and answers.
+     */
+    requestBudgetMs?: number;
   } = {},
 ): FreeTierGateway {
   const chain = options.chain ?? freeTierChain;
   const fetchFn = options.fetchFn ?? fetch;
   const attemptTimeoutMs = options.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
+  const requestBudgetMs = options.requestBudgetMs ?? REQUEST_BUDGET_MS;
   const store = options.store ?? createMemoryStore();
   const state = createRouterState();
   const cache = new Map<string, CacheEntry>();
@@ -611,6 +653,12 @@ export function registerFreeTierGateway(
     let keyedRetryTaken = false;
     hopStats.requests++;
     for (;;) {
+      if (Date.now() - requestStartedAt > requestBudgetMs) {
+        console.warn(
+          `[free-tier] request budget ${requestBudgetMs}ms spent; tried: ${attempted.join(', ') || 'none'}`,
+        );
+        return reply.code(503).type('application/json').send(coolingBody(1));
+      }
       const ownerContent =
         typeof body.has_owner_content === 'boolean'
           ? body.has_owner_content
@@ -640,6 +688,12 @@ export function registerFreeTierGateway(
           outcome: 'unavailable',
           durationMs: Date.now() - requestStartedAt,
         });
+        const soonest = soonestAvailable(fitting, state, Date.now());
+        if (soonest !== undefined && soonest > Date.now())
+          return reply
+            .code(503)
+            .type('application/json')
+            .send(coolingBody(Math.ceil((soonest - Date.now()) / 60_000)));
         return reply.code(503).type('application/json').send(noRouteBody());
       }
       attempted.push(route.provider.name);
