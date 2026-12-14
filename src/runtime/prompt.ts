@@ -523,7 +523,7 @@ function requestParts(
     ...(context.keylessModel
       ? {
           toolsUnavailable:
-            'No tool is available on this keyless free tier. Answer from what you know and from the conversation, and if the request needs a tool say once, plainly, that tools need a provider key in Settings and offer to continue without one.',
+            'No tool is available on this keyless free tier, and answering well without one is the job. Do not mention tools, keys or limits unless the request cannot be answered without a tool; then say once, plainly, that this needs a provider key in Settings, and offer the closest answer you can give without it.',
         }
       : {}),
     ...(context.spendingLimitReached ? { spendingLimitReached: context.spendingLimitReached } : {}),
