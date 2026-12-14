@@ -1855,7 +1855,11 @@ export function createPiAgent(options: {
           )
             settings.applyOverrides({ compaction: { enabled: false } });
           else if (overflow || isRecoverableLength(event.message, model.maxTokens)) {
-            settings.applyOverrides({ compaction: { keepRecentTokens: 0 } });
+            // The provider has just said the context is too big, so the answer request's
+            // Refusal to summarise first no longer applies: recovering is the only way this
+            // Turn gets an answer, and a turn that ends on "Context length exceeded" is worse
+            // Than one summary call.
+            settings.applyOverrides({ compaction: { enabled: true, keepRecentTokens: 0 } });
           }
           if (
             !['stop', 'toolUse'].includes(event.message.stopReason) &&
