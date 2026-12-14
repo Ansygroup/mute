@@ -264,7 +264,7 @@ If your selected connection is removed or needs reconnecting, the next connectio
 
 | To                        | Do this                                                                                                      |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Switch model              | Open **Settings → Models**, then pick a model for chat, schedules or work Mute starts on its own.             |
+| Switch model              | Open **Settings → Models**, then pick a model for chat, schedules or work Mute starts on its own.            |
 | Load a missing model list | Select **Manage** beside the provider, then **Load models** or **Try again**.                                |
 | Fix a broken connection   | Open **Manage** and **Reconnect** a sign-in, or add the key or server details again.                         |
 | Remove a connection       | Open **Manage** and select **Remove connection** beside the account. If it was selected, choose a new model. |
@@ -290,6 +290,21 @@ A change applies from the next turn; work that's already running keeps its model
 Without [backup models](#backup-models), a failed model request doesn't move to another connection; the notice above the chat box offers one when you have it. Mute retries a temporary provider error up to three times, waiting 4, 8 and 16 seconds, or once when you have backups. Temporary errors include an overload, a rate limit, and, for hosted providers other than OpenAI-compatible connections, a request that gets no response within 90 seconds of being sent, cache warming included, or that starts answering and then sends nothing for 10 minutes, a window that restarts on each streamed event. Requests to a model server you run, including OpenAI-compatible connections, use a longer silence limit, because local models can take minutes to start answering.
 
 Background work, such as memory upkeep, uses a smaller model from the same connection when it has one, such as `gpt-6-luna` or `claude-haiku-5-5`. Otherwise it uses your model or, for an audio model, its text companion. The short line about your request in the app's chat status line uses only that smaller model. Without one, or without a known price for it, Mute skips the line. Background work uses the lightest reasoning its model offers: off, minimal, low or medium in that order. The trust check and the approval questions it writes use medium, because a check without reasoning makes mistakes. Either falls back to the model's first effort level if it doesn't offer the levels named here.
+
+## Free models and their limits
+
+A free model has no charge and a small, published cap. The cap is the provider's, not Mute's, and it decides how much conversation one day can carry.
+
+| Free option                         | Requests a minute                      | Requests a day                                                                 | What it means in a conversation                                                                                                                                                                              |
+| ----------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Anonymous free tier, no key         | one reply every 45 seconds per address | 100 per address                                                                | Measured 2026-12-14 on a five-hour run: the median wait for the first token was **39.6 seconds per request**, and once the daily cap was reached every request answered `402 FREE_LIMIT` until midnight UTC. |
+| OpenRouter models ending in `:free` | 20                                     | 50 while the account has purchased fewer than 10 credits, 1000 from 10 credits | Measured on a free account 2026-12-14: `free_model_daily_requests` reported a limit of 50.                                                                                                                   |
+
+One conversation turn is not always one request: a turn that uses a tool makes another request for each step. A turn in that run used a median of two requests, and as many as five when it loaded tools. So a 50-request day is about **25 short turns**, or about **10 turns** once turns load tools.
+
+A second ceiling is the request size. The anonymous tier takes 16,000 characters for the whole request, and the system prompt and tool declarations are already 9,687 of them. In the same run the request reached **15,831 characters at the fourth turn**, and from there Mute drops earlier turns to stay under the ceiling. A long conversation keeps its last turns and loses the ones before them.
+
+Free access is not a substitute for a paid connection when a conversation runs long. Mute never buys credit on your behalf; the numbers above are the providers' own published caps, and the two that matter for a long conversation are the daily request cap and the request-size ceiling.
 
 ## Backup models
 
