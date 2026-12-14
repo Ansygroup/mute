@@ -237,6 +237,56 @@ test('a model the provider no longer serves leaves the chain', () => {
   delete process.env.B_KEY;
 });
 
+test('a spent primary hands the turn to the fallback, and a spent fallback hands it back', async () => {
+  // The two directions the owner asked for: the keyed provider is the primary and the keyless one
+  // The fallback, and whichever of them refuses the call, the other answers the same turn.
+  const calls: string[] = [];
+  const refuse = (status: number) =>
+    new Response(JSON.stringify({ error: { code: 'no budget' } }), {
+      status,
+      headers: { 'content-type': 'application/json' },
+    });
+  process.env.B_KEY = 'secret';
+  let keyedDown = true;
+  let keylessDown = false;
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    if (url.startsWith('http://b')) return keyedDown ? refuse(402) : okResponse('b');
+    if (url.startsWith('http://a')) return keylessDown ? refuse(429) : okResponse('a');
+    return okResponse('?');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([B, A], fetchFn);
+  const body = { model: 'anything', messages: [{ role: 'user', content: 'hi' }] };
+
+  const first = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: body,
+  });
+  assert.equal(
+    first.statusCode,
+    200,
+    `the fallback answered instead of the user seeing 402: ${first.body}`,
+  );
+  assert.deepEqual(calls.slice(0, 2), ['http://b/chat/completions', 'http://a/chat/completions']);
+
+  // The other direction needs its own state: the 402 above put the keyed provider in a billing
+  // Cooldown, which is the gateway working, not a reason to expect it back in the same gateway.
+  handle.close();
+  keyedDown = false;
+  keylessDown = true;
+  const reverse = gateway([B, A], fetchFn);
+  const second = await reverse.app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { ...body, messages: [{ role: 'user', content: 'again' }] },
+  });
+  assert.equal(second.statusCode, 200);
+  assert.ok(!second.body.includes('402'), 'the reply never carries the provider status');
+  reverse.handle.close();
+  delete process.env.B_KEY;
+});
+
 test('isRetiredModel reads the provider message, not only the status', () => {
   assert.ok(
     isRetiredModel({ ok: false, status: 400, detail: '{"error":{"code":"model_not_found"}}' }),
