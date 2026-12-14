@@ -102,6 +102,44 @@ export class ProviderBusy extends Error {
   }
 }
 
+import { currentPurpose } from '../shared/request-priority.ts';
+
+type Job = {
+  run: () => Promise<unknown>;
+  resolve: (value: unknown) => void;
+  reject: (error: unknown) => void;
+  purpose: 'answer' | 'internal';
+};
+
+const lanes = new Map<string, { active: boolean; answer: Job[]; internal: Job[] }>();
+
+const lane = (host: string) => {
+  const found = lanes.get(host);
+  if (found) return found;
+  const created = { active: false, answer: [] as Job[], internal: [] as Job[] };
+  lanes.set(host, created);
+  return created;
+};
+
+/**
+ * Runs the next waiting job for this host: an answer before any internal work, and internal work
+ * only when no answer is waiting and none is in flight.
+ */
+function drain(host: string) {
+  const current = lane(host);
+  if (current.active) return;
+  const next = current.answer.shift() ?? current.internal.shift();
+  if (!next) return;
+  current.active = true;
+  void next
+    .run()
+    .then(next.resolve, next.reject)
+    .finally(() => {
+      current.active = false;
+      drain(host);
+    });
+}
+
 const chains = new Map<string, Promise<unknown>>();
 
 /** Waits in milliseconds per host, so the cost of the queue is a number rather than a guess. */
@@ -115,14 +153,20 @@ export function serialized<T>(
   host: string,
   run: () => Promise<T>,
   limitMs = providerWaitLimitMs,
+  purpose: 'answer' | 'internal' = currentPurpose(),
 ): Promise<T> {
   if (!serialHosts.has(host)) return run();
-  const previous = chains.get(host) ?? Promise.resolve();
   const started = Date.now();
-  const turn = previous.then(
-    () => run(),
-    () => run(),
-  );
+  let resolveJob!: (value: unknown) => void;
+  let rejectJob!: (error: unknown) => void;
+  const turn = new Promise<T>((resolve, reject) => {
+    resolveJob = resolve as (value: unknown) => void;
+    rejectJob = reject;
+  });
+  const job: Job = { run, resolve: resolveJob, reject: rejectJob, purpose };
+  const current = lane(host);
+  (purpose === 'answer' ? current.answer : current.internal).push(job);
+  drain(host);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const cap = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new ProviderBusy(host, Date.now() - started)), limitMs);
@@ -130,13 +174,6 @@ export function serialized<T>(
   const next = Promise.race([turn, cap]).finally(() => {
     if (timer) clearTimeout(timer);
   });
-  chains.set(
-    host,
-    next.then(
-      () => undefined,
-      () => undefined,
-    ),
-  );
   void next.then(
     () => {
       const waited = Date.now() - started;
