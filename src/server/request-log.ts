@@ -230,6 +230,20 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
     }
   }
   if (historyBudget <= 0) {
+    // The fixed part left no room under the share the turn is built to, and nothing in the
+    // Conversation can be dropped to make room. The share is headroom for what a turn adds
+    // After the body is built; it is not the size that refuses a body. A request that fits the
+    // Provider's own ceiling is sent instead of being refused for the owner.
+    const fixedProviderCharacters = providerCharactersOf(parsed);
+    if (fixedProviderCharacters <= limit)
+      return {
+        ...unchanged,
+        providerCharacters: fixedProviderCharacters,
+        fits: true,
+        fixedCharacters,
+        historyBudget,
+        target,
+      };
     return {
       body,
       before: body.length,
@@ -237,7 +251,7 @@ export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequ
       dropped: 0,
       deduped,
       trimmed: false,
-      providerCharacters: providerCharactersOf(parsed),
+      providerCharacters: fixedProviderCharacters,
       fits: false,
       refused: true,
       allowedDrop: 0,
@@ -797,6 +811,22 @@ async function firstEventWithin(
   return new Response(replay, { status: response.status, headers: response.headers });
 }
 
+/** True for the one-token cache-warm request the provider SDK sends beside a turn. */
+function isCacheWarm(body: unknown): boolean {
+  if (typeof body !== 'string') return false;
+  try {
+    const parsed = JSON.parse(body) as {
+      max_completion_tokens?: unknown;
+      max_tokens?: unknown;
+      messages?: unknown;
+    };
+    if (!Array.isArray(parsed.messages)) return false;
+    return parsed.max_completion_tokens === 1 || parsed.max_tokens === 1;
+  } catch {
+    return false;
+  }
+}
+
 export function instrumentFetch(
   enabled: boolean,
   log: (line: string) => void = (line) => console.log(line),
@@ -829,6 +859,11 @@ export function instrumentFetch(
       for (const line of describeRequest(url, body)) log(line);
     let send = init;
     const limit = requestLimitFor(url);
+    // The provider SDK warms a prompt cache with a one-token request of the same conversation
+    // (pi-ai/cache-warming.js sets maxTokens 1, no continuation, no retries). It is not the
+    // Turn: it is never trimmed, never refused for size, and never counts against the request
+    // Budget the owner's answer is measured by.
+    if (isCacheWarm(body)) return original(input as RequestInfo, init as RequestInit);
     // Every request is held to the compaction stage its size falls in, not only the ones already
     // Over the ceiling: a request at 99% leaves no room for the tool result the turn adds next.
     const fitted = typeof body === 'string' ? compactRequest(body, limit) : undefined;
@@ -841,14 +876,15 @@ export function instrumentFetch(
     if (fitted?.refused) {
       tally.failed += 1;
       tally.rejected += 1;
+      // The numbers stay in the log: the owner reads a sentence about their message, not about
+      // The system prompt and the tool declarations, which are ours and not theirs to shorten.
       log(
-        `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} providerChars=${fitted.providerCharacters} limit=${limit}`,
+        `[trim] ${provider} refused dropped=${fitted.dropped} allowed=${fitted.allowedDrop} fixed=${fitted.fixedCharacters ?? 0} providerChars=${fitted.providerCharacters} limit=${limit} target=${fitted.target ?? limit}`,
       );
-      const fixed = fitted.fixedCharacters ?? 0;
       const message =
         fitted.historyBudget !== undefined && fitted.historyBudget <= 0
-          ? `The system prompt, the newest message and the tool declarations take ${fixed} characters, which leaves no room under this provider's ${fitted.target ?? limit} character budget for any history. The turn stops here with its conversation intact; shorten the system prompt or start a new turn.`
-          : `This turn needs ${fitted.dropped} earlier messages dropped to fit ${fitted.target ?? limit} characters, and it did not come under. It stops here with its conversation intact; start a new turn to continue.`;
+          ? 'This message is too long for the current model. Shorten it, or start a new conversation.'
+          : 'This conversation is too long for the current model. Start a new conversation to continue.';
       return new Response(JSON.stringify({ error: { message, code: 'turn_too_large' } }), {
         status: 413,
         headers: { 'content-type': 'application/json' },

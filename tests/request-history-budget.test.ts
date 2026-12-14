@@ -60,6 +60,23 @@ test('a fixed part that leaves no room for history refuses the turn with the num
   assert.equal(fitted.target, target);
 });
 
+test('a fixed part over the target but inside the ceiling is sent, not refused', (t) => {
+  // The share is headroom for what a turn adds after the body is built; it is not the size
+  // That refuses a body. Measured on a real turn: a fixed part of 15,905 characters was
+  // Refused at the 14,720 share while the provider accepts 16,000.
+  const big = { role: 'system', content: 's'.repeat(14_000) };
+  const raw = body([big, newest]);
+  const fitted = fitRequest(raw, limit);
+  t.diagnostic(
+    `fixed=${fitted.fixedCharacters} providerCharacters=${fitted.providerCharacters} target=${target} refused=${fitted.refused} fits=${fitted.fits}`,
+  );
+  assert.ok((fitted.fixedCharacters ?? 0) > target, 'the fixed part is over the share');
+  assert.ok((fitted.fixedCharacters ?? 0) <= limit, 'and inside the provider ceiling');
+  assert.equal(fitted.refused, false, 'the provider would take it, so it is sent');
+  assert.equal(fitted.fits, true);
+  assert.equal(fitted.body, raw, 'nothing was dropped to make it fit');
+});
+
 test('a turn with no room for history is refused with the fixed part and the target', async () => {
   const original = globalThis.fetch;
   let sent = 0;
@@ -78,11 +95,11 @@ test('a turn with no room for history is refused with the fixed part and the tar
     const payload = (await response.json()) as { error: { message: string; code: string } };
     assert.equal(response.status, 413);
     assert.equal(payload.error.code, 'turn_too_large');
-    assert.match(
+    assert.equal(
       payload.error.message,
-      /leaves no room under this provider's 14720 character budget/,
+      'This message is too long for the current model. Shorten it, or start a new conversation.',
+      'the owner reads what to do, not our internals',
     );
-    assert.match(payload.error.message, /take 16184 characters/);
     assert.equal(sent, 0, 'nothing reaches the provider');
   } finally {
     restore();
@@ -99,4 +116,32 @@ test('the history window keeps the request under the fitted size, not the provid
   assert.ok(used <= 5_100, `history used ${used}`);
   assert.ok(capped.omitted > 0, 'older rows are dropped');
   assert.equal(capped.rows.at(-1)?.index, 39, 'the newest row always stays');
+});
+
+test('a one-token cache-warm request is not trimmed or refused for size', async () => {
+  const original = globalThis.fetch;
+  let seen = '';
+  globalThis.fetch = (async (_input: unknown, init?: { body?: unknown }) => {
+    seen = String(init?.body ?? '');
+    return new Response('ok');
+  }) as typeof globalThis.fetch;
+  const huge = { role: 'system', content: 's'.repeat(20_000) };
+  const warm = JSON.stringify({
+    model: 'm',
+    max_completion_tokens: 1,
+    messages: [huge, newest],
+    tools,
+  });
+  const restore = instrumentFetch(false, () => {});
+  try {
+    const response = await globalThis.fetch('https://example.test/v1/chat/completions', {
+      method: 'POST',
+      body: warm,
+    });
+    assert.equal(response.status, 200, 'the warm request is not refused');
+    assert.equal(seen, warm, 'and it is sent untouched');
+  } finally {
+    restore();
+    globalThis.fetch = original;
+  }
 });
