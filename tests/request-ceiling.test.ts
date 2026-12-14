@@ -25,9 +25,9 @@ test('a measured request over the trigger asks for a summary, one at it does not
 test('the four request parts add up to the size a request is fitted to', async () => {
   const { requestPartBudget, requestPartsTotal, summariseAtCharacters } =
     await import('../src/shared/request-ceiling.ts');
-  assert.equal(requestPartsTotal, 14_100);
+  assert.equal(requestPartsTotal, 14_700);
   assert.ok(requestPartsTotal <= summariseAtCharacters, 'the parts fit inside the fitted size');
-  assert.equal(requestPartBudget.memory, 900, 'memory is 900 characters');
+  assert.equal(requestPartBudget.memory, 1_500, 'memory is 1,500 characters');
   assert.equal(requestPartBudget.history, 5_100);
 });
 
@@ -37,5 +37,5 @@ test('the history budget is what the fitted request leaves after the parts that 
   // 16,062 and history had nothing to spend.
   assert.equal(historyBudget({ system: 6_114, tools: 9_948, message: 617 }), 0);
   // The planned split: the fitted size minus the system, tool and memory blocks.
-  assert.equal(historyBudget({ system: 5_800, tools: 2_300, memory: 900, message: 0 }), 5_100);
+  assert.equal(historyBudget({ system: 5_800, tools: 2_300, memory: 1_500, message: 0 }), 5_100);
 });

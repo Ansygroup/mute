@@ -77,15 +77,18 @@ export function compactMemory(brief: MemoryBrief) {
 export const requestMemoryBudget = 2_500;
 
 /**
- * The most one memory block may cost a request, wrapper included. Measured 2026-12-09: the injected
- * block was 1,587 of a 2,330-character turn message (68%) and rides on every turn. The shape cap
- * (three items, 120 characters each) decides what goes; this is the safety net.
+ * The most one memory block may cost a request, wrapper included.
+ *
+ * Measured 2026-12-09: the injected block was 1,587 of a 2,330-character turn message (68%) and
+ * rides on every turn, which is why the block has a ceiling at all. The agreed budget is 1,500
+ * characters and eight facts; the per-item cap follows from it rather than being chosen: the
+ * untrusted wrapper and the separators cost 87, so (1,500 - 87) / 8 leaves 176 for one fact.
  */
-export const memoryRequestBlockBudget = 900;
+export const memoryRequestBlockBudget = 1_500;
 
 /** The most items a block carries, and the most text one item carries before it is shortened. */
-export const memoryMaxItems = 5;
-export const memoryItemTextCap = 160;
+export const memoryMaxItems = 8;
+export const memoryItemTextCap = Math.floor((memoryRequestBlockBudget - 87) / memoryMaxItems);
 
 /**
  * The JSON the block may carry, so the whole block stays inside `memoryRequestBlockBudget`: the
