@@ -340,7 +340,10 @@ export const freeTierUrl = 'https://text.pollinations.ai/openai';
  * content is decided by that gate instead of by whichever provider the row named.
  */
 export function freeTierEndpoint(origin: string): string {
-  return new URL('/v1/free-tier/chat/completions', origin).toString();
+  // A base, not the full path: the provider composer appends `/chat/completions` itself, so
+  // Naming the endpoint here produced `/chat/completions/chat/completions` and a 404 that cost
+  // Every free-tier turn its answer.
+  return new URL('/v1/free-tier', origin).toString();
 }
 
 export function freeTierDefinition(baseUrl: string = freeTierUrl): ModelDefinition {
