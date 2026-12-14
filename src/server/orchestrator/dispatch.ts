@@ -45,9 +45,16 @@ export interface DispatchResult {
 
 const defaultTimeoutMs = 10 * 60 * 1000;
 
-function withTimeout<T>(work: Promise<T>, timeoutMs: number, signal: AbortSignal): Promise<T> {
+function withTimeout<T>(
+  work: Promise<T>,
+  timeoutMs: number,
+  controller: AbortController,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
+      // Stop the worker, not only the wait: a rejected promise left the worker running, spending
+      // Tokens and writing files after the run had reported it stopped.
+      controller.abort();
       reject(new Error(`The worker passed ${Math.round(timeoutMs / 1000)}s and was stopped.`));
     }, timeoutMs);
     work.then(
@@ -60,7 +67,7 @@ function withTimeout<T>(work: Promise<T>, timeoutMs: number, signal: AbortSignal
         reject(error);
       },
     );
-    signal.addEventListener('abort', () => {
+    controller.signal.addEventListener('abort', () => {
       clearTimeout(timer);
       reject(new Error('The worker was stopped.'));
     });
@@ -97,7 +104,7 @@ export async function dispatch(
               const outcome = await withTimeout(
                 options.run(current, attempt, controller.signal),
                 timeoutMs,
-                controller.signal,
+                controller,
               );
               return {
                 index,
@@ -113,6 +120,9 @@ export async function dispatch(
                 },
               };
             } catch (error) {
+              // An attempt that failed is stopped before the next one starts, so the same task is
+              // Never run twice at once: the first worker was still writing while the retry ran.
+              controller.abort();
               lastReason = error instanceof Error ? error.message : String(error);
               if (attempt === maxAttempts) {
                 return {
