@@ -280,6 +280,10 @@ export interface Outcome {
   detail?: string;
   /** True when the attempt was abandoned at the ceiling instead of answering. */
   timedOut?: boolean;
+  /** True when the provider was called with a key, so its quota resets on its own clock. */
+  keyed?: boolean;
+  /** When the attempt ended, so a daily cap can be turned into a wait. */
+  now?: number;
 }
 
 const RETIRED_MODEL =
@@ -321,12 +325,24 @@ function bodyWaitMs(detail: string): number | undefined {
  * A body that names missing credit stays a billing failure even if it also asks to retry,
  * And a 402 with nothing to read stays a billing failure as the conservative default.
  */
-function rateLimitWait(outcome: Outcome): number | undefined {
+function rateLimitWait(outcome: Outcome, now: number): number | undefined {
   const detail = outcome.detail ?? '';
   if (BILLING_BODY.test(detail)) return undefined;
   if (RATE_LIMIT_BODY.test(detail))
-    return bodyWaitMs(detail) ?? outcome.retryAfterMs ?? QUOTA_COOLDOWN_MS;
+    return (
+      bodyWaitMs(detail) ??
+      outcome.retryAfterMs ??
+      // A keyless provider's daily cap does not clear in a minute: waiting a minute means
+      // Retrying a door that opens at midnight UTC, once per turn, all day.
+      (!outcome.keyed ? nextUtcMidnight(now) - now : QUOTA_COOLDOWN_MS)
+    );
   return bodyWaitMs(detail) ?? outcome.retryAfterMs;
+}
+
+/** The next midnight UTC, in milliseconds, which is when a keyless daily cap resets. */
+export function nextUtcMidnight(now: number): number {
+  const date = new Date(now);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1);
 }
 
 /**
@@ -362,7 +378,7 @@ export function recordOutcome(
     return;
   }
   if (outcome.status === 402) {
-    const wait = rateLimitWait(outcome);
+    const wait = rateLimitWait({ ...outcome, keyed: Boolean(route.provider.keyEnv) }, now);
     if (wait !== undefined) {
       // A provider that answers 402 while throttling is not asking for money: Pollinations
       // Answers `FREE_LIMIT ... Retry after 40s` with 402. Cool the key for the wait it names
