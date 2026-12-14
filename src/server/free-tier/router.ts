@@ -27,6 +27,15 @@ export interface FreeProvider {
   /** True for a local endpoint (e.g. ollama) that may be absent. */
   local?: boolean;
   /**
+   * The most output tokens this provider is asked for, when it needs a cap of its own.
+   *
+   * A provider that bills reasoning tokens against the same budget cuts a visible answer short at
+   * a cap meant for the answer alone: measured 2026-12-14, gpt-oss-120b spent 63 to 84 reasoning
+   * tokens on a one-sentence reply and the turn came back "cut off at its output limit". The
+   * gateway sends the smaller of this and whatever the request asked for, never more than this.
+   */
+  maxTokens?: number;
+  /**
    * What the provider's own published terms say about training on what it receives.
    * `no` and `yes` are read from those terms and cited on the chain entry; `unknown` means
    * nothing is recorded yet, and it is written out rather than left as a missing field so a

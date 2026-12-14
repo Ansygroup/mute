@@ -733,6 +733,16 @@ export function registerFreeTierGateway(
             ...body,
             ...route.provider.requestExtras,
             model: route.provider.model,
+            // A provider that bills reasoning tokens against the same budget needs its own cap,
+            // And the request's own cap is never raised above it.
+            ...(route.provider.maxTokens
+              ? {
+                  max_tokens: Math.min(
+                    typeof body.max_tokens === 'number' ? body.max_tokens : route.provider.maxTokens,
+                    route.provider.maxTokens,
+                  ),
+                }
+              : {}),
             ...(wantsStream ? { stream: true } : {}),
           }),
           signal: AbortSignal.timeout(attemptTimeoutMs),

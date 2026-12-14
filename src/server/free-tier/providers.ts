@@ -135,6 +135,10 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerDay: 100,
     tokensPerMinute: 8_000,
     tokensPerDay: 200_000,
+    // 2,048 rather than the 1,024 default: gpt-oss bills reasoning tokens against the same
+    // Budget and spent 63 to 84 of them on a one-sentence answer, so a cap sized for the visible
+    // Text alone cuts the reply. Read on 2026-12-14.
+    maxTokens: 2_048,
   },
   // OpenRouter is deliberately absent: its free slug `baidu/ernie-5.5-flash-preview:free`
   // Is gone from the catalog (GET /api/v1/models on 2026-12-07 lists only the paid
