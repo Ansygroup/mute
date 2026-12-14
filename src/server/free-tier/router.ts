@@ -392,6 +392,14 @@ export function recordOutcome(
     retireModel(state, route.provider, now);
     return;
   }
+  // A provider that names how long to wait is taken at its word for any failure, not only a 429.
+  // Measured 2026-12-14: pollinations answered a request with a 503 and a wait, the key cooled for
+  // The default instead, and the next attempt asked it again inside the window it had named.
+  if (outcome.retryAfterMs !== undefined && outcome.retryAfterMs > 0) {
+    entry.lastReason = 'quota';
+    entry.cooldownUntil = now + outcome.retryAfterMs;
+    return;
+  }
   if (outcome.status === 429) {
     entry.lastReason = 'quota';
     entry.minuteCount = route.provider.requestsPerMinute ?? Number.MAX_SAFE_INTEGER;
