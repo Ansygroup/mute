@@ -738,7 +738,9 @@ export function registerFreeTierGateway(
             ...(route.provider.maxTokens
               ? {
                   max_tokens: Math.min(
-                    typeof body.max_tokens === 'number' ? body.max_tokens : route.provider.maxTokens,
+                    typeof body.max_tokens === 'number'
+                      ? body.max_tokens
+                      : route.provider.maxTokens,
                     route.provider.maxTokens,
                   ),
                 }

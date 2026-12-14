@@ -1004,7 +1004,11 @@ test('a provider cap is sent when the request has none, and never raises the req
       payload: { model: 'free-tier', messages: [{ role: 'user', content: 'hi' }], ...extra },
     });
   await ask();
-  assert.equal(sent[0]?.max_tokens, 2_048, 'the provider cap is sent when the request carries none');
+  assert.equal(
+    sent[0]?.max_tokens,
+    2_048,
+    'the provider cap is sent when the request carries none',
+  );
   await ask({ max_tokens: 512 });
   assert.equal(sent[1]?.max_tokens, 512, 'a request cap below the provider cap is left alone');
 });
