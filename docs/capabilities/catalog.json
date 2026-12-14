@@ -155,6 +155,15 @@
       "testCount": 37
     },
     {
+      "name": "Soak harness",
+      "status": "working",
+      "path": "scripts/soak.mjs, .github/workflows/soak.yml",
+      "test": "soak-leg",
+      "measurement": "a leg is judged by planned exchanges: 69 planned, 33 answered, median 93,105 ms, p95 138,617 ms on 2026-12-14",
+      "spec": "soak-leg.md",
+      "testCount": 13
+    },
+    {
       "name": "Per-task limits",
       "status": "partial",
       "path": "src/shared/task-limits.ts, src/server/sandbox/sandbox-run.sh, src/runtime/index.ts",

@@ -312,6 +312,16 @@
             <td>3 modules; failover measured per probe, 1 test file</td>
           </tr>
           <tr>
+            <td class="cap">Soak harness</td>
+            <td><span class="pill ok">working</span></td>
+            <td><code>scripts/soak.mjs, .github/workflows/soak.yml</code></td>
+            <td><code>soak-leg</code></td>
+            <td>
+              a leg is judged by planned exchanges: 69 planned, 33 answered, median 93,105 ms, p95
+              138,617 ms on 2026-12-14
+            </td>
+          </tr>
+          <tr>
             <td class="cap">Per-task limits</td>
             <td><span class="pill half">partial</span></td>
             <td>
