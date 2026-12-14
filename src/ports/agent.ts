@@ -125,6 +125,12 @@ export interface RuntimeContext {
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;
+  /**
+   * The owner this turn belongs to, carried in the request so two owners never build the same
+   * Body. The free tier's provider caches by the request it is sent, so two owners with the same
+   * Opening line and the same system prompt would otherwise share one cached answer.
+   */
+  ownerRef?: string;
   delegateModel?: ModelSelection;
   channel?: string;
   runtimeHost?: 'desktop' | 'server';

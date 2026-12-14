@@ -2707,6 +2707,7 @@ async function initializeApplication(
                 .runTurn({
                   ...context,
                   ...(modelChosen ? { modelChosen } : {}),
+                  ownerRef: ownerId,
                   ...(delegateModel ? { delegateModel } : {}),
                   runtimeHost: desktopMode ? 'desktop' : 'server',
                 })
