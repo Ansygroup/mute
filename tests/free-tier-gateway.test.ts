@@ -265,6 +265,41 @@ test('a chain that is cooling says how long, not to add a key', async () => {
   handle.close();
 });
 
+// The caller sees the same 503 either way, so the log is the only place a cold connection can be
+// Told apart from a starving one.
+test('the log names a cooling wait instead of blaming the request', async () => {
+  const lines: string[] = [];
+  const real = console.warn;
+  console.warn = (...args: unknown[]) => {
+    lines.push(args.map(String).join(' '));
+  };
+  try {
+    const fetchFn = (async () =>
+      new Response(JSON.stringify({ error: { code: 'rate_limit' } }), {
+        status: 429,
+        headers: { 'content-type': 'application/json' },
+      })) as unknown as typeof fetch;
+    const { app, handle } = gateway([A], fetchFn);
+    const body = { model: 'anything', messages: [{ role: 'user', content: 'hi' }] };
+    await app.inject({ method: 'POST', url: '/v1/free-tier/chat/completions', payload: body });
+    await app.inject({
+      method: 'POST',
+      url: '/v1/free-tier/chat/completions',
+      payload: { ...body, messages: [{ role: 'user', content: 'again' }] },
+    });
+    handle.close();
+  } finally {
+    console.warn = real;
+  }
+  const cooling = lines.filter((line) => line.includes('no provider can serve'));
+  assert.ok(cooling.length > 0, 'the refusal was logged');
+  assert.match(
+    cooling[cooling.length - 1] ?? '',
+    /cooling \d+s more/,
+    'the wait is named in the log, not left as a bare refusal',
+  );
+});
+
 test('a keyless daily cap cools until midnight UTC, not for a minute', () => {
   const state = createRouterState();
   const now = Date.parse('2026-12-14T10:14:00.000Z');
