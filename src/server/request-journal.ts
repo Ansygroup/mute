@@ -48,7 +48,7 @@ export interface RoutingLine {
    * "ok" is a whole reply that reached the caller; "streaming" is an upstream that accepted the
    * stream and had its body relayed, with completion not observed here; "unavailable" is no reply.
    */
-  outcome: 'ok' | 'streaming' | 'unavailable';
+  outcome: 'ok' | 'streaming' | 'unavailable' | 'empty';
   /** Wall time from the request arriving to the reply landing, or "unknown". */
   durationMs: number | 'unknown';
 }
@@ -69,7 +69,7 @@ export interface RoutingFacts {
    * "ok" is a whole reply that reached the caller; "streaming" is an upstream that accepted the
    * stream and had its body relayed, with completion not observed here; "unavailable" is no reply.
    */
-  outcome: 'ok' | 'streaming' | 'unavailable';
+  outcome: 'ok' | 'streaming' | 'unavailable' | 'empty';
   durationMs?: number;
 }
 

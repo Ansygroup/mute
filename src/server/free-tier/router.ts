@@ -58,7 +58,8 @@ export interface FreeProvider {
   optIn?: boolean;
 }
 
-export type FailureReason = 'quota' | 'auth' | 'billing' | 'server' | 'network' | 'retired';
+export type FailureReason =
+  'quota' | 'auth' | 'billing' | 'server' | 'network' | 'retired' | 'empty';
 
 /** Counters and cooldown for one (provider, model, key) triple. */
 export interface KeyState {
@@ -303,6 +304,8 @@ export interface Outcome {
   detail?: string;
   /** True when the attempt was abandoned at the ceiling instead of answering. */
   timedOut?: boolean;
+  /** True when the stream carried reasoning and no answer at all. */
+  emptyStream?: boolean;
   /** True when the provider was called with a key, so its quota resets on its own clock. */
   keyed?: boolean;
   /** When the attempt ended, so a daily cap can be turned into a wait. */
@@ -429,6 +432,13 @@ export function recordOutcome(
   if (outcome.status === 401 || outcome.status === 403) {
     entry.lastReason = 'auth';
     entry.cooldownUntil = now + AUTH_COOLDOWN_MS;
+    return;
+  }
+  if (outcome.emptyStream) {
+    // Reasoning tokens and no answer: the owner waited and read nothing, so it is a failure with
+    // the same cooling window as one, and the chain moves instead of spending its one call.
+    entry.lastReason = 'empty';
+    entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
     return;
   }
   if (outcome.timedOut) {

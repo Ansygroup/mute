@@ -199,6 +199,104 @@ export const FREE_TIER_MODEL = 'free-tier';
  *  upstream chunks is still whole when it is scanned. */
 const STREAM_HOLDBACK = 64;
 
+/**
+ * How long a stream may run without one character of content before it is a failed call.
+ *
+ * A provider can open a stream, write reasoning tokens and stop. Measured 2026-12-15 on main
+ * 0e27ac0a: gpt-oss-120b streamed 88 tokens and zero characters in 519 ms, the call was recorded
+ * `status=ok`, the chain never moved, and the owner read "I couldn't finish this". Across the logs
+ * on hand that day, 18 of 129 successful calls carried no content at all.
+ *
+ * The wait is bounded by the attempt's own ceiling: the slowest real first content delta measured
+ * on the keyless roads was 1.8 s (pollinations, 2026-12-14), and a reply whose first word arrives
+ * after 8 s cannot land inside the 25 s request budget anyway.
+ */
+export const FIRST_CONTENT_MS = ATTEMPT_TIMEOUT_MS;
+
+/** True when an SSE chunk carries at least one character of the assistant's answer. */
+export function carriesContent(text: string): boolean {
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) continue;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{ delta?: { content?: unknown }; message?: { content?: unknown } }>;
+      };
+      const choice = parsed.choices?.[0];
+      const content = choice?.delta?.content ?? choice?.message?.content;
+      if (typeof content === 'string' && content.length > 0) return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
+/**
+ * Reads the upstream stream until it carries one character of content, and hands back a stream
+ * that replays what was read and then continues with the rest.
+ *
+ * Sending the headers as soon as they arrive is what made an empty stream unrecoverable: by the
+ * time the content turned out to be missing, the answer was already on the wire and the free
+ * tier's one call was spent. The buffer is capped, and a stream that only reasons is abandoned at
+ * `deadlineMs` rather than held open.
+ */
+export async function untilContent(
+  body: ReadableStream<Uint8Array>,
+  deadlineMs = FIRST_CONTENT_MS,
+): Promise<{ content: boolean; stream: ReadableStream<Uint8Array> }> {
+  const reader = body.getReader();
+  const buffered: Uint8Array[] = [];
+  const decoder = new TextDecoder();
+  let seen = '';
+  let content = false;
+  const deadline = Date.now() + deadlineMs;
+  const expired = Symbol('deadline');
+  for (;;) {
+    const left = deadline - Date.now();
+    if (left <= 0) break;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = await Promise.race([
+      reader.read(),
+      new Promise<typeof expired>((resolve) => {
+        timer = setTimeout(() => resolve(expired), left);
+      }),
+    ]);
+    if (timer) clearTimeout(timer);
+    if (read === expired) break;
+    if (read.done) break;
+    if (!read.value) continue;
+    buffered.push(read.value);
+    seen += decoder.decode(read.value, { stream: true });
+    if (carriesContent(seen)) {
+      content = true;
+      break;
+    }
+    // Reasoning arrives in small chunks; the cap keeps a long one from growing the buffer.
+    if (seen.length > 8_192) seen = seen.slice(-8_192);
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of buffered) controller.enqueue(chunk);
+    },
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) controller.close();
+        else if (value) controller.enqueue(value);
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return { content, stream };
+}
+
 /** Replaces every leak term in a piece of assistant text with the caller's alias. */
 function scrubText(text: string, terms: readonly string[], alias: string) {
   return terms.reduce((value, term) => {
@@ -787,6 +885,38 @@ export function registerFreeTierGateway(
       // Token as the provider writes it instead of waiting for the whole answer. Nothing is
       // Cached, because a stream is not a body that can be replayed.
       if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
+        // The first character of content decides whether this stream is an answer at all. Nothing
+        // has been sent to the caller yet, so an empty one can still fail over.
+        const peeked = await untilContent(upstream.body);
+        if (!peeked.content) {
+          const emptyAt = Date.now();
+          hopStats.failures++;
+          recordOutcome(state, route, { ok: false, status: 0, emptyStream: true }, emptyAt);
+          store.attempt({
+            provider: route.provider.name,
+            model: route.provider.model,
+            keyId: route.key.id,
+            ok: false,
+            status,
+            reason: 'empty',
+            tokens: 0,
+            cooldownUntil: route.state.cooldownUntil || undefined,
+            at: emptyAt,
+          });
+          console.warn(
+            `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content: reasoning only, failing over`,
+          );
+          void journalRouting({
+            difficulty: askDifficulty,
+            provider: route.provider.name,
+            model: route.provider.model,
+            trainingPolicy: route.provider.trainingPolicy,
+            reason: routingReason(),
+            outcome: 'empty',
+            durationMs: emptyAt - requestStartedAt,
+          });
+          continue;
+        }
         const streamedAt = Date.now();
         const firstTokenMs = streamedAt - callStartedAt;
         if (tier === 'keyed') {
@@ -830,7 +960,7 @@ export function registerFreeTierGateway(
           .send(
             Readable.from(
               relayStream(
-                upstream.body,
+                peeked.stream,
                 route.provider.model,
                 body.model,
                 chain.flatMap((provider) => [provider.name, provider.model]),
