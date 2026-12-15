@@ -11,6 +11,7 @@
     "libuv_handles_max": 1400,
     "ready_ms_max": 6100,
     "idle_rss_kb_max": 1397000,
-    "peak_rss_kb_max": null
+    "peak_rss_kb_max": 1530000,
+    "peak_rss_kb_max_note": "provisional, not a measurement of this ceiling: 1224392 is the highest real development peak in docs/measure.md (2026-12-08T13:32Z 81a1dda5), times 1.25, rounded down. Re-base it from the first development row that actually measures peak."
   }
 }

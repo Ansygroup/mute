@@ -79,6 +79,12 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: bash .github/measure/run.sh production
       - name: Measure development
+        env:
+          # The same key the production step reads, so the two rows measure the same provider.
+          # The development row is held to one request with no retry, and a spent quota is
+          # recorded as unmeasured-quota rather than failing the run.
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_AI_STUDIO_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: bash .github/measure/run.sh development
       - name: Record the numbers in the repo
         # An artifact expires, so the number would have no history and no diff. The
@@ -139,8 +145,11 @@ jobs:
         run: |
           [ -f measure/numbers.json ] || exit 0
           jq -r '.baseline | to_entries[]
-            | select((.key | endswith("_within")) and .value == false)
-            | "::warning::\(.key) passed its ceiling in this measurement"' measure/numbers.json
+            | select(.key | endswith("_within"))
+            | select(.value == false or (.value | type) == "string")
+            | if .value == false
+              then "::warning::\(.key) passed its ceiling in this measurement"
+              else "::warning::\(.key) was not measured (\(.value)); it did not pass" end' measure/numbers.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

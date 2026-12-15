@@ -82,9 +82,24 @@ task_peak_rss=""
 task_peak_cpu=""
 turn_status=""
 
-if [ "$mode" != production ]; then
-  say "development mode: the task numbers belong to the production row and are not measured here"
-elif [ -n "${GOOGLE_API_KEY:-}${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
+# One fixed word per reason, so a row written today and a row written next month say the
+# same thing: unmeasured-no-key, unmeasured-quota, unmeasured-over-budget, or bare
+# unmeasured when a ceiling exists and nothing was measured against it. The task phase runs
+# for development too: without it a development peak can never exist, and a ceiling that
+# nothing can ever be measured against protects nothing.
+task_state=""
+task_calls=""
+measure_provider=""
+measure_model=""
+if [ -z "${GOOGLE_API_KEY:-}${GROQ_API_KEY:-}" ]; then
+  task_state="unmeasured-no-key"
+  say "the task numbers are not measured: unmeasured-no-key"
+elif [ -z "$ready_ms" ]; then
+  say "the server did not become ready; the task numbers are not measured"
+elif [ -n "${MEASURE_SKIP_TASK:-}" ]; then
+  task_state="unmeasured-over-budget"
+  say "the task numbers are not measured: unmeasured-over-budget"
+else
   # The provider is whichever key the run was given. Groq was the only one wired when this was
   # written, and the Groq key in this repository is empty, so every row carried request_failed=1.
   if [ -n "${GOOGLE_API_KEY:-}" ]; then
@@ -129,6 +144,20 @@ elif [ -n "${GOOGLE_API_KEY:-}${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
     done
     task_peak_rss=$peak_rss
     task_peak_cpu=$peak_cpu
+    # How many model calls the one request actually made. This is a fact about the turn,
+    # not a fault in the measurement: it is recorded in the row, never hidden.
+    if [ -n "$turn" ]; then
+      task_calls=$(psql "$DATABASE_URL" -tA -c \
+        "select count(*) from model_usage where turn_id='$turn'" 2>/dev/null | tr -d '[:space:]')
+      turn_error=$(psql "$DATABASE_URL" -tA -c \
+        "select left(coalesce(error,''),200) from turns where id='$turn'" 2>/dev/null)
+      if printf '%s' "$turn_error" | grep -qiE '429|rate.?limit|quota|FREE_LIMIT|too many requests'; then
+        # A refusal is not a failed measurement, it is a measurement that did not happen.
+        task_state="unmeasured-quota"
+        task_peak_rss=""
+        say "the task numbers are not measured: unmeasured-quota"
+      fi
+    fi
     if [ -n "$turn_status" ]; then
       first_message_ms=$(($(date +%s%3N) - first))
       reply=$(psql "$DATABASE_URL" -tA -c \
@@ -139,14 +168,16 @@ elif [ -n "${GOOGLE_API_KEY:-}${GROQ_API_KEY:-}" ] && [ -n "$ready_ms" ]; then
     # T1, T2 and T3 come from /api/timings, the same source the owner's machine
     # reads, so a runner row and a local row are the same measurement. The probe
     # reports a mark that never arrived as null instead of inventing one.
-    pnpm exec tsx scripts/first-reply-probe.mts --base-url "$base" --token "$token" \
-      --class A --runs 3 --wait-ms 120000 >"$out/first-reply-$mode.json" 2>"$out/first-reply-$mode.err" ||
-      say "first-reply probe did not finish; the marks are in first-reply-$mode.err"
+    # Three more requests on top of the turn. The development row is held to one request,
+    # so it keeps no marks rather than a larger bill.
+    if [ "$mode" = production ]; then
+      pnpm exec tsx scripts/first-reply-probe.mts --base-url "$base" --token "$token" \
+        --class A --runs 3 --wait-ms 120000 >"$out/first-reply-$mode.json" 2>"$out/first-reply-$mode.err" ||
+        say "first-reply probe did not finish; the marks are in first-reply-$mode.err"
+    fi
   else
     say "no $measure_provider connection row or model; the task numbers are not measured"
   fi
-else
-  say "no GOOGLE_API_KEY or GROQ_API_KEY in this run; the task numbers are not measured"
 fi
 
 # --- the idle memory report ------------------------------------------------
@@ -240,10 +271,12 @@ say "baseline $mode: fs_event ${boot_fs_event:-?} (max $fs_max), handles ${boot_
 # measured 2026-12-15, the first row under the new ceilings recorded ready_within false while the
 # log beside it said 4042 <= 6100, because say wrote to stdout and the captured value was the
 # message and the word true together.
-ceiling() { # measured, max, name
+ceiling() { # measured, max, name, state
   if [ -z "$1" ] || [ -z "$2" ] || [ "$2" = "null" ]; then
-    say "ceiling $3: not measured" >&2
-    printf ''
+    # An empty string here used to become null in the row and a skipped comparison in the
+    # gate: a ceiling that is never compared is a gate that never fires.
+    say "ceiling $3: not measured (${4:-unmeasured-unknown})" >&2
+    printf '%s' "${4:-unmeasured-unknown}"
   elif [ "$1" -le "$2" ] 2>/dev/null; then
     say "ceiling $3: $1 <= $2" >&2
     printf 'true'
@@ -254,11 +287,11 @@ ceiling() { # measured, max, name
 }
 ready_within=$(ceiling "${ready_ms:-}" "$ready_max" ready_ms)
 idle_within=$(ceiling "${idle_rss:-}" "$idle_max" idle_rss_kb)
-peak_within=$(ceiling "${task_peak_rss:-}" "$peak_max" peak_rss_kb)
+peak_within=$(ceiling "${task_peak_rss:-}" "$peak_max" peak_rss_kb "${task_state:-unmeasured-unknown}")
 if [ "$ready_within" = "false" ] || [ "$idle_within" = "false" ] || [ "$peak_within" = "false" ]; then
   within_baseline=false
 fi
-say "baseline $mode: ready $ready_within, idle $idle_within, peak $peak_within: $within_baseline"
+say "baseline $mode: ready $ready_within, idle $idle_within, peak $peak_within: $within_baseline (provider ${measure_provider:-none}, model ${measure_model:-none})"
 
 # --- 5. every error, by severity --------------------------------------------
 # Words alone miss the structured signals: the first run reported "none" while the
@@ -307,9 +340,18 @@ jq -n \
   --arg ready_within "$ready_within" \
   --arg idle_within "$idle_within" \
   --arg peak_within "$peak_within" \
+  --arg task_state "$task_state" \
+  --arg task_calls "$task_calls" \
+  --arg provider "${measure_provider:-}" \
+  --arg model "${measure_model:-}" \
   '{
     measured_on: "a GitHub Actions runner, not the owner device",
     mode: $mode,
+    measurement_state: (if $task_state != "" then $task_state
+      elif ($peak_within == "true" or $peak_within == "false") then "measured" else "unmeasured-unknown" end),
+    provider: (if $provider == "" then null else $provider end),
+    model: (if $model == "" then null else $model end),
+    task_model_calls: ($task_calls | tonumber? // null),
     fs_event_at_boot: ($fs_event | tonumber? // null),
     libuv_handles_at_boot: ($handles | tonumber? // null),
     baseline: {
@@ -318,9 +360,9 @@ jq -n \
       ready_ms_max: ($ready_max | tonumber? // null),
       idle_rss_kb_max: ($idle_max | tonumber? // null),
       peak_rss_kb_max: ($peak_max | tonumber? // null),
-      ready_within: (if $ready_within == "" then null else ($ready_within == "true") end),
-      idle_within: (if $idle_within == "" then null else ($idle_within == "true") end),
-      peak_within: (if $peak_within == "" then null else ($peak_within == "true") end),
+      ready_within: (if $ready_within == "true" then true elif $ready_within == "false" then false else $ready_within end),
+      idle_within: (if $idle_within == "true" then true elif $idle_within == "false" then false else $idle_within end),
+      peak_within: (if $peak_within == "true" then true elif $peak_within == "false" then false else $peak_within end),
       within: ($within == "true")
     },
     runner_cpu: $cpu,
