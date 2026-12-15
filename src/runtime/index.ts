@@ -78,8 +78,7 @@ import {
   type SentMemoryStore,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
-import { pdfText } from '../shared/pdf-text.ts';
-import { docxText } from '../shared/docx-text.ts';
+import { documentCharacters, documentTexts } from './document-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
@@ -186,23 +185,6 @@ const inlineChars = 40_000;
 const imageBudget = 16 * 1024 * 1024;
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
-/** A document big enough to be worth reading, and small enough to read in one pass. */
-const documentBytes = 12 * 1024 * 1024;
-
-/**
- * How much of a document's text goes into the request.
- *
- * The whole request is fitted to 14,720 characters (`src/shared/request-ceiling.ts`), and a
- * document that filled it would leave no room for the instruction or the reply. Ten thousand
- * characters is roughly three pages of prose: enough for the owner's question to be answered from
- * the file itself, and the rest is named as cut rather than silently dropped.
- */
-const documentCharacters = 10_000;
-
-const documentTypes = new Set([
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-]);
 const parentTools = new Set([
   'computer',
   'sign_in',
@@ -1860,73 +1842,30 @@ export function createAgentRuntime(dependencies: {
       // A PDF or a Word file is read here, before the request is built, because the free tier
       // Declares no tools: `workspace_read` can open these files, but a turn with no tools never
       // Gets to call it, and the model then answers that it has no way to read the attachment.
-      const documents = async (attachments: RuntimeContext['attachments']) => {
-        const out = new Map<string, { text?: string; error?: string }>();
-        for (const attachment of attachments) {
-          // Neither the stored type nor the extension can be trusted: measured 2026-12-15, an
-          // Uploaded PDF arrived as `application/octet-stream` and its workspace path carried no
-          // Extension at all, so a type check skipped the file the owner had just attached. The
-          // Bytes decide, the same way `workspace_read` decides (`src/runtime/tools.ts:2406`).
-          const looksDocument =
-            documentTypes.has(attachment.mimeType) ||
-            attachment.path.toLowerCase().endsWith('.pdf') ||
-            attachment.path.toLowerCase().endsWith('.docx');
-          if (!looksDocument && attachment.mimeType !== 'application/octet-stream') continue;
+      const documents = (attachments: RuntimeContext['attachments']) =>
+        documentTexts(attachments, async (attachment, limit) => {
           const path = resolve(attachment.path);
-          if (!path.startsWith(root + sep)) continue;
-          try {
-            const bytes = Buffer.from(
-              attachment.id && context.readAttachment
-                ? await context.readAttachment(
-                    { id: attachment.id, mimeType: attachment.mimeType },
-                    documentBytes,
-                    signal,
-                  )
-                : await dependencies.workspace.readArtifact(
-                    threadId,
-                    relative(root, path),
-                    documentBytes,
-                    'attachment',
-                  ),
-            );
-            signal.throwIfAborted();
-            if (bytes.length > documentBytes) {
-              out.set(attachment.path, {
-                error: `This file is larger than the ${Math.round(documentBytes / (1024 * 1024))} MB I can read here, so I have not read it.`,
-              });
-              continue;
+          if (!path.startsWith(root + sep))
+            throw new Error('This attachment is outside the workspace.');
+          if (attachment.id && context.readAttachment) {
+            try {
+              return await context.readAttachment(
+                { id: attachment.id, mimeType: attachment.mimeType },
+                limit,
+                signal,
+              );
+            } catch (error) {
+              signal.throwIfAborted();
+              void error;
             }
-            const isPdf =
-              attachment.mimeType === 'application/pdf' ||
-              attachment.path.toLowerCase().endsWith('.pdf') ||
-              new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
-            const isZip = bytes.subarray(0, 2).toString('latin1') === 'PK';
-            if (!isPdf && !isZip) continue;
-            const text = (isPdf ? await pdfText(bytes) : await docxText(bytes)).trim();
-            if (!text) {
-              out.set(attachment.path, {
-                error:
-                  'This file has no text I can read. It may be a scan or an image-only document.',
-              });
-              continue;
-            }
-            out.set(
-              attachment.path,
-              text.length > documentCharacters
-                ? {
-                    text: `${text.slice(0, documentCharacters)}\n\n[The rest of this file is cut here: ${text.length - documentCharacters} more characters were not sent.]`,
-                  }
-                : { text },
-            );
-          } catch (error) {
-            signal.throwIfAborted();
-            out.set(attachment.path, {
-              error: `I could not read this file: ${error instanceof Error ? error.message : String(error)}`,
-            });
           }
-        }
-        return out;
-      };
+          return dependencies.workspace.readArtifact(
+            threadId,
+            relative(root, path),
+            limit,
+            'attachment',
+          );
+        });
       const nativeAudio = (attachments: RuntimeContext['attachments'], fallback: string) => {
         if (!session?.readsAudio || !context.readAudio) return;
         const files = attachments.flatMap(({ id, mimeType, input }) =>
