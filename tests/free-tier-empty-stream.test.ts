@@ -1,0 +1,142 @@
+// A stream that carries reasoning and no answer is a failed call, not a reply.
+// Measured 2026-12-15 on main 0e27ac0a: gpt-oss-120b streamed 88 tokens and zero characters in
+// 519 ms, the call was recorded status=ok, the free tier's one call was spent, and the owner read
+// "I couldn't finish this". 18 of 129 successful calls that day carried no content at all.
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import Fastify from 'fastify';
+import { STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
+import { createRouterState, type FreeProvider } from '../src/server/free-tier/router.ts';
+
+const A: FreeProvider = {
+  name: 'a-keyless',
+  baseUrl: 'http://a',
+  model: 'a-1',
+  trainingPolicy: 'no',
+};
+const B: FreeProvider = {
+  name: 'b-keyed',
+  baseUrl: 'http://b',
+  model: 'b-1',
+  keyEnv: 'B_KEY',
+  trainingPolicy: 'no',
+};
+
+const encoder = new TextEncoder();
+const line = (delta: Record<string, unknown>) =>
+  `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`;
+
+const streamOf = (chunks: string[], headers: Record<string, string> = {}) =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+        controller.close();
+      },
+    }),
+    { status: 200, headers: { 'content-type': 'text/event-stream', ...headers } },
+  );
+
+function gateway(chain: FreeProvider[], fetchFn: typeof fetch) {
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain,
+    fetchFn,
+    probe: false,
+  });
+  return { app, handle };
+}
+
+const ask = (app: ReturnType<typeof Fastify>) =>
+  app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'mute', stream: true, messages: [{ role: 'user', content: 'hi' }] },
+  });
+
+test('a stream of reasoning with no content is a failure, and the next road answers', async () => {
+  process.env.B_KEY = 'key-b';
+  const asked: string[] = [];
+  const fetchFn = (async (url: string) => {
+    asked.push(String(url));
+    if (String(url).startsWith('http://a')) {
+      // What the failing turn looked like: tokens, a stop, and not one character of answer.
+      return streamOf([
+        line({ reasoning_content: 'The user wants the capital of Libya.' }),
+        line({ reasoning_content: 'That is Tripoli.' }),
+        'data: [DONE]\n\n',
+      ]);
+    }
+    return streamOf([line({ content: 'Tripoli' }), 'data: [DONE]\n\n']);
+  }) as unknown as typeof fetch;
+
+  const { app } = gateway([A, B], fetchFn);
+  const response = await ask(app);
+  assert.equal(response.statusCode, 200);
+  assert.match(String(response.headers['content-type']), /text\/event-stream/);
+  assert.ok(response.body.includes('Tripoli'), 'the second road answered');
+  assert.equal(asked.length, 2, 'the empty stream did not end the request');
+  assert.ok(asked[1]!.startsWith('http://b'), 'the second road is the one that answered');
+  await app.close();
+  delete process.env.B_KEY;
+});
+
+test('the empty road is recorded as a failure, with its own reason and a cooldown', async () => {
+  process.env.B_KEY = 'key-b';
+  const fetchFn = (async (url: string) =>
+    String(url).startsWith('http://a')
+      ? streamOf([line({ reasoning_content: 'thinking, and nothing else' }), 'data: [DONE]\n\n'])
+      : streamOf([line({ content: 'answer' })])) as unknown as typeof fetch;
+  const { app } = gateway([A, B], fetchFn);
+  await ask(app);
+  const status = await app.inject({ method: 'GET', url: STATUS_PATH });
+  const body = status.json() as {
+    providers: Array<{
+      name: string;
+      keys: Array<{ lastReason?: string; cooldownUntil?: string }>;
+    }>;
+  };
+  const first = body.providers.find((provider) => provider.name === 'a-keyless');
+  assert.equal(
+    first?.keys[0]?.lastReason,
+    'empty',
+    'not a success, and not a network failure either',
+  );
+  assert.ok(first?.keys[0]?.cooldownUntil, 'it cools down instead of being asked again at once');
+  await app.close();
+  delete process.env.B_KEY;
+});
+
+test('reasoning that is followed by content passes through, and is not called empty', async () => {
+  process.env.B_KEY = 'key-b';
+  const asked: string[] = [];
+  const fetchFn = (async (url: string) => {
+    asked.push(String(url));
+    return streamOf([
+      line({ reasoning_content: 'Let me think about the capital of Libya. ' }),
+      line({ reasoning_content: 'It is Tripoli.' }),
+      line({ content: 'Tripoli' }),
+      'data: [DONE]\n\n',
+    ]);
+  }) as unknown as typeof fetch;
+  const { app } = gateway([A, B], fetchFn);
+  const response = await ask(app);
+  assert.equal(response.statusCode, 200);
+  assert.ok(response.body.includes('Tripoli'), 'the answer that came after the reasoning arrives');
+  assert.equal(asked.length, 1, 'a slow thinker is not failed over');
+  await app.close();
+  delete process.env.B_KEY;
+});
+
+test('a stream that answers at once is untouched by the wait', async () => {
+  const fetchFn = (async () => streamOf([line({ content: 'hi' })])) as unknown as typeof fetch;
+  const { app } = gateway([A], fetchFn);
+  const started = Date.now();
+  const response = await ask(app);
+  assert.equal(response.statusCode, 200);
+  assert.ok(response.body.includes('hi'));
+  assert.ok(Date.now() - started < 1_000, 'the peek adds no wait to a stream that has content');
+  await app.close();
+});
