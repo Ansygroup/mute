@@ -6,6 +6,7 @@ import { pool } from './db.ts';
 import { dataRoot, ownerId } from './config.ts';
 import { transaction } from './transaction.ts';
 import type { Artifact } from '../shared/contracts.ts';
+import { sniffMimeType } from '../shared/file-type.ts';
 import { fileBytes, fileMimeType, fileName } from '../shared/files.ts';
 import type { MessagingAttachment } from '../ports/messaging.ts';
 import { z } from 'zod';
@@ -362,7 +363,17 @@ export function createArtifactService(options: {
     return stored.artifact;
   }
   function storeUpload(bytes: Buffer, name: string, mimeType: string) {
-    return storeArtifact(bytes, name, mimeType, undefined, undefined, undefined, true);
+    // The type is read from the file, not taken on trust from the client: measured 2026-12-15, an
+    // Upload with no content type was stored as octet-stream and no reader would open it.
+    return storeArtifact(
+      bytes,
+      name,
+      sniffMimeType(bytes, name, mimeType),
+      undefined,
+      undefined,
+      undefined,
+      true,
+    );
   }
   async function renewUploads(ids: string[]) {
     const unique = ownedIds(ids, 100);
