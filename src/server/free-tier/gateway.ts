@@ -6,6 +6,7 @@ import {
   createRouterState,
   describeChain,
   isFailoverStatus,
+  isInvalidModelFailure,
   isRetiredModel,
   pickRoute,
   requestFit,
@@ -922,7 +923,9 @@ export function registerFreeTierGateway(
       console.warn(
         `[free-tier] ${route.provider.name} key ${route.key.id} answered ${status}: ${text.slice(0, 200)}`,
       );
-      if (!isFailoverStatus(status)) {
+      // A provider that refuses its own model name is not the caller's fault, so the request
+      // Walks on to the next road instead of ending here.
+      if (!isFailoverStatus(status) && !isInvalidModelFailure(status, text)) {
         void journalRouting({
           difficulty: askDifficulty,
           provider: route.provider.name,
