@@ -652,6 +652,9 @@ export function workspaceAttachments(
     // An audio file that could not be transcribed carries the reason, so the reply says what
     // Happened instead of describing a file the model never heard.
     ...(item.transcriptError ? { audioNotTranscribed: item.transcriptError } : {}),
+    // The document's own text, so a tier with no tools still answers from the file.
+    ...(item.documentText ? { text: item.documentText } : {}),
+    ...(item.documentTextError ? { textUnavailable: item.documentTextError } : {}),
     ...(omittedImages.has(item.path) ? { imagePreview: 'omitted' } : {}),
   }));
 }

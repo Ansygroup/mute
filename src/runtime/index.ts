@@ -78,6 +78,7 @@ import {
   type SentMemoryStore,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { documentCharacters, documentTexts } from './document-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
@@ -183,6 +184,7 @@ function withNote(output: unknown, note: string) {
 const inlineChars = 40_000;
 const imageBudget = 16 * 1024 * 1024;
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
 const parentTools = new Set([
   'computer',
   'sign_in',
@@ -1837,6 +1839,33 @@ export function createAgentRuntime(dependencies: {
         }
         return { images, omitted };
       };
+      // A PDF or a Word file is read here, before the request is built, because the free tier
+      // Declares no tools: `workspace_read` can open these files, but a turn with no tools never
+      // Gets to call it, and the model then answers that it has no way to read the attachment.
+      const documents = (attachments: RuntimeContext['attachments']) =>
+        documentTexts(attachments, async (attachment, limit) => {
+          const path = resolve(attachment.path);
+          if (!path.startsWith(root + sep))
+            throw new Error('This attachment is outside the workspace.');
+          if (attachment.id && context.readAttachment) {
+            try {
+              return await context.readAttachment(
+                { id: attachment.id, mimeType: attachment.mimeType },
+                limit,
+                signal,
+              );
+            } catch (error) {
+              signal.throwIfAborted();
+              void error;
+            }
+          }
+          return dependencies.workspace.readArtifact(
+            threadId,
+            relative(root, path),
+            limit,
+            'attachment',
+          );
+        });
       const nativeAudio = (attachments: RuntimeContext['attachments'], fallback: string) => {
         if (!session?.readsAudio || !context.readAudio) return;
         const files = attachments.flatMap(({ id, mimeType, input }) =>
@@ -2117,9 +2146,20 @@ export function createAgentRuntime(dependencies: {
         !compact && context.memoryBrief
           ? prepareSentMemory(sessionId, context.memoryBrief, memoryMode, sentMemory)
           : undefined;
+      const extracted = await documents(context.attachments);
+      const withDocuments =
+        extracted.size === 0
+          ? context
+          : {
+              ...context,
+              attachments: context.attachments.map((attachment) => {
+                const found = extracted.get(attachment.path);
+                return found ? { ...attachment, ...found } : attachment;
+              }),
+            };
       const requestContext = compact
         ? {
-            ...context,
+            ...withDocuments,
             history: compactHistory(context.history),
             relatedConversation: undefined,
             tasks: [],
@@ -2127,10 +2167,10 @@ export function createAgentRuntime(dependencies: {
           }
         : preparedMemory
           ? {
-              ...context,
+              ...withDocuments,
               memoryBrief: preparedMemory.brief,
             }
-          : context;
+          : withDocuments;
       const observer = context.proactivity
         ? observerInstruction(
             requestContext,

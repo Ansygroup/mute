@@ -217,6 +217,15 @@ export interface RuntimeContext {
     transcript?: string;
     /** Why an audio file has no transcript, in words the owner can be told. */
     transcriptError?: string;
+    /**
+     * The text of a PDF or Word attachment, read in this process before the request is built.
+     * The free tier declares no tools and one call a turn, so a file it can only reach through
+     * `workspace_read` is a file it cannot read at all: measured 2026-12-15, the model answered
+     * "extracting the reference code requires a PDF-reading tool, which isn't available on this tier".
+     */
+    documentText?: string;
+    /** Why a document has no text: too large, not readable, or nothing in it. */
+    documentTextError?: string;
   }>;
   emit(type: string, summary: string, event?: ExecutionEvent): Promise<void>;
   reply(
