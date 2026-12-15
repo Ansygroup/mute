@@ -101,9 +101,23 @@ jobs:
           [ -f measure/numbers.json ] || exit 0
           mkdir -p docs
           when=$(date -u +%Y-%m-%dT%H:%MZ)
-          row=$(jq -r --arg when "$when" --arg sha "${GITHUB_SHA:0:8}" '
-            (.errors_by_severity // "unknown" | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")) as $errors |
-            "| \($when) | \($sha) | \(.boot_to_ready_ms // "not measured") ms | \(.idle_rss_kb_after_5min // "not measured") KB | \(.task_peak_rss_kb // "not measured") | \(.task_peak_cpu_percent // "not measured") | \($errors) | \(.runner_cpu), \(.runner_cpus) cores, \(.runner_memory_gb) GB |"' measure/numbers.json)
+          # One row per mode. numbers.json holds the production numbers, so a development
+          # measurement had nowhere to land: it was never recorded, and its ceiling had no
+          # history to be read against.
+          rows=""
+          for mode in production development; do
+            f="measure/numbers-$mode.json"
+            [ -f "$f" ] || continue
+            row=$(jq -r --arg when "$when" --arg sha "${GITHUB_SHA:0:8}" --arg mode "$mode" '
+              (.errors_by_severity // "unknown" | gsub("\\s+"; " ") | ltrimstr(" ") | rtrimstr(" ")) as $errors |
+              # One word, never two columns beside it. A known overrun wins over an unmeasured
+              # check, because a row that says unmeasured while a ceiling was passed reads as a pass.
+              ([.baseline.ready_within, .baseline.idle_within, .baseline.peak_within]
+                | map(select(type == "string")) | .[0] // "pass") as $token |
+              (if .baseline.within == false then "fail" else $token end) as $verdict |
+              "| \($when) | \($sha) | \($mode) | \($verdict) | \(.boot_to_ready_ms // "not measured") ms | \(.idle_rss_kb_after_5min // "not measured") KB | \(.task_peak_rss_kb // "not measured") | \(.task_peak_cpu_percent // "not measured") | \($errors) | \(.runner_cpu), \(.runner_cpus) cores, \(.runner_memory_gb) GB |"' "$f")
+            rows="$rows$row"$'\n'
+          done
           git fetch -q origin main
           git pull -q --rebase --autostash origin main || true
           if git show origin/main:docs/measure.md > /tmp/measure-from-main.md 2>/dev/null; then
@@ -114,14 +128,17 @@ jobs:
               '' \
               'Every row comes from the measure workflow on a GitHub Actions runner, not from the owner device.' \
               '' \
-              '| When (UTC) | main | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors | Runner |' \
-              '|---|---|---|---|---|---|---|---|' > docs/measure.md
+              '| When (UTC) | main | Mode | Verdict | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors | Runner |' \
+              '|---|---|---|---|---|---|---|---|---|---|' > docs/measure.md
           fi
+          # Both modes are appended together under one timestamp, so one check on the
+          # timestamp covers the pair. The sha stays out of it: a second run in the same
+          # minute is the case this guard exists for, and its sha differs.
           if grep -qF "| $when |" docs/measure.md; then
             echo "a row for $when is already in docs/measure.md"
             exit 0
           fi
-          printf '%s\n' "$row" >> docs/measure.md
+          printf '%s' "$rows" >> docs/measure.md
           # The format gate checks every file a change touches, and a table row written
           # by hand is not prettier's table. Format the file here so the next branch that
           # touches docs does not inherit an unformatted row.
