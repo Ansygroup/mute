@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mayRetryAfterFailure, namedWaitMs } from '../src/shared/provider-wait.ts';
+import {
+  mayRetryAfterFailure,
+  namedWaitMs,
+  retrySettingsFor,
+} from '../src/shared/provider-wait.ts';
 
 test('the wait a provider names is read from the shapes providers actually use', () => {
   assert.equal(
@@ -48,4 +52,15 @@ test('a failure with no wait still keeps its retry budget', () => {
     mayRetryAfterFailure({ enabled: false, attempt: 0, maxRetries: 3, failure: 'socket hang up' }),
     false,
   );
+});
+
+test('a one-call turn is given no retry, so the second call cannot become a cap message', () => {
+  // Measured 2026-12-15 on the free tier: four 429s in twenty-three seconds, each one a retry the
+  // Turn could not afford, and the owner read "This turn made 2 model calls".
+  assert.equal(retrySettingsFor({ singleCall: true, hasBackups: true }).maxRetries, 0);
+  assert.equal(retrySettingsFor({ singleCall: true, hasBackups: false }).maxRetries, 0);
+  assert.equal(retrySettingsFor({ singleCall: false, hasBackups: true }).maxRetries, 1);
+  // Nothing is set for a multi-call turn with no backup: the library's own default stands, which is
+  // What a provider that fails once and answers on the retry depends on.
+  assert.equal(retrySettingsFor({ singleCall: false, hasBackups: false }).maxRetries, undefined);
 });

@@ -47,3 +47,22 @@ export function mayRetryAfterFailure(input: {
   if (!input.enabled || input.attempt >= input.maxRetries) return false;
   return namedWaitMs(input.failure) === undefined;
 }
+
+/**
+ * The retry settings for a turn.
+ *
+ * A turn that may make one model call cannot afford a retry: the retry is the second call, and the
+ * turn then ends on the cap instead of the provider's own reason. Measured 2026-12-15, four 429s in
+ * twenty-three seconds on the free tier, each retry inside the window the provider named
+ * (`retry_after=864`), and the owner read "This turn made 2 model calls and the free tier allows 1".
+ */
+export function retrySettingsFor(input: { singleCall: boolean; hasBackups: boolean }) {
+  return {
+    enabled: true,
+    baseDelayMs: 4000,
+    // Only a one-call turn is changed here. Every other shape keeps exactly what it had, including
+    // Leaving maxRetries unset when there is nothing to fall back to, because the library's own
+    // Default is what a provider that fails once and answers on the retry relies on.
+    ...(input.singleCall ? { maxRetries: 0 } : input.hasBackups ? { maxRetries: 1 } : {}),
+  };
+}
