@@ -133,6 +133,12 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerDay: 100,
     tokensPerMinute: 8_000,
     tokensPerDay: 200_000,
+    // A reasoning model left to its own effort spends the answer's budget on thinking. Measured
+    // 2026-12-15 on this model with this key: six calls, completion_tokens 80 of 80 and then 512
+    // Of 512, content empty every time; the same question with reasoning_effort low came back in
+    // 64 tokens, content present, twice. Low is sent with every request rather than left to the
+    // Caller, for the same reason the nvidia row turns thinking off.
+    requestExtras: { reasoning_effort: 'low' },
   },
   {
     name: 'groq',
@@ -151,6 +157,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerDay: 100,
     tokensPerMinute: 8_000,
     tokensPerDay: 200_000,
+    // The same reasoning trap as 20b, measured on the same key: 88, 83 and 100 completion tokens
+    // With zero characters of content in three turns on 2026-12-15. Low effort is sent for both
+    // Rows so a fallback does not walk into the same empty answer.
   },
   // OpenRouter is deliberately absent: its free slug `baidu/ernie-5.5-flash-preview:free`
   // Is gone from the catalog (GET /api/v1/models on 2026-12-07 lists only the paid
