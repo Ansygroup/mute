@@ -14,9 +14,13 @@ export class TurnCallCapExceeded extends Error {
   constructor(
     readonly calls: number,
     readonly cap: number,
+    /** What failed before the cap was reached, when that is the real cause. */
+    readonly workspaceFailure?: string,
   ) {
     super(
-      `This turn made ${calls} model calls and the free tier allows ${cap}. Nothing was answered. Send the request again in a few minutes, or add a key in Settings so a turn is not counted.`,
+      workspaceFailure
+        ? `The workspace failed first: ${workspaceFailure} That is why this turn could not finish, not the number of model calls. Nothing was answered. Restart Mute and send the request again.`
+        : `This turn made ${calls} model calls and the free tier allows ${cap}. Nothing was answered. Send the request again in a few minutes, or add a key in Settings so a turn is not counted.`,
     );
     this.name = 'TurnCallCapExceeded';
   }
@@ -28,7 +32,10 @@ export type TurnCallBudget = {
   spend: () => void;
 };
 
-export function turnCallBudget(cap: number): TurnCallBudget {
+export function turnCallBudget(
+  cap: number,
+  workspaceFailureSince?: () => string | undefined,
+): TurnCallBudget {
   let calls = 0;
   return {
     get calls() {
@@ -36,7 +43,7 @@ export function turnCallBudget(cap: number): TurnCallBudget {
     },
     spend() {
       calls += 1;
-      if (calls > cap) throw new TurnCallCapExceeded(calls, cap);
+      if (calls > cap) throw new TurnCallCapExceeded(calls, cap, workspaceFailureSince?.());
     },
   };
 }
