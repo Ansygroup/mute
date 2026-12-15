@@ -112,3 +112,30 @@ test('the extraction the turn runs reads a real PDF and puts QX-4417 in the requ
   // The body the model receives, not the reply.
   assert.match(JSON.stringify(request), /QX-4417/);
 });
+
+test('a Word file reaches the request body the same way, stored as octet-stream', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { documentTexts } = await import('../src/runtime/document-text.ts');
+  const bytes = new Uint8Array(readFileSync(new URL('./fixtures/known.docx', import.meta.url)));
+  const found = await documentTexts(
+    [{ id: 'w', path: '/workspace/thread/notes', mimeType: 'application/octet-stream' }],
+    async () => bytes,
+  );
+  const entry = found.get('/workspace/thread/notes');
+  assert.ok(entry?.text, `no text: ${JSON.stringify(entry)}`);
+  // The number only exists inside the Word package, so finding it in the body proves the read.
+  assert.match(entry!.text!, /42,777/);
+
+  const request = workspaceAttachments(
+    [
+      {
+        id: 'w',
+        path: '/workspace/thread/notes',
+        mimeType: 'application/octet-stream',
+        documentText: entry!.text,
+      },
+    ],
+    new Set(),
+  );
+  assert.match(JSON.stringify(request), /42,777/);
+});
