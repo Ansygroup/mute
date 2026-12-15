@@ -222,10 +222,39 @@ boot_fs_event=$(jq -r '[.[] | select(.label == "boot")][0].handle_types.fs_event
 boot_handles=$(jq -r '[.[] | select(.label == "boot")][0].libuv_handles // 0' "$samples" 2>/dev/null || echo 0)
 fs_max=$(jq -r --arg m "$mode" '.[$m].fs_event_max // 0' "$baselines")
 handles_max=$(jq -r --arg m "$mode" '.[$m].libuv_handles_max // 0' "$baselines")
+# The three numbers the owner asks about, each with the ceiling it is read against. A time on a
+# shared runner moves with the runner, so the margin is wider (1.5x); memory is steadier (1.25x).
+# The ceiling is the worst of the last three recorded rows times that margin.
+ready_max=$(jq -r --arg m "$mode" '.[$m].ready_ms_max // ""' "$baselines")
+idle_max=$(jq -r --arg m "$mode" '.[$m].idle_rss_kb_max // ""' "$baselines")
+peak_max=$(jq -r --arg m "$mode" '.[$m].peak_rss_kb_max // ""' "$baselines")
 within_baseline=true
 [ "${boot_fs_event:-0}" -le "$fs_max" ] 2>/dev/null || within_baseline=false
 [ "${boot_handles:-0}" -le "$handles_max" ] 2>/dev/null || within_baseline=false
 say "baseline $mode: fs_event ${boot_fs_event:-?} (max $fs_max), handles ${boot_handles:-?} (max $handles_max): $within_baseline"
+
+# A value that was not measured, or a mode with no ceiling yet, is named and not counted: the
+# development row does not measure the task's peak at all, and calling that "within" would put a
+# true on a row that never looked.
+ceiling() { # measured, max, name
+  if [ -z "$1" ] || [ -z "$2" ] || [ "$2" = "null" ]; then
+    say "ceiling $3: not measured"
+    printf ''
+  elif [ "$1" -le "$2" ] 2>/dev/null; then
+    say "ceiling $3: $1 <= $2"
+    printf 'true'
+  else
+    say "ceiling $3: $1 > $2"
+    printf 'false'
+  fi
+}
+ready_within=$(ceiling "${ready_ms:-}" "$ready_max" ready_ms)
+idle_within=$(ceiling "${idle_rss:-}" "$idle_max" idle_rss_kb)
+peak_within=$(ceiling "${task_peak_rss:-}" "$peak_max" peak_rss_kb)
+if [ "$ready_within" = "false" ] || [ "$idle_within" = "false" ] || [ "$peak_within" = "false" ]; then
+  within_baseline=false
+fi
+say "baseline $mode: ready $ready_within, idle $idle_within, peak $peak_within: $within_baseline"
 
 # --- 5. every error, by severity --------------------------------------------
 # Words alone miss the structured signals: the first run reported "none" while the
@@ -268,6 +297,12 @@ jq -n \
   --arg fs_max "$fs_max" \
   --arg handles_max "$handles_max" \
   --arg within "$within_baseline" \
+  --arg ready_max "$ready_max" \
+  --arg idle_max "$idle_max" \
+  --arg peak_max "$peak_max" \
+  --arg ready_within "$ready_within" \
+  --arg idle_within "$idle_within" \
+  --arg peak_within "$peak_within" \
   '{
     measured_on: "a GitHub Actions runner, not the owner device",
     mode: $mode,
@@ -276,6 +311,12 @@ jq -n \
     baseline: {
       fs_event_max: ($fs_max | tonumber? // null),
       libuv_handles_max: ($handles_max | tonumber? // null),
+      ready_ms_max: ($ready_max | tonumber? // null),
+      idle_rss_kb_max: ($idle_max | tonumber? // null),
+      peak_rss_kb_max: ($peak_max | tonumber? // null),
+      ready_within: (if $ready_within == "" then null else ($ready_within == "true") end),
+      idle_within: (if $idle_within == "" then null else ($idle_within == "true") end),
+      peak_within: (if $peak_within == "" then null else ($peak_within == "true") end),
       within: ($within == "true")
     },
     runner_cpu: $cpu,
