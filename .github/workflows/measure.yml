@@ -131,7 +131,10 @@ jobs:
               '| When (UTC) | main | Mode | Verdict | Boot to ready | Idle RSS after 5 min | Task peak RAM | Task peak CPU | Errors | Runner |' \
               '|---|---|---|---|---|---|---|---|---|---|' > docs/measure.md
           fi
-          if grep -qF "| $when | $sha | production |" docs/measure.md; then
+          # Both modes are appended together under one timestamp, so one check on the
+          # timestamp covers the pair. The sha stays out of it: a second run in the same
+          # minute is the case this guard exists for, and its sha differs.
+          if grep -qF "| $when |" docs/measure.md; then
             echo "a row for $when is already in docs/measure.md"
             exit 0
           fi
