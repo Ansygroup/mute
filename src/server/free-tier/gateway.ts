@@ -885,8 +885,8 @@ export function registerFreeTierGateway(
       // Token as the provider writes it instead of waiting for the whole answer. Nothing is
       // Cached, because a stream is not a body that can be replayed.
       if (wantsStream && status >= 200 && status < 300 && upstream?.body) {
-        // The first character of content decides whether this stream is an answer at all. Nothing
-        // has been sent to the caller yet, so an empty one can still fail over.
+        // The first character of content decides whether this stream is an answer at all.
+        // Nothing has been sent to the caller yet, so an empty one can still fail over.
         const peeked = await untilContent(upstream.body);
         if (!peeked.content) {
           const emptyAt = Date.now();

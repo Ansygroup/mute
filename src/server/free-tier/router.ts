@@ -435,8 +435,8 @@ export function recordOutcome(
     return;
   }
   if (outcome.emptyStream) {
-    // Reasoning tokens and no answer: the owner waited and read nothing, so it is a failure with
-    // the same cooling window as one, and the chain moves instead of spending its one call.
+    // Reasoning tokens and no answer: the owner waited and read nothing, so it is a failure
+    // With the same cooling window as one, and the chain moves instead of spending its one call.
     entry.lastReason = 'empty';
     entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
     return;
