@@ -342,6 +342,26 @@ const byteSize = (bytes: number) =>
       ? `${bytes / 1024} KB`
       : `${bytes}-byte`;
 
+/**
+ * The last workspace failure, so a turn that ends for another reason can still name it.
+ *
+ * Measured 2026-12-15: the workspace command could not start (`spawn docker EACCES`), the model was
+ * asked again, and the one call the free tier allows was spent. The owner read "This turn made 2
+ * model calls and the free tier allows 1" while the real cause was the workspace, which sends them
+ * to Settings for a key that would not have helped.
+ */
+let workspaceFailures = 0;
+let workspaceFailureReason = '';
+
+export function noteWorkspaceFailure(reason: string) {
+  workspaceFailures += 1;
+  workspaceFailureReason = reason;
+}
+
+export function workspaceFailure(): { count: number; reason: string } {
+  return { count: workspaceFailures, reason: workspaceFailureReason };
+}
+
 export class WorkspaceCommandError extends Error {
   stop?: () => Promise<void>;
   constructor(
@@ -612,6 +632,7 @@ function runSupervisedCommand(options: {
       logFailure('workspace_command_failed', new Error(reason), {
         message: safeFailureReason(reason),
       });
+      noteWorkspaceFailure(safeFailureReason(reason) ?? reason);
       cleanup();
       child.stdin.destroy();
       child.kill('SIGKILL');

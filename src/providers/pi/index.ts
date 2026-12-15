@@ -20,6 +20,7 @@ import {
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
+import { workspaceFailure } from '../docker/command.ts';
 import { withoutToolChoiceNone } from '../../shared/tool-choice.ts';
 import { languageStep } from './language-guard.ts';
 import { detectReplyLanguage } from '../../shared/language.ts';
@@ -900,8 +901,16 @@ export function createPiAgent(options: {
       // The cap is spent here, on every attempt, because this is the one place a call can leave:
       // A retry and a fallback both come back through this function. Counting message_end events
       // Instead missed every call that failed, which is how a capped turn made eight.
+      // A workspace failure inside this turn is the cause worth naming when the cap is reached: it
+      // Is what made the turn ask the model again, and it is what the owner has to fix.
+      const workspaceBaseline = workspaceFailure();
+      const workspaceFailureSince = () => {
+        const now = workspaceFailure();
+        return now.count > workspaceBaseline.count ? now.reason : undefined;
+      };
       const callBudget = turnCallBudget(
         turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin)),
+        workspaceFailureSince,
       );
       // One wrapper, applied to whatever stream the turn ends up using. It was installed on the
       // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
@@ -910,6 +919,12 @@ export function createPiAgent(options: {
       const guard =
         (inner: typeof runtime.streamSimple): typeof runtime.streamSimple =>
         (target, context, options) => {
+          // A workspace that could not stop its own command is not going to answer the next tool
+          // Call either: every later call throws "Restart Mute before continuing". Asking the model
+          // Again spends the free tier's one call to learn nothing, and the owner then reads a
+          // Message about model calls instead of the workspace that actually broke.
+          const brokenWorkspace = workspaceFailureSince();
+          if (brokenWorkspace) throw new Error(brokenWorkspace);
           callBudget.spend();
           // A turn that may not use tools declares no tools; it must not also forbid choosing one.
           // Measured 2026-12-15: `tool_choice: none` and a model that called a tool anyway ended a
