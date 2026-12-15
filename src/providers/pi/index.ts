@@ -22,7 +22,7 @@ import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
 import { workspaceFailure } from '../docker/command.ts';
 import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
-import { mayRetryAfterFailure } from '../../shared/provider-wait.ts';
+import { mayRetryAfterFailure, retrySettingsFor } from '../../shared/provider-wait.ts';
 import { withoutToolChoiceNone } from '../../shared/tool-choice.ts';
 import { languageStep } from './language-guard.ts';
 import { detectReplyLanguage } from '../../shared/language.ts';
@@ -1146,11 +1146,13 @@ export function createPiAgent(options: {
       const deferred =
         !allowTool &&
         (!input.restricted || budget.compact || input.tools.some((tool) => tool.deferred));
-      const retry = {
-        enabled: true,
-        baseDelayMs: 4000,
-        ...(backups.length ? { maxRetries: 1 } : {}),
-      };
+      // A turn that may make one model call cannot afford a retry: the retry is the second call,
+      // And the turn ends on the cap instead of the provider's own reason. Measured 2026-12-15,
+      // Four 429s in twenty-three seconds on the free tier, each retry inside the window the
+      // Provider named (retry_after=864), and the owner read "This turn made 2 model calls".
+      const singleCall =
+        turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin)) === 1;
+      const retry = retrySettingsFor({ singleCall, hasBackups: backups.length > 0 });
       const settings = SettingsManager.inMemory({
         compaction: budget.compaction,
         transport: 'sse',
