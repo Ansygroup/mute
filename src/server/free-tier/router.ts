@@ -426,7 +426,13 @@ export function recordOutcome(
   // Every turn of the afternoon.
   if (isInvalidModelFailure(outcome.status, outcome.detail)) {
     entry.lastReason = 'server';
-    entry.cooldownUntil = now + INVALID_MODEL_COOLDOWN_MS;
+    // A keyless road has no key of ours to repair and no alias of ours to update. Measured
+    // 2026-12-15: pollinations answered 400 naming its own upstream model, "openai/gpt-6-luna
+    // :classic", while its /models still listed the alias we sent, so the road is dead behind
+    // the alias. It stays out for the retired window instead of returning every half hour to
+    // spend a turn's attempt on the same 400. A keyed road keeps the short window: there the
+    // alias may be ours to fix.
+    entry.cooldownUntil = now + (route.provider.keyEnv ? INVALID_MODEL_COOLDOWN_MS : RETIRED_MS);
     return;
   }
   if (outcome.status === 401 || outcome.status === 403) {

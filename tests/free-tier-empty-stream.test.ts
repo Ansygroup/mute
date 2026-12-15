@@ -7,7 +7,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import Fastify from 'fastify';
 import { STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
-import { createRouterState, type FreeProvider } from '../src/server/free-tier/router.ts';
+import {
+  INVALID_MODEL_COOLDOWN_MS,
+  RETIRED_MS,
+  createRouterState,
+  recordOutcome,
+  pickRoute as rawPickRoute,
+  type FreeProvider,
+} from '../src/server/free-tier/router.ts';
 
 const A: FreeProvider = {
   name: 'a-keyless',
@@ -22,6 +29,12 @@ const B: FreeProvider = {
   keyEnv: 'B_KEY',
   trainingPolicy: 'no',
 };
+
+const pickRoute = (
+  chain: Parameters<typeof rawPickRoute>[0],
+  state: Parameters<typeof rawPickRoute>[1],
+  now?: number,
+) => rawPickRoute(chain, state, now, { ownerContent: false });
 
 const encoder = new TextEncoder();
 const line = (delta: Record<string, unknown>) =>
@@ -139,4 +152,39 @@ test('a stream that answers at once is untouched by the wait', async () => {
   assert.ok(response.body.includes('hi'));
   assert.ok(Date.now() - started < 1_000, 'the peek adds no wait to a stream that has content');
   await app.close();
+});
+
+test('a keyless road that refuses its own model name stays out for a day, not half an hour', () => {
+  // Measured 2026-12-15: pollinations answered 400 naming its own upstream model while its
+  // /models still listed the alias we sent. There is no key of ours to repair and no alias of
+  // ours to update, so the road is dead behind the alias and must not spend an attempt every
+  // half hour.
+  const state = createRouterState();
+  const now = Date.now();
+  const keyless = pickRoute([A], state, now)!;
+  recordOutcome(
+    state,
+    keyless,
+    { ok: false, status: 400, detail: 'Invalid model or alias: "openai/gpt-6-luna:classic".' },
+    now,
+  );
+  assert.equal(keyless.state.lastReason, 'server');
+  assert.equal(pickRoute([A], state, now + 60 * 60_000), undefined, 'still out after an hour');
+  assert.ok(pickRoute([A], state, now + RETIRED_MS + 1), 'back after the retired window');
+
+  // A keyed road keeps the short window: the alias there may be ours to fix.
+  process.env.B_KEY = 'key-b';
+  const keyedState = createRouterState();
+  const keyed = pickRoute([B], keyedState, now)!;
+  recordOutcome(
+    keyedState,
+    keyed,
+    { ok: false, status: 400, detail: 'Invalid model or alias: "b-1".' },
+    now,
+  );
+  assert.ok(
+    pickRoute([B], keyedState, now + INVALID_MODEL_COOLDOWN_MS + 1),
+    'the keyed road returns after half an hour',
+  );
+  delete process.env.B_KEY;
 });
