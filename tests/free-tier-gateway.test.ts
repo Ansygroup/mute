@@ -17,6 +17,7 @@ import { REQUEST_OVER_BUDGET } from '../src/shared/request-budget.ts';
 import {
   AUTH_COOLDOWN_MS,
   FAILURE_COOLDOWN_MS,
+  KEYLESS_INVALID_MODEL_COOLDOWN_MS,
   RETIRED_MS,
   createRouterState,
   isFailoverStatus,
@@ -1186,8 +1187,9 @@ test('a provider that refuses its own model name is cooled for half an hour and 
 
   // A refused model name is not the thirty seconds a server error gets. This provider is keyless:
   // Measured 2026-12-15, pollinations answers 400 naming its own upstream model while its /models
-  // still lists the alias we send, so there is nothing of ours to repair and the road stays out for
-  // the retired window instead of returning every half hour to spend an attempt on the same 400.
+  // Still lists the alias we send, so there is nothing of ours to repair and the road stays out for
+  // Six hours instead of returning every half hour to spend an attempt on the same 400. Not a day:
+  // The same road answered in 252 ms earlier that morning, so the refusal is intermittent.
   const state = createRouterState();
   const now = Date.now();
   const route = pickRoute([A], state, now)!;
@@ -1198,9 +1200,14 @@ test('a provider that refuses its own model name is cooled for half an hour and 
     now,
   );
   assert.equal(pickRoute([A], state, now + 60 * 60_000), undefined, 'still out after an hour');
+  assert.equal(
+    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS - 60_000),
+    undefined,
+    'still out a minute before six hours',
+  );
   assert.ok(
-    pickRoute([A], state, now + RETIRED_MS + 1),
-    'available again after the retired window',
+    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS + 60_000),
+    'available again after six hours',
   );
 
   // A keyed road keeps the half hour: there the alias may be ours to fix.

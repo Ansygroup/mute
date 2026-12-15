@@ -9,7 +9,7 @@ import Fastify from 'fastify';
 import { STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import {
   INVALID_MODEL_COOLDOWN_MS,
-  RETIRED_MS,
+  KEYLESS_INVALID_MODEL_COOLDOWN_MS,
   createRouterState,
   recordOutcome,
   pickRoute as rawPickRoute,
@@ -154,11 +154,11 @@ test('a stream that answers at once is untouched by the wait', async () => {
   await app.close();
 });
 
-test('a keyless road that refuses its own model name stays out for a day, not half an hour', () => {
+test('a keyless road that refuses its own model name stays out for six hours, not half an hour', () => {
   // Measured 2026-12-15: pollinations answered 400 naming its own upstream model while its
   // /models still listed the alias we sent. There is no key of ours to repair and no alias of
-  // ours to update, so the road is dead behind the alias and must not spend an attempt every
-  // half hour.
+  // Ours to update, so the road is dead behind the alias and must not spend an attempt every
+  // Half hour, nor be written off for a day when the refusal is intermittent.
   const state = createRouterState();
   const now = Date.now();
   const keyless = pickRoute([A], state, now)!;
@@ -170,7 +170,10 @@ test('a keyless road that refuses its own model name stays out for a day, not ha
   );
   assert.equal(keyless.state.lastReason, 'server');
   assert.equal(pickRoute([A], state, now + 60 * 60_000), undefined, 'still out after an hour');
-  assert.ok(pickRoute([A], state, now + RETIRED_MS + 1), 'back after the retired window');
+  assert.ok(
+    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS + 1),
+    'back after the six-hour window',
+  );
 
   // A keyed road keeps the short window: the alias there may be ours to fix.
   process.env.B_KEY = 'key-b';
@@ -187,4 +190,22 @@ test('a keyless road that refuses its own model name stays out for a day, not ha
     'the keyed road returns after half an hour',
   );
   delete process.env.B_KEY;
+});
+
+test('a road that answers a probe comes back before its window ends', () => {
+  // The cooldown is not a verdict, it is a pause: the gateway probes a cooling road once every six
+  // Hours (COLD_PROBE_MS), and an answer clears the window through recordOutcome, so an
+  // Intermittent refusal does not keep a working road out for the rest of the day.
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([A], state, now)!;
+  recordOutcome(
+    state,
+    route,
+    { ok: false, status: 400, detail: 'Invalid model or alias: "x".' },
+    now,
+  );
+  assert.equal(pickRoute([A], state, now + 60_000), undefined, 'out right after the refusal');
+  recordOutcome(state, route, { ok: true, status: 200 }, now + 6 * 60 * 60_000);
+  assert.ok(pickRoute([A], state, now + 6 * 60 * 60_000 + 1), 'a probe that answers puts it back');
 });
