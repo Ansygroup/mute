@@ -20,6 +20,7 @@ import {
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
+import { withoutToolChoiceNone } from '../../shared/tool-choice.ts';
 import { languageStep } from './language-guard.ts';
 import { detectReplyLanguage } from '../../shared/language.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
@@ -907,7 +908,11 @@ export function createPiAgent(options: {
       );
       runtime.streamSimple = (target, context, options) => {
         callBudget.spend();
-        if (compacting) return measured(target, context, options);
+        // A turn that may not use tools declares no tools; it must not also forbid choosing one.
+        // Measured 2026-12-15: `tool_choice: none` and a model that called a tool anyway ended a
+        // Turn whose first provider had already answered 200 in 138 ms.
+        const settled = withoutToolChoiceNone(options);
+        if (compacting) return measured(target, context, settled);
         const characters = requestCharacters(context);
         const history = historyCharacters(context);
         rememberRequestCharacters(input.sessionId, characters);
@@ -929,7 +934,7 @@ export function createPiAgent(options: {
               : {}),
           },
         });
-        return measured(target, context, options);
+        return measured(target, context, settled);
       };
       const fallback =
         access && connection && backups.length
