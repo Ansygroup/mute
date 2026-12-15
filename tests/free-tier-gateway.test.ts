@@ -1157,3 +1157,73 @@ test('a request walks at most two roads and never asks the same provider twice',
   assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
   assert.match(refused.body, /tried once and none answered: a-keyless, then b-keyed/);
 });
+
+test('a provider that refuses its own model name is cooled for half an hour and the request walks on', async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    if (url.startsWith('http://a'))
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: { message: 'Invalid model or alias: "openai/gpt-6-luna:classic".' },
+        }),
+        { status: 400, headers: { 'content-type': 'application/json' } },
+      );
+    return okResponse('b');
+  }) as unknown as typeof fetch;
+  process.env.B_KEY = 'secret';
+  const { app, handle } = gateway([A, B], fetchFn);
+  const first = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.equal(first.statusCode, 200, 'the second road answered instead of the turn ending');
+  assert.deepEqual(calls, ['http://a/chat/completions', 'http://b/chat/completions']);
+  handle.close();
+  delete process.env.B_KEY;
+
+  // The refused provider stays out for thirty minutes, not for the thirty seconds a server error gets.
+  const state = createRouterState();
+  const now = Date.now();
+  const route = pickRoute([A], state, now)!;
+  recordOutcome(
+    state,
+    route,
+    { ok: false, status: 400, detail: 'Invalid model or alias: "x".' },
+    now,
+  );
+  assert.equal(
+    pickRoute([A], state, now + 29 * 60_000),
+    undefined,
+    'still out inside half an hour',
+  );
+  assert.ok(pickRoute([A], state, now + 31 * 60_000), 'available again after it');
+});
+
+test('a plain 400 stays the caller\u2019s fault and does not fail over', async () => {
+  const calls: string[] = [];
+  const fetchFn = (async (url: string) => {
+    calls.push(url);
+    return new Response(JSON.stringify({ error: { message: 'messages: field required' } }), {
+      status: 400,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as unknown as typeof fetch;
+  process.env.B_KEY = 'secret';
+  const { app, handle } = gateway([A, B], fetchFn);
+  const refused = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
+  });
+  handle.close();
+  delete process.env.B_KEY;
+  assert.equal(refused.statusCode, 502);
+  assert.deepEqual(
+    calls,
+    ['http://a/chat/completions'],
+    'a malformed request is not retried elsewhere',
+  );
+});

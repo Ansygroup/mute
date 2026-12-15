@@ -111,6 +111,9 @@ export const AUTH_COOLDOWN_MS = 15 * 60_000;
 export const RETIRED_MS = 24 * 60 * 60_000;
 /** A provider that failed for reasons other than quota or auth. */
 export const FAILURE_COOLDOWN_MS = 30_000;
+
+/** A provider that rejected its own model name: out for half an hour, measured 2026-12-15. */
+export const INVALID_MODEL_COOLDOWN_MS = 30 * 60_000;
 /**
  * A provider that accepted the connection and then hung. The attempt cost the
  * Caller the whole ceiling, so the next message must not pay it again.
@@ -415,6 +418,14 @@ export function recordOutcome(
     state.accounts.set(retiredKey(route.provider), now + BILLING_COOLDOWN_MS);
     return;
   }
+  // A provider that dropped its own model name is out for half an hour, not for the thirty
+  // Seconds a server error gets: coming back to it inside that window is how one bad alias costs
+  // Every turn of the afternoon.
+  if (isInvalidModelFailure(outcome.status, outcome.detail)) {
+    entry.lastReason = 'server';
+    entry.cooldownUntil = now + INVALID_MODEL_COOLDOWN_MS;
+    return;
+  }
   if (outcome.status === 401 || outcome.status === 403) {
     entry.lastReason = 'auth';
     entry.cooldownUntil = now + AUTH_COOLDOWN_MS;
@@ -451,6 +462,20 @@ export function setLocalAvailable(
 }
 
 /** True when a failed call is worth retrying on the next key or provider. */
+/**
+ * A provider rejecting its own model name: an alias it published and then dropped, or a resolver
+ * That answers one moment and refuses the next.
+ *
+ * Measured 2026-12-15 on the keyless path: the same alias answered 200 in 252 ms at 07:06 and
+ * Was refused with `400 Invalid model or alias` at 07:20 and 07:21. A 400 is normally the caller's
+ * Fault and must not fail over, but this one is the provider's, and a turn that ends on it while
+ * Another road could answer is a routing failure wearing the caller's name.
+ */
+export function isInvalidModelFailure(status: number, detail: string | undefined) {
+  if (status !== 400 || !detail) return false;
+  return /invalid model or alias|isn't on the classic api|model[ _-]?not[ _-]?found/i.test(detail);
+}
+
 export function isFailoverStatus(status: number) {
   // A status of 0 is a network error or timeout, and 401 or 403 a rejected key.
   // A 402 is an account with no API budget, a 404 a model the provider dropped.
