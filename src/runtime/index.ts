@@ -78,6 +78,8 @@ import {
   type SentMemoryStore,
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
+import { pdfText } from '../shared/pdf-text.ts';
+import { docxText } from '../shared/docx-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
@@ -183,6 +185,24 @@ function withNote(output: unknown, note: string) {
 const inlineChars = 40_000;
 const imageBudget = 16 * 1024 * 1024;
 const imageTypes = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+/** A document big enough to be worth reading, and small enough to read in one pass. */
+const documentBytes = 12 * 1024 * 1024;
+
+/**
+ * How much of a document's text goes into the request.
+ *
+ * The whole request is fitted to 14,720 characters (`src/shared/request-ceiling.ts`), and a
+ * document that filled it would leave no room for the instruction or the reply. Ten thousand
+ * characters is roughly three pages of prose: enough for the owner's question to be answered from
+ * the file itself, and the rest is named as cut rather than silently dropped.
+ */
+const documentCharacters = 10_000;
+
+const documentTypes = new Set([
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
 const parentTools = new Set([
   'computer',
   'sign_in',
@@ -1837,6 +1857,66 @@ export function createAgentRuntime(dependencies: {
         }
         return { images, omitted };
       };
+      // A PDF or a Word file is read here, before the request is built, because the free tier
+      // Declares no tools: `workspace_read` can open these files, but a turn with no tools never
+      // Gets to call it, and the model then answers that it has no way to read the attachment.
+      const documents = async (attachments: RuntimeContext['attachments']) => {
+        const out = new Map<string, { text?: string; error?: string }>();
+        for (const attachment of attachments) {
+          if (!documentTypes.has(attachment.mimeType)) continue;
+          const path = resolve(attachment.path);
+          if (!path.startsWith(root + sep)) continue;
+          try {
+            const bytes = Buffer.from(
+              attachment.id && context.readAttachment
+                ? await context.readAttachment(
+                    { id: attachment.id, mimeType: attachment.mimeType },
+                    documentBytes,
+                    signal,
+                  )
+                : await dependencies.workspace.readArtifact(
+                    threadId,
+                    relative(root, path),
+                    documentBytes,
+                    'attachment',
+                  ),
+            );
+            signal.throwIfAborted();
+            if (bytes.length > documentBytes) {
+              out.set(attachment.path, {
+                error: `This file is larger than the ${Math.round(documentBytes / (1024 * 1024))} MB I can read here, so I have not read it.`,
+              });
+              continue;
+            }
+            const text = (
+              attachment.mimeType === 'application/pdf'
+                ? await pdfText(bytes)
+                : await docxText(bytes)
+            ).trim();
+            if (!text) {
+              out.set(attachment.path, {
+                error:
+                  'This file has no text I can read. It may be a scan or an image-only document.',
+              });
+              continue;
+            }
+            out.set(
+              attachment.path,
+              text.length > documentCharacters
+                ? {
+                    text: `${text.slice(0, documentCharacters)}\n\n[The rest of this file is cut here: ${text.length - documentCharacters} more characters were not sent.]`,
+                  }
+                : { text },
+            );
+          } catch (error) {
+            signal.throwIfAborted();
+            out.set(attachment.path, {
+              error: `I could not read this file: ${error instanceof Error ? error.message : String(error)}`,
+            });
+          }
+        }
+        return out;
+      };
       const nativeAudio = (attachments: RuntimeContext['attachments'], fallback: string) => {
         if (!session?.readsAudio || !context.readAudio) return;
         const files = attachments.flatMap(({ id, mimeType, input }) =>
@@ -2117,9 +2197,20 @@ export function createAgentRuntime(dependencies: {
         !compact && context.memoryBrief
           ? prepareSentMemory(sessionId, context.memoryBrief, memoryMode, sentMemory)
           : undefined;
+      const documentTexts = await documents(context.attachments);
+      const withDocuments =
+        documentTexts.size === 0
+          ? context
+          : {
+              ...context,
+              attachments: context.attachments.map((attachment) => {
+                const found = documentTexts.get(attachment.path);
+                return found ? { ...attachment, ...found } : attachment;
+              }),
+            };
       const requestContext = compact
         ? {
-            ...context,
+            ...withDocuments,
             history: compactHistory(context.history),
             relatedConversation: undefined,
             tasks: [],
@@ -2127,10 +2218,10 @@ export function createAgentRuntime(dependencies: {
           }
         : preparedMemory
           ? {
-              ...context,
+              ...withDocuments,
               memoryBrief: preparedMemory.brief,
             }
-          : context;
+          : withDocuments;
       const observer = context.proactivity
         ? observerInstruction(
             requestContext,
