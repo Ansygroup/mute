@@ -138,6 +138,16 @@ export interface FreeTierGateway {
 
 /** Health checks run on this cadence for every model in the chain. */
 export const PROBE_INTERVAL_MS = 15 * 60_000;
+/**
+ * How often a road that is cooling is asked one light question anyway.
+ *
+ * A provider in cooldown is skipped by `pickRoute`, so without this it could not come back before
+ * Its window ran out however healthy it had become. Measured 2026-12-15: pollinations answered in
+ * 252 ms at 07:06 and refused with a 400 later that morning, so an intermittent refusal must not
+ * Keep a working road out. One probe every six hours ignores the cooldown; a probe that answers
+ * Clears it through `recordOutcome`, and the road is back in the chain.
+ */
+export const COLD_PROBE_MS = 6 * 60 * 60_000;
 
 /** Owner-side only: the app's access check guards everything under /api. */
 export const STATUS_PATH = '/api/free-tier/status';
@@ -558,7 +568,7 @@ export function registerFreeTierGateway(
   };
 
   /** One tiny request per chain step: a model the provider no longer serves leaves the chain. */
-  const probeProvider = async (provider: FreeProvider) => {
+  const probeProvider = async (provider: FreeProvider, ignoreCooldown = false) => {
     if (provider.local) {
       let status = 0;
       const localStarted = performance.now();
@@ -583,10 +593,13 @@ export function registerFreeTierGateway(
       });
       return;
     }
-    const route = pickRoute([provider], state, Date.now(), {
-      allowOptIn: true,
-      ownerContent: false,
-    });
+    // A cooling road is normally skipped, which is the point of a cooldown. The one exception is
+    // The cold probe: it asks anyway, so a provider that came back is not kept out by our window.
+    const route =
+      pickRoute([provider], state, Date.now(), {
+        allowOptIn: true,
+        ownerContent: false,
+      }) ?? (ignoreCooldown ? coldRoute(provider) : undefined);
     if (!route) return;
     let status = 0;
     let text = '';
@@ -637,10 +650,27 @@ export function registerFreeTierGateway(
     console.warn(`[free-tier] self-check ${provider.name} ${provider.model}: ${status}`);
   };
 
+  /** The route a cooling provider would take if its cooldown were ignored, for one probe only. */
+  const coldRoute = (provider: FreeProvider): Route | undefined => {
+    const key = providerKeys(provider)[0];
+    if (!key) return undefined;
+    return { provider, key, state: keyState(state, provider, key, Date.now()) };
+  };
+
+  const lastColdProbe = new Map<string, number>();
   const probeChain = async () => {
     for (const provider of chain) {
       if (!providerConfigured(provider)) continue;
-      await probeProvider(provider);
+      const live = pickRoute([provider], state, Date.now(), {
+        allowOptIn: true,
+        ownerContent: false,
+      });
+      if (!live) {
+        const last = lastColdProbe.get(provider.name) ?? 0;
+        if (Date.now() - last < COLD_PROBE_MS) continue;
+        lastColdProbe.set(provider.name, Date.now());
+      }
+      await probeProvider(provider, !live);
     }
   };
 

@@ -116,6 +116,15 @@ export const FAILURE_COOLDOWN_MS = 30_000;
 /** A provider that rejected its own model name: out for half an hour, measured 2026-12-15. */
 export const INVALID_MODEL_COOLDOWN_MS = 30 * 60_000;
 /**
+ * How long a keyless road that refuses its own model name stays out.
+ *
+ * Measured 2026-12-15: pollinations answered in 252 ms at 07:06 and refused with a 400 later the
+ * Same morning, so the refusal is intermittent and a day-long retirement would close a road that
+ * Works. Six hours, with one light probe inside it (COLD_PROBE_MS in the gateway), keeps the road
+ * Out of a turn's attempts without pretending it is gone for good.
+ */
+export const KEYLESS_INVALID_MODEL_COOLDOWN_MS = 6 * 60 * 60_000;
+/**
  * A provider that accepted the connection and then hung. The attempt cost the
  * Caller the whole ceiling, so the next message must not pay it again.
  */
@@ -426,7 +435,13 @@ export function recordOutcome(
   // Every turn of the afternoon.
   if (isInvalidModelFailure(outcome.status, outcome.detail)) {
     entry.lastReason = 'server';
-    entry.cooldownUntil = now + INVALID_MODEL_COOLDOWN_MS;
+    // A keyless road has no key of ours to repair and no alias of ours to update, so it stays out
+    // Longer than the half hour a keyed road gets, where the alias may be ours to fix. Measured
+    // 2026-12-15: pollinations answered 400 naming its own upstream model while its /models still
+    // Listed the alias we sent, and the same road had answered in 252 ms earlier that morning, so
+    // The window is six hours and the gateway probes it once inside that window.
+    entry.cooldownUntil =
+      now + (route.provider.keyEnv ? INVALID_MODEL_COOLDOWN_MS : KEYLESS_INVALID_MODEL_COOLDOWN_MS);
     return;
   }
   if (outcome.status === 401 || outcome.status === 403) {

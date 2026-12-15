@@ -17,6 +17,7 @@ import { REQUEST_OVER_BUDGET } from '../src/shared/request-budget.ts';
 import {
   AUTH_COOLDOWN_MS,
   FAILURE_COOLDOWN_MS,
+  KEYLESS_INVALID_MODEL_COOLDOWN_MS,
   RETIRED_MS,
   createRouterState,
   isFailoverStatus,
@@ -1184,7 +1185,11 @@ test('a provider that refuses its own model name is cooled for half an hour and 
   handle.close();
   delete process.env.B_KEY;
 
-  // The refused provider stays out for thirty minutes, not for the thirty seconds a server error gets.
+  // A refused model name is not the thirty seconds a server error gets. This provider is keyless:
+  // Measured 2026-12-15, pollinations answers 400 naming its own upstream model while its /models
+  // Still lists the alias we send, so there is nothing of ours to repair and the road stays out for
+  // Six hours instead of returning every half hour to spend an attempt on the same 400. Not a day:
+  // The same road answered in 252 ms earlier that morning, so the refusal is intermittent.
   const state = createRouterState();
   const now = Date.now();
   const route = pickRoute([A], state, now)!;
@@ -1194,12 +1199,34 @@ test('a provider that refuses its own model name is cooled for half an hour and 
     { ok: false, status: 400, detail: 'Invalid model or alias: "x".' },
     now,
   );
+  assert.equal(pickRoute([A], state, now + 60 * 60_000), undefined, 'still out after an hour');
   assert.equal(
-    pickRoute([A], state, now + 29 * 60_000),
+    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS - 60_000),
+    undefined,
+    'still out a minute before six hours',
+  );
+  assert.ok(
+    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS + 60_000),
+    'available again after six hours',
+  );
+
+  // A keyed road keeps the half hour: there the alias may be ours to fix.
+  process.env.B_KEY = 'secret';
+  const keyedState = createRouterState();
+  const keyedRoute = pickRoute([B], keyedState, now)!;
+  recordOutcome(
+    keyedState,
+    keyedRoute,
+    { ok: false, status: 400, detail: 'Invalid model or alias: "x".' },
+    now,
+  );
+  assert.equal(
+    pickRoute([B], keyedState, now + 29 * 60_000),
     undefined,
     'still out inside half an hour',
   );
-  assert.ok(pickRoute([A], state, now + 31 * 60_000), 'available again after it');
+  assert.ok(pickRoute([B], keyedState, now + 31 * 60_000), 'available again after it');
+  delete process.env.B_KEY;
 });
 
 test('a plain 400 stays the caller\u2019s fault and does not fail over', async () => {
