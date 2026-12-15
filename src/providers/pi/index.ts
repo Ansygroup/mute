@@ -900,42 +900,46 @@ export function createPiAgent(options: {
       // The cap is spent here, on every attempt, because this is the one place a call can leave:
       // A retry and a fallback both come back through this function. Counting message_end events
       // Instead missed every call that failed, which is how a capped turn made eight.
-      // The cap is spent here, on every attempt, because this is the one place a call can leave:
-      // A retry and a fallback both come back through this function. Counting message_end events
-      // Instead missed every call that failed, which is how a capped turn made eight.
       const callBudget = turnCallBudget(
         turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin)),
       );
-      runtime.streamSimple = (target, context, options) => {
-        callBudget.spend();
-        // A turn that may not use tools declares no tools; it must not also forbid choosing one.
-        // Measured 2026-12-15: `tool_choice: none` and a model that called a tool anyway ended a
-        // Turn whose first provider had already answered 200 in 138 ms.
-        const settled = withoutToolChoiceNone(options);
-        if (compacting) return measured(target, context, settled);
-        const characters = requestCharacters(context);
-        const history = historyCharacters(context);
-        rememberRequestCharacters(input.sessionId, characters);
-        // Older turns are summarised at the size the request guard fits to, not when the model
-        // Window fills: the ceiling the provider refuses is the real limit. The tool budget is
-        // Read from its own numbers, so this moves the summary and leaves the tool fit alone.
-        settings.applyOverrides({
-          compaction: {
-            // The answer request never summarises first. A summary is internal work, and on a
-            // Free-tier connection it spends the one slot the answer needs: measured 2026-12-14,
-            // Two summarisation calls ran before the answer on every turn of a keyed conversation.
-            // Internal requests still summarise, so a long history is still compacted.
-            enabled: summarisesOnRequest(history, currentPurpose()),
-            ...(needsSummary(history)
-              ? {
-                  reserveTokens: model.contextWindow,
-                  keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
-                }
-              : {}),
-          },
-        });
-        return measured(target, context, settled);
-      };
+      // One wrapper, applied to whatever stream the turn ends up using. It was installed on the
+      // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
+      // So every fallback attempt left without the budget and without the tool_choice rule:
+      // Measured 2026-12-15, the turn died on `Tool choice is none` from the fallback provider.
+      const guard =
+        (inner: typeof runtime.streamSimple): typeof runtime.streamSimple =>
+        (target, context, options) => {
+          callBudget.spend();
+          // A turn that may not use tools declares no tools; it must not also forbid choosing one.
+          // Measured 2026-12-15: `tool_choice: none` and a model that called a tool anyway ended a
+          // Turn whose first provider had already answered 200 in 138 ms.
+          const settled = withoutToolChoiceNone(options);
+          if (compacting) return measured(target, context, settled);
+          const characters = requestCharacters(context);
+          const history = historyCharacters(context);
+          rememberRequestCharacters(input.sessionId, characters);
+          // Older turns are summarised at the size the request guard fits to, not when the model
+          // Window fills: the ceiling the provider refuses is the real limit. The tool budget is
+          // Read from its own numbers, so this moves the summary and leaves the tool fit alone.
+          settings.applyOverrides({
+            compaction: {
+              // The answer request never summarises first. A summary is internal work, and on a
+              // Free-tier connection it spends the one slot the answer needs: measured 2026-12-14,
+              // Two summarisation calls ran before the answer on every turn of a keyed conversation.
+              // Internal requests still summarise, so a long history is still compacted.
+              enabled: summarisesOnRequest(history, currentPurpose()),
+              ...(needsSummary(history)
+                ? {
+                    reserveTokens: model.contextWindow,
+                    keepRecentTokens: Math.ceil(summariseAtCharacters / 2 / 3),
+                  }
+                : {}),
+            },
+          });
+          return inner(target, context, settled);
+        };
+      runtime.streamSimple = guard(measured);
       const fallback =
         access && connection && backups.length
           ? createTurnFallback({
@@ -963,7 +967,7 @@ export function createPiAgent(options: {
             })
           : undefined;
       if (fallback) {
-        runtime.streamSimple = fallback.stream;
+        runtime.streamSimple = guard(fallback.stream);
         billing = fallback.method;
       }
       if (restart)
