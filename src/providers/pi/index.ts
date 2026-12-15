@@ -22,6 +22,7 @@ import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
 import { workspaceFailure } from '../docker/command.ts';
 import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
+import { mayRetryAfterFailure } from '../../shared/provider-wait.ts';
 import { withoutToolChoiceNone } from '../../shared/tool-choice.ts';
 import { languageStep } from './language-guard.ts';
 import { detectReplyLanguage } from '../../shared/language.ts';
@@ -904,6 +905,7 @@ export function createPiAgent(options: {
       // Instead missed every call that failed, which is how a capped turn made eight.
       // A workspace failure inside this turn is the cause worth naming when the cap is reached: it
       // Is what made the turn ask the model again, and it is what the owner has to fix.
+      let lastProviderFailure: string | undefined;
       const workspaceBaseline = workspaceFailure();
       const workspaceFailureSince = () => {
         const now = workspaceFailure();
@@ -973,7 +975,15 @@ export function createPiAgent(options: {
               switched: (at) => turnModels.set(input.turnId, modelKey(chain[at]!)),
               retrying: () => {
                 const retry = settings.getRetrySettings();
-                return retry.enabled && session.retryAttempt < retry.maxRetries;
+                // A provider that names a wait is taken at its word: retrying inside it is what
+                // Spent the minute's budget on 2026-12-15, four 429s in twenty-three seconds,
+                // And the turn ended on a call cap instead of the provider's own reason.
+                return mayRetryAfterFailure({
+                  enabled: retry.enabled,
+                  attempt: session.retryAttempt,
+                  maxRetries: retry.maxRetries,
+                  failure: lastProviderFailure,
+                });
               },
               moved: (from, to) =>
                 input.onEvent({
@@ -982,6 +992,7 @@ export function createPiAgent(options: {
                   to: chain[to]!.definition.choice.name,
                 }),
               failed: (message) => {
+                lastProviderFailure = message.errorMessage ?? lastProviderFailure;
                 const usage = observeUsage(message);
                 if (usage) input.onEvent({ ...usage, pricingSignature: usagePricing(message) });
               },
