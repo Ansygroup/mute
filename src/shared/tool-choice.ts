@@ -11,10 +11,8 @@
  * and says nothing about choosing between them. `none` is not a safety net, it is a contradiction
  * waiting for a model to disagree with it.
  */
-export function withoutToolChoiceNone<T extends { toolChoice?: unknown }>(
-  options: T | undefined,
-): T | undefined {
-  if (!options || options.toolChoice !== 'none') return options;
-  const { toolChoice: _dropped, ...rest } = options;
+export function withoutToolChoiceNone<T extends object>(options: T | undefined): T | undefined {
+  if (!options || (options as { toolChoice?: unknown }).toolChoice !== 'none') return options;
+  const { toolChoice: _dropped, ...rest } = options as T & { toolChoice?: unknown };
   return rest as T;
 }
