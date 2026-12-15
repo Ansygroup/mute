@@ -1023,16 +1023,34 @@ export function registerFreeTierGateway(
             `[free-tier] reply review ${route.provider.name}: ${reviewed.findings.map((finding) => finding.name).join(',')} repaired=${reviewed.repaired} chars=${reviewed.text.length}`,
           );
         if (reviewed.unusable) {
+          // A 200 with nothing usable in it is a failed attempt, not the end of the request. It used
+          // To answer 502 here, which spent the turn on the first road while the others were untried:
+          // The same defect as an empty stream, with the opposite mistake.
+          recordOutcome(state, route, { ok: false, status: 0, emptyStream: true }, at);
+          store.attempt({
+            provider: route.provider.name,
+            model: route.provider.model,
+            keyId: route.key.id,
+            ok: false,
+            status,
+            reason: 'empty',
+            tokens,
+            cooldownUntil: route.state.cooldownUntil || undefined,
+            at,
+          });
+          console.warn(
+            `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${at - callStartedAt}ms answer unusable (${reviewed.findings.map((finding) => finding.name).join(',')}), failing over`,
+          );
           void journalRouting({
             difficulty: askDifficulty,
             provider: route.provider.name,
             model: route.provider.model,
             trainingPolicy: route.provider.trainingPolicy,
             reason: routingReason(),
-            outcome: 'unavailable',
+            outcome: 'empty',
             durationMs: Date.now() - requestStartedAt,
           });
-          return reply.code(502).type('application/json').send(unavailableBody());
+          continue;
         }
         const answer = sanitizeAnswer(reviewed.text, body.model);
         if (cacheOn) {
