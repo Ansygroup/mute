@@ -60,6 +60,9 @@ export function retrySettingsFor(input: { singleCall: boolean; hasBackups: boole
   return {
     enabled: true,
     baseDelayMs: 4000,
-    maxRetries: input.singleCall ? 0 : input.hasBackups ? 1 : 0,
+    // Only a one-call turn is changed here. Every other shape keeps exactly what it had, including
+    // Leaving maxRetries unset when there is nothing to fall back to, because the library's own
+    // Default is what a provider that fails once and answers on the retry relies on.
+    ...(input.singleCall ? { maxRetries: 0 } : input.hasBackups ? { maxRetries: 1 } : {}),
   };
 }

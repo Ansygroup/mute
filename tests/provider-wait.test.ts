@@ -60,5 +60,7 @@ test('a one-call turn is given no retry, so the second call cannot become a cap 
   assert.equal(retrySettingsFor({ singleCall: true, hasBackups: true }).maxRetries, 0);
   assert.equal(retrySettingsFor({ singleCall: true, hasBackups: false }).maxRetries, 0);
   assert.equal(retrySettingsFor({ singleCall: false, hasBackups: true }).maxRetries, 1);
-  assert.equal(retrySettingsFor({ singleCall: false, hasBackups: false }).maxRetries, 0);
+  // Nothing is set for a multi-call turn with no backup: the library's own default stands, which is
+  // What a provider that fails once and answers on the retry depends on.
+  assert.equal(retrySettingsFor({ singleCall: false, hasBackups: false }).maxRetries, undefined);
 });
