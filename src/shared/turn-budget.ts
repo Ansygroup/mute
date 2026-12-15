@@ -16,11 +16,15 @@ export class TurnCallCapExceeded extends Error {
     readonly cap: number,
     /** What failed before the cap was reached, when that is the real cause. */
     readonly workspaceFailure?: string,
+    /** The provider's own refusal, when that is what stopped the turn. */
+    readonly providerLimit?: string,
   ) {
     super(
       workspaceFailure
         ? `The workspace failed first: ${workspaceFailure} That is why this turn could not finish, not the number of model calls. Nothing was answered. Restart Mute and send the request again.`
-        : `This turn made ${calls} model calls and the free tier allows ${cap}. Nothing was answered. Send the request again in a few minutes, or add a key in Settings so a turn is not counted.`,
+        : providerLimit
+          ? `${providerLimit} Nothing was answered. Send the request again when the wait is over, or add a key in Settings so a turn is not counted.`
+          : `This turn made ${calls} model calls and the free tier allows ${cap}. Nothing was answered. Send the request again in a few minutes, or add a key in Settings so a turn is not counted.`,
     );
     this.name = 'TurnCallCapExceeded';
   }
@@ -35,6 +39,7 @@ export type TurnCallBudget = {
 export function turnCallBudget(
   cap: number,
   workspaceFailureSince?: () => string | undefined,
+  providerLimitSince?: () => string | undefined,
 ): TurnCallBudget {
   let calls = 0;
   return {
@@ -43,7 +48,13 @@ export function turnCallBudget(
     },
     spend() {
       calls += 1;
-      if (calls > cap) throw new TurnCallCapExceeded(calls, cap, workspaceFailureSince?.());
+      if (calls > cap)
+        throw new TurnCallCapExceeded(
+          calls,
+          cap,
+          workspaceFailureSince?.(),
+          providerLimitSince?.(),
+        );
     },
   };
 }

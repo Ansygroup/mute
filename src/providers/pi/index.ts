@@ -21,6 +21,7 @@ import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
 import { workspaceFailure } from '../docker/command.ts';
+import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
 import { withoutToolChoiceNone } from '../../shared/tool-choice.ts';
 import { languageStep } from './language-guard.ts';
 import { detectReplyLanguage } from '../../shared/language.ts';
@@ -908,9 +909,14 @@ export function createPiAgent(options: {
         const now = workspaceFailure();
         return now.count > workspaceBaseline.count ? now.reason : undefined;
       };
+      const limitBaseline = providerLimits().count;
       const callBudget = turnCallBudget(
         turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin)),
         workspaceFailureSince,
+        () => {
+          const limit = limitSince(limitBaseline);
+          return limit ? limitMessage(limit) : undefined;
+        },
       );
       // One wrapper, applied to whatever stream the turn ends up using. It was installed on the
       // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
