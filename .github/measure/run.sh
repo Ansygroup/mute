@@ -236,15 +236,19 @@ say "baseline $mode: fs_event ${boot_fs_event:-?} (max $fs_max), handles ${boot_
 # A value that was not measured, or a mode with no ceiling yet, is named and not counted: the
 # development row does not measure the task's peak at all, and calling that "within" would put a
 # true on a row that never looked.
+# The message goes to stderr, the verdict to stdout, because the caller captures the verdict:
+# measured 2026-12-15, the first row under the new ceilings recorded ready_within false while the
+# log beside it said 4042 <= 6100, because say wrote to stdout and the captured value was the
+# message and the word true together.
 ceiling() { # measured, max, name
   if [ -z "$1" ] || [ -z "$2" ] || [ "$2" = "null" ]; then
-    say "ceiling $3: not measured"
+    say "ceiling $3: not measured" >&2
     printf ''
   elif [ "$1" -le "$2" ] 2>/dev/null; then
-    say "ceiling $3: $1 <= $2"
+    say "ceiling $3: $1 <= $2" >&2
     printf 'true'
   else
-    say "ceiling $3: $1 > $2"
+    say "ceiling $3: $1 > $2" >&2
     printf 'false'
   fi
 }
