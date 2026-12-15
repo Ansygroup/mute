@@ -140,3 +140,29 @@ test('a stream that answers at once is untouched by the wait', async () => {
   assert.ok(Date.now() - started < 1_000, 'the peek adds no wait to a stream that has content');
   await app.close();
 });
+
+test('a 200 whose answer is unusable fails over instead of ending the request', async () => {
+  // It used to answer 502 from the first road, with the second one still untried: the same defect
+  // As an empty stream, with the opposite mistake. An answer that only repeats the ask is unusable.
+  process.env.B_KEY = 'key-b';
+  const asked: string[] = [];
+  const fetchFn = (async (url: string) => {
+    asked.push(String(url));
+    const content = String(url).startsWith('http://a') ? 'say hello' : 'Hello there.';
+    return new Response(
+      JSON.stringify({ created: 1_765_000_000, choices: [{ message: { content } }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  }) as unknown as typeof fetch;
+  const { app } = gateway([A, B], fetchFn);
+  const response = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'mute', messages: [{ role: 'user', content: 'say hello' }] },
+  });
+  assert.equal(response.statusCode, 200, 'the request is answered, not ended with a 502');
+  assert.match(response.body, /Hello there\./, 'the second road answered');
+  assert.equal(asked.length, 2, 'the first road was recognised as failed and the chain moved');
+  await app.close();
+  delete process.env.B_KEY;
+});
