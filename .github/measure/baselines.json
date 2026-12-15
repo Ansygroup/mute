@@ -1,10 +1,16 @@
 {
   "production": {
     "fs_event_max": 0,
-    "libuv_handles_max": 60
+    "libuv_handles_max": 60,
+    "ready_ms_max": 10600,
+    "idle_rss_kb_max": 382000,
+    "peak_rss_kb_max": 507000
   },
   "development": {
     "fs_event_max": 1300,
-    "libuv_handles_max": 1400
+    "libuv_handles_max": 1400,
+    "ready_ms_max": 6100,
+    "idle_rss_kb_max": 1397000,
+    "peak_rss_kb_max": null
   }
 }

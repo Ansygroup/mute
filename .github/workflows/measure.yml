@@ -11,6 +11,11 @@ name: measure
 
 on:
   workflow_dispatch:
+  # Also nightly, so a regression nobody dispatched for still has a row the morning after it
+  # landed. 02:17 UTC keeps it off the top of the hour, which is when everyone else's scheduled
+  # work starts, and the runner is quieter then.
+  schedule:
+    - cron: '17 2 * * *'
   # Merging this file is the one push that should measure: it runs the numbers
   # once on main, so the artifact exists without anyone dispatching by hand.
   push:
@@ -126,6 +131,16 @@ jobs:
             printf '%s\n' "docs/measure.md was not updated: the push failed after the retries. The numbers are in the measure artifact." > measure/record-skipped.txt
             echo "::warning::the numbers are in the measure artifact but were not recorded in docs/measure.md"
           fi
+      - name: Say out loud when a ceiling was passed
+        # The run stays green: this workflow reports numbers, it does not judge the product, and a
+        # measurement that went red would stop being taken. But a row that passed a ceiling and
+        # said nothing is a row nobody reads, so it becomes an annotation on the run.
+        if: always()
+        run: |
+          [ -f measure/numbers.json ] || exit 0
+          jq -r '.baseline | to_entries[]
+            | select((.key | endswith("_within")) and .value == false)
+            | "::warning::\(.key) passed its ceiling in this measurement"' measure/numbers.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
