@@ -1,6 +1,6 @@
 // The label decides whether anything can open a file, so it is read from the file.
 // Measured 2026-12-15: a PDF stored as application/octet-stream answered "This attachment is
-// unavailable" to every reader that tried.
+// Unavailable" to every reader that tried.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
