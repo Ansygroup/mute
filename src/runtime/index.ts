@@ -2146,14 +2146,14 @@ export function createAgentRuntime(dependencies: {
         !compact && context.memoryBrief
           ? prepareSentMemory(sessionId, context.memoryBrief, memoryMode, sentMemory)
           : undefined;
-      const documentTexts = await documents(context.attachments);
+      const extracted = await documents(context.attachments);
       const withDocuments =
-        documentTexts.size === 0
+        extracted.size === 0
           ? context
           : {
               ...context,
               attachments: context.attachments.map((attachment) => {
-                const found = documentTexts.get(attachment.path);
+                const found = extracted.get(attachment.path);
                 return found ? { ...attachment, ...found } : attachment;
               }),
             };
