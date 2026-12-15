@@ -1863,7 +1863,15 @@ export function createAgentRuntime(dependencies: {
       const documents = async (attachments: RuntimeContext['attachments']) => {
         const out = new Map<string, { text?: string; error?: string }>();
         for (const attachment of attachments) {
-          if (!documentTypes.has(attachment.mimeType)) continue;
+          // Neither the stored type nor the extension can be trusted: measured 2026-12-15, an
+          // Uploaded PDF arrived as `application/octet-stream` and its workspace path carried no
+          // Extension at all, so a type check skipped the file the owner had just attached. The
+          // Bytes decide, the same way `workspace_read` decides (`src/runtime/tools.ts:2406`).
+          const looksDocument =
+            documentTypes.has(attachment.mimeType) ||
+            attachment.path.toLowerCase().endsWith('.pdf') ||
+            attachment.path.toLowerCase().endsWith('.docx');
+          if (!looksDocument && attachment.mimeType !== 'application/octet-stream') continue;
           const path = resolve(attachment.path);
           if (!path.startsWith(root + sep)) continue;
           try {
@@ -1888,11 +1896,13 @@ export function createAgentRuntime(dependencies: {
               });
               continue;
             }
-            const text = (
-              attachment.mimeType === 'application/pdf'
-                ? await pdfText(bytes)
-                : await docxText(bytes)
-            ).trim();
+            const isPdf =
+              attachment.mimeType === 'application/pdf' ||
+              attachment.path.toLowerCase().endsWith('.pdf') ||
+              new TextDecoder().decode(bytes.subarray(0, 5)) === '%PDF-';
+            const isZip = bytes.subarray(0, 2).toString('latin1') === 'PK';
+            if (!isPdf && !isZip) continue;
+            const text = (isPdf ? await pdfText(bytes) : await docxText(bytes)).trim();
             if (!text) {
               out.set(attachment.path, {
                 error:
