@@ -27,6 +27,7 @@ import { reviewAnswerBody } from '../reply-review.ts';
 import { journalRequest, journalRouting } from '../request-journal.ts';
 import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
+import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
 
 /**
@@ -1019,6 +1020,15 @@ export function registerFreeTierGateway(
         hopStats.ttft.e2eSumMs += at - requestStartedAt;
         hopStats.ttft.e2eCount++;
       }
+      // A 429 is the provider saying "wait", and it is the cause worth naming if this turn ends
+      // Without an answer: measured 2026-12-15, four 429s in twenty-three seconds were reported to
+      // The owner as a call cap.
+      if (status === 429)
+        noteProviderLimit({
+          provider: route.provider.name,
+          model: route.provider.model,
+          retryAfterMs,
+        });
       recordOutcome(state, route, { ok, status, retryAfterMs, detail: text, timedOut }, at);
       recordTokens(state, route, tokens, at);
       store.attempt({
