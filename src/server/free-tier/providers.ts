@@ -119,10 +119,26 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Uses 2.5 Flash, which answered 200.
   },
   {
+    // 20b first. Both models sit on the same key, and each has its own allowance: measured on
+    // 2026-12-15 the 120b row was down to 8 requests remaining with a 22-hour reset while 20b
+    // Held 99 and answered in 0.22s. The pool refills at one request per 14.4 minutes rather
+    // Than at midnight, so the model with headroom answers first and the shallow one is the
+    // Second road rather than the first.
+    name: 'groq-20b',
+    trainingPolicy: 'no',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'openai/gpt-oss-20b',
+    keyEnv: 'GROQ_API_KEY',
+    requestsPerMinute: 10,
+    requestsPerDay: 100,
+    tokensPerMinute: 8_000,
+    tokensPerDay: 200_000,
+  },
+  {
     name: 'groq',
     trainingPolicy: 'no',
     baseUrl: 'https://api.groq.com/openai/v1',
-    // 120b first: Groq gives it the same free allowance as 20b (30 RPM, 1K RPD, 8K TPM,
+    // 120b second: Groq gives it the same free allowance as 20b (30 RPM, 1K RPD, 8K TPM,
     // 200K TPD, read 2026-12-07).
     model: 'openai/gpt-oss-120b',
     keyEnv: 'GROQ_API_KEY',

@@ -1104,7 +1104,9 @@ test('a throttled primary hands the turn over, and a throttled fallback hands it
 
 test('the real chain ends at pollinations, and a chain that is entirely cooling says how long', async () => {
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
-  assert.equal(freeTierChain.length, 9, 'the chain the deployment actually walks');
+  // Ten rows since gpt-oss-20b was added ahead of 120b on 2026-12-15: the 120b allowance was
+  // Down to 8 requests while 20b held 99, and the chain should reach for headroom first.
+  assert.equal(freeTierChain.length, 10, 'the chain the deployment actually walks');
   assert.equal(freeTierChain.at(-1)?.name, 'pollinations', 'the keyless provider is last');
   // With every key unset, only pollinations can serve; when it refuses, the owner hears the wait
   // In minutes instead of being told to add a key.
