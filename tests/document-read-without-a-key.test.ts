@@ -48,3 +48,16 @@ test('a document that could not be read is carried as its own refusal', () => {
   );
   assert.equal(attachments[0]?.textUnavailable, 'This attachment is unavailable.');
 });
+
+test('the extracted text lands on the field the request builder reads', () => {
+  const merge = runtime.slice(
+    runtime.indexOf('const found = extracted.get(attachment.path)'),
+    runtime.indexOf('const requestContext = compact'),
+  );
+  assert.match(merge, /documentText: found\.text/, 'the extractor answers with text');
+  assert.match(
+    merge,
+    /documentTextError: found\.error/,
+    'and the attachment carries documentTextError, which is the name prompt.ts reads',
+  );
+});

@@ -29,7 +29,7 @@ import type { Claim } from '../shared/corrections.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
-import { relative, resolve, sep } from 'node:path';
+import { basename, relative, resolve, sep } from 'node:path';
 import { Value } from '@sinclair/typebox/value';
 import { Kind, Type } from '@sinclair/typebox';
 import type {
@@ -2151,6 +2151,8 @@ export function createAgentRuntime(dependencies: {
           ? prepareSentMemory(sessionId, context.memoryBrief, memoryMode, sentMemory)
           : undefined;
       const extracted = await documents(context.attachments);
+      for (const [path, found] of extracted)
+        if (found.error) console.warn(`[document] ${basename(path)} was not read: ${found.error}`);
       const withDocuments =
         extracted.size === 0
           ? context
@@ -2158,7 +2160,17 @@ export function createAgentRuntime(dependencies: {
               ...context,
               attachments: context.attachments.map((attachment) => {
                 const found = extracted.get(attachment.path);
-                return found ? { ...attachment, ...found } : attachment;
+                if (!found) return attachment;
+                // The extractor answers with text and error; the attachment carries documentText
+                // And documentTextError, which is what the request builder reads. Spreading the
+                // Extractor's names in put the text on a field nothing looked at: measured
+                // 2026-12-16, the PDF was extracted and the model still answered that it had no
+                // Way to read it.
+                return {
+                  ...attachment,
+                  documentText: found.text,
+                  documentTextError: found.error,
+                };
               }),
             };
       const requestContext = compact
