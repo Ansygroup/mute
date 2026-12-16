@@ -1,5 +1,6 @@
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
+import type { PageReader } from '../ports/page-read.ts';
 import { asAnswer } from '../shared/request-priority.ts';
 import {
   anchorReply,
@@ -79,6 +80,7 @@ import {
 } from './prompt.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { documentCharacters, documentTexts } from './document-text.ts';
+import { pageTexts, urlsIn } from './page-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
@@ -363,6 +365,11 @@ export function createAgentRuntime(dependencies: {
   documentation?: Documentation;
   flights?: FlightSearch;
   siteReads?: SiteReads;
+  /*
+   * Reads one public page as markup, with no key and no browser. Injected so a keyless turn can
+   * read a link before the request is built, the way a document's text is read.
+   */
+  pageReader?: PageReader;
   redactError?(text: string): string;
   redactCommand?(text: string): string;
   observe?(turnId: string, event: RuntimeObservation): void;
@@ -2221,9 +2228,20 @@ export function createAgentRuntime(dependencies: {
                 };
               }),
             };
+      // A page the owner linked is read here for the same reason a document is: this tier declares
+      // No tools, so a page the model can only open through one is a page it cannot read at all.
+      const pages =
+        compact && dependencies.pageReader
+          ? await pageTexts(
+              urlsIn(context.prompt),
+              (url, limit, deadline) => dependencies.pageReader!.read(url, limit, deadline),
+              { signal },
+            )
+          : [];
+      const withPages = pages.length ? { ...withDocuments, pages } : withDocuments;
       const requestContext = compact
         ? {
-            ...withDocuments,
+            ...withPages,
             history: compactHistory(context.history),
             relatedConversation: undefined,
             tasks: [],
@@ -2231,10 +2249,10 @@ export function createAgentRuntime(dependencies: {
           }
         : preparedMemory
           ? {
-              ...withDocuments,
+              ...withPages,
               memoryBrief: preparedMemory.brief,
             }
-          : withDocuments;
+          : withPages;
       const observer = context.proactivity
         ? observerInstruction(
             requestContext,

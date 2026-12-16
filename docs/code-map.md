@@ -75,6 +75,18 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 
 **Flow (verified).** `enqueueTurn` inserts a `turns` row (`status='queued'`, `session_id`, `source`, `channel`, optional `start_after`) and calls `boss.send('thread-drain')`. The worker (`localConcurrency: 1`, `batchSize: 20`) calls `drainThread`, which runs `taskChecks`, then `claimTurns`: it locks the thread row, takes queued turns in `created_at` order while skipping any session that already has a running turn, and sets `status='running'`, `fence_token=fence_token+1`, `lease_expires_at`. `executeTurn` resolves the model through `workModel`, builds analytics properties, then calls `runTurn`. `drainNext` re-sends the drain so the next turn starts. `sweepExpiredTurns` fails turns whose lease expired; `reconcileQueuedTurns` re-sends drains after a restart. Two newer pieces sit in that flow: `statedRetryHoldMs` (`src/shared/model-quota.ts`) holds a turn up to `maxStatedHoldMs` (90 s) when a provider states when its allowance frees, and `rejectedToolName` (`src/shared/tool-rejection.ts`) lets `runTurn` declare a tool the provider named in a rejection and ask once more instead of failing the turn. `judgeReply` (`src/shared/action-claims.ts:94`) marks a reply that claims finished work while no tool call succeeded: the turn records it in `turns.unverified_claim` and the reply is left as written, not edited. A turn now carries four timestamps on `turns` (`received_at`, `first_token_at`, `first_send_at`, `complete_at`), and `/api/timings` (`src/server/app.ts:424`) returns p50, p95 and max for each through `turnTimings` (`src/shared/timings.ts`). An outgoing body is fitted to the provider's ceiling before it is sent (`fitRequest`, `src/server/request-log.ts:34`): a single message over half the budget is cut, then the oldest messages are dropped, the first and the newest are never touched, and every trim writes one line naming the host and the size before and after.
 
+**A linked page is read before the request, on a tool-less turn.** `src/runtime/page-text.ts` (`urlsIn`,
+`pageTexts`) takes up to two public links out of the owner's message (the same `previewableUrl` check the chat
+previews with, so a private address, a sign-in page or a token-bearing URL is never fetched), reads each through
+the `PageReader` port (`src/providers/public-web/page.ts`, over `publicUrl` and the preview transport: pinned
+address, capped body, redirects followed only to another public address), and extracts the text with
+`src/shared/html-text.ts` (parse5; `article`, then `main`, then `role=main`, then `body`; nav, footer, aside,
+script and form dropped; 8,000 characters kept and the cut named). All the links of a turn share an
+8,000 ms budget (`pageBudgetMs`), and a page that does not answer inside it is named unread rather than waited
+for: the reading is time the owner waits for, before the one call the tier allows. The runtime attaches the result as
+`context.pages` and `src/runtime/prompt.ts` names it. Verified by `tests/page-read-without-a-key.test.ts`, whose
+fixture is a page with a known sentence, a nav and a footer.
+
 **Tables.** `threads` (one active per owner, unique partial index), `turns` (fence token, lease, session, source, channel, background, proactive, withdrawn, start_after, `unverified_claim`), `messages`, `turn_events`, `card_offers`, `card_interactions`, `pending_tool_calls`, `loop_events`, `model_usage`, `model_call_traces`.
 
 **Gaps.** `thread.ts` mixes queueing, message persistence, failure text, restart recovery and reactions in one file. Failure classification is spread across `transientProviderFailure`, `failureParts`/`failureText`, `hostFailure`, `errorType` and `failAtLimit` with no single table of outcomes. The one-bounded-retry rule lives only in `retriesTransientFailure` (148).
@@ -513,9 +525,16 @@ read. After the fixes the same two fixtures answer their own reference codes on 
 4,176 ms and `ZK-8823` in 2,603 ms.
 
 **What still needs a key or a model, and is not a reader defect:** audio transcription (`a provider key for the
-transcription service`), video (`a video-viewing tool`), and the page fetch (`a web-access provider key`, and it
-offered to guess the title rather than say it could not). The text edit failed on the one-call cap and a
+transcription service`) and video (`a video-viewing tool`). The text edit failed on the one-call cap and a
 `Tool choice is none` refusal from the fallback, which is the cap and not the file.
+
+**The page fetch was the same shape as the PDF, and is read the same way (2026-12-16).** The reply said a page
+needs a web-access provider key. Nothing about the page needed one: the reading is local markup extraction, and it
+now happens before the request is built (`src/runtime/page-text.ts`, `src/shared/html-text.ts`) through the same
+guarded fetch the link preview uses (`src/providers/public-web/page.ts`). It runs only on a tool-less turn, for the
+reason the document read does: this tier declares no tools and one call a turn, so a page the model could only
+open with a tool was a page it could not read at all. A page that still cannot be read now carries its own error,
+and the request tells the model never to answer that a page needs a provider key.
 
 A lesson worth keeping in this map: the first pass reported five of six as "needs a key" because the reply said
 so. The reply said so because the prompt told it to. A capability verdict has to come from the code path that
