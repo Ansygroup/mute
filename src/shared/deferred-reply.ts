@@ -25,6 +25,11 @@ const promises: Array<{ phrase: RegExp; cause: string }> = [
 export function deferredReply(text: string): string | undefined {
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 400) return undefined;
+  // A turn that stopped at the model-call cap says "I will carry on from here", which also reads
+  // As a promise. The cap is the cause and the record has to name it, so the specific phrase wins
+  // Over the general one: measured 2026-12-15, five production turns were recorded as promises
+  // When every one of them had stopped at the cap.
+  if (unfinishedReply(trimmed)) return undefined;
   for (const { phrase, cause } of promises) if (phrase.test(trimmed)) return cause;
   return undefined;
 }
