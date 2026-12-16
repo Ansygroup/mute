@@ -1,6 +1,6 @@
 // Measured 2026-12-16, through the app on the free tier with a 623-byte PDF and a Word file: both
 // Replies said the file needs a provider key. The extraction needs none - it is local, and
-// tests/document-text-request.test.ts reads a real PDF with it - so the file was lost on the way in.
+// The document-text test reads a real PDF with it - so the file was lost on the way in.
 // The document reader asked the store for an image, the store refused a PDF as "unavailable", and
 // The workspace copy it fell back to had been skipped because no workspace was running.
 //
