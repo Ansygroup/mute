@@ -23,3 +23,21 @@ test('every workflow pulls postgres from the mirror', async () => {
   }
   assert.deepEqual(bare, [], `these pull from Docker Hub: ${bare.join(', ')}`);
 });
+
+// The jobs that boot the app start their own database through compose and through two scripts.
+// These workflow files alone do not cover every pull a CI run makes.
+const others = ['compose.yaml', 'scripts/test-integration.mjs', 'evals/src/environment.ts'];
+
+test('the paths CI uses to start its own database also pull from the mirror', async () => {
+  const root = new URL('../', import.meta.url);
+  const bare: string[] = [];
+  for (const name of others) {
+    const text = await readFile(new URL(name, root), 'utf8');
+    for (const match of text.matchAll(/(['"]?)postgres:(\d+-alpine)\1/g)) {
+      const at = text.lastIndexOf('public.ecr.aws/', match.index ?? 0);
+      const close = match.index !== undefined && at > 0 && (match.index ?? 0) - at < 40;
+      if (!close) bare.push(`${name}: postgres:${match[2]}`);
+    }
+  }
+  assert.deepEqual(bare, [], `these pull from Docker Hub: ${bare.join(', ')}`);
+});

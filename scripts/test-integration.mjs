@@ -108,7 +108,7 @@ if (process.argv.includes('--run')) {
       'POSTGRES_DB=nod_test',
       '--env',
       'POSTGRES_INITDB_ARGS=--set fsync=off --set synchronous_commit=off --set full_page_writes=off --set max_connections=300',
-      'postgres:17-alpine',
+      'public.ecr.aws/docker/library/postgres:17-alpine',
     ]);
     let ready = false;
     for (let attempt = 0; attempt < 60; attempt++) {
