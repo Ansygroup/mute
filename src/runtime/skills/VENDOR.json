@@ -1,0 +1,740 @@
+{
+  "algorithm": "skills-lock-v2",
+  "skills": {
+    "academic-verify": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/academic-verify/SKILL.md",
+      "license": "MIT",
+      "hash": "56d48ac0b4bd50f3c9f66541b3c795662368e7c5af51128f5991257ad6480781"
+    },
+    "adversarial-review-pass": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/adversarial-review-pass/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "3ca3d7201a7b535fab39d2808630efdbe8f3540071833f7cab842b48512675d9"
+    },
+    "adversarial-ux-test": {
+      "source": "https://github.com/NousResearch/hermes-agent",
+      "commit": "84447581",
+      "license": "MIT",
+      "hash": "b2d0cb05e423c1bfda3b5bcdc8b3e8a5a087f555f124adb1b11622df35911275"
+    },
+    "archive-crawler": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/archive-crawler/SKILL.md",
+      "license": "MIT",
+      "hash": "a403ca8848e014a17026973cfe3105f6b55a9c837d7f4da94e17c2ee6972f835"
+    },
+    "article-enrichment": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/article-enrichment/SKILL.md",
+      "license": "MIT",
+      "hash": "5d8677a09e0d0906e75dc9f8dc2aeb1723094cf6d7cd1ea0e4681eb52d7bcd17"
+    },
+    "ask-user": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/ask-user/SKILL.md",
+      "license": "MIT",
+      "hash": "d4125719f8c655cd8b3d6a457193290364565354274f3291b7ee21a187618a98"
+    },
+    "ast-grep": {
+      "source": "https://github.com/NousResearch/hermes-agent",
+      "commit": "84447581",
+      "license": "MIT",
+      "hash": "10cc6e3c4dc4a2333ea3f376ade1c56bf31f16b74d511334e1ef5bf7841a62dd"
+    },
+    "blocked-page-recovery": {
+      "source": "https://github.com/androoAGI/starnet",
+      "license": "MIT",
+      "hash": "61903b5b4902134bf28b84b1545ea0dba0f8c043b2038fcc5125dc349d27aae2"
+    },
+    "blog-ingest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/blog-ingest/SKILL.md",
+      "license": "MIT",
+      "hash": "cda674695fa2981041f84fbf52b7c5eaac108499d05fb63918bb14ea8dc08992"
+    },
+    "book-mirror": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/book-mirror/SKILL.md",
+      "license": "MIT",
+      "hash": "397b228ec4e96023969cc1aa91409b1422c78854d1d5e9b79128599226f80683"
+    },
+    "brain-ingest-gate": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/brain-ingest-gate/SKILL.md",
+      "license": "MIT",
+      "hash": "65a320da046b55773ce7a46ddaf1f86f364009f7bc98d2231756236901a02ecf"
+    },
+    "brain-link-discipline": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/brain-link-discipline/SKILL.md",
+      "license": "MIT",
+      "hash": "599911fc19e27fb310f28ee0693912dabe14a151513a92dfd2e8e96e2c9be97d"
+    },
+    "brain-ops": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/brain-ops/SKILL.md",
+      "license": "MIT",
+      "hash": "3d6e27696144bd18875aadf868e29e4901681f791796193b0a7c73bf9eb08ab3"
+    },
+    "brain-pdf": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/brain-pdf/SKILL.md",
+      "license": "MIT",
+      "hash": "d3c22b03dfb829ac405e377c4cc7f62e657aa5905a88dea31d52f80283474b48"
+    },
+    "brain-taxonomist": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/brain-taxonomist/SKILL.md",
+      "license": "MIT",
+      "hash": "e954b58da933c57d8338b512c906a22f9eef1aa7e5b362826b1e47189fce4262"
+    },
+    "briefing": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/briefing/SKILL.md",
+      "license": "MIT",
+      "hash": "71af45f01dadae3c2d77582afafc030f9f055b75d714531687373f39ae556c39"
+    },
+    "bulk-ingestion": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/bulk-ingestion/SKILL.md",
+      "license": "MIT",
+      "hash": "60df3335140da0c3e9c1591e7bb0428964120d6a9258b1e556be466085705d1f"
+    },
+    "capture": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/capture/SKILL.md",
+      "license": "MIT",
+      "hash": "a77df49242bc53e5658ce25925c4e7b986bbac902efc3d639095202a6d001947"
+    },
+    "chat-connectors": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/chat-connectors/SKILL.md",
+      "license": "MIT",
+      "hash": "727905ede2bc6cd5151cd49fa232f449bfa3d15717f0f0fa5e3c31eb49044090"
+    },
+    "citation-fixer": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/citation-fixer/SKILL.md",
+      "license": "MIT",
+      "hash": "990a45ca63c2f2f8d44a57c638f44b9cf48b8822b585d274dd7db1d88d50c9d3"
+    },
+    "citation-graph-ingest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/citation-graph-ingest/SKILL.md",
+      "license": "MIT",
+      "hash": "6c08a014d707a477df34dcc6d63b9d7e02309c0ec4dff7d96b369a578fd521f4"
+    },
+    "codebase-inspection": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "sidecar/skills/library/codebase-inspection.md",
+      "license": "MIT",
+      "hash": "8748cc2be08431ac61654bae07ddf7ea2c14fbafd9e13ee09406c89427c4df73"
+    },
+    "cold-start": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/cold-start/SKILL.md",
+      "license": "MIT",
+      "hash": "e7365218b11f4d78a5a6329cbda3b4f0b4611204a7acc1424a87dfc99aa66c8c"
+    },
+    "company-brainify": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/company-brainify/SKILL.md",
+      "license": "MIT",
+      "hash": "e8553fb7e0e80e994e0502e83c9fc47c997e958e493c18811a588770d3a6a09f"
+    },
+    "concept-synthesis": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/concept-synthesis/SKILL.md",
+      "license": "MIT",
+      "hash": "28aa3f7effbe8613ef9f665568f0666d477a08d19de808d8d29acbf622c3c9ac"
+    },
+    "context-audit": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/context-audit/SKILL.md",
+      "license": "MIT",
+      "hash": "b35a21ff35be415a473cc3e820095ab89fd8fbc48c40223d2072570bc6259a31"
+    },
+    "contract-review": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/contract-review/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "55efa70e739908a021465fc26cfefd486560260bcee85c506ce672dddd06bb51"
+    },
+    "conversation-archive": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/conversation-archive/SKILL.md",
+      "license": "MIT",
+      "hash": "5536e9cc88d4683c839eca2452595e97eefb8bf9d224d0cccf369470632a1712"
+    },
+    "correction-pipeline": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/correction-pipeline/SKILL.md",
+      "license": "MIT",
+      "hash": "1148001502bba74874f9198b0e5128100a47cf89c637cddcb2b97fa8df027d16"
+    },
+    "cost-audit": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/cost-audit/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "3c30e5fb8a06259fb0fb8fca1c51ac49fd8cd2419344c28455e803fd69d761e4"
+    },
+    "cron-scheduler": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/cron-scheduler/SKILL.md",
+      "license": "MIT",
+      "hash": "3135e111f28f3402739a6e7ba5c044dbeb95fb319b3d60a59cd09d05b32eb41f"
+    },
+    "cross-modal-review": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/cross-modal-review/SKILL.md",
+      "license": "MIT",
+      "hash": "e0eec9504ff478439baa00b0e31db47c0d94b34384ad37c3abfaebd919188b21"
+    },
+    "daily-task-manager": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/daily-task-manager/SKILL.md",
+      "license": "MIT",
+      "hash": "b908d351abe6d210d6e9616470c88e90261a1c680daca976d9f698c6ef6e071d"
+    },
+    "daily-task-prep": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/daily-task-prep/SKILL.md",
+      "license": "MIT",
+      "hash": "6f4825ddbbae1a386fddadb7600ca39f66d89518b282262758ddaa5a9cca760b"
+    },
+    "data-loss-gate": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/data-loss-gate/SKILL.md",
+      "license": "MIT",
+      "hash": "18ad9f2e0085a7d6ef7122575863c665e8ebe564a52238f219395c7f98f92a63"
+    },
+    "data-research": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/data-research/SKILL.md",
+      "license": "MIT",
+      "hash": "228c0a8539087349ce7ea8fa82befbb4bac0ba0299ef3a696dbd52296a28308b"
+    },
+    "db-repair": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/db-repair/SKILL.md",
+      "license": "MIT",
+      "hash": "65ed483eca1a89ad3fe75e44c2c31b459755a2b9874d57ae2b4b0a15a7be297f"
+    },
+    "decision-1-3-1": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "sidecar/skills/library/decision-1-3-1.md",
+      "license": "MIT",
+      "hash": "b323c936fe6166873941d524898de5ad7d5d7029eefe3f5c72ef422476d99462"
+    },
+    "domain-intel": {
+      "source": "https://github.com/NousResearch/hermes-agent",
+      "commit": "84447581",
+      "license": "MIT",
+      "hash": "944483bed8ce356fa97a81c58776a6c67ff8092b899d2b884544eaec47e7cb99"
+    },
+    "draft-in-voice": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/draft-in-voice/SKILL.md",
+      "license": "MIT",
+      "hash": "4df9804c9146dea4413b62d0d829df237fc4b37ee2de604cb8baabffd2f5a569"
+    },
+    "eiirp": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/eiirp/SKILL.md",
+      "license": "MIT",
+      "hash": "1e0a672ef533a802478bfa9fd3bf231e58f987a1f6680c73d7d3e6352dd3ac9e"
+    },
+    "enrich": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/enrich/SKILL.md",
+      "license": "MIT",
+      "hash": "30c8f070132bfc5b698d6397039a4ea4ee612b726ea0d56368d08bc7dea5a528"
+    },
+    "exposed-secrets-audit": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/exposed-secrets-audit/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "078f60de75ee654acbb3f6951dffbaa663c5c92f3ca1164eeca5e9f1ab0d0d59"
+    },
+    "fact-check": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/fact-check/SKILL.md",
+      "license": "MIT",
+      "hash": "193c59eecfb637994a5d06a2d48be23f3a3f3464c9b2d76c3680bdc0004cb871"
+    },
+    "finishing-a-branch": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "skills-catalog/skills/finishing-a-branch/SKILL.md",
+      "license": "MIT",
+      "hash": "60dd06ccda70992f9162c068b7fb0d709dfa7d412dbf30ae3aca52a7560c508f"
+    },
+    "frontmatter-guard": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/frontmatter-guard/SKILL.md",
+      "license": "MIT",
+      "hash": "f2fdcff7b8fc3f910c2caded802cec42bba179badd8af8d2e61c588b0787eb00"
+    },
+    "gbrain-advisor": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/gbrain-advisor/SKILL.md",
+      "license": "MIT",
+      "hash": "6c65ef2be15019034b864d7ad08fed672e4bd765219316b1fd92d1497957f238"
+    },
+    "gbrain-upgrade": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/gbrain-upgrade/SKILL.md",
+      "license": "MIT",
+      "hash": "e381c66427a158f0492e91ed5b7b4e88f8c2a36095337c8e78549e41b5937356"
+    },
+    "google-loops": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/google-loops/SKILL.md",
+      "license": "MIT",
+      "hash": "00d330330b52cda66fd133ddf363c10b72cdb2248d60280e6cd8481e2b3361f1"
+    },
+    "hard-conversation": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/hard-conversation/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "90c9903d94f5e6310aac0ec199f4d56454bbddce25aff4f8d8b12b31b368fff1"
+    },
+    "health-record-prep": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/health-record-prep/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "7de7569c60971a74a8c439666df18b2482d74ffda4e1e83a12f406f3b52fbf9f"
+    },
+    "idea-ingest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/idea-ingest/SKILL.md",
+      "license": "MIT",
+      "hash": "365993e68b25df0daf1aa4230128165d9267ca49fd267864924ec6f1bb74eaa6"
+    },
+    "idea-lineage": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/idea-lineage/SKILL.md",
+      "license": "MIT",
+      "hash": "33cf5c15bb39f18814b7afef83cec34f58d7f40201c22430a113fc1fe19caf4e"
+    },
+    "ingest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/ingest/SKILL.md",
+      "license": "MIT",
+      "hash": "448e65e4207cefa432825138138fcfc7fe7cdfac73f3d73a6c6d430b5f76745d"
+    },
+    "llm-wiki": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "skills-catalog/skills/llm-wiki/SKILL.md",
+      "license": "MIT",
+      "hash": "6b823966d8a30b9011b6f8bd9a238fb1cc4df855f2f58aaa3a5b8b67bf72ab23"
+    },
+    "loops": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "license": "MIT",
+      "hash": "dedb26cb6d2631a88b390132fe1e3c8e590f4005af9916e35d094666dc38be61"
+    },
+    "maintain": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/maintain/SKILL.md",
+      "license": "MIT",
+      "hash": "29b2cc17ca1c3d3255ba4879789e0b8d0640b271083f36468042b470ad12afa3"
+    },
+    "mcp-access": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/mcp-access/SKILL.md",
+      "license": "MIT",
+      "hash": "cd0e91da9201a0c02407b59cc4dba672e9f43fc04fa82de5a4141820fcf74469"
+    },
+    "measure-before-you-fix": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/measure-before-you-fix/SKILL.md",
+      "license": "MIT",
+      "hash": "854e40af2f739c526c2ad537d959c63e8e52f0d72860376190a625bb2941dc17"
+    },
+    "media-ingest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/media-ingest/SKILL.md",
+      "license": "MIT",
+      "hash": "7ac5d1d4b9992f84eebfa6c566c1d0bcaf9fedf3838c06088cd7ae95c2db3dfd"
+    },
+    "meeting-ingestion": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/meeting-ingestion/SKILL.md",
+      "license": "MIT",
+      "hash": "3f1474064b279497d9c44404104b1f1ef00cdfc9cf2fb004b07f2aa63496fb69"
+    },
+    "migrate": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/migrate/SKILL.md",
+      "license": "MIT",
+      "hash": "7afda2708b265e52ac80935c6ccacff190a4f3042910390899bb026b92ba08b2"
+    },
+    "minion-orchestrator": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/minion-orchestrator/SKILL.md",
+      "license": "MIT",
+      "hash": "ce04ed431dde43f8f78fd18b6fbcf85129337e620229ee7932f946c58f29fa73"
+    },
+    "negotiation-case": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/negotiation-case/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "1cc877a79f83e230f6f9c9fdb47f76590ea2872d6ccf20b3503bc25a69f7d6f5"
+    },
+    "osint-investigation": {
+      "source": "https://github.com/NousResearch/hermes-agent",
+      "commit": "84447581",
+      "license": "MIT",
+      "hash": "b951a769662a9364f57eadb1ef359879445e9c2e989e3bee60ef22826a95bc98"
+    },
+    "perplexity-research": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/perplexity-research/SKILL.md",
+      "license": "MIT",
+      "hash": "656b59b7628e0d9604e94a1e081f80814de16f804f53a14e73cdec84f719a996"
+    },
+    "plan": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "sidecar/skills/library/plan.md",
+      "license": "MIT",
+      "hash": "44852f9828baf9040a5fc1631f9941955326058dd97595aeb337894df567d021"
+    },
+    "postgres-adopt": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/postgres-adopt/SKILL.md",
+      "license": "MIT",
+      "hash": "982404c7a219e27dee07c4e04b12555a6b3445efbb8b110dc260f9042a5ce227"
+    },
+    "publish": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/publish/SKILL.md",
+      "license": "MIT",
+      "hash": "4f283154351113d340506a62c8c4260b9b6f9f722ee42809627f8221ebc61c4d"
+    },
+    "query": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/query/SKILL.md",
+      "license": "MIT",
+      "hash": "ed1270e50b3336dacd465980c82116d44bcd06f5bf545a9e9cce98cc27d20693"
+    },
+    "relationship-log": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/relationship-log/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "cfe8432888a6b9e86dfbec22e457825f71e9ca9b0757ebf6a517bfdbb37a04bf"
+    },
+    "remote-mcp": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/remote-mcp/SKILL.md",
+      "license": "MIT",
+      "hash": "da62cc6cd591727203d631eb8ffeec62caf4f950c1e605ca9eca6a2c80505657"
+    },
+    "repo-architecture": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/repo-architecture/SKILL.md",
+      "license": "MIT",
+      "hash": "43c5598cc9a0a0f3aa76010436a5d9860f101b8025e4bfd4021e9d04aa2d456d"
+    },
+    "reports": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/reports/SKILL.md",
+      "license": "MIT",
+      "hash": "ae5f67496a14c8c99c240b71aef6d2ae8ba29aa86f1424e9641e80a1be2da600"
+    },
+    "requesting-code-review": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "sidecar/skills/library/requesting-code-review.md",
+      "license": "MIT",
+      "hash": "2ebd519920dda8cbe6ee12ee7028a003e4e6c79120cc32e96d3ddcaca5f5854b"
+    },
+    "research-compendium": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/research-compendium/SKILL.md",
+      "license": "MIT",
+      "hash": "a8c466b1d9c01ece4bde28ec75cc341707c3974eb13945b8e17cfe833d77c33e"
+    },
+    "resolve-before-asking": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/resolve-before-asking/SKILL.md",
+      "license": "MIT",
+      "hash": "1a18ec671e79a65673f329966ce15b533da310595fbd3ef2dfd6424e0da17bf2"
+    },
+    "routine-craft": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "skills-catalog/skills/schedule-craft/SKILL.md",
+      "license": "MIT",
+      "hash": "b77720897f5431cd1060ed41b94c46272f5d2a9a01b76e91415ffa10a6a5ab30"
+    },
+    "rss-feeds": {
+      "source": "https://github.com/NousResearch/hermes-agent",
+      "commit": "84447581",
+      "license": "MIT",
+      "hash": "e0db08cb5e189ae7ca2515f53fca462e3762dc5304d67c4f2fcdc036539cabb0"
+    },
+    "schema-author": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/schema-author/SKILL.md",
+      "license": "MIT",
+      "hash": "1fef44b82aaa42e8cfb9b2cfb046a39c30707e44146f26b0f9f0e95b546b226a"
+    },
+    "schema-unify": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/schema-unify/SKILL.md",
+      "license": "MIT",
+      "hash": "7a147ea09d8bb0bfd192e7d30fbdda7ddec3b0a23b56b4aa1d8e26ff23c098c4"
+    },
+    "security-audit": {
+      "source": "https://github.com/cloudflare/security-audit-skill",
+      "commit": "b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6",
+      "license": "MIT",
+      "hash": "8a2e0659c09343699f95adc83ce94ea6aa591031b1c05a4e7e858aabca4791a7",
+      "vendored": "2026-12-09",
+      "note": "Vendored verbatim from Cloudflare's MIT-licensed security-audit skill; every other file here is copied unchanged and replaced wholesale when upstream cuts a new commit. See third_party/security-audit/NOTICE.md."
+    },
+    "setup": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/setup/SKILL.md",
+      "license": "MIT",
+      "hash": "402ebcf9facbe07a1f23333b0563413e852cfba5acb11c3beb751538c3776878"
+    },
+    "signal-detector": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/signal-detector/SKILL.md",
+      "license": "MIT",
+      "hash": "4dc369639a2aa428db767e8d0bc4d926600f8d669fefcb577d2f4af1b3a02621"
+    },
+    "simplify-code": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "sidecar/skills/library/simplify-code.md",
+      "license": "MIT",
+      "hash": "cf3a0f7d6ad54b76510ba2c4152bf288f1a35c6dc7bf2b1ac448ee6a45db45d3"
+    },
+    "skill-autobench": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/skill-autobench/SKILL.md",
+      "license": "MIT",
+      "hash": "f49abcdfc4ff55bdf9f1dfb1dc7a1cf7cabbbd846d401c56904720d8fda57d7d"
+    },
+    "skill-creator": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/skill-creator/SKILL.md",
+      "license": "MIT",
+      "hash": "85c60065272906fa66ee673e8202bf3d86c2b28ea8df47d40fc80951c2fc2d42"
+    },
+    "skill-optimizer": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/skill-optimizer/SKILL.md",
+      "license": "MIT",
+      "hash": "3c08b3f33b09cfe1cec7d891afdf2c761dbbafaa42d03deade4fd67d49b4d3e4"
+    },
+    "skillify": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/skillify/SKILL.md",
+      "license": "MIT",
+      "hash": "afb5e87241b0bd63ba383a8170cfcb37ebfba003b81c591722f2d1c2672703a6"
+    },
+    "skillpack-check": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/skillpack-check/SKILL.md",
+      "license": "MIT",
+      "hash": "1e74064123159764135b6a4faf5ed4fc02763d1f5d7da39b914b7f5d6b126dd5"
+    },
+    "skillpack-harvest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/skillpack-harvest/SKILL.md",
+      "license": "MIT",
+      "hash": "e6a7090211cf81bb47da4bbc54d9e72291acf077f91fd1244e26c6c35a39840b"
+    },
+    "smoke-test": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/smoke-test/SKILL.md",
+      "license": "MIT",
+      "hash": "80672050a6a73cb96d00acda7e05a685f824e0551797c7b73b684d9597d1ef58"
+    },
+    "sop-writing": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/sop-writing/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "0d8bb38d9ee568e1e7c1ee9283b95342d23d39e385e097aae904797741035cb6"
+    },
+    "soul-audit": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/soul-audit/SKILL.md",
+      "license": "MIT",
+      "hash": "a1f0a6d5829435c678486669f7e8f3ba61383d366101bae6c1ee7e75cdf1e2dd"
+    },
+    "spec-drafting": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/spec-drafting/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "e68b0d8bf44abf03df8edb6f6595639962c44a195b289cd8b5c50b3b6e1461b1"
+    },
+    "spike": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "sidecar/skills/library/spike.md",
+      "license": "MIT",
+      "hash": "9e5ac38479d2b602ea60fc7aa4181a939e8075c768d869a47e638e07037f0445"
+    },
+    "storage-manifest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/storage-manifest/SKILL.md",
+      "license": "MIT",
+      "hash": "c3db089000cf0df377cf804bbf43bb8f6399d50ec90283e553b8019ea9246c0a"
+    },
+    "strategic-reading": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/strategic-reading/SKILL.md",
+      "license": "MIT",
+      "hash": "a03676d228e6972e238d0c947aefdce756fc18318c165ea9bb28d0fb24a38a9c"
+    },
+    "test-driven-development": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "sidecar/skills/library/test-driven-development.md",
+      "license": "MIT",
+      "hash": "224294a859115c030c4e3172a4d117cc0c0fd3a5a94ca3497c6a48767f3565ee"
+    },
+    "testing": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/testing/SKILL.md",
+      "license": "MIT",
+      "hash": "b6d6d3832b38e938a285d6b77d14108da6195604bb42ea9da4859b51e1860a34"
+    },
+    "threat-model": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "skills-catalog/skills/threat-model/SKILL.md",
+      "license": "Apache-2.0",
+      "hash": "078bf556c81cdfc1a4387f1012c56950371d93f0868d0817894a18b23542d63d"
+    },
+    "two-tier-extraction": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/two-tier-extraction/SKILL.md",
+      "license": "MIT",
+      "hash": "2de32cabba7aef249bf0427bd54875c8539e8f01953a861698ff0263d272bc7f"
+    },
+    "verification-before-completion": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "skills-catalog/skills/verification-before-completion/SKILL.md",
+      "license": "MIT",
+      "hash": "3db376125b6cce07579f49b97ca243fd9e8f202068b0bb12429179e37661f811"
+    },
+    "voice-note-ingest": {
+      "source": "https://github.com/garrytan/gbrain",
+      "commit": "19bef0ad",
+      "upstreamPath": "skills/voice-note-ingest/SKILL.md",
+      "license": "MIT",
+      "hash": "ba3a79ca4fc0680d4148ba706ffb766a96a9061c44828ffec9f248df256ffc9d"
+    },
+    "weekly-review": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "skills-catalog/skills/weekly-review/SKILL.md",
+      "license": "MIT",
+      "hash": "1cf2933daa6314a579969f3360b23f7806187a907fd7aa0479354dd6aed86a20"
+    },
+    "work-splitting": {
+      "source": "https://github.com/androoAGI/starnet",
+      "commit": "9e6b45c",
+      "upstreamPath": "website/skills/work-splitting/1.0.0/SKILL.md",
+      "license": "MIT",
+      "hash": "fa88649ebde4f51d0b2690c78fcd2f13280f64438cb6ceae43e3cddc2102f000"
+    }
+  }
+}
