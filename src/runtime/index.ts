@@ -378,6 +378,18 @@ export function createAgentRuntime(dependencies: {
       call: PendingCall & { attempt: number; idempotencyKey: string },
     ): Promise<void>;
     setStatus(turnId: string, callId: string, status: PendingCall['status']): Promise<void>;
+    /* A call the gate refused: kept so what a blocked turn wanted to do stays visible. */
+    recordBlocked?(
+      turnId: string,
+      call: {
+        id: string;
+        tool: string;
+        kind: PendingCall['kind'];
+        target: string;
+        reason: string;
+        idempotencyKey: string;
+      },
+    ): Promise<void>;
     decide(turnId: string): Promise<Array<{ call: PendingCall; decision: CallDecision }>>;
     clear(turnId: string): Promise<void>;
   };
@@ -1913,12 +1925,26 @@ export function createAgentRuntime(dependencies: {
            * Anything that reaches outside needs an approval bound to this action and this target,
            * which this turn does not carry yet, so it is refused before its implementation runs.
            */
+          const target = targetOf(params);
           const gate = decideToolCall({
             tool: name,
             ownerPresent: !context.automatic,
-            target: targetOf(params),
+            target,
           });
-          if (!gate.allow) throw new Error(gate.reason);
+          if (!gate.allow) {
+            // Kept before the throw, so a refusal is visible after the turn that hit it.
+            await dependencies.pendingCalls
+              ?.recordBlocked?.(context.turnId, {
+                id: randomUUID(),
+                tool: name,
+                kind: kindOfTool(name),
+                target,
+                reason: gate.reason,
+                idempotencyKey: randomUUID(),
+              })
+              .catch(() => {});
+            throw new Error(gate.reason);
+          }
           const inner = sandboxTool(execution, workspace.path);
           const store = dependencies.pendingCalls;
           if (!store || options?.nested) {

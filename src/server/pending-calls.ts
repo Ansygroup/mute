@@ -8,6 +8,16 @@ import { resumeCall, type CallDecision, type PendingCall } from '../shared/pendi
 // That is the attempt count and the idempotency key.
 export type StoredCall = PendingCall & { attempt: number; idempotencyKey: string };
 
+// A call the gate refused: what it was, what it would have acted on, and the reason it was stopped.
+export type BlockedCall = {
+  id: string;
+  tool: string;
+  kind: PendingCall['kind'];
+  target: string;
+  reason: string;
+  idempotencyKey: string;
+};
+
 export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
   const { pool, ownerId } = options;
 
@@ -25,6 +35,13 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
         idempotency_key text NOT NULL,
         updated_at timestamptz NOT NULL DEFAULT now(),
         PRIMARY KEY (owner_id, turn_id, call_id))`);
+      /*
+       * A call the autonomy gate refused before it ran. The row keeps what it wanted to do and why
+       * it was stopped, so a turn blocked while no approval store exists is still visible later.
+       */
+      await client.query(`ALTER TABLE pending_tool_calls
+        ADD COLUMN IF NOT EXISTS target text NOT NULL DEFAULT '',
+        ADD COLUMN IF NOT EXISTS reason text`);
     }, pool);
   }
 
@@ -47,6 +64,26 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
           call.status,
           call.attempt,
           call.idempotencyKey,
+        ],
+      );
+    }, pool);
+  }
+
+  async function recordBlocked(turnId: string, call: BlockedCall) {
+    await transaction(async (client) => {
+      await client.query(
+        `INSERT INTO pending_tool_calls(owner_id,turn_id,call_id,tool,kind,status,attempt,idempotency_key,target,reason)
+         VALUES($1,$2,$3,$4,$5,'refused',1,$6,$7,$8)
+         ON CONFLICT (owner_id,turn_id,call_id) DO NOTHING`,
+        [
+          ownerId,
+          turnId,
+          call.id,
+          call.tool,
+          call.kind,
+          call.idempotencyKey,
+          call.target,
+          call.reason,
         ],
       );
     }, pool);
@@ -100,5 +137,5 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
     return (await load(turnId)).map((call) => ({ call, decision: resumeCall(call) }));
   }
 
-  return { initialize, record, setStatus, clear, load, decide };
+  return { initialize, record, recordBlocked, setStatus, clear, load, decide };
 }
