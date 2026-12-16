@@ -17,6 +17,7 @@ import { appConfirmation } from '../ports/agent.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
+import { approvalCardText } from '../shared/autonomy.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { computerRequestArgs, isComputerAction } from './computer-use.ts';
@@ -1272,4 +1273,82 @@ export async function createApprovals(
     retireScheduleConfirmations,
     isRetirableScheduleConfirmation,
   };
+}
+
+/*
+ * An approval raised by a turn with nobody in it: stored, so it outlives the turn, and shown as a
+ * card that says in words what Mute wants to do and until when. Nothing runs on it until the owner
+ * answers.
+ */
+export async function raiseToolApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  threadId: string;
+  turnId: string;
+  initiativeId: string;
+  action: string;
+  target: string;
+  timeZone: string;
+  ttlMinutes: number;
+}): Promise<{ id: string; messageId: string; expiresAt: Date }> {
+  const { pool: target, ownerId: owner, threadId, turnId, initiativeId } = options;
+  const expiresAt = new Date(Date.now() + options.ttlMinutes * 60_000);
+  const text = approvalCardText({
+    tool: options.action,
+    target: options.target,
+    expiresAt: expiresAt.getTime(),
+    timeZone: options.timeZone,
+  });
+  const messageId = randomUUID();
+  const id = randomUUID();
+  await transaction(async (client) => {
+    await client.query(
+      "INSERT INTO messages(id,owner_id,thread_id,turn_id,role,text) VALUES($1,$2,$3,$4,'assistant',$5)",
+      [messageId, owner, threadId, turnId, text],
+    );
+    await client.query(
+      `INSERT INTO approvals(id,owner_id,thread_id,turn_id,action,args,status,confirmation_message_id,target,initiative_id,expires_at,card_question)
+       VALUES($1,$2,$3,$4,$5,'{}'::jsonb,'pending',$6,$7,$8,$9,$10)`,
+      [
+        id,
+        owner,
+        threadId,
+        turnId,
+        options.action,
+        messageId,
+        options.target,
+        initiativeId,
+        expiresAt,
+        text,
+      ],
+    );
+  }, target);
+  return { id, messageId, expiresAt };
+}
+
+/*
+ * Takes the one approval that covers this action and this target, and spends it in the same
+ * statement, so two calls cannot both see it. An approval past its expiry, or one already spent,
+ * is not granted.
+ */
+export async function grantToolApproval(options: {
+  pool: import('pg').Pool;
+  ownerId: string;
+  action: string;
+  target: string;
+}): Promise<{ id: string } | null> {
+  const granted = await options.pool.query(
+    `UPDATE approvals SET status='used', consumed_at=now()
+     WHERE id = (
+       SELECT id FROM approvals
+       WHERE owner_id=$1 AND action=$2 AND target=$3 AND status='approved'
+         AND (expires_at IS NULL OR expires_at > now())
+       ORDER BY created_at
+       LIMIT 1
+       FOR UPDATE SKIP LOCKED)
+     RETURNING id`,
+    [options.ownerId, options.action, options.target],
+  );
+  const row = granted.rows[0];
+  return row ? { id: row.id } : null;
 }

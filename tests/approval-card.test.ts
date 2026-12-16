@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { approvalCardText } from '../src/shared/autonomy.ts';
 
-// The owner answers from the card alone. It has to say what Mute wants to do, to what, and until
-// when, in words he can refuse on the strength of. No ids, no hashes.
+// The owner answers from the card alone.
+// It has to say what Mute wants to do, to what, and until when, in words he can refuse on.
+// No ids, no hashes.
 
-const expires = Date.UTC(2026, 11, 16, 20, 15); // 22:15 in Cairo
+// The same instant is 22:15 in Cairo.
+const expires = Date.UTC(2026, 11, 16, 20, 15);
 
 test('the card names the tool, the target and the expiry in plain words', () => {
   const text = approvalCardText({
