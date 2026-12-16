@@ -32,7 +32,33 @@ test(
     const turnId = randomUUID();
     const initiativeId = randomUUID();
     await pool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [threadId, ownerId]);
+    await pool.query('INSERT INTO turns(id,owner_id,thread_id,session_id) VALUES($1,$2,$3,$4)', [
+      turnId,
+      ownerId,
+      threadId,
+      randomUUID(),
+    ]);
 
+    // Raised by an automatic turn: nothing to ask a person mid-turn, so it is stored.
+    const raised = await raiseToolApproval({
+      pool,
+      ownerId,
+      threadId,
+      turnId,
+      initiativeId,
+      action: 'send_message',
+      target: 'to=telegram:owner',
+      timeZone: 'Africa/Cairo',
+      ttlMinutes: 30,
+    });
+
+    // It survives a restart: a fresh pool reads the same row back.
+    const second = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+    t.after(() => second.end());
+    const stored = await second.query(
+      'SELECT action, target, status, initiative_id, expires_at FROM approvals WHERE id=$1',
+      [raised.id],
+    );
     assert.equal(stored.rowCount, 1);
     assert.equal(stored.rows[0].status, 'pending');
     assert.equal(stored.rows[0].action, 'send_message');
