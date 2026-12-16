@@ -83,10 +83,16 @@ export interface Approval {
   used: boolean;
 }
 
+/*
+ * The three kinds of turn, named so the rule can be read and tested one kind at a time.
+ * interactive: the owner is in it, asking. owner-scheduled: a schedule he set started it.
+ * initiative: nothing of his started it, so it may only do what needs no one.
+ */
+export type TurnKind = 'interactive' | 'owner-scheduled' | 'initiative';
+
 export interface ToolCallRequest {
   tool: string;
-  /** True when a person is in the turn: they asked for it, or are watching it happen. */
-  ownerPresent: boolean;
+  turnKind: TurnKind;
   /** What this call acts on, so a yes cannot move to another target. */
   target: string;
   /** The approval this turn carries, when one was given. */
@@ -107,9 +113,11 @@ const no = (reason: string): ToolCallDecision => ({ allow: false, reason });
 export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return { allow: true };
-  if (request.ownerPresent) return { allow: true };
+  // The owner is behind an interactive or an owner-scheduled turn; nothing else runs there freely.
+  if (request.turnKind === 'interactive' || request.turnKind === 'owner-scheduled')
+    return { allow: true };
   if (classification === 'never')
-    return no(`"${request.tool}" is never run by a turn with nobody in it, approval or not.`);
+    return no(`"${request.tool}" is never run by an initiative turn, approval or not.`);
   const approval = request.approval;
   if (!approval)
     return no(

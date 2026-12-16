@@ -17,10 +17,10 @@ function approval(overrides: Partial<Approval> = {}): Approval {
 // A turn nobody is in runs only what stays inside its own scope.
 test('a read or an in-scope write runs with nobody in the turn', () => {
   assert.deepEqual(
-    decideToolCall({ tool: 'workspace_read', ownerPresent: false, target: 'a.txt' }),
+    decideToolCall({ tool: 'workspace_read', turnKind: 'initiative', target: 'a.txt' }),
     { allow: true },
   );
-  assert.deepEqual(decideToolCall({ tool: 'memory', ownerPresent: false, target: 'note' }), {
+  assert.deepEqual(decideToolCall({ tool: 'memory', turnKind: 'initiative', target: 'note' }), {
     allow: true,
   });
 });
@@ -29,7 +29,7 @@ test('a read or an in-scope write runs with nobody in the turn', () => {
 test('a destructive tool is refused when nobody is in the turn', () => {
   const decision = decideToolCall({
     tool: 'send_message',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: 'telegram:owner',
   });
   assert.equal(decision.allow, false);
@@ -39,7 +39,7 @@ test('a destructive tool is refused when nobody is in the turn', () => {
 // The same call in a turn the owner is in passes: the gate is about who is there, not the tool.
 test('the same tool runs when the owner is in the turn', () => {
   assert.deepEqual(
-    decideToolCall({ tool: 'send_message', ownerPresent: true, target: 'telegram:owner' }),
+    decideToolCall({ tool: 'send_message', turnKind: 'interactive', target: 'telegram:owner' }),
     { allow: true },
   );
 });
@@ -48,7 +48,7 @@ test('the same tool runs when the owner is in the turn', () => {
 test('a never tool is refused even with a matching approval', () => {
   const decision = decideToolCall({
     tool: 'pay',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: 'shop:1',
     approval: approval({ action: 'pay', target: 'shop:1' }),
     now,
@@ -61,7 +61,7 @@ test('a never tool is refused even with a matching approval', () => {
 test('an approval for another action does not cover this call', () => {
   const decision = decideToolCall({
     tool: 'share_file',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: 'telegram:owner',
     approval: approval({ action: 'send_message' }),
     now,
@@ -73,7 +73,7 @@ test('an approval for another action does not cover this call', () => {
 test('an approval does not follow a swapped target', () => {
   const decision = decideToolCall({
     tool: 'send_message',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: 'telegram:stranger',
     approval: approval({ target: 'telegram:owner' }),
     now,
@@ -87,14 +87,14 @@ test('an approval runs once', () => {
   const once = approval();
   const first = decideToolCall({
     tool: 'send_message',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: 'telegram:owner',
     approval: once,
     now,
   });
   const second = decideToolCall({
     tool: 'send_message',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: 'telegram:owner',
     approval: once,
     now,
@@ -107,7 +107,7 @@ test('an approval runs once', () => {
 test('an expired approval is refused', () => {
   const decision = decideToolCall({
     tool: 'send_message',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: 'telegram:owner',
     approval: approval({ expiresAt: now - 1 }),
     now,
@@ -120,10 +120,57 @@ test('an expired approval is refused', () => {
 test('a call with no target is refused rather than approved blind', () => {
   const decision = decideToolCall({
     tool: 'send_message',
-    ownerPresent: false,
+    turnKind: 'initiative',
     target: '',
     approval: approval({ target: '' }),
     now,
   });
   assert.equal(decision.allow, false);
+});
+
+// One test per turn kind, so the rule cannot be widened by accident.
+test('an interactive turn may call an owner tool with no approval', () => {
+  assert.deepEqual(
+    decideToolCall({ tool: 'send_message', turnKind: 'interactive', target: 'telegram:owner' }),
+    { allow: true },
+  );
+});
+
+test('an owner-scheduled turn may call an owner tool with no approval', () => {
+  assert.deepEqual(
+    decideToolCall({ tool: 'send_message', turnKind: 'owner-scheduled', target: 'telegram:owner' }),
+    { allow: true },
+  );
+});
+
+test('an initiative turn may not call pay or sign_in at all', () => {
+  for (const tool of ['pay', 'sign_in']) {
+    const decision = decideToolCall({
+      tool,
+      turnKind: 'initiative',
+      target: 'shop:1',
+      approval: approval({ action: tool, target: 'shop:1' }),
+      now,
+    });
+    assert.equal(decision.allow, false);
+  }
+});
+
+test('an initiative turn needs an approval for every other owner tool', () => {
+  const decision = decideToolCall({
+    tool: 'share_file',
+    turnKind: 'initiative',
+    target: 'path=/a.pdf',
+  });
+  assert.equal(decision.allow, false);
+  assert.deepEqual(
+    decideToolCall({
+      tool: 'share_file',
+      turnKind: 'initiative',
+      target: 'path=/a.pdf',
+      approval: approval({ action: 'share_file', target: 'path=/a.pdf' }),
+      now,
+    }),
+    { allow: true },
+  );
 });
