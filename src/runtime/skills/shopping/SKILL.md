@@ -1,6 +1,6 @@
 ---
 name: shopping
-description: Find, compare, reorder, buy or return physical goods. Use for product choices, gifts, stock checks and shopping baskets. Use food-and-groceries for meal-based orders and ecommerce-operations for seller work.
+description: Find, compare, buy or return physical goods, not design or 3D work, food orders or bills. Use for product choices, gifts, stock checks and shopping baskets. Use food-and-groceries for meal-based orders and ecommerce-operations for seller work.
 ---
 
 # Shopping
