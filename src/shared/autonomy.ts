@@ -172,3 +172,48 @@ export function approvalCardText(card: ApprovalCard): string {
   }).format(new Date(card.expiresAt));
   return `Mute wants to use ${card.tool} on ${card.target}. It can do that until ${until}. If you refuse, nothing runs.`;
 }
+
+/*
+ * The store a turn asks for an approval. The runtime holds the port; the server implements it.
+ * Kept as an interface here so the decision and the asking can be read and tested together.
+ */
+export interface ApprovalPort {
+  grant(request: { action: string; target: string }): Promise<{
+    action: string;
+    target: string;
+    expiresAt: number;
+    used: boolean;
+  } | null>;
+  raise(request: { action: string; target: string; reason: string }): Promise<void>;
+}
+
+/*
+ * What an initiative turn carries into the gate for one call: a granted approval, or a card just
+ * raised so the owner can answer. Interactive and owner-scheduled turns ask nothing, and a tool
+ * that no approval can buy raises nothing.
+ */
+export async function approvalFor(
+  port: ApprovalPort,
+  request: { tool: string; turnKind: TurnKind; target: string; now?: number },
+): Promise<{ approval?: Approval }> {
+  if (request.turnKind !== 'initiative') return {};
+  const classification = classificationOf(request.tool);
+  if (classification === 'unattended') return {};
+  if (classification === 'never') return {};
+  const granted = await port.grant({ action: request.tool, target: request.target });
+  if (granted)
+    return {
+      approval: {
+        action: granted.action,
+        target: granted.target,
+        expiresAt: granted.expiresAt,
+        used: granted.used,
+      },
+    };
+  await port.raise({
+    action: request.tool,
+    target: request.target,
+    reason: `"${request.tool}" reaches outside the turn and nothing of the owner's started it.`,
+  });
+  return {};
+}

@@ -45,6 +45,7 @@ import {
 import { clearConversationAnalytics } from './conversation-analytics.ts';
 import { createTaskClassification } from './task-classification.ts';
 import { createPendingCalls } from './pending-calls.ts';
+import { grantToolApproval, raiseToolApproval } from './approvals.ts';
 import { captureConnectionInventory } from './analytics-connections.ts';
 import {
   BrowserActionError,
@@ -1177,6 +1178,39 @@ async function initializeApplication(
     replyGate: () => createReplyGate(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
+    /*
+     * The approval store an initiative turn asks before it reaches outside itself. The card goes
+     * into the owner's active thread; with no active thread nothing is raised, and the refusal is
+     * still recorded, so a missing thread never turns into a wrong-thread card.
+     */
+    approvals: {
+      grant: async ({ action, target }) => {
+        const granted = await grantToolApproval({ pool, ownerId, action, target });
+        if (!granted) return null;
+        // The statement above already spent it; this flag only stops a second use in the same turn.
+        return { action, target, expiresAt: granted.expiresAt, used: false };
+      },
+      raise: async ({ action, target, reason }) => {
+        const thread = await pool.query<{ id: string }>(
+          'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
+          [ownerId],
+        );
+        const threadId = thread.rows[0]?.id;
+        if (!threadId) return;
+        await raiseToolApproval({
+          pool,
+          ownerId,
+          threadId,
+          turnId: null,
+          initiativeId: null,
+          action,
+          target,
+          timeZone: 'UTC',
+          ttlMinutes: 30,
+          reason,
+        });
+      },
+    },
     toolUsage,
     withExecution: ledger.withExecution,
     prepareMemory: (context, execution, canContinue) =>

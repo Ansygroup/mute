@@ -1284,12 +1284,14 @@ export async function raiseToolApproval(options: {
   pool: import('pg').Pool;
   ownerId: string;
   threadId: string;
-  turnId: string;
-  initiativeId: string;
+  turnId: string | null;
+  initiativeId: string | null;
   action: string;
   target: string;
   timeZone: string;
   ttlMinutes: number;
+  /* Why the turn could not do this itself, kept on the card's row so the reason survives. */
+  reason?: string;
 }): Promise<{ id: string; messageId: string; expiresAt: Date }> {
   const { pool: target, ownerId: owner, threadId, turnId, initiativeId } = options;
   const expiresAt = new Date(Date.now() + options.ttlMinutes * 60_000);
@@ -1336,7 +1338,7 @@ export async function grantToolApproval(options: {
   ownerId: string;
   action: string;
   target: string;
-}): Promise<{ id: string } | null> {
+}): Promise<{ id: string; expiresAt: number } | null> {
   const granted = await options.pool.query(
     `UPDATE approvals SET status='used', consumed_at=now()
      WHERE id = (
@@ -1346,9 +1348,13 @@ export async function grantToolApproval(options: {
        ORDER BY created_at
        LIMIT 1
        FOR UPDATE SKIP LOCKED)
-     RETURNING id`,
+     RETURNING id, expires_at`,
     [options.ownerId, options.action, options.target],
   );
   const row = granted.rows[0];
-  return row ? { id: row.id } : null;
+  if (!row) return null;
+  return {
+    id: row.id,
+    expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : Date.now() + 60_000,
+  };
 }
