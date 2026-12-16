@@ -101,10 +101,14 @@ export function createPendingCalls(options: { pool: Pool; ownerId: string }) {
 
   async function clear(turnId: string) {
     await transaction(async (client) => {
-      await client.query(`DELETE FROM pending_tool_calls WHERE owner_id=$1 AND turn_id=$2`, [
-        ownerId,
-        turnId,
-      ]);
+      /*
+       * Refused rows stay: they are the record of what a turn wanted to do and could not, and
+       * clearing the turn's in-flight calls must not erase it.
+       */
+      await client.query(
+        `DELETE FROM pending_tool_calls WHERE owner_id=$1 AND turn_id=$2 AND status <> 'refused'`,
+        [ownerId, turnId],
+      );
     }, pool);
   }
 

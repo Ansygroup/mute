@@ -63,5 +63,25 @@ test(
       [turnId],
     );
     assert.equal(again.rows[0].n, 1);
+
+    // Clearing the turn's in-flight calls is what a resumed turn does; the refusal survives it.
+    await store.record(turnId, {
+      id: 'in-flight-1',
+      tool: 'read_source',
+      kind: 'read',
+      status: 'started',
+      attempt: 1,
+      idempotencyKey: 'key-2',
+    });
+    await store.clear(turnId);
+    const left = await pool.query(
+      'SELECT tool, status FROM pending_tool_calls WHERE owner_id=$1 AND turn_id=$2',
+      ['local-development', turnId],
+    );
+    assert.deepEqual(
+      left.rows.map((row) => row.tool),
+      ['send_message'],
+    );
+    assert.equal(left.rows[0].status, 'refused');
   },
 );
