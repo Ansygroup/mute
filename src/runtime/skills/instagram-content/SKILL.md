@@ -1,6 +1,6 @@
 ---
 name: instagram-content
-description: Instagram content drafts - Reel scripts and hooks, captions, carousels, stories, a weekly plan, profile and bio, replies to comments on the owner's own posts, repurposing and a post audit, plus a humanizer pass. Drafts only; never posts, follows or messages.
+description: Draft Instagram posts, Reels and captions; never sends a message to a person (that is outbound-messages). Covers Reel scripts and hooks, carousels, stories, a weekly plan, profile and bio, replies to comments on the owner's own posts, repurposing and a post audit, plus a humanizer pass. Drafts only; never posts, follows or messages.
 ---
 
 # Instagram content

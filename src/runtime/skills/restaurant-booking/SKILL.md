@@ -1,6 +1,6 @@
 ---
 name: restaurant-booking
-description: Reserve a table and report the confirmation. Use for OpenTable, Resy, Tock, TheFork, Yelp Reservations or a restaurant's own booking page, whether the restaurant is named or still to be chosen. Use events-and-leisure to choose where to eat.
+description: Reserve a table, not delivery orders or a restaurant's website. Use for OpenTable, Resy, Tock, TheFork, Yelp Reservations or a restaurant's own booking page, whether the restaurant is named or still to be chosen. Use events-and-leisure to choose where to eat.
 tools: browser
 ---
 

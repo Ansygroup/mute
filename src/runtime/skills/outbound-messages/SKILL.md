@@ -1,6 +1,6 @@
 ---
 name: outbound-messages
-description: Draft, check and send a message as the owner, or hand them words to send themselves. Use for replies, follow-ups, introductions, reminders and anything that goes out under the owner's name on email, chat or a phone channel. Use writing-and-content for prose nobody receives, and inbox for finding, sorting or cleaning a mailbox.
+description: Send a message as the owner, not a post or caption for a page; hand them words to send if they prefer. Use for replies, follow-ups, introductions, reminders and anything that goes out under the owner's name on email, chat or a phone channel. Use writing-and-content for prose nobody receives, and inbox for finding, sorting or cleaning a mailbox.
 tools: apps
 ---
 

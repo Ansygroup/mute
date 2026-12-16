@@ -1,6 +1,6 @@
 ---
 name: food-ordering
-description: Order food for delivery or pickup from a delivery site such as DoorDash, Uber Eats, Grubhub, Deliveroo, Wolt, iFood or a restaurant's own site. Use for a named restaurant, a specific dish, a reorder or an open "order me dinner". Use food-and-groceries for groceries and meal planning, and events-and-leisure for where to eat out.
+description: Order food for delivery or pickup, not a restaurant's website, menu design or table booking. Use for a named restaurant, a specific dish, a reorder or an open "order me dinner". Use food-and-groceries for groceries and meal planning, and events-and-leisure for where to eat out.
 tools: browser
 ---
 
