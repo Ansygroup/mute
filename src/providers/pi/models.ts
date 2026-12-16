@@ -63,6 +63,7 @@ import {
   discoveryCause,
   nativeCatalog,
 } from './model-catalog.ts';
+import { finalProviderBody } from '../../shared/provider-request.ts';
 
 const reconnectChatGpt = `Reconnect your ChatGPT account in ${appPages['/settings/models']}.`;
 
@@ -1205,6 +1206,33 @@ export async function createPiModelRuntime(
     refreshOnCreate: false,
     allowModelNetwork: false,
   });
+  // Every provider call on this road passes through here, so the body is finalized in the same
+  // Place the gateway finalizes it. Written on the runtime rather than at a call site because a
+  // Call site is what forgot: the gateway sent reasoning_effort low and this road sent none, so
+  // The same model answered on one road and came back empty on the other.
+  const finalizeBody = <Send extends (...args: never[]) => unknown>(send: Send): Send =>
+    ((target: { id?: string }, context: unknown, options: Record<string, unknown> = {}) =>
+      send(
+        target as never,
+        context as never,
+        {
+          ...options,
+          onPayload: async (payload: unknown) => {
+            const theirs = options.onPayload
+              ? await (options.onPayload as (body: unknown, model: unknown) => unknown)(
+                  payload,
+                  target,
+                )
+              : undefined;
+            const body = (theirs ?? payload) as Record<string, unknown> | undefined;
+            if (!body || typeof body !== 'object') return theirs;
+            return finalProviderBody(body, target?.id ?? '');
+          },
+        } as never,
+      )) as unknown as Send;
+  // Only the primitive is wrapped: completeSimple calls this.streamSimple, so wrapping both ran
+  // The body through here twice and a caller's one-shot payload hook fired on the later call too.
+  runtime.streamSimple = finalizeBody(runtime.streamSimple.bind(runtime));
   if (provider === 'anthropic') {
     const getAuth = runtime.getAuth.bind(runtime);
     runtime.getAuth = async (target, overrides) => {
