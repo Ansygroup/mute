@@ -708,3 +708,18 @@ Tests that fail on some runs and not others, with what the failure actually was.
 
 - **`tests/local-voice.test.ts`** (the `check-voice` job). Seen 2026-12-16 on run `49916604477`, branch `feat/approval-store`, 3,771 ms: `✖ tests/local-voice.test.ts` with `Assertion failed: (env_->execution_async_id()) == (0)`. That assertion comes from node's own async-hooks bookkeeping, not from this repository's code, and the same job was green twenty minutes earlier on the same branch in run `49913471042`. The change under test touched `approvals.ts`, `db.ts` and one test; no voice code was involved. If it appears again, it is not a flake any more and the test needs to be understood before anything merges on top of it.
 - **`tests/e2e.test.ts` "a step nobody asked for still waits for the approval card"** (shard 1). Seen 2026-12-16 on run `49918979660`, branch `feat/approval-store`: the test asserted the approvals table equalled exactly `[{NOD_schedule_pause, completed}]` and got a second row, `{codemode, pending}`, because the fixture model chose to try `codemode` as well. The model was not at fault and `codemode` is a real tool. The assertion was the defect: it pinned a list whose contents a model decides. It now asserts the invariant that matters, that the asked-for step completed and every other row is pending, without asserting a length or a tool set.
+
+## 21. Recorded 2026-12-17: what #817 actually landed
+
+`#817` was opened as the approval store and merged at `9157dbd4bc000e3cf860a0171329e1345b6e8225` with a description that said "not in this PR: wiring the gate to raise and consume". That description was wrong. The branch picked up the wiring commit while it was being prepared, and the review before merging read the CI run instead of the diff, so the second block landed unannounced.
+
+What is on `main` from that merge, verified by reading the files at the merge commit:
+
+- `src/shared/autonomy.ts` — `approvalCardText`, `ApprovalPort` and `approvalFor`. An initiative turn asks the store first: a granted approval for this action and target is spent on the call, and with no grant a card is raised.
+- `src/server/approvals.ts` — `raiseToolApproval` and `grantToolApproval`, the latter spending the row with `status='used', consumed_at=now()` and `FOR UPDATE SKIP LOCKED` in one statement.
+- `src/server/db.ts` — `target`, `initiative_id`, `expires_at`, `consumed_at` on `approvals`, additive.
+- `src/runtime/index.ts` and `src/server/composition.ts` — the port on the runtime context and its adapter, which raises into the owner's active thread and raises nothing when there is no active thread.
+
+The code is green: `tests/approval-wiring.test.ts`, `tests/approval-card.test.ts`, `tests/autonomy.test.ts` and `tests/autonomy-enforcement.test.ts` give 25 pass, 0 fail at that commit. Nothing is being reverted to make the description true; this section is the record.
+
+The rule that follows: before asking for a merge, send the diff stat and the file list. A description is a claim about a diff, and reading a green run does not check it.
