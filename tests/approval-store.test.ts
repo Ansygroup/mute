@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import pg from 'pg';
-import { raiseToolApproval, grantToolApproval } from '../src/server/approvals.ts';
 
 // An automatic turn that needs an owner tool raises a request that persists.
 // The owner answers it, and then exactly that tool and that target pass once.
@@ -23,8 +22,11 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
 
+    // Imported after the environment is set: approvals.ts imports db.ts, which reads
+    // DATABASE_URL when it is first loaded.
     const { pool, initializeDatabase } = await import('../src/server/db.ts');
     await initializeDatabase();
+    const { raiseToolApproval, grantToolApproval } = await import('../src/server/approvals.ts');
     const ownerId = 'local-development';
     const threadId = randomUUID();
     const turnId = randomUUID();
