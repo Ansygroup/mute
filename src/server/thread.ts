@@ -3132,6 +3132,18 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           Number(turn.restart_resumes) > 0,
         prompt: initialPrompt,
         background: turn.background,
+        /*
+         * The gate reads the turn's kind. A turn the owner started, or one his own schedule
+         * started, has him behind it; background work nobody asked for does not.
+         */
+        turnKind:
+          turn.source === 'schedule' ||
+          turn.source === 'task' ||
+          (turn as { task_id?: string | null }).task_id
+            ? ('owner-scheduled' as const)
+            : turn.background
+              ? ('initiative' as const)
+              : ('interactive' as const),
         ...(scheduleCache ? { scheduleCache } : {}),
         ...(routed ? { model: routed.selection } : {}),
         channel: String(turn.channel).split(':')[0],

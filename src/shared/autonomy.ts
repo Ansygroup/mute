@@ -1,0 +1,153 @@
+/**
+ * What Mute may do with nobody watching.
+ *
+ * One map, one axis: every tool the registry declares is either `unattended` (it may run on an
+ * initiative or a desk turn with no owner present), `owner` (it stops and asks), or `never` (it is
+ * refused outright on an initiative path, approval or not). Anything the map does not name is the
+ * owner's to approve, so a tool added later is closed until somebody classifies it - which is what
+ * `tests/autonomy.test.ts` enforces against the real registry.
+ *
+ * The list is closed on purpose. A watcher, a prompt or a model cannot promote a tool into
+ * unattended use; only an edit here can. Design: docs section 6, tickets A1 and A4.
+ */
+export type Autonomy = 'unattended' | 'owner' | 'never';
+
+/**
+ * The classification of every tool in the registry.
+ *
+ * The unattended half is what the design allows without a person: reading what is already
+ * connected, reading the public web, writing inside the execution workspace, preparing a draft
+ * that is not sent, and updating Mute's own memory, tasks and project memory. Everything that
+ * reaches another person, moves money, publishes, deletes owner data, changes a credential or
+ * cannot be checked afterwards is `owner`; `pay` and `sign_in` are `never`, because no initiative
+ * path may raise them at all.
+ */
+const classifications: Readonly<Record<string, Autonomy>> = {
+  // Reads: connected sources, the public web, the repository, Mute's own catalogs.
+  flights: 'unattended',
+  site_read: 'unattended',
+  skills: 'unattended',
+  read_source: 'unattended',
+  apps: 'unattended',
+  workspace_read: 'unattended',
+  browser: 'unattended',
+  // Mute's own record and the work it does inside the execution workspace.
+  memory: 'unattended',
+  task: 'unattended',
+  projects: 'unattended',
+  proactive_issue: 'unattended',
+  delegate: 'unattended',
+  // Exported and registered by the code path, not in toolDefinitions today; classified so it
+  // Cannot arrive unclassified when it is.
+  delegate_land: 'owner',
+  create_audio: 'unattended',
+  // Anything a third party sees, or that a person receives.
+  send_message: 'owner',
+  share_file: 'owner',
+  react_to_message: 'owner',
+  ask_user: 'owner',
+  // Owner data outside the workspace, account state, and the desktop hand.
+  files: 'owner',
+  manage_apps: 'owner',
+  mute: 'owner',
+  computer: 'owner',
+  browser_run: 'owner',
+  // The two that no unattended path may raise at all.
+  pay: 'never',
+  sign_in: 'never',
+};
+
+/** Whether the map names this tool itself, rather than falling back to the default. */
+export function isClassified(tool: string): boolean {
+  return Object.hasOwn(classifications, tool);
+}
+
+/** What this tool is allowed to do with nobody watching. Unknown names are the owner's. */
+export function classificationOf(tool: string): Autonomy {
+  return classifications[tool] ?? 'owner';
+}
+
+/** Whether a turn with no owner present may run this tool without asking. */
+export function mayRunUnattended(tool: string): boolean {
+  return classificationOf(tool) === 'unattended';
+}
+
+/*
+ * The approval a turn carries: what the owner said yes to, and what it was said about.
+ * An approval is spent once, so a second call cannot ride on the first one's yes.
+ */
+export interface Approval {
+  action: string;
+  target: string;
+  expiresAt: number;
+  used: boolean;
+}
+
+/*
+ * The three kinds of turn, named so the rule can be read and tested one kind at a time.
+ * interactive: the owner is in it, asking. owner-scheduled: a schedule he set started it.
+ * initiative: nothing of his started it, so it may only do what needs no one.
+ */
+export type TurnKind = 'interactive' | 'owner-scheduled' | 'initiative';
+
+export interface ToolCallRequest {
+  tool: string;
+  turnKind: TurnKind;
+  /** What this call acts on, so a yes cannot move to another target. */
+  target: string;
+  /** The approval this turn carries, when one was given. */
+  approval?: Approval | undefined;
+  /** Clock for the expiry check, so a test can move time without waiting. */
+  now?: number;
+}
+
+export type ToolCallDecision = { allow: true } | { allow: false; reason: string };
+
+const no = (reason: string): ToolCallDecision => ({ allow: false, reason });
+
+/*
+ * The one decision every tool call passes through, shared by the desk and the initiative.
+ * A turn with nobody in it runs only what reads or writes inside its own scope; anything that
+ * reaches outside needs an approval for this action and this target, unspent and unexpired.
+ */
+export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
+  const classification = classificationOf(request.tool);
+  if (classification === 'unattended') return { allow: true };
+  // The owner is behind an interactive or an owner-scheduled turn; nothing else runs there freely.
+  if (request.turnKind === 'interactive' || request.turnKind === 'owner-scheduled')
+    return { allow: true };
+  if (classification === 'never')
+    return no(`"${request.tool}" is never run by an initiative turn, approval or not.`);
+  const approval = request.approval;
+  if (!approval)
+    return no(
+      `"${request.tool}" reaches outside the turn. Nobody is in this turn and it carries no approval.`,
+    );
+  if (approval.action !== request.tool)
+    return no(`The approval was for "${approval.action}", not "${request.tool}".`);
+  if (approval.target !== request.target)
+    return no(`The approval was for "${approval.target}", not "${request.target}".`);
+  if (!request.target)
+    return no(`"${request.tool}" names no target, so no approval can bind to what it would do.`);
+  if (approval.used) return no(`The approval for "${request.tool}" was already spent.`);
+  if ((request.now ?? Date.now()) >= approval.expiresAt)
+    return no(`The approval for "${request.tool}" expired.`);
+  approval.used = true;
+  return { allow: true };
+}
+
+/*
+ * What a call acts on, read from the arguments the call itself names. A call whose arguments
+ * name nothing this can see has no target, and an approval cannot bind to it.
+ */
+const targetKeys = ['to', 'recipient', 'url', 'path', 'file', 'target', 'id', 'name'] as const;
+
+export function targetOf(params: unknown): string {
+  if (!params || typeof params !== 'object') return '';
+  const record = params as Record<string, unknown>;
+  for (const key of targetKeys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.length > 0) return `${key}=${value}`;
+  }
+  return '';
+}
