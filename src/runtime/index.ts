@@ -1928,7 +1928,12 @@ export function createAgentRuntime(dependencies: {
           const target = targetOf(params);
           const gate = decideToolCall({
             tool: name,
-            ownerPresent: !context.automatic,
+            /*
+             * A task turn exists because the owner asked for that work, directly or through a
+             * schedule he set, so he is in it. An automatic turn with no task behind it is the
+             * one nobody is in.
+             */
+            ownerPresent: !context.automatic || Boolean(context.taskContext),
             target,
           });
           if (!gate.allow) {
