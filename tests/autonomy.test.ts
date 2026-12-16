@@ -68,3 +68,12 @@ test('mayRunUnattended is true for exactly the unattended tools', () => {
     assert.equal(mayRunUnattended(name), classificationOf(name) === 'unattended', name);
   }
 });
+
+// The desktop hand: seeing the screen is reading.
+// Everything that moves the pointer, types, draws or ends a session reaches outside the turn.
+test('the desktop tools are classified the way the hand needs', () => {
+  assert.equal(classificationOf('desktop_observe'), 'unattended');
+  assert.equal(classificationOf('session_status'), 'unattended');
+  for (const tool of ['desktop_act', 'overlay_annotate', 'session_resume', 'session_stop'])
+    assert.equal(classificationOf(tool), 'owner', tool);
+});
