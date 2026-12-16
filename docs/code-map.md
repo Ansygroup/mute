@@ -488,14 +488,28 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 2. Desktop releases and signing: no published build, no signing identity of this project's own.
 3. `deployment/n8n/install.sh` (line 7: `releases='https://github.com/n8n-io/nod/releases'`) and `install.ps1` still install the upstream build and pin n8n's certificate.
 
-**Measured 2026-12-16: six capabilities, no free-tier path.** Each was exercised through the app on the
-free tier with a real fixture and its real output kept: a 623-byte PDF, a Word document, an MP3, an MP4, a
-text edit, and a page fetch. All six failed, and five of them failed with the product saying so in its own
-words: `requires a provider key in Settings to read the PDF`, `to open the Word document`, `a provider key for
-the transcription service`, `a video-viewing tool (requiring a provider key)`, and `a web-access provider key`
-for the page title, which it then offered to guess. The edit failed on the one-call cap and a `Tool choice is
-none` refusal from the fallback. So the wall is not a broken reader: on the free tier the attachments are not
-opened at all, and a report that counts these as regressions would be counting a missing key as a defect.
+**Measured 2026-12-16: six capabilities, and what the wall actually was.** Each was exercised through the app
+on the free tier with a real fixture and its real output kept: a 623-byte PDF, a Word document, an MP3, an MP4,
+a text edit, and a page fetch. All six failed at first, and the first reading of that was wrong in one place: the
+PDF and the Word file did not need a key at all, and the product said they did.
+
+**PDF and Word are fixed, and their own text comes back.** The extraction was always local
+(`src/shared/pdf-text.ts`, `src/shared/docx-text.ts` over `node:zlib`, read before the request is built in
+`src/runtime/document-text.ts`). Three things kept the text from arriving: the reader asked the store for an
+image, so a PDF was refused as `unavailable`; the extracted text landed on `text` while the request builder reads
+`documentText`; and `src/runtime/prompt.ts` told the model to answer `this needs a provider key in Settings`
+whenever it could not answer without a tool, which is how a missing key got blamed for a file that was never
+read. After the fixes the same two fixtures answer their own reference codes on the free tier: `QX-4417` in
+4,176 ms and `ZK-8823` in 2,603 ms.
+
+**What still needs a key or a model, and is not a reader defect:** audio transcription (`a provider key for the
+transcription service`), video (`a video-viewing tool`), and the page fetch (`a web-access provider key`, and it
+offered to guess the title rather than say it could not). The text edit failed on the one-call cap and a
+`Tool choice is none` refusal from the fallback, which is the cap and not the file.
+
+A lesson worth keeping in this map: the first pass reported five of six as "needs a key" because the reply said
+so. The reply said so because the prompt told it to. A capability verdict has to come from the code path that
+failed, not from the sentence the model used to describe it.
 
 **Structural gaps found while reading**
 
