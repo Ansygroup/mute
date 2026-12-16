@@ -59,3 +59,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/request-log.ts` — the [call] and [request] lines, per turn and per attempt. Ask: what a call cost and why it failed? §19
 - `src/server/request-queue.ts` — paces requests. Ask: why a request waited? §19
 - `src/server/initiative-candidates.ts` — what the initiative layer noticed, one row per finding. Ask: what did Mute notice and when? §22
+- `src/providers/deskdive/session.ts` — the desktop hand: one MCP child per turn, six tools, a timeout that kills it. Ask: how does Mute click on a real screen? §23
