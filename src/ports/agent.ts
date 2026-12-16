@@ -122,6 +122,8 @@ export interface RuntimeContext {
   prompt: string;
   audioCaption?: string;
   background?: boolean;
+  /* Which of the three turns this is; the autonomy gate reads this and nothing else. */
+  turnKind?: 'interactive' | 'owner-scheduled' | 'initiative';
   scheduleCache?: 'short' | 'long';
   model?: ModelSelection;
   modelChosen?: boolean;

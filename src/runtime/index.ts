@@ -1932,11 +1932,13 @@ export function createAgentRuntime(dependencies: {
              * Which of the three turns this is. A turn the owner is in, or one his own schedule
              * started, has him behind it; an automatic turn with no task behind it does not.
              */
-            turnKind: !context.automatic
-              ? 'interactive'
-              : context.taskContext
-                ? 'owner-scheduled'
-                : 'initiative',
+            turnKind:
+              context.turnKind ??
+              (!context.automatic
+                ? 'interactive'
+                : context.taskContext
+                  ? 'owner-scheduled'
+                  : 'initiative'),
             target,
           });
           if (!gate.allow) {
