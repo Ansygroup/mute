@@ -1853,6 +1853,10 @@ export function createAgentRuntime(dependencies: {
                 { id: attachment.id, mimeType: attachment.mimeType },
                 limit,
                 signal,
+                // A PDF and a Word file are application/*, and the reader's default is image/*.
+                // Measured 2026-12-16: with the default, a 623-byte PDF came back "unavailable"
+                // And the owner was told the file needs a provider key.
+                'application/',
               );
             } catch (error) {
               signal.throwIfAborted();

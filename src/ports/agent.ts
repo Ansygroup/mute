@@ -266,6 +266,10 @@ export interface RuntimeContext {
     file: { id: string; mimeType: string },
     maxBytes: number,
     signal: AbortSignal,
+    // Which stored types this read may return. The default is an image, because that is what the
+    // Caller wants nine times in ten; a document passes its own, or the guard refuses it as
+    // "This attachment is unavailable" and the turn loses a file that is sitting in the store.
+    kind?: string,
   ): Promise<Uint8Array>;
   readWorkspaceFile?(path: string, maxBytes: number): Promise<Uint8Array>;
   readProjectIndex?(): Promise<string>;

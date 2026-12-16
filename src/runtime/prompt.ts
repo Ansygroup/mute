@@ -523,7 +523,7 @@ function requestParts(
     ...(context.keylessModel
       ? {
           toolsUnavailable:
-            'No tool is available on this keyless free tier, and answering well without one is the job. Do not mention tools, keys or limits unless the request cannot be answered without a tool; then say once, plainly, that this needs a provider key in Settings, and offer the closest answer you can give without it.',
+            'No tool is available on this keyless free tier, and answering well without one is the job. When a request needs a tool, name the thing that is missing and nothing wider: say that this needs a provider key in Settings only when a key is what would have answered it, and when a file could not be read or a step failed, say that instead. Never answer with a key as the reason for something the request did not ask a provider for, and never guess what a file or a page contained.',
         }
       : {}),
     ...(context.spendingLimitReached ? { spendingLimitReached: context.spendingLimitReached } : {}),
