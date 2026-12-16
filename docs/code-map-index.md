@@ -58,3 +58,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/web/app.tsx` — the shell, routes and lazy pages. Ask: which page renders? §12
 - `src/server/request-log.ts` — the [call] and [request] lines, per turn and per attempt. Ask: what a call cost and why it failed? §19
 - `src/server/request-queue.ts` — paces requests. Ask: why a request waited? §19
+- `src/server/initiative-candidates.ts` — what the initiative layer noticed, one row per finding. Ask: what did Mute notice and when? §22

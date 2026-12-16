@@ -723,3 +723,10 @@ What is on `main` from that merge, verified by reading the files at the merge co
 The code is green: `tests/approval-wiring.test.ts`, `tests/approval-card.test.ts`, `tests/autonomy.test.ts` and `tests/autonomy-enforcement.test.ts` give 25 pass, 0 fail at that commit. Nothing is being reverted to make the description true; this section is the record.
 
 The rule that follows: before asking for a merge, send the diff stat and the file list. A description is a claim about a diff, and reading a green run does not check it.
+
+## 22. The initiative layer, in progress
+
+The design is outside this repository. What exists in the tree is one piece of stage B.
+
+- `src/server/initiative-candidates.ts` — `createInitiativeCandidates({ pool, ownerId })` with `initialize`, `record({ watcher, key, evidence })` and `list()`. The table `initiative_candidates` is unique on `(owner_id, watcher, key)`, so a finding seen again moves `last_seen` instead of adding a row. Nothing in the running product calls it yet: the watchers and the sweep are not built.
+- `tests/initiative-candidates.test.ts` — three sightings leave one row with `last_seen` moved, two keys leave two rows, and a second pass changes no count. It needs `TEST_DATABASE_URL` and skips without it.
