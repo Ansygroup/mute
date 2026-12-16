@@ -403,8 +403,8 @@ test(
     });
     await nod.settle();
     assert.deepEqual(await nod.query('SELECT enabled FROM schedules'), [{ enabled: false }]);
-    // The step the owner asked for completed, and nothing else did: a model that also tries
-    // another tool is legitimate, and that tool waits on its own card instead of going through.
+    // The step the owner asked for completed, and nothing else did.
+    // A model that also tries another tool is legitimate, and that tool waits on its own card.
     const rows = await nod.query<{ action: string; status: string }>(
       'SELECT action,status FROM approvals',
     );
