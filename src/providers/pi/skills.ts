@@ -50,9 +50,23 @@ export function createSkillLibrary(
         .join('')}.`,
     );
   const enabled = skills.filter((skill) => !skill.disableModelInvocation);
-  // A skill copied from another project carries its provenance in VENDOR.json, so the catalog says
-  // Where the guide came from without the copied guide itself being edited.
-  const vendorNote = (dir: string) => {
+  // A skill copied from another project carries its provenance in the one VENDOR.json index.
+  // The catalog then says where the guide came from without the copied guide being edited.
+  // A note inside the folder would change the hash that folder is pinned by.
+  // A per-skill file is still read when it exists, so a tree pinned the old way keeps working.
+  const vendorIndex = ((): Record<string, { note?: unknown }> => {
+    try {
+      const parsed = JSON.parse(readFileSync(resolve(roots[0], 'VENDOR.json'), 'utf8')) as {
+        skills?: Record<string, { note?: unknown }>;
+      };
+      return parsed.skills ?? {};
+    } catch {
+      return {};
+    }
+  })();
+  const vendorNote = (dir: string, name: string) => {
+    const fromIndex = vendorIndex[name]?.note;
+    if (typeof fromIndex === 'string' && fromIndex.trim()) return fromIndex.trim();
     try {
       const parsed: unknown = JSON.parse(readFileSync(resolve(dir, 'VENDOR.json'), 'utf8'));
       const note = (parsed as { note?: unknown }).note;
@@ -79,7 +93,7 @@ export function createSkillLibrary(
   return {
     core: excluded,
     catalog: enabled.map(({ name, description, baseDir }) => {
-      const note = vendorNote(baseDir);
+      const note = vendorNote(baseDir, name);
       return { name, description: note ? `${description.trim()} ${note}` : description.trim() };
     }),
     read(name: string, file = 'SKILL.md') {
