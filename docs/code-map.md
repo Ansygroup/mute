@@ -682,3 +682,9 @@ Read at `e43d44134` (2026-12-09 18:09), later than this map's anchor; every othe
 - Items 3, 5, 6 and 7 were not re-checked in this pass; treat their line numbers as of `e43d44134`.
 
 **The caps are published to the user now (2026-12-14).** `docs/src/content/docs/connect/models.mdx` names the numbers this section recorded: one reply every 45 seconds per address and 100 a day on the anonymous tier, and 20 requests a minute with 50 a day (1,000 after 10 credits) on OpenRouter's `:free` models, plus the fact that a turn made a median of two requests. The page is the user-facing half of items 1 and 2 below; the constants in `src/server/request-queue.ts` are the code half.
+
+## 20. Known flakes
+
+Tests that fail on some runs and not others, with what the failure actually was. A flake recorded here is not permission to merge over it: it is the reason to look again, and twice in a row means it is not a flake.
+
+- **`tests/local-voice.test.ts`** (the `check-voice` job). Seen 2026-12-16 on run `49916604477`, branch `feat/approval-store`, 3,771 ms: `✖ tests/local-voice.test.ts` with `Assertion failed: (env_->execution_async_id()) == (0)`. That assertion comes from node's own async-hooks bookkeeping, not from this repository's code, and the same job was green twenty minutes earlier on the same branch in run `49913471042`. The change under test touched `approvals.ts`, `db.ts` and one test; no voice code was involved. If it appears again, it is not a flake any more and the test needs to be understood before anything merges on top of it.
