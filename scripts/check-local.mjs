@@ -33,6 +33,8 @@ const step = (name, command, args, pattern) => {
 step('types', 'node_modules/.bin/bun', ['check', '--no-script'], /error TS\d+/g);
 step('lint', 'node_modules/.bin/oxlint', [], /^\s*x eslint\(/gm);
 step('format', 'node', ['scripts/check-format.mjs'], /\[warn\]/g);
+step('architecture', 'node', ['scripts/check-architecture.mjs'], /(violat|not allowed)/gi);
+step('capabilities', 'node', ['scripts/check-capabilities.mjs'], /(missing|failed|error)/gi);
 
 console.log(`\nresult: ${failed ? 'FAILED' : 'clean'}`);
 process.exit(failed ? 1 : 0);
