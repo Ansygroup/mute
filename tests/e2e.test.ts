@@ -403,9 +403,22 @@ test(
     });
     await nod.settle();
     assert.deepEqual(await nod.query('SELECT enabled FROM schedules'), [{ enabled: false }]);
-    assert.deepEqual(await nod.query('SELECT action,status FROM approvals'), [
-      { action: 'NOD_schedule_pause', status: 'completed' },
-    ]);
+    // The step the owner asked for completed, and nothing else did: a model that also tries
+    // another tool is legitimate, and that tool waits on its own card instead of going through.
+    const rows = await nod.query<{ action: string; status: string }>(
+      'SELECT action,status FROM approvals',
+    );
+    assert.ok(
+      rows.some((row) => row.action === 'NOD_schedule_pause' && row.status === 'completed'),
+      'the step the owner asked for did not complete',
+    );
+    for (const row of rows)
+      if (row.action !== 'NOD_schedule_pause')
+        assert.equal(
+          row.status,
+          'pending',
+          `a step nobody asked for completed instead of waiting on its card: ${row.action}`,
+        );
     assert.deepEqual(await nod.violations(), []);
   },
 );
