@@ -488,6 +488,15 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 2. Desktop releases and signing: no published build, no signing identity of this project's own.
 3. `deployment/n8n/install.sh` (line 7: `releases='https://github.com/n8n-io/nod/releases'`) and `install.ps1` still install the upstream build and pin n8n's certificate.
 
+**Measured 2026-12-16: six capabilities, no free-tier path.** Each was exercised through the app on the
+free tier with a real fixture and its real output kept: a 623-byte PDF, a Word document, an MP3, an MP4, a
+text edit, and a page fetch. All six failed, and five of them failed with the product saying so in its own
+words: `requires a provider key in Settings to read the PDF`, `to open the Word document`, `a provider key for
+the transcription service`, `a video-viewing tool (requiring a provider key)`, and `a web-access provider key`
+for the page title, which it then offered to guess. The edit failed on the one-call cap and a `Tool choice is
+none` refusal from the fallback. So the wall is not a broken reader: on the free tier the attachments are not
+opened at all, and a report that counts these as regressions would be counting a missing key as a defect.
+
 **Structural gaps found while reading**
 
 - `docs/src/content/docs/contribute/desktop-releases.mdx` is linked from `AGENTS.md:21`, `DEFERRED-WORK.md:13` and `desktop/README.md:7` but is not in the repository. All three links sit outside the Astro content tree, so the docs site build (which fails on a broken link) probably does not catch them; `unverified` whether any check does.
