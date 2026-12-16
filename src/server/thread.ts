@@ -2923,7 +2923,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           signal,
         ).catch((error: unknown) => {
           if (signal.aborted || dependencies.workspaceAvailable?.() !== false) throw error;
-          logFailure('attachment_staging_skipped', error, { threadId, turnId });
+          logFailure('attachment_staging_skipped', error, {
+            threadId,
+            turnId,
+            // Without the message the line said {"event":"attachment_staging_skipped","name":"Error"}
+            // And nothing else, so a file that never reached the workspace left no trace of why.
+            message: error instanceof Error ? error.message : String(error),
+          });
         });
         if (name) stagedFiles.set(upload.id, name);
         const source = items.find((item) => item.id === upload.id)?.source;
