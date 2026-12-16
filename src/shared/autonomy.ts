@@ -151,3 +151,24 @@ export function targetOf(params: unknown): string {
   }
   return '';
 }
+
+export interface ApprovalCard {
+  tool: string;
+  target: string;
+  expiresAt: number;
+  timeZone?: string;
+}
+
+/*
+ * What the owner reads on the card. He answers from this alone, so it says the tool, what it would
+ * act on, and when the offer ends, in words. No ids: an id he cannot judge is not a question.
+ */
+export function approvalCardText(card: ApprovalCard): string {
+  const until = new Intl.DateTimeFormat('en-GB', {
+    timeZone: card.timeZone ?? 'UTC',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(new Date(card.expiresAt));
+  return `Mute wants to use ${card.tool} on ${card.target}. It can do that until ${until}. If you refuse, nothing runs.`;
+}
