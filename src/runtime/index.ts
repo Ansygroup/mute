@@ -82,6 +82,7 @@ import { documentCharacters, documentTexts } from './document-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
+import { decideToolCall, targetOf } from '../shared/autonomy.ts';
 import { shorten } from '../shared/text.ts';
 import { logDroppedFinal } from '../shared/final-drop.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
@@ -1907,6 +1908,17 @@ export function createAgentRuntime(dependencies: {
         ...(context.readAudio ? { readAudio: context.readAudio } : {}),
         timeZone: context.timeZone,
         runTool: async (name, params, run, options) => {
+          /*
+           * The one gate: a turn with nobody in it may only read or write inside its own scope.
+           * Anything that reaches outside needs an approval bound to this action and this target,
+           * which this turn does not carry yet, so it is refused before its implementation runs.
+           */
+          const gate = decideToolCall({
+            tool: name,
+            ownerPresent: !context.automatic,
+            target: targetOf(params),
+          });
+          if (!gate.allow) throw new Error(gate.reason);
           const inner = sandboxTool(execution, workspace.path);
           const store = dependencies.pendingCalls;
           if (!store || options?.nested) {

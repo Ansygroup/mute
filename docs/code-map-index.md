@@ -28,6 +28,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/memory.ts` — the owner memory tree. Ask: where memory lives? §5
 - `src/server/memory-recall.ts` — selects the relevant part per request. Ask: why a memory was or was not included? §5
 - `src/runtime/tools.ts` — declares the agent tools and loads them on demand. Ask: which tools a turn has? §6
+- `src/shared/autonomy.ts` — what a turn may do with nobody in it, and what an approval binds. Ask: why was this tool call refused? §6
 - `src/shared/tool-declaration.ts` — the compact tool schema. Ask: how a tool is described to the model? §6
 - `src/providers/pi/index.ts` — the Pi runtime: the model call, retries, the turn call budget. Ask: where a model call is made and retried? §6
 - `src/server/models.ts` — the owner model connections and the free-tier endpoint. Ask: which model a turn uses? §7
