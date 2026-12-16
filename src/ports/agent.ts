@@ -229,6 +229,19 @@ export interface RuntimeContext {
     /** Why a document has no text: too large, not readable, or nothing in it. */
     documentTextError?: string;
   }>;
+  /**
+   * The web pages the owner linked, read in this process before the request is built.
+   * The free tier declares no tools and one call a turn, so a page the model can only open
+   * through a tool is a page it cannot read at all: measured 2026-12-16, the reply said the
+   * fetch needs a web-access provider key.
+   */
+  pages?: Array<{
+    url: string;
+    title?: string;
+    text?: string;
+    error?: string;
+    truncated?: boolean;
+  }>;
   emit(type: string, summary: string, event?: ExecutionEvent): Promise<void>;
   reply(
     text: string,

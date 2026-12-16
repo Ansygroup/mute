@@ -134,6 +134,7 @@ import { createFeedbackRedactor } from './feedback-redaction.ts';
 import { withFailureLog, type FailureLogSink } from './failure-log.ts';
 import { createPiMemoryCurator } from '../providers/pi/memory-curator.ts';
 import { createPublicLinkPreviewProvider } from '../providers/public-web/link-preview.ts';
+import { createPublicPageReader } from '../providers/public-web/page.ts';
 import { createPublicWeather } from '../providers/public-web/weather.ts';
 import { createGoogleFlights } from '../providers/google-flights.ts';
 import { createApiAnything } from '../providers/api-anything.ts';
@@ -1175,6 +1176,7 @@ async function initializeApplication(
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
   const runtime = createAgentRuntime({
     replyGate: () => createReplyGate(),
+    pageReader: createPublicPageReader(),
     agent: lanes ? laneAgent(ledger.agent(adapters.agent), lanes) : ledger.agent(adapters.agent),
     pendingCalls,
     toolUsage,
