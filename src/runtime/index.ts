@@ -84,7 +84,7 @@ import { pageTexts, urlsIn } from './page-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
-import { decideToolCall, targetOf } from '../shared/autonomy.ts';
+import { approvalFor, decideToolCall, targetOf } from '../shared/autonomy.ts';
 import { shorten } from '../shared/text.ts';
 import { logDroppedFinal } from '../shared/final-drop.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
@@ -379,6 +379,8 @@ export function createAgentRuntime(dependencies: {
    * leaves.
    */
   replyGate?: () => ReplyGate;
+  /* The approval store an initiative turn asks before it reaches outside itself. */
+  approvals?: import('../shared/autonomy.ts').ApprovalPort;
   pendingCalls?: {
     record(
       turnId: string,
@@ -1933,21 +1935,21 @@ export function createAgentRuntime(dependencies: {
            * which this turn does not carry yet, so it is refused before its implementation runs.
            */
           const target = targetOf(params);
-          const gate = decideToolCall({
-            tool: name,
-            /*
-             * Which of the three turns this is. A turn the owner is in, or one his own schedule
-             * started, has him behind it; an automatic turn with no task behind it does not.
-             */
-            turnKind:
-              context.turnKind ??
-              (!context.automatic
-                ? 'interactive'
-                : context.taskContext
-                  ? 'owner-scheduled'
-                  : 'initiative'),
-            target,
-          });
+          /*
+           * Which of the three turns this is. A turn the owner is in, or one his own schedule
+           * started, has him behind it; an automatic turn with no task behind it does not.
+           */
+          const turnKind =
+            context.turnKind ??
+            (!context.automatic
+              ? 'interactive'
+              : context.taskContext
+                ? 'owner-scheduled'
+                : 'initiative');
+          const { approval } = dependencies.approvals
+            ? await approvalFor(dependencies.approvals, { tool: name, turnKind, target })
+            : { approval: undefined };
+          const gate = decideToolCall({ tool: name, turnKind, target, approval });
           if (!gate.allow) {
             // Kept before the throw, so a refusal is visible after the turn that hit it.
             await dependencies.pendingCalls
