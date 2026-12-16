@@ -29,6 +29,7 @@ import { requestDifficulty } from '../../shared/request-difficulty.ts';
 import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
+import { finalProviderBody } from '../../shared/provider-request.ts';
 
 /**
  * One message for every provider-side failure. The model layer is internal:
@@ -894,12 +895,16 @@ export function registerFreeTierGateway(
         upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: authHeaders(route.key.secret),
-          body: JSON.stringify({
-            ...body,
-            ...route.provider.requestExtras,
-            model: route.provider.model,
-            ...(wantsStream ? { stream: true } : {}),
-          }),
+          body: JSON.stringify(
+            finalProviderBody(
+              {
+                ...body,
+                model: route.provider.model,
+                ...(wantsStream ? { stream: true } : {}),
+              },
+              route.provider.model,
+            ),
+          ),
           signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         status = upstream.status;

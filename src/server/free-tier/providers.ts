@@ -1,5 +1,6 @@
 import type { RequestDifficulty } from '../../shared/request-difficulty.ts';
 import type { FreeProvider } from './router.ts';
+import { requestExtrasFor } from '../../shared/provider-request.ts';
 
 // The free-tier provider chain, in the order the project owner asked for:
 // Google AI Studio (Gemini), then Groq, then the rest, with the keyless
@@ -90,7 +91,7 @@ export const freeTierChain: readonly FreeProvider[] = [
     // `reasoning_content` and `content` comes back null with finish_reason "length", which is
     // The same trap as a fast empty answer. Thinking off is the fastest setting and the one
     // Measured, so it is sent with every request rather than left to the caller.
-    requestExtras: { chat_template_kwargs: { enable_thinking: false } },
+    requestExtras: requestExtrasFor('nvidia/nemotron-3.5-lightning-30b-a3b'),
   },
   // Experimental only, not a default route: `liquid/lfm-3-1.7b:free` answered in 0.40 / 1.54 /
   // 0.83 s but with `content: null` every time, all of its 40 completion tokens spent on
@@ -138,7 +139,7 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Of 512, content empty every time; the same question with reasoning_effort low came back in
     // 64 tokens, content present, twice. Low is sent with every request rather than left to the
     // Caller, for the same reason the nvidia row turns thinking off.
-    requestExtras: { reasoning_effort: 'low' },
+    requestExtras: requestExtrasFor('openai/gpt-oss-20b'),
   },
   {
     name: 'groq',
