@@ -3137,7 +3137,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
          * started, has him behind it; background work nobody asked for does not.
          */
         turnKind:
-          turn.source === 'schedule'
+          turn.source === 'schedule' ||
+          turn.source === 'task' ||
+          (turn as { task_id?: string | null }).task_id
             ? ('owner-scheduled' as const)
             : turn.background
               ? ('initiative' as const)
