@@ -1,6 +1,10 @@
 name: check
 
 on:
+  # A manual run, so a commit can be checked on today's runner without a code change.
+  # Without it the only ways in are a pull request or a push to main, and a commit already
+  # on main cannot be checked again at all.
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
