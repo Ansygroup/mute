@@ -32,12 +32,10 @@ test(
     const turnId = randomUUID();
     const initiativeId = randomUUID();
     await pool.query('INSERT INTO threads(id,owner_id) VALUES($1,$2)', [threadId, ownerId]);
-    await pool.query('INSERT INTO turns(id,owner_id,thread_id,session_id) VALUES($1,$2,$3,$4)', [
-      turnId,
-      ownerId,
-      threadId,
-      randomUUID(),
-    ]);
+    await pool.query(
+      "INSERT INTO turns(id,owner_id,thread_id,session_id,source,prompt,status) VALUES($1,$2,$3,$4,'schedule','scheduled run','succeeded')",
+      [turnId, ownerId, threadId, randomUUID()],
+    );
 
     // Raised by an automatic turn: nothing to ask a person mid-turn, so it is stored.
     const raised = await raiseToolApproval({
