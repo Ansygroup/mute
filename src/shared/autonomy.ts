@@ -52,6 +52,14 @@ const classifications: Readonly<Record<string, Autonomy>> = {
   mute: 'owner',
   computer: 'owner',
   browser_run: 'owner',
+  // The desktop hand. Seeing the screen is reading.
+  // Anything that moves the pointer, types, draws on the overlay or ends a session is not.
+  desktop_observe: 'unattended',
+  session_status: 'unattended',
+  desktop_act: 'owner',
+  overlay_annotate: 'owner',
+  session_resume: 'owner',
+  session_stop: 'owner',
   // The two that no unattended path may raise at all.
   pay: 'never',
   sign_in: 'never',
