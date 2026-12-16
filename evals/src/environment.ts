@@ -84,7 +84,7 @@ async function provisionDatabase(root: string, provision: boolean) {
       'POSTGRES_DB=nod',
       '-p',
       `127.0.0.1:${port}:5432`,
-      'postgres:17-alpine',
+      'public.ecr.aws/docker/library/postgres:17-alpine',
     );
     if (started.exitCode)
       throw new Error(`Could not start the test database: ${started.stderr.trim().slice(0, 200)}`);

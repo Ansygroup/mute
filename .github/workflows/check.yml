@@ -102,8 +102,12 @@ jobs:
         shard: [1, 2, 3]
     name: check-shard (${{ matrix.shard }}/3)
     services:
+      # Pulled from the public ECR mirror of the Docker official library, not from Docker Hub.
+      # Anonymous Docker Hub pulls rate-limit (HTTP 429 from auth.docker.io), and when that
+      # happens the service container never starts, so every test job fails before it runs a
+      # test. The mirror serves the same tags and needs no credential.
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: nod
           POSTGRES_PASSWORD: nod_ci
@@ -445,7 +449,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: nod
           POSTGRES_PASSWORD: nod_ci
@@ -494,7 +498,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17-alpine
+        image: public.ecr.aws/docker/library/postgres:17-alpine
         env:
           POSTGRES_USER: nod
           POSTGRES_PASSWORD: nod_ci
