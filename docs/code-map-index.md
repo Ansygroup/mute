@@ -6,6 +6,8 @@ Measured 2026-12-15: the whole map is 32,299 tokens by Groq's own counter agains
 
 How to use it: find the row whose question matches, open the section it names, read that. If two rows could own it, take the one whose file is closer to the code that runs.
 
+A change that adds a file, or moves a responsibility from one file to another, updates this index and `docs/code-map.md` in the same change. The row and the map are how the next question is answered, so a stale row is a wrong answer with a citation.
+
 - `scripts/start.mjs` — prepares the local Postgres and environment, then runs the server. Ask: how a local run starts? §1
 - `src/server/index.ts` — the process entry: config, adapters, listen. Ask: what runs at boot? §1
 - `src/server/composition.ts` — the only place that picks providers and builds services and routes. Ask: which provider is selected, and where services are wired? §1
@@ -26,9 +28,10 @@ How to use it: find the row whose question matches, open the section it names, r
 - `src/shared/tool-declaration.ts` — the compact tool schema. Ask: how a tool is described to the model? §6
 - `src/providers/pi/index.ts` — the Pi runtime: the model call, retries, the turn call budget. Ask: where a model call is made and retried? §6
 - `src/server/models.ts` — the owner model connections and the free-tier endpoint. Ask: which model a turn uses? §7
-- `src/server/free-tier/providers.ts` — freeTierChain: the provider rows, their models and their per-request extras. Ask: who decides the provider order, and what is sent to each? §7
+- `src/server/free-tier/providers.ts` — freeTierChain: the provider rows and their models, in the owner's order. Ask: who decides the provider order? §7
 - `src/server/free-tier/router.ts` — cooldowns, quota learning and pickRoute. Ask: why a provider was skipped? §7
-- `src/server/free-tier/gateway.ts` — the free-tier HTTP door: builds the provider request body, relays the stream, fails over on an empty answer. Ask: who builds the body sent to a provider? §7
+- `src/shared/provider-request.ts` — `providerRequestExtras` and `finalProviderBody`: the one place a provider request body is finalized, called by the gateway and by the runtime's own call. Ask: who adds reasoning_effort and the token cap to a request? §7
+- `src/server/free-tier/gateway.ts` — the free-tier HTTP door: finalizes the body through `provider-request.ts`, relays the stream, fails over on an empty answer. Ask: who builds the body sent to a provider? §7
 - `src/server/free-tier/state-store.ts` — persists quota counters and cooldowns. Ask: what survives a restart? §7
 - `src/server/free-tier/fallback.ts` — which candidate the chain moves to and why. Ask: where a failover goes next? §7
 - `src/shared/model-quota.ts` — quota parsing and cooldown arithmetic. Ask: how a 429 becomes a wait? §7
