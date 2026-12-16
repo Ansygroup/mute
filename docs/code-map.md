@@ -2,9 +2,9 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-**Read this first: `docs/code-map-index.md`.** It is the entry point, one row per file (43 rows), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
+**Read this first: `docs/code-map-index.md`.** It is the entry point, one row per file (46 rows), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
 
-- Anchor: `main` at `1a1d19655` (2026-12-16, 09:10). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, and 20 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `531bafb9` (2026-12-16, 14:40). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, and 11 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -83,6 +83,8 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 
 **What a dispatch cost (new this pass, #708).** `src/server/dispatch-cost.ts:42` (`createDispatchCost`) reads what each worker of a dispatch spent rather than tracking it again: turns run, wall time and the cost already recorded on its model calls, returned as `workers` plus a `total` with a `running` flag so a total is not read as final while a worker is still going. Wired at `src/server/tasks.ts:33`; `#712` fixed the report ordering to sort on a tie that exists.
 
+**A capped turn is recorded as the cap (#808, 2026-12-16).** `src/shared/deferred-reply.ts` now tests `unfinishedReply` (`:42`) before `deferredReply` (`:25`), because a reply stopped at the model-call cap says both "the request is not finished" and "I will carry on from here", and `src/server/thread.ts` matched the promise phrase first. Measured 2026-12-15: five production turns were recorded as promises when every one of them had stopped at the cap. The order in that file is the fix: the specific phrase wins over the general one.
+
 ---
 
 ## 4. Prompt assembly and its fixed parts
@@ -120,6 +122,13 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 **Reply review, difficulty and the request journal (new this pass).** Three things now sit between the model and the wire. `src/server/reply-review.ts:58` (`reviewReply`) and `:127` (`reviewAnswerBody`) check a draft before it is sent or relayed, and the free-tier gateway calls `reviewAnswerBody` (`src/server/free-tier/gateway.ts:23`). `src/shared/request-difficulty.ts:58` classifies a request `light` / `standard` / `hard` and the gateway and the provider list both read it (`gateway.ts:25`, `free-tier/providers.ts:1`). `src/server/request-journal.ts` writes a redacted record of each request (`recordRequest` `:130`, `redactSecrets` `:155`, `journalFile` `:77`), called from `gateway.ts:24` as `journalRequest` / `journalRouting`. Also new: `src/shared/deferred-reply.ts` (`deferredReply` `:25`, `unfinishedReply` `:42`, used by `src/server/thread.ts:98`) and `src/shared/final-drop.ts` (`logDroppedFinal`, used by `src/runtime/index.ts:75`).
 
 **Reply timing and call placement (new this pass).** `src/shared/reply-timing.ts:16` (`replyTiming`) and `:25` (`anchorReply`) measure the wait between the first token and the first text, entered in `src/runtime/index.ts:9` and reported when the reply settles. `src/shared/turn-scope.ts` carries the turn id and the call index in `AsyncLocalStorage` (`enterTurn` `:10`, `nextCallIndex` `:15`, `currentTurnId`), entered at `src/runtime/index.ts:10` and read by `src/server/request-log.ts:28`, so one call line can be placed inside the turn that waited for it.
+
+**Why a PDF and a Word file answered "this needs a provider key" (#811, 2026-12-16).** Extraction was local all along: `src/shared/pdf-text.ts` loads `pdfjs-dist/legacy/build/pdf.mjs` on demand (`:10`) and `src/shared/docx-text.ts` reads the package with `inflateRawSync` from `node:zlib` (`:1`, `:33`), both before the request is built (`src/runtime/document-text.ts`). Three things kept the text from arriving, and each is a separate fix:
+
+- the reader asked the store for an image, so a PDF came back `unavailable`; the accepted media types now include `application/` (`src/runtime/index.ts`, the read path around `:1784`);
+- the extracted text landed on `text` while the request builder reads `documentText` (`173f4d46`);
+- `src/runtime/prompt.ts` told the model to answer "this needs a provider key in Settings" whenever it could not answer without a tool, so a missing key was blamed for a file that was never read. The rule is narrowed now: the key is named only when the failure is a key.
+  After the three, the same two fixtures answer their own reference codes on the free tier. **Correction to §15:** that block said the PDF and the Word file are read "over `node:zlib`"; true for the Word file, wrong for the PDF, which goes through `pdfjs-dist`. Recorded here rather than edited silently there, because §15 is the block the dev lead wrote and corrected in #812.
 
 ---
 
@@ -532,6 +541,9 @@ failed, not from the sentence the model used to describe it.
 - The soak harness (`scripts/soak.mjs`, `.github/workflows/soak.yml`, `soak-leg.yml`) has no entry in `docs/capabilities/catalog.json`: it was touched 19 times in the 24 hours to 2026-12-13 and no capability names it. Same shape as the site reader before #714.
 - The catalog's own taxonomy is uneven: 51 capabilities, 28 of them with a `spec`, across 17 distinct spec files. `Free-tier router` and `Browser`, two of the most-touched areas, have no spec at all.
 
+- Correction trail on the six-capability block below: it was written by #810 as "six capabilities, no free-tier path" and corrected by #812 after #811. The corrected version is the one in this file now; the first reading was wrong for the PDF and the Word file, which never needed a key, and right for the other four. One detail the corrected block still carries from the first: the extraction is described as "over `node:zlib`", which is the Word file's path and not the PDF's (see §4).
+- `src/shared/provider-request.ts` is the one place a provider request body is finalized, but it is not in the map's own §7 by name before this pass: the resolution block named it and the index row exists (`docs/code-map-index.md`), which is how the 2026-12-16 measurement found the gap between "the map says one place" and "the map names the file".
+
 ## 16. Weight
 
 What each subsystem costs to carry. Source weight at `728f9baff` (2026-12-09), Node 22, no `node_modules`; the runtime numbers come from the measure workflow (§13) and are labelled as such.
@@ -581,9 +593,11 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 
 **Weight at `132d47b58` (2026-12-15, this pass).** `node scripts/code-stats.mjs . --json`: 2,748 files, 642,027 lines; TypeScript 1,627 files and 434,250 lines. Since `f0f9732db` on 2026-12-14: +6 files and +1,603 lines, the new files being `src/shared/turn-budget.ts` and `src/shared/request-priority.ts` plus their tests. `node scripts/lazy-load-check.mjs --root .`: 736 files scanned (was 734), all five heavy deps still dynamic. Dependencies 50 and 52; tables 71; guides 203. Still unmeasured: install size, web bundle size, cold server load.
 
-**The map's own weight, and the index (2026-12-15).** `docs/code-map-index.md` states its own measurement: the whole map is 32,299 tokens by Groq's counter against an 8,000-token window on the free tier, so it cannot ride in one request, and the index stays under 1,500 tokens so that one row plus one section can. The index carries 42 rows, one per file, and is generated from this map. Source weight at `4d73c542d`: `node scripts/code-stats.mjs . --json` gives 2,761 files and 643,580 lines; TypeScript 1,639 files and 435,676 lines. `node scripts/lazy-load-check.mjs --root .`: 741 files scanned, all five heavy deps still dynamic. Still unmeasured here: install size, web bundle size, cold server load.
+**The map's own weight, and the index (2026-12-15).** `docs/code-map-index.md` states its own measurement: the whole map is 32,299 tokens by Groq's counter against an 8,000-token window on the free tier, so it cannot ride in one request, and the index stays under 1,500 tokens so that one row plus one section can. The index carries 46 rows, one per file, and is generated from this map. Source weight at `4d73c542d`: `node scripts/code-stats.mjs . --json` gives 2,761 files and 643,580 lines; TypeScript 1,639 files and 435,676 lines. `node scripts/lazy-load-check.mjs --root .`: 741 files scanned, all five heavy deps still dynamic. Still unmeasured here: install size, web bundle size, cold server load.
 
 **Weight at `1a1d19655` (2026-12-16, this pass).** `node scripts/code-stats.mjs . --json`: 2,763 files, 643,886 lines; TypeScript 1,641 files and 435,880 lines. Since `4d73c542d` on 2026-12-15: +2 files and +306 lines, the new file being `src/shared/provider-request.ts` and its test. `node scripts/dep-audit.mjs --root .`: 50 dependencies, 52 dev dependencies, the same five heavy deps must stay lazy; `node_modules` absent so install size is skipped. `node scripts/lazy-load-check.mjs --root .`: 742 files scanned (was 741), all five heavy deps still dynamic. Tables 71. Still unmeasured: install size, web bundle size, cold server load.
+
+**Weight at `531bafb9` (2026-12-16, second measurement the same day).** `node scripts/code-stats.mjs . --json`: 2,764 files, 644,028 lines; TypeScript 1,642 files and 435,986 lines. Since `1a1d19655`: +1 file and +142 lines, all of it in `src/runtime/index.ts`, `src/runtime/prompt.ts`, `src/shared/deferred-reply.ts` and their tests. `node scripts/lazy-load-check.mjs --root .`: 742 files scanned, unchanged, all five heavy deps still dynamic. Dependencies 50 and 52; tables 71. Still unmeasured: install size, web bundle size, cold server load.
 
 ## 17. What others do differently
 
