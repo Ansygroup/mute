@@ -9,7 +9,7 @@ import {
 } from '@earendil-works/pi-ai';
 import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { retryAssistantCall } from '@earendil-works/pi-ai/utils/retry';
-import { createPiModelRuntime } from './models.ts';
+import { createPiModelRuntime, finalizeProviderBodies } from './models.ts';
 import { failedBeforeAnswer } from './fallback.ts';
 import type { ModelAccess } from '../../ports/models.ts';
 import { lightestEffort, modelPricingSignature } from '../../shared/models.ts';
@@ -179,6 +179,10 @@ export function createPiMemoryCurator(options: {
         refreshOnCreate: false,
         allowModelNetwork: false,
       }));
+    // This road builds its own runtime when no access is resolved, so it has to be finalized
+    // Here: a runtime that skips it sends an empty tools array, and the provider refuses that
+    // Shape with a 400 that names a model instead of the field.
+    finalizeProviderBodies(runtime);
     await runtime.setRuntimeApiKey(options.provider, options.apiKey!);
     const model = (
       options.model

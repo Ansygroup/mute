@@ -1210,29 +1210,7 @@ export async function createPiModelRuntime(
   // Place the gateway finalizes it. Written on the runtime rather than at a call site because a
   // Call site is what forgot: the gateway sent reasoning_effort low and this road sent none, so
   // The same model answered on one road and came back empty on the other.
-  const finalizeBody = <Send extends (...args: never[]) => unknown>(send: Send): Send =>
-    ((target: { id?: string }, context: unknown, options: Record<string, unknown> = {}) =>
-      send(
-        target as never,
-        context as never,
-        {
-          ...options,
-          onPayload: async (payload: unknown) => {
-            const theirs = options.onPayload
-              ? await (options.onPayload as (body: unknown, model: unknown) => unknown)(
-                  payload,
-                  target,
-                )
-              : undefined;
-            const body = (theirs ?? payload) as Record<string, unknown> | undefined;
-            if (!body || typeof body !== 'object') return theirs;
-            return finalProviderBody(body, target?.id ?? '');
-          },
-        } as never,
-      )) as unknown as Send;
-  // Only the primitive is wrapped: completeSimple calls this.streamSimple, so wrapping both ran
-  // The body through here twice and a caller's one-shot payload hook fired on the later call too.
-  runtime.streamSimple = finalizeBody(runtime.streamSimple.bind(runtime));
+  finalizeProviderBodies(runtime);
   if (provider === 'anthropic') {
     const getAuth = runtime.getAuth.bind(runtime);
     runtime.getAuth = async (target, overrides) => {
@@ -1591,4 +1569,47 @@ export async function createPiModelRuntime(
     textModel,
     requestFacts: (message: AssistantMessage) => requestFacts.get(message),
   };
+}
+
+/** Runtimes whose provider bodies already pass through `finalProviderBody`. */
+const finalizedBodies = new WeakSet<object>();
+
+/**
+ * Send every provider body on this runtime through `finalProviderBody`.
+ *
+ * Every road that builds its own `ModelRuntime` has to call this, because a road that builds one
+ * and forgets is a road whose bodies skip the rule. Measured 2026-12-17 on soak leg 50070073378:
+ * the memory curator built a bare runtime and sent `tools: []` to text.pollinations.ai, which
+ * answers that shape with a 400 naming a model it does not serve, and the refusal read as our own
+ * bad model name for a whole leg. A runtime is wrapped once: a caller that passes its own runtime
+ * is not wrapped twice, and the payload hook a caller set still runs first.
+ */
+export function finalizeProviderBodies(runtime: {
+  streamSimple: (...args: never[]) => unknown;
+}): void {
+  if (finalizedBodies.has(runtime)) return;
+  const finalizeBody = <Send extends (...args: never[]) => unknown>(send: Send): Send =>
+    ((target: { id?: string }, context: unknown, options: Record<string, unknown> = {}) =>
+      send(
+        target as never,
+        context as never,
+        {
+          ...options,
+          onPayload: async (payload: unknown) => {
+            const theirs = options.onPayload
+              ? await (options.onPayload as (body: unknown, model: unknown) => unknown)(
+                  payload,
+                  target,
+                )
+              : undefined;
+            const body = (theirs ?? payload) as Record<string, unknown> | undefined;
+            if (!body || typeof body !== 'object') return theirs;
+            return finalProviderBody(body, target?.id ?? '');
+          },
+        } as never,
+      )) as unknown as Send;
+  // Only the primitive is wrapped: completeSimple calls this.streamSimple, so wrapping both ran
+  // The body through here twice and a caller's one-shot payload hook fired on the later call too.
+  runtime.streamSimple = finalizeBody(runtime.streamSimple.bind(runtime) as never) as never;
+  finalizedBodies.add(runtime);
 }
