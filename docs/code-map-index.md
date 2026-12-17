@@ -9,6 +9,8 @@ How to use it: find the row whose question matches, open the section it names, r
 A change that adds a file, or moves a responsibility from one file to another, updates this index and `docs/code-map.md` in the same change. The row and the map are how the next question is answered, so a stale row is a wrong answer with a citation.
 
 - `scripts/merge-pr.ts` — merges a PR by number with the PR title as the subject, refusing a head marker. Ask: how does a merge made from the command line read like a merge made by a person? §13
+- `scripts/soak.mjs` — the 24-hour soak's conversation loop, its capability passes and the patterns it reads as a provider refusal. Ask: what does a soak row mean, and what counts as congestion? §25
+- `.github/workflows/soak-leg.yml` — one leg of the soak: the key it expects, `--every 300`, and the boot it waits for. Ask: what did a soak leg actually run against? §25
 - `scripts/start.mjs` — prepares the local Postgres and environment, then runs the server. Ask: how a local run starts? §1
 - `src/server/index.ts` — the process entry: config, adapters, listen. Ask: what runs at boot? §1
 - `src/server/composition.ts` — the only place that picks providers and builds services and routes. Ask: which provider is selected, and where services are wired? §1
@@ -39,6 +41,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/shared/tool-declaration.ts` — the compact tool schema. Ask: how a tool is described to the model? §6
 - `src/providers/pi/index.ts` — the Pi runtime: the model call, retries, the turn call budget. Ask: where a model call is made and retried? §6
 - `src/server/models.ts` — the owner model connections and the free-tier endpoint. Ask: which model a turn uses? §7
+- `tests/free-tier-wiring.test.ts` — the free-tier row must call the gateway, and the assertion at `:133` that keeps the provider-direct default alive. Ask: which behaviour is a test holding in place? §25
 - `src/server/free-tier/providers.ts` — freeTierChain: the provider rows and their models, in the owner's order. Ask: who decides the provider order? §7
 - `src/server/free-tier/router.ts` — cooldowns, quota learning and pickRoute. Ask: why a provider was skipped? §7
 - `src/shared/provider-request.ts` — `providerRequestExtras` and `finalProviderBody`: the one place a provider request body is finalized, called by the gateway and by the runtime's own call. Ask: who adds reasoning_effort and the token cap to a request? §7
