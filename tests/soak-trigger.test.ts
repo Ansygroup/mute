@@ -24,3 +24,11 @@ test('editing this workflow is not itself a trigger', () => {
 test('a measurement can still be started by hand', () => {
   assert.match(workflow, /workflow_dispatch:/);
 });
+
+test('two legs never share the provider budget at the same time', () => {
+  // The anonymous tier allows one reply every 45 seconds per network. A per-run group let four legs
+  // Run at once on 2026-12-17 and each read the others' refusals as congestion, so the group is
+  // Shared and a later run waits instead of measuring something else's traffic.
+  assert.match(workflow, /concurrency:\s*\n\s*group: soak-provider-budget/);
+  assert.doesNotMatch(workflow, /group: soak-\$\{\{ github\.run_id \}\}/);
+});
