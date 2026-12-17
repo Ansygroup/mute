@@ -56,13 +56,13 @@ No key is required to start. If you have one, Mute uses it; the free tier is the
 
 The variables that matter, all optional:
 
-| Variable | What it does |
-| --- | --- |
-| `DATABASE_URL` | Postgres connection string. Set by `pnpm start`; set it yourself if you bring your own database. |
-| `NOD_DATA_ROOT` | Where local state lives. Default `.local`. Must be absolute if you set it. |
-| `PORT` | Port the server listens on. |
-| `NOD_AUTH_TOKEN` | Bearer token the HTTP API requires when it is set. |
-| `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY` | Container ceilings in Docker. |
+| Variable                                     | What it does                                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                               | Postgres connection string. Set by `pnpm start`; set it yourself if you bring your own database. |
+| `NOD_DATA_ROOT`                              | Where local state lives. Default `.local`. Must be absolute if you set it.                       |
+| `PORT`                                       | Port the server listens on.                                                                      |
+| `NOD_AUTH_TOKEN`                             | Bearer token the HTTP API requires when it is set.                                               |
+| `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY` | Container ceilings in Docker.                                                                    |
 
 The full env contract is `src/server/config.ts`.
 
