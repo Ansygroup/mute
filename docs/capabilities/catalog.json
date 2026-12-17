@@ -294,7 +294,7 @@
       "status": "working",
       "path": "src/server/trust.ts, trust-facts.ts, permission-rules.ts, approvals.ts",
       "test": "approvals, accounts",
-      "measurement": "87 trust references in approvals.test.ts (33 tests) and 64 tests in accounts.test.ts",
+      "measurement": "33 tests in approvals.test.ts and 64 tests in accounts.test.ts",
       "spec": null,
       "testCount": 152
     },
