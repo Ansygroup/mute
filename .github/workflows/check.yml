@@ -186,11 +186,18 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Tests beside the code (deployment and desktop)
-        timeout-minutes: 20
+      # Two steps, one directory each, so a red names the directory in the job's own step list
+      # Instead of reading as a failure of the main suite.
+      - name: Tests beside the code: deployment/release
+        timeout-minutes: 10
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
-            deployment/release/*.test.mjs desktop/test/*.test.mjs
+            deployment/release/*.test.mjs
+      - name: Tests beside the code: desktop/test
+        timeout-minutes: 10
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
+            desktop/test/*.test.mjs
 
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
