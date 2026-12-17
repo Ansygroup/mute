@@ -4,7 +4,15 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH
 umask 077
 
-releases='https://github.com/n8n-io/nod/releases'
+# This installer serves this repository and nothing else. Mute has no published release of its own
+# Yet, so the lookup below fails closed with a plain message instead of reaching for an upstream
+# Build: before 2026-12-18 this pointed at n8n-io/nod and installed that project.
+#
+# FIRST-RELEASE TASK: the certificate pin below, the update-source check and the bundle-id check
+# Still carry upstream's values. Replace the pin with Mute's own signing identity and the bundle id
+# With Mute's own app id in the release that first publishes a signed Mute build, and not before:
+# Until then they are unreachable, and removing them now would leave no signature check at all.
+releases='https://github.com/Ansygroup/mute/releases'
 legacy_update_source='https://internal.users.n8n.cloud/webhook/nod/desktop'
 certificate='82e4c9de30d80541d1c59c0d590537e4c0abf4a04cc34fde6217a0f9e47e1e2d'
 temporary=''
@@ -163,8 +171,11 @@ printf 'Finding the latest Nod release…\n'
 status=$(curl -q --proto '=https' --tlsv1.2 --head --silent --show-error \
   --max-time 30 --max-redirs 0 --dump-header "$temporary/latest.headers" \
   --output /dev/null --write-out '%{http_code}' \
-  "$releases/latest/download/$manifest_name") || fail 'The latest Nod release is unavailable.'
-[ "$status" = 302 ] || fail 'The latest Nod release is unavailable.'
+  "$releases/latest/download/$manifest_name") || fail 'The latest Mute release is unavailable.'
+if [ "$status" = 404 ]; then
+  fail 'Mute has no published release yet, so there is nothing to install. Build it from source with the instructions in README.md.'
+fi
+[ "$status" = 302 ] || fail 'The latest Mute release is unavailable.'
 redirect=$(awk 'tolower($1)=="location:" { sub(/\r$/, "", $2); print $2 }' "$temporary/latest.headers" | tail -n 1)
 case "$redirect" in
   "$releases/download/nod-v"*"/$manifest_name") tag=${redirect#"$releases/download/"}; tag=${tag%"/$manifest_name"} ;;
