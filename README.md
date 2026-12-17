@@ -24,8 +24,8 @@ through the anonymous tier of `text.pollinations.ai`. That is the path a strange
 and it is the one still being proven: the soak run that measures it has not yet recorded an
 answered turn. Two causes were found, an empty `tools` array that the provider refuses with a
 misleading "Invalid model or alias" error, and a long cooldown that one such refusal put on the
-only keyless provider; the first fix is on main and the second is in review. Until a soak leg
-reports answered turns, treat the free tier as unproven.
+only keyless provider, and both fixes are on main. Until a soak leg reports answered turns, treat
+the free tier as unproven.
 
 **Known limits.** The anonymous free tier answers one request every 45 seconds per network and
 about 100 replies a day per IP, so it cannot be a fast route and it is not meant to be. A model
