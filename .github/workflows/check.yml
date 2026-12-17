@@ -188,12 +188,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Two steps, one directory each, so a red names the directory in the job's own step list
       # Instead of reading as a failure of the main suite.
-      - name: Tests beside the code: deployment/release
+      - name: 'Tests beside the code: deployment/release'
         timeout-minutes: 10
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
             deployment/release/*.test.mjs
-      - name: Tests beside the code: desktop/test
+      - name: 'Tests beside the code: desktop/test'
         timeout-minutes: 10
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
