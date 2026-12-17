@@ -108,6 +108,13 @@ fixture is a page with a known sentence, a nav and a footer.
 - `src/shared/prompt-profile.ts` — two prompt profiles. The full prompt is 8,626 characters; `liteSystemPrompt()` is 1,175 and is used when a turn runs on a free-tier endpoint and the system prompt is the standard one (`src/providers/pi/index.ts:1351`). `isStandardSystemPrompt` recognises the standard prompt by its first line. The 8,626 figure predates `e43d44134` (#522), which drops 1,350 characters from the same prompt, so about 7,276 is the number to quote after that commit; `prompt-profile.ts` still carries the older one in its comment. `trimNotice(language, starved)` (`src/shared/trim-notice.ts`) is the one line the owner reads when a turn dropped older messages, in English and Arabic.
 - `src/runtime/prompt.ts` — `systemPrompt(workspace, skills, task, background, compact)` (38); `requestMemoryBudget = 2500`; `prepareSentMemory` / `forgetSentMemory` (dedupe of memory already sent in the session); `compactMemory` (1024); `memoryForPrompt`.
 - `src/runtime/skill-sections.ts` — skill list sections.
+- `src/runtime/skills/VENDOR.json` — the vendored index: for each skill copied from another repository, its
+  source URL, the upstream commit and a content hash over the skill folder. The hash is the published
+  `skills-lock.json` version 2 recipe (`src/shared/skill-hash.ts`, vectors in `tests/skill-hash.test.ts`), not
+  one of ours. `scripts/skill-catalog.ts --verify` recomputes every hash, compares the README's commit with the
+  index's, and exits non-zero on drift; `pnpm lint` runs it, so a ported guide that drifts from its source fails
+  CI. `--write` regenerates the index when a vendored skill is deliberately updated. 106 vendored skills at this
+  anchor, 97 skills of our own with nothing to pin.
 - `src/runtime/time-context.ts` — date and time formatting for the prompt.
 - `src/shared/untrusted.ts`, `src/runtime/untrusted.ts` — untrusted-content wrapping.
 - `src/shared/conversation-style.ts` — `conversationStyle`, `conversationLanguage`, `sourceWording`.
