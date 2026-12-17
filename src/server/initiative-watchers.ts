@@ -61,3 +61,41 @@ export async function findUnfinishedTurns(
     },
   }));
 }
+
+/*
+ * B3, A2: a task whose check time has passed and nobody has looked.
+ *
+ * `next_check` is the time the work itself said it would be worth looking again, so a value in the
+ * past means the moment came and nothing happened. A task with no check time is not due: it is
+ * waiting on a person, not on the clock.
+ */
+export const dueTaskSql = `
+  SELECT id, title, next_check, session_id
+    FROM tasks
+   WHERE owner_id = $1
+     AND state = 'open'
+     AND next_check IS NOT NULL
+     AND next_check < now()
+   ORDER BY next_check
+   LIMIT $2`;
+
+export const dueTaskWatcher = 'due-task';
+
+export async function findDueTasks(
+  pool: Pool | Rows,
+  ownerId: string,
+  limit = 20,
+): Promise<WatcherFinding[]> {
+  const { rows } = await pool.query(dueTaskSql, [ownerId, limit]);
+  return rows.map((row) => ({
+    watcher: dueTaskWatcher,
+    key: `task:${String(row.id)}`,
+    evidence: {
+      taskId: String(row.id),
+      title: typeof row.title === 'string' ? row.title : '',
+      nextCheck: row.next_check instanceof Date ? row.next_check.toISOString() : null,
+      sessionId:
+        row.session_id === null || row.session_id === undefined ? null : String(row.session_id),
+    },
+  }));
+}

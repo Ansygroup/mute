@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  dueTaskSql,
+  dueTaskWatcher,
+  findDueTasks,
   findUnfinishedTurns,
   unfinishedTurnSql,
   unfinishedTurnWatcher,
@@ -57,4 +60,34 @@ test('the query keeps the two failure prefixes and the anti-join that drops a la
   assert.match(unfinishedTurnSql, /\(l\.created_at, l\.id\) > \(u\.created_at, u\.id\)/);
   assert.match(unfinishedTurnSql, /u\.status = 'failed'/);
   assert.match(unfinishedTurnSql, /LIMIT \$2/);
+});
+
+test('a task past its check becomes one finding, keyed by the task', async () => {
+  const fake = pool([
+    {
+      id: 'task-1',
+      title: 'waiting on the bank reply',
+      next_check: new Date('2026-12-17T01:00:00.000Z'),
+      session_id: 'session-1',
+    },
+  ]);
+  const findings = await findDueTasks(fake, 'owner-1');
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0]!.watcher, dueTaskWatcher);
+  assert.equal(findings[0]!.key, 'task:task-1');
+  assert.deepEqual(findings[0]!.evidence, {
+    taskId: 'task-1',
+    title: 'waiting on the bank reply',
+    nextCheck: '2026-12-17T01:00:00.000Z',
+    sessionId: 'session-1',
+  });
+  assert.deepEqual(fake.calls[0]!.values, ['owner-1', 20]);
+});
+
+test('the due-task query keeps its clock condition, its open state and its owner scope', () => {
+  assert.match(dueTaskSql, /state = 'open'/);
+  assert.match(dueTaskSql, /next_check IS NOT NULL/);
+  assert.match(dueTaskSql, /next_check < now\(\)/);
+  assert.match(dueTaskSql, /owner_id = \$1/);
+  assert.match(dueTaskSql, /LIMIT \$2/);
 });
