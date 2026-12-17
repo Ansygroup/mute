@@ -64,8 +64,11 @@ in a file. Measured on 2026-12-17 against main `68d2a5fd` with `git merge-base o
 - The merge base is **empty for all 20** - `git merge-base` prints nothing, so they share no ancestor
   with main at all. Each sits 2,611 to 3,194 commits ahead of main on a history main does not contain:
   the branches were cut from the upstream lineage, not from this main.
-- Four of them are green on their own head - #778, #763, #729, #717 - which says the tests pass on
-  that other history, not that the change applies here.
+- Four of them were green on their own head - #778, #763, #729, #717 - which said the tests passed on
+  that other history, not that the change applied here. All four have since been re-created off main
+  and re-argued: #763 became #846 (merged `6d572c5d`), #778 became #848 (merged `b60d6bd6`), #729
+  became #850 (merged `fde09444`), and #717 was parked because the red it reverts is gone (see its
+  own entry below).
 
 What this means in practice: no rebase and no merge can carry any of these in. Each one that is still
 wanted has to be re-created as a fresh branch off current main carrying only its own change, with its
