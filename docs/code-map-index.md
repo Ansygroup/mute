@@ -44,7 +44,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `tests/free-tier-wiring.test.ts` — the free-tier row must call the gateway, and the assertion at `:133` that keeps the provider-direct default alive. Ask: which behaviour is a test holding in place? §25
 - `src/server/free-tier/providers.ts` — freeTierChain: the provider rows and their models, in the owner's order. Ask: who decides the provider order? §7
 - `src/server/free-tier/router.ts` — cooldowns, quota learning and pickRoute. Ask: why a provider was skipped? §7
-- `src/shared/provider-request.ts` — `providerRequestExtras` and `finalProviderBody`: the one place a provider request body is finalized, called by the gateway and by the runtime's own call. Ask: who adds reasoning_effort and the token cap to a request? §7
+- `src/shared/provider-request.ts` — `providerRequestExtras` and `finalProviderBody`: the one place a provider request body is finalized, called by the gateway, by the runtime's own call, and by every road that builds its own runtime through `finalizeProviderBodies`. Ask: who adds reasoning_effort and the token cap to a request? §7
 - `src/server/free-tier/gateway.ts` — the free-tier HTTP door: finalizes the body through `provider-request.ts`, relays the stream, fails over on an empty answer. Ask: who builds the body sent to a provider? §7
 - `src/server/free-tier/state-store.ts` — persists quota counters and cooldowns. Ask: what survives a restart? §7
 - `src/server/free-tier/fallback.ts` — which candidate the chain moves to and why. Ask: where a failover goes next? §7

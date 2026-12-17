@@ -44,7 +44,7 @@ import {
   type ResourceLoader,
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
-import { createPiModelRuntime } from './models.ts';
+import { createPiModelRuntime, finalizeProviderBodies } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
 
@@ -791,6 +791,8 @@ export function createPiAgent(options: {
             refreshOnCreate: false,
             allowModelNetwork: false,
           });
+      // The no-access road builds its own runtime, so the body rule is applied here too.
+      finalizeProviderBodies(runtime);
       if (!access) await runtime.setRuntimeApiKey(options.provider, options.apiKey!);
       const modelId =
         access?.definition.choice.id ||
