@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
 import { DeskDiveSession } from '../providers/deskdive/session.ts';
+import { createTurnMeter } from './turn-meter.ts';
 import { codingCli } from '../providers/coding-cli/relay.ts';
 import { delegateCode, landCode } from './coding-delegation.ts';
 import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
@@ -2790,6 +2791,7 @@ async function initializeApplication(
       },
       spendingLimit: ledger.reachedLimit,
       checkIn: ledger.checkIn,
+      turnMeter: createTurnMeter(pool, ownerId),
       sessionStretch: ledger.sessionStretch,
       scheduleCache: personal.scheduleCache,
       skipTurn: async (sourceId) =>

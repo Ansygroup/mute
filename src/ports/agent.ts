@@ -193,6 +193,18 @@ export interface RuntimeContext {
   memoryBrief?: MemoryBrief;
   learnedSkills?: Array<{ name: string; description: string }>;
   checkIn?: { budgetUsd: number; spentUsd: number; planUsd?: number };
+  /**
+   * What this session has already spent, read from our own records: the provider's token counts for
+   * the last recorded request, our own wall time, and today's counts. Recorded numbers only, and no
+   * remaining figure: what is left of a provider's budget is not something we can measure.
+   */
+  meter?: {
+    tokensIn: number | null;
+    tokensOut: number | null;
+    wallSeconds: number | null;
+    callsToday: number;
+    turnsToday: number;
+  };
   sessionCeiling?: SessionCeiling;
   spendingLimitReached?: { monthlyUsd: number };
   previousFailure?: string;

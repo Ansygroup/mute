@@ -18,6 +18,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/runtime/index.ts` — createAgentRuntime and runTurn: memory, the agent, tool results, the reply gate. Ask: what a turn does step by step? §3
 - `src/runtime/turn.ts` — the contract the tools see. Ask: what a tool receives? §3
 - `src/server/reply-gate.ts` — the gate a reply passes before the owner sees it. Ask: why a reply was held? §3
+- `src/server/turn-meter.ts` — the meter the model reads: recorded tokens, wall time, today's calls. Ask: what has this session actually spent, and why is there no remaining figure? §3
 - `src/runtime/prompt.ts` — the system prompt and the per-request body. Ask: what text the model is given? §4
 - `src/shared/prompt-profile.ts` — the fixed prompt text by profile. Ask: which prompt text is sent? §4
 - `src/runtime/document-text.ts` — extracts a PDF or Word file text before the request is built. Ask: how a document reaches the model? §4
