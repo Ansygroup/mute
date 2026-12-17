@@ -23,10 +23,11 @@ test.
 through the anonymous tier of `text.pollinations.ai`. That is the path a stranger lands on first,
 and it is the one that is not yet shown to work. A 5h46m soak run on 2026-12-17 sent 69 turns and
 0 of them answered: the log shows 3 provider calls in the whole run and 66 turns that never
-attempted one. Two causes were found and fixed, an empty `tools` array that the provider refuses
-with a misleading "Invalid model or alias" error, and a six-hour cooldown that one such refusal
-put on the only keyless provider. The measurement has not been re-run since those fixes landed,
-so treat the free tier as unproven until a soak leg reports answered turns.
+attempted one. Two causes were found. The first, an empty `tools` array that the provider
+refuses with a misleading "Invalid model or alias" error, is fixed on main. The second, a
+six-hour cooldown that one such refusal put on the only keyless provider, is fixed and in review.
+The measurement has not been re-run since, so treat the free tier as unproven until a soak leg
+reports answered turns.
 
 **Known limits.** The anonymous free tier answers one request every 45 seconds per network and
 about 100 replies a day per IP, so it cannot be a fast route and it is not meant to be. A model
@@ -34,8 +35,8 @@ key, or a ChatGPT sign-in, is the path for real use.
 
 ## Run it locally
 
-Requirements: Node 24.21 or newer (`engines` in `package.json`), pnpm 10.34, Docker, and about
-8 GB of memory. The defaults in `compose.yaml` are sized for 8 GB or less.
+Requirements: Node 24.21 or newer (`engines` in `package.json`), pnpm 10.34.5 (`packageManager`),
+Docker, and about 8 GB of memory. The defaults in `compose.yaml` are sized for 8 GB or less.
 
 ```sh
 git clone https://github.com/Ansygroup/mute.git
@@ -89,6 +90,8 @@ The short version: `src/server/` is the HTTP server, the runtime loop and the fr
 
 ## Licence and contributions
 
-Apache 2.0, in `LICENSE`. Issues and pull requests are welcome. A change is ready when
+Apache 2.0, in `LICENSE`. Mute is a modified fork of Nod (Apache 2.0, Copyright n8n GmbH), and
+`NOTICE` carries that attribution together with the third-party notices the tree depends on.
+Issues and pull requests are welcome. A change is ready when
 `pnpm check` passes and CI is green; pull requests that change behaviour need a test that fails
 before the change.
