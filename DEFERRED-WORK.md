@@ -75,3 +75,20 @@ fights something merged since.
 
 The other 16 stay parked: their premises are older than the four, and a diff nobody has re-argued is
 not worth merging.
+
+## #717, the per-call measurement revert - parked, because its red is gone
+
+#717 is a revert: it deletes `src/shared/reply-timing.ts`, `src/shared/turn-scope.ts`,
+`tests/call-line.test.ts`, `tests/reply-timing.test.ts` and 26 lines of `src/runtime/index.ts`
+(+1/-337). Its reason was a red on main: "main went red on 8d91a887, the merge of #715. The failing
+job is check-shard (1/3) ... on `tests/thread.test.ts:2428`: a message that arrives while another
+waits to retry still answers in order, once each".
+
+That premise is gone. Checked on main `68d2a5fd` on 2026-12-17: all four files exist, the test at
+`tests/thread.test.ts:2434` exists and is named exactly as the revert describes, and main's shard jobs
+run `tests/thread.test.ts` green on every head that night. Reverting now would delete working code to
+fix a red that no longer exists.
+
+It is parked here rather than merged or closed: the branch shares no ancestor with main, so it could
+not be merged as it stands, and whoever still wants the measurement line backed out should re-argue it
+against today's code instead of porting a revert of a December failure.
