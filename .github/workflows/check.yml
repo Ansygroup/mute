@@ -169,6 +169,36 @@ jobs:
       - if: matrix.shard == 1
         run: node scripts/perf-report.mjs --runs 1
 
+  # The shard job runs tests/*.test.ts and nothing else (scripts/test-shard.ts reads that one
+  # Directory), so the tests beside the code they cover were never executed by CI: a test that no
+  # Job runs is worse than no test, because it reads as evidence. This job runs the two directories
+  # That live next to what they test and fails the pull request when any file in them fails.
+  check-extras:
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    name: check-extras (deployment, desktop)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Two steps, one directory each, so a red names the directory in the job's own step list
+      # Instead of reading as a failure of the main suite.
+      - name: 'Tests beside the code: deployment/release'
+        timeout-minutes: 10
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
+            deployment/release/*.test.mjs
+      - name: 'Tests beside the code: desktop/test'
+        timeout-minutes: 10
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
+            desktop/test/*.test.mjs
+
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
@@ -196,18 +226,20 @@ jobs:
   # skipped required check counts as acceptable, so a red shard could reach main.
   check:
     if: always()
-    needs: [check-shard, check-skipped, check-live, check-voice]
+    needs: [check-shard, check-extras, check-skipped, check-live, check-voice]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every shard, the live browser tests and the skip ceiling must have passed
         env:
           SHARDS: ${{ needs.check-shard.result }}
+          EXTRAS: ${{ needs.check-extras.result }}
           LIVE: ${{ needs.check-live.result }}
           VOICE: ${{ needs.check-voice.result }}
           SKIPPED: ${{ needs.check-skipped.result }}
         run: |
           echo "check-shard: $SHARDS"
+          echo "check-extras: $EXTRAS"
           echo "check-live: $LIVE"
           echo "check-voice: $VOICE"
           echo "check-skipped: $SKIPPED"
@@ -216,7 +248,7 @@ jobs:
           # made every rebased branch red for a shard that never ran; run 48467257500 on #291 is the
           # reproduction. A real red is failure or timed_out, and those still stop the merge.
           fail() { echo "::error::$1"; exit 1; }
-          for pair in "shard:$SHARDS" "live:$LIVE" "voice:$VOICE" "skip ceiling:$SKIPPED"; do
+          for pair in "shard:$SHARDS" "extras:$EXTRAS" "live:$LIVE" "voice:$VOICE" "skip ceiling:$SKIPPED"; do
             name="${pair%%:*}"; result="${pair#*:}"
             case "$result" in
               success) ;;
