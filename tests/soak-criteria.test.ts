@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { capabilityOutcome } from '../scripts/soak.mjs';
+
+const cooling =
+  "I couldn't finish this. The model request failed: compatible / openai-fast: 503: " +
+  '{"message":"Every provider that can answer is busy right now. Try again in about 5 minutes.",' +
+  '"type":"service_unavailable","code":"cooling"} (HTTP 503) [request phase: response]';
+
+test('a provider refusal is not tested, not a pass and not the product breaking', () => {
+  const row = capabilityOutcome({ answer: cooling, ms: 31_507, intervalMs: 300_000 });
+  assert.equal(row.outcome, 'not tested');
+  assert.match(row.reason ?? '', /provider refused/i);
+  assert.match(row.code ?? '', /cooling/);
+  assert.match(row.answer ?? '', /couldn't finish this/);
+});
+
+test('a model failure that is not a refusal is a fail with its text', () => {
+  const row = capabilityOutcome({
+    answer: "I couldn't finish this. The model request failed: bad request",
+    ms: 1_000,
+    intervalMs: 300_000,
+  });
+  assert.equal(row.outcome, 'fail');
+  assert.match(row.answer ?? '', /couldn't finish this/);
+});
+
+test('an answer that is not a failure is a pass', () => {
+  const row = capabilityOutcome({
+    answer: 'The PDF contains one line: soak pdf ok.',
+    ms: 4_000,
+    intervalMs: 300_000,
+  });
+  assert.equal(row.outcome, 'pass');
+  assert.equal(row.slow, undefined);
+});
+
+test('a row slower than the leg interval is marked slow with its number', () => {
+  const row = capabilityOutcome({ answer: 'done', ms: 400_000, intervalMs: 300_000 });
+  assert.equal(row.outcome, 'pass');
+  assert.equal(row.slow, true);
+  assert.equal(row.ms, 400_000);
+});
+
+test('a row that was asked to show its result and did not is a fail', () => {
+  const row = capabilityOutcome({
+    answer: 'I wrote the file.',
+    ms: 2_000,
+    intervalMs: 300_000,
+    expect: /soak-edit\.txt/,
+  });
+  assert.equal(row.outcome, 'fail');
+  assert.match(row.reason ?? '', /did not show/i);
+});
+
+test('a row that shows its result passes the same check', () => {
+  const row = capabilityOutcome({
+    answer: 'Wrote it to /data/workspace/soak-edit.txt',
+    ms: 2_000,
+    intervalMs: 300_000,
+    expect: /soak-edit\.txt/,
+  });
+  assert.equal(row.outcome, 'pass');
+});
+
+test('a thrown error is a fail that carries the error', () => {
+  const row = capabilityOutcome({ error: new Error('POST /api/uploads -> 413'), ms: 10 });
+  assert.equal(row.outcome, 'fail');
+  assert.match(row.error ?? '', /413/);
+});
+
+test('the capability loops use the criterion instead of writing a pass themselves', () => {
+  const source = readFileSync(new URL('../scripts/soak.mjs', import.meta.url), 'utf8');
+  const writes = source.match(/outcome: 'pass'/g) ?? [];
+  // One in the criterion itself; none anywhere else, because that is how three refusals read as
+  // Three passes in the first leg.
+  assert.equal(writes.length, 1, `outcome: 'pass' is written ${writes.length} times`);
+  assert.equal(
+    (source.match(/\.\.\.capabilityOutcome\(\{/g) ?? []).length,
+    2,
+    'both loops spread its verdict into the row',
+  );
+});

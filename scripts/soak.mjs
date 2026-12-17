@@ -59,6 +59,52 @@ export const plannedExchanges = (minutes, everyMs) =>
 // Which, because a green job for either one hides the wrong story.
 export const answerFloor = 0.9;
 
+/**
+ * What a capability row is allowed to claim.
+ *
+ * A reply that says it could not finish is not a pass: the first version marked any text at all as
+ * `pass`, so three rows carried "The model request failed: 503 ... cooling" and read as three
+ * passes. A provider refusing is not the product breaking either - the leg was blocked before Mute
+ * could answer - so that row is `not tested` with the refusal in it. A row slower than the leg's own
+ * interval is a pass marked `slow` with its number, so a capability that only works after four
+ * minutes cannot hide inside a five minute cadence.
+ */
+export const MODEL_FAILURE = /couldn't finish this|model request failed|no provider can serve/i;
+export const PROVIDER_REFUSAL =
+  /service_unavailable|\bcooling\b|busy right now|no provider can serve|quota|rate.?limit|\b429\b|\b50[234]\b/i;
+
+export function capabilityOutcome({ answer, error, ms, intervalMs, expect } = {}) {
+  if (error) return { outcome: 'fail', error: String(error).slice(0, 200) };
+  const text = String(answer ?? '');
+  if (MODEL_FAILURE.test(text)) {
+    if (PROVIDER_REFUSAL.test(text))
+      return {
+        outcome: 'not tested',
+        reason: 'provider refused before Mute could answer',
+        // The text is capped for the row, so the code is carried on its own: a capped answer lost
+        // The word that says which refusal it was.
+        code:
+          /"code"\s*:\s*"([a-z_]+)"/i.exec(text)?.[1] ??
+          /cooling|service_unavailable|\b50[234]\b|\b429\b/i.exec(text)?.[0] ??
+          '',
+        answer: text.slice(0, 200),
+      };
+    return { outcome: 'fail', reason: 'the model failed', answer: text.slice(0, 200) };
+  }
+  if (expect instanceof RegExp && !expect.test(text))
+    return {
+      outcome: 'fail',
+      reason: 'the reply did not show the result the row asked for',
+      answer: text.slice(0, 200),
+    };
+  const row = { outcome: 'pass', answer: text.slice(0, 200) };
+  if (Number.isFinite(ms) && Number.isFinite(intervalMs) && ms > intervalMs) {
+    row.slow = true;
+    row.ms = ms;
+  }
+  return row;
+}
+
 // A provider that refused the calls is not a product failure: the leg was blocked before Mute could
 // Answer, so it gets its own reason and its own message. Quota has to account for at least as many
 // Exchanges as the leg lost (unsent or unanswered) before it can explain the shortfall.
@@ -264,9 +310,12 @@ async function capabilities() {
       );
       results.push({
         capability: kind,
-        outcome: 'pass',
         ms: Date.now() - started,
-        answer: answer.text.slice(0, 200),
+        ...capabilityOutcome({
+          answer: answer.text,
+          ms: Date.now() - started,
+          intervalMs: every,
+        }),
       });
     } catch (error) {
       results.push({
@@ -279,11 +328,16 @@ async function capabilities() {
     record({ kind: 'capability', ...results.at(-1) });
   }
   // An edit and a read-only browser task are asked in words, because the outcome is the reply.
-  for (const [capability, prompt] of [
-    ['edit', 'Write the words "soak edit ok" to a file called soak-edit.txt and tell me the path.'],
+  for (const [capability, prompt, expect] of [
+    [
+      'edit',
+      'Write the words "soak edit ok" to a file called soak-edit.txt and tell me the path.',
+      /soak-edit\.txt/i,
+    ],
     [
       'browser',
       'Open example.com in the browser and tell me its title. Do not click anything else.',
+      /example domain/i,
     ],
   ]) {
     const started = Date.now();
@@ -291,9 +345,13 @@ async function capabilities() {
       const answer = await turn(prompt);
       results.push({
         capability,
-        outcome: 'pass',
         ms: Date.now() - started,
-        answer: answer.text.slice(0, 200),
+        ...capabilityOutcome({
+          answer: answer.text,
+          ms: Date.now() - started,
+          intervalMs: every,
+          expect,
+        }),
       });
     } catch (error) {
       results.push({
