@@ -3,6 +3,9 @@ import test from 'node:test';
 import {
   dueTaskSql,
   dueTaskWatcher,
+  failedScheduleRunSql,
+  failedScheduleRunWatcher,
+  findFailedScheduleRuns,
   findDueTasks,
   findUnfinishedTurns,
   unfinishedTurnSql,
@@ -90,4 +93,45 @@ test('the due-task query keeps its clock condition, its open state and its owner
   assert.match(dueTaskSql, /next_check < now\(\)/);
   assert.match(dueTaskSql, /owner_id = \$1/);
   assert.match(dueTaskSql, /LIMIT \$2/);
+});
+
+test('a schedule run whose turn failed becomes one finding, keyed by the run', async () => {
+  const fake = pool([
+    {
+      run_id: 'run-1',
+      schedule_id: 'schedule-1',
+      title: 'morning check',
+      turn_id: 'turn-9',
+      scheduled_for: new Date('2026-12-17T05:00:00.000Z'),
+      created_at: new Date('2026-12-17T05:00:04.000Z'),
+      error: 'The model request failed.',
+      source_id: 'schedule:schedule-1:job-1',
+    },
+  ]);
+  const since = new Date('2026-12-17T00:00:00.000Z');
+  const findings = await findFailedScheduleRuns(fake, 'owner-1', since);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0]!.watcher, failedScheduleRunWatcher);
+  assert.equal(findings[0]!.key, 'schedule-run:run-1');
+  assert.deepEqual(findings[0]!.evidence, {
+    runId: 'run-1',
+    scheduleId: 'schedule-1',
+    title: 'morning check',
+    turnId: 'turn-9',
+    scheduledFor: '2026-12-17T05:00:00.000Z',
+    error: 'The model request failed.',
+    turnSourceId: 'schedule:schedule-1:job-1',
+  });
+  assert.deepEqual(fake.calls[0]!.values, ['owner-1', since, 20]);
+});
+
+test('the failed-run query joins the run to its own turn, and keeps the watermark', () => {
+  assert.match(
+    failedScheduleRunSql,
+    /JOIN turns u ON u\.id = r\.turn_id AND u\.owner_id = r\.owner_id/,
+  );
+  assert.match(failedScheduleRunSql, /u\.status = 'failed'/);
+  assert.match(failedScheduleRunSql, /r\.created_at >= \$2/);
+  assert.match(failedScheduleRunSql, /r\.owner_id = \$1/);
+  assert.match(failedScheduleRunSql, /LIMIT \$3/);
 });
