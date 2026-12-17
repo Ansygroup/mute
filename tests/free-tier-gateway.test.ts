@@ -17,7 +17,7 @@ import { REQUEST_OVER_BUDGET } from '../src/shared/request-budget.ts';
 import {
   AUTH_COOLDOWN_MS,
   FAILURE_COOLDOWN_MS,
-  KEYLESS_INVALID_MODEL_COOLDOWN_MS,
+  REQUEST_SHAPE_COOLDOWN_MS,
   RETIRED_MS,
   createRouterState,
   isFailoverStatus,
@@ -1159,7 +1159,7 @@ test('a request walks at most two roads and never asks the same provider twice',
   assert.match(refused.body, /tried once and none answered: a-keyless, then b-keyed/);
 });
 
-test('a provider that refuses its own model name is cooled for half an hour and the request walks on', async () => {
+test('a provider that refuses its own model name is cooled for two minutes and the request walks on', async () => {
   const calls: string[] = [];
   const fetchFn = (async (url: string) => {
     calls.push(url);
@@ -1185,11 +1185,10 @@ test('a provider that refuses its own model name is cooled for half an hour and 
   handle.close();
   delete process.env.B_KEY;
 
-  // A refused model name is not the thirty seconds a server error gets. This provider is keyless:
-  // Measured 2026-12-15, pollinations answers 400 naming its own upstream model while its /models
-  // Still lists the alias we send, so there is nothing of ours to repair and the road stays out for
-  // Six hours instead of returning every half hour to spend an attempt on the same 400. Not a day:
-  // The same road answered in 252 ms earlier that morning, so the refusal is intermittent.
+  // A refused model name is our request shape, not the provider being busy: the road answered 200
+  // Seconds earlier, and measured 2026-12-17 the same request without an empty tools array is a
+  // 200. It stays out for two minutes, enough to keep a retry loop off the provider and short
+  // Enough that a fixed request is not punished for the rest of the day.
   const state = createRouterState();
   const now = Date.now();
   const route = pickRoute([A], state, now)!;
@@ -1199,18 +1198,16 @@ test('a provider that refuses its own model name is cooled for half an hour and 
     { ok: false, status: 400, detail: 'Invalid model or alias: "x".' },
     now,
   );
-  assert.equal(pickRoute([A], state, now + 60 * 60_000), undefined, 'still out after an hour');
-  assert.equal(
-    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS - 60_000),
-    undefined,
-    'still out a minute before six hours',
+  assert.ok(
+    pickRoute([A], state, now + REQUEST_SHAPE_COOLDOWN_MS + 60_000),
+    'available again after the short guard',
   );
   assert.ok(
-    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS + 60_000),
-    'available again after six hours',
+    pickRoute([A], state, now + 60 * 60_000),
+    'one bad request does not close the road for an hour',
   );
 
-  // A keyed road keeps the half hour: there the alias may be ours to fix.
+  // A keyed road gets the same short guard: the refusal is the request, not the key.
   process.env.B_KEY = 'secret';
   const keyedState = createRouterState();
   const keyedRoute = pickRoute([B], keyedState, now)!;
@@ -1221,11 +1218,14 @@ test('a provider that refuses its own model name is cooled for half an hour and 
     now,
   );
   assert.equal(
-    pickRoute([B], keyedState, now + 29 * 60_000),
+    pickRoute([B], keyedState, now + REQUEST_SHAPE_COOLDOWN_MS - 1_000),
     undefined,
-    'still out inside half an hour',
+    'still out inside the guard',
   );
-  assert.ok(pickRoute([B], keyedState, now + 31 * 60_000), 'available again after it');
+  assert.ok(
+    pickRoute([B], keyedState, now + REQUEST_SHAPE_COOLDOWN_MS + 1_000),
+    'available again after it',
+  );
   delete process.env.B_KEY;
 });
 

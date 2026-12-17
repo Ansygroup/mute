@@ -59,7 +59,15 @@ export interface FreeProvider {
 }
 
 export type FailureReason =
-  'quota' | 'auth' | 'billing' | 'server' | 'network' | 'retired' | 'empty';
+  | 'quota'
+  | 'auth'
+  | 'billing'
+  | 'server'
+  | 'network'
+  | 'retired'
+  | 'empty'
+  /** Our own request shape was refused: not the provider being busy, so not a cooldown. */
+  | 'request-shape';
 
 /** Counters and cooldown for one (provider, model, key) triple. */
 export interface KeyState {
@@ -113,17 +121,18 @@ export const RETIRED_MS = 24 * 60 * 60_000;
 /** A provider that failed for reasons other than quota or auth. */
 export const FAILURE_COOLDOWN_MS = 30_000;
 
-/** A provider that rejected its own model name: out for half an hour, measured 2026-12-15. */
-export const INVALID_MODEL_COOLDOWN_MS = 30 * 60_000;
 /**
- * How long a keyless road that refuses its own model name stays out.
+ * How long a road stays out after a 400 that names a model it does not serve.
  *
- * Measured 2026-12-15: pollinations answered in 252 ms at 07:06 and refused with a 400 later the
- * Same morning, so the refusal is intermittent and a day-long retirement would close a road that
- * Works. Six hours, with one light probe inside it (COLD_PROBE_MS in the gateway), keeps the road
- * Out of a turn's attempts without pretending it is gone for good.
+ * That refusal is our request shape, not the provider being busy: measured 2026-12-17 against
+ * text.pollinations.ai, the same request without an empty `tools` array is a 200 and with it is
+ * 400 "Invalid model or alias". It used to be recorded as a provider failure, and a keyless road
+ * was written off for six hours: on soak leg 50070073378 one such 400 at 14:00:48 closed the only
+ * keyless road for the rest of a 5h46m leg, which made 3 provider calls and answered nothing.
+ * A guard of two minutes is enough to keep a retry loop off the provider and short enough that a
+ * fixed request is not punished for the rest of the day.
  */
-export const KEYLESS_INVALID_MODEL_COOLDOWN_MS = 6 * 60 * 60_000;
+export const REQUEST_SHAPE_COOLDOWN_MS = 2 * 60_000;
 /**
  * A provider that accepted the connection and then hung. The attempt cost the
  * Caller the whole ceiling, so the next message must not pay it again.
@@ -434,14 +443,11 @@ export function recordOutcome(
   // Seconds a server error gets: coming back to it inside that window is how one bad alias costs
   // Every turn of the afternoon.
   if (isInvalidModelFailure(outcome.status, outcome.detail)) {
-    entry.lastReason = 'server';
-    // A keyless road has no key of ours to repair and no alias of ours to update, so it stays out
-    // Longer than the half hour a keyed road gets, where the alias may be ours to fix. Measured
-    // 2026-12-15: pollinations answered 400 naming its own upstream model while its /models still
-    // Listed the alias we sent, and the same road had answered in 252 ms earlier that morning, so
-    // The window is six hours and the gateway probes it once inside that window.
-    entry.cooldownUntil =
-      now + (route.provider.keyEnv ? INVALID_MODEL_COOLDOWN_MS : KEYLESS_INVALID_MODEL_COOLDOWN_MS);
+    entry.lastReason = 'request-shape';
+    // A 400 that names a model is a fact about the request we sent, not about the provider's
+    // Health: the road answered 200 two seconds earlier. Recording it as provider downtime is
+    // What let one bad field close the free tier for a whole day.
+    entry.cooldownUntil = now + REQUEST_SHAPE_COOLDOWN_MS;
     return;
   }
   if (outcome.status === 401 || outcome.status === 403) {
