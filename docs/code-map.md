@@ -2,9 +2,9 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-**Read this first: `docs/code-map-index.md`.** It is the entry point, one row per file (47 rows), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
+**Read this first: `docs/code-map-index.md`.** It is the entry point, one row per file (68 rows as of 2026-12-17; this line said 47 for three passes after the index had grown, which is the stale line this pass found), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
 
-- Anchor: `main` at `531bafb9` (2026-12-16, 14:40). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, and 11 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `09eb2440` (2026-12-17, 09:13). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, 11 to `531bafb9`, and 89 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -464,11 +464,13 @@ It is a queue rule rather than a call-site rule on purpose: a fourth internal ca
 
 **The measure table says one word (2026-12-15/16, #801-#805).** `docs/measure.md` now carries a Verdict column with exactly one of six words — `pass`, `fail`, `unmeasured-quota`, `unmeasured-over-budget`, `unmeasured-no-key`, `unmeasured-unknown` — so a row written today and a row written next month say the same thing. Development rows reach the table and measure their own task peak, because a ceiling nothing can ever be measured against protects nothing; the older rows were backfilled to `unmeasured-unknown`. The harness is `.github/measure/run.sh` with baselines in `.github/measure/baselines.json`, and it runs the task phase for development as well as production.
 
+**The merge tool is in the repo now (2026-12-17).** `scripts/merge-pr.ts` merges a pull request by number from the command line (`--pr`, `--sha`, `--token-file`), takes the commit subject from the PR title, and refuses a head marker, so a merge made by a script reads like a merge made by a person.
+
 ---
 
 ## 14. Database table index
 
-Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns it. There is no migration directory, so the schema is the union of those statements. The set is 71 tables as of 2026-12-12 (`rg -o "CREATE TABLE IF NOT EXISTS [a-z_]+" src`); the newest is `artifact_versions` (`src/server/db.ts:235`).
+Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns it. There is no migration directory, so the schema is the union of those statements. The set is 75 tables as of 2026-12-17 (the four new ones are `initiative_actions`, `initiative_candidates`, `initiative_calls` and `initiative_sweeps`), and was 71 as of 2026-12-12 (`rg -o "CREATE TABLE IF NOT EXISTS [a-z_]+" src`); the newest is `artifact_versions` (`src/server/db.ts:235`).
 
 | Table                                                                                                                                                                                                                  | Owner                                  |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -627,6 +629,8 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 
 **Weight at `531bafb9` (2026-12-16, second measurement the same day).** `node scripts/code-stats.mjs . --json`: 2,764 files, 644,028 lines; TypeScript 1,642 files and 435,986 lines. Since `1a1d19655`: +1 file and +142 lines, all of it in `src/runtime/index.ts`, `src/runtime/prompt.ts`, `src/shared/deferred-reply.ts` and their tests. `node scripts/lazy-load-check.mjs --root .`: 742 files scanned, unchanged, all five heavy deps still dynamic. Dependencies 50 and 52; tables 71. Still unmeasured: install size, web bundle size, cold server load.
 
+**Weight at `09eb2440` (2026-12-17, this pass).** `node scripts/code-stats.mjs . --json`: 2,813 files, 651,445 lines; TypeScript 1,690 files and 442,366 lines. Since `531bafb9` on 2026-12-16: +49 files and +7,417 lines, the largest single day since 2026-12-08. It is the initiative subsystem (11 modules plus tests), the page reader (port, adapter, text), the desktop hand (provider and tools), and the autonomy map. `node scripts/lazy-load-check.mjs --root .`: 762 files scanned (was 742), all five heavy deps still dynamic. Dependencies 50 and 52; tables 75; guides 203. Still unmeasured: install size, web bundle size, cold server load.
+
 ## 17. What others do differently
 
 Only where it touches a subsystem above. Each entry says what that project does, and where Mute stands, so a change can be judged against a working alternative rather than an opinion.
@@ -774,3 +778,19 @@ DeskDive (`github.com/lymvista/DeskDive`, MIT, Rust) is the desktop hand: it see
 - The gate is not re-implemented for the hand: `runTool` in `src/runtime/index.ts` sends every declared tool through `decideToolCall` by name, and the six names are classified in `src/shared/autonomy.ts`.
 
 **Known limits, recorded not fixed.** Wayland is capture-only, so input works on X11 only. Targeting is by point or text query, not by app handle. macOS and Windows are untested by us.
+
+---
+
+---
+
+## 24. Recorded 2026-12-17, second pass: the 89 commits since `531bafb9`
+
+The delta is 89 commits, 50 files added, 39 changed, one deleted. Most of it is §22 and §23, which were written as the modules landed. What changed under an existing section, read at `09eb2440`:
+
+- **The free tier now answers under the lite system prompt, always.** `usesLitePrompt` (`src/providers/pi/index.ts`) returns true when the attempt is marked lite **or** the endpoint is the free tier's own base URL, and in both cases only when the system prompt is the standard one. The measurement is in the comment: the standard prompt is 4,912 characters and the lite one 1,175, so a free-tier attempt was spending 3,737 characters of a 16,000-character request on prompt before the owner's history. This replaces the old rule, where the lite prompt was the fallback after a provider refused for size or quota; a keyed provider keeps the full prompt, and a task or proactive prompt is never replaced. `tests/prompt-profile-choice.test.ts`.
+- **A provider that names a wait is taken at its word for a server or network failure, not only for 429 and 402.** `src/server/free-tier/router.ts`: when `outcome.retryAfterMs` is set the entry's cooldown is that number, with `lastReason` `network` for status 0 and `server` otherwise. Measured 2026-12-14: pollinations answered 503 with a wait, the router cooled for the default, and the next attempt asked again inside the window the provider had just named. Auth, billing and a retired model keep their own windows.
+- **Every request carries `ownerRef`.** `src/ports/agent.ts` puts a stable per-owner id on the request and `src/runtime/prompt.ts` includes it in the body. It is not a nonce: it is stable per owner and absent between turns of one conversation, so the free tier's request cache cannot answer one owner with another owner's cached reply when two owners share an opening line and a system prompt. `tests/prompt-owner-ref.test.ts`.
+- **The merge tool.** §13 above.
+- **`scripts/skill-catalog.ts` is checked against a published recipe.** `src/shared/skill-hash.ts` implements the open skills ecosystem's content-hash format (`skills-lock.json` version 2: every file but `metadata.json`, `.git`, `__pycache__`, `__pypackages__`; CRLF to LF in text files; sort by raw UTF-8 path bytes; path, NUL, byte length, NUL, content into one SHA-256; lowercase hex), so `--verify` recomputes hashes their tooling can check. The vectors live in `tests/skill-hash.test.ts`.
+
+**Not re-read this pass, so not claimed:** the `.github/workflows` changes (`check.yml`, `measure.yml`, `memory-curator-nightly.yml`, `soak-leg.yml`), the two Dockerfiles and `compose.yaml`, `scripts/merge-pr.ts` beyond its usage lines and its two refusals, `src/providers/pi/skills.ts`, and the four modified runtime files (`src/runtime/index.ts`, `desktop-tools.ts`, `page-text.ts`, `prompt.ts`) past the hunks named above. §15 carries them as unverified rather than as behaviour.

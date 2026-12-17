@@ -8,6 +8,7 @@ How to use it: find the row whose question matches, open the section it names, r
 
 A change that adds a file, or moves a responsibility from one file to another, updates this index and `docs/code-map.md` in the same change. The row and the map are how the next question is answered, so a stale row is a wrong answer with a citation.
 
+- `scripts/merge-pr.ts` — merges a PR by number with the PR title as the subject, refusing a head marker. Ask: how does a merge made from the command line read like a merge made by a person? §13
 - `scripts/start.mjs` — prepares the local Postgres and environment, then runs the server. Ask: how a local run starts? §1
 - `src/server/index.ts` — the process entry: config, adapters, listen. Ask: what runs at boot? §1
 - `src/server/composition.ts` — the only place that picks providers and builds services and routes. Ask: which provider is selected, and where services are wired? §1
