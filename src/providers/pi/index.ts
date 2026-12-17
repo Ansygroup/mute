@@ -47,6 +47,22 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
+
+/**
+ * Whether this attempt answers under the lite system prompt.
+ *
+ * A free-tier endpoint has 16,000 characters for the whole request and the full prompt is
+ * 8,626 of them, so the owner's history is what pays for it. A keyed provider has the room and
+ * keeps the full prompt, so its behaviour is unchanged. A prompt that is not the standard one
+ * (a task or proactive prompt) is never replaced.
+ */
+export function usesLitePrompt(
+  input: { litePrompt?: boolean; systemPrompt: string },
+  baseUrl?: unknown,
+) {
+  const freeAttempt = String(baseUrl ?? '').includes('/v1/free-tier/');
+  return (input.litePrompt === true || freeAttempt) && isStandardSystemPrompt(input.systemPrompt);
+}
 import { trainsOnPrompts } from '../../shared/no-training.ts';
 import { ALWAYS_KEPT_TOOLS } from '../../shared/request-budget.ts';
 import { cardTypeValues } from '../../shared/presentation.ts';
@@ -1506,13 +1522,14 @@ export function createPiAgent(options: {
       });
       if (browser) guidelines.push(browser);
       if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
-      // The full prompt is the default on every endpoint. The lite one is the fallback an
-      // Attempt uses after the provider refused the request for size or quota, and a task
-      // Prompt is never replaced.
-      const basePrompt =
-        input.litePrompt === true && isStandardSystemPrompt(input.systemPrompt)
-          ? liteSystemPrompt()
-          : input.systemPrompt;
+      // The full prompt is the default on every endpoint. A free-tier endpoint answers under
+      // The lite one: the full prompt is 8,626 characters of a 16,000 character request, which
+      // Leaves the owner's history almost no room. A keyed provider keeps the full prompt,
+      // Because it has the room and its behaviour must not change. A task prompt is never
+      // Replaced, and an attempt the caller marked lite still gets the lite prompt.
+      const basePrompt = usesLitePrompt(input, access?.definition.spec.baseUrl)
+        ? liteSystemPrompt()
+        : input.systemPrompt;
       const systemPrompt = guidelines.length
         ? `${basePrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
         : basePrompt;
