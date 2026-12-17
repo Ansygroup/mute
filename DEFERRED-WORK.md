@@ -30,28 +30,11 @@ requires `signing.mode` to be `artifact-signing`. Both also carry an
 published release, a signing identity of this project's own and an updated
 pinned certificate before any of those strings can change.
 
-## The initiative layer's separate queue (design D2)
+## The initiative layer's separate queue (design D2) - landed
 
-D1 landed: a reserved slice of ten model calls a day, admitted in one statement, and a digest that
-shows the queue when the slice is spent. D2 does not exist yet, and it is parked here rather than
-half-built, because its own done-when cannot be met by the kind of test the rest of the layer has.
-
-What D2 asks for: initiative turns run on their own pg-boss queue, lower priority than owner turns, so
-`localConcurrency: 1` on the `thread-drain` worker (`src/server/thread.ts`) cannot put an initiative
-turn in front of a person's message.
-
-**The proof it owes, in the design's own words:** with an initiative turn queued first, an owner
-message submitted second is answered first. That is an ordering claim about two real workers and two
-real queue rows, and a unit test over a fake queue would assert the thing it was written to assert
-rather than show it.
-
-**What the proof needs, and where it stands.** A Postgres with pg-boss, the real `startThreadWorkers`
-loop, two queues and a stubbed model that answers without a provider: the shape already exists in
-`tests/channel-stream-isolation.test.ts`, which runs the real worker against a real database. So the
-environment for it is available to us; what is missing is the work, not the capability. That is why
-this is parked as a scheduled item and not reported as blocked.
-
-**Until then,** no initiative turn is ever enqueued: the sweep has a manual route and no timer, and
-`MUTE_INITIATIVE` is off, so nothing can reach a queue at all. The ordering risk D2 exists to remove
-is therefore not live - which is exactly why the proof has to arrive with the change that makes it
-live, not after it.
+D2 shipped: `initiative-drain` is its own queue with its own worker at `localConcurrency: 1`,
+`claimTurns(threadId, lane)` keeps each lane to its own turns, and the ordering is proved by
+`tests/initiative-queue-live.test.ts` in the `check-live` job - two real queues, two real workers, an
+initiative job sent first and an owner job answered first. The queue and its worker are created only
+when `MUTE_INITIATIVE` is on, so the switch the owner holds is still the only thing between this code
+and a running loop.

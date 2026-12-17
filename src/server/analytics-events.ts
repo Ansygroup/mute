@@ -77,7 +77,7 @@ const modelConnectionProperties = z.object({
   method: z.enum(['api_key', 'subscription', 'oauth']),
 });
 const turnProperties = z.object({
-  source: z.enum(['user', 'schedule', 'event', 'resume', 'task']),
+  source: z.enum(['user', 'schedule', 'event', 'resume', 'task', 'initiative']),
   channel: z.enum(['web', 'telegram', 'whatsapp', 'other']),
   background: z.boolean(),
   work_type: z.enum(['immediate', 'scheduled', 'background']),
@@ -479,7 +479,9 @@ export const analyticsEvent = z.discriminatedUnion('event', [
         .object({
           status: z.enum(['asked', 'approved', 'declined', 'executed', 'expired', 'uncertain']),
           action_kind: z.enum(['app', 'browser', 'sign_in', 'settings', 'memory']),
-          source: z.enum(['user', 'schedule', 'event', 'resume', 'task']),
+          // Initiative turns never raise a confirmation, but the source travels as one union and a
+          // Second enum that disagreed with it would be a trap for the next reader.
+          source: z.enum(['user', 'schedule', 'event', 'resume', 'task', 'initiative']),
         })
         .strict(),
     })
