@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { capabilityOutcome } from '../scripts/soak.mjs';
+import { capabilityOutcome, turnOutcome } from '../scripts/soak.mjs';
 
 const cooling =
   "I couldn't finish this. The model request failed: compatible / openai-fast: 503: " +
@@ -81,4 +81,24 @@ test('the capability loops use the criterion instead of writing a pass themselve
     2,
     'both loops spread its verdict into the row',
   );
+});
+
+test('a turn whose reply is a refusal notice is not a successful turn', () => {
+  // The leg's own log: the server recorded a 503 for this turn, but the window check found no
+  // Refusal in range, the previous answer was undefined because it was the first turn, and the
+  // Notice was written down as ok: true with 390 characters.
+  assert.equal(turnOutcome(cooling, undefined, 0), 'quota');
+});
+
+test('a turn whose reply is a model failure that is not a refusal is a failed turn', () => {
+  assert.equal(
+    turnOutcome("I couldn't finish this. The model request failed: bad request", undefined, 0),
+    'failed',
+  );
+});
+
+test('a turn with a real answer is still ok, and a repeat is still a repeat', () => {
+  assert.equal(turnOutcome('4.', undefined, 0), 'ok');
+  assert.equal(turnOutcome('4.', '4.', 0), 'repeat');
+  assert.equal(turnOutcome('4.', '5.', 0), 'ok');
 });

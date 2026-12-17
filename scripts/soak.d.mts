@@ -33,3 +33,4 @@ export const capabilityOutcome: (row: {
   answer?: string;
   error?: string;
 };
+export const errorDetail: (error: unknown) => string;

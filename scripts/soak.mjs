@@ -69,12 +69,24 @@ export const answerFloor = 0.9;
  * interval is a pass marked `slow` with its number, so a capability that only works after four
  * minutes cannot hide inside a five minute cadence.
  */
+/**
+ * What a thrown error says, with the cause kept.
+ *
+ * `String(error)` on a `TypeError: fetch failed` drops the reason it failed: the browser row of the
+ * First leg is 16 characters of nothing to act on. Node puts the real code on `error.cause.code`.
+ */
+export const errorDetail = (error) =>
+  `${error?.message ?? String(error)}${error?.cause?.code ? ` (${error.cause.code})` : error?.cause?.message ? ` (${error.cause.message})` : ''}`.slice(
+    0,
+    200,
+  );
+
 export const MODEL_FAILURE = /couldn't finish this|model request failed|no provider can serve/i;
 export const PROVIDER_REFUSAL =
   /service_unavailable|\bcooling\b|busy right now|no provider can serve|quota|rate.?limit|\b429\b|\b50[234]\b/i;
 
 export function capabilityOutcome({ answer, error, ms, intervalMs, expect } = {}) {
-  if (error) return { outcome: 'fail', error: String(error).slice(0, 200) };
+  if (error) return { outcome: 'fail', error: errorDetail(error) };
   const text = String(answer ?? '');
   if (MODEL_FAILURE.test(text)) {
     if (PROVIDER_REFUSAL.test(text))
@@ -142,6 +154,10 @@ export const quotaRefusals = (text) =>
  */
 export const turnOutcome = (text, previousText, refused) => {
   if (refused > 0) return 'quota';
+  // The reply is read before the log is trusted. A turn whose answer says the model failed is not a
+  // Successful turn even when the log window caught no refusal: the first turn of the second leg was
+  // Written down as ok with 390 characters of "The model request failed: 503 ... cooling".
+  if (MODEL_FAILURE.test(text)) return PROVIDER_REFUSAL.test(text) ? 'quota' : 'failed';
   if (previousText !== undefined && text === previousText) return 'repeat';
   return 'ok';
 };
@@ -428,10 +444,13 @@ async function main() {
           ms: answer.ms,
           ok: false,
           replyChars: answer.text.length,
+          answer: answer.text.slice(0, 200),
           error:
             outcome === 'quota'
               ? 'the provider refused a call inside this turn, so the reply is its notice'
-              : 'the reply repeated the previous answer, so the model did not answer this turn',
+              : outcome === 'failed'
+                ? 'the reply reports a model failure'
+                : 'the reply repeated the previous answer, so the model did not answer this turn',
         });
       }
     } catch (error) {
