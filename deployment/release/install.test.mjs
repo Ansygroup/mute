@@ -288,8 +288,7 @@ test('CLI-INSTALL: rejected metadata, downloads, signatures and interrupted stag
         if (options.badUpdateSource) assert.match(result.stderr, /update service does not match/);
         // The signature check is the reason this installer may install anything at all. These two
         // Assertions keep it from degrading into "no check" while the pin still belongs to upstream.
-        if (options.badSignature)
-          assert.match(result.stderr, /signing certificate is missing/);
+        if (options.badSignature) assert.match(result.stderr, /signing certificate is missing/);
         if (options.wrongPin) assert.match(result.stderr, /signing identity does not match/);
         assert.equal(await readFile(join(state.target, 'previous'), 'utf8'), 'previous app');
         assert.equal(
