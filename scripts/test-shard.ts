@@ -33,6 +33,7 @@ export function assignShards(files: TestFile[], shards: number): string[][] {
  * The shards finish, so the daemon starts once instead of three times.
  */
 export const liveTests = [
+  'tests/initiative-queue-live.test.ts',
   'tests/browser-live.test.ts',
   // Bundles the bridge the way the image does and runs it, so it needs a browser as much as the
   // Live browser tests do, and it starts one daemon per run.

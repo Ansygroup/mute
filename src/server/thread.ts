@@ -84,6 +84,7 @@ import {
 import { isMessageReaction, reactionEmoji } from '../shared/emoji.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
+import { initiativeEnabled } from './initiative-slice.ts';
 import type { AgentReactionInput } from './agent-reactions.ts';
 import type { ChatConfirmationInput, ChatConfirmationResult } from './approvals.ts';
 import type { WorkConsumers } from './work-admission.ts';
@@ -120,6 +121,12 @@ import { createCardInteractions } from './card-interactions.ts';
 import { turnUsage, withinTurnUsage } from './turn-usage.ts';
 
 const queue = 'thread-drain';
+/*
+ * Initiative work runs on its own queue with its own worker (design D2), so a turn nobody asked for
+ * can never sit in front of a person's message on a worker with `localConcurrency: 1`. Both workers
+ * drain the same thread; the claim below is what keeps them out of each other's turns.
+ */
+export const initiativeQueue = 'initiative-drain';
 const cardInteractions = createCardInteractions(pool, ownerId);
 const turnLeaseMs = 60_000;
 const turnHeartbeatMs = 20_000;
@@ -323,7 +330,11 @@ function scheduleDelayedWake(threadId: string, startAfter: Date) {
   delayedDrains.set(threadId, timer);
 }
 
-export type TurnSource = 'user' | 'schedule' | 'event' | 'resume' | 'task';
+/**
+ * What started a turn. `initiative` is the one nobody asked for: it runs on its own queue (D2), it is
+ * refused while `MUTE_INITIATIVE` is off, and the claim below keeps it out of the owner's lane.
+ */
+export type TurnSource = 'user' | 'schedule' | 'event' | 'resume' | 'task' | 'initiative';
 export const ownerStarted = (turn = 'u') => `${turn}.source IN ('user','task','resume')`;
 export interface TurnRef {
   threadId: string;
@@ -588,14 +599,20 @@ export async function withTurnLock<T>(
 }
 
 let drainWorker: string | undefined;
+let initiativeWorker: string | undefined;
 
 export async function wakeThreadAt(client: PoolClient, at: Date) {
   await sendDrain(client, (await lockThread(client)).id, at);
 }
 
-async function sendDrain(client: PoolClient | undefined, threadId: string, startAfter?: Date) {
+async function sendDrain(
+  client: PoolClient | undefined,
+  threadId: string,
+  startAfter?: Date,
+  lane: DrainLane = 'owner',
+) {
   await boss.send(
-    queue,
+    lane === 'initiative' ? initiativeQueue : queue,
     { threadId },
     {
       ...(client
@@ -605,7 +622,13 @@ async function sendDrain(client: PoolClient | undefined, threadId: string, start
       retryLimit: 2,
     },
   );
-  if (!startAfter) afterCommit(client ?? {}, () => drainWorker && boss.notifyWorker(drainWorker));
+  if (!startAfter)
+    afterCommit(
+      client ?? {},
+      () =>
+        (lane === 'initiative' ? initiativeWorker : drainWorker) &&
+        boss.notifyWorker((lane === 'initiative' ? initiativeWorker : drainWorker)!),
+    );
   else afterCommit(client ?? {}, () => scheduleDelayedWake(threadId, startAfter));
 }
 
@@ -899,9 +922,21 @@ export async function enqueueTurn(prompt: string, options: EnqueueTurnOptions) {
           options.sourceId,
         ])
       ).rows[0].id as string;
-    await sendDrain(client, thread.id, options.startAfter);
+    await sendDrain(
+      client,
+      thread.id,
+      options.startAfter,
+      options.source === 'initiative' ? 'initiative' : 'owner',
+    );
     return id;
   };
+  /*
+   * Nothing enqueues initiative work while the flag is off: the queue exists, the code exists, and
+   * the switch is the owner's. A turn nobody asked for is the one kind that must never arrive by
+   * accident, so the refusal is here rather than at the caller.
+   */
+  if (options.source === 'initiative' && !initiativeEnabled())
+    throw new Error('Initiative work is off: set MUTE_INITIATIVE=1 to enqueue it.');
   const turnId = options.client ? await create(options.client) : await transaction(create, pool);
   if (!options.client) refresh();
   return turnId;
@@ -2077,6 +2112,31 @@ export async function startThreadWorkers(dependencies: ThreadDependencies) {
           await drainThread(threadId, dependencies);
       },
     ));
+  if (initiativeEnabled()) {
+    await boss.createQueue(initiativeQueue);
+    const startInitiative = async () =>
+      (initiativeWorker = await boss.work<{ threadId: string }>(
+        initiativeQueue,
+        {
+          localConcurrency: 1,
+          pollingIntervalSeconds: 0.5,
+          batchSize: 20,
+          burstWhenBatchFull: true,
+        },
+        async (jobs) => {
+          for (const threadId of new Set(jobs.map((job) => job.data.threadId)))
+            await drainThread(threadId, dependencies, 'initiative');
+        },
+      ));
+    if (dependencies.consumers)
+      await dependencies.consumers.register({
+        start: startInitiative,
+        stop: async (id) => {
+          await boss.offWork(initiativeQueue, { id, wait: true });
+        },
+      });
+    else await startInitiative();
+  }
   if (dependencies.consumers)
     await dependencies.consumers.register({
       start,
@@ -2088,7 +2148,10 @@ export async function startThreadWorkers(dependencies: ThreadDependencies) {
   else await start();
 }
 
-async function claimTurns(threadId: string) {
+/** `initiative` claims only turns nobody asked for; the owner lane claims everything else. */
+export type DrainLane = 'owner' | 'initiative';
+
+export async function claimTurns(threadId: string, lane: DrainLane = 'owner') {
   return transaction(async (client) => {
     if ((await lockThread(client)).id !== threadId) return [];
     const busy = await client.query(
@@ -2097,9 +2160,10 @@ async function claimTurns(threadId: string) {
     );
     const { rows } = await client.query(
       `SELECT * FROM turns u WHERE thread_id=$1 AND owner_id=$2 AND status='queued'
+       AND (u.source = 'initiative') = $3
        AND NOT EXISTS (SELECT 1 FROM turns d WHERE d.owner_id=$2 AND d.session_id=u.session_id AND d.status='queued' AND d.start_after>now())
        ORDER BY created_at,id FOR UPDATE`,
-      [threadId, ownerId],
+      [threadId, ownerId, lane === 'initiative'],
     );
     const sessions = new Set(busy.rows.map((row) => row.session_id as string));
     const claimed = rows.filter((row) => {
@@ -2234,13 +2298,17 @@ async function hasQueuedMessages(sessionId: string, channel: string) {
   );
 }
 
-async function drainThread(threadId: string, dependencies: ThreadDependencies) {
+async function drainThread(
+  threadId: string,
+  dependencies: ThreadDependencies,
+  lane: DrainLane = 'owner',
+) {
   if (stopping) return;
   await dependencies.taskChecks?.(threadId).catch(async (error) => {
     logFailure('task_check_failed', error, { threadId });
     await sendDrain(undefined, threadId, new Date(Date.now() + 60_000)).catch(() => {});
   });
-  const claimed = await claimTurns(threadId);
+  const claimed = await claimTurns(threadId, lane);
   if (claimed.length) refresh();
   for (const turn of claimed) {
     const execute = () => executeTurn(turn, dependencies);

@@ -339,7 +339,7 @@ export async function createApprovals(
     action: string,
     source: string,
   ) => {
-    if (!['user', 'schedule', 'event', 'resume', 'task'].includes(source)) return;
+    if (!['user', 'schedule', 'event', 'resume', 'task', 'initiative'].includes(source)) return;
     analytics?.({
       event: 'confirmation_changed',
       properties: {
