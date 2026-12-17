@@ -64,6 +64,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/initiative-candidates.ts` — what the initiative layer noticed, one row per finding. Ask: what did Mute notice and when? §22
 - `src/server/initiative-watchers.ts` — the watchers that notice with no model: an unfinished turn nobody came back to, an open task whose check time passed, a schedule run whose turn failed, a stalled loop, an untouched project item, and an owner message nothing answered. Ask: what does Mute notice on its own, and from which rows? §22
 - `src/server/initiative-closures.ts` — how a dismissal is stored and when a dismissed matter comes back. Ask: the owner said no to this once, why is it in front of him again? §22
+- `src/server/initiative-slice.ts` — the daily slice and the MUTE_INITIATIVE flag in front of the layer. Ask: can initiative spend a model call now, and what stops it eating the answer's slot? §22
 - `src/server/initiative-digest.ts` — whether the initiative layer speaks, and the four caps that keep it quiet. Ask: why did Mute say nothing, or why did it say this much? §22
 - `src/server/initiative-verify.ts` — the check runner: confirmed, contradicted, unknown, and why unknown is never success. Ask: did that action actually work, and what happens when the check cannot tell? §22
 - `src/server/initiative-actions.ts` — the action record with its expectation written before it runs. Ask: what did an initiative action expect to be true, and who wrote that before it acted? §22
