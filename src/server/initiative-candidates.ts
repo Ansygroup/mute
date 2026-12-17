@@ -48,6 +48,19 @@ export function createInitiativeCandidates(options: { pool: Pool; ownerId: strin
     return toCandidate(row);
   }
 
+  /**
+   * Puts a candidate back to open. A contradicted check is the one caller: the condition it
+   * reported is still true, so the matter is live again whether or not it was closed meanwhile.
+   */
+  async function reopen(finding: { watcher: string; key: string }): Promise<boolean> {
+    const result = await pool.query(
+      `UPDATE initiative_candidates SET state='open', last_seen=now()
+        WHERE owner_id=$1 AND watcher=$2 AND key=$3 AND state<>'open'`,
+      [ownerId, finding.watcher, finding.key],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
   async function list(): Promise<Candidate[]> {
     const rows = (
       await pool.query(
@@ -59,7 +72,7 @@ export function createInitiativeCandidates(options: { pool: Pool; ownerId: strin
     return rows.map(toCandidate);
   }
 
-  return { initialize, record, list };
+  return { initialize, record, reopen, list };
 }
 
 function toCandidate(row: Record<string, unknown>): Candidate {
