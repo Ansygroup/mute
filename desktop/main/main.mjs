@@ -74,7 +74,11 @@ import {
   macInstallerRunning,
   startDesktopUpdateChecks,
 } from './updates.mjs';
-import { connectFlatpakPortal, createFlatpakUpdater } from './flatpak-update.mjs';
+import {
+  connectFlatpakPortal,
+  createFlatpakUpdater,
+  flatpakUpdatesEnabled,
+} from './flatpak-update.mjs';
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
@@ -3727,7 +3731,7 @@ else {
         app.isPackaged &&
         !testInstall &&
         process.platform === 'linux' &&
-        process.env.FLATPAK_ID === 'io.n8n.Nod'
+        flatpakUpdatesEnabled()
       ) {
         updates = createFlatpakUpdater({
           connect: connectFlatpakPortal,

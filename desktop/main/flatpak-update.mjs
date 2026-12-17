@@ -8,12 +8,12 @@ const status = { running: 0, empty: 1, done: 2 };
 function refused(error) {
   if (/new permissions/i.test(error.message))
     return new Error(
-      'This update needs permissions your desktop has not granted yet. Install it with: flatpak install --user --reinstall io.n8n.Nod//stable',
+      `This update needs permissions your desktop has not granted yet. Install it with: flatpak install --user --reinstall ${MUTE_FLATPAK_ID}//stable`,
       { cause: error },
     );
   return /not\s*allowed/i.test(error.message)
     ? new Error(
-        'Your desktop does not let Nod update itself. Allow it in your privacy settings, or run flatpak permission-reset io.n8n.Nod and try again.',
+        `Your desktop does not let the app update itself. Allow it in your privacy settings, or run flatpak permission-reset ${MUTE_FLATPAK_ID} and try again.`,
         { cause: error },
       )
     : error;
@@ -95,6 +95,22 @@ export async function connectFlatpakPortal() {
         .finally(() => bus.close());
     },
   };
+}
+
+/** Mute's own flatpak id, which does not exist yet. */
+export const MUTE_FLATPAK_ID = 'io.mute.Mute';
+
+/**
+ * Whether the flatpak update path may run at all.
+ *
+ * It used to run whenever the app was packaged as upstream's flatpak, `io.n8n.Nod`, and then
+ * reinstalled that id from whichever remote serves it, which is another project's build. Mute
+ * publishes no flatpak of its own yet, so the path stays off until it does: the app runs, and it
+ * never replaces itself with something else. Both conditions have to hold, so turning the id on
+ * without turning the switch on still does nothing.
+ */
+export function flatpakUpdatesEnabled(env = process.env) {
+  return env.FLATPAK_ID === MUTE_FLATPAK_ID && env.MUTE_FLATPAK_UPDATES === 'on';
 }
 
 export function createFlatpakUpdater({
