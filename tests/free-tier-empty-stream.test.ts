@@ -8,8 +8,7 @@ import test from 'node:test';
 import Fastify from 'fastify';
 import { STATUS_PATH, registerFreeTierGateway } from '../src/server/free-tier/gateway.ts';
 import {
-  INVALID_MODEL_COOLDOWN_MS,
-  KEYLESS_INVALID_MODEL_COOLDOWN_MS,
+  REQUEST_SHAPE_COOLDOWN_MS,
   createRouterState,
   recordOutcome,
   pickRoute as rawPickRoute,
@@ -168,12 +167,12 @@ test('a keyless road that refuses its own model name stays out for six hours, no
     { ok: false, status: 400, detail: 'Invalid model or alias: "openai/gpt-6-luna:classic".' },
     now,
   );
-  assert.equal(keyless.state.lastReason, 'server');
-  assert.equal(pickRoute([A], state, now + 60 * 60_000), undefined, 'still out after an hour');
+  assert.equal(keyless.state.lastReason, 'request-shape');
   assert.ok(
-    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS + 1),
-    'back after the six-hour window',
+    pickRoute([A], state, now + REQUEST_SHAPE_COOLDOWN_MS + 1),
+    'back after the two-minute guard',
   );
+  assert.ok(pickRoute([A], state, now + 60 * 60_000), 'one bad request does not close an hour');
 
   // A keyed road keeps the short window: the alias there may be ours to fix.
   process.env.B_KEY = 'key-b';
@@ -186,8 +185,8 @@ test('a keyless road that refuses its own model name stays out for six hours, no
     now,
   );
   assert.ok(
-    pickRoute([B], keyedState, now + INVALID_MODEL_COOLDOWN_MS + 1),
-    'the keyed road returns after half an hour',
+    pickRoute([B], keyedState, now + REQUEST_SHAPE_COOLDOWN_MS + 1),
+    'a keyed road gets the same short guard',
   );
   delete process.env.B_KEY;
 });

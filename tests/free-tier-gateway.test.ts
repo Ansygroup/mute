@@ -17,7 +17,7 @@ import { REQUEST_OVER_BUDGET } from '../src/shared/request-budget.ts';
 import {
   AUTH_COOLDOWN_MS,
   FAILURE_COOLDOWN_MS,
-  KEYLESS_INVALID_MODEL_COOLDOWN_MS,
+  REQUEST_SHAPE_COOLDOWN_MS,
   RETIRED_MS,
   createRouterState,
   isFailoverStatus,
@@ -1199,15 +1199,13 @@ test('a provider that refuses its own model name is cooled for half an hour and 
     { ok: false, status: 400, detail: 'Invalid model or alias: "x".' },
     now,
   );
-  assert.equal(pickRoute([A], state, now + 60 * 60_000), undefined, 'still out after an hour');
-  assert.equal(
-    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS - 60_000),
-    undefined,
-    'still out a minute before six hours',
+  assert.ok(
+    pickRoute([A], state, now + REQUEST_SHAPE_COOLDOWN_MS + 60_000),
+    'available again after the short guard',
   );
   assert.ok(
-    pickRoute([A], state, now + KEYLESS_INVALID_MODEL_COOLDOWN_MS + 60_000),
-    'available again after six hours',
+    pickRoute([A], state, now + 60 * 60_000),
+    'one bad request does not close the road for an hour',
   );
 
   // A keyed road keeps the half hour: there the alias may be ours to fix.
