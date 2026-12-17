@@ -33,7 +33,6 @@ export function assignShards(files: TestFile[], shards: number): string[][] {
  * The shards finish, so the daemon starts once instead of three times.
  */
 export const liveTests = [
-  'tests/initiative-queue-live.test.ts',
   'tests/browser-live.test.ts',
   // Bundles the bridge the way the image does and runs it, so it needs a browser as much as the
   // Live browser tests do, and it starts one daemon per run.
@@ -50,7 +49,15 @@ export const liveTests = [
  * Runtime: they start a process and read what it did. They run in the live job for the same reason
  * The browser tests do, and they are listed separately so the browser list stays measurable.
  */
-export const runtimeTests = ['tests/workspace-local-live.test.ts'];
+/**
+ * D2's ordering proof needs a real Postgres and a real pg-boss, and no browser, so it belongs with
+ * The runtime tests rather than in the browser list - which is measured from the files that import
+ * The browser environment and would count this one as drift.
+ */
+export const runtimeTests = [
+  'tests/workspace-local-live.test.ts',
+  'tests/initiative-queue-live.test.ts',
+];
 
 /**
  * Tests that load the local voice runtime. onnxruntime aborts the whole process when it is loaded
