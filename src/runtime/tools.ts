@@ -58,6 +58,7 @@ import { createPageDiffer } from './browser-diff.ts';
 import { landedNotice } from './landed-check.ts';
 import { typedNotice } from './typed-check.ts';
 import { runBrowserScript } from './browser-run.ts';
+import { desktopTools } from './desktop-tools.ts';
 
 export const memoryActions = [
   'memory_find',
@@ -1257,7 +1258,7 @@ function workspaceExcerpt(
   };
 }
 
-interface NodTool<P extends TSchema = TSchema> {
+export interface NodTool<P extends TSchema = TSchema> {
   name: string;
   description: string;
   detail?: string;
@@ -2522,5 +2523,7 @@ export function nodTools(
           }),
         ]
       : []),
+    // Nothing at all unless MUTE_DESKTOP_HAND=1: see src/runtime/desktop-tools.ts.
+    ...desktopTools(context.desktopHand),
   ];
 }
