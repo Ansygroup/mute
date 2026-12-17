@@ -3,14 +3,12 @@ import test from 'node:test';
 
 import { finalizeProviderBodies } from '../src/providers/pi/models.ts';
 
-/**
- * The road that builds its own runtime, the way the memory curator and the no-access turn road do.
- *
- * Measured 2026-12-17 on soak leg 50070073378: a bare runtime sent `tools: []` to
- * text.pollinations.ai, which answers that shape with a 400 "Invalid model or alias:
- * openai/gpt-6-luna:classic" - a refusal that names a model instead of the field it refused.
- * The same request without the field is a 200.
- */
+// The road that builds its own runtime, the way the memory curator and the no-access turn road
+// Do. Measured 2026-12-17 on soak leg 50070073378: a bare runtime sent `tools: []` to
+// Text.pollinations.ai, which answers that shape with a 400 "Invalid model or alias:
+// Openai/gpt-6-luna:classic" - a refusal that names a model instead of the field it refused. The
+// Same request without the field is a 200.
+
 const stubRuntime = () => {
   const bodies: Array<Record<string, unknown>> = [];
   const runtime = {
@@ -46,7 +44,10 @@ test('a caller payload hook still runs first, and its body is the one finalized'
     { id: 'openai-fast' },
     {},
     {
-      onPayload: (payload: unknown) => ({ ...(payload as Record<string, unknown>), temperature: 0.2 }),
+      onPayload: (payload: unknown) => ({
+        ...(payload as Record<string, unknown>),
+        temperature: 0.2,
+      }),
     },
   );
   assert.equal(bodies[0]!.temperature, 0.2);
