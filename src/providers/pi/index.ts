@@ -47,6 +47,25 @@ import {
 import { createPiModelRuntime } from './models.ts';
 import { freeTierPromptTokens, isFreeTierBaseUrl } from '../../shared/free-tier.ts';
 import { isStandardSystemPrompt, liteSystemPrompt } from '../../shared/prompt-profile.ts';
+
+/**
+ * Whether this attempt answers under the lite system prompt.
+ *
+ * A free-tier endpoint has 16,000 characters for the whole request, so the prompt is what the
+ * Owner's history has to pay for. Measured 2026-12-17: the standard prompt is 4,912 characters and
+ * The lite one is 1,175, so a free-tier attempt was spending 3,737 characters it did not need to.
+ * A keyed provider has the room and keeps the full prompt, so its behaviour does not change. A
+ * Prompt that is not the standard one (a task or proactive prompt) is never replaced, and an
+ * Attempt the caller already marked lite still gets the lite prompt.
+ */
+export function usesLitePrompt(
+  input: { litePrompt?: boolean; systemPrompt: string },
+  baseUrl?: unknown,
+  ownOrigin?: string,
+) {
+  const freeAttempt = isFreeTierBaseUrl(baseUrl, ownOrigin);
+  return (input.litePrompt === true || freeAttempt) && isStandardSystemPrompt(input.systemPrompt);
+}
 import { trainsOnPrompts } from '../../shared/no-training.ts';
 import { ALWAYS_KEPT_TOOLS } from '../../shared/request-budget.ts';
 import { cardTypeValues } from '../../shared/presentation.ts';
@@ -1506,13 +1525,13 @@ export function createPiAgent(options: {
       });
       if (browser) guidelines.push(browser);
       if (deferred) guidelines.push('Use mute_tool_search to load deferred tools.');
-      // The full prompt is the default on every endpoint. The lite one is the fallback an
-      // Attempt uses after the provider refused the request for size or quota, and a task
-      // Prompt is never replaced.
-      const basePrompt =
-        input.litePrompt === true && isStandardSystemPrompt(input.systemPrompt)
-          ? liteSystemPrompt()
-          : input.systemPrompt;
+      // The full prompt is the default on a keyed provider. A free-tier endpoint answers under the
+      // Lite one, because the whole request has 16,000 characters and the full prompt was spending
+      // 4,912 of them before the owner's history got any. A task prompt is never replaced, and an
+      // Attempt the caller marked lite still gets the lite prompt.
+      const basePrompt = usesLitePrompt(input, access?.definition.spec.baseUrl, options.ownOrigin)
+        ? liteSystemPrompt()
+        : input.systemPrompt;
       const systemPrompt = guidelines.length
         ? `${basePrompt}\n\nTool guidelines:\n${guidelines.map((rule) => `- ${rule}`).join('\n')}`
         : basePrompt;
