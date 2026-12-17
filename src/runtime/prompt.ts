@@ -527,6 +527,9 @@ function requestParts(
         }
       : {}),
     ...(context.spendingLimitReached ? { spendingLimitReached: context.spendingLimitReached } : {}),
+    // Not a nonce: a stable id per owner, so the body differs between owners and not between
+    // Turns of the same conversation.
+    ...(context.ownerRef ? { ownerRef: context.ownerRef } : {}),
     ...(context.meter ? { meter: context.meter } : {}),
     currentMessageId: context.currentMessageId ?? null,
     replyTo: context.replyTo ?? null,

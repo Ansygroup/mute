@@ -133,6 +133,12 @@ export interface RuntimeContext {
    * Wait, and a turn that asks twice costs the owner a minute of silence for one answer.
    */
   keylessModel?: boolean;
+  /**
+   * The owner this turn belongs to, carried in the request so two owners never build the same body.
+   * The free tier's provider caches by the request it is sent, so two owners with the same opening
+   * Line and the same system prompt would otherwise share one cached answer.
+   */
+  ownerRef?: string;
   delegateModel?: ModelSelection;
   channel?: string;
   runtimeHost?: 'desktop' | 'server';
