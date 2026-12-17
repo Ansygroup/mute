@@ -71,6 +71,7 @@ import {
   createDesktopUpdater,
   createNoticeUpdater,
   createUpdateSource,
+  trustedUpdateSource,
   macInstallerRunning,
   startDesktopUpdateChecks,
 } from './updates.mjs';
@@ -3636,7 +3637,9 @@ else {
         if (windows)
           await clearInstalledWindowsUpdates(windowsUpdates, app.getVersion()).catch(() => {});
         updateSource = createUpdateSource({
-          sourceUrl: nodBuild?.updateSourceUrl,
+          // Only an address on the host this build trusts. An installer can write this field into
+          // The bundle, and upstream's installers wrote n8n's webhook into it.
+          sourceUrl: trustedUpdateSource(nodBuild?.updateSourceUrl),
           fetch: chromiumFetch,
         });
         updates = createDesktopUpdater({

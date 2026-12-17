@@ -118,6 +118,27 @@ async function githubReleaseTag(repository, name, request, signal) {
   return tag;
 }
 
+/**
+ * A bundle may only name an update address on the host this build is configured to trust.
+ *
+ * The app reads `nodBuild.updateSourceUrl` from its own bundle, and an installer can write that
+ * Field: the upstream installers set it to n8n's webhook. Honouring whatever the bundle says lets
+ * An installer point the updater at someone else's releases, so the address is accepted only when
+ * It is https and its host matches MUTE_RELEASE_BASE, which is unset today and therefore trusts
+ * Nothing.
+ */
+export function trustedUpdateSource(value, configured = process.env.MUTE_RELEASE_BASE?.trim()) {
+  if (!value || !configured) return undefined;
+  try {
+    const candidate = new URL(value);
+    const trusted = new URL(configured);
+    if (candidate.protocol !== 'https:' || candidate.host !== trusted.host) return undefined;
+    return candidate.href;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createUpdateSource({
   sourceUrl,
   repository = defaultRepository,
