@@ -35,7 +35,7 @@
       "test": "memory-application, memory-note.sh, project-memory",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 65
+      "testCount": 64
     },
     {
       "name": "Browser",
@@ -296,7 +296,7 @@
       "test": "approvals, accounts",
       "measurement": "87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts",
       "spec": null,
-      "testCount": 153
+      "testCount": 152
     },
     {
       "name": "Learned skills",
