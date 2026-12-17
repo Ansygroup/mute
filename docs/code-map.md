@@ -738,6 +738,8 @@ The design is outside this repository. What exists in the tree is one piece of s
 
 - `src/server/initiative-candidates.ts` — `createInitiativeCandidates({ pool, ownerId })` with `initialize`, `record({ watcher, key, evidence })` and `list()`. The table `initiative_candidates` is unique on `(owner_id, watcher, key)`, so a finding seen again moves `last_seen` instead of adding a row. Nothing in the running product calls it yet: the watchers and the sweep are not built.
 - `tests/initiative-candidates.test.ts` — three sightings leave one row with `last_seen` moved, two keys leave two rows, and a second pass changes no count. It needs `TEST_DATABASE_URL` and skips without it.
+- `src/server/initiative-watchers.ts` — stage B watchers, one finding per thing noticed, no model call, no message, no write except a candidate. Built so far: `findUnfinishedTurns` (B2, A1) reads `turns` for a turn that failed with the promise or unfinished phrase `thread.ts` writes, and drops any thread that has a later turn, so one open matter per thread; the finding carries the turn id and the thread id as evidence. `unfinishedTurnSql` is exported so the anti-join cannot be deleted without a test failing.
+- `tests/initiative-watchers.test.ts` — the mapping from a row to a finding, an empty read producing nothing, and the query pinned by its own test: both failure prefixes, the `NOT EXISTS` anti-join on `(created_at, id)`, the owner scope and the limit. The suite has no database, so the rows are supplied and the SQL's behaviour against real rows is not exercised here; that is stated rather than implied.
 
 ## 23. DeskDive, stage one: the hand
 
