@@ -1,4 +1,5 @@
 import type { Pool } from 'pg';
+import { stalledFor } from './loop-guard.ts';
 
 /*
  * Stage B watchers: what the initiative layer notices with no model, no message and no budget.
@@ -143,6 +144,84 @@ export async function findFailedScheduleRuns(
       scheduledFor: row.scheduled_for instanceof Date ? row.scheduled_for.toISOString() : null,
       error: typeof row.error === 'string' ? row.error : '',
       turnSourceId: typeof row.source_id === 'string' ? row.source_id : null,
+    },
+  }));
+}
+
+/*
+ * B4, A4: the loop stopped passing and nobody noticed.
+ *
+ * `stalledFor` is the same rule the loop guard already uses, imported rather than copied: a pass
+ * that has not come for two intervals plus a minute is stalled. A loop that has never ticked is not
+ * stalled - it was never started, and a fresh install must not wake up to a complaint about itself.
+ */
+export const stalledLoopSql = `
+  SELECT max(ts) AS last_tick
+    FROM loop_events
+   WHERE owner_id = $1 AND kind = 'tick'`;
+
+export const stalledLoopWatcher = 'stalled-loop';
+
+export async function findStalledLoop(
+  pool: Pool | Rows,
+  ownerId: string,
+  now: number,
+  tickMs: number,
+): Promise<WatcherFinding[]> {
+  const { rows } = await pool.query(stalledLoopSql, [ownerId]);
+  const last = rows[0]?.last_tick;
+  if (!(last instanceof Date)) return [];
+  if (!stalledFor(last.getTime(), now, tickMs)) return [];
+  return [
+    {
+      watcher: stalledLoopWatcher,
+      key: 'loop',
+      evidence: {
+        lastTick: last.toISOString(),
+        minutes: Math.round((now - last.getTime()) / 60_000),
+        tickMs,
+      },
+    },
+  ];
+}
+
+/*
+ * B4, A5: a project item nobody has touched and nothing is waiting on.
+ *
+ * Only items that could move: a task or an idea, still open or in progress, and not blocked on the
+ * owner - an approval, money or a secret is a wait on him, and nagging about his own queue is not a
+ * finding. An item that named a wake time in the future has said when to look, so it is left alone.
+ */
+export const untouchedProjectItemSql = `
+  SELECT id, project, title, status, updated_at
+    FROM project_memory
+   WHERE owner_id = $1
+     AND kind IN ('task', 'idea')
+     AND status IN ('open', 'in_progress')
+     AND blocked_by IS NULL
+     AND updated_at < now() - ($2::int * interval '1 millisecond')
+     AND (wake_at IS NULL OR wake_at < now())
+   ORDER BY updated_at
+   LIMIT $3`;
+
+export const untouchedProjectItemWatcher = 'untouched-project-item';
+
+export async function findUntouchedProjectItems(
+  pool: Pool | Rows,
+  ownerId: string,
+  staleAfterMs: number,
+  limit = 20,
+): Promise<WatcherFinding[]> {
+  const { rows } = await pool.query(untouchedProjectItemSql, [ownerId, staleAfterMs, limit]);
+  return rows.map((row) => ({
+    watcher: untouchedProjectItemWatcher,
+    key: `project:${String(row.project)}:${String(row.id)}`,
+    evidence: {
+      entryId: String(row.id),
+      project: String(row.project),
+      title: typeof row.title === 'string' ? row.title : '',
+      status: typeof row.status === 'string' ? row.status : null,
+      updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : null,
     },
   }));
 }
