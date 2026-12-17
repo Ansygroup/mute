@@ -89,3 +89,15 @@ test('after two unanswered digests the third is held, and the reason says so', (
   });
   assert.deepEqual(decision, { send: false, reason: 'unanswered' });
 });
+
+test('a spent slice shows the queue rather than hiding it', () => {
+  const decision = composeDigest({
+    now: at,
+    lastDigestAt: null,
+    unansweredDigests: 0,
+    waiting: 4,
+    items: [item()],
+  });
+  assert.equal(decision.send, true);
+  assert.match(String(decision.text), /4 more waiting behind today's limit\./);
+});

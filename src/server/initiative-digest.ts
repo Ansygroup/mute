@@ -26,6 +26,8 @@ export interface DigestInput {
   lastDigestAt: number | null;
   /** How many digests the owner has not answered, in a row. */
   unansweredDigests: number;
+  /** Candidates waiting behind a spent slice, so a quiet day still shows the queue. */
+  waiting?: number;
   items: DigestItem[];
 }
 
@@ -45,6 +47,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 
 export function composeDigest(input: DigestInput): DigestDecision {
   const material = input.items.filter((item) => item.lines.length > 0);
+  const waiting = Math.max(0, Math.trunc(input.waiting ?? 0));
   if (!material.length) return { send: false, reason: 'nothing-material' };
   if (input.lastDigestAt !== null && input.now - input.lastDigestAt < dayMs)
     return { send: false, reason: 'already-today' };
@@ -59,5 +62,7 @@ export function composeDigest(input: DigestInput): DigestDecision {
       return `${head}\n${lines}`;
     })
     .join('\n\n');
-  return { send: true, reason: 'send', text };
+  // A spent slice is not a reason to say nothing: the queue is the news, and it is one line.
+  const queue = waiting > 0 ? `\n\n${waiting} more waiting behind today's limit.` : '';
+  return { send: true, reason: 'send', text: text + queue };
 }
