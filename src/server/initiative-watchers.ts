@@ -99,3 +99,50 @@ export async function findDueTasks(
     },
   }));
 }
+
+/*
+ * B3, A3: a schedule run whose turn failed.
+ *
+ * The link is direct and already there: `startRun` enqueues the run's turn and stores that turn's id
+ * in `schedule_runs.turn_id` (schedules.ts), and the same turn carries `source_id`
+ * 'schedule:<scheduleId>:<jobId>'. So the run's own turn is `turns.id = schedule_runs.turn_id`; the
+ * `u.session_id = r.turn_id` comparisons elsewhere in the loop are there to catch later turns in
+ * the run's session, not because the run's turn is unknown. No schema change is needed.
+ *
+ * `since` is the watermark the sweep keeps: a failed run older than the last sweep has already been
+ * looked at, and re-reporting it would make one failure permanent noise.
+ */
+export const failedScheduleRunSql = `
+  SELECT r.id AS run_id, r.schedule_id, r.title, r.turn_id, r.scheduled_for, r.created_at,
+         u.error, u.source_id
+    FROM schedule_runs r
+    JOIN turns u ON u.id = r.turn_id AND u.owner_id = r.owner_id
+   WHERE r.owner_id = $1
+     AND u.status = 'failed'
+     AND r.created_at >= $2
+   ORDER BY r.created_at DESC
+   LIMIT $3`;
+
+export const failedScheduleRunWatcher = 'failed-schedule-run';
+
+export async function findFailedScheduleRuns(
+  pool: Pool | Rows,
+  ownerId: string,
+  since: Date,
+  limit = 20,
+): Promise<WatcherFinding[]> {
+  const { rows } = await pool.query(failedScheduleRunSql, [ownerId, since, limit]);
+  return rows.map((row) => ({
+    watcher: failedScheduleRunWatcher,
+    key: `schedule-run:${String(row.run_id)}`,
+    evidence: {
+      runId: String(row.run_id),
+      scheduleId: String(row.schedule_id),
+      title: typeof row.title === 'string' ? row.title : '',
+      turnId: String(row.turn_id),
+      scheduledFor: row.scheduled_for instanceof Date ? row.scheduled_for.toISOString() : null,
+      error: typeof row.error === 'string' ? row.error : '',
+      turnSourceId: typeof row.source_id === 'string' ? row.source_id : null,
+    },
+  }));
+}
