@@ -93,6 +93,9 @@ async function githubReleaseTag(repository, name, request, signal) {
     redirect: 'manual',
   });
   await response.body?.cancel();
+  // A repository with no release yet answers 404 here. That is not a failure the owner should see:
+  // It means there is no update, which is the honest state until this project publishes one.
+  if (response.status === 404) return undefined;
   if (response.status >= 400)
     throw new Error(`The desktop update request failed (HTTP ${response.status}).`);
   const target = new URL(response.headers.get('location') || '', alias);
@@ -138,6 +141,7 @@ export function createUpdateSource({
     const latestManifest = async (name, currentVersion, signal) => {
       versionParts(currentVersion);
       const tag = await githubReleaseTag(repository, name, request, signal);
+      if (!tag) return undefined;
       const version = tag.slice(5);
       if (compareVersions(version, currentVersion) <= 0) return undefined;
       return {

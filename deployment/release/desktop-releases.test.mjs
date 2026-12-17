@@ -503,3 +503,14 @@ test('the release workflow refuses to generate without an address of our own', (
     process.env.MUTE_RELEASE_BASE = saved;
   }
 });
+
+test('a repository with no release yet reports no update instead of an error', async () => {
+  // This repository has 0 releases today, so GitHub answers 404 for the latest-release alias.
+  // Before this test the check threw "The desktop update request failed (HTTP 404)." and the
+  // Owner saw a failure where the truth was "you are up to date".
+  const source = createUpdateSource({
+    os: 'linux',
+    fetch: async () => new Response(null, { status: 404 }),
+  });
+  assert.equal(await source.latest('0.1.0'), undefined);
+});
