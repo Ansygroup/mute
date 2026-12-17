@@ -7,12 +7,19 @@ name: soak
 # artifact. Four restarts are not a compromise: a restart is one of the interruptions the owner
 # asked to have recorded separately.
 #
-# Started by a push, because a workflow dispatch returns 403 for this repository's token.
+# Started by a push to a branch that changes the leg script, or by hand. Not by a merge to main:
+# A merge must not start a six hour measurement. It spends the shared provider quota, and it leaves
+# A job pending on every merge commit, so "green on main" stops meaning one thing - whether a merge
+# Happened to touch the soak script would decide it. The workflow file itself is not a trigger path
+# For the same reason: editing the workflow should not start a measurement, a push to
+# `scripts/soak.mjs` or a dispatch should. The token cannot dispatch (it returns 403), so the branch
+# Push is the route that works without anyone clicking.
 
 on:
   push:
+    branches-ignore:
+      - main
     paths:
-      - '.github/workflows/soak.yml'
       - 'scripts/soak.mjs'
   workflow_dispatch:
 
