@@ -26,12 +26,17 @@ on:
 permissions:
   contents: read
 
-# Every run gets its own group. A shared group made a broken run hold the queue: while one leg was
-# Running for five and three quarter hours, a fixed run could not start at all, so a run that measured
-# Nothing blocked the measurement that would have replaced it. Independent groups cost nothing when a
-# Leg fails fast, and two legs at once is not a problem the soak has.
+# One leg at a time, because a leg measures nothing while another shares the provider's budget.
+# Measured 2026-12-17: the anonymous tier allows one reply every 45 seconds per network, so two legs
+# On the same provider do not run in parallel, they refuse each other and both read it as congestion.
+# The group is shared on purpose. A run that finds the group busy waits its turn instead of starting
+# A measurement that would be wrong: the earlier per-run group let four legs compete and every one of
+# Them was measuring the others.
+#
+# A broken run no longer blocks a fixed one for ever: the leg has its own timeout, and a queued run
+# Waits for at most one leg (345 minutes) before it starts.
 concurrency:
-  group: soak-${{ github.run_id }}
+  group: soak-provider-budget
   cancel-in-progress: false
 
 jobs:
