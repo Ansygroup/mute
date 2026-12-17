@@ -23,8 +23,8 @@ importers:
         specifier: 20.3.0
         version: 20.3.0
       agent-desktop:
-        specifier: 1.3.1
-        version: 1.3.1
+        specifier: 1.4.1
+        version: 1.4.1
       electron:
         specifier: 44.9.3
         version: 44.9.3
@@ -86,8 +86,8 @@ packages:
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
 
-  agent-desktop@1.3.1:
-    resolution: {integrity: sha512-5pBKkFkdB/VIAWRfqoA8lYp5/fenfxUHI15Pc4k8Nn2LmLxxo1PkAb0WLypknyOCczuIwuzFp/rZHGGawEV+hw==}
+  agent-desktop@1.4.1:
+    resolution: {integrity: sha512-LgqsrBxJlaSb7cFoBL1O5zKJLeCCUJ9h7geFGKCAAAlSKINBwvHy41aZGlTLJiKB2D9igg1T3PbbKt/TPa7Yaw==}
     engines: {node: '>=18'}
     cpu: [arm64, x64]
     os: [darwin, win32, linux]
@@ -346,7 +346,7 @@ snapshots:
 
   '@xmldom/xmldom@0.9.12': {}
 
-  agent-desktop@1.3.1: {}
+  agent-desktop@1.4.1: {}
 
   balanced-match@4.0.4: {}
 
