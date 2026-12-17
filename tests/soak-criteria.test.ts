@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { capabilityOutcome, turnOutcome } from '../scripts/soak.mjs';
+import { capabilityOutcome, quotaRefusals, turnOutcome } from '../scripts/soak.mjs';
 
 const cooling =
   "I couldn't finish this. The model request failed: compatible / openai-fast: 503: " +
@@ -101,4 +101,15 @@ test('a turn with a real answer is still ok, and a repeat is still a repeat', ()
   assert.equal(turnOutcome('4.', undefined, 0), 'ok');
   assert.equal(turnOutcome('4.', '4.', 0), 'repeat');
   assert.equal(turnOutcome('4.', '5.', 0), 'ok');
+});
+
+test('the log detector cannot see the current log format, so the reply decides the quota count', () => {
+  // The leg that ran 69 turns and answered none reported `quota: 0` and `verdict: product`, because
+  // The matcher looks for `[call] ... status=429|402` and the server log writes neither: it writes
+  // `[free-tier] no provider can serve; ... cooling 296s more` and a turn_failed event. Every one of
+  // Those 69 replies said the provider refused, so the count has to come from the reply.
+  const log =
+    '[free-tier] call pollinations openai-fast 400 1072ms reason=server\n[free-tier] no provider can serve; tried: pollinations; cooling 296s more\n';
+  assert.equal(quotaRefusals(log).length, 0, 'the log matcher finds nothing in the real format');
+  assert.equal(turnOutcome(cooling, undefined, 0), 'quota', 'the reply does');
 });
