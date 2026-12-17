@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  closeAnsweredOwnerMessages,
+  closeAnsweredOwnerMessagesSql,
   dueTaskSql,
   dueTaskWatcher,
   failedScheduleRunSql,
@@ -9,7 +11,10 @@ import {
   findDueTasks,
   findStalledLoop,
   findUnfinishedTurns,
+  findUnansweredOwnerMessages,
   findUntouchedProjectItems,
+  unansweredOwnerMessageSql,
+  unansweredOwnerMessageWatcher,
   stalledLoopSql,
   stalledLoopWatcher,
   untouchedProjectItemSql,
@@ -210,4 +215,42 @@ test('the project-item query leaves alone anything blocked on the owner or alrea
     untouchedProjectItemSql,
     /updated_at < now\(\) - \(\$2::int \* interval '1 millisecond'\)/,
   );
+});
+
+test('an owner message nothing answered becomes one finding, keyed by its thread', async () => {
+  const fake = pool([
+    {
+      thread_id: 'thread-4',
+      message_id: 'message-7',
+      created_at: new Date('2026-12-16T20:00:00.000Z'),
+    },
+  ]);
+  const findings = await findUnansweredOwnerMessages(fake, 'owner-1', 10 * 60_000);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0]!.watcher, unansweredOwnerMessageWatcher);
+  assert.equal(findings[0]!.key, 'thread:thread-4');
+  assert.deepEqual(findings[0]!.evidence, {
+    messageId: 'message-7',
+    threadId: 'thread-4',
+    sentAt: '2026-12-16T20:00:00.000Z',
+  });
+  assert.deepEqual(fake.calls[0]!.values, ['owner-1', 10 * 60_000, 20]);
+});
+
+test('the unanswered query needs the owner message to be the newest thing in the thread', () => {
+  assert.match(unansweredOwnerMessageSql, /m\.role = 'user'/);
+  assert.match(unansweredOwnerMessageSql, /m\.hidden_at IS NULL/);
+  assert.match(unansweredOwnerMessageSql, /a\.role = 'assistant'/);
+  assert.match(unansweredOwnerMessageSql, /n\.hidden_at IS NULL/);
+  assert.match(unansweredOwnerMessageSql, /LIMIT \$3/);
+});
+
+test('the watcher closes its own candidate when the thread is answered', async () => {
+  const fake = pool([{ key: 'thread:thread-4' }]);
+  const closed = await closeAnsweredOwnerMessages(fake, 'owner-1', 10 * 60_000);
+  assert.deepEqual(closed, ['thread:thread-4']);
+  assert.deepEqual(fake.calls[0]!.values, ['owner-1', unansweredOwnerMessageWatcher, 10 * 60_000]);
+  assert.match(closeAnsweredOwnerMessagesSql, /SET state = 'closed'/);
+  assert.match(closeAnsweredOwnerMessagesSql, /c\.state = 'open'/);
+  assert.match(closeAnsweredOwnerMessagesSql, /RETURNING c\.key/);
 });
