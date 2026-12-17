@@ -1585,12 +1585,19 @@ const finalizedBodies = new WeakSet<object>();
  * is not wrapped twice, and the payload hook a caller set still runs first.
  */
 export function finalizeProviderBodies(runtime: {
-  streamSimple: (...args: never[]) => unknown;
+  streamSimple?: (...args: never[]) => unknown;
+  completeSimple?: (...args: never[]) => unknown;
 }): void {
   if (finalizedBodies.has(runtime)) return;
-  const finalizeBody = <Send extends (...args: never[]) => unknown>(send: Send): Send =>
+  // The primitive is what gets wrapped, because completeSimple calls it and wrapping both ran the
+  // Body through here twice. A runtime that offers only completeSimple is wrapped there instead,
+  // Which is the same rule one level up.
+  const primitive = typeof runtime.streamSimple === 'function' ? 'streamSimple' : 'completeSimple';
+  const send = runtime[primitive];
+  if (typeof send !== 'function') return;
+  const finalizeBody = <Send extends (...args: never[]) => unknown>(inner: Send): Send =>
     ((target: { id?: string }, context: unknown, options: Record<string, unknown> = {}) =>
-      send(
+      inner(
         target as never,
         context as never,
         {
@@ -1608,8 +1615,6 @@ export function finalizeProviderBodies(runtime: {
           },
         } as never,
       )) as unknown as Send;
-  // Only the primitive is wrapped: completeSimple calls this.streamSimple, so wrapping both ran
-  // The body through here twice and a caller's one-shot payload hook fired on the later call too.
-  runtime.streamSimple = finalizeBody(runtime.streamSimple.bind(runtime) as never) as never;
+  runtime[primitive] = finalizeBody(send.bind(runtime) as never) as never;
   finalizedBodies.add(runtime);
 }
