@@ -5,7 +5,9 @@ import { chmod, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import test from 'node:test';
-import { base } from './desktop-releases.mjs';
+// The fixture's own update address. It used to be imported from desktop-releases.mjs, which no
+// Longer carries n8n's webhook address.
+const base = 'https://releases.example.test/mute/desktop';
 import { installer, installNodes } from './install-workflow.mjs';
 
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');

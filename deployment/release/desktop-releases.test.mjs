@@ -3,9 +3,14 @@ import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+
+// The address the generated workflow answers on. The module reads it from the environment so a
+// Build cannot publish to an address nobody owns; the tests set one and use the same value for
+// Their expected URLs.
+const base = 'https://releases.example.test/mute/desktop';
+process.env.MUTE_RELEASE_BASE = base;
 import { createDesktopUpdater, createUpdateSource } from '../../desktop/main/updates.mjs';
 import {
-  base,
   checkRedirect,
   checkRequest,
   releaseResponse,
@@ -484,4 +489,17 @@ test('N8ND-ADAPTER: real updater reads broker routes, a long release list and an
   );
   assert.equal(candidate.downloadUrl, `${base}/releases/70/assets/105/${archive.file}`);
   assert.equal(candidate.runtime.id, runtime.id);
+});
+
+test('the release workflow refuses to generate without an address of our own', () => {
+  const saved = process.env.MUTE_RELEASE_BASE;
+  delete process.env.MUTE_RELEASE_BASE;
+  try {
+    assert.throws(
+      () => workflowNodes(),
+      /Set MUTE_RELEASE_BASE to the address this release workflow is served from/,
+    );
+  } finally {
+    process.env.MUTE_RELEASE_BASE = saved;
+  }
 });
