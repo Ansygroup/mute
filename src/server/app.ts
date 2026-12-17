@@ -19,6 +19,8 @@ import { messageInput, registerAudioMessages } from './audio-messages.ts';
 import { messageTooLongError } from '../shared/message-limits.ts';
 import type { ServerResponse } from 'node:http';
 import { z } from 'zod';
+import { createInitiativeCandidates } from './initiative-candidates.ts';
+import { createDefaultSweep } from './initiative-sweep.ts';
 import { pool } from './db.ts';
 import {
   accessOrigin,
@@ -546,6 +548,20 @@ export async function createApp(dependencies: AppDependencies = {}) {
     await pool.query('SELECT 1');
     return { ok: true };
   });
+  // The initiative sweep, callable by hand before anything runs it on a timer. It reads our own
+  // Rows, records what the watchers found as candidates, closes the one thing a watcher closes
+  // Itself, and answers with the counts. It sends nothing, calls no model and starts no schedule.
+  app.post('/api/initiative/sweep', async () => {
+    const candidates = createInitiativeCandidates({ pool, ownerId });
+    await candidates.initialize();
+    const sweep = createDefaultSweep({
+      pool,
+      ownerId,
+      record: (finding) => candidates.record(finding),
+    });
+    return sweep();
+  });
+
   app.get('/api/timings', async (request) => {
     const query = z
       .object({
