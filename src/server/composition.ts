@@ -4,6 +4,17 @@ import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
 import { DeskDiveSession } from '../providers/deskdive/session.ts';
 import { createTurnMeter } from './turn-meter.ts';
+import {
+  createObserveLoop,
+  observePass,
+  observeReportPath,
+  writeObserveReport,
+} from './initiative-observe.ts';
+import { createInitiativeCandidates } from './initiative-candidates.ts';
+import { createDefaultSweep } from './initiative-sweep.ts';
+import { createInitiativePolicy } from './initiative-policy.ts';
+import { composeDigest } from './initiative-digest.ts';
+import { initiativeEnabled } from './initiative-slice.ts';
 import { codingCli } from '../providers/coding-cli/relay.ts';
 import { delegateCode, landCode } from './coding-delegation.ts';
 import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
@@ -2649,6 +2660,44 @@ async function initializeApplication(
     replyChannel?: string,
   ) => reactToAssistantMessage(messageId, reaction, wake, userMessages, replyChannel);
   let startThreadConsumers: (() => Promise<void>) | undefined;
+  /*
+   * The initiative loop, observe-only: it reads, records candidates and writes one report to a file
+   * the owner can open. It sends nothing and acts on nothing - `refuseOutsideObserve` is what any
+   * path that would reach outside has to call, and it is a constant in code, not the flag. Started
+   * only when MUTE_INITIATIVE is on, so the switch is still his.
+   */
+  if (initiativeEnabled()) {
+    const candidates = createInitiativeCandidates({ pool, ownerId });
+    const sweep = createDefaultSweep({
+      pool,
+      ownerId,
+      record: (finding) => candidates.record(finding),
+    });
+    const policy = createInitiativePolicy({ pool, ownerId });
+    const reportPath = observeReportPath(dataRoot);
+    const loop = createObserveLoop({
+      run: async () => {
+        await candidates.initialize();
+        return observePass({
+          sweep,
+          candidates: () => candidates.list(),
+          policy: () => policy.view({ calendars: [] }),
+          digest: ({ open, items }) =>
+            composeDigest({
+              now: Date.now(),
+              lastDigestAt: null,
+              unansweredDigests: 0,
+              waiting: open,
+              items,
+            }),
+        });
+      },
+      write: (report) => writeObserveReport(reportPath, report),
+      onError: (error) => logFailure('initiative_observe_failed', error),
+    });
+    await loop.tick();
+    loop.start();
+  }
   if (options.workers !== false) {
     if (options.heartbeat !== false) await triage.initializeHeartbeat();
     await initializeMemoryLearning({
