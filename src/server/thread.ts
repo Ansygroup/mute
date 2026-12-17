@@ -446,6 +446,11 @@ export interface ThreadDependencies {
   ) => Promise<void>;
   spendingLimit?: () => Promise<{ monthlyUsd: number } | null>;
   checkIn?: (sessionId: string, turnId: string) => Promise<RuntimeContext['checkIn']>;
+  turnMeter?: (
+    turnId: string,
+    sessionId: string,
+    timeZone?: string,
+  ) => Promise<RuntimeContext['meter']>;
   sessionStretch?: (
     sessionId: string,
     turnId: string,
@@ -3104,6 +3109,9 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     await emit('started', 'Turn started.');
     const checkIn = await dependencies.checkIn?.(turn.session_id, turnId);
+    const meter = await dependencies
+      .turnMeter?.(turnId, turn.session_id, loaded.context.timeZone)
+      .catch(() => undefined);
     const stretch =
       turn.source === 'user' || turn.source === 'resume' || turn.source === 'schedule'
         ? await dependencies.sessionStretch?.(turn.session_id, turnId).catch(() => undefined)
@@ -3155,6 +3163,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         taskContext,
         tasks,
         ...(checkIn ? { checkIn } : {}),
+        ...(meter ? { meter } : {}),
         ...(stretch
           ? {
               sessionCeiling: {
