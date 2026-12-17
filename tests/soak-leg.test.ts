@@ -60,7 +60,13 @@ test('a leg that made its exchanges and answered them is green', () => {
 
 test('the run path uses the verdict, not an unwired helper', () => {
   const source = readFileSync(new URL('../scripts/soak.mjs', import.meta.url), 'utf8');
-  assert.ok(source.includes('legVerdict(planned, sent, ok, quota)'), 'main() must call legVerdict');
+  // The quota handed to the verdict is the log count plus the replies that reported a refusal, so
+  // The argument is an expression rather than the bare name; the call itself must still be there.
+  assert.match(
+    source,
+    /legVerdict\(planned, sent, ok, [^)]*quota[^)]*\)/,
+    'main() must call legVerdict with the quota it counted',
+  );
   assert.ok(!source.includes('legExitCode'), 'no leftover call to a helper that is not defined');
   assert.ok(
     source.includes("capabilitiesState = 'not gated'") &&

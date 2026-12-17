@@ -420,6 +420,7 @@ async function main() {
   let ok = 0;
   let failed = 0;
   let previousAnswer;
+  let quotaFromReplies = 0;
   const lostWindows = [];
   while (Date.now() < stopAt) {
     const question = `Soak turn ${sent + 1}: in one short sentence, what is ${sent + 1} plus ${sent + 1}?`;
@@ -430,6 +431,10 @@ async function main() {
         ? refusalsIn(quotaRefusals(readFileSync(serverLog, 'utf8')), started, Date.now())
         : 0;
       const outcome = turnOutcome(answer.text, previousAnswer, refused);
+      // A refusal the reply itself reports is counted here, not only from the server log: the log
+      // Detector matches `[call] ... status=429|402`, which the current log format never writes, so
+      // A leg refused 69 of 69 reported quota 0 and was called a product failure.
+      if (outcome === 'quota') quotaFromReplies += 1;
       sent += 1;
       if (outcome === 'ok') {
         ok += 1;
@@ -474,7 +479,7 @@ async function main() {
     (total, [startedAt, endedAt]) => total + refusalsIn(refusals, startedAt, endedAt),
     0,
   );
-  const verdict = legVerdict(planned, sent, ok, quota);
+  const verdict = legVerdict(planned, sent, ok, quota + quotaFromReplies);
   // Said on the row itself, not only in a review: the six capability checks are recorded and do not
   // Decide the verdict, so a green leg must not be read as "all six were measured". The name is not
   // `capabilities`, because that is the function main() already called above and a const of the same
@@ -486,7 +491,7 @@ async function main() {
     sent,
     ok,
     failed,
-    quota,
+    quota: quota + quotaFromReplies,
     verdict: verdict.reason,
     capabilities: capabilitiesState,
   });
@@ -497,7 +502,7 @@ async function main() {
       sent,
       ok,
       failed,
-      quota,
+      quota: quota + quotaFromReplies,
       verdict: verdict.reason,
       capabilities: capabilitiesState,
     }),
