@@ -356,7 +356,6 @@ export function Onboarding({
           onNext={next}
           onBack={() => void go(-1)}
           onSkip={skipped}
-          nextLabel={!desktop && step === 'preferences' ? 'Start chatting' : undefined}
           usageShared={usageShared}
           traces={
             (step === 'privacy' || step === 'welcome') && traces !== undefined && onTraces
