@@ -1,6 +1,6 @@
 // A 400 that names a model is our request shape, not the provider being busy.
 // Measured 2026-12-17 on soak leg 50070073378: one 400 "Invalid model or alias" at 14:00:48 put
-// the only keyless road out for six hours, and the leg made 3 provider calls in 5h46m. A direct
+// The only keyless road out for six hours, and the leg made 3 provider calls in 5h46m. A direct
 // A/B against the same endpoint: the same request without an empty tools array is a 200.
 
 import assert from 'node:assert/strict';
