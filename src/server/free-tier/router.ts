@@ -461,6 +461,16 @@ export function recordOutcome(
     entry.cooldownUntil = now + TIMEOUT_COOLDOWN_MS;
     return;
   }
+  // A provider that names how long to wait is taken at its word for a server or network failure, not
+  // Only for a 429 or a 402: measured 2026-12-14, pollinations answered 503 with a wait, the key
+  // Cooled for the default instead, and the next attempt asked it again inside the window it had
+  // Just named. Auth, billing and a retired model keep their own windows: a wait does not repair a
+  // Key, and the 402 path above has rules of its own that a named wait must not pre-empt.
+  if (outcome.retryAfterMs !== undefined && outcome.retryAfterMs > 0) {
+    entry.lastReason = outcome.status === 0 ? 'network' : 'server';
+    entry.cooldownUntil = now + outcome.retryAfterMs;
+    return;
+  }
   entry.lastReason = outcome.status === 0 ? 'network' : 'server';
   entry.cooldownUntil = now + FAILURE_COOLDOWN_MS;
 }

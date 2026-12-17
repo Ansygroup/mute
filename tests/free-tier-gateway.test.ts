@@ -1254,3 +1254,59 @@ test('a plain 400 stays the caller\u2019s fault and does not fail over', async (
     'a malformed request is not retried elsewhere',
   );
 });
+
+test('a named wait is honoured on a server failure, not only on a quota status', () => {
+  const state = createRouterState();
+  const now = Date.now();
+  const route = rawPickRoute([A], state, now)!;
+  recordOutcome(state, route, { ok: false, status: 503, retryAfterMs: 120_000 }, now);
+  assert.equal(
+    rawPickRoute([A], state, now + 60_000),
+    undefined,
+    'skipped inside the window the provider named',
+  );
+  assert.ok(rawPickRoute([A], state, now + 121_000), 'available again after it');
+});
+
+test('the named wait does not pre-empt the quota, auth or billing rules', () => {
+  // A 429 is still a quota event: it spends the key's minute, so it is out either way.
+  const quota = createRouterState();
+  const now = Date.now();
+  const quotaRoute = rawPickRoute([A], quota, now)!;
+  recordOutcome(quota, quotaRoute, { ok: false, status: 429, retryAfterMs: 5_000 }, now);
+  assert.equal(rawPickRoute([A], quota, now + 1_000), undefined, 'a quota status still cools');
+
+  // A key that failed auth is not repaired by waiting the time the provider named.
+  const auth = createRouterState();
+  const authRoute = rawPickRoute([A], auth, now)!;
+  recordOutcome(auth, authRoute, { ok: false, status: 401, retryAfterMs: 5_000 }, now);
+  assert.equal(
+    rawPickRoute([A], auth, now + 60_000),
+    undefined,
+    'auth keeps its own window, not the five seconds named',
+  );
+  assert.ok(rawPickRoute([A], auth, now + AUTH_COOLDOWN_MS + 1_000));
+
+  // A 402 that names a wait inside a rate-limit body keeps the existing rule: the named wait.
+  const throttled = createRouterState();
+  const throttledRoute = rawPickRoute([A], throttled, now)!;
+  recordOutcome(
+    throttled,
+    throttledRoute,
+    { ok: false, status: 402, detail: 'FREE_LIMIT reached, retry after 40s' },
+    now,
+  );
+  assert.equal(rawPickRoute([A], throttled, now + 30_000), undefined, 'inside the named wait');
+  assert.ok(rawPickRoute([A], throttled, now + 41_000), 'back after it');
+
+  // A 402 whose body says the account has no budget is still billing, not a wait.
+  const billing = createRouterState();
+  const billingRoute = rawPickRoute([A], billing, now)!;
+  recordOutcome(
+    billing,
+    billingRoute,
+    { ok: false, status: 402, detail: 'insufficient_credit, retry after 5s' },
+    now,
+  );
+  assert.equal(rawPickRoute([A], billing, now + 10_000), undefined, 'billing is not a short wait');
+});
