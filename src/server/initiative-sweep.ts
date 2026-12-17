@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
-import type { LoopStore } from './loop-guard.ts';
-import { createLoopStore } from './loop-guard.ts';
+import { lockSetup } from './locks.ts';
+import { transaction } from './transaction.ts';
 import {
   closeAnsweredOwnerMessages,
   findDueTasks,
@@ -59,6 +59,59 @@ export const projectStaleMs = 3 * 24 * 60 * 60 * 1000;
 /** How long an owner message may stay the newest thing in its thread before the sweep says so. */
 export const unansweredMs = 15 * 60 * 1000;
 
+/*
+ * The sweep's own heartbeat, kept out of `loop_events` on purpose.
+ *
+ * `loop_events` is the agent loop's record, and `findStalledLoop` reads its ticks to decide whether
+ * the loop has stopped passing. A sweep that wrote a tick there would reset the very window the
+ * watcher measures: on a five-minute timer the loop would look alive forever and the watcher could
+ * never fire in the one situation it exists for. Two heartbeats, two records.
+ */
+export interface SweepStore {
+  last(): Promise<Date | null>;
+  add(result: SweepResult): Promise<void>;
+}
+
+export function createSweepStore(pool: Pool, ownerId: string): SweepStore {
+  let initialized: Promise<unknown> | undefined;
+  const ready = async () => {
+    initialized ??= transaction(async (client) => {
+      await lockSetup(client, 'initiative-sweeps');
+      await client.query(`CREATE TABLE IF NOT EXISTS initiative_sweeps (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        owner_id text NOT NULL,
+        ts timestamptz NOT NULL DEFAULT now(),
+        found integer NOT NULL,
+        recorded integer NOT NULL,
+        closed integer NOT NULL,
+        failed text[] NOT NULL DEFAULT '{}')`);
+      await client.query(
+        'CREATE INDEX IF NOT EXISTS initiative_sweeps_owner ON initiative_sweeps(owner_id, ts DESC)',
+      );
+    }, pool).catch((error: unknown) => {
+      initialized = undefined;
+      throw error;
+    });
+    await initialized;
+  };
+  return {
+    async last() {
+      await ready();
+      const row = (
+        await pool.query('SELECT max(ts) AS ts FROM initiative_sweeps WHERE owner_id=$1', [ownerId])
+      ).rows[0];
+      return row?.ts instanceof Date ? row.ts : null;
+    },
+    async add(result) {
+      await ready();
+      await pool.query(
+        'INSERT INTO initiative_sweeps(owner_id,found,recorded,closed,failed) VALUES($1,$2,$3,$4,$5)',
+        [ownerId, result.found, result.recorded, result.closed, result.failed],
+      );
+    },
+  };
+}
+
 export interface SweepResult {
   found: number;
   recorded: number;
@@ -72,7 +125,7 @@ export function createInitiativeSweep(options: {
   ownerId: string;
   record(finding: WatcherFinding): Promise<unknown>;
   close(context: SweepContext): Promise<string[]>;
-  store: Pick<LoopStore, 'add' | 'since'>;
+  store: SweepStore;
   watchers?: SweepWatcher[];
   tickMs?: number;
   now?: () => number;
@@ -81,12 +134,10 @@ export function createInitiativeSweep(options: {
   const tickMs = options.tickMs ?? 5 * 60_000;
   const now = options.now ?? Date.now;
 
-  /** The previous sweep's tick, or the start of the window when the loop has never run. */
+  /** The previous sweep, or the start of the window when there has never been one. */
   async function watermark(at: number): Promise<Date> {
-    const events = await options.store.since(at - 24 * 60 * 60 * 1000);
-    const ticks = events.filter((event) => event.kind === 'tick');
-    const last = ticks.at(-1);
-    return new Date(last ? last.ts : at - 24 * 60 * 60 * 1000);
+    const last = await options.store.last();
+    return last ?? new Date(at - 24 * 60 * 60 * 1000);
   }
 
   return async function sweep(): Promise<SweepResult> {
@@ -121,12 +172,9 @@ export function createInitiativeSweep(options: {
     } catch {
       failed.push('close');
     }
-    await options.store.add({
-      ts: at,
-      kind: 'tick',
-      detail: `sweep: ${found} found, ${recorded} recorded, ${closed.length} closed${failed.length ? `, failed: ${failed.join(', ')}` : ''}`,
-    });
-    return { found, recorded, closed: closed.length, failed };
+    const result = { found, recorded, closed: closed.length, failed };
+    await options.store.add(result);
+    return result;
   };
 }
 
@@ -140,7 +188,7 @@ export function createDefaultSweep(options: {
 }) {
   return createInitiativeSweep({
     ...options,
-    store: createLoopStore(options.pool, options.ownerId),
+    store: createSweepStore(options.pool, options.ownerId),
     close: (context) => closeAnsweredOwnerMessages(context.pool, context.ownerId, unansweredMs),
   });
 }
