@@ -63,5 +63,6 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/request-queue.ts` — paces requests. Ask: why a request waited? §19
 - `src/server/initiative-candidates.ts` — what the initiative layer noticed, one row per finding. Ask: what did Mute notice and when? §22
 - `src/server/initiative-watchers.ts` — the watchers that notice with no model: an unfinished turn nobody came back to, an open task whose check time passed, a schedule run whose turn failed, a stalled loop, an untouched project item, and an owner message nothing answered. Ask: what does Mute notice on its own, and from which rows? §22
+- `src/server/initiative-sweep.ts` — the one sweep that runs every watcher, records candidates and ticks. Ask: what does the initiative layer do on its own every five minutes? §22
 - `src/providers/deskdive/session.ts` — the desktop hand: one MCP child per turn, six tools, a timeout that kills it. Ask: how does Mute click on a real screen? §23
 - `src/runtime/desktop-tools.ts` — the six desktop tools behind `MUTE_DESKTOP_HAND`, off by default. Ask: can the model see the desktop tools, and who decided that? §23
