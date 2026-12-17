@@ -4,10 +4,10 @@ import test from 'node:test';
 import { finalizeProviderBodies } from '../src/providers/pi/models.ts';
 
 // The road that builds its own runtime, the way the memory curator and the no-access turn road
-// Do. Measured 2026-12-17 on soak leg 50070073378: a bare runtime sent `tools: []` to
-// Text.pollinations.ai, which answers that shape with a 400 "Invalid model or alias:
-// Openai/gpt-6-luna:classic" - a refusal that names a model instead of the field it refused. The
-// Same request without the field is a 200.
+// Do. Measured 2026-12-17 on soak leg 50070073378: a bare runtime sent `tools: []` to the
+// Provider behind text.pollinations.ai, which answers that shape with a 400 whose message names
+// A model it does not serve, `openai/gpt-6-luna:classic`, instead of the field it refused. The
+// Same request without that field is a 200.
 
 const stubRuntime = () => {
   const bodies: Array<Record<string, unknown>> = [];
