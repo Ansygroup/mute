@@ -1,6 +1,13 @@
 import { createHash } from 'node:crypto';
 
-export const base = 'https://internal.users.n8n.cloud/webhook/nod/desktop';
+// The address this release workflow is served from. It used to be n8n's webhook
+// (https://internal.users.n8n.cloud/webhook/nod/desktop), which is upstream's infrastructure and
+// Not ours to publish to. Mute hosts no such endpoint yet, so the address is required from the
+// Environment and the workflow refuses to generate without it rather than falling back to n8n.
+export const releaseBase = () => process.env.MUTE_RELEASE_BASE?.trim() ?? '';
+
+/** The address the generated workflow answers on, or an empty string when none is configured. */
+export const base = releaseBase();
 
 export function checkRequest(input) {
   const invalid = () => ({ status: 400, body: { error: 'Invalid desktop release request.' } });
@@ -22,7 +29,9 @@ export function checkRequest(input) {
     return invalid();
   const keys = Object.keys(params).sort().join(',');
   const queryKeys = Object.keys(query).sort().join(',');
-  const api = 'https://api.github.com/repositories/1387586059/releases';
+  // This repository's own releases. It was https://api.github.com/repositories/1387586059/releases,
+  // Which is n8n-io/nod.
+  const api = 'https://api.github.com/repos/Ansygroup/mute/releases';
   if (!keys && !queryKeys) return { operation: 'list', apiUrl: `${api}?per_page=100` };
   if (
     !keys &&
@@ -345,6 +354,10 @@ export const settings = {
 };
 
 export function workflowNodes() {
+  if (!releaseBase())
+    throw new Error(
+      'Set MUTE_RELEASE_BASE to the address this release workflow is served from before generating it.',
+    );
   const credentials = { githubApi: { id: 'MMbt6yeENYWprLlw', name: 'nod Releases' } };
   const response = { fullResponse: true, neverError: true, responseFormat: 'json' };
   const options = {
@@ -456,7 +469,7 @@ export function workflowNodes() {
       parameters: {
         mode: 'runOnceForAllItems',
         language: 'javaScript',
-        jsCode: `return [{json:(${releaseResponse.toString()})($input.all().map(item=>item.json),$('Check desktop request').first().json,${JSON.stringify(base)})}];`,
+        jsCode: `return [{json:(${releaseResponse.toString()})($input.all().map(item=>item.json),$('Check desktop request').first().json,${JSON.stringify(releaseBase())})}];`,
       },
       output: [{ json: { status: 200, body: [], assetUrl: '', metadata: null } }],
     },
