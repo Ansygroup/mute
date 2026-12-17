@@ -9,7 +9,11 @@ import test from 'node:test';
 // Their expected URLs.
 const base = 'https://releases.example.test/mute/desktop';
 process.env.MUTE_RELEASE_BASE = base;
-import { createDesktopUpdater, createUpdateSource } from '../../desktop/main/updates.mjs';
+import {
+  createDesktopUpdater,
+  createUpdateSource,
+  trustedUpdateSource,
+} from '../../desktop/main/updates.mjs';
 import {
   checkRedirect,
   checkRequest,
@@ -513,4 +517,26 @@ test('a repository with no release yet reports no update instead of an error', a
     fetch: async () => new Response(null, { status: 404 }),
   });
   assert.equal(await source.latest('0.1.0'), undefined);
+});
+
+test('a bundle update address is honoured only on the host this build trusts', () => {
+  const upstream = 'https://internal.users.n8n.cloud/webhook/nod/desktop';
+  // With no address configured, nothing in a bundle is trusted, not even our own.
+  const saved = process.env.MUTE_RELEASE_BASE;
+  delete process.env.MUTE_RELEASE_BASE;
+  try {
+    assert.equal(trustedUpdateSource(upstream), undefined);
+    assert.equal(trustedUpdateSource('https://releases.example.test/mute/desktop'), undefined);
+  } finally {
+    process.env.MUTE_RELEASE_BASE = saved;
+  }
+  // A configured host trusts its own address and refuses every other one.
+  const configured = 'https://releases.example.test/mute/desktop';
+  assert.equal(trustedUpdateSource(configured, configured), configured);
+  assert.equal(trustedUpdateSource(upstream, configured), undefined);
+  assert.equal(
+    trustedUpdateSource('http://releases.example.test/mute/desktop', configured),
+    undefined,
+  );
+  assert.equal(trustedUpdateSource('not a url', configured), undefined);
 });
