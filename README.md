@@ -21,13 +21,11 @@ test.
 
 **Not proven: the free tier answering a turn end to end.** Mute can run with no API key at all,
 through the anonymous tier of `text.pollinations.ai`. That is the path a stranger lands on first,
-and it is the one that is not yet shown to work. A 5h46m soak run on 2026-12-17 sent 69 turns and
-0 of them answered: the log shows 3 provider calls in the whole run and 66 turns that never
-attempted one. Two causes were found. The first, an empty `tools` array that the provider
-refuses with a misleading "Invalid model or alias" error, is fixed on main. The second, a
-six-hour cooldown that one such refusal put on the only keyless provider, is fixed and in review.
-The measurement has not been re-run since, so treat the free tier as unproven until a soak leg
-reports answered turns.
+and it is the one still being proven: the soak run that measures it has not yet recorded an
+answered turn. Two causes were found, an empty `tools` array that the provider refuses with a
+misleading "Invalid model or alias" error, and a long cooldown that one such refusal put on the
+only keyless provider; the first fix is on main and the second is in review. Until a soak leg
+reports answered turns, treat the free tier as unproven.
 
 **Known limits.** The anonymous free tier answers one request every 45 seconds per network and
 about 100 replies a day per IP, so it cannot be a fast route and it is not meant to be. A model
