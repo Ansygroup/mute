@@ -225,3 +225,103 @@ export async function findUntouchedProjectItems(
     },
   }));
 }
+
+/*
+ * B5, A7: an owner message nothing answered.
+ *
+ * The test is not "a reply is missing" - a turn in progress has no reply yet - but "nothing at all
+ * came after it, and it is older than the interval the sweep waits": the newest message in the
+ * thread is the owner's, and it has been that way for longer than a pass. A hidden message is not
+ * evidence either way, so it is left out of both sides of the comparison.
+ */
+export const unansweredOwnerMessageSql = `
+  SELECT m.thread_id, m.id AS message_id, m.created_at
+    FROM messages m
+   WHERE m.owner_id = $1
+     AND m.role = 'user'
+     AND m.hidden_at IS NULL
+     AND m.created_at < now() - ($2::int * interval '1 millisecond')
+     AND NOT EXISTS (
+       SELECT 1 FROM messages a
+        WHERE a.owner_id = m.owner_id
+          AND a.thread_id = m.thread_id
+          AND a.role = 'assistant'
+          AND a.hidden_at IS NULL
+          AND (a.created_at, a.id) > (m.created_at, m.id))
+     AND NOT EXISTS (
+       SELECT 1 FROM messages n
+        WHERE n.owner_id = m.owner_id
+          AND n.thread_id = m.thread_id
+          AND n.hidden_at IS NULL
+          AND (n.created_at, n.id) > (m.created_at, m.id))
+   ORDER BY m.created_at
+   LIMIT $3`;
+
+export const unansweredOwnerMessageWatcher = 'unanswered-owner-message';
+
+export async function findUnansweredOwnerMessages(
+  pool: Pool | Rows,
+  ownerId: string,
+  olderThanMs: number,
+  limit = 20,
+): Promise<WatcherFinding[]> {
+  const { rows } = await pool.query(unansweredOwnerMessageSql, [ownerId, olderThanMs, limit]);
+  return rows.map((row) => ({
+    watcher: unansweredOwnerMessageWatcher,
+    key: `thread:${String(row.thread_id)}`,
+    evidence: {
+      messageId: String(row.message_id),
+      threadId: String(row.thread_id),
+      sentAt: row.created_at instanceof Date ? row.created_at.toISOString() : null,
+    },
+  }));
+}
+
+/*
+ * The other half of B5: this watcher closes its own candidate when the condition stops being true.
+ *
+ * An answer that arrived, or a newer message from the owner, makes the finding stale; leaving it
+ * open would put a permanent complaint in the table about a thread that is being served. The
+ * condition is the same one `findUnansweredOwnerMessages` uses, negated, so the two cannot disagree
+ * about what "answered" means.
+ */
+export const closeAnsweredOwnerMessagesSql = `
+  UPDATE initiative_candidates c
+     SET state = 'closed'
+   WHERE c.owner_id = $1
+     AND c.watcher = $2
+     AND c.state = 'open'
+     AND NOT EXISTS (
+       SELECT 1 FROM messages m
+        WHERE m.owner_id = c.owner_id
+          AND 'thread:' || m.thread_id::text = c.key
+          AND m.role = 'user'
+          AND m.hidden_at IS NULL
+          AND m.created_at < now() - ($3::int * interval '1 millisecond')
+          AND NOT EXISTS (
+            SELECT 1 FROM messages a
+             WHERE a.owner_id = m.owner_id
+               AND a.thread_id = m.thread_id
+               AND a.role = 'assistant'
+               AND a.hidden_at IS NULL
+               AND (a.created_at, a.id) > (m.created_at, m.id))
+          AND NOT EXISTS (
+            SELECT 1 FROM messages n
+             WHERE n.owner_id = m.owner_id
+               AND n.thread_id = m.thread_id
+               AND n.hidden_at IS NULL
+               AND (n.created_at, n.id) > (m.created_at, m.id)))
+   RETURNING c.key`;
+
+export async function closeAnsweredOwnerMessages(
+  pool: Pool | Rows,
+  ownerId: string,
+  olderThanMs: number,
+): Promise<string[]> {
+  const { rows } = await pool.query(closeAnsweredOwnerMessagesSql, [
+    ownerId,
+    unansweredOwnerMessageWatcher,
+    olderThanMs,
+  ]);
+  return rows.map((row) => String(row.key));
+}
