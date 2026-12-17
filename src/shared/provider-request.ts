@@ -41,9 +41,16 @@ export function finalProviderBody(
   model: string,
 ): Record<string, unknown> {
   const extras = requestExtrasFor(model);
-  if (!extras) return body;
+  // An empty tool list is not sent: measured 2026-12-17 against text.pollinations.ai with model
+  // `openai-fast`, no `tools` key is a 200 and `tools: []` is a 400 "Invalid model or alias:
+  // \"openai/gpt-6-luna:classic\"" - the same body, a refusal that names a model instead of the
+  // Field it refused. That 400 read as our own bad model name through a whole soak leg. Both roads
+  // Pass through here, which is why the rule lives here rather than at one call site.
+  const emptyTools = Array.isArray(body.tools) && body.tools.length === 0;
+  if (!extras && !emptyTools) return body;
   const final: Record<string, unknown> = { ...body };
-  for (const [key, value] of Object.entries(extras)) {
+  if (emptyTools) delete final.tools;
+  for (const [key, value] of Object.entries(extras ?? {})) {
     if (final[key] !== undefined) continue;
     final[key] =
       value && typeof value === 'object' && !Array.isArray(value)

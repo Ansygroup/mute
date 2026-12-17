@@ -523,6 +523,22 @@ export function keyedRetryRoute(
  * smallest one; everything else keeps the owner's order. This never adds or removes a provider,
  * so a request that could not be served before still cannot be served now.
  */
+/**
+ * The body as it will be sent, with an empty `tools` array removed. The rule itself lives in
+ * `finalProviderBody` so both roads get it; this helper is the one the gateway's test reads.
+ *
+ * Measured 2026-12-17 against text.pollinations.ai with model `openai-fast`: no `tools` key is a
+ * 200, and `tools: []` is a 400 "Invalid model or alias: \"openai/gpt-6-luna:classic\"" - the same
+ * body, a different answer, and a message that names a model instead of the field it refused. That
+ * 400 read as our own bad model name through a whole soak leg (69 turns, 0 answers), so the empty
+ * array is dropped before the provider sees it. A real tool list is untouched.
+ */
+export function withoutEmptyTools(body: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(body.tools) || body.tools.length > 0) return body;
+  const { tools: _dropped, ...rest } = body;
+  return rest;
+}
+
 export function routeChainFor(
   body: Record<string, unknown>,
   fitting: readonly FreeProvider[],

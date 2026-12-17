@@ -1310,3 +1310,65 @@ test('the named wait does not pre-empt the quota, auth or billing rules', () => 
   );
   assert.equal(rawPickRoute([A], billing, now + 10_000), undefined, 'billing is not a short wait');
 });
+
+test('the model sent upstream is the provider’s own, not the client’s alias', async () => {
+  // The soak leg on main 1dce32fb sent `openai/gpt-6-luna:classic` - our OpenRouter default - to
+  // Pollinations, which answered 400 "Invalid model or alias", cooled the key for 296 s, and left
+  // Every following turn inside a cooling window: 69 turns, 0 answers.
+  let sent: Record<string, unknown> | undefined;
+  const fetchFn = (async (_url: string, init: { body?: string }) => {
+    sent = JSON.parse(init.body ?? '{}') as Record<string, unknown>;
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([A], fetchFn);
+  const answer = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: {
+      model: 'openai/gpt-6-luna:classic',
+      messages: [{ role: 'user', content: 'what is 2 plus 2' }],
+    },
+  });
+  assert.equal(answer.statusCode, 200);
+  assert.equal(sent?.model, 'a-1', 'the provider gets its own model, not the caller’s alias');
+  handle.close();
+});
+
+test('an empty tools array is not sent upstream, because a provider refuses the whole call for it', async () => {
+  // Measured 2026-12-17 against text.pollinations.ai with model `openai-fast`:
+  //   No tools key          -> 200, model gpt-6-luna-classic
+  //   Tools: []             -> 400 "Invalid model or alias: \"openai/gpt-6-luna:classic\""
+  //   Tools: [one function] -> 400, the same body
+  // The refusal names a model, so it read as our bad model name for a whole soak leg: 69 turns,
+  // 0 answers, and every later turn inside the cooldown the 400 started.
+  let sent: Record<string, unknown> | undefined;
+  const fetchFn = (async (_url: string, init: { body?: string }) => {
+    sent = JSON.parse(init.body ?? '{}') as Record<string, unknown>;
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([A], fetchFn);
+  await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'openai-fast', tools: [], messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.equal('tools' in (sent ?? {}), false, 'no empty tools array reaches the provider');
+  handle.close();
+});
+
+test('a request with tools still sends them', async () => {
+  let sent: Record<string, unknown> | undefined;
+  const fetchFn = (async (_url: string, init: { body?: string }) => {
+    sent = JSON.parse(init.body ?? '{}') as Record<string, unknown>;
+    return okResponse('a');
+  }) as unknown as typeof fetch;
+  const { app, handle } = gateway([A], fetchFn);
+  const tools = [{ type: 'function', function: { name: 'noop', parameters: { type: 'object' } } }];
+  await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'openai-fast', tools, messages: [{ role: 'user', content: 'hi' }] },
+  });
+  assert.deepEqual(sent?.tools, tools, 'a real tool list is untouched');
+  handle.close();
+});
