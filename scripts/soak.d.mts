@@ -16,3 +16,21 @@ export const turnOutcome: (
   refused: number,
 ) => 'ok' | 'quota' | 'repeat';
 export const refusalsIn: (refusals: number[], startedAt: number, endedAt: number) => number;
+export const MODEL_FAILURE: RegExp;
+export const PROVIDER_REFUSAL: RegExp;
+export const capabilityOutcome: (row: {
+  answer?: unknown;
+  error?: unknown;
+  ms?: number;
+  intervalMs?: number;
+  expect?: RegExp;
+}) => {
+  outcome: 'pass' | 'fail' | 'not tested';
+  reason?: string;
+  code?: string;
+  slow?: boolean;
+  ms?: number;
+  answer?: string;
+  error?: string;
+};
+export const errorDetail: (error: unknown) => string;
