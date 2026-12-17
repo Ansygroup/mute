@@ -29,7 +29,6 @@ import { Brain } from './steps/brain';
 import { Email } from './steps/email';
 import { Privacy } from './steps/privacy';
 import { About } from './steps/about';
-import { Join } from './steps/join';
 import { Notifications } from './steps/notifications';
 import { OnboardingFrame } from './frame';
 
@@ -42,7 +41,6 @@ export type StepProps = {
   onSkip?(): void;
   nextLabel?: string;
   usageShared?: boolean;
-  updatesEmail?: boolean;
   traces?: { enabled: boolean; onChange(enabled: boolean): Promise<void> };
 };
 
@@ -53,7 +51,6 @@ const screens: Record<OnboardingStep, ComponentType<StepProps>> = {
   brain: Brain,
   notifications: Notifications,
   privacy: Privacy,
-  join: Join,
 };
 
 function notificationsOff(ownerId: string) {
@@ -73,7 +70,6 @@ export function Onboarding({
   onComplete,
   onFeedback,
   usageShared = false,
-  updatesEmail = false,
   traces,
   onTraces,
 }: {
@@ -81,7 +77,6 @@ export function Onboarding({
   onComplete(): Promise<void>;
   onFeedback?(): void;
   usageShared?: boolean;
-  updatesEmail?: boolean;
   traces?: boolean;
   onTraces?(enabled: boolean): Promise<void>;
 }) {
@@ -133,9 +128,9 @@ export function Onboarding({
     position.step === 'notifications' && !askNotifications
       ? privacy
         ? 'privacy'
-        : 'join'
+        : 'preferences'
       : position.step === 'privacy' && !privacy
-        ? 'join'
+        ? 'preferences'
         : position.step;
   const index = step === 'preferences' ? onboardingSteps.length : onboardingSteps.indexOf(step);
   const [finishing, setFinishing] = useState(0);
@@ -311,8 +306,7 @@ export function Onboarding({
     }
     if (step === 'about' && mining) mineEmail();
     if (step === 'brain' && mining) mineEmail();
-    if (step !== 'join' && step !== 'preferences') return void go(1);
-    if (desktop && step === 'join') return setPosition({ step: 'preferences', arrived: 'forward' });
+    if (step !== 'preferences') return void go(1);
     if (finishing) return;
     retry();
   }
@@ -362,9 +356,8 @@ export function Onboarding({
           onNext={next}
           onBack={() => void go(-1)}
           onSkip={skipped}
-          nextLabel={!desktop && step === 'join' ? 'Start chatting' : undefined}
+          nextLabel={!desktop && step === 'preferences' ? 'Start chatting' : undefined}
           usageShared={usageShared}
-          updatesEmail={updatesEmail}
           traces={
             (step === 'privacy' || step === 'welcome') && traces !== undefined && onTraces
               ? { enabled: traces, onChange: onTraces }

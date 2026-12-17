@@ -7,7 +7,6 @@ export const onboardingSteps = [
   'brain',
   'notifications',
   'privacy',
-  'join',
 ] as const;
 export const onboardingEmailProviders = ['gmail', 'outlook'] as const;
 export const onboardingCalendarProviders = ['googlecalendar', 'outlook'] as const;
@@ -72,8 +71,6 @@ export function profileAsksWhoFor(
 ) {
   return scope !== 'personal' && profileBusinessRoles.some((role) => roles.includes(role));
 }
-// Empty until this project has a community and legal pages of its own.
-// Each link renders only when its value is set.
 export const communityLinks = {
   discord: '',
   forum: '',
@@ -82,11 +79,8 @@ export const legalLinks = {
   terms: '',
   privacy: '',
 } as const;
-export const updatesEmailConsent = {
-  version: 3,
-  text: 'I agree that my email is sent to the analytics service and updates endpoint this deployment is configured with, so its operator can email me updates.',
-  privacyUrl: '',
-} as const;
+// Empty until this project has a community and legal pages of its own.
+// Each link renders only when its value is set.
 export function connectedGmail(connection: Connection) {
   return (
     connection.slug === 'gmail' &&

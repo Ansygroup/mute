@@ -31,7 +31,6 @@ import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
 import Fastify from 'fastify';
 import { createOnboardingProfile } from '../src/server/onboarding-profile.ts';
-import type { OnboardingEmailProfile } from '../src/ports/onboarding-email.ts';
 import type { OnboardingProfile } from '../src/shared/onboarding.ts';
 
 type Step = {
@@ -2138,24 +2137,12 @@ test('onboarding answers update memory and profile analytics while the updates e
     ownerId: 'profile-owner',
     store: memoryObjectStore(),
   });
-  const sent: string[] = [];
-  const sentProfiles: (OnboardingEmailProfile | undefined)[] = [];
   const profiles: OnboardingProfile[] = [];
   let profileAnalyticsFail = false;
   let profileAnalyticsReturnFalse = false;
   let enabled = true;
   let accepted = true;
-  let disableDuringSubmit = false;
   let disableProfileDuringSubmit = false;
-  const updatesEmail = {
-    enabled: () => enabled,
-    submit: async (email: string, profile?: OnboardingEmailProfile) => {
-      sent.push(email);
-      sentProfiles.push(profile);
-      if (disableDuringSubmit) enabled = false;
-      return accepted;
-    },
-  };
   const profileAnalytics = {
     enabled: () => enabled,
     version: () => 0,
@@ -2168,7 +2155,7 @@ test('onboarding answers update memory and profile analytics while the updates e
     },
   };
   const app = Fastify();
-  createOnboardingProfile({ memory, profileAnalytics, updatesEmail }).registerRoutes(app);
+  createOnboardingProfile({ memory, profileAnalytics }).registerRoutes(app);
   const unconfigured = Fastify();
   createOnboardingProfile({ memory }).registerRoutes(unconfigured);
   const notes = async () =>
@@ -2358,9 +2345,12 @@ test('onboarding answers update memory and profile analytics while the updates e
   assert.equal(unavailableAnalytics.json().shared, false);
   assert.equal(profiles.length, 10);
 
+  // The email-subscription route is gone: this deployment answers 404 for it, and nothing is
+  // Written to memory by asking.
+  const remembered = JSON.stringify(await memory.load());
   assert.equal(
     (
-      await unconfigured.inject({
+      await app.inject({
         method: 'POST',
         url: '/api/onboarding/updates-email',
         payload: { email: 'owner@example.test', consent: true },
@@ -2368,68 +2358,7 @@ test('onboarding answers update memory and profile analytics while the updates e
     ).statusCode,
     404,
   );
-  const remembered = JSON.stringify(await memory.load());
-  for (const payload of [
-    { email: 'owner@example.test' },
-    { email: 'owner@example.test', consent: false },
-    { email: 'owner@example.test', consent: true, extra: 'ignored' },
-    { email: 'owner@example.test', consent: true, profile: { roles: [], jobs: [] } },
-  ]) {
-    const rejected = await app.inject({
-      method: 'POST',
-      url: '/api/onboarding/updates-email',
-      payload,
-    });
-    assert.notEqual(rejected.statusCode, 200);
-  }
-  assert.deepEqual(sent, []);
-  enabled = false;
-  const optedOut = await app.inject({
-    method: 'POST',
-    url: '/api/onboarding/updates-email',
-    payload: { email: 'owner@example.test', consent: true },
-  });
-  assert.equal(optedOut.statusCode, 403);
-  assert.deepEqual(sent, []);
-  enabled = true;
-  const subscribed = await app.inject({
-    method: 'POST',
-    url: '/api/onboarding/updates-email',
-    payload: { email: 'owner@example.test', consent: true },
-  });
-  assert.equal(subscribed.statusCode, 200);
-  assert.deepEqual(sent, ['owner@example.test']);
-  assert.equal(sentProfiles[0], undefined);
   assert.equal(JSON.stringify(await memory.load()), remembered);
-  disableDuringSubmit = true;
-  const revokedDuringSubmit = await app.inject({
-    method: 'POST',
-    url: '/api/onboarding/updates-email',
-    payload: { email: 'owner@example.test', consent: true },
-  });
-  assert.equal(revokedDuringSubmit.statusCode, 409);
-  assert.match(revokedDuringSubmit.json().error, /may already have been saved/);
-  assert.deepEqual(sent, ['owner@example.test', 'owner@example.test']);
-  enabled = true;
-  disableDuringSubmit = false;
-  accepted = false;
-  const failed = await app.inject({
-    method: 'POST',
-    url: '/api/onboarding/updates-email',
-    payload: { email: 'owner@example.test', consent: true },
-  });
-  assert.equal(failed.statusCode, 502);
-  assert.deepEqual(sent, ['owner@example.test', 'owner@example.test', 'owner@example.test']);
-  assert.notEqual(
-    (
-      await app.inject({
-        method: 'POST',
-        url: '/api/onboarding/updates-email',
-        payload: { email: 'not an address', consent: true },
-      })
-    ).statusCode,
-    200,
-  );
   const personalBusiness = await app.inject({
     method: 'POST',
     url: '/api/onboarding/profile',
@@ -2440,98 +2369,4 @@ test('onboarding answers update memory and profile analytics while the updates e
     (await notes()).map((entry) => entry.text),
     ['Where they want Mute’s help: Mostly personal life. What they do: Agency.'],
   );
-});
-
-test('updates email keeps fixed answers scoped to each submission across route instances', async (t) => {
-  const sent: (OnboardingEmailProfile | undefined)[] = [];
-  const memory = {
-    enabled: async () => false,
-    edit: async () => {
-      throw new Error('Unexpected memory edit');
-    },
-    restate: async () => {
-      throw new Error('Unexpected memory restate');
-    },
-  } as unknown as Parameters<typeof createOnboardingProfile>[0]['memory'];
-  const createApp = () => {
-    const app = Fastify();
-    t.after(() => app.close());
-    createOnboardingProfile({
-      memory,
-      profileAnalytics: { enabled: () => true, version: () => 0, submit: async () => true },
-      updatesEmail: {
-        enabled: () => true,
-        submit: async (_email, profile) => {
-          sent.push(profile);
-          return true;
-        },
-      },
-    }).registerRoutes(app);
-    return app;
-  };
-  const first = createApp();
-  assert.equal(
-    (
-      await first.inject({
-        method: 'POST',
-        url: '/api/onboarding/profile',
-        payload: { scope: 'personal', roles: ['student'], jobs: ['research'] },
-      })
-    ).statusCode,
-    200,
-  );
-  assert.equal(
-    (
-      await first.inject({
-        method: 'POST',
-        url: '/api/onboarding/updates-email',
-        payload: { email: 'second@example.test', consent: true },
-      })
-    ).statusCode,
-    200,
-  );
-  assert.equal(sent[0], undefined);
-
-  const restarted = createApp();
-  const fixed = {
-    onboarding_profile_completed: true,
-    onboarding_scope: 'work',
-    onboarding_roles: ['engineering', 'other'],
-    onboarding_who_for: 'not_asked',
-    onboarding_company_size: '2_10',
-    onboarding_jobs: ['research', 'other'],
-  };
-  const signup = (profile: unknown) =>
-    restarted.inject({
-      method: 'POST',
-      url: '/api/onboarding/updates-email',
-      payload: { email: 'owner@example.test', consent: true, profile },
-    });
-  assert.equal((await signup(fixed)).statusCode, 200);
-  assert.deepEqual(sent[1], fixed);
-  for (const invalid of [
-    { ...fixed, roleText: 'Private synthetic role' },
-    { ...fixed, onboarding_roles: ['engineering', 'engineering'] },
-    { ...fixed, onboarding_who_for: 'clients' },
-    {
-      ...fixed,
-      onboarding_scope: 'personal',
-      onboarding_roles: ['agency'],
-      onboarding_who_for: 'clients',
-      onboarding_company_size: 'not_asked',
-    },
-    { ...fixed, onboarding_company_size: 'not_asked' },
-    { ...fixed, onboarding_scope: 'private answer' },
-  ])
-    assert.notEqual((await signup(invalid)).statusCode, 200);
-  assert.equal(sent.length, 2);
-  const personalBusiness = {
-    ...fixed,
-    onboarding_scope: 'personal',
-    onboarding_roles: ['agency'],
-    onboarding_who_for: 'not_asked',
-    onboarding_company_size: 'not_asked',
-  };
-  assert.equal((await signup(personalBusiness)).statusCode, 200);
-  assert.deepEqual(sent[2], personalBusiness);
 });

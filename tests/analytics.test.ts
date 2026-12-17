@@ -10,7 +10,6 @@ import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { sourceAnalyticsVersion } from '../scripts/source-version.ts';
 import { runProcess } from '../src/providers/process.ts';
-import { createN8nOnboardingEmail } from '../src/providers/webhooks/onboarding-email.ts';
 import { createPostHogAnalytics } from '../src/providers/posthog/analytics.ts';
 import { posthogConfig } from '../src/shared/analytics.ts';
 import {
@@ -26,12 +25,7 @@ import { createLedger } from '../src/server/ledger.ts';
 import type { AgentEvent } from '../src/ports/agent.ts';
 import { fakeExecution, fakeWorkspace } from './runtime-fixtures.ts';
 import type { ProductAnalytics } from '../src/ports/analytics.ts';
-import {
-  profileJobs,
-  profileRoles,
-  updatesEmailConsent,
-  type OnboardingProfile,
-} from '../src/shared/onboarding.ts';
+import { profileJobs, profileRoles, type OnboardingProfile } from '../src/shared/onboarding.ts';
 import {
   legacyOnboardingChoiceProperties,
   onboardingPersonProperties,
@@ -112,75 +106,6 @@ test('source analytics version uses explicit values or a clean checkout revision
   assert.equal(await sourceAnalyticsVersion(join(root, 'missing'), true), undefined);
 });
 
-test('onboarding email delivery sends consent and fixed answers without typed answers', async () => {
-  const requests: { url: string; headers: Headers; body: string }[] = [];
-  let accepted = true;
-  const delivery = createN8nOnboardingEmail({
-    url: 'https://internal.example.test/webhook/nod/onboarding-updates',
-    request: async (url, init) => {
-      requests.push({
-        url: String(url),
-        headers: new Headers(init?.headers),
-        body: String(init?.body),
-      });
-      return Response.json({ ok: accepted }, { status: accepted ? 200 : 503 });
-    },
-  });
-  assert.equal(delivery.configured, true);
-  const signal = new AbortController().signal;
-  const saved = await delivery.submit(
-    {
-      email: 'owner@example.test',
-      profile: Object.assign(
-        onboardingPersonProperties({
-          scope: 'work',
-          roles: ['agency', 'engineering'],
-          roleText: 'Private synthetic role',
-          whoFor: 'clients',
-          companySize: '2_10',
-          jobs: ['email', 'meetings'],
-          jobsText: 'Private synthetic task',
-        }),
-        { roleText: 'Private synthetic role', jobsText: 'Private synthetic task' },
-      ),
-    },
-    signal,
-  );
-  assert.equal(saved, true);
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0]?.url, 'https://internal.example.test/webhook/nod/onboarding-updates');
-  assert.equal(requests[0]?.headers.get('content-type'), 'application/json');
-  assert.deepEqual(JSON.parse(requests[0]!.body), {
-    version: 1,
-    email: 'owner@example.test',
-    consent: true,
-    consent_version: updatesEmailConsent.version,
-    consent_text: updatesEmailConsent.text,
-    consent_privacy_url: updatesEmailConsent.privacyUrl,
-    profile: {
-      onboarding_profile_completed: true,
-      onboarding_scope: 'work',
-      onboarding_roles: ['agency', 'engineering', 'other'],
-      onboarding_who_for: 'clients',
-      onboarding_company_size: '2_10',
-      onboarding_jobs: ['email', 'meetings', 'other'],
-    },
-  });
-  assert.equal(requests[0]!.body.includes('Private synthetic'), false);
-  accepted = false;
-  assert.equal(await delivery.submit({ email: 'owner@example.test' }, signal), false);
-  const aborted = new AbortController();
-  aborted.abort();
-  assert.equal(await delivery.submit({ email: 'owner@example.test' }, aborted.signal), false);
-  assert.equal(requests.length, 2);
-  assert.equal(createN8nOnboardingEmail({}).configured, false);
-  assert.throws(() =>
-    createN8nOnboardingEmail({
-      url: 'http://internal.example.test/webhook/nod/onboarding-updates',
-    }),
-  );
-});
-
 test('server sends nothing to n8n services unless the deployment names each address', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'nod-privacy-defaults-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -196,7 +121,6 @@ if (!process.env.NOD_COMPOSIO_PROXY_URL)
 process.stdout.write(JSON.stringify({
   analytics: 'analytics' in adapters,
   integrations: adapters.integrations.configured,
-  onboardingEmail: adapters.onboardingEmail.configured,
   feedback: adapters.feedback.configured,
   feedbackRecipient: adapters.feedback.recipient,
   traces: adapters.traces.available,
@@ -229,7 +153,6 @@ process.exit(0);
   assert.deepEqual(await run({}), {
     analytics: false,
     integrations: false,
-    onboardingEmail: false,
     feedback: false,
     feedbackRecipient: null,
     traces: false,
@@ -238,7 +161,6 @@ process.exit(0);
   assert.deepEqual(await run({ NOD_ANALYTICS_ENABLED: 'false' }), {
     analytics: false,
     integrations: false,
-    onboardingEmail: false,
     feedback: false,
     feedbackRecipient: null,
     traces: false,
@@ -247,7 +169,6 @@ process.exit(0);
   const chosen = await run({
     NOD_ANALYTICS_ENABLED: 'true',
     NOD_COMPOSIO_PROXY_URL: 'https://proxy.example.test',
-    NOD_ONBOARDING_EMAIL_URL: 'https://signup.example.test/updates',
     NOD_FEEDBACK_URL: 'https://feedback.example.test/intake',
     NOD_FEEDBACK_RECEIPT_URL_PREFIX: 'https://issues.example.test/nod/',
     NOD_TRACES_URL: 'https://traces.example.test/intake',
@@ -256,7 +177,6 @@ process.exit(0);
     {
       analytics: chosen.analytics,
       integrations: chosen.integrations,
-      onboardingEmail: chosen.onboardingEmail,
       feedback: chosen.feedback,
       feedbackRecipient: chosen.feedbackRecipient,
       traces: chosen.traces,
@@ -265,7 +185,6 @@ process.exit(0);
       // This build ships without an analytics key, so opting in still sends nothing.
       analytics: false,
       integrations: true,
-      onboardingEmail: true,
       // Feedback sending is off in this build: the intake address is never read, so naming one
       // Changes nothing and no report leaves the machine.
       feedback: false,
@@ -672,15 +591,6 @@ test('onboarding answers and updates email update one profile only while usage s
     assert.equal(profiles[1]?.unset, undefined);
     assert.equal(profiles[1]?.properties.email, 'owner@example.test');
     assert.equal(profiles[1]?.properties.nod_updates_email_consent, true);
-    assert.equal(
-      profiles[1]?.properties.nod_updates_email_consent_version,
-      updatesEmailConsent.version,
-    );
-    assert.equal(profiles[1]?.properties.nod_updates_email_consent_text, updatesEmailConsent.text);
-    assert.equal(
-      profiles[1]?.properties.nod_updates_email_consent_privacy_url,
-      updatesEmailConsent.privacyUrl,
-    );
     assert.ok(
       !Number.isNaN(Date.parse(String(profiles[1]?.properties.nod_updates_email_consent_at))),
     );

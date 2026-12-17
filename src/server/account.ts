@@ -32,7 +32,6 @@ export function createAccountSession(options: {
   onTraces?(enabled: boolean): void;
   /** Called after the stored free-tier choice changes, so the model service can pick it up. */
   onFreeTier?(chosen: boolean): Promise<void> | void;
-  updatesEmail?: boolean;
 }) {
   const user = options.localUser;
   const owner = user.id;
@@ -145,7 +144,6 @@ export function createAccountSession(options: {
           developer: Boolean(options.developerIds?.has(owner)),
           turnTraces: Boolean(options.turnTraceIds?.has(owner)),
           traces: options.traces === true,
-          updatesEmail: options.updatesEmail === true,
         },
         ...(analytics && {
           analytics: analytics.enabled ? { ...analytics, surveys, seenSurveys } : analytics,
