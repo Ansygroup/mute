@@ -2,6 +2,7 @@ import { createReplyGate } from './reply-gate.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
+import { DeskDiveSession } from '../providers/deskdive/session.ts';
 import { codingCli } from '../providers/coding-cli/relay.ts';
 import { delegateCode, landCode } from './coding-delegation.ts';
 import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
@@ -1789,6 +1790,28 @@ async function initializeApplication(
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const unrestricted = adapters.unrestricted?.enabled === true;
   const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
+  /*
+   * The desktop hand is off unless the owner turns it on with MUTE_DESKTOP_HAND=1. Turning it on is
+   * his decision, so it is read here, once, and never defaulted on. DESKDIVE_BINARY names the
+   * binary and falls back to deskdive on PATH. One child per call, started and stopped inside the
+   * call, so no child outlives the turn that asked for it.
+   */
+  const desktopHand =
+    process.env.MUTE_DESKTOP_HAND === '1'
+      ? {
+          call: async (tool: string, args: Record<string, unknown>) => {
+            const session = new DeskDiveSession({
+              binary: process.env.DESKDIVE_BINARY?.trim() || 'deskdive',
+            });
+            try {
+              await session.start();
+              return await session.call(tool, args);
+            } finally {
+              await session.stop();
+            }
+          },
+        }
+      : undefined;
   const localTranslation = createLocalTranslation();
   const translatorMode = createTranslatorMode(
     (text, values) => pool.query(text, values as unknown[]),
@@ -3315,6 +3338,7 @@ async function initializeApplication(
       },
       localFiles: localFiles.available,
       computerUse: computerUse.available,
+      ...(desktopHand ? { desktopHand } : {}),
       integration: async (turn, action, args, options) => {
         if (action === 'CONNECTED_HTTP') args = structuredClone(args);
         if (isComputerAction(action)) {

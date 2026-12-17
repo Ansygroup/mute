@@ -456,6 +456,7 @@ export interface ThreadDependencies {
   connectedApps?: () => Promise<NonNullable<RuntimeContext['connectedApps']>>;
   localFiles?: boolean;
   computerUse?: boolean;
+  desktopHand?: RuntimeContext['desktopHand'];
   mcpServers?: () => Promise<NonNullable<RuntimeContext['mcpServers']>>;
   memoryContext?: () => Promise<RuntimeContext['memory']>;
   recall?: (
@@ -2444,6 +2445,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       ...(connectedApps ? { connectedApps } : {}),
       ...(dependencies.localFiles ? { localFiles: true } : {}),
       ...(dependencies.computerUse && preference?.computer_use ? { computerUse: true } : {}),
+      ...(dependencies.desktopHand ? { desktopHand: dependencies.desktopHand } : {}),
       ...(mcpServers?.length ? { mcpServers } : {}),
     },
   };

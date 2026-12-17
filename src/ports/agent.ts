@@ -146,6 +146,14 @@ export interface RuntimeContext {
   connectedApps?: ConnectedApp[];
   localFiles?: boolean;
   computerUse?: boolean;
+  /**
+   * The desktop hand, when the owner has turned it on. The server layer decides whether the flag is
+   * set and owns the binary; the runtime only uses the capability it is handed, and a turn without
+   * one declares no desktop tool at all.
+   */
+  desktopHand?: {
+    call(tool: string, args: Record<string, unknown>): Promise<unknown>;
+  };
   mcpServers?: ConnectedMcpServer[];
   currentMessageId?: string;
   automatic?: boolean;
