@@ -1,7 +1,10 @@
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
-  $releases = 'https://github.com/n8n-io/nod/releases'
+  # This installer serves this repository and nothing else. Mute has no published release of its
+  # own yet, so the lookup below fails closed with a plain message instead of reaching for an
+  # upstream build: before 2026-12-18 this pointed at n8n-io/nod and installed that project.
+  $releases = 'https://github.com/Ansygroup/mute/releases'
   $legacyUpdateSource = 'https://internal.users.n8n.cloud/webhook/nod/desktop'
   $files = [ordered]@{ installer = 'nod-Setup-x64.exe'; runtime = 'nod-Runtime-win32-x64.tar.gz' }
 
@@ -30,7 +33,7 @@
   $locations = @($location)
   if ($locations.Count -ne 1 -or -not $locations[0]) { throw 'The Nod release metadata is invalid.' }
   $targetUrl = [Uri]$locations[0]
-  $match = [regex]::Match($targetUrl.AbsolutePath, '^/n8n-io/nod/releases/download/(nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))/release-win32-x64\.json$')
+  $match = [regex]::Match($targetUrl.AbsolutePath, '^/Ansygroup/mute/releases/download/(nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))/release-win32-x64\.json$')
   if ([int]$redirect.StatusCode -ne 302 -or $targetUrl.Scheme -ne 'https' -or $targetUrl.Host -ne 'github.com' -or $targetUrl.Port -ne 443 -or $targetUrl.UserInfo -or $targetUrl.Query -or $targetUrl.Fragment -or -not $match.Success -or $match.Groups[1].Value.Length -gt 70) {
     throw 'The Nod release metadata is invalid.'
   }

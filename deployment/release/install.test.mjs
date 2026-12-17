@@ -12,7 +12,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const certificate = Buffer.from('synthetic installer certificate');
 const pin = sha256(certificate);
 const source = 'a'.repeat(40);
-const githubReleases = 'https://github.com/n8n-io/nod/releases';
+const githubReleases = 'https://github.com/Ansygroup/mute/releases';
 
 async function fixture(options = {}) {
   const arch = options.intel ? 'x64' : 'arm64';
@@ -112,7 +112,7 @@ else if(command==='pgrep')process.exit(options.running?0:1);
 else if(command==='launchctl'){if(args[1]!=='gui/1000/dev.nod.desktop.ShipIt')stop();const job=join(root,'shipit-job');if(args[0]==='print')process.exit(existsSync(job)?0:113);if(args[0]!=='bootout'||options.updaterStopFailure)stop();unlinkSync(job)}
 else if(command==='file')print('Mach-O 64-bit executable '+(options.intel&&!options.wrongArchitecture?'x86_64':'arm64'));
 else if(command==='plutil'){let value=JSON.parse(readFileSync(args.at(-1),'utf8'));for(const key of args[1].split('.'))value=value?.[key];const type=args[args.indexOf('-expect')+1];if(value===undefined||value===null||(type==='string'&&typeof value!=='string')||(type==='bool'&&typeof value!=='boolean')||(type==='integer'&&!Number.isInteger(value)))stop();print(value)}
-else if(command==='curl'){const url=args.at(-1),tag='nod-v'+(options.releaseVersion||'0.2.0'),manifest=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/'+${JSON.stringify(manifestName)},disk=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/nod-'+(options.intel?'x64':'arm64')+'.dmg',alias=${JSON.stringify(`${githubReleases}/latest/download/${manifestName}`)};if(url===alias){const location=options.offRepoRedirect?'https://attacker.invalid/download/nod-v0.2.0/${manifestName}':options.badTag?${JSON.stringify(`${githubReleases}/download/other-v0.2.0/${manifestName}`)}:manifest;writeFileSync(args[args.indexOf('--dump-header')+1],'HTTP/2 302\\r\\nlocation: '+location+'\\r\\n\\r\\n');process.stdout.write('302')}else{const input=url===manifest?'release.json':url===disk?'disk':null;if(!input)stop();copyFileSync(join(root,input),args[args.indexOf('--output')+1]);if(options.targetChanged&&input==='disk'){const path=join(${JSON.stringify(target)},'Contents/Info.plist');const info=JSON.parse(readFileSync(path,'utf8'));info.CFBundleShortVersionString='0.1.1';writeFileSync(path,JSON.stringify(info))}}}
+else if(command==='curl'){const url=args.at(-1),tag='nod-v'+(options.releaseVersion||'0.2.0'),manifest=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/'+${JSON.stringify(manifestName)},disk=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/nod-'+(options.intel?'x64':'arm64')+'.dmg',alias=${JSON.stringify(`${githubReleases}/latest/download/${manifestName}`)};if(url===alias){if(options.noRelease){process.stdout.write('404');process.exit(0)}const location=options.offRepoRedirect?'https://attacker.invalid/download/nod-v0.2.0/${manifestName}':options.badTag?${JSON.stringify(`${githubReleases}/download/other-v0.2.0/${manifestName}`)}:manifest;writeFileSync(args[args.indexOf('--dump-header')+1],'HTTP/2 302\\r\\nlocation: '+location+'\\r\\n\\r\\n');process.stdout.write('302')}else{const input=url===manifest?'release.json':url===disk?'disk':null;if(!input)stop();copyFileSync(join(root,input),args[args.indexOf('--output')+1]);if(options.targetChanged&&input==='disk'){const path=join(${JSON.stringify(target)},'Contents/Info.plist');const info=JSON.parse(readFileSync(path,'utf8'));info.CFBundleShortVersionString='0.1.1';writeFileSync(path,JSON.stringify(info))}}}
 else if(command==='codesign'){if(options.badSignature&&args.at(-1).includes('mount/'))stop();const extract=args.find(value=>value.startsWith('--extract-certificates='));if(extract)copyFileSync(join(root,options.earlierCertificate&&args.at(-1).endsWith('/Applications/nod.app')?'earlier-certificate':'certificate'),extract.split('=')[1]+'0')}
 else if(command==='hdiutil'){if(args[0]==='attach')cpSync(join(root,'fixture.app'),join(args[args.indexOf('-mountpoint')+1],'Nod.app'),{recursive:true})}
 else if(command==='ditto'){if(options.copyFailure){mkdirSync(args[1],{recursive:true});writeFileSync(join(args[1],'partial'),'partial copy');stop()}cpSync(args[0],args[1],{recursive:true})}
@@ -200,6 +200,29 @@ test('CLI-INSTALL: GitHub script installs verified bytes and preserves the exist
     } finally {
       await state.close();
     }
+  }
+});
+
+test('CLI-INSTALL: with no Mute release published, the installer says so and installs nothing', async () => {
+  const state = await fixture({ noRelease: true, fresh: true });
+  try {
+    const result = state.run();
+    assert.notEqual(result.status, 0, 'the installer must not report success');
+    assert.match(
+      result.stderr,
+      /Mute has no published release yet, so there is nothing to install/,
+      'the message names the reason instead of blaming the network',
+    );
+    assert.equal(
+      await readFile(state.target, 'utf8').then(
+        () => true,
+        () => false,
+      ),
+      false,
+      'nothing was written to the install path',
+    );
+  } finally {
+    await state.close();
   }
 });
 
