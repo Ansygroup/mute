@@ -2,8 +2,13 @@
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
   # This installer serves this repository and nothing else. Mute has no published release of its
-  # own yet, so the lookup below fails closed with a plain message instead of reaching for an
-  # upstream build: before 2026-12-18 this pointed at n8n-io/nod and installed that project.
+  # Own yet, so the lookup below fails closed with a plain message instead of reaching for an
+  # Upstream build: before 2026-12-18 this pointed at n8n-io/nod and installed that project.
+  #
+  # FIRST-RELEASE TASK: the signing-certificate requirement and the package-name check below still
+  # Carry upstream's values. Replace them with Mute's own signing identity and app id in the release
+  # That first publishes a signed Mute build, and not before: until then they are unreachable, and
+  # Removing them now would leave no signature check at all.
   $releases = 'https://github.com/Ansygroup/mute/releases'
   $legacyUpdateSource = 'https://internal.users.n8n.cloud/webhook/nod/desktop'
   $files = [ordered]@{ installer = 'nod-Setup-x64.exe'; runtime = 'nod-Runtime-win32-x64.tar.gz' }

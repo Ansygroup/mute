@@ -4,11 +4,14 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH
 umask 077
 
-# This installer serves this repository and nothing else. Mute has no published release of its
-# own yet, so the lookup below fails closed with a plain message instead of reaching for an
-# upstream build: before 2026-12-18 this pointed at n8n-io/nod and installed that project. The
-# certificate pin and the update-source check still carry upstream's values, and they are
-# unreachable until Mute publishes a release of its own; replacing them belongs to that release.
+# This installer serves this repository and nothing else. Mute has no published release of its own
+# Yet, so the lookup below fails closed with a plain message instead of reaching for an upstream
+# Build: before 2026-12-18 this pointed at n8n-io/nod and installed that project.
+#
+# FIRST-RELEASE TASK: the certificate pin below, the update-source check and the bundle-id check
+# Still carry upstream's values. Replace the pin with Mute's own signing identity and the bundle id
+# With Mute's own app id in the release that first publishes a signed Mute build, and not before:
+# Until then they are unreachable, and removing them now would leave no signature check at all.
 releases='https://github.com/Ansygroup/mute/releases'
 legacy_update_source='https://internal.users.n8n.cloud/webhook/nod/desktop'
 certificate='82e4c9de30d80541d1c59c0d590537e4c0abf4a04cc34fde6217a0f9e47e1e2d'
