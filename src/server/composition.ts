@@ -2819,6 +2819,7 @@ async function initializeApplication(
                   ...context,
                   ...(modelChosen ? { modelChosen } : {}),
                   ...(keylessModel ? { keylessModel } : {}),
+                  ownerRef: ownerId,
                   ...(delegateModel ? { delegateModel } : {}),
                   runtimeHost: desktopMode ? 'desktop' : 'server',
                 })
