@@ -7,7 +7,13 @@ import {
   failedScheduleRunWatcher,
   findFailedScheduleRuns,
   findDueTasks,
+  findStalledLoop,
   findUnfinishedTurns,
+  findUntouchedProjectItems,
+  stalledLoopSql,
+  stalledLoopWatcher,
+  untouchedProjectItemSql,
+  untouchedProjectItemWatcher,
   unfinishedTurnSql,
   unfinishedTurnWatcher,
 } from '../src/server/initiative-watchers.ts';
@@ -134,4 +140,74 @@ test('the failed-run query joins the run to its own turn, and keeps the watermar
   assert.match(failedScheduleRunSql, /r\.created_at >= \$2/);
   assert.match(failedScheduleRunSql, /r\.owner_id = \$1/);
   assert.match(failedScheduleRunSql, /LIMIT \$3/);
+});
+
+test('a loop whose last pass is too old becomes one finding, with the same rule the guard uses', async () => {
+  const tickMs = 5 * 60_000;
+  const last = new Date('2026-12-17T02:00:00.000Z');
+  const stale = await findStalledLoop(
+    pool([{ last_tick: last }]),
+    'owner-1',
+    last.getTime() + 12 * 60_000,
+    tickMs,
+  );
+  assert.equal(stale.length, 1);
+  assert.equal(stale[0]!.watcher, stalledLoopWatcher);
+  assert.equal(stale[0]!.key, 'loop');
+  assert.deepEqual(stale[0]!.evidence, {
+    lastTick: '2026-12-17T02:00:00.000Z',
+    minutes: 12,
+    tickMs,
+  });
+  const fresh = await findStalledLoop(
+    pool([{ last_tick: last }]),
+    'owner-1',
+    last.getTime() + 60_000,
+    tickMs,
+  );
+  assert.deepEqual(fresh, [], 'a pass one minute ago is not stalled');
+});
+
+test('a loop that never ticked is not stalled', async () => {
+  assert.deepEqual(
+    await findStalledLoop(pool([{ last_tick: null }]), 'owner-1', Date.now(), 300_000),
+    [],
+  );
+  assert.deepEqual(await findStalledLoop(pool([]), 'owner-1', Date.now(), 300_000), []);
+  assert.match(stalledLoopSql, /kind = 'tick'/);
+});
+
+test('an untouched project item becomes one finding, keyed by project and entry', async () => {
+  const fake = pool([
+    {
+      id: 'entry-1',
+      project: 'veyera',
+      title: 'add the size chart',
+      status: 'open',
+      updated_at: new Date('2026-12-10T09:00:00.000Z'),
+    },
+  ]);
+  const findings = await findUntouchedProjectItems(fake, 'owner-1', 3 * 24 * 60 * 60_000);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0]!.watcher, untouchedProjectItemWatcher);
+  assert.equal(findings[0]!.key, 'project:veyera:entry-1');
+  assert.deepEqual(findings[0]!.evidence, {
+    entryId: 'entry-1',
+    project: 'veyera',
+    title: 'add the size chart',
+    status: 'open',
+    updatedAt: '2026-12-10T09:00:00.000Z',
+  });
+  assert.deepEqual(fake.calls[0]!.values, ['owner-1', 3 * 24 * 60 * 60_000, 20]);
+});
+
+test('the project-item query leaves alone anything blocked on the owner or already woken', () => {
+  assert.match(untouchedProjectItemSql, /kind IN \('task', 'idea'\)/);
+  assert.match(untouchedProjectItemSql, /status IN \('open', 'in_progress'\)/);
+  assert.match(untouchedProjectItemSql, /blocked_by IS NULL/);
+  assert.match(untouchedProjectItemSql, /\(wake_at IS NULL OR wake_at < now\(\)\)/);
+  assert.match(
+    untouchedProjectItemSql,
+    /updated_at < now\(\) - \(\$2::int \* interval '1 millisecond'\)/,
+  );
 });
