@@ -63,6 +63,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/request-queue.ts` — paces requests. Ask: why a request waited? §19
 - `src/server/initiative-candidates.ts` — what the initiative layer noticed, one row per finding. Ask: what did Mute notice and when? §22
 - `src/server/initiative-watchers.ts` — the watchers that notice with no model: an unfinished turn nobody came back to, an open task whose check time passed, a schedule run whose turn failed, a stalled loop, an untouched project item, and an owner message nothing answered. Ask: what does Mute notice on its own, and from which rows? §22
+- `src/server/initiative-verify.ts` — the check runner: confirmed, contradicted, unknown, and why unknown is never success. Ask: did that action actually work, and what happens when the check cannot tell? §22
 - `src/server/initiative-actions.ts` — the action record with its expectation written before it runs. Ask: what did an initiative action expect to be true, and who wrote that before it acted? §22
 - `src/server/initiative-sweep.ts` — the one sweep that runs every watcher, records candidates and ticks. Ask: what does the initiative layer do on its own every five minutes? §22
 - `POST /api/initiative/sweep` — how to run the sweep today, by hand, and what it answers. Ask: how do I make the initiative layer look at the data right now? §22
