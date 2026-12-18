@@ -42,34 +42,40 @@ function lastFreeTier(logPath) {
 
 // A refusal that names a quota or a wait is not the same as a turn that hung, and the report has
 // To say which one happened.
-function noReplyReason(logPath) {
+function providerCalls(logPath) {
   let text = '';
   try {
-    text = readFileSync(logPath, 'utf8').slice(-200_000);
+    text = readFileSync(logPath, 'utf8');
   } catch {
-    return { blocked: undefined, reason: 'no reply and no log to read' };
+    return [];
   }
-  // Only the provider's own lines count. A first version scanned the whole log and read "429" out
-  // Of a download line ("#42 7.429 kB") as a quota, which recorded a refusal the provider never
-  // Sent. The words that matter only appear on a line that names the provider or a status.
-  const providerLines = text
-    .split('\n')
-    .filter((line) => /\[free-tier\]|\[queue\]|\bHTTP\b|\bstatus\b/i.test(line))
-    .join('\n');
-  const quota =
-    /\b(quota|rate.?limit|too many requests)\b/i.test(providerLines) ||
-    /(?:^|[^\d.])429(?:[^\d.]|$)/.test(providerLines);
-  const cooldown = /\b(cooldown|cool down|retry after|wait \d+ ?(s|seconds|minutes))\b/i.test(
-    providerLines,
+  // The gateway writes one line per attempt: `[free-tier] call <provider> <model> <status> <ms>ms
+  // reason=<reason>`. Only these lines are evidence that a provider was asked at all, so the count
+  // Comes from here and nowhere else: a run that made no call cannot be described as a refusal.
+  return [...text.matchAll(/^\[free-tier\] call (\S+) (\S+) (\d+) (\d+)ms reason=(\S+)$/gm)].map(
+    (match) => ({
+      provider: match[1],
+      model: match[2],
+      status: Number(match[3]),
+      ms: Number(match[4]),
+      reason: match[5],
+    }),
   );
-  const refusal = /\b(refused|rejected|invalid model|not available)\b/i.test(providerLines);
-  if (quota || cooldown)
-    return {
-      blocked: 'quota',
-      reason: quota ? 'the provider answered a quota' : 'the provider named a wait',
-    };
-  if (refusal) return { blocked: undefined, reason: 'the provider refused the request' };
-  return { blocked: undefined, reason: 'no reply and no refusal in the log' };
+}
+
+// A turn with no reply says which of three things happened, and each one is read from a call the
+// App actually made: no call at all, a call the provider refused, or a call that named a quota.
+// A keyword anywhere in the log is not evidence and is not read as one.
+function noReplyReason(logPath) {
+  const calls = providerCalls(logPath);
+  if (calls.length === 0) return { calls: 0, blocked: undefined, reason: 'no-provider-call' };
+  const last = calls.at(-1);
+  const named =
+    `the provider answered ${last.status} (${last.reason}) after ${last.ms} ms: ` +
+    `${last.provider} ${last.model}`;
+  if (last.status === 429 || /quota|rate/i.test(last.reason))
+    return { calls: calls.length, blocked: 'quota', reason: named };
+  return { calls: calls.length, blocked: undefined, reason: named };
 }
 
 const key = accessKeyFrom(logPath);
@@ -163,15 +169,29 @@ try {
   // The free endpoint is an explicit choice, not a silent default: what the owner writes leaves the
   // Machine. A person presses the button, so this run presses it too, and a run that finds no such
   // Button records why instead of failing.
-  const offered = await browser.clickText('Use the free endpoint');
-  if (offered) {
+  const offered = await browser
+    .clickText('Use the free endpoint')
+    .then(() => true)
+    .catch(() => false);
+  // The button is a convenience, not the only road: the same choice is one PATCH to the account,
+  // So a run whose screen does not offer it still exercises the free tier instead of measuring a
+  // Screen with no provider. What the run chose is recorded, so nobody has to guess later.
+  let freeTierForced = offered ? 'button' : 'none';
+  if (!offered) {
+    const patched = await browser.patchAccount({ freeTier: true });
+    if (patched) {
+      freeTierForced = 'api';
+      await browser.reload();
+    }
+  }
+  if (freeTierForced !== 'none') {
     for (let at = 0; at < 30; at++) {
       await new Promise((resolve) => setTimeout(resolve, 500));
       if (!(await browser.visibleText()).includes('no model provider is set')) break;
     }
   }
   const ready = await browser.visibleText();
-  if (!offered && ready.includes('no model provider is set')) {
+  if (freeTierForced === 'none' && ready.includes('no model provider is set')) {
     await browser.shot('04-no-provider.png');
     record('turn', {
       answered: false,
@@ -200,6 +220,8 @@ try {
   record('turn', {
     answered: Boolean(added) && !deferred,
     firstReplyMs,
+    freeTierForced,
+    providerCalls: providerCalls(logPath).length,
     provider: freeTier.provider,
     model: freeTier.model,
     status: freeTier.status,
