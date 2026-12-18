@@ -1203,6 +1203,11 @@ input[type='range']:disabled {
 .live-line-site {
   color: var(--text-secondary);
 }
+.live-line-outcome {
+  color: var(--text-secondary);
+  opacity: 0.85;
+  overflow-wrap: anywhere;
+}
 .thinking-dots {
   display: flex;
   gap: 4px;
