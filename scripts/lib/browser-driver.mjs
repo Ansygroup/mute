@@ -426,6 +426,26 @@ export async function openBrowser({
       throw new Error(`the page never finished loading: ${redact(url)}`);
     },
     evaluate,
+    // The account is one PATCH away, which is the same write the free-endpoint button makes. A run
+    // That reaches a screen without that button can still exercise the free tier instead of
+    // Measuring a screen with no provider, and it records which road it took.
+    async patchAccount(change) {
+      return Boolean(
+        await evaluate(`(async () => {
+          const res = await fetch('/api/account', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: ${JSON.stringify(JSON.stringify(change))},
+          });
+          return res.ok;
+        })()`),
+      );
+    },
+    async reload() {
+      await send('Page.reload', { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    },
     visibleText,
     onboardingStep,
     pressOnward,

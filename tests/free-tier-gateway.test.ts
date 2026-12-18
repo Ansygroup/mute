@@ -9,6 +9,7 @@ import {
   REQUEST_SIZE_LIMIT,
   STATUS_PATH,
   keyedRetryRoute,
+  outboundBody,
   registerFreeTierGateway,
   sanitizeAnswer,
 } from '../src/server/free-tier/gateway.ts';
@@ -1107,7 +1108,7 @@ test('the real chain ends at pollinations, and a chain that is entirely cooling 
   const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
   // Ten rows since gpt-oss-20b was added ahead of 120b on 2026-12-15: the 120b allowance was
   // Down to 8 requests while 20b held 99, and the chain should reach for headroom first.
-  assert.equal(freeTierChain.length, 10, 'the chain the deployment actually walks');
+  assert.equal(freeTierChain.length, 11, 'the chain the deployment actually walks');
   assert.equal(freeTierChain.at(-1)?.name, 'pollinations', 'the keyless provider is last');
   // With every key unset, only pollinations can serve; when it refuses, the owner hears the wait
   // In minutes instead of being told to add a key.
@@ -1371,4 +1372,108 @@ test('a request with tools still sends them', async () => {
   });
   assert.deepEqual(sent?.tools, tools, 'a real tool list is untouched');
   handle.close();
+});
+
+test('the keyless pollinations road carries no tools and every other road keeps them', () => {
+  const tools = [{ type: 'function', function: { name: 'read_file', parameters: {} } }];
+  const body = { model: 'openai-fast', messages: [{ role: 'user', content: 'hi' }], tools };
+  const pollinations = { name: 'pollinations' };
+  // Measured 2026-12-18: this body with tools is a 400 "Invalid model or alias" in 1194 ms, and the
+  // Same body without the field is a 200.
+  assert.equal('tools' in outboundBody(body, pollinations, undefined), false);
+  assert.deepEqual(outboundBody(body, pollinations, 'a-key'), body, 'a keyed road is unchanged');
+  assert.deepEqual(
+    outboundBody(body, { name: 'groq' }, undefined),
+    body,
+    'another provider keeps them',
+  );
+  // Measured 2026-12-18 on the same endpoint: `tool_choice` without any `tools` is the same 400
+  // "Invalid model or alias", so it is dropped with the list rather than left behind. That is the
+  // Defect the first-run acceptance run hit after `tools` alone was already removed.
+  const choice = {
+    model: 'openai-fast',
+    messages: [{ role: 'user', content: 'hi' }],
+    tools,
+    tool_choice: 'auto',
+    parallel_tool_calls: false,
+  };
+  const sentChoice = outboundBody(choice, pollinations, undefined);
+  assert.equal('tool_choice' in sentChoice, false, 'tool_choice still reached the keyless road');
+  assert.equal(
+    'parallel_tool_calls' in sentChoice,
+    false,
+    'parallel_tool_calls still reached the keyless road',
+  );
+  assert.deepEqual(
+    outboundBody(choice, { name: 'groq' }, undefined),
+    choice,
+    'another provider keeps the tool fields',
+  );
+  // Measured 2026-12-18: a body with stream true is the same 400 on the keyless road, whatever the
+  // Alias, so the answer is asked for whole and relayed to a streaming caller as one event.
+  const streaming = {
+    model: 'openai-fast',
+    messages: [{ role: 'user', content: 'hi' }],
+    stream: true,
+    stream_options: { include_usage: true },
+  };
+  const sentStreaming = outboundBody(streaming, pollinations, undefined);
+  assert.equal('stream' in sentStreaming, false, 'stream still reached the keyless road');
+  assert.equal(
+    'stream_options' in sentStreaming,
+    false,
+    'stream_options still reached the keyless road',
+  );
+  assert.deepEqual(
+    outboundBody(streaming, { name: 'groq' }, undefined),
+    streaming,
+    'another provider keeps its stream',
+  );
+  // Measured 2026-12-18: max_completion_tokens is refused by the same 400, so the budget goes out
+  // Under the older name the road knows, and a body that already carries max_tokens keeps it.
+  const budget = { model: 'openai-fast', messages: [], max_completion_tokens: 900 };
+  assert.equal(
+    outboundBody(budget, pollinations, undefined).max_tokens,
+    900,
+    'the budget did not survive the rename',
+  );
+  assert.equal(
+    'max_completion_tokens' in outboundBody(budget, pollinations, undefined),
+    false,
+    'the refused name still reached the keyless road',
+  );
+  const both = { model: 'openai-fast', messages: [], max_tokens: 64, max_completion_tokens: 900 };
+  assert.equal(
+    outboundBody(both, pollinations, undefined).max_tokens,
+    64,
+    'an existing max_tokens was overwritten',
+  );
+  // Measured 2026-12-18: the same conversation with one system message is a 400 on the keyless
+  // Road and without it is a 200, so the instruction is folded into the first user message instead
+  // Of the role being sent.
+  const withSystem = {
+    model: 'openai-fast',
+    max_tokens: 16,
+    messages: [
+      { role: 'system', content: 'You are Mute.' },
+      { role: 'user', content: 'hi' },
+    ],
+  };
+  const folded = outboundBody(withSystem, pollinations, undefined) as {
+    messages: Array<{ role: string; content: string }>;
+  };
+  assert.equal(
+    folded.messages.some((message) => message.role === 'system'),
+    false,
+    'a system message still reached the keyless road',
+  );
+  assert.equal(folded.messages.length, 1, 'the system message was not folded into the first one');
+  assert.ok(folded.messages[0].content.startsWith('You are Mute.'), 'the instruction was lost');
+  assert.ok(folded.messages[0].content.endsWith('hi'), 'the question was lost');
+  const plain = { model: 'openai-fast', messages: [] };
+  assert.equal(
+    outboundBody(plain, pollinations, undefined),
+    plain,
+    'nothing to drop is left alone',
+  );
 });

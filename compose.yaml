@@ -5,7 +5,7 @@ name: nod-local
 # daemon instead, at an eighth of its memory and never above 8g.
 services:
   postgres:
-    image: public.ecr.aws/docker/library/postgres:17-alpine
+    image: mirror.gcr.io/library/postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: nod

@@ -216,6 +216,31 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Tried before the keyless tier: no quota, the user's hardware is the limit.
   },
   {
+    name: 'flm',
+    // Unknown: the provider publishes limits and endpoints, not a training policy, so nothing here
+    // Claims it is safe for owner content.
+    trainingPolicy: 'unknown',
+    baseUrl: 'https://flm.stonech.at/v1',
+    // The model is chosen for every request and any name sent is ignored.
+    model: 'auto',
+    // Keyless by design: no account and no key, and an Authorization header is optional.
+    // Measured 2026-12-18 from the sandbox: a live request (fresh created, nonce in the prompt)
+    // Answered ready in 1.130 s, and the same endpoint returned a real tool_call for a weather
+    // Question in 2.744 s, so tool calling works on the keyless road. Its own limits page states
+    // 60 requests a minute and 20,000 a day per address, 65,536 input tokens and 8,192 output.
+    requestsPerMinute: 60,
+    requestsPerDay: 20_000,
+    tokensPerDay: 10_000_000,
+    streaming: true,
+    // Measured 2026-12-18: two answers inside the shared 8 s ceiling (2.9 s, 5.4 s) and one
+    // Attempt that ran past it, so this road gets 30 s of its own.
+    attemptTimeoutMs: 30_000,
+    // Its site carries no terms and no privacy policy (both paths are 404) and says nothing about
+    // Whether requests are kept, so this road is left out of the chain unless the process declares
+    // Its inputs synthetic: the filter lives in `src/server/composition.ts`, because a provider
+    // Entry here carries no gate of its own (tests/no-training-gate.test.ts).
+  },
+  {
     name: 'pollinations',
     // Unknown: the anonymous tier's terms are not recorded here.
     trainingPolicy: 'unknown',

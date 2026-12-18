@@ -56,6 +56,13 @@ export interface FreeProvider {
    * owner's work never reaches a provider that may train on it by default.
    */
   optIn?: boolean;
+  /**
+   * How long one attempt may take, when the provider needs longer than the shared ceiling.
+   * Measured 2026-12-18: the keyless flm endpoint answered in 2.9 s and 5.4 s on two runs and
+   * Exceeded the 8 s ceiling on a third, so a ceiling that fits a fast keyed provider does not
+   * Fit a slow keyless one carrying a system prompt and a tool list.
+   */
+  attemptTimeoutMs?: number;
 }
 
 export type FailureReason =

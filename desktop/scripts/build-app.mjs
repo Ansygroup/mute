@@ -71,7 +71,7 @@ if (signed && process.env.NOD_RELEASE_PLAN) await checkRelease(root, version);
 else if (signed && version !== configuration.version)
   throw new Error('Prepare the desktop package version before its signed release.');
 configuration.version = version;
-const repository = process.env.GITHUB_REPOSITORY || 'Ansygroup/ansy-nod';
+const repository = process.env.GITHUB_REPOSITORY || 'Ansygroup/mute';
 if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository))
   throw new Error('The desktop release repository is invalid.');
 const buildOptions = desktopBuildOptions();

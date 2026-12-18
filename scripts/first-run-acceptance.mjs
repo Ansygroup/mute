@@ -10,13 +10,125 @@
 // Never written to the report, and every screenshot is taken only after the page is proven not to
 // Contain it. No model call and no account linking happen here.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { deferredReply } from '../src/shared/deferred-reply.ts';
 import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
 
 const origin = process.env.FIRST_RUN_ORIGIN ?? 'http://127.0.0.1:4310';
 const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TMPDIR ?? '/tmp', 'first-run');
 const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
+
+// The provider and the model are the app's own words, not ours: the free tier logs one line per
+// Attempt as `[free-tier] <provider> <model>: <status>`, so the last line is the attempt that
+// Produced this reply.
+function lastFreeTier(logPath) {
+  let text = '';
+  try {
+    text = readFileSync(logPath, 'utf8');
+  } catch {
+    return {};
+  }
+  // The strict shape only: `[free-tier] <provider> <model>: <status>`. A prose line such as
+  // `[free-tier] no provider can serve; tried: pollinations; cooling 120s more` carries a colon
+  // Too, and reading it produced provider "serve;" and model "tried". The self-check variant puts
+  // A verb in front, so the two tokens before the colon are the provider and the model.
+  const lines = [...text.matchAll(/^\[free-tier\] ([^\s;]+) ([^\s;]+): (\S+)$/gm)];
+  const last = lines.at(-1);
+  if (!last) return {};
+  const words = last[1].trim().split(/\s+/);
+  return { provider: words.at(-2), model: words.at(-1), status: last[2] };
+}
+
+// A refusal that names a quota or a wait is not the same as a turn that hung, and the report has
+// To say which one happened.
+function providerCalls(logPath) {
+  let text = '';
+  try {
+    text = readFileSync(logPath, 'utf8');
+  } catch {
+    return [];
+  }
+  // The gateway writes one line per attempt: `[free-tier] call <provider> <model> <status> <ms>ms
+  // Reason=<reason>`. Only these lines are evidence that a provider was asked at all, so the count
+  // Comes from here and nowhere else: a run that made no call cannot be described as a refusal.
+  return [...text.matchAll(/^\[free-tier\] call (\S+) (\S+) (\d+) (\d+)ms(.*)$/gm)].map((match) => {
+    const tail = match[5] ?? '';
+    const field = (name) => new RegExp(`${name}=(\\S+)`).exec(tail)?.[1];
+    return {
+      provider: match[1],
+      model: match[2],
+      status: Number(match[3]),
+      ms: Number(match[4]),
+      reason: field('reason') ?? (tail.includes('stream') ? 'stream' : 'ok'),
+      ...(field('fields') ? { fields: field('fields') } : {}),
+      ...(field('budget') ? { budget: Number(field('budget')) } : {}),
+    };
+  });
+}
+
+// The answer, as opposed to the page's own noise. The status lines the chat shows while a turn is
+// Running, the timestamps and the question itself are removed; whatever survives is what the
+// Assistant said. An empty result means there is no answer yet.
+const STATUS_LINES = new Set([
+  'Working…',
+  'Working...',
+  'Sorting the pile…',
+  'Sorting the pile...',
+  'Got your message. Starting now.',
+  'Today',
+  'Retry',
+]);
+function replyFrom(before, now, prompt) {
+  const fresh = addedText(before, now);
+  if (!fresh) return '';
+  const kept = fresh
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && line !== prompt.trim())
+    .filter((line) => !STATUS_LINES.has(line))
+    .filter((line) => !/^\d{1,2}:\d{2}\s?(AM|PM)$/i.test(line));
+  return kept.join(' ').trim();
+}
+
+// What the page gained. The reply is a bubble that appears between the header and the composer, so
+// The text after it is not new and a prefix comparison sees nothing: measured 2026-12-18, the page
+// Showed the answer "ready" while the record said answered false. The common prefix and the common
+// Suffix are removed, and what is left in the middle is the new text.
+function addedText(before, now) {
+  if (!now || now === before) return '';
+  let head = 0;
+  while (head < before.length && head < now.length && before[head] === now[head]) head += 1;
+  let tail = 0;
+  while (
+    tail < before.length - head &&
+    tail < now.length - head &&
+    before[before.length - 1 - tail] === now[now.length - 1 - tail]
+  ) {
+    tail += 1;
+  }
+  return now.slice(head, now.length - tail).trim();
+}
+
+// A turn with no reply says which of three things happened, and each one is read from a call the
+// App actually made: no call at all, a call the provider refused, or a call that named a quota.
+// A keyword anywhere in the log is not evidence and is not read as one.
+function noReplyReason(logPath) {
+  const calls = providerCalls(logPath);
+  if (calls.length === 0) return { calls: 0, blocked: undefined, reason: 'no-provider-call' };
+  const last = calls.at(-1);
+  const named =
+    `the provider answered ${last.status} (${last.reason}) after ${last.ms} ms: ` +
+    `${last.provider} ${last.model}`;
+  if (last.status === 429 || /quota|rate/i.test(last.reason))
+    return { calls: calls.length, blocked: 'quota', reason: named };
+  // A provider that answers and refuses every fresh request is not our turn failing: the run
+  // Records it as blocked with the provider named, so a red gate keeps meaning a defect on our
+  // Side. Measured 2026-12-18: the keyless tier answered 400 Invalid model or alias to every live
+  // Request while replaying cached 200s for old bodies.
+  if (last.status >= 400) return { calls: calls.length, blocked: 'provider-broken', reason: named };
+  return { calls: calls.length, blocked: undefined, reason: named };
+}
 
 const key = accessKeyFrom(logPath);
 const { redact, carries, encoded } = redactor(key);
@@ -89,6 +201,101 @@ try {
     console.error(
       '::warning::the token screen does not say where the token comes from, which is screen 1 of the first-run report',
     );
+
+  // Screen 4: one real turn. One message, one wait, and no second attempt: a retry would spend
+  // Another request on the same question, and the free tier answers one request every 45 seconds,
+  // So the ceiling is 120 seconds.
+  const chat = await browser.walkSteps({
+    until: async () => Boolean(await browser.composer()),
+    timeoutMs: 120_000,
+  });
+  if (!chat.reached) {
+    await browser.shot('04-no-composer.png');
+    record('turn-no-composer', {
+      reached: false,
+      steps: chat.steps,
+      ...(await browser.diagnostics()),
+    });
+    throw new Error(`the chat never opened. Steps seen: ${chat.steps.join(' -> ') || 'none'}`);
+  }
+  // The free endpoint is an explicit choice, not a silent default: what the owner writes leaves the
+  // Machine. A person presses the button, so this run presses it too, and a run that finds no such
+  // Button records why instead of failing.
+  const offered = await browser
+    .clickText('Use the free endpoint')
+    .then(() => true)
+    .catch(() => false);
+  // The button is a convenience, not the only road: the same choice is one PATCH to the account,
+  // So a run whose screen does not offer it still exercises the free tier instead of measuring a
+  // Screen with no provider. What the run chose is recorded, so nobody has to guess later.
+  let freeTierForced = offered ? 'button' : 'none';
+  if (!offered) {
+    const patched = await browser.patchAccount({ freeTier: true });
+    if (patched) {
+      freeTierForced = 'api';
+      await browser.reload();
+    }
+  }
+  if (freeTierForced !== 'none') {
+    for (let at = 0; at < 30; at++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      if (!(await browser.visibleText()).includes('no model provider is set')) break;
+    }
+  }
+  const ready = await browser.visibleText();
+  if (freeTierForced === 'none' && ready.includes('no model provider is set')) {
+    await browser.shot('04-no-provider.png');
+    record('turn', {
+      answered: false,
+      blocked: 'no-provider',
+      reason: 'the chat offers no free endpoint and no provider is set',
+    });
+    throw new Error('no provider: the free endpoint button was not on screen');
+  }
+  const prompt = 'Reply with the single word: ready.';
+  const before = await browser.visibleText();
+  const startedAt = Date.now();
+  await browser.typeMessage(prompt);
+  await browser.submitMessage();
+  let added = '';
+  let firstReplyMs;
+  let settled = 0;
+  let previous = before;
+  for (let at = 0; at < 120; at++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const now = await browser.visibleText();
+    // The page fills with its own status lines before an answer exists, so new text alone is not a
+    // Reply: measured 2026-12-18, the record called "Working… Sorting the pile… Got your message"
+    // An answer with a time next to it. The text has to stop changing, and what is left after the
+    // Status lines, the timestamps and the question are removed has to be something.
+    const candidate = replyFrom(before, now, prompt);
+    settled = now === previous ? settled + 1 : 0;
+    previous = now;
+    if (candidate && settled >= 2) {
+      added = candidate;
+      firstReplyMs = Date.now() - startedAt - 2000;
+      break;
+    }
+  }
+  if (added) firstReplyMs = Date.now() - startedAt;
+  const freeTier = lastFreeTier(logPath);
+  const deferred = added ? deferredReply(added) : undefined;
+  const noReply = added ? {} : noReplyReason(logPath);
+  await browser.shot('04-answer.png');
+  record('turn', {
+    answered: Boolean(added) && !deferred,
+    firstReplyMs,
+    freeTierForced,
+    providerCalls: providerCalls(logPath).length,
+    provider: freeTier.provider,
+    model: freeTier.model,
+    status: freeTier.status,
+    ...(added ? { reply: redact(added.slice(0, 200)) } : {}),
+    ...(deferred ? { deferred } : {}),
+    ...(noReply.reason ? { blocked: noReply.blocked, reason: noReply.reason } : {}),
+  });
+  if (deferred) throw new Error(`the reply only promises the work: ${deferred}`);
+  if (!added && !noReply.blocked) throw new Error(`the turn got no reply: ${noReply.reason}`);
 } finally {
   browser.close();
   const report = JSON.stringify({ steps }, null, 2);

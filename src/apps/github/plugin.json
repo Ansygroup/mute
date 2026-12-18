@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "author": {
     "name": "Ansygroup",
-    "url": "https://github.com/Ansygroup/ansy-nod"
+    "url": "https://github.com/Ansygroup/mute"
   },
   "extensions": {
     "io.mute.mute": {

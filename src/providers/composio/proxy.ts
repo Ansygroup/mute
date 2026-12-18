@@ -11,6 +11,7 @@ import {
   connectionCode,
   connectionReason,
   IntegrationConnectionError,
+  IntegrationNotConfiguredError,
   type IntegrationBackoff,
   type IntegrationFile,
   type IntegrationConnectionBrowser,
@@ -119,7 +120,7 @@ export function createComposioProxy(options: {
   const request: typeof fetch = async (input, init) => {
     const value = new Request(input, init);
     value.signal.throwIfAborted();
-    if (!configured) throw new Error('Configure a connection provider before linking services.');
+    if (!configured) throw new IntegrationNotConfiguredError();
     await initialize();
     value.signal.throwIfAborted();
     const url = new URL(value.url);

@@ -285,6 +285,7 @@ import {
 import type { VaultActivityReason } from '../shared/contracts.ts';
 import { createTriage, getPreferences } from './triage.ts';
 import { registerFreeTierGateway } from './free-tier/gateway.ts';
+import { freeTierChain } from './free-tier/providers.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
 import { registerPermissionRuleRoutes } from './permission-rules.ts';
 import { createTasks } from './tasks.ts';
@@ -3719,7 +3720,17 @@ async function initializeApplication(
   onboardingProfile.registerRoutes(app);
   tasks.registerRoutes(app);
   triage.registerRoutes(app);
-  registerFreeTierGateway(app, { store: createPostgresStore(pool) });
+  registerFreeTierGateway(app, {
+    store: createPostgresStore(pool),
+    // Flm publishes no terms and no privacy policy and says nothing about whether requests are
+    // Kept, so it is left out unless the process declares its inputs synthetic. The first-run
+    // Acceptance job sets FREE_TIER_ALLOW_OPT_IN=1 for itself and nothing else does, which is why
+    // The gate is here rather than on the provider entry.
+    chain:
+      process.env.FREE_TIER_ALLOW_OPT_IN === '1'
+        ? freeTierChain
+        : freeTierChain.filter((provider) => provider.name !== 'flm'),
+  });
   registerPermissionRuleRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
   let lastChannelObservation: { consentVersion: number; signature: string } | undefined;

@@ -71,7 +71,7 @@ test('every provider in the shipped chain states its training policy', () => {
     freeTierChain
       .filter((provider) => provider.trainingPolicy === 'unknown')
       .map(({ name }) => name),
-    ['freellmapi', 'pollinations'],
+    ['freellmapi', 'flm', 'pollinations'],
     'the providers whose terms are not recorded yet',
   );
   assert.deepEqual(

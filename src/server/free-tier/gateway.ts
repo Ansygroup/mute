@@ -533,6 +533,133 @@ export function keyedRetryRoute(
  * 400 read as our own bad model name through a whole soak leg (69 turns, 0 answers), so the empty
  * array is dropped before the provider sees it. A real tool list is untouched.
  */
+
+/**
+ * The body as it leaves for this provider.
+ *
+ * Pollinations' keyless road refuses a body that carries a `tools` field at all, not only an empty
+ * one, and it answers "Invalid model or alias", which names a model instead of the field it
+ * refused. Measured 2026-12-18 on the first-run acceptance run: the same body with a real tool
+ * list was a 400 in 1194 ms, and the same body without `tools` is a 200. The keyless road has no
+ * working tools anyway, so the field is dropped there and nowhere else: a keyed provider, and
+ * every other provider, sends exactly what it sent before.
+ */
+
+/**
+ * The reason as the log should read it.
+ *
+ * A 400 that names a model is the provider refusing the body we sent, not a bad model name and not
+ * a shape problem in the abstract, so the log says `body-rejected` and carries how many tools the
+ * body held: that is the field pollinations refuses, and the next reader should not have to
+ * reconstruct it from a message about a model.
+ */
+function loggedReason(
+  reason: string | undefined,
+  status: number,
+  body: Record<string, unknown>,
+  timedOut: boolean,
+): string {
+  if (timedOut) return 'timeout';
+  if (status === 400 && Array.isArray(body.tools))
+    return `body-rejected tools=${body.tools.length}`;
+  if (reason === 'request-shape') return 'body-rejected';
+  return reason ?? 'unknown';
+}
+
+/**
+ * The keyless road refuses a system message with the same 400 it uses for a bad model name:
+ * Measured 2026-12-18 against text.pollinations.ai, the same conversation with one system message
+ * Is a 400 and without it is a 200. So the instruction is folded into the first message that is
+ * Not a system one, which keeps its meaning and drops the role the road will not take.
+ */
+function foldSystemMessages(messages: unknown): unknown {
+  if (!Array.isArray(messages)) return messages;
+  const isSystem = (message: unknown): boolean =>
+    Boolean(message) &&
+    typeof message === 'object' &&
+    (message as { role?: unknown }).role === 'system';
+  const parts = messages.filter(isSystem) as Array<{ content?: unknown }>;
+  if (parts.length === 0) return messages;
+  const instruction = parts
+    .map((part) => (typeof part.content === 'string' ? part.content.trim() : ''))
+    .filter(Boolean)
+    .join('\n\n');
+  const rest = messages.filter((message) => !isSystem(message));
+  if (!instruction) return rest;
+  const first = rest[0] as { role?: unknown; content?: unknown } | undefined;
+  if (!first || typeof first.content !== 'string') {
+    return [{ role: 'user', content: instruction }, ...rest];
+  }
+  return [{ ...first, content: instruction + '\n\n' + first.content }, ...rest.slice(1)];
+}
+
+export function outboundBody(
+  body: Record<string, unknown>,
+  provider: { name: string },
+  secret: string | undefined,
+): Record<string, unknown> {
+  // The roads whose envelope we normalize. flm is here for one reason: it accepts both names for
+  // The output budget, and sending the older one makes the budget visible on the call line, which
+  // Is what a truncated answer needs to be explained.
+  const normalized = provider.name === 'pollinations' || provider.name === 'flm';
+  if (!normalized || secret) return body;
+  if (provider.name === 'flm') {
+    // No budget is sent at all: the app carries a budget declared for a named model, and this road
+    // Chooses the model itself, so that number means nothing here. Measured 2026-12-18: with the
+    // App's budget the reply arrived in 1.4 s and ended at the limit (the page said the response
+    // Was cut off), and the provider's own default is 2,048 output tokens when the field is absent.
+    const { max_completion_tokens: _flmBudget, max_tokens: _flmTokens, ...flmRest } = body;
+    return flmRest;
+  }
+  // The tool fields go together: measured 2026-12-18 against text.pollinations.ai with model
+  // Openai-fast, a body carrying tool_choice auto and no tools at all is the same 400 Invalid
+  // Model or alias that a real tool list gets. Dropping only tools left that field behind and the
+  // First-run acceptance run still refused, which is the defect this closes: the road has no
+  // Tools, so it sends nothing that describes them.
+  if (
+    !('tools' in body) &&
+    !('tool_choice' in body) &&
+    !('parallel_tool_calls' in body) &&
+    !('stream' in body) &&
+    !('stream_options' in body) &&
+    !('store' in body) &&
+    !('max_completion_tokens' in body) &&
+    !(
+      Array.isArray(body.messages) &&
+      body.messages.some(
+        (message) =>
+          Boolean(message) &&
+          typeof message === 'object' &&
+          (message as { role?: unknown }).role === 'system',
+      )
+    )
+  ) {
+    return body;
+  }
+  // Streaming goes too: measured 2026-12-18, a body with stream true is the same 400 Invalid model
+  // Or alias on this road, whatever the alias. The answer is asked for whole and the caller still
+  // Receives a stream, because the reply is relayed as one event below. Store goes for the same
+  // Reason: measured on the same endpoint, a body with store false is refused with that message
+  // While the same body without it answers 200. This road refuses any field it does not know.
+  const {
+    tools: _tools,
+    tool_choice: _choice,
+    parallel_tool_calls: _parallel,
+    stream: _stream,
+    stream_options: _streamOptions,
+    store: _store,
+    max_completion_tokens: _completionTokens,
+    ...rest
+  } = body;
+  // The newer name for the same budget is refused, so it goes out under the older name the road
+  // Does know rather than being dropped: the answer keeps the ceiling the caller asked for.
+  const budget =
+    typeof body.max_completion_tokens === 'number' && typeof rest.max_tokens !== 'number'
+      ? { max_tokens: body.max_completion_tokens }
+      : {};
+  return { ...rest, ...budget, messages: foldSystemMessages(rest.messages) };
+}
+
 export function withoutEmptyTools(body: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(body.tools) || body.tools.length > 0) return body;
   const { tools: _dropped, ...rest } = body;
@@ -907,21 +1034,24 @@ export function registerFreeTierGateway(
       const callStartedAt = Date.now();
       const wantsStream = body.stream === true;
       let upstream: Response | undefined;
+      const sentBody = finalProviderBody(
+        outboundBody(
+          {
+            ...body,
+            model: route.provider.model,
+            ...(wantsStream ? { stream: true } : {}),
+          },
+          route.provider,
+          route.key.secret,
+        ),
+        route.provider.model,
+      );
       try {
         upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: authHeaders(route.key.secret),
-          body: JSON.stringify(
-            finalProviderBody(
-              {
-                ...body,
-                model: route.provider.model,
-                ...(wantsStream ? { stream: true } : {}),
-              },
-              route.provider.model,
-            ),
-          ),
-          signal: AbortSignal.timeout(attemptTimeoutMs),
+          body: JSON.stringify(sentBody),
+          signal: AbortSignal.timeout(route.provider.attemptTimeoutMs ?? attemptTimeoutMs),
         });
         status = upstream.status;
         const retryAfter = upstream.headers.get('retry-after');
@@ -993,7 +1123,7 @@ export function registerFreeTierGateway(
           at: streamedAt,
         });
         console.info(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${streamedAt - callStartedAt}ms stream`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${streamedAt - callStartedAt}ms stream budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
         );
         void journalRouting({
           difficulty: askDifficulty,
@@ -1067,11 +1197,11 @@ export function registerFreeTierGateway(
       const elapsedMs = at - callStartedAt;
       if (ok)
         console.info(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
         );
       else
         console.warn(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${route.state.lastReason ?? (timedOut ? 'timeout' : 'unknown')}`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut)} fields=${Object.keys(sentBody).sort().join(',')} budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
         );
       if (ok) {
         // Read the reply before it leaves: a provider can answer 200 with its own failure text, or
@@ -1114,6 +1244,21 @@ export function registerFreeTierGateway(
           continue;
         }
         const answer = sanitizeAnswer(reviewed.text, body.model);
+        // The caller asked for a stream and this road answered whole. It still gets a stream: one
+        // Event carrying the answer and the end marker, so a streaming client reads the shape it
+        // Always reads instead of a JSON body it never asked for.
+        if (wantsStream) {
+          const whole = typeof answer === 'string' ? answer : JSON.stringify(answer);
+          const frame = `data: ${JSON.stringify({
+            choices: [{ index: 0, delta: { content: whole }, finish_reason: null }],
+          })}\n\ndata: [DONE]\n\n`;
+          return reply
+            .code(status)
+            .type('text/event-stream')
+            .header('cache-control', 'no-cache')
+            .header('x-accel-buffering', 'no')
+            .send(frame);
+        }
         if (cacheOn) {
           cache.set(key, { at, status, body: answer });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);

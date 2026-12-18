@@ -111,7 +111,7 @@ jobs:
       # happens the service container never starts, so every test job fails before it runs a
       # test. The mirror serves the same tags and needs no credential.
       postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_USER: nod
           POSTGRES_PASSWORD: nod_ci
@@ -234,6 +234,11 @@ jobs:
     needs: fast
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # This job types one fixed sentence and nothing else, so the free tier may use a provider
+      # Whose own site states no policy. Every other run leaves this unset, and an opt-in provider
+      # Is then never reached.
+      FREE_TIER_ALLOW_OPT_IN: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -262,7 +267,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
           test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
           export CHROME_BIN
-          node scripts/first-run-acceptance.mjs
+          pnpm exec tsx scripts/first-run-acceptance.mjs
       - name: Collect the boot log with the access key removed
         if: always()
         run: |
@@ -474,7 +479,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_USER: nod
           POSTGRES_PASSWORD: nod_ci
@@ -523,7 +528,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:17-alpine
+        image: mirror.gcr.io/library/postgres:17-alpine
         env:
           POSTGRES_USER: nod
           POSTGRES_PASSWORD: nod_ci

@@ -176,6 +176,16 @@ export class IntegrationCatalogFailure extends Error {
               : 503;
   }
 }
+// The one line the user sees when no connection provider is set up. It lives here so that
+// The proxy, the server and the status command cannot drift apart on what is missing.
+export const integrationNotConfiguredMessage =
+  'Composio is not set up. Add NOD_COMPOSIO_PROXY_URL to the app environment, then restart.';
+export class IntegrationNotConfiguredError extends Error {
+  constructor() {
+    super(integrationNotConfiguredMessage);
+    this.name = 'IntegrationNotConfiguredError';
+  }
+}
 const integrationConnectionCodes = [
   ...integrationCatalogProxyErrorCodes,
   'connections_unavailable',

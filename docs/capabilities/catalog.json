@@ -71,7 +71,7 @@
       "test": "integrations, github-app",
       "measurement": "Gmail, Calendar, Drive, Slack, Sentry, Linear, Notion, n8n and GitHub; each app carries a read contract that check-apps exercises",
       "spec": null,
-      "testCount": 112
+      "testCount": 113
     },
     {
       "name": "Messaging channels",
@@ -152,7 +152,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 49
+      "testCount": 50
     },
     {
       "name": "Soak harness",
