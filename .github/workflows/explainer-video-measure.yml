@@ -25,6 +25,12 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -1
       - name: Install the renderer's two dependencies
         run: pnpm add -w --ignore-scripts three@0.170.0 playwright-core@1.50.1
       - name: Cores on this runner
