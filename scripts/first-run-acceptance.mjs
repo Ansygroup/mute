@@ -50,7 +50,7 @@ function providerCalls(logPath) {
     return [];
   }
   // The gateway writes one line per attempt: `[free-tier] call <provider> <model> <status> <ms>ms
-  // reason=<reason>`. Only these lines are evidence that a provider was asked at all, so the count
+  // Reason=<reason>`. Only these lines are evidence that a provider was asked at all, so the count
   // Comes from here and nowhere else: a run that made no call cannot be described as a refusal.
   return [...text.matchAll(/^\[free-tier\] call (\S+) (\S+) (\d+) (\d+)ms reason=(\S+)$/gm)].map(
     (match) => ({
