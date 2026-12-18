@@ -533,6 +533,50 @@ export function keyedRetryRoute(
  * 400 read as our own bad model name through a whole soak leg (69 turns, 0 answers), so the empty
  * array is dropped before the provider sees it. A real tool list is untouched.
  */
+
+/**
+ * The body as it leaves for this provider.
+ *
+ * Pollinations' keyless road refuses a body that carries a `tools` field at all, not only an empty
+ * one, and it answers "Invalid model or alias", which names a model instead of the field it
+ * refused. Measured 2026-12-18 on the first-run acceptance run: the same body with a real tool
+ * list was a 400 in 1194 ms, and the same body without `tools` is a 200. The keyless road has no
+ * working tools anyway, so the field is dropped there and nowhere else: a keyed provider, and
+ * every other provider, sends exactly what it sent before.
+ */
+
+/**
+ * The reason as the log should read it.
+ *
+ * A 400 that names a model is the provider refusing the body we sent, not a bad model name and not
+ * a shape problem in the abstract, so the log says `body-rejected` and carries how many tools the
+ * body held: that is the field pollinations refuses, and the next reader should not have to
+ * reconstruct it from a message about a model.
+ */
+function loggedReason(
+  reason: string | undefined,
+  status: number,
+  body: Record<string, unknown>,
+  timedOut: boolean,
+): string {
+  if (timedOut) return 'timeout';
+  if (status === 400 && Array.isArray(body.tools))
+    return `body-rejected tools=${body.tools.length}`;
+  if (reason === 'request-shape') return 'body-rejected';
+  return reason ?? 'unknown';
+}
+
+export function outboundBody(
+  body: Record<string, unknown>,
+  provider: { name: string },
+  secret: string | undefined,
+): Record<string, unknown> {
+  if (provider.name !== 'pollinations' || secret) return body;
+  if (!('tools' in body)) return body;
+  const { tools: _dropped, ...rest } = body;
+  return rest;
+}
+
 export function withoutEmptyTools(body: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(body.tools) || body.tools.length > 0) return body;
   const { tools: _dropped, ...rest } = body;
@@ -913,11 +957,15 @@ export function registerFreeTierGateway(
           headers: authHeaders(route.key.secret),
           body: JSON.stringify(
             finalProviderBody(
-              {
-                ...body,
-                model: route.provider.model,
-                ...(wantsStream ? { stream: true } : {}),
-              },
+              outboundBody(
+                {
+                  ...body,
+                  model: route.provider.model,
+                  ...(wantsStream ? { stream: true } : {}),
+                },
+                route.provider,
+                route.key.secret,
+              ),
               route.provider.model,
             ),
           ),
@@ -1071,7 +1119,7 @@ export function registerFreeTierGateway(
         );
       else
         console.warn(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${route.state.lastReason ?? (timedOut ? 'timeout' : 'unknown')}`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut)}`,
         );
       if (ok) {
         // Read the reply before it leaves: a provider can answer 200 with its own failure text, or

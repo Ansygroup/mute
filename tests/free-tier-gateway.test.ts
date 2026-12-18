@@ -9,6 +9,7 @@ import {
   REQUEST_SIZE_LIMIT,
   STATUS_PATH,
   keyedRetryRoute,
+  outboundBody,
   registerFreeTierGateway,
   sanitizeAnswer,
 } from '../src/server/free-tier/gateway.ts';
@@ -1371,4 +1372,25 @@ test('a request with tools still sends them', async () => {
   });
   assert.deepEqual(sent?.tools, tools, 'a real tool list is untouched');
   handle.close();
+});
+
+test('the keyless pollinations road carries no tools and every other road keeps them', () => {
+  const tools = [{ type: 'function', function: { name: 'read_file', parameters: {} } }];
+  const body = { model: 'openai-fast', messages: [{ role: 'user', content: 'hi' }], tools };
+  const pollinations = { name: 'pollinations' };
+  // Measured 2026-12-18: this body with tools is a 400 "Invalid model or alias" in 1194 ms, and the
+  // Same body without the field is a 200.
+  assert.equal('tools' in outboundBody(body, pollinations, undefined), false);
+  assert.deepEqual(outboundBody(body, pollinations, 'a-key'), body, 'a keyed road is unchanged');
+  assert.deepEqual(
+    outboundBody(body, { name: 'groq' }, undefined),
+    body,
+    'another provider keeps them',
+  );
+  const plain = { model: 'openai-fast', messages: [] };
+  assert.equal(
+    outboundBody(plain, pollinations, undefined),
+    plain,
+    'nothing to drop is left alone',
+  );
 });
