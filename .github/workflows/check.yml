@@ -394,6 +394,27 @@ jobs:
             echo 'OPENAI_COMPATIBLE_API_KEY='
             echo 'LLM_MODEL=synthetic-local'
           } >> .env
+      # The registry that serves this image has twice refused a pull with "Data limit exceeded",
+      # which turned healthy branches red. Load it from the cache when the cache has it and pull
+      # only on a miss; docker compose up reuses a local image instead of pulling it.
+      - name: Restore the Postgres image
+        uses: actions/cache@v4
+        with:
+          path: /tmp/postgres-17-alpine.tar
+          key: postgres-image-public.ecr.aws-docker-library-postgres-17-alpine
+      - name: Load the Postgres image, pulling only when the cache is empty
+        run: |
+          image=public.ecr.aws/docker/library/postgres:17-alpine
+          if [ -f /tmp/postgres-17-alpine.tar ]; then
+            echo "loading the image from the cache"
+            docker load -i /tmp/postgres-17-alpine.tar
+          else
+            echo "the cache is empty, pulling the image once"
+            docker pull "$image"
+            docker save -o /tmp/postgres-17-alpine.tar "$image"
+          fi
+          docker image inspect "$image" >/dev/null
+          echo "the image is present locally"
       - name: Start Mute with docker compose
         run: |
           nohup pnpm start > mute.log 2>&1 &
