@@ -82,8 +82,7 @@ function noReplyReason(logPath) {
   // Records it as blocked with the provider named, so a red gate keeps meaning a defect on our
   // Side. Measured 2026-12-18: the keyless tier answered 400 Invalid model or alias to every live
   // Request while replaying cached 200s for old bodies.
-  if (last.status >= 400)
-    return { calls: calls.length, blocked: 'provider-broken', reason: named };
+  if (last.status >= 400) return { calls: calls.length, blocked: 'provider-broken', reason: named };
   return { calls: calls.length, blocked: undefined, reason: named };
 }
 
