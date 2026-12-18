@@ -598,7 +598,16 @@ export function outboundBody(
   provider: { name: string },
   secret: string | undefined,
 ): Record<string, unknown> {
-  if (provider.name !== 'pollinations' || secret) return body;
+  // The roads whose envelope we normalize. flm is here for one reason: it accepts both names for
+  // The output budget, and sending the older one makes the budget visible on the call line, which
+  // Is what a truncated answer needs to be explained.
+  const normalized = provider.name === 'pollinations' || provider.name === 'flm';
+  if (!normalized || secret) return body;
+  if (provider.name === 'flm') {
+    const { max_completion_tokens: flmBudget, ...flmRest } = body;
+    if (typeof flmBudget !== 'number' || typeof flmRest.max_tokens === 'number') return body;
+    return { ...flmRest, max_tokens: flmBudget };
+  }
   // The tool fields go together: measured 2026-12-18 against text.pollinations.ai with model
   // Openai-fast, a body carrying tool_choice auto and no tools at all is the same 400 Invalid
   // Model or alias that a real tool list gets. Dropping only tools left that field behind and the
