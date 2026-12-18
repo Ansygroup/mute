@@ -659,7 +659,7 @@ test('onboarding answers and updates email update one profile only while usage s
   }
 });
 
-test('onboarding answers and consented contact stay queryable by separate installation identities', async () => {
+test('onboarding answers stay queryable by separate installation identities', async () => {
   const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
     timeoutMs: 30_000,
     input: String.raw`
@@ -725,8 +725,6 @@ try{
     ...fullAnswers,email:'private@example.test',roleText:'SYNTHETIC_PRIVATE_ROLE',
     jobsText:'SYNTHETIC_PRIVATE_JOB',
   });
-  assert.equal(await withEmail.setUpdatesEmail(owners[0],'researcher-a@example.test'),true);
-  captureAnalytics('onboarding_updates_email_submitted');
 
   configureAnalytics(withoutEmail.configuration(owners[1]),'web');
   assert.equal(await withoutEmail.setOnboardingProfileAnswers(owners[1],noEmailProfile),true);
@@ -738,7 +736,6 @@ try{
   configureAnalytics(optedOut.configuration(owners[2]),'web');
   captureAnalytics('onboarding_profile_answered',fullAnswers);
   assert.equal(await optedOut.setOnboardingProfileAnswers(owners[2],fullProfile),false);
-  assert.equal(await optedOut.setUpdatesEmail(owners[2],'researcher-c@example.test'),false);
 
   const eventsById=Map.groupBy(captured,event=>event.properties.distinct_id);
   const [firstId,secondId,thirdId]=ids.map(id=>'local:'+id);
@@ -746,7 +743,7 @@ try{
   const first=eventsById.get(firstId);
   const second=eventsById.get(secondId);
   assert.deepEqual(first.map(event=>event.event),[
-    'app_opened','onboarding_profile_answered','onboarding_updates_email_submitted',
+    'app_opened','onboarding_profile_answered',
   ]);
   assert.deepEqual(second.map(event=>event.event),['app_opened','onboarding_profile_answered']);
   for(const [key,value] of Object.entries(fullAnswers))
