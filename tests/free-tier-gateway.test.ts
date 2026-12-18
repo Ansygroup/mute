@@ -1387,6 +1387,28 @@ test('the keyless pollinations road carries no tools and every other road keeps 
     body,
     'another provider keeps them',
   );
+  // Measured 2026-12-18 on the same endpoint: `tool_choice` without any `tools` is the same 400
+  // "Invalid model or alias", so it is dropped with the list rather than left behind. That is the
+  // Defect the first-run acceptance run hit after `tools` alone was already removed.
+  const choice = {
+    model: 'openai-fast',
+    messages: [{ role: 'user', content: 'hi' }],
+    tools,
+    tool_choice: 'auto',
+    parallel_tool_calls: false,
+  };
+  const sentChoice = outboundBody(choice, pollinations, undefined);
+  assert.equal('tool_choice' in sentChoice, false, 'tool_choice still reached the keyless road');
+  assert.equal(
+    'parallel_tool_calls' in sentChoice,
+    false,
+    'parallel_tool_calls still reached the keyless road',
+  );
+  assert.deepEqual(
+    outboundBody(choice, { name: 'groq' }, undefined),
+    choice,
+    'another provider keeps the tool fields',
+  );
   const plain = { model: 'openai-fast', messages: [] };
   assert.equal(
     outboundBody(plain, pollinations, undefined),
