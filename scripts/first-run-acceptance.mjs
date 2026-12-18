@@ -10,13 +10,50 @@
 // Never written to the report, and every screenshot is taken only after the page is proven not to
 // Contain it. No model call and no account linking happen here.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { deferredReply } from '../src/shared/deferred-reply.ts';
 import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
 
 const origin = process.env.FIRST_RUN_ORIGIN ?? 'http://127.0.0.1:4310';
 const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TMPDIR ?? '/tmp', 'first-run');
 const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
+
+// The provider and the model are the app's own words, not ours: the free tier logs one line per
+// Attempt as `[free-tier] <provider> <model>: <status>`, so the last line is the attempt that
+// Produced this reply.
+function lastFreeTier(logPath) {
+  let text = '';
+  try {
+    text = readFileSync(logPath, 'utf8');
+  } catch {
+    return {};
+  }
+  const lines = [...text.matchAll(/\[free-tier\]\s+(\S+)\s+(\S+):\s*(\S+)/g)];
+  const last = lines.at(-1);
+  return last ? { provider: last[1], model: last[2], status: last[3] } : {};
+}
+
+// A refusal that names a quota or a wait is not the same as a turn that hung, and the report has
+// To say which one happened.
+function noReplyReason(logPath) {
+  let text = '';
+  try {
+    text = readFileSync(logPath, 'utf8').slice(-200_000);
+  } catch {
+    return { blocked: undefined, reason: 'no reply and no log to read' };
+  }
+  const quota = /\b(429|quota|rate.?limit|too many requests)\b/i.test(text);
+  const cooldown = /\b(cooldown|cool down|retry after|wait \d+ ?(s|seconds|minutes))\b/i.test(text);
+  const refusal = /\b(refused|rejected|invalid model|not available)\b/i.test(text);
+  if (quota || cooldown)
+    return {
+      blocked: 'quota',
+      reason: quota ? 'the provider answered a quota' : 'the provider named a wait',
+    };
+  if (refusal) return { blocked: undefined, reason: 'the provider refused the request' };
+  return { blocked: undefined, reason: 'no reply and no refusal in the log' };
+}
 
 const key = accessKeyFrom(logPath);
 const { redact, carries, encoded } = redactor(key);
@@ -89,6 +126,53 @@ try {
     console.error(
       '::warning::the token screen does not say where the token comes from, which is screen 1 of the first-run report',
     );
+
+  // Screen 4: one real turn. One message, one wait, and no second attempt: a retry would spend
+  // Another request on the same question, and the free tier answers one request every 45 seconds,
+  // So the ceiling is 120 seconds.
+  const chat = await browser.walkSteps({
+    until: async () => Boolean(await browser.composer()),
+    timeoutMs: 120_000,
+  });
+  if (!chat.reached) {
+    await browser.shot('04-no-composer.png');
+    record('turn-no-composer', {
+      reached: false,
+      steps: chat.steps,
+      ...(await browser.diagnostics()),
+    });
+    throw new Error(`the chat never opened. Steps seen: ${chat.steps.join(' -> ') || 'none'}`);
+  }
+  const prompt = 'Reply with the single word: ready.';
+  const before = await browser.visibleText();
+  const startedAt = Date.now();
+  await browser.typeMessage(prompt);
+  await browser.submitMessage();
+  let added = '';
+  let firstReplyMs;
+  for (let at = 0; at < 120 && !added; at++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const now = await browser.visibleText();
+    if (now.startsWith(before)) added = now.slice(before.length).trim();
+  }
+  if (added) firstReplyMs = Date.now() - startedAt;
+  const freeTier = lastFreeTier(logPath);
+  const deferred = added ? deferredReply(added) : undefined;
+  const noReply = added ? {} : noReplyReason(logPath);
+  await browser.shot('04-answer.png');
+  record('turn', {
+    answered: Boolean(added) && !deferred,
+    firstReplyMs,
+    provider: freeTier.provider,
+    model: freeTier.model,
+    status: freeTier.status,
+    ...(added ? { reply: redact(added.slice(0, 200)) } : {}),
+    ...(deferred ? { deferred } : {}),
+    ...(noReply.reason ? { blocked: noReply.blocked, reason: noReply.reason } : {}),
+  });
+  if (deferred) throw new Error(`the reply only promises the work: ${deferred}`);
+  if (!added && noReply.blocked !== 'quota')
+    throw new Error(`the turn got no reply: ${noReply.reason}`);
 } finally {
   browser.close();
   const report = JSON.stringify({ steps }, null, 2);

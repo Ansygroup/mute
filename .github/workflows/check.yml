@@ -262,7 +262,7 @@ jobs:
           CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
           test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
           export CHROME_BIN
-          node scripts/first-run-acceptance.mjs
+          pnpm exec tsx scripts/first-run-acceptance.mjs
       - name: Collect the boot log with the access key removed
         if: always()
         run: |
