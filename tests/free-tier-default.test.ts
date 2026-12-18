@@ -76,7 +76,7 @@ test('every provider in the shipped chain states its training policy', () => {
   );
   assert.deepEqual(
     freeTierChain.filter((provider) => provider.trainingPolicy === 'yes').map(({ name }) => name),
-    ['nvidia', 'gemini'],
+    ['nvidia', 'gemini', 'experiential'],
     'the providers that may train on what they receive',
   );
 });
