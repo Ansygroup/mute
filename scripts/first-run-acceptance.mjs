@@ -29,9 +29,13 @@ function lastFreeTier(logPath) {
   } catch {
     return {};
   }
-  const lines = [...text.matchAll(/\[free-tier\]\s+(\S+)\s+(\S+):\s*(\S+)/g)];
+  // The line is `[free-tier] <provider> <model>: <status>`, and the self-check variant carries a
+  // Verb in front of it, so the two tokens before the colon are the provider and the model.
+  const lines = [...text.matchAll(/\[free-tier\]\s+([^\n:]+):\s*(\S+)/g)];
   const last = lines.at(-1);
-  return last ? { provider: last[1], model: last[2], status: last[3] } : {};
+  if (!last) return {};
+  const words = last[1].trim().split(/\s+/);
+  return { provider: words.at(-2), model: words.at(-1), status: last[2] };
 }
 
 // A refusal that names a quota or a wait is not the same as a turn that hung, and the report has
@@ -43,9 +47,20 @@ function noReplyReason(logPath) {
   } catch {
     return { blocked: undefined, reason: 'no reply and no log to read' };
   }
-  const quota = /\b(429|quota|rate.?limit|too many requests)\b/i.test(text);
-  const cooldown = /\b(cooldown|cool down|retry after|wait \d+ ?(s|seconds|minutes))\b/i.test(text);
-  const refusal = /\b(refused|rejected|invalid model|not available)\b/i.test(text);
+  // Only the provider's own lines count. A first version scanned the whole log and read "429" out
+  // Of a download line ("#42 7.429 kB") as a quota, which recorded a refusal the provider never
+  // Sent. The words that matter only appear on a line that names the provider or a status.
+  const providerLines = text
+    .split('\n')
+    .filter((line) => /\[free-tier\]|\[queue\]|\bHTTP\b|\bstatus\b/i.test(line))
+    .join('\n');
+  const quota =
+    /\b(quota|rate.?limit|too many requests)\b/i.test(providerLines) ||
+    /(?:^|[^\d.])429(?:[^\d.]|$)/.test(providerLines);
+  const cooldown = /\b(cooldown|cool down|retry after|wait \d+ ?(s|seconds|minutes))\b/i.test(
+    providerLines,
+  );
+  const refusal = /\b(refused|rejected|invalid model|not available)\b/i.test(providerLines);
   if (quota || cooldown)
     return {
       blocked: 'quota',
