@@ -3102,7 +3102,7 @@ test('the owner command stream records exit status, output and an outcome for ev
    * secret is gone from it. This is what an owner's "what did it do" report is built from.
    */
   const outcomes = records.filter((event) => event.outcome);
-  assert.equal(outcomes.length, 2);
+  assert.equal(outcomes.length, 3);
   assert.match(outcomes[0].outcome!, /^\[redacted\]/);
   assert.match(outcomes[1].outcome!, /timed out/);
   assert.equal(JSON.stringify(outcomes).includes(secret), false);
