@@ -88,7 +88,7 @@ for: the reading is time the owner waits for, before the one call the tier allow
 `context.pages` and `src/runtime/prompt.ts` names it. Verified by `tests/page-read-without-a-key.test.ts`, whose
 fixture is a page with a known sentence, a nav and a footer.
 
-**Tables.** `threads` (one active per owner, unique partial index), `turns` (fence token, lease, session, source, channel, background, proactive, withdrawn, start_after, `unverified_claim`), `messages`, `turn_events`, `card_offers`, `card_interactions`, `pending_tool_calls`, `loop_events`, `model_usage`, `model_call_traces`.
+**Tables.** `threads` (one active per owner, unique partial index), `turns` (fence token, lease, session, source, channel, background, proactive, withdrawn, start_after, `unverified_claim`), `messages`, `turn_events` (`summary` is the tool name on a `tool_start`, `outcome` is the short redacted result of the call on `tool_complete` and `tool_failed`), `card_offers`, `card_interactions`, `pending_tool_calls`, `loop_events`, `model_usage`, `model_call_traces`.
 
 **Gaps.** `thread.ts` mixes queueing, message persistence, failure text, restart recovery and reactions in one file. Failure classification is spread across `transientProviderFailure`, `failureParts`/`failureText`, `hostFailure`, `errorType` and `failAtLimit` with no single table of outcomes. The one-bounded-retry rule lives only in `retriesTransientFailure` (148).
 
