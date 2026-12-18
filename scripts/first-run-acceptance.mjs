@@ -158,6 +158,26 @@ try {
     });
     throw new Error(`the chat never opened. Steps seen: ${chat.steps.join(' -> ') || 'none'}`);
   }
+  // The free endpoint is an explicit choice, not a silent default: what the owner writes leaves the
+  // Machine. A person presses the button, so this run presses it too, and a run that finds no such
+  // Button records why instead of failing.
+  const offered = await browser.clickText('Use the free endpoint');
+  if (offered) {
+    for (let at = 0; at < 30; at++) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      if (!(await browser.visibleText()).includes('no model provider is set')) break;
+    }
+  }
+  const ready = await browser.visibleText();
+  if (!offered && ready.includes('no model provider is set')) {
+    await browser.shot('04-no-provider.png');
+    record('turn', {
+      answered: false,
+      blocked: 'no-provider',
+      reason: 'the chat offers no free endpoint and no provider is set',
+    });
+    throw new Error('no provider: the free endpoint button was not on screen');
+  }
   const prompt = 'Reply with the single word: ready.';
   const before = await browser.visibleText();
   const startedAt = Date.now();
