@@ -45,6 +45,11 @@ jobs:
           CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
             node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 4 \
               --capture jpeg --quality 95 --out "$RUNNER_TEMP/jpeg4"
+      - name: Canvas capture, one worker
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
+              --capture canvas --quality 95 --out "$RUNNER_TEMP/canvas1"
       - name: PNG master, one worker
         run: |
           CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
@@ -54,6 +59,6 @@ jobs:
         run: |
           echo "cores: $(nproc)"
           echo "frames: 120 per render (4 s at 30 fps)"
-          for run in jpeg1 jpeg4 png1; do
+          for run in jpeg1 jpeg4 canvas1 png1; do
             echo "$run: $(cat "$RUNNER_TEMP/$run/status.json" | tr -d '\n ')"
           done

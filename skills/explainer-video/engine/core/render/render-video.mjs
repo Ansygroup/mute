@@ -172,10 +172,22 @@ export async function renderExplainer({
               await page.evaluate((sec) => window.seekTo(sec), t);
               // JPEG q95 unless a lossless master is asked for: the screenshot is what a frame
               // Costs, not the scene draw, so the format is the lever and q95 keeps small text clean.
+              // Canvas capture reads the drawing buffer directly instead of asking the browser to
+              // Compose and encode the page, so it skips the compositor step a screenshot pays for.
               const buf =
-                captureFormat === 'png'
-                  ? await page.screenshot({ type: 'png' })
-                  : await page.screenshot({ type: 'jpeg', quality: captureQuality });
+                captureFormat === 'canvas'
+                  ? await page
+                      .evaluate((q) => {
+                        const canvases = Array.from(document.querySelectorAll('canvas'));
+                        const canvas = canvases.sort(
+                          (a, b) => b.width * b.height - a.width * a.height,
+                        )[0];
+                        return canvas ? canvas.toDataURL('image/jpeg', q) : null;
+                      }, captureQuality / 100)
+                      .then((url) => Buffer.from(url.split(',')[1], 'base64'))
+                  : captureFormat === 'png'
+                    ? await page.screenshot({ type: 'png' })
+                    : await page.screenshot({ type: 'jpeg', quality: captureQuality });
               if (!ff.stdin.write(buf)) {
                 await new Promise((r) => ff.stdin.once('drain', r));
               }
@@ -297,7 +309,9 @@ Options:
   --webp-dur <sec>        Animated WebP duration (default: 5.0)
   --poster <path.webp>    Output static WebP poster path
   --poster-time <sec>     Timestamp for poster frame
-  --capture <jpeg|png>    Frame capture format (default: jpeg, the lossless master is png)
+  --capture <jpeg|png|canvas>
+                          Frame capture (default: jpeg; png is the lossless master, canvas reads
+                          The drawing buffer directly and skips the page compositor)
   --quality <1-100>       JPEG capture quality (default: 95)
   --audio <path.wav>      Optional audio track to mux into MP4`);
     process.exit(0);
