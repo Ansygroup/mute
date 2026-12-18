@@ -2529,7 +2529,7 @@ const {sessionStore}=await import('./src/web/lib/session.ts');
 const {writeStep}=await import('./src/web/pages/onboarding/storage.ts');
 const {onboardingVersion}=await import('./src/shared/onboarding.ts');
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
-const session={user:{id:'synthetic-terminal-owner',name:'',email:null,avatarUrl:null},settings:{usageData:false,onboardingCompleted:false}};
+const session={user:{id:'synthetic-terminal-owner',name:'',email:null,avatarUrl:null},settings:{usageData:false,onboardingCompleted:false,onboardingPreferenceStep:'complete'}};
 sessionStore.getSnapshot=()=>({session,epoch:0});
 globalThis.EventSource=class{static CLOSED=2;readyState=1;closed=false;close(){this.closed=true}};
 let completions=0;
