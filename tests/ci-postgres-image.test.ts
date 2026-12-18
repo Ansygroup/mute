@@ -1,4 +1,4 @@
-// The CI service container comes from the public ECR mirror, not from Docker Hub.
+// The CI service container comes from a mirror, not from Docker Hub.
 // Anonymous Docker Hub pulls rate-limit, and a 429 there stops the container from starting.
 // Every test job then fails before it runs a test, which reads like a code failure.
 // That is the expensive kind of environment failure, so a test guards against it.
@@ -9,6 +9,12 @@ import test from 'node:test';
 
 const directory = new URL('../.github/workflows/', import.meta.url);
 
+// Either mirror is fine; the rule is that nothing pulls postgres anonymously from Docker Hub.
+// Measured 2026-12-18: public.ecr.aws answered "Data limit exceeded" and the first-run job never
+// Booted, so the workflows moved to mirror.gcr.io. Both serve the same official image.
+const isMirror = (image: string) =>
+  image.startsWith('public.ecr.aws/') || image.startsWith('mirror.gcr.io/');
+
 test('every workflow pulls postgres from the mirror', async () => {
   const names = (await readdir(directory)).filter((name) => name.endsWith('.yml'));
   assert.ok(names.length > 0);
@@ -17,7 +23,7 @@ test('every workflow pulls postgres from the mirror', async () => {
     const text = await readFile(new URL(name, directory), 'utf8');
     for (const line of text.split('\n')) {
       const image = /^\s*image:\s*(\S+)\s*$/.exec(line)?.[1];
-      if (image && /(^|\/)postgres:/.test(image) && !image.startsWith('public.ecr.aws/'))
+      if (image && /(^|\/)postgres:/.test(image) && !isMirror(image))
         bare.push(`${name}: ${image}`);
     }
   }
@@ -40,8 +46,12 @@ test('the paths CI uses to start its own database also pull from the mirror', as
   for (const name of others) {
     const text = await readFile(new URL(name, root), 'utf8');
     for (const match of text.matchAll(/(['"]?)postgres:(\d+-alpine)\1/g)) {
-      const at = text.lastIndexOf('public.ecr.aws/', match.index ?? 0);
-      const close = match.index !== undefined && at > 0 && (match.index ?? 0) - at < 40;
+      const start = match.index ?? 0;
+      const at = Math.max(
+        text.lastIndexOf('public.ecr.aws/', start),
+        text.lastIndexOf('mirror.gcr.io/', start),
+      );
+      const close = match.index !== undefined && at > 0 && start - at < 40;
       if (!close) bare.push(`${name}: postgres:${match[2]}`);
     }
   }
