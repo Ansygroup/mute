@@ -582,19 +582,23 @@ export function outboundBody(
     !('tool_choice' in body) &&
     !('parallel_tool_calls' in body) &&
     !('stream' in body) &&
-    !('stream_options' in body)
+    !('stream_options' in body) &&
+    !('store' in body)
   ) {
     return body;
   }
   // Streaming goes too: measured 2026-12-18, a body with stream true is the same 400 Invalid model
   // Or alias on this road, whatever the alias. The answer is asked for whole and the caller still
-  // Receives a stream, because the reply is relayed as one event below.
+  // Receives a stream, because the reply is relayed as one event below. Store goes for the same
+  // Reason: measured on the same endpoint, a body with store false is refused with that message
+  // While the same body without it answers 200. This road refuses any field it does not know.
   const {
     tools: _tools,
     tool_choice: _choice,
     parallel_tool_calls: _parallel,
     stream: _stream,
     stream_options: _streamOptions,
+    store: _store,
     ...rest
   } = body;
   return rest;
