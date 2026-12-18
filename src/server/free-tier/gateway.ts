@@ -974,24 +974,23 @@ export function registerFreeTierGateway(
       const callStartedAt = Date.now();
       const wantsStream = body.stream === true;
       let upstream: Response | undefined;
+      const sentBody = finalProviderBody(
+        outboundBody(
+          {
+            ...body,
+            model: route.provider.model,
+            ...(wantsStream ? { stream: true } : {}),
+          },
+          route.provider,
+          route.key.secret,
+        ),
+        route.provider.model,
+      );
       try {
         upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
           headers: authHeaders(route.key.secret),
-          body: JSON.stringify(
-            finalProviderBody(
-              outboundBody(
-                {
-                  ...body,
-                  model: route.provider.model,
-                  ...(wantsStream ? { stream: true } : {}),
-                },
-                route.provider,
-                route.key.secret,
-              ),
-              route.provider.model,
-            ),
-          ),
+          body: JSON.stringify(sentBody),
           signal: AbortSignal.timeout(attemptTimeoutMs),
         });
         status = upstream.status;
@@ -1142,7 +1141,7 @@ export function registerFreeTierGateway(
         );
       else
         console.warn(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut)}`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut)} fields=${Object.keys(sentBody).sort().join(',')}`,
         );
       if (ok) {
         // Read the reply before it leaves: a provider can answer 200 with its own failure text, or
