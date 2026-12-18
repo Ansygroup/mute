@@ -583,7 +583,8 @@ export function outboundBody(
     !('parallel_tool_calls' in body) &&
     !('stream' in body) &&
     !('stream_options' in body) &&
-    !('store' in body)
+    !('store' in body) &&
+    !('max_completion_tokens' in body)
   ) {
     return body;
   }
@@ -599,9 +600,16 @@ export function outboundBody(
     stream: _stream,
     stream_options: _streamOptions,
     store: _store,
+    max_completion_tokens: _completionTokens,
     ...rest
   } = body;
-  return rest;
+  // The newer name for the same budget is refused, so it goes out under the older name the road
+  // Does know rather than being dropped: the answer keeps the ceiling the caller asked for.
+  const budget =
+    typeof body.max_completion_tokens === 'number' && typeof rest.max_tokens !== 'number'
+      ? { max_tokens: body.max_completion_tokens }
+      : {};
+  return { ...rest, ...budget };
 }
 
 export function withoutEmptyTools(body: Record<string, unknown>): Record<string, unknown> {

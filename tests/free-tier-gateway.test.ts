@@ -1429,6 +1429,25 @@ test('the keyless pollinations road carries no tools and every other road keeps 
     streaming,
     'another provider keeps its stream',
   );
+  // Measured 2026-12-18: max_completion_tokens is refused by the same 400, so the budget goes out
+  // Under the older name the road knows, and a body that already carries max_tokens keeps it.
+  const budget = { model: 'openai-fast', messages: [], max_completion_tokens: 900 };
+  assert.equal(
+    outboundBody(budget, pollinations, undefined).max_tokens,
+    900,
+    'the budget did not survive the rename',
+  );
+  assert.equal(
+    'max_completion_tokens' in outboundBody(budget, pollinations, undefined),
+    false,
+    'the refused name still reached the keyless road',
+  );
+  const both = { model: 'openai-fast', messages: [], max_tokens: 64, max_completion_tokens: 900 };
+  assert.equal(
+    outboundBody(both, pollinations, undefined).max_tokens,
+    64,
+    'an existing max_tokens was overwritten',
+  );
   const plain = { model: 'openai-fast', messages: [] };
   assert.equal(
     outboundBody(plain, pollinations, undefined),
