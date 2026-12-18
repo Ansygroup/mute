@@ -1,3 +1,16 @@
+// Reported by the person who tried it, not measured from here: first reply 0.48-2.30 s,
+// Tool calling working, and 10 requests a minute confirmed by the eleventh returning 429.
+// DeepSeek was not available on the free plan. Recorded as a report, so nothing here is
+// Claimed as this project's own measurement until it is run again from here.
+// Yes: on a free Subscription Plan every prompt, output and trace is "Program Content".
+// Section 7.4 of the provider's own terms then grants a "worldwide, royalty-free, perpetual,
+// Irrevocable" licence to use it to "develop, train, fine-tune, and evaluate AI models and to
+// Sell and license such de-identified records and datasets to third-party businesses".
+// Section 1.7 adds that on the free plan "storage of request and response content is enabled
+// By default", and that turning storage off is a paid-plan option. Read 2026-12-18 at
+// https://experientiallabs.ai/terms (effective 2026-11-17). So it is an explicit choice only:
+// Never a silent fallback, and the gate refuses the owner's files through it, exactly as it
+// Does for nvidia and gemini.
 import type { RequestDifficulty } from '../../shared/request-difficulty.ts';
 import type { FreeProvider } from './router.ts';
 import { requestExtrasFor } from '../../shared/provider-request.ts';
@@ -205,6 +218,30 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: 'glm-4.7-flash',
     keyEnv: 'ZAI_API_KEY',
     // Their API terms for the Business Services say prompts are not used for training.
+  },
+  {
+    name: 'experiential',
+    // Yes: on a free Subscription Plan every prompt, output and trace is "Program Content", and
+    // Section 7.4 of the provider's own terms grants a "worldwide, royalty-free, perpetual,
+    // irrevocable" licence to use it to "develop, train, fine-tune, and evaluate AI models and to
+    // sell and license such de-identified records and datasets to third-party businesses,
+    // including AI developers and approved data resellers". Section 1.7 adds that on the free plan
+    // "storage of request and response content is enabled by default", and that turning storage
+    // off is a paid-plan option. Read 2026-12-18 at https://experientiallabs.ai/terms (effective
+    // 2026-11-17). So it is an explicit choice only: never a silent fallback, and the gate refuses
+    // the owner's files through it, exactly as it does for nvidia and gemini.
+    trainingPolicy: 'yes',
+    baseUrl: 'https://api.experientiallabs.ai/v1',
+    model: 'gpt-6-luna',
+    keyEnv: 'EXPERIENTIAL_API_KEY',
+    // Reported by the person who tried it, not measured from here: first reply 0.48-2.30 s,
+    // tool calling working, and 10 requests a minute confirmed by the eleventh returning 429.
+    // DeepSeek was not available on the free plan. Recorded as a report, so nothing below is
+    // claimed as this project's own measurement until it is run again from here.
+    requestsPerMinute: 10,
+    tokensPerMinute: 250_000,
+    tokensPerDay: 1_000_000,
+    streaming: true,
   },
   {
     name: 'ollama',

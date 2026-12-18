@@ -29,3 +29,30 @@ test('the keyless provider is the last resort, after the local one', () => {
     `ollama is not before pollinations: ${order.join(' > ')}`,
   );
 });
+
+// A provider whose own terms allow training is never a silent hop: the router only reaches one
+// After the caller allows it, so it has to sit behind the providers that answer without that
+// Question, and ahead of the keyless tier that is the last resort.
+test('a provider that may train is behind the answering hops and not the last resort', () => {
+  const order = names();
+  assert.ok(order.includes('experiential'), `experiential is not a hop: ${order.join(' > ')}`);
+  assert.ok(
+    order.indexOf('experiential') > order.indexOf('gemini'),
+    `experiential is not behind gemini: ${order.join(' > ')}`,
+  );
+  assert.ok(
+    order.indexOf('experiential') < order.indexOf('pollinations'),
+    `experiential is after the last resort: ${order.join(' > ')}`,
+  );
+  const experiential = freeTierChain.find((provider) => provider.name === 'experiential');
+  assert.equal(
+    experiential?.trainingPolicy,
+    'yes',
+    'experiential states a training policy that its terms do not support',
+  );
+  assert.equal(
+    experiential?.keyEnv,
+    'EXPERIENTIAL_API_KEY',
+    `experiential reads ${experiential?.keyEnv}`,
+  );
+});
