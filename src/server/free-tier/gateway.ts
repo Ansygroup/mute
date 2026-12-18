@@ -604,9 +604,12 @@ export function outboundBody(
   const normalized = provider.name === 'pollinations' || provider.name === 'flm';
   if (!normalized || secret) return body;
   if (provider.name === 'flm') {
-    const { max_completion_tokens: flmBudget, ...flmRest } = body;
-    if (typeof flmBudget !== 'number' || typeof flmRest.max_tokens === 'number') return body;
-    return { ...flmRest, max_tokens: flmBudget };
+    // No budget is sent at all: the app carries a budget declared for a named model, and this road
+    // Chooses the model itself, so that number means nothing here. Measured 2026-12-18: with the
+    // App's budget the reply arrived in 1.4 s and ended at the limit (the page said the response
+    // Was cut off), and the provider's own default is 2,048 output tokens when the field is absent.
+    const { max_completion_tokens: _flmBudget, max_tokens: _flmTokens, ...flmRest } = body;
+    return flmRest;
   }
   // The tool fields go together: measured 2026-12-18 against text.pollinations.ai with model
   // Openai-fast, a body carrying tool_choice auto and no tools at all is the same 400 Invalid
@@ -1120,7 +1123,7 @@ export function registerFreeTierGateway(
           at: streamedAt,
         });
         console.info(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${streamedAt - callStartedAt}ms stream`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${streamedAt - callStartedAt}ms stream budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
         );
         void journalRouting({
           difficulty: askDifficulty,
