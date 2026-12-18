@@ -126,7 +126,7 @@ else if(command==='launchctl'){if(args[1]!=='gui/1000/dev.nod.desktop.ShipIt')st
 else if(command==='file')print('Mach-O 64-bit executable '+(options.intel&&!options.wrongArchitecture?'x86_64':'arm64'));
 else if(command==='plutil'){let value=JSON.parse(readFileSync(args.at(-1),'utf8'));for(const key of args[1].split('.'))value=value?.[key];const type=args[args.indexOf('-expect')+1];if(value===undefined||value===null||(type==='string'&&typeof value!=='string')||(type==='bool'&&typeof value!=='boolean')||(type==='integer'&&!Number.isInteger(value)))stop();print(value)}
 else if(command==='curl'){const url=args.at(-1),tag='nod-v'+(options.releaseVersion||'0.2.0'),manifest=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/'+${JSON.stringify(manifestName)},disk=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/nod-'+(options.intel?'x64':'arm64')+'.dmg',alias=${JSON.stringify(`${githubReleases}/latest/download/${manifestName}`)};if(url===alias){if(options.noRelease){process.stdout.write('404');process.exit(0)}const location=options.offRepoRedirect?'https://attacker.invalid/download/nod-v0.2.0/${manifestName}':options.badTag?${JSON.stringify(`${githubReleases}/download/other-v0.2.0/${manifestName}`)}:manifest;writeFileSync(args[args.indexOf('--dump-header')+1],'HTTP/2 302\\r\\nlocation: '+location+'\\r\\n\\r\\n');process.stdout.write('302')}else{const input=url===manifest?'release.json':url===disk?'disk':null;if(!input)stop();copyFileSync(join(root,input),args[args.indexOf('--output')+1]);if(options.targetChanged&&input==='disk'){const path=join(${JSON.stringify(target)},'Contents/Info.plist');const info=JSON.parse(readFileSync(path,'utf8'));info.CFBundleShortVersionString='0.1.1';writeFileSync(path,JSON.stringify(info))}}}
-else if(command==='codesign'){if(options.badSignature&&args.at(-1).includes('mount/'))stop();const extract=args.find(value=>value.startsWith('--extract-certificates='));if(extract)copyFileSync(join(root,options.earlierCertificate&&args.at(-1).endsWith('/Applications/nod.app')?'earlier-certificate':'certificate'),extract.split('=')[1]+'0')}
+else if(command==='codesign'){if(options.badSignature&&args.at(-1).includes('mount/'))stop();if(options.missingCertificate&&args.some(value=>value.startsWith('--extract-certificates=')))stop();const extract=args.find(value=>value.startsWith('--extract-certificates='));if(extract)copyFileSync(join(root,options.earlierCertificate&&args.at(-1).endsWith('/Applications/nod.app')?'earlier-certificate':'certificate'),extract.split('=')[1]+'0')}
 else if(command==='hdiutil'){if(args[0]==='attach')cpSync(join(root,'fixture.app'),join(args[args.indexOf('-mountpoint')+1],'Nod.app'),{recursive:true})}
 else if(command==='ditto'){if(options.copyFailure){mkdirSync(args[1],{recursive:true});writeFileSync(join(args[1],'partial'),'partial copy');stop()}cpSync(args[0],args[1],{recursive:true})}
 else if(command==='open'){if(existsSync(join(root,'shipit-job'))||existsSync(join(process.env.HOME,'Library/Caches/dev.nod.desktop.ShipIt')))stop();const installed=JSON.parse(readFileSync(join(args[0],'Contents/Resources/app/package.json'),'utf8'));const log=join(root,'launches.json');writeFileSync(log,JSON.stringify([...JSON.parse(readFileSync(log,'utf8')),{args,source:installed.nodBuild.source}]));if(options.launchFailure)stop()}
@@ -284,6 +284,7 @@ test('CLI-INSTALL: rejected metadata, downloads, signatures and interrupted stag
     { wrongPin: true },
     { corruptDisk: true },
     { badSignature: true },
+    { missingCertificate: true },
     { wrongSource: true },
     { copyFailure: true },
     { swapFailure: true },
@@ -301,7 +302,9 @@ test('CLI-INSTALL: rejected metadata, downloads, signatures and interrupted stag
         if (options.badUpdateSource) assert.match(result.stderr, /update service does not match/);
         // The signature check is the reason this installer may install anything at all. These two
         // Assertions keep it from degrading into "no check" while the pin still belongs to upstream.
-        if (options.badSignature) assert.match(result.stderr, /signing certificate is missing/);
+        if (options.badSignature) assert.match(result.stderr, /signature is invalid/);
+        if (options.missingCertificate)
+          assert.match(result.stderr, /signing certificate is missing/);
         if (options.wrongPin) assert.match(result.stderr, /signing identity does not match/);
         assert.equal(await readFile(join(state.target, 'previous'), 'utf8'), 'previous app');
         assert.equal(
