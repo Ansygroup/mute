@@ -7,7 +7,7 @@
 // is a chat answer or a background job.
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,6 +33,15 @@ const statusPath = join(outDir, 'status.json');
 
 mkdirSync(outDir, { recursive: true });
 const write = (state) => writeFileSync(statusPath, JSON.stringify(state, null, 2));
+
+// The style page imports three from /node_modules/three/build/three.module.js, served relative to
+// The engine directory. Our copy lives inside a repo that installs three at its root, so the engine
+// Gets a link to the repo's node_modules instead of a second copy of the same package.
+const engineModules = join(here, 'engine', 'node_modules');
+const repoModules = resolve(here, '..', '..', 'node_modules');
+if (!existsSync(engineModules) && existsSync(join(repoModules, 'three'))) {
+  symlinkSync(repoModules, engineModules, 'dir');
+}
 
 const chrome = [process.env.CHROME_PATH, '/usr/bin/google-chrome', '/usr/bin/chromium']
   .filter(Boolean)

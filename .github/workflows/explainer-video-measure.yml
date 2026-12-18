@@ -26,7 +26,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Install the renderer's two dependencies
-        run: pnpm add -w --ignore-scripts three playwright-core
+        run: pnpm add -w --ignore-scripts three@0.170.0 playwright-core@1.50.1
       - name: Cores on this runner
         run: nproc
       - name: JPEG q95, one worker
