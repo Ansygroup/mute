@@ -48,7 +48,9 @@ import {
   IntegrationCatalogAccessDenied,
   IntegrationCatalogFailure,
   IntegrationConnectionError,
+  IntegrationNotConfiguredError,
   IntegrationInboxTransientError,
+  integrationNotConfiguredMessage,
   IntegrationPermissionError,
   type IntegrationFile,
   type IntegrationProvider,
@@ -16399,3 +16401,31 @@ test(
     assert.equal((await f.service.activitySources()).length, 0);
   },
 );
+
+test('an unconfigured connection provider names the missing setting instead of failing vaguely', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'nod-unconfigured-provider-'));
+  try {
+    const proxy = createComposioProxy({
+      dataRoot: join(root, 'owner'),
+      ownerId: 'owner',
+      keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.alloc(32, 7) },
+      checkpoint: { read: async () => undefined, commit: async () => {} },
+      request: (async () =>
+        assert.fail('An unconfigured provider must not reach the network.')) as typeof fetch,
+    });
+    assert.equal(proxy.configured, false);
+    await assert.rejects(
+      proxy.upload(
+        'session',
+        'GMAIL_SEND_EMAIL',
+        { name: 'probe.txt', mimeType: 'text/plain', bytes: new Uint8Array([1]) },
+        'account',
+      ),
+      (error: unknown) =>
+        error instanceof IntegrationNotConfiguredError &&
+        error.message === integrationNotConfiguredMessage,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

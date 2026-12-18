@@ -12,6 +12,7 @@ import {
   IntegrationConnectionError,
   IntegrationInboxCursorExpired,
   IntegrationInboxTransientError,
+  integrationNotConfiguredMessage,
   IntegrationPermissionError,
   type ConnectedApp,
   type IntegrationProvider,
@@ -396,7 +397,7 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
   }
   function requiredProvider() {
     if (!provider.configured)
-      throw new IntegrationError('Configure a connection provider before linking services.', 503);
+      throw new IntegrationError(integrationNotConfiguredMessage, 503);
     return provider;
   }
 
