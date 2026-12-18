@@ -2998,7 +2998,7 @@ test('bash output larger than Pi limits stays in the sandbox and never creates h
   assert.deepEqual(after, before);
 });
 
-test('the owner command stream records exit status and output without known secrets', async (t) => {
+test('the owner command stream records exit status, output and an outcome for every tool, without known secrets', async (t) => {
   const { workspace } = await hostSandbox(t);
   const directory = await mkdtemp(join(tmpdir(), 'nod-command-stream-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -3006,10 +3006,16 @@ test('the owner command stream records exit status and output without known secr
   const calls: Array<Record<string, string | number>> = [
     { command: `echo ${secret}; echo password=synthetic-assigned-value; exit 3` },
     { command: `echo late-${secret}; sleep 5`, timeout: 1 },
+    // A tool that is not a command: its outcome is what proves the call did anything at all.
+    { name: 'read', path: 'notes/missing.txt' },
   ];
   const run = async (redactCommand?: (text: string) => string) => {
     let step = 0;
-    const events: Array<{ type: string; command?: WorkspaceCommandRecord }> = [];
+    const events: Array<{
+      type: string;
+      command?: WorkspaceCommandRecord;
+      outcome?: string;
+    }> = [];
     const runtime = createAgentRuntime({
       agent: createPiAgent({
         provider: 'openai',
@@ -3030,7 +3036,16 @@ test('the owner command stream records exit status and output without known secr
               timestamp: Date.now(),
               stopReason: call ? 'toolUse' : 'stop',
               content: call
-                ? [{ type: 'toolCall', id: `bash-${step}`, name: 'bash', arguments: call }]
+                ? [
+                    {
+                      type: 'toolCall',
+                      id: `${String(call.name ?? 'bash')}-${step}`,
+                      name: String(call.name ?? 'bash'),
+                      arguments: Object.fromEntries(
+                        Object.entries(call).filter(([key]) => key !== 'name'),
+                      ),
+                    },
+                  ]
                 : [{ type: 'text', text: 'Done' }],
               usage: {
                 input: 1,
@@ -3052,6 +3067,7 @@ test('the owner command stream records exit status and output without known secr
       computer: fakeComputer(),
       workspace: fakeWorkspace({ open: () => workspace }),
       redactCommand,
+      redactError: redactCommand,
     });
     try {
       await runtime.runTurn({
@@ -3059,13 +3075,13 @@ test('the owner command stream records exit status and output without known secr
         threadId: randomUUID(),
         turnId: randomUUID(),
         emit: async (type, _summary, event) => {
-          events.push({ type, command: event?.command });
+          events.push({ type, command: event?.command, outcome: event?.outcome });
         },
       });
     } finally {
       await runtime.dispose();
     }
-    return events.filter((event) => event.command);
+    return events.filter((event) => event.command || event.outcome);
   };
   const [records, unredacted] = await Promise.all([run(createCommandRedactor([secret])), run()]);
   assert.deepEqual(
@@ -3080,6 +3096,19 @@ test('the owner command stream records exit status and output without known secr
   assert.match(records[1].command!.output!, /^\[redacted\]\npassword=\[redacted\]/);
   assert.match(records[3].command!.output!, /late-\[redacted\][\s\S]*timed out/);
   assert.equal(JSON.stringify(records).includes('synthetic-'), false);
+  /*
+   * Every tool leaves a short outcome behind, including the one that is not a command, and the
+   * secret is gone from it. This is what an owner's "what did it do" report is built from.
+   */
+  const outcomes = records.filter((event) => event.outcome);
+  assert.equal(outcomes.length, 2);
+  assert.match(outcomes[0].outcome!, /^\[redacted\]/);
+  assert.match(outcomes[1].outcome!, /timed out/);
+  assert.equal(JSON.stringify(outcomes).includes(secret), false);
+  const notACommand = records.filter((event) => event.type === 'tool_failed' && !event.command);
+  assert.equal(notACommand.length, 1);
+  assert.ok((notACommand[0].outcome ?? '').length > 0);
+  assert.equal(JSON.stringify(notACommand).includes(secret), false);
   assert.deepEqual(unredacted, []);
 });
 

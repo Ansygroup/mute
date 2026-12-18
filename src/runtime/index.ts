@@ -944,7 +944,7 @@ export function createAgentRuntime(dependencies: {
           redactCommand && typeof commandLine === 'string'
             ? redactCommand(commandLine).slice(0, 4000)
             : undefined;
-        const event = (record?: WorkspaceCommandRecord) => {
+        const event = (record?: WorkspaceCommandRecord, outcome?: string) => {
           const web = webTarget(name, params, dependencies.redactError ?? String);
           const site =
             browserTools.has(name) && sites.has(source.browserId)
@@ -956,8 +956,18 @@ export function createAgentRuntime(dependencies: {
             ...(site ? { site } : {}),
             ...(web.detail ? { detail: web.detail } : {}),
             ...(record && command !== undefined ? { command: record } : {}),
+            ...(outcome ? { outcome } : {}),
           };
         };
+        /*
+         * Every tool leaves a short outcome behind, not only the commands: the owner's report has
+         * to say what a call produced, and "it succeeded" is not evidence. Redacted first,
+         * flattened to one line, then capped so one row cannot grow with the output.
+         */
+        const outcomeText = (value: string) =>
+          dependencies.redactError
+            ? dependencies.redactError(value).replace(/\s+/g, ' ').trim().slice(0, 500)
+            : undefined;
         const end = (fields: {
           status: 'succeeded' | 'failed' | 'cancelled';
           output?: unknown;
@@ -1053,6 +1063,12 @@ export function createAgentRuntime(dependencies: {
                         .join('\n'),
                   ),
                 },
+                outcomeText(
+                  fullOutput ??
+                    result.content
+                      .flatMap((part) => (part.type === 'text' ? [part.text] : []))
+                      .join('\n'),
+                ),
               ),
             );
           const notice =
@@ -1122,6 +1138,7 @@ export function createAgentRuntime(dependencies: {
                       error instanceof Error ? error.message : String(error),
                     ),
                   },
+                  outcomeText(error instanceof Error ? error.message : String(error)),
                 ),
               )
               .catch(() => {});

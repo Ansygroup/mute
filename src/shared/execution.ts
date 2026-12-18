@@ -18,6 +18,7 @@ export interface ExecutionEvent {
   callId?: string;
   site?: string;
   detail?: string;
+  outcome?: string;
   command?: WorkspaceCommandRecord;
 }
 
