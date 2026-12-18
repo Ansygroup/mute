@@ -291,5 +291,10 @@
     "unicorn/switch-case-braces": "off",
     "unicorn/text-encoding-identifier-case": "off"
   },
-  "ignorePatterns": ["docs/dist/**", "desktop/dist/**", "src/runtime/skills/security-audit/**"]
+  "ignorePatterns": [
+    "docs/dist/**",
+    "desktop/dist/**",
+    "src/runtime/skills/security-audit/**",
+    "skills/explainer-video/engine/**"
+  ]
 }
