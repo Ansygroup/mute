@@ -67,6 +67,30 @@ function providerCalls(logPath) {
   });
 }
 
+// The answer, as opposed to the page's own noise. The status lines the chat shows while a turn is
+// Running, the timestamps and the question itself are removed; whatever survives is what the
+// Assistant said. An empty result means there is no answer yet.
+const STATUS_LINES = new Set([
+  'Working…',
+  'Working...',
+  'Sorting the pile…',
+  'Sorting the pile...',
+  'Got your message. Starting now.',
+  'Today',
+  'Retry',
+]);
+function replyFrom(before, now, prompt) {
+  const fresh = addedText(before, now);
+  if (!fresh) return '';
+  const kept = fresh
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && line !== prompt.trim())
+    .filter((line) => !STATUS_LINES.has(line))
+    .filter((line) => !/^\d{1,2}:\d{2}\s?(AM|PM)$/i.test(line));
+  return kept.join(' ').trim();
+}
+
 // What the page gained. The reply is a bubble that appears between the header and the composer, so
 // The text after it is not new and a prefix comparison sees nothing: measured 2026-12-18, the page
 // Showed the answer "ready" while the record said answered false. The common prefix and the common
@@ -235,9 +259,23 @@ try {
   await browser.submitMessage();
   let added = '';
   let firstReplyMs;
-  for (let at = 0; at < 120 && !added; at++) {
+  let settled = 0;
+  let previous = before;
+  for (let at = 0; at < 120; at++) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    added = addedText(before, await browser.visibleText());
+    const now = await browser.visibleText();
+    // The page fills with its own status lines before an answer exists, so new text alone is not a
+    // Reply: measured 2026-12-18, the record called "Working… Sorting the pile… Got your message"
+    // An answer with a time next to it. The text has to stop changing, and what is left after the
+    // Status lines, the timestamps and the question are removed has to be something.
+    const candidate = replyFrom(before, now, prompt);
+    settled = now === previous ? settled + 1 : 0;
+    previous = now;
+    if (candidate && settled >= 2) {
+      added = candidate;
+      firstReplyMs = Date.now() - startedAt - 2000;
+      break;
+    }
   }
   if (added) firstReplyMs = Date.now() - startedAt;
   const freeTier = lastFreeTier(logPath);
