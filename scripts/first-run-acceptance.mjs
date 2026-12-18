@@ -67,6 +67,25 @@ function providerCalls(logPath) {
   });
 }
 
+// What the page gained. The reply is a bubble that appears between the header and the composer, so
+// The text after it is not new and a prefix comparison sees nothing: measured 2026-12-18, the page
+// Showed the answer "ready" while the record said answered false. The common prefix and the common
+// Suffix are removed, and what is left in the middle is the new text.
+function addedText(before, now) {
+  if (!now || now === before) return '';
+  let head = 0;
+  while (head < before.length && head < now.length && before[head] === now[head]) head += 1;
+  let tail = 0;
+  while (
+    tail < before.length - head &&
+    tail < now.length - head &&
+    before[before.length - 1 - tail] === now[now.length - 1 - tail]
+  ) {
+    tail += 1;
+  }
+  return now.slice(head, now.length - tail).trim();
+}
+
 // A turn with no reply says which of three things happened, and each one is read from a call the
 // App actually made: no call at all, a call the provider refused, or a call that named a quota.
 // A keyword anywhere in the log is not evidence and is not read as one.
@@ -218,8 +237,7 @@ try {
   let firstReplyMs;
   for (let at = 0; at < 120 && !added; at++) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    const now = await browser.visibleText();
-    if (now.startsWith(before)) added = now.slice(before.length).trim();
+    added = addedText(before, await browser.visibleText());
   }
   if (added) firstReplyMs = Date.now() - startedAt;
   const freeTier = lastFreeTier(logPath);
