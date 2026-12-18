@@ -3722,7 +3722,7 @@ async function initializeApplication(
   triage.registerRoutes(app);
   registerFreeTierGateway(app, {
     store: createPostgresStore(pool),
-    // flm publishes no terms and no privacy policy and says nothing about whether requests are
+    // Flm publishes no terms and no privacy policy and says nothing about whether requests are
     // Kept, so it is left out unless the process declares its inputs synthetic. The first-run
     // Acceptance job sets FREE_TIER_ALLOW_OPT_IN=1 for itself and nothing else does, which is why
     // The gate is here rather than on the provider entry.
