@@ -577,10 +577,26 @@ export function outboundBody(
   // Model or alias that a real tool list gets. Dropping only tools left that field behind and the
   // First-run acceptance run still refused, which is the defect this closes: the road has no
   // Tools, so it sends nothing that describes them.
-  if (!('tools' in body) && !('tool_choice' in body) && !('parallel_tool_calls' in body)) {
+  if (
+    !('tools' in body) &&
+    !('tool_choice' in body) &&
+    !('parallel_tool_calls' in body) &&
+    !('stream' in body) &&
+    !('stream_options' in body)
+  ) {
     return body;
   }
-  const { tools: _tools, tool_choice: _choice, parallel_tool_calls: _parallel, ...rest } = body;
+  // Streaming goes too: measured 2026-12-18, a body with stream true is the same 400 Invalid model
+  // Or alias on this road, whatever the alias. The answer is asked for whole and the caller still
+  // Receives a stream, because the reply is relayed as one event below.
+  const {
+    tools: _tools,
+    tool_choice: _choice,
+    parallel_tool_calls: _parallel,
+    stream: _stream,
+    stream_options: _streamOptions,
+    ...rest
+  } = body;
   return rest;
 }
 
@@ -1169,6 +1185,21 @@ export function registerFreeTierGateway(
           continue;
         }
         const answer = sanitizeAnswer(reviewed.text, body.model);
+        // The caller asked for a stream and this road answered whole. It still gets a stream: one
+        // Event carrying the answer and the end marker, so a streaming client reads the shape it
+        // Always reads instead of a JSON body it never asked for.
+        if (wantsStream) {
+          const whole = typeof answer === 'string' ? answer : JSON.stringify(answer);
+          const frame = `data: ${JSON.stringify({
+            choices: [{ index: 0, delta: { content: whole }, finish_reason: null }],
+          })}\n\ndata: [DONE]\n\n`;
+          return reply
+            .code(status)
+            .type('text/event-stream')
+            .header('cache-control', 'no-cache')
+            .header('x-accel-buffering', 'no')
+            .send(frame);
+        }
         if (cacheOn) {
           cache.set(key, { at, status, body: answer });
           if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);

@@ -1409,6 +1409,26 @@ test('the keyless pollinations road carries no tools and every other road keeps 
     choice,
     'another provider keeps the tool fields',
   );
+  // Measured 2026-12-18: a body with stream true is the same 400 on the keyless road, whatever the
+  // Alias, so the answer is asked for whole and relayed to a streaming caller as one event.
+  const streaming = {
+    model: 'openai-fast',
+    messages: [{ role: 'user', content: 'hi' }],
+    stream: true,
+    stream_options: { include_usage: true },
+  };
+  const sentStreaming = outboundBody(streaming, pollinations, undefined);
+  assert.equal('stream' in sentStreaming, false, 'stream still reached the keyless road');
+  assert.equal(
+    'stream_options' in sentStreaming,
+    false,
+    'stream_options still reached the keyless road',
+  );
+  assert.deepEqual(
+    outboundBody(streaming, { name: 'groq' }, undefined),
+    streaming,
+    'another provider keeps its stream',
+  );
   const plain = { model: 'openai-fast', messages: [] };
   assert.equal(
     outboundBody(plain, pollinations, undefined),
