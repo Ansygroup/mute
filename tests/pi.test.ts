@@ -3091,6 +3091,7 @@ test('the owner command stream records exit status, output and an outcome for ev
       ['tool_complete', undefined, 3],
       ['tool_start', 'echo late-[redacted]; sleep 5', undefined],
       ['tool_failed', undefined, undefined],
+      ['tool_failed', undefined, undefined],
     ],
   );
   assert.match(records[1].command!.output!, /^\[redacted\]\npassword=\[redacted\]/);
