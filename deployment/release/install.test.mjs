@@ -14,6 +14,9 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const certificate = Buffer.from('synthetic installer certificate');
 const pin = sha256(certificate);
 const source = 'a'.repeat(40);
+// The address upstream's installers wrote into a bundle. install.sh:16 still pins it until
+// Mute publishes its own signed build, so this is a fixed historical value, not the release base.
+const legacyUpdateSource = 'https://internal.users.n8n.cloud/webhook/nod/desktop';
 const githubReleases = 'https://github.com/Ansygroup/mute/releases';
 
 async function fixture(options = {}) {
@@ -51,7 +54,11 @@ async function fixture(options = {}) {
       source: options.wrongSource ? 'b'.repeat(40) : source,
       modified: false,
       ...(options.legacyUpdateSource || options.badUpdateSource
-        ? { updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : base }
+        ? {
+            updateSourceUrl: options.badUpdateSource
+              ? 'https://attacker.invalid'
+              : legacyUpdateSource,
+          }
         : {}),
     },
   });
@@ -88,7 +95,11 @@ async function fixture(options = {}) {
     platform: `darwin-${arch}`,
     source,
     ...(options.legacyUpdateSource || options.badUpdateSource
-      ? { updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : base }
+      ? {
+          updateSourceUrl: options.badUpdateSource
+            ? 'https://attacker.invalid'
+            : legacyUpdateSource,
+        }
       : {}),
     minimumSystemVersion: '14.0',
     signing: {
@@ -417,7 +428,11 @@ async function windowsInstall(options = {}) {
     source,
     signing: { mode: 'artifact-signing' },
     ...(options.legacyUpdateSource || options.badUpdateSource
-      ? { updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : base }
+      ? {
+          updateSourceUrl: options.badUpdateSource
+            ? 'https://attacker.invalid'
+            : legacyUpdateSource,
+        }
       : {}),
     installer: entry('nod-Setup-x64.exe', bytes.installer),
     runtime: entry('nod-Runtime-win32-x64.tar.gz', bytes.runtime),
@@ -443,7 +458,7 @@ async function windowsInstall(options = {}) {
       lookupFailure: Boolean(options.lookupFailure),
       ps7Redirect: Boolean(options.ps7Redirect && options.powershell !== 'powershell.exe'),
       arrayRedirect: Boolean(options.arrayRedirect),
-      legacyUpdateSource: options.legacyUpdateSource ? base : null,
+      legacyUpdateSource: options.legacyUpdateSource ? legacyUpdateSource : null,
       source,
       target,
       exitCode: options.exitCode || 0,
