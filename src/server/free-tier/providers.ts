@@ -232,6 +232,9 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerDay: 20_000,
     tokensPerDay: 10_000_000,
     streaming: true,
+    // Measured 2026-12-18: two answers inside the shared 8 s ceiling (2.9 s, 5.4 s) and one
+    // Attempt that ran past it, so this road gets 30 s of its own.
+    attemptTimeoutMs: 30_000,
     // Opt-in: its site carries no terms and no privacy policy (both paths are 404) and says
     // Nothing about whether requests are kept, so the owner's content must not reach it by
     // Default. The first-run acceptance job is the only caller that allows it, and its inputs are

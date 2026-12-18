@@ -1039,7 +1039,7 @@ export function registerFreeTierGateway(
           method: 'POST',
           headers: authHeaders(route.key.secret),
           body: JSON.stringify(sentBody),
-          signal: AbortSignal.timeout(attemptTimeoutMs),
+          signal: AbortSignal.timeout(route.provider.attemptTimeoutMs ?? attemptTimeoutMs),
         });
         status = upstream.status;
         const retryAfter = upstream.headers.get('retry-after');
