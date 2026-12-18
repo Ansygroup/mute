@@ -1448,6 +1448,28 @@ test('the keyless pollinations road carries no tools and every other road keeps 
     64,
     'an existing max_tokens was overwritten',
   );
+  // Measured 2026-12-18: the same conversation with one system message is a 400 on the keyless
+  // Road and without it is a 200, so the instruction is folded into the first user message instead
+  // Of the role being sent.
+  const withSystem = {
+    model: 'openai-fast',
+    max_tokens: 16,
+    messages: [
+      { role: 'system', content: 'You are Mute.' },
+      { role: 'user', content: 'hi' },
+    ],
+  };
+  const folded = outboundBody(withSystem, pollinations, undefined) as {
+    messages: Array<{ role: string; content: string }>;
+  };
+  assert.equal(
+    folded.messages.some((message) => message.role === 'system'),
+    false,
+    'a system message still reached the keyless road',
+  );
+  assert.equal(folded.messages.length, 1, 'the system message was not folded into the first one');
+  assert.ok(folded.messages[0].content.startsWith('You are Mute.'), 'the instruction was lost');
+  assert.ok(folded.messages[0].content.endsWith('hi'), 'the question was lost');
   const plain = { model: 'openai-fast', messages: [] };
   assert.equal(
     outboundBody(plain, pollinations, undefined),

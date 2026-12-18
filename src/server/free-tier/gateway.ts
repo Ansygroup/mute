@@ -566,6 +566,33 @@ function loggedReason(
   return reason ?? 'unknown';
 }
 
+/**
+ * The keyless road refuses a system message with the same 400 it uses for a bad model name:
+ * Measured 2026-12-18 against text.pollinations.ai, the same conversation with one system message
+ * Is a 400 and without it is a 200. So the instruction is folded into the first message that is
+ * Not a system one, which keeps its meaning and drops the role the road will not take.
+ */
+function foldSystemMessages(messages: unknown): unknown {
+  if (!Array.isArray(messages)) return messages;
+  const isSystem = (message: unknown): boolean =>
+    Boolean(message) &&
+    typeof message === 'object' &&
+    (message as { role?: unknown }).role === 'system';
+  const parts = messages.filter(isSystem) as Array<{ content?: unknown }>;
+  if (parts.length === 0) return messages;
+  const instruction = parts
+    .map((part) => (typeof part.content === 'string' ? part.content.trim() : ''))
+    .filter(Boolean)
+    .join('\n\n');
+  const rest = messages.filter((message) => !isSystem(message));
+  if (!instruction) return rest;
+  const first = rest[0] as { role?: unknown; content?: unknown } | undefined;
+  if (!first || typeof first.content !== 'string') {
+    return [{ role: 'user', content: instruction }, ...rest];
+  }
+  return [{ ...first, content: instruction + '\n\n' + first.content }, ...rest.slice(1)];
+}
+
 export function outboundBody(
   body: Record<string, unknown>,
   provider: { name: string },
@@ -584,7 +611,16 @@ export function outboundBody(
     !('stream' in body) &&
     !('stream_options' in body) &&
     !('store' in body) &&
-    !('max_completion_tokens' in body)
+    !('max_completion_tokens' in body) &&
+    !(
+      Array.isArray(body.messages) &&
+      body.messages.some(
+        (message) =>
+          Boolean(message) &&
+          typeof message === 'object' &&
+          (message as { role?: unknown }).role === 'system',
+      )
+    )
   ) {
     return body;
   }
@@ -609,7 +645,7 @@ export function outboundBody(
     typeof body.max_completion_tokens === 'number' && typeof rest.max_tokens !== 'number'
       ? { max_tokens: body.max_completion_tokens }
       : {};
-  return { ...rest, ...budget };
+  return { ...rest, ...budget, messages: foldSystemMessages(rest.messages) };
 }
 
 export function withoutEmptyTools(body: Record<string, unknown>): Record<string, unknown> {
