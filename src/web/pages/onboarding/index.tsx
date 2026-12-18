@@ -299,6 +299,14 @@ export function Onboarding({
       captureAnalytics('onboarding_step_skipped', { step });
   }
 
+  // The last step that is allowed is not always a fixed one: the privacy step is left out when
+  // Usage sharing is already settled, and the Join step that used to end every flow is gone. So a
+  // Step with nothing after it finishes here, the same way preferences does, instead of doing
+  // Nothing when the button is pressed.
+  function hasNext() {
+    return onboardingSteps.slice(index + 1).some((candidate) => steps.includes(candidate));
+  }
+
   function next() {
     if (step === 'email') {
       setMining(!emailSkipped.current);
@@ -306,7 +314,7 @@ export function Onboarding({
     }
     if (step === 'about' && mining) mineEmail();
     if (step === 'brain' && mining) mineEmail();
-    if (step !== 'preferences') return void go(1);
+    if (step !== 'preferences' && hasNext()) return void go(1);
     if (finishing) return;
     retry();
   }
