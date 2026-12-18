@@ -10,7 +10,6 @@ import {
   profileWhoFor,
   type OnboardingProfile,
 } from '../shared/onboarding.ts';
-import type { OnboardingEmailProfile } from '../ports/onboarding-email.ts';
 import type { MemoryService } from './memory.ts';
 import { archive, locate, unsafe } from './memory-tree.ts';
 
@@ -102,14 +101,6 @@ const fixedProfileInput = z
       context.addIssue({ code: 'custom', path: ['onboarding_roles'], message: 'Invalid answer.' });
   });
 
-const updatesEmailInput = z
-  .object({
-    email: z.email().trim().max(254),
-    consent: z.literal(true),
-    profile: fixedProfileInput.optional(),
-  })
-  .strict();
-
 function label(list: readonly { id: string; label: string }[], id?: string) {
   return list.find((option) => option.id === id)?.label;
 }
@@ -147,10 +138,6 @@ export function createOnboardingProfile(options: {
     version(): number;
     submit(profile: OnboardingProfile): Promise<boolean>;
   };
-  updatesEmail?: {
-    enabled(): boolean;
-    submit(email: string, profile?: OnboardingEmailProfile): Promise<boolean>;
-  };
 }) {
   function registerRoutes(app: FastifyInstance) {
     app.post('/api/onboarding/profile', async (request, response) => {
@@ -179,31 +166,7 @@ export function createOnboardingProfile(options: {
       }
       return { ok: true, shared };
     });
-    app.post('/api/onboarding/updates-email', async (request, response) => {
-      const { email, profile } = updatesEmailInput.parse(request.body);
-      response.header('cache-control', 'no-store');
-      if (!options.updatesEmail)
-        return response
-          .code(404)
-          .send({ error: 'Email updates aren’t available in this version of Mute.' });
-      if (!options.updatesEmail.enabled())
-        return response
-          .code(403)
-          .send({ error: 'Turn on Share usage data before signing up for updates.' });
-      const saved = await options.updatesEmail.submit(email, profile).catch(() => false);
-      if (!options.updatesEmail.enabled())
-        return response.code(409).send({
-          error:
-            'Sharing was turned off while submitting. Your email may already have been saved. Ask whoever runs this copy of Mute to delete it.',
-        });
-      if (!saved)
-        return response.code(502).send({
-          error:
-            'Mute couldn’t finish signing you up. Your email may already be saved. Try again, or ask whoever runs this copy of Mute to delete it.',
-        });
-      return { ok: true };
-    });
   }
 
-  return { available: Boolean(options.updatesEmail), registerRoutes };
+  return { registerRoutes };
 }

@@ -11,7 +11,6 @@ const stepNames: Record<OnboardingStep, string> = {
   brain: 'Connect an AI provider',
   notifications: 'Notifications',
   privacy: 'Help improve Mute',
-  join: 'Stay up to date',
 };
 
 export function OnboardingFrame({

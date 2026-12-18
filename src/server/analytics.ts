@@ -11,7 +11,7 @@ import {
   legacyOnboardingChoiceProperties,
   onboardingPersonProperties,
 } from '../shared/onboarding-analytics.ts';
-import { updatesEmailConsent, type OnboardingProfile } from '../shared/onboarding.ts';
+import type { OnboardingProfile } from '../shared/onboarding.ts';
 
 import {
   analyticsEvent,
@@ -315,9 +315,6 @@ export async function createAnalytics(options: {
         email,
         nod_updates_email_consent: true,
         nod_updates_email_consent_at: consentAt,
-        nod_updates_email_consent_version: updatesEmailConsent.version,
-        nod_updates_email_consent_text: updatesEmailConsent.text,
-        nod_updates_email_consent_privacy_url: updatesEmailConsent.privacyUrl,
       },
       undefined,
       expected,
