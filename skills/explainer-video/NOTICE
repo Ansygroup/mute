@@ -1,0 +1,13 @@
+This skill vendors the runtime of doorlessai/explainer-video, MIT licensed.
+
+- Upstream: https://github.com/doorlessai/explainer-video
+- Commit copied: 47369c4 ("fix(runtime): keep the bgm and narration options in ExplainerStage (#7)"), 2026-12-18
+- Copyright: Crazy Mei and the explainer-video contributors
+- Licence: MIT, kept verbatim in engine/LICENSE
+
+What was copied: engine/core/ (the renderer, the QA check, the gallery server, the CLI and the tests)
+and engine/styles-globe/ (the 3d-globe-network style, the one the first demo renders).
+
+What was not copied: the 132-style catalogue, the demo media, the MCP server's packaging, and the
+upstream README. Nothing inside engine/ is edited. Anything Mute needs differently lives outside
+engine/, in render.mjs and SKILL.md, so a future re-vendor is a copy and a diff rather than a merge.
