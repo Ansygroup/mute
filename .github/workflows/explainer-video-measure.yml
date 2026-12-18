@@ -1,0 +1,43 @@
+name: explainer-video measure
+
+# One number, measured on a runner that has more than one core: how long a fixed clip takes with
+# One worker and with four. A measurement job, not a gate: it reports and never blocks a merge.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'skills/explainer-video/**'
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the renderer's two dependencies
+        run: pnpm add -w --ignore-scripts three playwright-core
+      - name: One worker
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 --out "$RUNNER_TEMP/one"
+      - name: Four workers
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 4 --out "$RUNNER_TEMP/four"
+      - name: Both numbers together
+        run: |
+          echo "cores: $(nproc)"
+          echo "frames: 120 per render (4 s at 30 fps)"
+          for dir in one four; do
+            echo "$dir: $(cat "$RUNNER_TEMP/$dir/status.json")"
+          done

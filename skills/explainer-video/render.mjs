@@ -20,6 +20,7 @@ const arg = (flag, fallback) => {
 };
 
 const style = arg('--style', 'globe');
+const workers = Math.max(1, Number(arg('--workers', '1')));
 const seconds = Number(arg('--seconds', '4'));
 const outDir = resolve(arg('--out', '/tmp/explainer-video'));
 const stylePath = style === 'globe' ? join(here, 'engine', 'styles-globe') : resolve(style);
@@ -43,8 +44,80 @@ if (!existsSync(engine)) {
   process.exit(1);
 }
 
-write({ state: 'queued', style, seconds, out: clip, at: new Date().toISOString() });
+write({ state: 'queued', style, seconds, out: clip, workers, at: new Date().toISOString() });
 const startedAt = Date.now();
+
+// Sharding uses the module's own startTime and duration, so engine/ stays exactly as upstream wrote
+// It and a re-vendor is still a copy. Each worker renders its slice into a segment and ffmpeg joins
+// Them; frames stay a pure function of t, so the slices cut together without a seam.
+if (workers > 1) {
+  const { renderExplainer } = await import('./engine/core/render/render-video.mjs');
+  write({
+    state: 'running',
+    style,
+    seconds,
+    out: clip,
+    workers,
+    startedAt: new Date().toISOString(),
+  });
+  const slice = seconds / workers;
+  const segments = Array.from({ length: workers }, (_, at) => join(outDir, `segment-${at}.mp4`));
+  try {
+    await Promise.all(
+      segments.map((segment, at) =>
+        renderExplainer({
+          target: stylePath,
+          aspect: '16:9',
+          fps: 30,
+          duration: slice,
+          startTime: at * slice,
+          outMp4: segment,
+        }),
+      ),
+    );
+    const list = join(outDir, 'segments.txt');
+    writeFileSync(list, segments.map((segment) => `file '${segment}'`).join('\n'));
+    await new Promise((resolve, reject) => {
+      const joinSegments = spawn('ffmpeg', [
+        '-y',
+        '-f',
+        'concat',
+        '-safe',
+        '0',
+        '-i',
+        list,
+        '-c',
+        'copy',
+        clip,
+      ]);
+      joinSegments.on('close', (code) =>
+        code === 0 ? resolve() : reject(new Error(`concat failed: ${code}`)),
+      );
+    });
+    const elapsedMs = Date.now() - startedAt;
+    const perSecond = elapsedMs / 1000 / seconds;
+    write({
+      state: 'done',
+      style,
+      seconds,
+      workers,
+      elapsedMs,
+      secondsPerSecondOfVideo: Number(perSecond.toFixed(2)),
+      secondsPerMinuteOfVideo: Number((perSecond * 60).toFixed(0)),
+      out: clip,
+      finishedAt: new Date().toISOString(),
+    });
+    console.log(
+      `render done: ${seconds.toFixed(3)}s of video in ${(elapsedMs / 1000).toFixed(3)}s ` +
+        `with ${workers} workers (${perSecond.toFixed(1)}s per second, ${(perSecond * 60).toFixed(0)}s per minute), ${clip}`,
+    );
+    process.exit(0);
+  } catch (error) {
+    write({ state: 'failed', reason: String(error), workers });
+    console.error(`render failed: ${error}`);
+    process.exit(1);
+  }
+}
 const child = spawn(
   process.execPath,
   [engine, stylePath, '--duration', String(seconds), '--fps', '30', '--out', clip],
