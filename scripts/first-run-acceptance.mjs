@@ -52,18 +52,19 @@ function providerCalls(logPath) {
   // The gateway writes one line per attempt: `[free-tier] call <provider> <model> <status> <ms>ms
   // Reason=<reason>`. Only these lines are evidence that a provider was asked at all, so the count
   // Comes from here and nowhere else: a run that made no call cannot be described as a refusal.
-  return [
-    ...text.matchAll(
-      /^\[free-tier\] call (\S+) (\S+) (\d+) (\d+)ms reason=(\S+)(?: fields=(\S+))?$/gm,
-    ),
-  ].map((match) => ({
-    provider: match[1],
-    model: match[2],
-    status: Number(match[3]),
-    ms: Number(match[4]),
-    reason: match[5],
-    ...(match[6] ? { fields: match[6] } : {}),
-  }));
+  return [...text.matchAll(/^\[free-tier\] call (\S+) (\S+) (\d+) (\d+)ms(.*)$/gm)].map((match) => {
+    const tail = match[5] ?? '';
+    const field = (name) => new RegExp(`${name}=(\\S+)`).exec(tail)?.[1];
+    return {
+      provider: match[1],
+      model: match[2],
+      status: Number(match[3]),
+      ms: Number(match[4]),
+      reason: field('reason') ?? (tail.includes('stream') ? 'stream' : 'ok'),
+      ...(field('fields') ? { fields: field('fields') } : {}),
+      ...(field('budget') ? { budget: Number(field('budget')) } : {}),
+    };
+  });
 }
 
 // A turn with no reply says which of three things happened, and each one is read from a call the

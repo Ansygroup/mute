@@ -1185,11 +1185,11 @@ export function registerFreeTierGateway(
       const elapsedMs = at - callStartedAt;
       if (ok)
         console.info(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
         );
       else
         console.warn(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut)} fields=${Object.keys(sentBody).sort().join(',')}`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut)} fields=${Object.keys(sentBody).sort().join(',')} budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
         );
       if (ok) {
         // Read the reply before it leaves: a provider can answer 200 with its own failure text, or
