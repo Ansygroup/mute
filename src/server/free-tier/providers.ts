@@ -216,6 +216,24 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Tried before the keyless tier: no quota, the user's hardware is the limit.
   },
   {
+    name: 'flm',
+    // Unknown: the provider publishes limits and endpoints, not a training policy, so nothing here
+    // Claims it is safe for owner content.
+    trainingPolicy: 'unknown',
+    baseUrl: 'https://flm.stonech.at/v1',
+    // The model is chosen for every request and any name sent is ignored.
+    model: 'auto',
+    // Keyless by design: no account and no key, and an Authorization header is optional.
+    // Measured 2026-12-18 from the sandbox: a live request (fresh created, nonce in the prompt)
+    // Answered ready in 1.130 s, and the same endpoint returned a real tool_call for a weather
+    // Question in 2.744 s, so tool calling works on the keyless road. Its own limits page states
+    // 60 requests a minute and 20,000 a day per address, 65,536 input tokens and 8,192 output.
+    requestsPerMinute: 60,
+    requestsPerDay: 20_000,
+    tokensPerDay: 10_000_000,
+    streaming: true,
+  },
+  {
     name: 'pollinations',
     // Unknown: the anonymous tier's terms are not recorded here.
     trainingPolicy: 'unknown',

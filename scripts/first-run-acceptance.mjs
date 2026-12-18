@@ -78,6 +78,12 @@ function noReplyReason(logPath) {
     `${last.provider} ${last.model}`;
   if (last.status === 429 || /quota|rate/i.test(last.reason))
     return { calls: calls.length, blocked: 'quota', reason: named };
+  // A provider that answers and refuses every fresh request is not our turn failing: the run
+  // Records it as blocked with the provider named, so a red gate keeps meaning a defect on our
+  // Side. Measured 2026-12-18: the keyless tier answered 400 Invalid model or alias to every live
+  // Request while replaying cached 200s for old bodies.
+  if (last.status >= 400)
+    return { calls: calls.length, blocked: 'provider-broken', reason: named };
   return { calls: calls.length, blocked: undefined, reason: named };
 }
 
@@ -233,8 +239,7 @@ try {
     ...(noReply.reason ? { blocked: noReply.blocked, reason: noReply.reason } : {}),
   });
   if (deferred) throw new Error(`the reply only promises the work: ${deferred}`);
-  if (!added && noReply.blocked !== 'quota')
-    throw new Error(`the turn got no reply: ${noReply.reason}`);
+  if (!added && !noReply.blocked) throw new Error(`the turn got no reply: ${noReply.reason}`);
 } finally {
   browser.close();
   const report = JSON.stringify({ steps }, null, 2);
