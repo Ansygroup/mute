@@ -572,12 +572,11 @@ export function outboundBody(
   secret: string | undefined,
 ): Record<string, unknown> {
   if (provider.name !== 'pollinations' || secret) return body;
-  // `tool_choice` and `parallel_tool_calls` go with `tools`: measured 2026-12-18 against
-  // text.pollinations.ai with model `openai-fast`, a body carrying `tool_choice: "auto"` and no
-  // `tools` at all is the same 400 "Invalid model or alias: \"openai/gpt-6-luna:classic\"" that a
-  // Real tool list gets. Dropping only `tools` left that field behind and the first-run acceptance
-  // Run still refused, which is the defect this closes: the road has no tools, so it sends nothing
-  // That describes them.
+  // The tool fields go together: measured 2026-12-18 against text.pollinations.ai with model
+  // Openai-fast, a body carrying tool_choice auto and no tools at all is the same 400 Invalid
+  // Model or alias that a real tool list gets. Dropping only tools left that field behind and the
+  // First-run acceptance run still refused, which is the defect this closes: the road has no
+  // Tools, so it sends nothing that describes them.
   if (!('tools' in body) && !('tool_choice' in body) && !('parallel_tool_calls' in body)) {
     return body;
   }
