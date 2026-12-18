@@ -235,11 +235,10 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Measured 2026-12-18: two answers inside the shared 8 s ceiling (2.9 s, 5.4 s) and one
     // Attempt that ran past it, so this road gets 30 s of its own.
     attemptTimeoutMs: 30_000,
-    // Opt-in: its site carries no terms and no privacy policy (both paths are 404) and says
-    // Nothing about whether requests are kept, so the owner's content must not reach it by
-    // Default. The first-run acceptance job is the only caller that allows it, and its inputs are
-    // Synthetic.
-    optIn: true,
+    // Its site carries no terms and no privacy policy (both paths are 404) and says nothing about
+    // Whether requests are kept, so this road is left out of the chain unless the process declares
+    // Its inputs synthetic: the filter lives in `src/server/composition.ts`, because a provider
+    // Entry here carries no gate of its own (tests/no-training-gate.test.ts).
   },
   {
     name: 'pollinations',

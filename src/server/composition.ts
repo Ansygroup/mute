@@ -285,6 +285,7 @@ import {
 import type { VaultActivityReason } from '../shared/contracts.ts';
 import { createTriage, getPreferences } from './triage.ts';
 import { registerFreeTierGateway } from './free-tier/gateway.ts';
+import { freeTierChain } from './free-tier/providers.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
 import { registerPermissionRuleRoutes } from './permission-rules.ts';
 import { createTasks } from './tasks.ts';
@@ -3721,10 +3722,14 @@ async function initializeApplication(
   triage.registerRoutes(app);
   registerFreeTierGateway(app, {
     store: createPostgresStore(pool),
-    // Off unless the process says so. A provider marked opt-in has no recorded policy for the
-    // Owner's content, so it is only reachable in a run that declares its inputs synthetic; the
-    // First-run acceptance job sets this and nothing else does.
-    allowOptIn: process.env.FREE_TIER_ALLOW_OPT_IN === '1',
+    // flm publishes no terms and no privacy policy and says nothing about whether requests are
+    // Kept, so it is left out unless the process declares its inputs synthetic. The first-run
+    // Acceptance job sets FREE_TIER_ALLOW_OPT_IN=1 for itself and nothing else does, which is why
+    // The gate is here rather than on the provider entry.
+    chain:
+      process.env.FREE_TIER_ALLOW_OPT_IN === '1'
+        ? freeTierChain
+        : freeTierChain.filter((provider) => provider.name !== 'flm'),
   });
   registerPermissionRuleRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
