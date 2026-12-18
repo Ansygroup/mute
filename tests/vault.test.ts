@@ -2497,6 +2497,62 @@ process.exit(0);
   });
   assert.equal(result.exitCode, 0, result.stderr);
 });
+test('a last onboarding step with nothing after it finishes the flow', async () => {
+  const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    timeoutMs: 60_000,
+    input: String.raw`
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+const dom=new JSDOM('<!doctype html><div id="root"></div>',{url:'http://127.0.0.1:51000/onboarding',pretendToBeVisual:true});
+for (const name of ['window','document','Node','Element','HTMLElement','HTMLInputElement','HTMLButtonElement','Event','CustomEvent','KeyboardEvent','MouseEvent','MutationObserver','getComputedStyle','sessionStorage']) Object.defineProperty(globalThis,name,{configurable:true,value:name==='window'?dom.window:name==='document'?dom.window.document:typeof dom.window[name]==='function'&&name[0]===name[0].toLowerCase()?dom.window[name].bind(dom.window):dom.window[name]});
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:dom.window.navigator});
+globalThis.requestAnimationFrame=dom.window.requestAnimationFrame.bind(dom.window);
+globalThis.cancelAnimationFrame=dom.window.cancelAnimationFrame.bind(dom.window);
+globalThis.location=window.location;
+globalThis.ResizeObserver=class{observe(){}disconnect(){}};
+HTMLElement.prototype.scrollIntoView=function(){};
+window.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});
+window.fetch=globalThis.fetch=async(url)=>{
+  const path=new URL(url,window.location.href).pathname;
+  if(path==='/api/models')return Response.json({connections:[],selection:null});
+  if(path==='/api/preferences')return Response.json({timeZone:'UTC',locale:'en-GB',hourCycle:'h23',quietHoursEnabled:false,quietStart:'22:00',quietEnd:'08:00',speechReply:'auto',speechVoice:null});
+  if(path==='/api/speech')return Response.json({transcription:false,synthesis:false,voices:[],speechVoice:null,speechReply:'auto'});
+  if(path==='/api/memory')return Response.json({saving:true,sensitive:false,notes:[],skills:[],archive:[]});
+  if(path==='/api/configuration')return Response.json({integrationsReady:true});
+  if(path==='/api/apps'||path==='/api/apps/catalog')return Response.json([]);
+  return Response.json({ok:true});
+};
+const {createElement,act}=await import('react');
+const {createRoot}=await import('react-dom/client');
+const {Onboarding}=await import('./src/web/pages/onboarding/index.tsx');
+const {sessionStore}=await import('./src/web/lib/session.ts');
+const {writeStep}=await import('./src/web/pages/onboarding/storage.ts');
+const {onboardingVersion}=await import('./src/shared/onboarding.ts');
+globalThis.IS_REACT_ACT_ENVIRONMENT=true;
+const session={user:{id:'synthetic-terminal-owner',name:'',email:null,avatarUrl:null},settings:{usageData:false,onboardingCompleted:false}};
+sessionStore.getSnapshot=()=>({session,epoch:0});
+globalThis.EventSource=class{static CLOSED=2;readyState=1;closed=false;close(){this.closed=true}};
+let completions=0;
+writeStep({owner:session.user.id,step:'notifications',version:onboardingVersion});
+const root=createRoot(document.getElementById('root'));
+// usageShared false and no onTraces: the privacy step is left out, so notifications is the last
+// Step the flow may show. Before the fix, its button called go(1), found nothing and did nothing.
+await act(async()=>root.render(createElement(Onboarding,{user:session.user,usageShared:false,onComplete:async()=>{completions++}})));
+const advance=()=>[...document.querySelectorAll('button')].find(value=>/^(Not now|Continue|Skip)$/.test(value.textContent.trim()));
+for(let at=0;at<5&&completions===0;at++){
+  assert.equal(document.querySelector('.ob')?.getAttribute('data-step'),'notifications','the flow stays on the last step until it finishes');
+  const control=advance();
+  assert.ok(control,'the last step draws a control that moves it on');
+  await act(async()=>control.click());
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))});
+}
+assert.equal(completions,1,'a last step with nothing after it finishes the flow');
+await act(async()=>root.unmount());
+process.exit(0);
+`,
+  });
+  assert.equal(result.exitCode, 0, result.stderr);
+});
 
 test('visible outputs keep private content out of analytics and fence delayed file actions', async () => {
   const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
