@@ -1,7 +1,8 @@
 name: explainer-video measure
 
-# One number, measured on a runner that has more than one core: how long a fixed clip takes with
-# One worker and with four. A measurement job, not a gate: it reports and never blocks a merge.
+# Four numbers from a runner that has more than one core, printed together: cores, frames, elapsed
+# And seconds of wall clock per finished minute, with the capture format named. A measurement job,
+# Not a gate: it reports and never blocks a merge.
 
 on:
   workflow_dispatch:
@@ -15,7 +16,7 @@ permissions:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -26,18 +27,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Install the renderer's two dependencies
         run: pnpm add -w --ignore-scripts three playwright-core
-      - name: One worker
+      - name: Cores on this runner
+        run: nproc
+      - name: JPEG q95, one worker
         run: |
           CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
-            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 --out "$RUNNER_TEMP/one"
-      - name: Four workers
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
+              --capture jpeg --quality 95 --out "$RUNNER_TEMP/jpeg1"
+      - name: JPEG q95, four workers
         run: |
           CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
-            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 4 --out "$RUNNER_TEMP/four"
-      - name: Both numbers together
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 4 \
+              --capture jpeg --quality 95 --out "$RUNNER_TEMP/jpeg4"
+      - name: PNG master, one worker
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
+              --capture png --out "$RUNNER_TEMP/png1"
+      - name: Every number together
         run: |
           echo "cores: $(nproc)"
           echo "frames: 120 per render (4 s at 30 fps)"
-          for dir in one four; do
-            echo "$dir: $(cat "$RUNNER_TEMP/$dir/status.json")"
+          for run in jpeg1 jpeg4 png1; do
+            echo "$run: $(cat "$RUNNER_TEMP/$run/status.json" | tr -d '\n ')"
           done

@@ -21,6 +21,10 @@ const arg = (flag, fallback) => {
 
 const style = arg('--style', 'globe');
 const workers = Math.max(1, Number(arg('--workers', '1')));
+// png is the lossless master; jpeg q95 is the default because the screenshot, not the draw, is
+// What a frame costs.
+const capture = arg('--capture', 'jpeg');
+const quality = Number(arg('--quality', '95'));
 const seconds = Number(arg('--seconds', '4'));
 const outDir = resolve(arg('--out', '/tmp/explainer-video'));
 const stylePath = style === 'globe' ? join(here, 'engine', 'styles-globe') : resolve(style);
@@ -71,6 +75,8 @@ if (workers > 1) {
           fps: 30,
           duration: slice,
           startTime: at * slice,
+          captureFormat: capture,
+          captureQuality: quality,
           outMp4: segment,
         }),
       ),
@@ -120,7 +126,20 @@ if (workers > 1) {
 }
 const child = spawn(
   process.execPath,
-  [engine, stylePath, '--duration', String(seconds), '--fps', '30', '--out', clip],
+  [
+    engine,
+    stylePath,
+    '--duration',
+    String(seconds),
+    '--fps',
+    '30',
+    '--capture',
+    capture,
+    '--quality',
+    String(quality),
+    '--out',
+    clip,
+  ],
   { env: { ...process.env, CHROME_PATH: chrome }, stdio: ['ignore', 'pipe', 'pipe'] },
 );
 write({ state: 'running', style, seconds, out: clip, startedAt: new Date().toISOString() });
