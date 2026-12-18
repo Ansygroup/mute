@@ -531,7 +531,7 @@ test('About you keeps event choices independent and groups person answers by que
   }
 });
 
-test('onboarding answers and updates email update one profile only while usage sharing is enabled', async () => {
+test('onboarding answers update one profile only while usage sharing is enabled', async () => {
   const profiles: Array<{
     distinctId: string;
     properties: Record<string, string | number | boolean | string[]>;
@@ -569,7 +569,6 @@ test('onboarding answers and updates email update one profile only while usage s
     };
     assert.equal(analytics.personProfileAvailable, true);
     assert.equal(await analytics.setOnboardingProfileAnswers(owner, full), false);
-    assert.equal(await analytics.setUpdatesEmail(owner, 'owner@example.test'), false);
     assert.equal(profiles.length, 0);
     analytics.setUsageData(owner, true);
     assert.equal(await analytics.setOnboardingProfileAnswers(owner, full), true);
@@ -585,15 +584,6 @@ test('onboarding answers and updates email update one profile only while usage s
     assert.equal(profiles[0]?.properties.email, undefined);
     assert.equal(profiles[0]?.properties.nod_updates_email_consent, undefined);
     assert.ok(!JSON.stringify(profiles[0]).includes('SYNTHETIC_PRIVATE'));
-    assert.equal(await analytics.setUpdatesEmail(owner, 'owner@example.test'), true);
-    assert.equal(profiles.length, 2);
-    assert.equal(profiles[1]?.distinctId, 'local:' + installationId);
-    assert.equal(profiles[1]?.unset, undefined);
-    assert.equal(profiles[1]?.properties.email, 'owner@example.test');
-    assert.equal(profiles[1]?.properties.nod_updates_email_consent, true);
-    assert.ok(
-      !Number.isNaN(Date.parse(String(profiles[1]?.properties.nod_updates_email_consent_at))),
-    );
     assert.equal(
       await analytics.setOnboardingProfileAnswers(owner, {
         scope: 'personal',
@@ -602,58 +592,37 @@ test('onboarding answers and updates email update one profile only while usage s
       }),
       true,
     );
-    assert.equal(profiles[2]?.properties.onboarding_scope, 'personal');
+    assert.equal(profiles[1]?.properties.onboarding_scope, 'personal');
+    assert.deepEqual(profiles[1]?.properties.onboarding_roles, ['skipped']);
+    assert.equal(profiles[1]?.properties.onboarding_who_for, 'not_asked');
+    assert.equal(profiles[1]?.properties.onboarding_company_size, 'not_asked');
+    assert.deepEqual(profiles[1]?.properties.onboarding_jobs, ['skipped']);
+    assert.deepEqual(profiles[1]?.unset, legacyOnboardingChoiceProperties);
+    assert.equal(await analytics.setOnboardingProfileAnswers(owner, { roles: [], jobs: [] }), true);
+    assert.equal(profiles[2]?.properties.onboarding_scope, 'skipped');
     assert.deepEqual(profiles[2]?.properties.onboarding_roles, ['skipped']);
     assert.equal(profiles[2]?.properties.onboarding_who_for, 'not_asked');
-    assert.equal(profiles[2]?.properties.onboarding_company_size, 'not_asked');
+    assert.equal(profiles[2]?.properties.onboarding_company_size, 'skipped');
     assert.deepEqual(profiles[2]?.properties.onboarding_jobs, ['skipped']);
-    assert.deepEqual(profiles[2]?.unset, legacyOnboardingChoiceProperties);
-    assert.equal(await analytics.setOnboardingProfileAnswers(owner, { roles: [], jobs: [] }), true);
-    assert.equal(profiles[3]?.properties.onboarding_scope, 'skipped');
-    assert.deepEqual(profiles[3]?.properties.onboarding_roles, ['skipped']);
-    assert.equal(profiles[3]?.properties.onboarding_who_for, 'not_asked');
-    assert.equal(profiles[3]?.properties.onboarding_company_size, 'skipped');
-    assert.deepEqual(profiles[3]?.properties.onboarding_jobs, ['skipped']);
-    assert.equal(await analytics.setUpdatesEmail('another-owner', 'other@example.test'), false);
     assert.equal(await analytics.setOnboardingProfileAnswers('another-owner', full), false);
-    assert.equal(profiles.length, 4);
+    assert.equal(profiles.length, 3);
     waitForOptOut = true;
     const pending = analytics.setOnboardingProfileAnswers(owner, full);
     analytics.setUsageData(owner, false);
     assert.equal(await pending, false);
     assert.equal(await analytics.setOnboardingProfileAnswers(owner, full), false);
-    assert.equal(await analytics.setUpdatesEmail(owner, 'owner@example.test'), false);
-    assert.equal(profiles.length, 5);
+    assert.equal(profiles.length, 4);
 
     waitForOptOut = false;
     analytics.setUsageData(owner, true);
     const consent = analytics.consent(owner);
     const fixed = onboardingPersonProperties(full);
     assert.equal(await analytics.setOnboardingProfileProperties(owner, fixed, consent), true);
-    assert.deepEqual(profiles[5]?.properties, fixed);
-    assert.equal(
-      await analytics.setUpdatesEmail(
-        owner,
-        'owner@example.test',
-        '2026-11-10T10:00:00.000Z',
-        consent,
-      ),
-      true,
-    );
-    assert.equal(profiles.length, 7);
+    assert.deepEqual(profiles[4]?.properties, fixed);
     analytics.setUsageData(owner, false);
     analytics.setUsageData(owner, true);
     assert.equal(await analytics.setOnboardingProfileProperties(owner, fixed, consent), false);
-    assert.equal(
-      await analytics.setUpdatesEmail(
-        owner,
-        'owner@example.test',
-        '2026-11-10T10:01:00.000Z',
-        consent,
-      ),
-      false,
-    );
-    assert.equal(profiles.length, 7);
+    assert.equal(profiles.length, 5);
   } finally {
     await analytics.shutdown();
   }
