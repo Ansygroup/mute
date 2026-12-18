@@ -2,12 +2,12 @@
 
 This folder maintains five of Nod's workflows on the internal n8n instance. Each script here generates or embeds the exact workflow source, and each has synthetic contract tests.
 
-| Workflow               | Source                           | What it does                                                                                       |
-| ---------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Nod Desktop Releases   | `desktop-releases.mjs`           | Serves published desktop releases, runtime packs and update feeds without exposing a GitHub token  |
-| Nod Install            | `install-workflow.mjs`           | Serves `install.sh` for Mac Terminal and `install.ps1` for Windows PowerShell                      |
-| Nod Feedback           | `feedback.mjs`                   | Turns in-app feedback into a Linear issue with its reports attached                                |
-| Nod Traces             | `traces.mjs`                     | Forwards opted-in, scrubbed conversation traces to the `nod` LangSmith project in the EU           |
+| Workflow             | Source                 | What it does                                                                                      |
+| -------------------- | ---------------------- | ------------------------------------------------------------------------------------------------- |
+| Nod Desktop Releases | `desktop-releases.mjs` | Serves published desktop releases, runtime packs and update feeds without exposing a GitHub token |
+| Nod Install          | `install-workflow.mjs` | Serves `install.sh` for Mac Terminal and `install.ps1` for Windows PowerShell                     |
+| Nod Feedback         | `feedback.mjs`         | Turns in-app feedback into a Linear issue with its reports attached                               |
+| Nod Traces           | `traces.mjs`           | Forwards opted-in, scrubbed conversation traces to the `nod` LangSmith project in the EU          |
 
 ```sh
 node --test deployment/release/*.test.mjs
