@@ -3719,7 +3719,13 @@ async function initializeApplication(
   onboardingProfile.registerRoutes(app);
   tasks.registerRoutes(app);
   triage.registerRoutes(app);
-  registerFreeTierGateway(app, { store: createPostgresStore(pool) });
+  registerFreeTierGateway(app, {
+    store: createPostgresStore(pool),
+    // Off unless the process says so. A provider marked opt-in has no recorded policy for the
+    // Owner's content, so it is only reachable in a run that declares its inputs synthetic; the
+    // First-run acceptance job sets this and nothing else does.
+    allowOptIn: process.env.FREE_TIER_ALLOW_OPT_IN === '1',
+  });
   registerPermissionRuleRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
   let lastChannelObservation: { consentVersion: number; signature: string } | undefined;

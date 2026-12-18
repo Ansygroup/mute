@@ -234,6 +234,11 @@ jobs:
     needs: fast
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # This job types one fixed sentence and nothing else, so the free tier may use a provider
+      # Whose own site states no policy. Every other run leaves this unset, and an opt-in provider
+      # Is then never reached.
+      FREE_TIER_ALLOW_OPT_IN: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

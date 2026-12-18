@@ -232,6 +232,11 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerDay: 20_000,
     tokensPerDay: 10_000_000,
     streaming: true,
+    // Opt-in: its site carries no terms and no privacy policy (both paths are 404) and says
+    // Nothing about whether requests are kept, so the owner's content must not reach it by
+    // Default. The first-run acceptance job is the only caller that allows it, and its inputs are
+    // Synthetic.
+    optIn: true,
   },
   {
     name: 'pollinations',
