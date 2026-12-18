@@ -31,17 +31,17 @@ jobs:
         run: nproc
       - name: JPEG q95, one worker
         run: |
-          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
             node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
               --capture jpeg --quality 95 --out "$RUNNER_TEMP/jpeg1"
       - name: JPEG q95, four workers
         run: |
-          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
             node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 4 \
               --capture jpeg --quality 95 --out "$RUNNER_TEMP/jpeg4"
       - name: PNG master, one worker
         run: |
-          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" \
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
             node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
               --capture png --out "$RUNNER_TEMP/png1"
       - name: Every number together

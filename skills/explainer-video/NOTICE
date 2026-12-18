@@ -17,7 +17,11 @@ Engine edits, both in `engine/core/render/render-video.mjs` and both small:
 1. `renderExplainer` takes `captureFormat` ("jpeg" by default) and `captureQuality` (95 by default)
    for the MP4 frame loop. Upstream hardcoded `type: "jpeg", quality: 92`. Reason: the screenshot is
    most of a frame's cost, so the capture is the thing worth tuning, and q95 keeps small text clean.
-2. Nothing else. The sharded render (`--workers N`) lives in `render.mjs` and calls the module's own
+2. `engine/core/render/browser.mjs` reads the GL backend from `EXPLAINER_GL` (default "angle") and
+   always passes `--enable-unsafe-swiftshader`. Reason: a runner with no GPU never creates a WebGL
+   context through ANGLE, so the page never reports READY and the render times out after 15 s. CI
+   sets `EXPLAINER_GL=swiftshader`.
+3. Nothing else. The sharded render (`--workers N`) lives in `render.mjs` and calls the module's own
    `renderExplainer({ startTime, duration })`, so sharding needed no engine change at all.
 
 A re-vendor means re-applying edit 1 and re-reading this file; the diff is those two lines.
