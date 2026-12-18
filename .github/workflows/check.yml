@@ -133,7 +133,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Cache the local voice runtime
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/mute-voice-runtime
           key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
@@ -398,7 +398,7 @@ jobs:
       # which turned healthy branches red. Load it from the cache when the cache has it and pull
       # only on a miss; docker compose up reuses a local image instead of pulling it.
       - name: Restore the Postgres image
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/postgres-17-alpine.tar
           key: postgres-image-public.ecr.aws-docker-library-postgres-17-alpine
@@ -545,7 +545,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Cache the local voice runtime
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/mute-voice-runtime
           key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
@@ -582,7 +582,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Cache the speech-to-text runtime
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/whisper
           key: whisper-runtime-${{ runner.os }}-v1.9.5-static-small
