@@ -25,7 +25,12 @@ Engine edits, both in `engine/core/render/render-video.mjs` and both small:
    of a page screenshot. Reason: a screenshot pays the compositor as well as the encoder, and this
    path skips the compositor. It only carries what is drawn in the canvas, so a style whose text is
    DOM rather than canvas loses that text; it is an option, never the default.
-4. Nothing else. The sharded render (`--workers N`) lives in `render.mjs` and calls the module's own
+4. `reuseStaticFrames` (CLI `--reuse-static`) hashes a 16x16 thumbnail of the canvas and reuses the
+   previous frame when it is unchanged. It is off by default because the hash costs more than it
+   saves on a scene that moves every frame: measured here, the 3d-globe-network style reused 0 of
+   120 frames and took 105.631 s against 79.102 s without it. On a page that holds still it does
+   work: a static test page captured 1 frame and reused 29 of 30.
+5. Nothing else. The sharded render (`--workers N`) lives in `render.mjs` and calls the module's own
    `renderExplainer({ startTime, duration })`, so sharding needed no engine change at all.
 
 A re-vendor means re-applying edit 1 and re-reading this file; the diff is those two lines.

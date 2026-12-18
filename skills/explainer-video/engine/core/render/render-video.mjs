@@ -11,11 +11,17 @@ import { spawn, execFileSync } from 'node:child_process';
 import { startStaticServer, REPO_ROOT, isDirectCliRun, resolvePythonBin } from './server.mjs';
 import { launchHeadlessBrowser, resolveTargetUrl } from './browser.mjs';
 
+// Frames captured against frames reused, so a caller can print what the reuse actually saved.
+let renderStats = null;
+
+export const lastRenderStats = () => renderStats;
+
 export async function renderExplainer({
   target,
   aspect = '16:9',
   fps = 30,
   captureFormat = 'jpeg',
+  reuseStaticFrames = false,
   captureQuality = 95,
   duration = null,
   startTime = 0,
@@ -32,6 +38,7 @@ export async function renderExplainer({
   audioPath = null,
   browserInstance = null,
 } = {}) {
+  renderStats = null;
   const resolved = resolveTargetUrl(target, '', REPO_ROOT);
   const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: resolved.extraMount });
   const ownBrowser = !browserInstance;
@@ -166,14 +173,48 @@ export async function renderExplainer({
         });
 
         (async () => {
+          let lastThumb = null;
+          let lastBuf = null;
+          let captured = 0;
+          let reused = 0;
           try {
             for (let f = 0; f < totalFrames; f++) {
               const t = startTime + f / fps;
               await page.evaluate((sec) => window.seekTo(sec), t);
+              // A frame that draws exactly what the last one drew does not need a second capture.
+              // The check is a 16x16 thumbnail hash: a drawImage and 256 pixels instead of a full
+              // Screenshot, so it only pays for itself when frames actually repeat.
+              const thumb = !reuseStaticFrames
+                ? null
+                : await page.evaluate(() => {
+                    const canvases = Array.from(document.querySelectorAll('canvas'));
+                    const canvas = canvases.sort(
+                      (a, b) => b.width * b.height - a.width * a.height,
+                    )[0];
+                    if (!canvas) return null;
+                    const small = document.createElement('canvas');
+                    small.width = 16;
+                    small.height = 16;
+                    const ctx = small.getContext('2d');
+                    ctx.drawImage(canvas, 0, 0, 16, 16);
+                    const data = ctx.getImageData(0, 0, 16, 16).data;
+                    let hash = 0;
+                    for (let i = 0; i < data.length; i += 4) {
+                      hash = (hash * 31 + data[i] + data[i + 1] * 3 + data[i + 2] * 7) | 0;
+                    }
+                    return hash;
+                  });
               // JPEG q95 unless a lossless master is asked for: the screenshot is what a frame
               // Costs, not the scene draw, so the format is the lever and q95 keeps small text clean.
               // Canvas capture reads the drawing buffer directly instead of asking the browser to
               // Compose and encode the page, so it skips the compositor step a screenshot pays for.
+              if (thumb !== null && thumb === lastThumb && lastBuf) {
+                reused += 1;
+                if (!ff.stdin.write(lastBuf)) {
+                  await new Promise((r) => ff.stdin.once('drain', r));
+                }
+                continue;
+              }
               const buf =
                 captureFormat === 'canvas'
                   ? await page
@@ -188,10 +229,14 @@ export async function renderExplainer({
                   : captureFormat === 'png'
                     ? await page.screenshot({ type: 'png' })
                     : await page.screenshot({ type: 'jpeg', quality: captureQuality });
+              captured += 1;
+              lastThumb = thumb;
+              lastBuf = buf;
               if (!ff.stdin.write(buf)) {
                 await new Promise((r) => ff.stdin.once('drain', r));
               }
             }
+            renderStats = { frames: totalFrames, captured, reused };
             ff.stdin.end();
           } catch (e) {
             ff.kill('SIGKILL');
@@ -309,6 +354,7 @@ Options:
   --webp-dur <sec>        Animated WebP duration (default: 5.0)
   --poster <path.webp>    Output static WebP poster path
   --poster-time <sec>     Timestamp for poster frame
+  --reuse-static          Reuse the previous frame when the 16x16 thumbnail hash is unchanged
   --capture <jpeg|png|canvas>
                           Frame capture (default: jpeg; png is the lossless master, canvas reads
                           The drawing buffer directly and skips the page compositor)
@@ -352,6 +398,8 @@ Options:
           outMp4,
           outWebp,
           outPoster,
+          framesCaptured: renderStats?.captured ?? null,
+          framesReused: renderStats?.reused ?? null,
         }),
       );
     })

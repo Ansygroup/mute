@@ -25,6 +25,7 @@ const workers = Math.max(1, Number(arg('--workers', '1')));
 // What a frame costs.
 const capture = arg('--capture', 'jpeg');
 const quality = Number(arg('--quality', '95'));
+const reuseStatic = process.argv.includes('--reuse-static');
 const seconds = Number(arg('--seconds', '4'));
 const outDir = resolve(arg('--out', '/tmp/explainer-video'));
 const stylePath = style === 'globe' ? join(here, 'engine', 'styles-globe') : resolve(style);
@@ -146,6 +147,7 @@ const child = spawn(
     capture,
     '--quality',
     String(quality),
+    ...(reuseStatic ? ['--reuse-static'] : []),
     '--out',
     clip,
   ],
@@ -164,11 +166,27 @@ child.on('close', (code) => {
     process.exit(code ?? 1);
   }
   const perSecond = elapsedMs / 1000 / seconds;
+  // Frames captured against frames reused: a static scene should show a large reuse count, and a
+  // Scene that moves every frame shows zero, which is the honest answer for that scene.
+  let stats = {};
+  try {
+    const line = output
+      .split('\n')
+      .reverse()
+      .find((row) => row.trim().startsWith('{') && row.includes('framesCaptured'));
+    if (line) {
+      const parsed = JSON.parse(line);
+      stats = { framesCaptured: parsed.framesCaptured, framesReused: parsed.framesReused };
+    }
+  } catch {
+    stats = {};
+  }
   write({
     state: 'done',
     style,
     seconds,
     elapsedMs,
+    ...stats,
     secondsPerSecondOfVideo: Number(perSecond.toFixed(2)),
     secondsPerMinuteOfVideo: Number((perSecond * 60).toFixed(0)),
     out: clip,
