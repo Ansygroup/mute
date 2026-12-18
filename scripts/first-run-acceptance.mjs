@@ -29,11 +29,10 @@ function lastFreeTier(logPath) {
   } catch {
     return {};
   }
-  // The line is `[free-tier] <provider> <model>: <status>`, and the self-check variant carries a
-  // Verb in front of it, so the two tokens before the colon are the provider and the model.
   // The strict shape only: `[free-tier] <provider> <model>: <status>`. A prose line such as
-  // `[free-tier] no provider can serve; tried: pollinations; cooling 120s more` has a colon too,
-  // and reading it produced provider "serve;" and model "tried".
+  // `[free-tier] no provider can serve; tried: pollinations; cooling 120s more` carries a colon
+  // Too, and reading it produced provider "serve;" and model "tried". The self-check variant puts
+  // A verb in front, so the two tokens before the colon are the provider and the model.
   const lines = [...text.matchAll(/^\[free-tier\] ([^\s;]+) ([^\s;]+): (\S+)$/gm)];
   const last = lines.at(-1);
   if (!last) return {};
