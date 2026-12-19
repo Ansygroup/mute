@@ -151,7 +151,7 @@ export interface SweepActions {
     project?: string;
     entryId?: string;
     detail?: string;
-  }): Promise<unknown>;
+  }): Promise<void>;
 }
 
 export function createInitiativeSweep(options: {
