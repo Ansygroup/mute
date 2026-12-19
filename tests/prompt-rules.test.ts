@@ -230,10 +230,10 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
     matches: /The welcome message and its idea cards are not a request/i,
   },
   {
-    rule: 'a first-turn greeting gets no guide and no tool call',
+    rule: 'a first-turn greeting is plain chat text with no guide and no tool call',
     mode: 'firstTurn',
     matches:
-      /A greeting gets one short line back and nothing else: no guide, no tool call, no first task/i,
+      /A greeting gets one short line back in plain chat text and nothing else: no guide, no tool call, no send_message, no first task/i,
   },
   {
     rule: 'a first-turn request for ideas reads the mute guide',
