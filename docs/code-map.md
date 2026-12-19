@@ -850,14 +850,21 @@ turn it is.
   check and the last step. The Postgres store at the bottom of the same file stores what the rules
   decided and decides nothing; `owner_id` is fixed at construction so a store cannot read another
   owner's rows, the table is created on first use, and the state is text rather than an enum so a new
-  state does not need a migration. Nothing in the running product opens a follow-up yet: the run path
-  that does is the next change, and this one is the record it writes to.
+  state does not need a migration. A close needs proof: a step already recorded that shows the result
+  happened, or the owner's own words, and `prove` refuses anything else, because "I think I am done"
+  is not a result. `stalledFollowUps` lists an open or parked request with no new step for a window
+  and never closes it, so a request that went quiet shows up in the report instead of disappearing.
+  Nothing in the running product opens a follow-up yet: the run path that does is the next change,
+  and this one is the record it writes to.
 - `tests/follow-ups.test.ts` — eight cases over an in-memory store, so no database is needed: a new
   record is open on Mute with nothing done; a step is recorded with its time and the line names it; a
   parked request is not due before its check time and is due at it; parking with nothing to wait on is
   refused; a blocked request keeps its reason and hands the turn to the owner; resuming clears what it
   waited on; closing keeps the summary as the last step and a closed record refuses another step or a
-  second close; and `dueFollowUps` returns only what has come due, oldest check first.
+  second close; a close with a step index that was never recorded, or with a blank owner
+  confirmation, is refused; the owner's words are kept in the closing step; a week-quiet request is
+  listed as stalled and is still `waiting` afterwards; and `dueFollowUps` returns only what has come
+  due, oldest check first.
 
 ---
 

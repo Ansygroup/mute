@@ -8,6 +8,7 @@ import {
   park,
   recordStep,
   resume,
+  stalledFollowUps,
   type FollowUp,
   type FollowUpStore,
 } from '../src/server/follow-ups.ts';
@@ -139,23 +140,88 @@ test('resuming puts the request back on Mute and clears what it waited on', asyn
 test('closing keeps the result as the last step, and a closed follow-up is finished', async () => {
   const store = memoryStore();
   const record = await opened(store);
+  await recordStep(store, record.id, { text: 'booked for Tuesday 10:00', now: at(89) });
   const closed = await closeFollowUp(store, record.id, {
     summary: 'booked for Tuesday 10:00',
     now: at(90),
+    evidence: { kind: 'step', index: 0 },
   });
   assert.equal(closed.state, 'done');
   assert.equal(closed.closedAt, at(90));
   assert.equal(closed.nextCheckAt, null);
-  assert.equal(closed.steps.at(-1)?.text, 'booked for Tuesday 10:00');
+  assert.equal(closed.steps.at(-2)?.text, 'booked for Tuesday 10:00');
+  assert.match(String(closed.steps.at(-1)?.text), /closed on step 0: booked for Tuesday 10:00/);
   assert.deepEqual(await dueFollowUps(store, at(1000)), []);
   await assert.rejects(
     recordStep(store, record.id, { text: 'one more thing', now: at(91) }),
     /closed/,
   );
   await assert.rejects(
-    closeFollowUp(store, record.id, { summary: 'again', now: at(92) }),
+    closeFollowUp(store, record.id, {
+      summary: 'again',
+      now: at(92),
+      evidence: { kind: 'owner', text: 'yes' },
+    }),
     /closed/,
   );
+});
+
+test('a close without proof is refused, and a step that was never recorded is not proof', async () => {
+  const store = memoryStore();
+  const record = await opened(store);
+  await assert.rejects(
+    closeFollowUp(store, record.id, {
+      summary: 'done I think',
+      now: at(30),
+      evidence: { kind: 'step', index: 0 },
+    }),
+    /cannot be the proof/,
+  );
+  await assert.rejects(
+    closeFollowUp(store, record.id, {
+      summary: 'done I think',
+      now: at(31),
+      evidence: { kind: 'owner', text: '   ' },
+    }),
+    /has to say what the owner confirmed/,
+  );
+});
+
+test('the owner saying it happened is proof, and the record keeps his words', async () => {
+  const store = memoryStore();
+  const record = await opened(store);
+  const closed = await closeFollowUp(store, record.id, {
+    summary: 'the owner says the clinic called',
+    now: at(40),
+    evidence: { kind: 'owner', text: 'they called me back' },
+  });
+  assert.equal(closed.state, 'done');
+  assert.match(
+    String(closed.steps.at(-1)?.text),
+    /closed on the owner's word: they called me back/,
+  );
+});
+
+test('a request that stopped moving is listed as stalled and is never closed by that listing', async () => {
+  const store = memoryStore();
+  const stale = await opened(store, at(0));
+  const fresh = await opened(store, at(0));
+  await park(store, stale.id, {
+    waitingOn: 'the clinic to call back',
+    whoseTurn: 'someone-else',
+    nextCheckAt: at(60),
+    now: at(0),
+  });
+  await recordStep(store, fresh.id, { text: 'still working on it', now: at(9_000) });
+  const week = 7 * 24 * 60 * 60 * 1000;
+  const stalled = await stalledFollowUps(store, at(11_000), week);
+  assert.deepEqual(
+    stalled.map((record) => record.id),
+    [stale.id],
+  );
+  const after = await store.get(stale.id);
+  assert.equal(after?.state, 'waiting');
+  assert.equal(after?.closedAt, null);
 });
 
 test('due lists only what has come due, oldest check first', async () => {
