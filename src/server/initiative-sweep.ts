@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
-import { verifyFinding } from './initiative-verify.ts';
+import { verifyAction } from './initiative-verify.ts';
 import {
   closeAnsweredOwnerMessages,
   findDueTasks,
@@ -142,6 +142,16 @@ export interface SweepActions {
     verdict: 'confirmed' | 'contradicted' | 'unknown',
     evidence: unknown,
   ): Promise<unknown>;
+  /** Puts a contradicted matter back in front of the owner instead of leaving it closed. */
+  reopen?(finding: { watcher: string; key: string }): Promise<boolean>;
+  /** Counts a contradiction toward the failure streak the loop guard reads. */
+  recordFailure?(event: {
+    ts: number;
+    kind: 'failed';
+    project?: string;
+    entryId?: string;
+    detail?: string;
+  }): Promise<unknown>;
 }
 
 export function createInitiativeSweep(options: {
@@ -211,8 +221,23 @@ export function createInitiativeSweep(options: {
           if (at - Date.parse(action.startedAt) < tickMs) continue;
           const watcher = watchers.find((entry) => entry.name === action.watcher);
           if (!watcher) continue;
-          const result = await verifyFinding(action, () => watcher.find(context), context);
-          await options.actions.recordVerdict(action.id, result.verdict, result.evidence);
+          /*
+           * The verdict is applied where it is read: a contradiction reopens the matter and counts
+           * toward the loop's failure streak, which is what stops a system that keeps being wrong.
+           */
+          await verifyAction(action, () => watcher.find(context), {
+            now: at,
+            tickMs,
+            since: context.since,
+            recordVerdict: (id, verdict, evidence) =>
+              options.actions!.recordVerdict(id, verdict, evidence),
+            reopen: (finding) =>
+              options.actions!.reopen ? options.actions!.reopen(finding) : Promise.resolve(false),
+            recordFailure: (event) =>
+              options.actions!.recordFailure
+                ? options.actions!.recordFailure(event)
+                : Promise.resolve(),
+          });
           verified += 1;
         }
       } catch {
