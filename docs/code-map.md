@@ -988,3 +988,22 @@ Two facts the chain has to carry, both measured on 2026-12-19 against the live p
   1010 before the request reaches the model. Nothing about the request's content changes.
 - `tests/free-tier-free-plan.test.ts` — a blocked Workers AI id never routes, the same name from
   another provider still does, and every groq hop carries the browser user agent.
+
+## 32. Recorded 2026-12-19: the tool-generation skill
+
+A program with a window and no command line is a program an agent cannot use. `tool-generation` is
+the procedure for turning one into a CLI, taken from CLI-Anything's HARNESS.md (`HKUDS/CLI-Anything`,
+Apache-2.0) as a **spec**, not as a generator: the project's own generator was tried and its output
+was not trusted.
+
+- `src/runtime/skills/tool-generation/SKILL.md` — the SOP in four steps (read the program, design the
+  surface, build data first then probes then mutations, plan the tests before writing them) and the
+  six rules the owner added after the trial: no hub adopted as a block, one CLI installed when the
+  work needs it and compared against the original program before it touches anyone's work,
+  conversions go to the real converter (`soffice`) with Mute's own job and verification layer on top,
+  verification checks content (text, page count, image dimensions) and never magic bytes, a generated
+  `SKILL.md` gets a correction pass, and no automatic generation pipeline until the chain carries a
+  cheap strong code model. The evidence behind those rules is kept in the skill itself: 15,615 bytes
+  against 29,549 with the image missing, 15 pages out as 12, a corrupt `.docx` returning `ok: true`
+  with exit 0 and a 122 KB PDF of garbage, and a generator that emitted a wrong package name and
+  commands that do not exist.
