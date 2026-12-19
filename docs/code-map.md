@@ -834,6 +834,12 @@ Twenty commits since `09eb2440`. The finding that matters most is that yesterday
 
 **Not re-read, so not claimed:** the README rewrite (`d0420b5e`, `28d70650`), `desktop/main/updates.mjs` beyond the no-release and own-host rules named above, `deployment/release/desktop-releases.mjs`, `.github/workflows/check.yml`'s Postgres cache change, and `docs/measure.md`. §15 carries them as unverified.
 
+- **Visible names are Mute; the identity is still nod.** Every message the two installers print says
+  Mute (`deployment/release/install.sh`, `deployment/release/install.ps1`), while the internal
+  identity keeps its value until a migration happens on its own: `pgrep -x nod`, `dev.nod.desktop`,
+  the `nodBuild.*` keys, `Contents/MacOS/nod`, and the `/Applications/Nod.app` path. A name the owner
+  reads is text; a name the system resolves is a definition, and the two move separately.
+
 ---
 
 ## 27. Recorded 2026-12-19: the follow-up loop
@@ -918,3 +924,24 @@ Thirteen commits since `9e7fe290`, nine files added. Two of the additions are su
 **Weight at `2776492a` (2026-12-19).** 2,825 files, 654,011 lines; TypeScript 1,696 files and 444,121 lines: +7 files and +2,076 lines since yesterday, of which the Rust client is 249 lines and the rest is the outcome column, the sweep's action loop and the installer. Tables 76 (new: `follow_ups`), guides 203, lazy-load 763 files with the same five heavy deps dynamic, deps 50 and 52.
 
 **Not re-read, so not claimed:** `src/server/activity.ts` past the one field it gained, `docs/src/pages/next.astro`, `scripts/first-run-acceptance.mjs`, `scripts/lib/browser-driver.mjs`, the five `src/apps/*/plugin.json` files, `src/providers/composio/proxy.ts`, `src/server/integrations.ts` and `src/ports/integrations.ts` beyond the missing-setting message, `docs/measure.md`, and `desktop/scripts/build-app.mjs`.
+
+---
+
+## 29. Recorded 2026-12-19: an error written inside a 200 reply
+
+Some providers answer `200` with the failure written as the reply. Arena's bridge does it: a rejected
+reCAPTCHA comes back as a normal completion whose whole text is `[Error: Arena API returned 403]`
+with `finish_reason: stop`. Counted as an answer, that spends the free tier's one call and hands the
+owner an HTTP code.
+
+- `src/server/free-tier/reply-error.ts` — `providerErrorInReply(text)`: the error text when the whole
+  reply is an error, and `null` when it is an answer. Three narrow patterns (a bracketed `[Error: …]`,
+  a bare `{"error": …}`, a reply that starts `Error:`), and a 400-character ceiling: a long reply is
+  never an error message, because an answer that begins with the word "error" is still an answer.
+- `src/server/free-tier/gateway.ts` — `untilContent` now hands back the first content string beside
+  the boolean, and the stream path fails over when that string is an error: same path as an empty
+  stream, reason `error-reply` instead of `empty`, and a `[free-tier] call <provider> <model> …` line
+  that names the provider and quotes the first 200 characters of what it said. Nothing is sent to the
+  caller before the decision, so the next hop still answers the same turn.
+- `tests/reply-error.test.ts` — an error as the whole reply is a failure, in all three shapes; a real
+  answer that talks about an error is not; a long reply that opens with `Error:` is an answer.

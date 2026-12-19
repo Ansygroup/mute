@@ -73,6 +73,8 @@ export type FailureReason =
   | 'network'
   | 'retired'
   | 'empty'
+  /** A 200 whose whole reply was an error: the provider failed and said so as the answer. */
+  | 'error-reply'
   /** Our own request shape was refused: not the provider being busy, so not a cooldown. */
   | 'request-shape';
 

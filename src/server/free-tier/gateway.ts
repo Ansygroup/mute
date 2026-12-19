@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { providerErrorInReply } from './reply-error.ts';
 import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -225,6 +226,30 @@ const STREAM_HOLDBACK = 64;
  */
 export const FIRST_CONTENT_MS = ATTEMPT_TIMEOUT_MS;
 
+/**
+ * The first content string in a chunk, which is what a reply that is only an error consists of.
+ * Returns an empty string when the chunk carries reasoning or nothing at all.
+ */
+export function firstContent(text: string): string {
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) continue;
+    const payload = trimmed.slice(5).trim();
+    if (!payload || payload === '[DONE]') continue;
+    try {
+      const parsed = JSON.parse(payload) as {
+        choices?: Array<{ delta?: { content?: unknown }; message?: { content?: unknown } }>;
+      };
+      const choice = parsed.choices?.[0];
+      const content = choice?.delta?.content ?? choice?.message?.content;
+      if (typeof content === 'string' && content.length > 0) return content;
+    } catch {
+      continue;
+    }
+  }
+  return '';
+}
+
 /** True when an SSE chunk carries at least one character of the assistant's answer. */
 export function carriesContent(text: string): boolean {
   for (const line of text.split('\n')) {
@@ -258,12 +283,13 @@ export function carriesContent(text: string): boolean {
 export async function untilContent(
   body: ReadableStream<Uint8Array>,
   deadlineMs = FIRST_CONTENT_MS,
-): Promise<{ content: boolean; stream: ReadableStream<Uint8Array> }> {
+): Promise<{ content: boolean; errorReply: string | null; stream: ReadableStream<Uint8Array> }> {
   const reader = body.getReader();
   const buffered: Uint8Array[] = [];
   const decoder = new TextDecoder();
   let seen = '';
   let content = false;
+  let errorReply: string | null = null;
   const deadline = Date.now() + deadlineMs;
   const expired = Symbol('deadline');
   for (;;) {
@@ -284,6 +310,7 @@ export async function untilContent(
     seen += decoder.decode(read.value, { stream: true });
     if (carriesContent(seen)) {
       content = true;
+      errorReply = providerErrorInReply(firstContent(seen));
       break;
     }
     // Reasoning arrives in small chunks; the cap keeps a long one from growing the buffer.
@@ -306,7 +333,7 @@ export async function untilContent(
       return reader.cancel(reason);
     },
   });
-  return { content, stream };
+  return { content, errorReply, stream };
 }
 
 /** Replaces every leak term in a piece of assistant text with the caller's alias. */
@@ -1070,7 +1097,7 @@ export function registerFreeTierGateway(
         // The first character of content decides whether this stream is an answer at all.
         // Nothing has been sent to the caller yet, so an empty one can still fail over.
         const peeked = await untilContent(upstream.body);
-        if (!peeked.content) {
+        if (!peeked.content || peeked.errorReply) {
           const emptyAt = Date.now();
           hopStats.failures++;
           recordOutcome(state, route, { ok: false, status: 0, emptyStream: true }, emptyAt);
@@ -1080,13 +1107,15 @@ export function registerFreeTierGateway(
             keyId: route.key.id,
             ok: false,
             status,
-            reason: 'empty',
+            reason: peeked.errorReply ? 'error-reply' : 'empty',
             tokens: 0,
             cooldownUntil: route.state.cooldownUntil || undefined,
             at: emptyAt,
           });
           console.warn(
-            `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content: reasoning only, failing over`,
+            peeked.errorReply
+              ? `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms answered an error as the whole reply: ${peeked.errorReply.slice(0, 200)}; failing over`
+              : `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${emptyAt - callStartedAt}ms stream with no content: reasoning only, failing over`,
           );
           void journalRouting({
             difficulty: askDifficulty,
