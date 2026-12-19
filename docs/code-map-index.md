@@ -11,6 +11,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `scripts/merge-pr.ts` — merges a PR by number with the PR title as the subject, refusing a head marker. Ask: how does a merge made from the command line read like a merge made by a person? §13
 - `.github/workflows/soak.yml` — when a soak starts (a push to the leg script, never a merge), and the one shared concurrency group. Ask: why did this merge not start a soak? §26
 - `desktop/main/flatpak-update.mjs` — the flatpak self-update path and the app id it does not own yet. Ask: can the desktop update itself? §26
+- `deployment/release/signing.txt` — the expected signing certificate hash, empty until Mute publishes a signed build; while empty the installer refuses. Ask: what does the installer trust today? §29
 - `deployment/release/install.sh` — the installer: this repository's releases only; it trusts the certificate hash in `deployment/release/signing.txt`, and while that is empty it refuses to install. Ask: what does the installer trust? §26
 - `scripts/soak.mjs` — the 24-hour soak's conversation loop, its capability passes and the patterns it reads as a provider refusal. Ask: what does a soak row mean, and what counts as congestion? §25
 - `.github/workflows/soak-leg.yml` — one leg of the soak: the key it expects, `--every 300`, and the boot it waits for. Ask: what did a soak leg actually run against? §25
@@ -84,5 +85,6 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `POST /api/initiative/sweep` — how to run the sweep today, by hand, and what it answers. Ask: how do I make the initiative layer look at the data right now? §22
 - `src/providers/deskdive/session.ts` — the desktop hand: one MCP child per turn, six tools, a timeout that kills it. Ask: how does Mute click on a real screen? §23
 - `src/runtime/desktop-tools.ts` — the six desktop tools behind `MUTE_DESKTOP_HAND`, off by default. Ask: can the model see the desktop tools, and who decided that? §23
+- `src/web/components/live-line.tsx` — one line per tool call, and now the outcome it produced. Ask: what did that call actually return? §29
 - `src/server/follow-ups.ts` — the follow-up record: state, whose turn, what it waits on, what was done, and when to look again. Ask: where does an open request live until it closes? §27
 - `windows-client/` — the Windows hand: a Rust MCP server over stdio with the same six tool names, transport only so far. Ask: how does the brain drive a Windows machine? §28
