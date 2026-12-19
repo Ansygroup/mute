@@ -2516,9 +2516,10 @@ export function createAgentRuntime(dependencies: {
       } finally {
         await Promise.allSettled([...activeToolCalls]);
         activeTurns.delete(context.turnId);
-        // What this turn was, kept for the turns that come after it. A failure here never
-        // Changes the turn's outcome: the next owner turn backfills what was missed.
-        await Promise.resolve(dependencies.episodic?.record(context.turnId)).catch(() => {});
+        // What this turn was, kept for the turns that come after it. It is not awaited: the
+        // Record is derived from rows the turn already wrote, so a missed write is filled by
+        // The boot sweep, and the turn must not wait on a query it does not need.
+        void Promise.resolve(dependencies.episodic?.record(context.turnId)).catch(() => {});
         if (!screened)
           await context
             .emit(

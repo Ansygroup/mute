@@ -1128,8 +1128,10 @@ async function initializeApplication(
   const toolUsage = createToolUsage({ pool, ownerId });
   const episodic = createEpisodicMemory({ pool, ownerId });
   // A process that stopped mid-turn leaves a turn with no episode. Boot fills it in, so the
-  // Record has no hole waiting for the owner's next message.
-  void episodic.recordPending().catch(() => 0);
+  // Record has no hole waiting for the owner's next message. It waits a few seconds first: the
+  // First turn matters more than the backfill, and a query at startup must not compete with it.
+  const backfill = setTimeout(() => void episodic.recordPending().catch(() => 0), 10_000);
+  backfill.unref?.();
   await ledger.initialize();
   await pendingCalls.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
@@ -1256,12 +1258,7 @@ async function initializeApplication(
     episodic: { record: (turnId) => episodic.record(turnId) },
     withExecution: ledger.withExecution,
     prepareMemory: (context, execution, canContinue) =>
-      ledger.withExecution(execution, async () => {
-        // A turn that was running when the process stopped has no record yet; this fills it
-        // In before the new request is read, so a restart never leaves a hole in the record.
-        await episodic.recordPending().catch(() => 0);
-        return memoryRecall.prepare(context, canContinue);
-      }),
+      ledger.withExecution(execution, () => memoryRecall.prepare(context, canContinue)),
     analyzeImages:
       analyzeImages &&
       ((images, request, signal, execution) =>
