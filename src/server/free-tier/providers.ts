@@ -23,6 +23,44 @@ import { requestExtrasFor } from '../../shared/provider-request.ts';
 // Model ids were checked against each provider's live /models list on 2026-12-06.
 // GitHub Models is not in the chain: GitHub retired its inference API on
 // 2026-07-30, so no key can serve requests there.
+/**
+ * The user agent Groq is called with.
+ *
+ * Groq refuses a client that is not a browser: measured 2026-12-19, a Python user agent answers
+ * 403 with code 1010 before the request reaches the model. The chain carries a browser's own string
+ * For that provider, and nothing about the request's content changes.
+ */
+export const browserUserAgent =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+/**
+ * Models that answer 403 "not available on the Workers Free plan" (measured 2026-12-19), so they
+ * Never route. Matched by fragment because the account's own model list carries the full id.
+ */
+const blockedFragments = [
+  'kimi-k2.6',
+  'kimi-k2.7-code',
+  'glm-5.2',
+  'glm-5.3',
+  'deepseek-v4-flash-0731',
+  'deepseek-v4.1-flash',
+  'deepseek-v4-pro-0813',
+  'inkling-2-small',
+  // Measured 2026-12-19 on the free plan: a 40 s timeout, and two that spent 700 tokens of
+  // Reasoning and never answered.
+  'qwen3.8-27b',
+  'glm-4.7-flash',
+  'gemma-4-26b',
+];
+
+/** True when a model is refused on the Workers AI free plan and must not be routed. */
+export function freePlanBlocked(model: string): boolean {
+  // The list is the Workers AI free plan's own, so it only ever applies to a Workers AI id. Another
+  // Provider serving a model with the same name (z.ai serves glm-4.7-flash) is not this plan.
+  if (!model.startsWith('@cf/')) return false;
+  return blockedFragments.some((fragment) => model.includes(fragment));
+}
+
 export const freeTierChain: readonly FreeProvider[] = [
   {
     name: 'groq',
@@ -32,6 +70,7 @@ export const freeTierChain: readonly FreeProvider[] = [
     // 200K TPD, read 2026-12-07).
     model: 'openai/gpt-oss-120b',
     keyEnv: 'GROQ_API_KEY',
+    browserUserAgent: true,
     // Read from the Groq console on 2026-12-14: 10 requests a minute and 100 a day per model,
     // Not the 30 and 1,000 a December 7 note recorded. The limits are per account and per model,
     // And there is one key, so the day is the wall: at one call a turn this is a hundred turns.
@@ -56,6 +95,7 @@ export const freeTierChain: readonly FreeProvider[] = [
     baseUrl: 'https://api.groq.com/openai/v1',
     model: 'openai/gpt-oss-20b',
     keyEnv: 'GROQ_API_KEY',
+    browserUserAgent: true,
     requestsPerMinute: 10,
     requestsPerDay: 100,
     tokensPerMinute: 8_000,

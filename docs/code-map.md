@@ -974,6 +974,21 @@ the browser figure above is the owner's measurement, not one taken here.
 
 ---
 
+## 31. Recorded 2026-12-19: the free plan's own refusals, and the user agent Groq accepts
+
+Two facts the chain has to carry, both measured on 2026-12-19 against the live providers.
+
+- `src/server/free-tier/providers.ts` — `freePlanBlocked(model)` keeps a Workers AI model that
+  answers 403 "not available on the Workers Free plan" out of the chain: kimi-k2.6, kimi-k2.7-code,
+  glm-5.2, glm-5.3, deepseek-v4-flash-0731, deepseek-v4.1-flash, deepseek-v4-pro-0813,
+  inkling-2-small, and three that failed a different way (qwen3.8-27b timed out at 40 s, glm-4.7-flash
+  and gemma-4-26b spent 700 reasoning tokens and never answered). The list only applies to a `@cf/`
+  id, because another provider serving a model with the same name is not this plan.
+- `browserUserAgent` is the string Groq is called with: a Python user agent answers 403 with code
+  1010 before the request reaches the model. Nothing about the request's content changes.
+- `tests/free-tier-free-plan.test.ts` — a blocked Workers AI id never routes, the same name from
+  another provider still does, and every groq hop carries the browser user agent.
+
 ## 32. Recorded 2026-12-19: the tool-generation skill
 
 A program with a window and no command line is a program an agent cannot use. `tool-generation` is
