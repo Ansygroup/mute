@@ -89,3 +89,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/follow-ups.ts` — the follow-up record: state, whose turn, what it waits on, what was done, and when to look again. Ask: where does an open request live until it closes? §27
 - `windows-client/` — the Windows hand: a Rust MCP server over stdio with the same six tool names, transport only so far. Ask: how does the brain drive a Windows machine? §28
 - `src/server/free-tier/reply-error.ts` — a 200 whose whole reply is an error is a provider failure. Ask: why did a call that "succeeded" fail over? §29
+- `src/server/api-anything/index.ts` — the optional read layer: pinned version, read-only argv, and drift means re-learn. Ask: how does Mute read a site without a browser? §30
