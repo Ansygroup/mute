@@ -1,0 +1,39 @@
+# Prove the voice loop on Windows without the owner's laptop.
+#
+# The loop is CPU-only and needs no microphone for this benchmark: it plays a
+# recording through the same frames a microphone would produce. The numbers land in
+# the job summary, so a Windows regression is visible on the pull request.
+name: jarvis-windows
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/providers/local-voice/jarvis/**'
+      - '.github/workflows/jarvis-windows.yml'
+jobs:
+  bench:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Models
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force models | Out-Null
+          Invoke-WebRequest -Uri https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx -OutFile models/silero_vad.onnx
+          Invoke-WebRequest -Uri https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-tiny.tar.bz2 -OutFile models/tiny.tar.bz2
+          tar xjf models/tiny.tar.bz2 -C models
+          Invoke-WebRequest -Uri https://huggingface.co/oddadmix/tiny-voca-arabic/resolve/a0123ed20dacf837d3fbfe686523bf563f4c5d84/onnx/model.onnx -OutFile models/speech.onnx
+          Invoke-WebRequest -Uri https://huggingface.co/oddadmix/tiny-voca-arabic/resolve/a0123ed20dacf837d3fbfe686523bf563f4c5d84/onnx/model.json -OutFile models/speech.json
+          Invoke-WebRequest -Uri https://huggingface.co/ichkil/ichkil/resolve/1edfe053344e3829724602420368de57ea07942c/model.onnx -OutFile models/diacritizer.onnx
+          Invoke-WebRequest -Uri https://huggingface.co/ichkil/ichkil/resolve/1edfe053344e3829724602420368de57ea07942c/config.json -OutFile models/diacritizer.json
+      - name: Install
+        run: npm install sherpa-onnx-node@2.0.4 onnxruntime-node@1.31.1
+      - name: Benchmark
+        shell: pwsh
+        run: |
+          npx tsx src/providers/local-voice/jarvis/bench2.ts | Tee-Object -FilePath bench2.json
+          Get-Content bench2.json | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append

@@ -14,3 +14,7 @@ docs/measure-scope.md
 # Vendored code is kept byte for byte, so it is not reformatted: the NOTICE promises an unedited
 # Copy and a re-vendor is a copy and a diff, which a reformat would break.
 skills/explainer-video/engine/
+
+# One JSON object per line, as the run wrote it: a record of each clip, not one JSON document. Do not
+# Reformat it into an array, and do not drop this line.
+docs/voice/evidence/wake-real.json

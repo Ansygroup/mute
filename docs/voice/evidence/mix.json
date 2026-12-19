@@ -1,0 +1,65 @@
+[
+  {
+    "sentence": "ابعت الPDF على WhatsApp قبل ما أنام.",
+    "rewritten": "ابعت البي دي اف على واتساب قبل ما أنام.",
+    "secondsBefore": 2165.3,
+    "secondsAfter": 3178.7,
+    "heardBefore": "إبعة العلاقب لم أم",
+    "heardAfter": "ابع تلبيد فعلوة سب قبل ما انام",
+    "heardAfterBase": "ابعت البدف على وطساب قبل ما أنام"
+  },
+  {
+    "sentence": "احجز في عيادة Smile Care بكرة الصبح.",
+    "rewritten": "احجز في عيادة سمايل كير بكرة الصبح.",
+    "secondsBefore": 2581.3,
+    "secondsAfter": 3530.7,
+    "heardBefore": "أحجز في أيادة بكورة السبح",
+    "heardAfter": "أحجز في عيادة سماي لكيرا بكورة الس",
+    "heardAfterBase": "أحجز في عيادة سمائل كيرن بكرة الصب"
+  },
+  {
+    "sentence": "افتح Google واكتب في الSearch عن أسعار التقويم.",
+    "rewritten": "افتح جوجل واكتب في السيرش عن أسعار التقويم.",
+    "secondsBefore": 2741.3,
+    "secondsAfter": 3573.3,
+    "heardBefore": "افتح وقت بفلاعن اصار التق",
+    "heardAfter": "افتح بوجل وقتوب في السير شعن أصار التق",
+    "heardAfterBase": "افتح بوج الوقتك في السيرش عن أسعار التق"
+  },
+  {
+    "sentence": "الاجتماع على Zoom الساعة عشرة.",
+    "rewritten": "الاجتماع على زوم الساعة عشرة.",
+    "secondsBefore": 2410.7,
+    "secondsAfter": 2741.3,
+    "heardBefore": "الإشتماو على الساتع شره",
+    "heardAfter": "الاجتماع على سوم الساعة عشر",
+    "heardAfterBase": "الاجتماع على زوم الساعة عشرها"
+  },
+  {
+    "sentence": "حمّل الWord وحوّله Excel.",
+    "rewritten": "حمّل الوورد وحوّله اكسل.",
+    "secondsBefore": 1557.3,
+    "secondsAfter": 2272,
+    "heardBefore": "حمل الوحوله",
+    "heardAfter": "حم للورد وحوله أكسل",
+    "heardAfterBase": "حمل الورد وحوله قصل"
+  },
+  {
+    "sentence": "رن عليّ على iPhone مش على التليفون الأرضي.",
+    "rewritten": "رن عليّ على ايفون مش على التليفون الأرضي.",
+    "secondsBefore": 2933.3,
+    "secondsAfter": 3306.7,
+    "heardBefore": "برناعليون على مشعل التليفون الأرضي",
+    "heardAfter": "رنعليون على إفونة مشعل التليفون الأرضي",
+    "heardAfterBase": "رنعلي على يفون مشعال التلفون الأرضي"
+  },
+  {
+    "sentence": "عيادة Dental Plus عندها عرض على التنظيف.",
+    "rewritten": "عيادة دنتال بلس عندها عرض على التنظيف.",
+    "secondsBefore": 2677.3,
+    "secondsAfter": 3648,
+    "heardBefore": "ايادت عندها عريد على التنظيف",
+    "heardAfter": "أيادة تدنتالي بلس عندها عرض على التضيف",
+    "heardAfterBase": "أيادة دنتالي بلسة عندها عرض على التنظيف"
+  }
+]

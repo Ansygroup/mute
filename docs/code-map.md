@@ -1075,3 +1075,31 @@ The owner's rule, in his words: Mute is **one white surface** with **voice first
 4. **The computer-use overlay stays a window.** It draws on the owner's own screen and is not Mute's surface, so the window is not a second surface of the product.
 
 These are the owner's calls, relayed through main, and the map records them as decisions rather than as open questions. What is left is execution: the retirement list above, in whatever order the dev lead chooses.
+
+---
+
+## 36. Recorded 2026-12-19: the voice loop's second and third rounds
+
+The prototype in §33 answered one question: how long the silence is before Mute speaks. Rounds two and
+three answer the ones that follow, and each has a file and a number behind it.
+
+- `src/providers/local-voice/jarvis/mic.ts` — the microphone adapter: 16 kHz mono frames in the shape
+  the VAD already eats, from the desktop client's recorder, so the loop is not tied to a bench file.
+- `src/providers/local-voice/jarvis/stt-worker.mjs` and `stt-worker-client.ts` — the decode in a worker
+  thread. `sherpa-onnx-node` is synchronous, so on the main thread it blocks the loop for its 450-1000
+  ms; the worker takes one request at a time and the loop stays free for barge-in.
+- `src/providers/local-voice/jarvis/reply.ts` — the reply as clauses: the first clause is spoken while
+  the rest is still being generated, which is what makes the first sound early without a faster model.
+- `src/providers/local-voice/jarvis/transliterate.ts` and `english.ts` — a Latin word inside an Arabic
+  sentence is rewritten into Arabic letters before it reaches the voice, because the phoneme inventory
+  is Arabic and a dropped word is a hole the owner hears. `english.ts` is the same problem in reverse.
+- `src/providers/local-voice/jarvis/mix.ts` — the reply and the microphone mixed for the bench, so a
+  measured turn is the audio a person would actually hear.
+- `src/providers/local-voice/jarvis/bench2.ts` and `bench3.ts` — the two later measurement runs; their
+  raw JSON is in `docs/voice/evidence/`, and `docs/voice/jarvis-local-stack.md` carries the tables.
+- `src/providers/local-voice/jarvis/real.ts` and `wake-real.ts` — the same loop and the same matcher run
+  on recordings of a real human voice instead of Mute's synthetic one, because a synthetic clip cannot
+  tell you whether the VAD and the matcher survive a room.
+- `.github/workflows/jarvis-windows.yml` — the bench on `windows-latest`, which is the only way this
+  repository gets a real Windows number instead of an estimate: it downloads the models, installs the
+  two native packages and writes the run's numbers into the job summary.
