@@ -831,3 +831,30 @@ Twenty commits since `09eb2440`. The finding that matters most is that yesterday
 **Weight:** measured at this anchor in §16.
 
 **Not re-read, so not claimed:** the README rewrite (`d0420b5e`, `28d70650`), `desktop/main/updates.mjs` beyond the no-release and own-host rules named above, `deployment/release/desktop-releases.mjs`, `.github/workflows/check.yml`'s Postgres cache change, and `docs/measure.md`. §15 carries them as unverified.
+
+---
+
+## 27. Recorded 2026-12-19: the follow-up loop
+
+A follow-up is one open request Mute carries until it closes, and the record answers three questions
+without the owner remembering anything: what has been done, what the request is waiting on, and whose
+turn it is.
+
+- `src/server/follow-ups.ts` — the record and its rules: `openFollowUp`, `recordStep`, `park`,
+  `resume`, `closeFollowUp`, `dueFollowUps` and `describeFollowUp`, over a four-call `FollowUpStore`
+  port. The state is one of `open`, `waiting`, `blocked`, `done`, and the turn is Mute's, the owner's
+  or somebody else's. A parked request must say what it is waiting on and cannot be Mute's turn:
+  waiting on yourself is the same as not waiting, and the state would then lie to whoever reads it.
+  `nextCheckAt` is what frees the slot, so a request that waits does not hold one. `describeFollowUp`
+  is the one line the owner reads instead of remembering: state, turn, what it waits on, the next
+  check and the last step. The Postgres store at the bottom of the same file stores what the rules
+  decided and decides nothing; `owner_id` is fixed at construction so a store cannot read another
+  owner's rows, the table is created on first use, and the state is text rather than an enum so a new
+  state does not need a migration. Nothing in the running product opens a follow-up yet: the run path
+  that does is the next change, and this one is the record it writes to.
+- `tests/follow-ups.test.ts` — eight cases over an in-memory store, so no database is needed: a new
+  record is open on Mute with nothing done; a step is recorded with its time and the line names it; a
+  parked request is not due before its check time and is due at it; parking with nothing to wait on is
+  refused; a blocked request keeps its reason and hands the turn to the owner; resuming clears what it
+  waited on; closing keeps the summary as the last step and a closed record refuses another step or a
+  second close; and `dueFollowUps` returns only what has come due, oldest check first.
