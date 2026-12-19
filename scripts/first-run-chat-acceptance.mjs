@@ -210,6 +210,42 @@ try {
     text: redact(sample.text || expected),
   });
 
+  // One answer is a sample, not a number. The same message is sent again on request, so three
+  // Answers and three call counts come from one tree and "stable" is shown rather than claimed.
+  const repeats = Math.max(1, Number(process.env.FIRST_RUN_TURNS ?? '1'));
+  const turns = [{ turn: 1, firstSeenMs: firstSeenAt, settledMs: settledAt, text: sample.text }];
+  for (let turn = 2; turn <= repeats; turn += 1) {
+    const before = await browser.evaluate("document.querySelectorAll('.message-assistant').length");
+    await browser.typeMessage(prompt);
+    const startedAt = Date.now();
+    await browser.submitMessage();
+    let seenAt = null;
+    let doneAt = null;
+    let last = '';
+    let stable = 0;
+    let answer = '';
+    while (Date.now() - startedAt < 60_000) {
+      const now = await sampleReply();
+      const reached = now.count > before;
+      if (reached && now.visible && now.bubble) {
+        if (seenAt === null) seenAt = Date.now() - startedAt;
+        const shaped = JSON.stringify(now);
+        stable = shaped === last ? stable + 1 : 0;
+        last = shaped;
+        answer = now.text;
+        if (stable >= 2) {
+          doneAt = Date.now() - startedAt;
+          break;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    turns.push({ turn, firstSeenMs: seenAt, settledMs: doneAt, text: answer });
+    if (doneAt === null)
+      throw new Error(`turn ${turn} never settled as a visible bubble after ${60_000} ms`);
+  }
+  record('turns', { turns: turns.map((entry) => ({ ...entry, text: redact(entry.text) })) });
+
   // Which road answered: the provider's own host and model on the last calls, the way the map asks
   // For it, so a keyed run cannot be read as a keyless one.
   const callLines = readFileSync(logPath, 'utf8')
@@ -218,6 +254,12 @@ try {
     .slice(-10)
     .map((line) => redact(line));
   record('call-lines', { lines: callLines });
+  const callCounts = readFileSync(logPath, 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('[calls]'))
+    .slice(-40)
+    .map((line) => redact(line));
+  record('call-counts', { lines: callCounts });
 } finally {
   browser.close();
   const report = JSON.stringify({ steps }, null, 2);
