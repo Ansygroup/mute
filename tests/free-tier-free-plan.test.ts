@@ -14,7 +14,7 @@ test('the providers that refuse a non-browser client are marked, and the rest ar
   const marked = freeTierChain
     .filter((provider) => provider.browserUserAgent === true)
     .map(({ name }) => name);
-  assert.deepEqual(marked, ['groq-20b', 'groq'], `marked: ${marked.join(', ')}`);
+  assert.deepEqual(marked, ['groq', 'groq-20b'], `marked: ${marked.join(', ')}`);
 });
 
 test('the user agent is a browser one, not a runtime one', () => {
