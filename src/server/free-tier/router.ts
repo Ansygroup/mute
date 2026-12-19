@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { freePlanBlocked } from './providers.ts';
 
 // Routing core for the free-tier gateway.
 // Ordered provider chain with per-key quota counters, per-key cooldowns and
@@ -11,6 +12,8 @@ export interface FreeProvider {
   model: string;
   /** Environment variable holding the API key, or several keys separated by commas. Keyless when absent. */
   keyEnv?: string;
+  /** True when the provider refuses a non-browser client, so its calls carry a browser UA. */
+  browserUserAgent?: boolean;
   /** Other environment variables the provider cannot be called without. */
   needs?: readonly string[];
   /** Documented quota estimates (labeled, refined by observed 429s). */
@@ -186,6 +189,20 @@ function noteMissingKey(provider: FreeProvider): void {
   );
 }
 
+/*
+ * A model the free plan refuses is skipped and says so once per process, so a chain that answered on
+ * Its fourth hop is not mistaken for a slow provider.
+ */
+const notedBlockedModel = new Set<string>();
+
+function noteBlockedModel(provider: FreeProvider): void {
+  if (notedBlockedModel.has(provider.name)) return;
+  notedBlockedModel.add(provider.name);
+  console.warn(
+    `[free-tier] ${provider.name} ${provider.model} is blocked on the free plan, skipped`,
+  );
+}
+
 export function providerConfigured(provider: FreeProvider): boolean {
   if (provider.keyEnv && !process.env[provider.keyEnv]?.trim()) return false;
   return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
@@ -317,6 +334,10 @@ export function pickRoute(
   for (const provider of chain) {
     if (!providerConfigured(provider)) {
       noteMissingKey(provider);
+      continue;
+    }
+    if (freePlanBlocked(provider.model)) {
+      noteBlockedModel(provider);
       continue;
     }
     if (isRetired(state, provider, now)) continue;

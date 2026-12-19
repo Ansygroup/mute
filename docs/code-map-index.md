@@ -90,3 +90,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `windows-client/` — the Windows hand: a Rust MCP server over stdio with the same six tool names, transport only so far. Ask: how does the brain drive a Windows machine? §28
 - `src/server/free-tier/reply-error.ts` — a 200 whose whole reply is an error is a provider failure. Ask: why did a call that "succeeded" fail over? §29
 - `src/server/api-anything/index.ts` — the optional read layer: pinned version, read-only argv, and drift means re-learn. Ask: how does Mute read a site without a browser? §30
+- `src/server/free-tier/providers.ts` — the shipped chain and what a model may not be routed on: `freePlanBlocked` keeps a Workers AI model the free plan refuses out of the chain, and `browserUserAgent` is the string Groq accepts. Ask: why is this model not in the chain? §31

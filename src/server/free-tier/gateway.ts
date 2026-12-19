@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { providerErrorInReply } from './reply-error.ts';
+import { browserUserAgent } from './providers.ts';
 import { Readable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import {
@@ -733,9 +734,11 @@ export function registerFreeTierGateway(
   const cache = new Map<string, CacheEntry>();
   const cacheOn = options.cache !== false;
 
-  const authHeaders = (secret?: string) => {
+  const authHeaders = (secret?: string, provider?: FreeProvider) => {
     const headers: Record<string, string> = { 'content-type': 'application/json' };
     if (secret) headers.authorization = `Bearer ${secret}`;
+    // Groq refuses a non-browser client with 403 code 1010, so its calls carry a browser's own UA.
+    if (provider?.browserUserAgent) headers['user-agent'] = browserUserAgent;
     return headers;
   };
 
@@ -779,7 +782,7 @@ export function registerFreeTierGateway(
     try {
       const response = await fetchFn(`${provider.baseUrl}/chat/completions`, {
         method: 'POST',
-        headers: authHeaders(route.key.secret),
+        headers: authHeaders(route.key.secret, route.provider),
         body: JSON.stringify({
           model: provider.model,
           messages: [{ role: 'user', content: 'ping' }],
@@ -1081,7 +1084,7 @@ export function registerFreeTierGateway(
       try {
         upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
-          headers: authHeaders(route.key.secret),
+          headers: authHeaders(route.key.secret, route.provider),
           body: JSON.stringify(sentBody),
           signal: AbortSignal.timeout(route.provider.attemptTimeoutMs ?? attemptTimeoutMs),
         });
