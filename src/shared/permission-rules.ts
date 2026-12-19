@@ -16,3 +16,4 @@ export interface PermissionRule {
   useCount: number;
   lastUsedAt: string | null;
 }
+// Probe marker: this line exists only so the pull-request check runs on the main tree.
