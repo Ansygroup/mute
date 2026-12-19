@@ -9,6 +9,7 @@ import {
   freeTierDefinition,
   freeTierEndpoint,
   freeTierUrl,
+  withKeylessLastResort,
 } from '../src/server/models.ts';
 import { createPiModelBackend } from '../src/providers/pi/models.ts';
 
@@ -172,4 +173,22 @@ test('a provider key in the environment does not hide the free tier from the own
     connections.includes('compatible'),
     `the free row is offered beside it: ${connections}`,
   );
+});
+
+// Measured 2026-12-19 on the live box: a Groq key and nothing else configured gave the turn one
+// Candidate, so a mid-turn 429 had nowhere to go and the turn ended on the provider's message.
+test('the keyless tier is appended last, and the owner chain keeps its own order', () => {
+  const access = (connectionId: string) => ({ connectionId }) as never;
+  const chain = [access('groq'), access('gemini')];
+  const keyless = access('free-tier');
+  const ids = (list: readonly unknown[]) =>
+    list.map((item) => (item as { connectionId: string }).connectionId);
+  assert.deepEqual(ids(withKeylessLastResort(chain, keyless)), ['groq', 'gemini', 'free-tier']);
+  assert.deepEqual(ids(chain), ['groq', 'gemini'], 'the chain handed in is not mutated');
+  assert.deepEqual(
+    ids(withKeylessLastResort([access('groq'), access('free-tier')], keyless)),
+    ['groq', 'free-tier'],
+    'a chain that already ends at the keyless tier is left alone',
+  );
+  assert.deepEqual(ids(withKeylessLastResort(chain, undefined)), ['groq', 'gemini']);
 });

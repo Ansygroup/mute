@@ -329,6 +329,21 @@ function failures(row: Pick<ModelRecord, 'requestFailures'> | undefined, tag: st
  * the models page offers and every turn fails on. The limits are conservative on purpose and come
  * from the provider's own 16,000-character prompt cap, not from a measurement of this model.
  */
+/**
+ * The keyless connection appended as the final candidate, unless the chain already carries it.
+ *
+ * Exported and pure so the rule has a test without a database: the chain the owner sees keeps
+ * Its own order, and the last resort is added after every candidate the owner configured.
+ */
+export function withKeylessLastResort(
+  chain: readonly ModelAccess[],
+  keyless: ModelAccess | undefined,
+): ModelAccess[] {
+  if (!keyless) return [...chain];
+  if (chain.some((access) => access.connectionId === keyless.connectionId)) return [...chain];
+  return [...chain, keyless];
+}
+
 export const freeTierUrl = 'https://text.pollinations.ai/openai';
 
 /**
@@ -1524,6 +1539,11 @@ export function createModelService(options: {
     async candidates(
       choice: ModelSelection | null = selection,
       auxiliary = false,
+      // The owner's policy: the keyless tier is the last resort for every turn, keyed or not, so
+      // A turn whose provider runs out mid-reply still answers instead of dying on the refusal.
+      // It is opt-in here because this list is also what the owner's own backup list is read
+      // From, and that list is only ever the connections the owner picked.
+      keylessLast = false,
     ): Promise<ModelAccess[]> {
       const primary = await service.resolve(auxiliary, choice);
       const configured = usableBackups(primary.connectionId, primary.definition.choice.id);
@@ -1568,7 +1588,23 @@ export function createModelService(options: {
             needsReconnect(row.id, { models: row.models, credential }),
         })),
       ];
-      return pausedLast(chain, paused);
+      if (!keylessLast) return pausedLast(chain, paused);
+      // A keyed install has no free-tier row in `rows` at all, so it is built here. Measured
+      // 2026-12-19: a Groq-only install had one candidate, so a mid-turn 429 ended the turn.
+      const keyless = freeTierRow(freeTierEndpoint(options.origin));
+      const keylessAccess: ModelAccess = {
+        connectionId: keyless.id,
+        provider: keyless.provider,
+        method: keyless.method,
+        definition: keyless.models[0]!,
+        effort: auxiliary
+          ? auxiliaryEffort(keyless.models[0]!.choice.efforts)
+          : defaultEffort(keyless.models[0]!.choice),
+        ...requestAccess(keyless),
+        needsReconnect: (credential) =>
+          needsReconnect(keyless.id, { models: keyless.models, credential }),
+      };
+      return pausedLast(withKeylessLastResort(chain, keylessAccess), paused);
     },
     /** Records that the owner accepted a connection whose free tier trains on his messages. */
     async acknowledgeTraining(value: ModelSelection) {

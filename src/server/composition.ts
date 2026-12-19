@@ -648,7 +648,8 @@ export function createDefaultAdapters(
     },
     models,
     agent: createPiAgent({
-      resolve: (choice) => models.candidates(choice),
+      // The turn's own chain carries the keyless tier last, so a mid-turn refusal still answers.
+      resolve: (choice) => models.candidates(choice, false, true),
       provider,
       model,
       sessionRoot: join(dataRoot, 'sessions'),
