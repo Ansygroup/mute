@@ -1050,3 +1050,33 @@ numbers; with a real first token at 300 ms the tiny path lands at 0.87–1.13 s,
 pre-rendered acknowledgment is a product decision still open. Memory is 457–470 MB, and speech to
 text blocks the event loop for its 450–1000 ms, so the decoder moves to a worker thread before this
 carries a real microphone.
+
+---
+
+## 34. Recorded 2026-12-19: the surface contract
+
+The owner's rule is one white surface: no second window, no separate route, no navigation between
+pages, and everything is a card that opens and closes in place by voice or by tap. That rule needs
+one answer to "what is open right now", because the owner's voice, the owner's tap and the agent are
+three writers, and three writers with three copies of the state is how a card closes itself while
+someone is typing in it.
+
+- `src/shared/surface.ts` — the contract both sides and the agent's tools share: the `SurfaceIntent`
+  union, the `SurfaceState` (revision, front, cards, closed, composer), a strict `parseIntent` that
+  refuses rather than guessing, and the one `reduce` that applies an intent. The server owns the
+  state; the browser holds a projection and sends intents; the agent reads and writes through the
+  same two calls.
+- The rules it fixes, each one a thing that goes wrong without it: every intent carries
+  `expectedRevision`, so a writer that read an older state is refused instead of overwriting a newer
+  one, and `initiator`, so the surface can show who moved it. `close` takes an optional card id, so
+  "اقفل الإعدادات" works while another card is in front. `closed` records what closed, when and by
+  whom, bounded to the last twenty, because a card that was never opened and a card the owner closed
+  are different facts and absence from `cards` cannot tell them apart. `send` is owner-only and the
+  reducer refuses it from the agent: the agent may draft into the composer, visibly, and may not make
+  the owner's message happen. `collapse` is card size and keeps the card, its state and its place in
+  the stack, so putting the browser card away does not end its session; `expand` and `focus` are
+  separate intents even when one press produces both.
+- `tests/surface.test.ts` — the twelve rules above, with no server, browser or database: the stale
+  write, close-by-id under another card, back, an unopened card versus a closed one, the twenty-entry
+  bound with its initiators, the agent's draft being visible and its send being refused, collapse
+  keeping the stack, and the parser refusing junk.
