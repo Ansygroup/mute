@@ -992,7 +992,12 @@ export function createPiAgent(options: {
       const fallback =
         access && connection && backups.length
           ? createTurnFallback({
-              primary: { access, connection, stream: runtime.streamSimple.bind(runtime) },
+              // The primary goes in unguarded, because the fallback's own stream is guarded below
+              // And it calls this one: guarding both spent two of the free tier's slots for one
+              // Model call. Measured 2026-12-19 in the live turn: every [call] line was preceded by
+              // Two [budget] lines, so a turn of four tool calls died at "nine calls" against a cap
+              // Of eight, and the turn that reads that number is the owner's first message.
+              primary: { access, connection, stream: measured.bind(runtime) },
               backups,
               start,
               automatic: Boolean(input.automatic),
