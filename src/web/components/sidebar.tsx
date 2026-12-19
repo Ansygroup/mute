@@ -1,5 +1,5 @@
 import { type Ref, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { LayoutGrid, Moon, Settings, Sun } from './icons';
+import { LayoutGrid, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from './icons';
 import { BrandMark } from './brand';
 import { Tooltip } from './tooltip';
 import { desktopSettingsAvailable } from '../lib/desktop';
@@ -17,6 +17,7 @@ export function Sidebar({
   unreadCount = 0,
   unreadPending = false,
   presence,
+  collapsed = false,
   onToggle,
   onNavigate,
   account,
@@ -26,6 +27,7 @@ export function Sidebar({
   unreadCount?: number;
   unreadPending?: boolean;
   presence?: 'working' | 'waiting';
+  collapsed?: boolean;
   onToggle(): void;
   onNavigate(path: string): void;
   account?: AccountControls;
@@ -214,6 +216,19 @@ export function Sidebar({
           <BrandMark />
           <span>Mute</span>
         </a>
+        <button
+          type="button"
+          className="sidebar-collapse"
+          aria-label={collapsed ? 'Expand the sidebar' : 'Collapse the sidebar'}
+          aria-pressed={collapsed}
+          onClick={onToggle}
+        >
+          {collapsed ? (
+            <PanelLeftOpen size={18} aria-hidden="true" />
+          ) : (
+            <PanelLeftClose size={18} aria-hidden="true" />
+          )}
+        </button>
       </div>
       <nav className="main-nav" aria-label="Main navigation" id="sidebar-navigation">
         <ul

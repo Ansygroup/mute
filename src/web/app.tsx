@@ -71,7 +71,6 @@ import { Sidebar } from './components/sidebar';
 import { DesktopToolbar } from './components/desktop-toolbar';
 import { ComputerNotice } from './components/computer-notice';
 import { DesktopUpdateToast } from './components/desktop-update-toast';
-import { SidebarToggle } from './components/sidebar-toggle';
 import { CommandPalette, type PaletteAction } from './components/command-palette';
 import { FeedbackDialog } from './components/feedback-lazy';
 import { createFeedbackCapture } from './lib/feedback-capture';
@@ -273,6 +272,7 @@ function Workspace({
       {!settingsPage(path) && (
         <Sidebar
           path={path}
+          collapsed={collapsed}
           unreadCount={unread.count}
           unreadPending={unread.pending}
           presence={
@@ -292,7 +292,6 @@ function Workspace({
         />
       )}
       <div className="workspace-frame">
-        {!settingsPage(path) && <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />}
         <div className="workspace-body">
           <main id="workspace" className="main-workspace" tabIndex={-1}>
             <div className="chat-route" hidden={path !== '/'}>
