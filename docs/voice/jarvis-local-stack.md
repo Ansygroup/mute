@@ -147,3 +147,110 @@ because "يموت" ("he dies") is a normal word. Before the second fix the clip
 - `tests/jarvis-voice.test.ts` the matcher, the WAV round trip and the frame size, without
   a model: the two wake-word rules above and the frame clock are held by tests, so a later
   change cannot quietly undo them.
+
+## 7. Round 2: the decoder off the main thread, the reply in the chain, the wake word on real speech
+
+### 7.1 The decoder in a worker
+
+`sherpa-onnx-node` is synchronous, so a decode blocks whichever thread calls it.
+The loop now runs the decoder in a worker thread (`stt-worker.mjs`), one recogniser,
+one request at a time, and `stt-worker-client.ts` gives it the same `transcribe`
+promise the in-process decoder had. `loop.ts` takes any `Transcriber`, so the two are
+interchangeable.
+
+Same clip, tiny int8, 500 ms window, 1 vCPU:
+
+|                                             | in-process decoder | worker decoder |
+| ------------------------------------------- | ------------------ | -------------- |
+| longest main-thread stall (10 ms heartbeat) | 162 ms             | 54 ms          |
+| first audio, same clip                      | 761 ms             | 1018 ms        |
+
+The worker fixes the stall and costs latency: the audio is copied, the worker is
+scheduled, and the decode comes back later. On this machine that is 250 ms; the
+stall it removes is 162 ms. On a laptop both numbers shrink, but the trade is the
+same shape. The worker is still the right default, because the stall is what breaks
+barge-in and the copy only costs a little time.
+
+### 7.2 The reply in the chain
+
+The reply is now clauses, not one string: `reply.ts` takes the runtime's streaming
+`reply(text, ..., partial)` calls, keeps only the new text, cuts a clause as soon as
+it is complete and speaks it. Same clip, same window:
+
+| provider                                 | first clause | first audio         |
+| ---------------------------------------- | ------------ | ------------------- |
+| whole message, 300 ms                    | 300 ms       | 1064 ms             |
+| whole message, 1200 ms                   | 1200 ms      | 1933 ms             |
+| streamed, 250 ms first token, 30 chars/s | 451 ms       | 1179 ms (3 clauses) |
+
+Streaming beats a slow provider by 750 ms and loses to a fast one by 150 ms, because
+the first clause has to be written before it can be spoken. With a provider that
+answers in 300 ms the whole-message path is fine; with the free providers Mute
+actually uses, streaming is the only path that stays near a second.
+
+### 7.3 The wake word against normal speech and noise
+
+14 clips through the decoder, tiny int8: 10 ordinary sentences, 2 wake phrases, 3
+seconds of white noise, and babble made by mixing two sentences. 0 false positives,
+0 misses. Babble through the whole loop opened one turn and did not wake. The
+sentences included "الفيلم ده يموت من الضحك", which fired the assistant before the
+merged-form rule was limited to the start of an utterance.
+
+Fourteen synthetic clips are not a corpus. A wake word is safe when it has met a few
+hundred negatives of real speech, from this room and from his phone.
+
+### 7.4 What English costs
+
+Measured, not estimated:
+
+- The Arabic voice, given an English sentence, writes 44 bytes: a WAV header and no
+  audio. Given a mixed sentence it speaks the Arabic and drops the English word
+  (140 KB of Arabic alone, 92 KB for the mixed sentence). The owner hears a sentence
+  with a hole in it, which is worse than hearing a second voice.
+- A second voice: piper `en_US-lessac-medium` is 78 MB on disk (63 MB model plus the
+  espeak data). Through the piper binary Mute already supports, one clause costs
+  477-586 ms wall on this machine (process spawn, model load, synthesis); a
+  persistent process with `--output_raw` would pay the load once.
+- In-process, `sherpa-onnx-node` 2.0.4 refuses a piper voice without an external
+  phonemizer ("phoneme_codepoints is empty"), so the in-process English path needs
+  `piper_phonemize` or a lexicon, not just a model file.
+
+So the real cost of English in the same sentence is: a second voice model (~78 MB), a
+phonemizer or the piper process, per-clause language routing by script, and a voice
+that changes mid-sentence. The cheap version is to speak English clauses with the
+English voice and Arabic clauses with the Arabic one, and accept the switch.
+
+### 7.5 Windows
+
+`sherpa-onnx-node` 2.0.4 ships `sherpa-onnx-win-x64` and `sherpa-onnx-win-arm64` as
+optional platform packages, so the decoder has a Windows build. Nothing in this
+document was run on Windows: no microphone, no WASAPI capture, no timing. The
+measurement to run there is the same `bench2.ts` with `JARVIS_BENCH_ROOT` set.
+
+## 8. Round 3: Latin words inside an Arabic sentence
+
+Decision taken: no second voice for now. A Latin word is rewritten in Arabic letters
+before it reaches the voice (`transliterate.ts`), so the one Arabic model says it
+instead of dropping it. Cost measured at 0.003 ms per sentence for the rewrite; no
+model, no download, no extra memory.
+
+Seven sentences of the kind he actually says, before and after, transcribed back with
+the base model to hear what came out:
+
+| sentence                                       | before                                           | after                                                  |
+| ---------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------ |
+| ابعت الPDF على WhatsApp قبل ما أنام            | 2.17 s, both words gone ("اباة العلاقب لم أنام") | 3.18 s, heard "ابعت البدف على وطساب قبل ما أنام"       |
+| احجز في عيادة Smile Care بكرة الصبح            | 2.58 s, name gone ("أحجز في عيادة بكورة السب")   | 3.53 s, heard "عيادة سمائل كيرن"                       |
+| افتح Google واكتب في الSearch عن أسعار التقويم | 2.74 s, both gone                                | 3.57 s, heard "بوجل … السيرش"                          |
+| الاجتماع على Zoom الساعة عشرة                  | 2.41 s, gone                                     | 2.74 s, heard "زوم"                                    |
+| حمّل الWord وحوّله Excel                         | 1.56 s, gone ("حمل الوحوله")                     | 2.27 s, heard "الورد" and "قصل" (Excel came out wrong) |
+| رن عليّ على iPhone مش على التليفون الأرضي       | 2.93 s, gone                                     | 3.31 s, heard "يفون"                                   |
+| عيادة Dental Plus عندها عرض على التنظيف        | 2.68 s, name gone                                | 3.65 s, heard "دنتالي بلس"                             |
+
+What this shows: every word that used to be silence is now spoken, and six of the
+seven come back recognisable when the audio is transcribed again. "Excel" did not
+(heard as "قصل"), and "PDF" came back as "البدف": close, not exact.
+
+What this does not show: whether it sounds good. There is no listening test here, only
+a round trip through a speech recogniser on a synthetic voice. The honest next step is
+ten seconds of his own ear on three clips.

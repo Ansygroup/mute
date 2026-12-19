@@ -4,15 +4,19 @@
 // Wake test says whether the turn was meant for the assistant; speech to text,
 // The reply and the voice run in that order, and the first sentence of the reply
 // Is spoken while the rest is still being generated.
+//
+// Frames arrive from a microphone source (see mic.ts), and speech to text runs off
+// This thread (see stt-worker.mjs): a decoder that blocks the loop stalls the VAD,
+// And a stalled VAD cannot hear the person start talking again.
 import { SileroVad, FRAME_SAMPLES, FRAME_MS } from './silero.ts';
 import { concat } from './wav.ts';
-import type { Whisper } from './stt.ts';
+import type { Transcriber } from './stt-worker-client.ts';
 import { matchWake, type WakeMatch } from './wake.ts';
 import type { Tts } from './tts.ts';
 
 export interface LoopOptions {
   vadPath: string;
-  stt: Whisper;
+  stt: Transcriber;
   tts: Tts;
   /** Silence that closes a turn. 300 ms is the fast setting, 700 ms is Mute's gate today. */
   endSilenceMs?: number;
@@ -20,8 +24,13 @@ export interface LoopOptions {
   speculativeSilenceMs?: number;
   /** A turn only counts as a request when it starts with the wake word. */
   wakeRequired?: boolean;
-  /** The reply, from the real assistant or a stand-in. */
-  reply: (transcript: string, signal: AbortSignal) => Promise<string>;
+  /**
+   * The reply, as clauses: the first one is spoken while the rest is still being
+   * written. A whole-message provider is wrapped by `wholeReply()`.
+   */
+  reply: (transcript: string, signal: AbortSignal) => AsyncIterable<string>;
+  /** Called when the assistant starts and stops speaking, for barge-in wiring. */
+  onSpeakingChange?: (speaking: boolean) => void;
 }
 
 export interface TurnReport {
@@ -46,15 +55,31 @@ export interface TurnReport {
 
 export interface LoopRun {
   turns: TurnReport[];
-  /** Wall time to process the whole file, and the audio it contained. */
+  /** Wall time to process the whole stream, and the audio it contained. */
   wallMs: number;
   audioMs: number;
   /** Average milliseconds the VAD costs per 32 ms frame, and the frames it saw. */
   vadFrameMs: number;
   vadFrames: number;
+  /** Longest the loop went without processing a frame, which is what a stall looks like. */
+  maxFrameGapMs: number;
 }
 
+/** Run the loop over a recorded file, one VAD window at a time. */
 export async function runLoop(audio: Float32Array, options: LoopOptions): Promise<LoopRun> {
+  return runFrames(arrayFrames(audio), options);
+}
+
+async function* arrayFrames(audio: Float32Array): AsyncGenerator<Float32Array> {
+  for (let offset = 0; offset + FRAME_SAMPLES <= audio.length; offset += FRAME_SAMPLES)
+    yield audio.subarray(offset, offset + FRAME_SAMPLES);
+}
+
+/** Run the loop over any frame source: a file, a pipe, or a live microphone. */
+export async function runFrames(
+  frames: AsyncIterable<Float32Array>,
+  options: LoopOptions,
+): Promise<LoopRun> {
   const endSilenceMs = options.endSilenceMs ?? 300;
   const speculativeSilenceMs = options.speculativeSilenceMs ?? 120;
   const vad = new SileroVad(options.vadPath, { endSilenceMs });
@@ -64,16 +89,22 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
 
   let speaking = false;
   let speechStartFrame = 0;
+  let frameIndex = 0;
   let buffer: Float32Array[] = [];
   let silenceMs = 0;
   let pending: Promise<{ text: string; ms: number }> | undefined;
   let pendingResolved: { text: string; ms: number } | undefined;
   let pendingStale = false;
   let pendingAtSilenceMs = 0;
+  let lastFrameAt = performance.now();
+  let maxFrameGapMs = 0;
 
-  const frames = Math.floor(audio.length / FRAME_SAMPLES);
-  for (let frame = 0; frame < frames; frame += 1) {
-    const chunk = audio.subarray(frame * FRAME_SAMPLES, (frame + 1) * FRAME_SAMPLES);
+  for await (const chunk of frames) {
+    const now = performance.now();
+    maxFrameGapMs = Math.max(maxFrameGapMs, now - lastFrameAt);
+    lastFrameAt = now;
+    const frame = frameIndex;
+    frameIndex += 1;
     const probability = await vad.probability(Float32Array.from(chunk));
 
     if (!speaking) {
@@ -105,13 +136,11 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
     if (silenceMs >= speculativeSilenceMs && !pending && !pendingResolved) {
       pendingStale = false;
       pendingAtSilenceMs = silenceMs;
-      const heard = concat(buffer);
-      const run = options.stt.transcribe(heard);
-      pending = Promise.resolve(run);
+      pending = options.stt.transcribe(concat(buffer));
     }
 
     if (pending && !pendingResolved && !pendingStale) {
-      // A resolved promise is picked up on the next frame; this keeps the loop honest
+      // A settled promise is picked up on the next frame; this keeps the loop honest
       // About whether the early transcript landed before the turn closed.
       const settled = await Promise.race([pending, Promise.resolve(undefined)]);
       if (settled) pendingResolved = settled;
@@ -122,7 +151,6 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
     // The turn is over.
     speaking = false;
     const speechMs = (frame - speechStartFrame + 1) * FRAME_MS;
-    const heard = concat(buffer);
     let transcript: string;
     let sttAfterEndMs = 0;
     let sttSavedMs = 0;
@@ -141,7 +169,7 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
       sttSavedMs = Math.max(0, result.ms - sttAfterEndMs);
       sttReadyMs = endSilenceMs + sttAfterEndMs;
     } else {
-      const result = options.stt.transcribe(heard);
+      const result = await options.stt.transcribe(concat(buffer));
       sttAfterEndMs = result.ms;
       transcript = result.text;
       sttReadyMs = endSilenceMs + result.ms;
@@ -168,13 +196,24 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
     if (wanted) {
       const controller = new AbortController();
       const replyStarted = performance.now();
-      const replyText = await options.reply(transcript, controller.signal);
-      report.replyMs = performance.now() - replyStarted;
-      const spoken = await options.tts.speak(replyText);
-      report.ttsFirstChunkMs = spoken.firstChunkMs;
-      report.ttsChunks = spoken.chunks;
-      report.replyText = replyText;
-      report.firstAudioMs = sttReadyMs + report.replyMs + spoken.firstChunkMs;
+      let firstClauseMs = 0;
+      let firstChunkMs = 0;
+      let chunks = 0;
+      const said: string[] = [];
+      options.onSpeakingChange?.(true);
+      for await (const clause of options.reply(transcript, controller.signal)) {
+        if (!said.length) firstClauseMs = performance.now() - replyStarted;
+        said.push(clause);
+        const spoken = await options.tts.speak(clause);
+        if (!chunks) firstChunkMs = spoken.firstChunkMs;
+        chunks += spoken.chunks;
+      }
+      options.onSpeakingChange?.(false);
+      report.replyMs = firstClauseMs;
+      report.ttsFirstChunkMs = firstChunkMs;
+      report.ttsChunks = chunks;
+      report.replyText = said.join(' ');
+      report.firstAudioMs = sttReadyMs + firstClauseMs + firstChunkMs;
     }
     turns.push(report);
   }
@@ -182,8 +221,15 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
   return {
     turns,
     wallMs: performance.now() - started,
-    audioMs: (frames * FRAME_SAMPLES * 1000) / 16000,
+    audioMs: (frameIndex * FRAME_SAMPLES * 1000) / 16000,
     vadFrameMs: vad.frames ? vad.computeMs / vad.frames : 0,
     vadFrames: vad.frames,
+    maxFrameGapMs,
   };
+}
+
+/** A provider that only answers with the whole message at once. */
+export async function* wholeReply(text: string, delayMs = 0): AsyncGenerator<string> {
+  if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+  yield text;
 }
