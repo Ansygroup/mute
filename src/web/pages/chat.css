@@ -913,7 +913,7 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .task-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
   width: 100%;
   max-width: 720px;
@@ -930,12 +930,14 @@ button.message-work:is(:hover, :focus-visible) {
   flex: 1;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
-  min-height: calc(3 * 1.4em + 66px);
-  padding: 20px;
+  gap: 2px;
+  min-height: 56px;
+  padding: 11px 14px;
   border: 1px solid var(--border);
-  border-radius: var(--dialog-radius);
-  background: var(--surface);
+  border-radius: var(--input-radius);
+  background: var(--gray-15);
+  font-size: 13px;
+  line-height: 1.35;
   color: var(--foreground);
   font: inherit;
   text-align: left;
@@ -1695,4 +1697,38 @@ button.task-chip:is(:hover, :focus-visible) {
   margin: 8px 0 0;
   color: var(--muted-foreground);
   font-size: 0.85rem;
+}
+
+/* The composer's resting state: one circle he talks to, with the bar as the expanded state. */
+.composer-resting {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 10px;
+}
+.composer-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: var(--shadow-composer);
+  cursor: pointer;
+  transition:
+    background-color 140ms,
+    transform 140ms;
+}
+.composer-circle:hover {
+  background: var(--primary-hover);
+}
+.composer-circle:active {
+  background: var(--primary-pressed);
+  transform: scale(0.97);
+}
+.composer-circle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }

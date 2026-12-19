@@ -7011,6 +7011,15 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           });
         assert.ok(check(), 'Expected operation to settle');
       };
+      const openBar = async () => {
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const circle = document.querySelector('.composer-circle');
+          if (circle) await act(async () => circle.click());
+          if (document.querySelector('[contenteditable]')) return;
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        }
+        throw new Error('the composer bar never appeared after tapping the resting circle');
+      };
       const click = async (label) => {
         const button = document.querySelector('[aria-label="' + label + '"]');
         assert.ok(button, label);
@@ -8144,9 +8153,12 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           messages: [{ id: 'synthetic-assistant', role: 'assistant', text: 'Synthetic conversation', attachments: [], turnId: null, createdAt: '2026-10-26T12:00:00Z' }],
         };
         let chatRefreshes = 0;
-        const renderChat = () => act(async () => root.render(createElement(Chat, {
-          ownerId: 'synthetic-owner', state: chatState, streams: {}, refresh: async () => { chatRefreshes++; },
-        })));
+        const renderChat = async () => {
+          await act(async () => root.render(createElement(Chat, {
+            ownerId: 'synthetic-owner', state: chatState, streams: {}, refresh: async () => { chatRefreshes++; },
+          })));
+          await openBar();
+        };
         root = createRoot(document.getElementById('root'));
         speechFormat = undefined;
         await renderChat();
@@ -8364,9 +8376,21 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         verificationRequests: [], configuration: { llmReady: true }, messages,
       };
       let root = createRoot(document.getElementById('root'));
-      const render = () => act(async () => root.render(createElement(Chat, {
-        ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {},
-      })));
+      const openBar = async () => {
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const circle = document.querySelector('.composer-circle');
+          if (circle) await act(async () => circle.click());
+          if (document.querySelector('[contenteditable]')) return;
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        }
+        throw new Error('the composer bar never appeared after tapping the resting circle');
+      };
+      const render = async () => {
+        await act(async () => root.render(createElement(Chat, {
+          ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {},
+        })));
+        await openBar();
+      };
       const settle = async check => {
         for (let i = 0; i < 100 && !check(); i++)
           await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
@@ -8558,10 +8582,22 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         hiddenMessageCount: 151, hiddenMessageIds: recentHidden,
       };
       const root = createRoot(document.getElementById('root'));
-      const render = () => act(async () => root.render(createElement(Chat, {
-        ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {},
-        readCursor,
-      })));
+      const openBar = async () => {
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const circle = document.querySelector('.composer-circle');
+          if (circle) await act(async () => circle.click());
+          if (document.querySelector('[contenteditable]')) return;
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        }
+        throw new Error('the composer bar never appeared after tapping the resting circle');
+      };
+      const render = async () => {
+        await act(async () => root.render(createElement(Chat, {
+          ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {},
+          readCursor,
+        })));
+        await openBar();
+      };
       const settle = async check => {
         for (let i = 0; i < 100 && !check(); i++)
           await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
@@ -8832,9 +8868,21 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { createRoot } = await import('react-dom/client');
       const { Chat } = await import('./src/web/pages/chat.tsx');
       let root = createRoot(document.getElementById('root'));
-      const render = () => act(async () => root.render(createElement(Chat, {
-        ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible,
-      })));
+      const openBar = async () => {
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const circle = document.querySelector('.composer-circle');
+          if (circle) await act(async () => circle.click());
+          if (document.querySelector('[contenteditable]')) return;
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        }
+        throw new Error('the composer bar never appeared after tapping the resting circle');
+      };
+      const render = async () => {
+        await act(async () => root.render(createElement(Chat, {
+          ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible,
+        })));
+        await openBar();
+      };
       const settle = async check => {
         for (let attempt = 0; attempt < 100 && !check(); attempt++)
           await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
@@ -9156,9 +9204,21 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         messages: [{ id: 'synthetic-message', role: 'assistant', text: 'Synthetic conversation',
           attachments: [], turnId: null, createdAt: '2026-10-26T12:00:00Z' }],
       };
-      const render = (props = {}) => act(async () => root.render(createElement(Chat, {
-        ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, ...props,
-      })));
+      const openBar = async () => {
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const circle = document.querySelector('.composer-circle');
+          if (circle) await act(async () => circle.click());
+          if (document.querySelector('[contenteditable]')) return;
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        }
+        throw new Error('the composer bar never appeared after tapping the resting circle');
+      };
+      const render = async (props = {}) => {
+        await act(async () => root.render(createElement(Chat, {
+          ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, ...props,
+        })));
+        await openBar();
+      };
       const settle = async check => {
         for (let i = 0; i < 100 && !check(); i++)
           await act(async () => new Promise(resolve => setTimeout(resolve, 10)));
@@ -10330,11 +10390,21 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
         assert.ok(check(), what);
       };
+      const openBar = async () => {
+        for (let attempt = 0; attempt < 300; attempt += 1) {
+          const circle = document.querySelector('.composer-circle');
+          if (circle) await act(async () => circle.click());
+          if (document.querySelector('[contenteditable]')) return;
+          await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        }
+        throw new Error('the composer bar never appeared after tapping the resting circle');
+      };
       const editor = () => document.querySelector('[contenteditable]');
       try {
         assert.ok(sidebarItems.some((item) => item.path === '/templates'));
         assert.ok(taskTemplates.length >= 3 && taskTemplates.length <= 5);
         await act(async () => root.render(createElement(Shell)));
+        await openBar();
         await settle(() => editor()?.textContent === earlier, 'saved draft restored');
         const cards = [...document.querySelectorAll('.template-list button')];
         assert.equal(cards.length, taskTemplates.length);

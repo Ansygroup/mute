@@ -481,6 +481,34 @@ input[type='range']:disabled {
 .sidebar-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sidebar-collapse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-sm);
+  height: var(--control-height-sm);
+  flex: none;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.sidebar-collapse:hover {
+  background: var(--nav-hover);
+  color: var(--foreground);
+}
+.sidebar-collapse:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 640px) {
+  .sidebar-collapse {
+    display: none;
+  }
 }
 .brand {
   display: flex;
@@ -1396,30 +1424,35 @@ input[type='range']:disabled {
   }
 }
 .welcome {
-  background-image: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-  border-radius: var(--dialog-radius);
   margin-block: 24px;
-  min-height: 48vh;
+  min-height: 46vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 48px 16px 32px;
+  padding: 32px 16px;
+  gap: 18px;
 }
-.welcome > .brand-glyph {
-  margin-bottom: 24px;
-  font-size: 48px;
-  width: 48px;
-  height: 48px;
+.welcome-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--gray-20);
+  color: var(--muted-foreground);
+}
+.welcome-glyph svg {
+  width: 20px;
+  height: 20px;
 }
 .welcome h2 {
-  background: var(--canvas);
-  padding: 8px 16px;
-  border-radius: var(--control-radius);
-  font-size: var(--text-title);
-  font-weight: 500;
-  letter-spacing: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  color: var(--foreground);
+  text-align: center;
 }
 .content-page {
   padding: var(--page-top) var(--page-inline) 64px;
@@ -2115,4 +2148,62 @@ h3 {
 .credential-card {
   border-color: var(--hairline);
   box-shadow: var(--shadow-sm);
+}
+
+/* The conversation screen's own chrome: one brand line, the conversation, one Settings line. */
+.conversation-frame {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--background);
+}
+.conversation-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 20px 0;
+  color: var(--foreground);
+}
+.conversation-brand-glyph {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.conversation-brand-glyph svg {
+  width: 100%;
+  height: 100%;
+}
+.conversation-brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+.conversation-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+.conversation-settings {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 14px;
+}
+.conversation-settings button {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+.conversation-settings button:hover {
+  color: var(--foreground);
+  background: var(--nav-hover);
+}
+.conversation-settings button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

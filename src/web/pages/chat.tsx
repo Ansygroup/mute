@@ -1,5 +1,4 @@
 import { Tooltip } from '../components/tooltip';
-import { ResetChat } from '../components/reset-chat';
 import {
   Fragment,
   lazy,
@@ -11,8 +10,8 @@ import {
   useState,
   type SetStateAction,
 } from 'react';
-import { createPortal, flushSync } from 'react-dom';
-import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Repeat, Route } from '../components/icons';
+import { flushSync } from 'react-dom';
+import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Mic, Repeat } from '../components/icons';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -35,7 +34,6 @@ import { moreIdeasLine } from '../../shared/sender-apps';
 import { freeEndpointAction, freeEndpointNote } from '../../shared/onboarding-model';
 import { presentationChoices, presentationPick, presentationText } from '../../shared/presentation';
 import { classifyVerificationReply, securityCodeIn } from '../../shared/verification-code';
-import { ChatTools } from '../components/chat-tools';
 import { ServiceLogo } from '../components/service-logo';
 import type { ComposerHandle, ComposerSendResult } from '../components/composer';
 import { GhostComposer } from '../components/startup';
@@ -45,7 +43,6 @@ import { ArtifactWorkspace } from '../components/artifact-drawer';
 import { PrivateEntryWorkspace } from '../components/private-entry';
 import { PhoneOfferCard } from '../components/phone-offer';
 import { BrandMark } from '../components/brand';
-import { FeedbackLauncher } from '../components/feedback-discovery';
 import { Button, Notice } from '../components/ui';
 import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
@@ -135,8 +132,10 @@ function atOrBefore(
 function Welcome() {
   return (
     <div className="welcome">
-      <BrandMark />
-      <h2>What’s on your mind?</h2>
+      <span className="welcome-glyph" aria-hidden="true">
+        <BrandMark />
+      </span>
+      <h2>What should I take off your plate?</h2>
     </div>
   );
 }
@@ -490,6 +489,17 @@ export function Chat({
   const audioPreviews = useRef(new Map<string, string>());
   const [stopping, setStopping] = useState(false);
   const composer = useRef<ComposerHandle>(null);
+  // The composer's resting state is the circle; the bar is the expanded state. The owner talks to
+  // The circle and asks for the bar by voice or by a tap, and it collapses back when he is done.
+  const [composerOpen, setComposerOpen] = useState(false);
+  useEffect(() => {
+    if (!composerOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setComposerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [composerOpen]);
   const sendQueue = useRef(Promise.resolve(true));
   const sendCount = useRef(0);
   const pendingSends = useRef(0);
@@ -2355,31 +2365,6 @@ export function Chat({
       if (threadRef.current === stoppedThread) setStopping(false);
     }
   }
-  const chatActions = (
-    <>
-      <ChatTools files={files} tasks={state.tasks} />
-      {turnTraces && (
-        <Tooltip content={tracing ? 'Hide trace' : 'Show trace'}>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={tracing ? 'Hide trace' : 'Show trace'}
-            aria-pressed={tracing}
-            onClick={() => toggleTrace(!tracing)}
-          >
-            <Route size={16} />
-          </Button>
-        </Tooltip>
-      )}
-      {onReset && <ResetChat onReset={() => onReset(threadId)} />}
-      {onFeedback && (
-        <FeedbackLauncher
-          onFeedback={onFeedback}
-          onDismissDiscovery={visible ? onDismissFeedbackDiscovery : undefined}
-        />
-      )}
-    </>
-  );
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
       <ArtifactWorkspace
@@ -2387,17 +2372,7 @@ export function Chat({
         files={files}
         aside={tracing && <TraceDrawer changed={state.turns} onClose={() => toggleTrace(false)} />}
       >
-        {toolbarActions || desktopSettingsAvailable() ? (
-          <>
-            <h1 className="sr-only">Chat</h1>
-            {toolbarActions && createPortal(chatActions, toolbarActions)}
-          </>
-        ) : (
-          <header className="chat-report-action">
-            <h1 className="sr-only">Chat</h1>
-            {chatActions}
-          </header>
-        )}
+        <h1 className="sr-only">Chat</h1>
         <div
           className="conversation-scroll"
           ref={scroll}
@@ -2966,54 +2941,70 @@ export function Chat({
               unreadPositioned.current = currentUnreadVisit.current;
             }}
           >
-            <Suspense fallback={<GhostComposer />}>
-              <Composer
-                key={`${ownerId}.${threadId}`}
-                active={visible}
-                ref={composer}
-                draftKey={`nod.chat-draft.${ownerId}.${threadId}`}
-                privateReply={Boolean(state.verificationRequests?.length)}
-                restoreReply={(saved) => {
-                  if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
-                }}
-                ready={
-                  (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
-                  !welcoming &&
-                  !recovering
-                }
-                busy={connected && working}
-                onBlockedSend={() =>
-                  setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
-                }
-                text={text}
-                setText={setText}
-                replyTo={replyTo}
-                replyPreviewPending={Boolean(
-                  replyTo && replyNeedsValidation(replyTo.id) && !replyValidationFailed(replyTo.id),
-                )}
-                retryReplyPreview={
-                  replyTo && replyNeedsValidation(replyTo.id) && replyValidationFailed(replyTo.id)
-                    ? () => setFailedReplyValidation(null)
-                    : undefined
-                }
-                clearReply={() => {
-                  taskReply.current = null;
-                  setReplyTo(null);
-                }}
-                onSend={(value, attachments, recording, displayText) =>
-                  send(value, attachments, replyTo, undefined, recording, undefined, displayText)
-                }
-                onStop={
-                  working ||
-                  state.tasks?.some((task) =>
-                    ['queued', 'working', 'needs_you'].includes(task.status),
-                  )
-                    ? () => void stop()
-                    : undefined
-                }
-                stopping={stopping}
-              />
-            </Suspense>
+            {!composerOpen && (
+              <div className="composer-resting">
+                <button
+                  type="button"
+                  className="composer-circle"
+                  aria-label="Talk to Mute"
+                  onClick={() => setComposerOpen(true)}
+                >
+                  <Mic size={22} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            {composerOpen && (
+              <Suspense fallback={<GhostComposer />}>
+                <Composer
+                  key={`${ownerId}.${threadId}`}
+                  active={visible}
+                  ref={composer}
+                  draftKey={`nod.chat-draft.${ownerId}.${threadId}`}
+                  privateReply={Boolean(state.verificationRequests?.length)}
+                  restoreReply={(saved) => {
+                    if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
+                  }}
+                  ready={
+                    (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
+                    !welcoming &&
+                    !recovering
+                  }
+                  busy={connected && working}
+                  onBlockedSend={() =>
+                    setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
+                  }
+                  text={text}
+                  setText={setText}
+                  replyTo={replyTo}
+                  replyPreviewPending={Boolean(
+                    replyTo &&
+                    replyNeedsValidation(replyTo.id) &&
+                    !replyValidationFailed(replyTo.id),
+                  )}
+                  retryReplyPreview={
+                    replyTo && replyNeedsValidation(replyTo.id) && replyValidationFailed(replyTo.id)
+                      ? () => setFailedReplyValidation(null)
+                      : undefined
+                  }
+                  clearReply={() => {
+                    taskReply.current = null;
+                    setReplyTo(null);
+                  }}
+                  onSend={(value, attachments, recording, displayText) =>
+                    send(value, attachments, replyTo, undefined, recording, undefined, displayText)
+                  }
+                  onStop={
+                    working ||
+                    state.tasks?.some((task) =>
+                      ['queued', 'working', 'needs_you'].includes(task.status),
+                    )
+                      ? () => void stop()
+                      : undefined
+                  }
+                  stopping={stopping}
+                />
+              </Suspense>
+            )}
           </div>
           {blockedSend && !state.configuration.llmReady && (
             <p role="status" className="composer-blocked-note">
