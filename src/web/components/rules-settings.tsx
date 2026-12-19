@@ -11,7 +11,7 @@ interface RulesResponse {
 const actionSuggestions = [
   'any',
   'NOD_browser',
-  'NOD_schedule_create',
+  'MUTE_schedule_create',
   'NOD_schedule_update',
   'NOD_schedule_pause',
   'NOD_model_select',
@@ -141,7 +141,7 @@ export function RulesSettings() {
             required
             maxLength={200}
             list={`${id}-actions`}
-            placeholder="NOD_schedule_create or any"
+            placeholder="MUTE_schedule_create or any"
             onChange={(event) => setAction(event.target.value)}
           />
           <datalist id={`${id}-actions`}>

@@ -3,7 +3,7 @@ export type PermissionRuleEffect = 'allow' | 'ask';
 export interface PermissionRule {
   id: string;
   effect: PermissionRuleEffect;
-  /** Exact action name (e.g. "NOD_schedule_create") or "any". */
+  /** Exact action name (e.g. "MUTE_schedule_create") or "any". */
   action: string;
   /**
    * Empty matches every call; otherwise the exact command this rule covers, compared after trimming

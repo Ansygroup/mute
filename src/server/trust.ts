@@ -223,7 +223,7 @@ export function createTrust(options: {
         throw new Error('The proposed action changed while it was being checked.');
     };
     const replacesInstruction = Boolean(
-      change && (action === 'NOD_schedule_create' || typeof change.changes.prompt === 'string'),
+      change && (action === 'MUTE_schedule_create' || typeof change.changes.prompt === 'string'),
     );
     const sources = validTrustSources(
       {

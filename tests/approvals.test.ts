@@ -331,7 +331,7 @@ test('schedule confirmations refuse names that add summary lines', async (t) => 
         communication.describe({
           turn: { threadId: 'synthetic-thread', turnId: 'synthetic-turn' },
           channel: 'web',
-          action: 'NOD_schedule_create',
+          action: 'MUTE_schedule_create',
           args: { ...definition },
           details: { scheduleDefinition: definition },
         }),
@@ -372,7 +372,7 @@ test('schedule confirmations preserve chat delivery or refuse before facts can c
   });
   const proposal = {
     turn: { threadId: 'synthetic-thread', turnId: 'synthetic-turn' },
-    action: 'NOD_schedule_create',
+    action: 'MUTE_schedule_create',
     args: {},
     details: {
       scheduleDefinition: {
@@ -476,7 +476,7 @@ test('a complete schedule approval refuses a definition with hidden values', asy
   await assert.rejects(
     communication.describe({
       turn: { threadId: 'synthetic-thread', turnId: 'synthetic-turn' },
-      action: 'NOD_schedule_create',
+      action: 'MUTE_schedule_create',
       args: { prompt: 'Read the synthetic board.' },
       details: {
         scheduleDefinition: { prompt: 'Read the synthetic board.', api_key: 'synthetic-secret' },
@@ -505,7 +505,7 @@ test('a complete schedule approval keeps ordinary text and still hides Basic cre
   const proposal = {
     turn: { threadId: 'synthetic-thread', turnId: 'synthetic-turn' },
     channel: 'web',
-    action: 'NOD_schedule_create',
+    action: 'MUTE_schedule_create',
     args: { prompt },
     details: {
       scheduleDefinition: {
@@ -3457,13 +3457,13 @@ test(
           aligned = true;
           const initial = await trust.check(
             owner,
-            'NOD_schedule_create',
+            'MUTE_schedule_create',
             args,
             undefined,
             await personal.prepareScheduleChange('schedule_create', args),
           );
           assert.equal(initial.confirm, false);
-          const created = (await scoped.request(owner, 'NOD_schedule_create', args, {
+          const created = (await scoped.request(owner, 'MUTE_schedule_create', args, {
             allowed: true,
             instructionChange: initial.instructionChange,
           })) as { id: string };
@@ -3753,7 +3753,7 @@ test(
         aligned = true;
         const verdict = await trust.check(
           worker,
-          'NOD_schedule_create',
+          'MUTE_schedule_create',
           args,
           undefined,
           await personal.prepareScheduleChange('schedule_create', args),
@@ -3769,7 +3769,7 @@ test(
         );
         const before = calls.length;
         await assert.rejects(
-          approvals.request(worker, 'NOD_schedule_create', args, {
+          approvals.request(worker, 'MUTE_schedule_create', args, {
             allowed: true,
             instructionChange: verdict.instructionChange,
           }),

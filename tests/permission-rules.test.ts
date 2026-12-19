@@ -12,7 +12,7 @@ import {
 const rule = (over: Partial<ActivePermissionRule>): ActivePermissionRule => ({
   id: over.id ?? 'r1',
   effect: over.effect ?? 'allow',
-  action: over.action ?? 'NOD_schedule_create',
+  action: over.action ?? 'MUTE_schedule_create',
   qualifier: over.qualifier ?? '',
   note: over.note ?? '',
 });
@@ -27,7 +27,7 @@ test('canonicalArgs is stable across key order and case', () => {
 
 test('matches exact action and any', () => {
   const rules = [rule({ id: 'a', action: 'NOD_browser' }), rule({ id: 'b', action: 'any' })];
-  assert.equal(matchPermissionRule(rules, 'NOD_schedule_create', {})?.id, 'b');
+  assert.equal(matchPermissionRule(rules, 'MUTE_schedule_create', {})?.id, 'b');
   assert.equal(matchPermissionRule(rules, 'NOD_browser', {})?.id, 'a');
   assert.equal(matchPermissionRule([], 'NOD_browser', {}), undefined);
 });
@@ -39,10 +39,10 @@ test('matches exact action and any', () => {
 test('a qualifier never matches a call that has no command', () => {
   const rules = [rule({ qualifier: 'team@example.com' })];
   assert.equal(
-    matchPermissionRule(rules, 'NOD_schedule_create', { title: 'sync with team@example.com' }),
+    matchPermissionRule(rules, 'MUTE_schedule_create', { title: 'sync with team@example.com' }),
     undefined,
   );
-  assert.equal(matchPermissionRule(rules, 'NOD_schedule_create', { title: 'dentist' }), undefined);
+  assert.equal(matchPermissionRule(rules, 'MUTE_schedule_create', { title: 'dentist' }), undefined);
 });
 
 test('the command matches regardless of case and spacing', () => {
@@ -56,7 +56,7 @@ test('an ask rule wins over an allow rule for the same call', () => {
     rule({ id: 'ask-one', effect: 'ask', action: 'NOD_browser' }),
   ];
   assert.equal(matchPermissionRule(rules, 'NOD_browser', {})?.effect, 'ask');
-  assert.equal(matchPermissionRule(rules, 'NOD_schedule_create', {})?.effect, 'allow');
+  assert.equal(matchPermissionRule(rules, 'MUTE_schedule_create', {})?.effect, 'allow');
 });
 
 test('allow never covers excluded actions, but ask still applies', () => {

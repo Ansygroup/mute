@@ -384,7 +384,7 @@ export async function createApprovals(
       ? structuredClone(options.instructionChange)
       : undefined;
     const replacesInstruction =
-      action === 'NOD_schedule_create' ||
+      action === 'MUTE_schedule_create' ||
       (action === 'NOD_schedule_update' && typeof instructionChange?.changes.prompt === 'string');
     const encoded = JSON.stringify(args);
     if (!encoded) throw new Error('The action has no arguments to save.');
@@ -1043,11 +1043,11 @@ export async function createApprovals(
                 instructionChange: {
                   ...approval.instruction_change,
                   replaceInstruction:
-                    approval.action === 'NOD_schedule_create' ||
+                    approval.action === 'MUTE_schedule_create' ||
                     (approval.action === 'NOD_schedule_update' &&
                       typeof approval.instruction_change.changes.prompt === 'string'),
                   evidence:
-                    approval.action === 'NOD_schedule_create' ||
+                    approval.action === 'MUTE_schedule_create' ||
                     (approval.action === 'NOD_schedule_update' &&
                       typeof approval.instruction_change.changes.prompt === 'string')
                       ? {

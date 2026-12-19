@@ -2133,7 +2133,7 @@ async function initializeApplication(
       const scheduleWrite = [
         'NOD_schedule_pause',
         'NOD_schedule_cancel',
-        'NOD_schedule_create',
+        'MUTE_schedule_create',
         'NOD_schedule_update',
       ].includes(action);
       const lockedWrite =

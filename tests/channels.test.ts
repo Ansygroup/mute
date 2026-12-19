@@ -696,7 +696,7 @@ function describeChannelSchedule(
   }).describe({
     turn: { threadId: 'synthetic-thread', turnId: 'synthetic-turn' },
     channel,
-    action: 'NOD_schedule_create',
+    action: 'MUTE_schedule_create',
     args: { ...definition },
     details: { scheduleDefinition: definition },
   });
@@ -5107,7 +5107,7 @@ test(
           const proposal = {
             turn: { threadId, turnId: source.id },
             channel: source.channel,
-            action: 'NOD_schedule_create',
+            action: 'MUTE_schedule_create',
             args: { ...definition },
             details: { scheduleDefinition: definition },
           };

@@ -893,7 +893,7 @@ test('every checker must cite owner words for Mute settings, sign-in, uploads an
   };
   for (const name of [
     'NOD_limits_update',
-    'NOD_schedule_create',
+    'MUTE_schedule_create',
     'NOD_notification_preferences_update',
     'NOD_memory_control',
     'NOD_sign_in',

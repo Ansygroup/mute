@@ -35,7 +35,7 @@ const decisionSchema = resultSchema.extend({
   additional: z.record(z.string(), resultSchema).default({}),
 });
 const settings = new Set([
-  'NOD_schedule_create',
+  'MUTE_schedule_create',
   'NOD_schedule_update',
   'NOD_schedule_pause',
   'NOD_schedule_cancel',

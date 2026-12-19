@@ -26,7 +26,7 @@ interface Rule {
 const rule = (over: Partial<Rule>): Rule => ({
   id: over.id ?? 'rule-1',
   effect: over.effect ?? 'ask',
-  action: over.action ?? 'NOD_schedule_create',
+  action: over.action ?? 'MUTE_schedule_create',
   qualifier: over.qualifier ?? '',
   note: over.note ?? '',
 });
@@ -92,7 +92,7 @@ test('an ask rule returns a confirmation and authorises nothing', async (t) => {
   const reviewCalls = { count: 0 };
   const trust = trustWith(reviewCalls, databasePool as unknown as Pool);
 
-  const result = await trust.check(turn, 'NOD_schedule_create', { prompt: 'Synthetic check' });
+  const result = await trust.check(turn, 'MUTE_schedule_create', { prompt: 'Synthetic check' });
 
   assert.equal(result.confirm, true, 'an ask rule must come back as a confirmation');
   assert.equal((result as { reason?: string }).reason, 'rule');
@@ -111,7 +111,7 @@ test('an allow rule authorises the action and records the use', async (t) => {
   const reviewCalls = { count: 0 };
   const trust = trustWith(reviewCalls, databasePool as unknown as Pool);
 
-  const result = await trust.check(turn, 'NOD_schedule_create', { prompt: 'Synthetic check' });
+  const result = await trust.check(turn, 'MUTE_schedule_create', { prompt: 'Synthetic check' });
 
   assert.equal(result.confirm, false, 'an allow rule must authorise the action');
   assert.deepEqual((result as { basis?: { kind?: string } }).basis?.kind, 'rule');
