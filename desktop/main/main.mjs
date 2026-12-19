@@ -142,8 +142,8 @@ const testInstall =
   app.isPackaged &&
   JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8')).nodBuild?.testProfile ===
     true;
-const appName = testInstall ? 'nod Setup Test' : 'Nod';
-app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'nod' : appName);
+const appName = testInstall ? 'mute Setup Test' : 'Mute';
+app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'mute' : appName);
 if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
 const developmentDataRoot =
   !app.isPackaged || testInstall ? process.env.NOD_DESKTOP_USER_DATA : undefined;
@@ -151,7 +151,7 @@ if (developmentDataRoot && !isAbsolute(developmentDataRoot))
   throw new Error('The development profile path must be absolute.');
 app.setPath(
   'userData',
-  developmentDataRoot || join(app.getPath('appData'), testInstall ? 'nod Setup Test' : 'nod'),
+  developmentDataRoot || join(app.getPath('appData'), testInstall ? 'mute Setup Test' : 'Mute'),
 );
 const profileRoot = join(app.getPath('userData'), 'profiles', 'local');
 const agentDesktop = app.isPackaged
@@ -207,7 +207,7 @@ const freshLocalProfile = await stat(profileRoot).then(
 );
 const resumePath = join(profileRoot, 'update-resume.json');
 const resumeRead = readFile(resumePath, 'utf8').catch(() => undefined);
-const windowsUpdates = join(process.env.LOCALAPPDATA || app.getPath('temp'), 'nod', 'updates');
+const windowsUpdates = join(process.env.LOCALAPPDATA || app.getPath('temp'), 'Mute', 'updates');
 const settings = createSettingsStore(
   join(profileRoot, 'settings.json'),
   process.platform === 'darwin' && app.isPackaged && !testInstall
@@ -322,7 +322,7 @@ let status = {
   unlockingKeys: false,
   phase: 'idle',
   stage: 'computer',
-  message: 'Set up Nod on your computer.',
+  message: 'Set up Mute on your computer.',
   runtime: {
     phase: 'idle',
     stage: 'computer',
@@ -523,7 +523,7 @@ async function installWslOnce() {
       runtime: {
         ...status.runtime,
         message:
-          'Restart your PC to finish installing WSL. Nod’s browser and workspace start after that.',
+          'Restart your PC to finish installing WSL. Mute’s browser and workspace start after that.',
         needsWsl: false,
       },
     });
@@ -566,9 +566,9 @@ const readinessNotice = createReadinessNotice({
     if (!Notification.isSupported() || isQuietTime(saved.preferences)) return true;
     const notification = new Notification({
       silent: !preferences.notificationSound,
-      title: 'Nod is ready',
+      title: 'Mute is ready',
       icon: notificationIcon,
-      body: onboardingCompleted ? 'You can chat with Nod now.' : 'Come back to finish setup.',
+      body: onboardingCompleted ? 'You can chat with Mute now.' : 'Come back to finish setup.',
     });
     displayedNotifications.add(notification);
     notification.on('show', () => {
@@ -639,7 +639,7 @@ function update(value) {
     delete status.details;
   for (const window of [setupWindow, engineWindow])
     if (window && !window.isDestroyed()) window.webContents.send('nod:status', status);
-  if (tray) tray.setToolTip(`Nod — ${status.phase === 'ready' ? 'Running' : status.message}`);
+  if (tray) tray.setToolTip(`Mute — ${status.phase === 'ready' ? 'Running' : status.message}`);
   refreshTray();
   showDownloadProgress();
   updateReadinessNotice();
@@ -860,7 +860,7 @@ async function notifyAssistantMessage(message, threadId) {
     return;
   const notification = new Notification({
     silent: !preferences.notificationSound,
-    title: 'Nod',
+    title: 'Mute',
     icon: notificationIcon,
     body: assistantNotificationPreview(message, knownSecrets),
   });
@@ -894,7 +894,7 @@ function showNotificationConfirmation() {
   if (!preferences.notifications || quitting || !Notification.isSupported()) return;
   const notification = new Notification({
     silent: !preferences.notificationSound,
-    title: 'Nod',
+    title: 'Mute',
     icon: notificationIcon,
     body: 'Notifications are on.',
   });
@@ -1049,7 +1049,7 @@ function saveEngineDownload(event, item, sender, frame) {
     onError: async (recoveryPath) => {
       const { response } = await dialog.showMessageBox({
         type: 'warning',
-        message: 'Nod could not save the file to Downloads.',
+        message: 'Mute could not save the file to Downloads.',
         detail: recoveryPath
           ? 'The downloaded file is available in a temporary folder.'
           : 'Try downloading the file again.',
@@ -1229,7 +1229,7 @@ function showSettings(section = 'general', loading = false) {
     ...bounds,
     minWidth: Math.min(700, bounds.width),
     minHeight: Math.min(600, bounds.height),
-    title: 'Nod',
+    title: 'Mute',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#191919' : '#fafafa',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 20, y: 17 } } : {}),
@@ -1249,11 +1249,11 @@ function showSettings(section = 'general', loading = false) {
   const failed = () => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
     window.destroy();
-    update({ windowError: 'Nod could not open setup. Try again.' });
+    update({ windowError: 'Mute could not open setup. Try again.' });
     void dialog.showMessageBox({
       type: 'error',
-      message: 'Nod could not open setup.',
-      detail: 'Close and reopen Nod to try again. Your progress is saved.',
+      message: 'Mute could not open setup.',
+      detail: 'Close and reopen Mute to try again. Your progress is saved.',
       buttons: ['OK'],
     });
   };
@@ -1370,7 +1370,7 @@ function showEngine({ focus = true } = {}) {
     ...bounds,
     minWidth: Math.min(700, bounds.width),
     minHeight: Math.min(600, bounds.height),
-    title: 'Nod',
+    title: 'Mute',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#191919' : '#fafafa',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     ...(process.platform === 'darwin' ? { trafficLightPosition: { x: 20, y: 17 } } : {}),
@@ -1392,7 +1392,7 @@ function showEngine({ focus = true } = {}) {
       `Window renderer stopped (${details.reason}, code ${details.exitCode}).`,
     ).catch(() => {});
     window.destroy();
-    update({ windowError: 'Nod’s window stopped unexpectedly. Try again or report the bug.' });
+    update({ windowError: 'Mute’s window stopped unexpectedly. Try again or report the bug.' });
     void showSettings('general', true);
   });
   const failed = () => {
@@ -1400,7 +1400,7 @@ function showEngine({ focus = true } = {}) {
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
     window.destroy();
-    update({ windowError: 'Nod could not open. Try again.' });
+    update({ windowError: 'Mute could not open. Try again.' });
     if (!setupWindow && (!previousSetup || engineFocusRequested))
       void showSettings('general', true);
   };
@@ -1864,7 +1864,7 @@ function captureLocalSetup() {
 }
 
 async function engineRequest(path, options = {}) {
-  if (!engineBound) throw new Error('Nod is not ready.');
+  if (!engineBound) throw new Error('Mute is not ready.');
   return fetch(`${engineOrigin}${path}`, {
     ...options,
     headers: { ...options.headers, ...authenticationHeaders() },
@@ -1973,7 +1973,7 @@ async function checkRemoteConnection(connection) {
     throw new Error(
       response.status === 401 || response.status === 403
         ? 'Your server rejected this token. Check its address and authentication token.'
-        : `This address did not respond as a Nod server (HTTP ${response.status}).`,
+        : `This address did not respond as a Mute server (HTTP ${response.status}).`,
     );
   }
   let account;
@@ -1987,7 +1987,7 @@ async function checkRemoteConnection(connection) {
     account.user.id.length > 200 ||
     typeof account.settings?.onboardingCompleted !== 'boolean'
   )
-    throw new Error('This address did not respond as a Nod server.');
+    throw new Error('This address did not respond as a Mute server.');
   const revision = account.settings.usageDataRevision;
   const usageDataRevision =
     typeof revision === 'string' && /^(?:0|[1-9]\d{0,18})$/.test(revision) ? revision : null;
@@ -2066,7 +2066,7 @@ async function startRemote(connection) {
 }
 
 async function saveConnection(input) {
-  if (quitting) throw new Error('Nod is closing.');
+  if (quitting) throw new Error('Mute is closing.');
   if (input !== null) {
     if (!input || typeof input !== 'object' || Array.isArray(input))
       throw new Error('Enter your server address and authentication token.');
@@ -2169,7 +2169,7 @@ async function stoppedWork() {
   if (!engine || !engineReady || remoteConnection) return '';
   const current = await checkWaiting();
   if (!current)
-    return 'Nod could not check its work. Turning off now may stop work in progress, and scheduled tasks won’t run until you open Nod again.';
+    return 'Mute could not check its work. Turning off now may stop work in progress, and scheduled tasks won’t run until you open Mute again.';
   const work = workNames(current.running);
   const next =
     current.next && current.next.at.getTime() - Date.now() < 86_400_000
@@ -2181,9 +2181,9 @@ async function stoppedWork() {
   return [
     work.length ? `Turning off now stops ${new Intl.ListFormat('en').format(work)}.` : '',
     next && channels
-      ? `${next}, and ${channels}, until you open Nod again.`
+      ? `${next}, and ${channels}, until you open Mute again.`
       : next || channels
-        ? `${next || channels} until you open Nod again.`
+        ? `${next || channels} until you open Mute again.`
         : '',
   ]
     .filter(Boolean)
@@ -2196,7 +2196,7 @@ async function turnOff() {
   if (stopping) {
     const { response } = await dialog.showMessageBox({
       type: 'warning',
-      message: 'Turn off Nod?',
+      message: 'Turn off Mute?',
       detail: stopping,
       buttons: ['Turn Off', 'Cancel'],
       defaultId: 0,
@@ -2239,7 +2239,7 @@ async function showKeptOnNotice() {
     return;
   await settings.saveKeptOnNotice();
   const notification = new Notification({
-    title: 'Nod is still on',
+    title: 'Mute is still on',
     icon: notificationIcon,
     body: `Open it or turn it off from the ${process.platform === 'darwin' ? 'menu bar' : 'tray'}.`,
     silent: !preferences.notificationSound,
@@ -2290,7 +2290,7 @@ async function stopEngine() {
       }
       finalTimeout = setTimeout(
         () =>
-          reject(new Error('The previous Nod process has not stopped. Quit and reopen the app.')),
+          reject(new Error('The previous Mute process has not stopped. Quit and reopen the app.')),
         5000,
       );
     }, 20_000);
@@ -2322,12 +2322,12 @@ async function transferWelcome() {
         const failure = await response.json().catch(() => undefined);
         const reason = typeof failure?.error === 'string' ? failure.error.trim() : '';
         throw new Error(
-          `Nod could not save your choice (HTTP ${response.status})${reason ? `: ${reason.replace(/[.\s]+$/, '')}` : ''}. Try again.`,
+          `Mute could not save your choice (HTTP ${response.status})${reason ? `: ${reason.replace(/[.\s]+$/, '')}` : ''}. Try again.`,
         );
       }
       const result = await response.json();
       if (result.settings?.usageData !== saved.welcome.usageData)
-        throw new Error('Nod could not confirm your choice. Try again.');
+        throw new Error('Mute could not confirm your choice. Try again.');
       await settings.acknowledgeWelcome(saved.welcome);
     }
     if (engineFailure) throw new Error(engineFailure);
@@ -2337,7 +2337,7 @@ async function transferWelcome() {
     if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
     update({
       phase: engineReady ? 'ready' : 'preparing',
-      message: engineReady ? 'Nod is running on your computer.' : status.runtime.message,
+      message: engineReady ? 'Mute is running on your computer.' : status.runtime.message,
       error: undefined,
     });
     if (pendingFeedback || foregroundWindow()) showEngine();
@@ -2356,7 +2356,7 @@ async function transferWelcome() {
 
 async function saveRendererSettings(event, value) {
   if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
-  if (quitting) throw new Error('Nod is closing.');
+  if (quitting) throw new Error('Mute is closing.');
   const allowed = ['theme', 'notifications', 'notificationSound', 'launchAtLogin', 'keepAwake'];
   if (isEngine(event) && value?.onboardingCompleted === true && Object.keys(value).length === 1) {
     if (!remoteConnection) await reconcileLocalSetup(true);
@@ -2382,7 +2382,7 @@ async function saveRendererSettings(event, value) {
       setOpenAtLogin(value.launchAtLogin);
       if (opensAtLogin() !== value.launchAtLogin)
         throw new Error(
-          'Open at login could not be updated. Check Nod in your computer’s login items, then try again.',
+          'Open at login could not be updated. Check Mute in your computer’s login items, then try again.',
         );
     } catch (error) {
       if (value.onboardingPreferenceStep !== 'complete' || value.launchAtLogin !== true)
@@ -2423,7 +2423,7 @@ async function accountSetupComplete() {
   const response = await engineRequest('/api/session');
   if (!response.ok)
     throw new Error(
-      `Nod could not read account setup: ${response.status} ${bounded(await response.text()) || response.statusText}`,
+      `Mute could not read account setup: ${response.status} ${bounded(await response.text()) || response.statusText}`,
     );
   return (await response.json()).settings?.onboardingCompleted === true;
 }
@@ -2454,16 +2454,16 @@ async function reconcileLocalSetup(required = false) {
 
 async function finishEnginePreparation() {
   await appPreferences.sync();
-  if (quitting || !engine) throw new Error(engineFailure || 'Nod is closing.');
+  if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
   await reconcileLocalSetup();
-  if (quitting || !engine) throw new Error(engineFailure || 'Nod is closing.');
+  if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
   engineReady = true;
   sendComputerState();
   if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
   update({
     phase: 'ready',
     stage: 'ready',
-    message: 'Nod is running on your computer.',
+    message: 'Mute is running on your computer.',
     progress: undefined,
     secondsLeft: undefined,
     engineReady: true,
@@ -2605,9 +2605,9 @@ async function openUpdateDownload() {
       await updateEvent('download-page-failed', { message: detail });
       const { response } = await dialog.showMessageBox({
         type: 'info',
-        message: 'Nod could not open the download page.',
+        message: 'Mute could not open the download page.',
         detail: `${detail}\n\nhttps://nod.n8n.io/docs/get-started/install-desktop/`,
-        buttons: ['Try again', quitting ? 'Quit Nod' : 'Not now'],
+        buttons: ['Try again', quitting ? 'Quit Mute' : 'Not now'],
         defaultId: 1,
         cancelId: 1,
         noLink: true,
@@ -2666,10 +2666,10 @@ function restartMenuLabel() {
 
 function trayStatus() {
   if (remoteConnection) return 'Connected to your server';
-  if (status.phase === 'error') return 'Nod needs attention';
-  if (status.phase === 'updating') return 'Nod is updating';
-  if (status.phase !== 'ready' || !engineReady) return 'Nod is starting';
-  return engineWorking ? 'Nod is working' : 'Nod is on';
+  if (status.phase === 'error') return 'Mute needs attention';
+  if (status.phase === 'updating') return 'Mute is updating';
+  if (status.phase !== 'ready' || !engineReady) return 'Mute is starting';
+  return engineWorking ? 'Mute is working' : 'Mute is on';
 }
 
 function refreshTray() {
@@ -2685,7 +2685,7 @@ function refreshTray() {
         ]
       : []),
     { type: 'separator' },
-    { label: 'Open Nod', click: showEngine },
+    { label: 'Open Mute', click: showEngine },
     { label: 'Settings…', click: () => showSettings() },
     { label: 'Report bug…', click: showFeedback },
     {
@@ -2703,7 +2703,7 @@ function refreshTray() {
       ? [{ label: 'Replay onboarding…', click: replayOnboarding }]
       : []),
     { type: 'separator' },
-    { label: 'Turn Off Nod', click: () => void turnOff() },
+    { label: 'Turn Off Mute', click: () => void turnOff() },
   ];
   const key = JSON.stringify(items.map(({ label, enabled, visible }) => [label, enabled, visible]));
   if (key === trayKey) return;
@@ -2788,7 +2788,7 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
         if (quitting) return;
         if (!candidate) {
           if (updateRequestedManually)
-            await dialog.showMessageBox({ message: 'Nod is up to date.', buttons: ['OK'] });
+            await dialog.showMessageBox({ message: 'Mute is up to date.', buttons: ['OK'] });
           return;
         }
         if (candidate.command) {
@@ -2801,7 +2801,7 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
         }
         if (!updateRestartConfirmed) {
           const { response } = await dialog.showMessageBox({
-            message: `Nod ${candidate.version} is ready.`,
+            message: `Mute ${candidate.version} is ready.`,
             buttons: ['Restart', 'Later'],
             defaultId: 1,
             cancelId: 1,
@@ -2835,9 +2835,9 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
         if (!updateRequestedManually && !restarting) throw error;
         const { response } = await dialog.showMessageBox({
           type: 'info',
-          message: restarting ? 'Couldn’t restart Nod' : 'Couldn’t update Nod',
-          detail: `${message}\n\nYou can keep using Nod.`,
-          buttons: [restarting ? 'Retry restart' : 'Try again', 'Download Nod', 'Not now'],
+          message: restarting ? 'Couldn’t restart Mute' : 'Couldn’t update Mute',
+          detail: `${message}\n\nYou can keep using Mute.`,
+          buttons: [restarting ? 'Retry restart' : 'Try again', 'Download Mute', 'Not now'],
           defaultId: 2,
           cancelId: 2,
           noLink: true,
@@ -2857,8 +2857,8 @@ async function checkForUpdates(manual = true, restartReady = false, confirmed = 
 async function announcePackageUpdate(candidate) {
   if (updateRequestedManually) {
     const { response } = await dialog.showMessageBox({
-      message: `Nod ${candidate.version} is available.`,
-      detail: `Update Nod from a terminal:\n\n${candidate.command}`,
+      message: `Mute ${candidate.version} is available.`,
+      detail: `Update Mute from a terminal:\n\n${candidate.command}`,
       buttons: ['Copy command', 'OK'],
       defaultId: 1,
       cancelId: 1,
@@ -2881,11 +2881,11 @@ async function notifyUpdate(candidate) {
   if (quietTime || !notifications || quitting || focusedEngineWindow()) return 'quiet';
   const notification = new Notification({
     silent: !preferences.notificationSound,
-    title: `Nod ${candidate.version} is ${candidate.command ? 'available' : 'ready'}`,
+    title: `Mute ${candidate.version} is ${candidate.command ? 'available' : 'ready'}`,
     icon: notificationIcon,
     body: candidate.command
       ? `Run ${candidate.command} in a terminal.`
-      : 'Restart Nod to use the new version.',
+      : 'Restart Mute to use the new version.',
   });
   displayedNotifications.add(notification);
   notification.on('show', () => {
@@ -3010,9 +3010,9 @@ async function confirmRestart() {
   const work = Array.isArray(running) ? workNames(running) : [];
   const { response } = await dialog.showMessageBox({
     type: 'warning',
-    message: work.length ? 'Nod is still working.' : 'Nod could not check its current work.',
+    message: work.length ? 'Mute is still working.' : 'Mute could not check its current work.',
     detail: work.length
-      ? `Restarting now stops ${new Intl.ListFormat('en').format(work)}. You can ask Nod to continue afterwards.`
+      ? `Restarting now stops ${new Intl.ListFormat('en').format(work)}. You can ask Mute to continue afterwards.`
       : 'Restarting now may stop a task in progress.',
     buttons: ['Restart now', 'Later'],
     defaultId: 1,
@@ -3086,7 +3086,7 @@ async function quitApp() {
   else await quit(() => app.exit());
 }
 
-async function quit(complete, failure = 'Nod could not finish shutting down.', update = false) {
+async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
   quitting = true;
   startupFeedback.close();
   stayAwake(false);
@@ -3115,7 +3115,7 @@ async function removeAllData() {
     type: 'warning',
     message: 'Remove all data and start over?',
     detail:
-      'This permanently deletes your conversations, unsent drafts, files, memory, saved logins, cards, model and app connections, and settings from this computer. You cannot undo this.\n\nNod stays installed and restarts automatically. You will need to complete setup again.',
+      'This permanently deletes your conversations, unsent drafts, files, memory, saved logins, cards, model and app connections, and settings from this computer. You cannot undo this.\n\nMute stays installed and restarts automatically. You will need to complete setup again.',
     buttons: ['Remove all data', 'Cancel'],
     defaultId: 1,
     cancelId: 1,
@@ -3133,7 +3133,7 @@ async function removeAllData() {
     await removeProfile({ dataRoot: profileRoot, resourcesPath: engineRoot });
     app.relaunch();
     app.exit();
-  }, 'Nod could not remove all its data.');
+  }, 'Mute could not remove all its data.');
 }
 
 async function finishQuit(complete, failure, update = false) {
@@ -3150,10 +3150,10 @@ async function finishQuit(complete, failure, update = false) {
       await writeDiagnostic(detail).catch(() => {});
       const { response } = await dialog.showMessageBox({
         type: 'warning',
-        message: installing ? 'Nod could not install the update.' : failure,
-        detail: `${detail}\n\n${installing ? 'Nod has stopped. Try the installation again or download Nod.' : 'Try again to finish quitting.'}`,
+        message: installing ? 'Mute could not install the update.' : failure,
+        detail: `${detail}\n\n${installing ? 'Mute has stopped. Try the installation again or download Mute.' : 'Try again to finish quitting.'}`,
         buttons: installing
-          ? ['Retry installation', 'Download Nod', 'Quit without updating']
+          ? ['Retry installation', 'Download Mute', 'Quit without updating']
           : ['Try again', 'Quit anyway'],
         defaultId: installing ? 2 : 0,
         cancelId: installing ? 2 : 0,
@@ -3174,7 +3174,7 @@ async function finishQuit(complete, failure, update = false) {
 
 async function validateStart() {
   await settings.get();
-  if (quitting) throw new Error('Nod is closing.');
+  if (quitting) throw new Error('Mute is closing.');
 }
 
 async function startEngine({ database, signal }) {
@@ -3185,19 +3185,19 @@ async function startEngine({ database, signal }) {
   if (engine && enginePreferencesReady) return finishEnginePreparation();
   if (engine) {
     if (!(await confirmRestart()))
-      throw Object.assign(new Error('Restart Nod when it finishes its current work.'), {
+      throw Object.assign(new Error('Restart Mute when it finishes its current work.'), {
         code: 'NOD_RESTART_DEFERRED',
       });
     await stopEngine();
   }
-  if (quitting) throw new Error('Nod is closing.');
+  if (quitting) throw new Error('Mute is closing.');
   const startup = setupWindow;
   if (startup && pendingRenderers.has(startup)) await setupWindowLoaded;
-  if (quitting || signal.aborted) throw new Error('Nod is closing.');
+  if (quitting || signal.aborted) throw new Error('Mute is closing.');
   if (startup?.isDestroyed() || status.windowError)
-    throw new Error('Nod could not open setup. Reopen the window, then try again.');
+    throw new Error('Mute could not open setup. Reopen the window, then try again.');
   const port = await availablePort(resumePort).catch(() => availablePort());
-  if (quitting || signal.aborted) throw new Error('Nod is closing.');
+  if (quitting || signal.aborted) throw new Error('Mute is closing.');
   engineBound = false;
   authToken = randomBytes(32).toString('base64url');
   knownSecrets.add(authToken);
@@ -3209,7 +3209,7 @@ async function startEngine({ database, signal }) {
     unlockingKeys: true,
   });
   await new Promise((accept) => setTimeout(accept, 50));
-  if (quitting || signal.aborted) throw new Error('Nod is closing.');
+  if (quitting || signal.aborted) throw new Error('Mute is closing.');
   const providerEnvironment = await settings.environment();
   const owner = await profileOwner();
   if (providerEnvironment.NOD_VAULT_KEY) knownSecrets.add(providerEnvironment.NOD_VAULT_KEY);
@@ -3251,10 +3251,10 @@ async function startEngine({ database, signal }) {
     ...(tracesToken ? { NOD_TRACES_TOKEN: tracesToken } : {}),
     PI_CODING_AGENT_DIR: join(profileRoot, 'pi'),
   };
-  if (quitting || signal.aborted) throw new Error('Nod is closing.');
+  if (quitting || signal.aborted) throw new Error('Mute is closing.');
   update({
     phase: 'starting',
-    message: 'Starting Nod.',
+    message: 'Starting Mute.',
     needsRuntimeArchive: false,
     unlockingKeys: false,
   });
@@ -3264,7 +3264,7 @@ async function startEngine({ database, signal }) {
     cwd: engineRoot,
     env: environment,
     stdio: 'pipe',
-    serviceName: 'Nod engine',
+    serviceName: 'Mute engine',
   });
   engine = child;
   child.on('message', (message) => {
@@ -3320,7 +3320,7 @@ async function startEngine({ database, signal }) {
       failure =
         (status.phase === 'error' && status.error) ||
         failure ||
-        `Nod’s background service stopped${enginePreferencesReady ? '' : ' before it was ready'}${Number.isInteger(code) ? ` (code ${code})` : ''}. Try again to restart it.`;
+        `Mute’s background service stopped${enginePreferencesReady ? '' : ' before it was ready'}${Number.isInteger(code) ? ` (code ${code})` : ''}. Try again to restart it.`;
     stopNotifications?.({ clear: closingEngine || quitting });
     stopNotifications = undefined;
     if (!closingEngine)
@@ -3365,7 +3365,7 @@ async function startEngine({ database, signal }) {
   while (Date.now() < deadline && engine === child && !signal.aborted) {
     if (!slow && Date.now() - started > 20_000) {
       slow = true;
-      update({ message: 'Starting Nod. This can take a few minutes.' });
+      update({ message: 'Starting Mute. This can take a few minutes.' });
     }
     try {
       const response = await engineRequest('/api/health');
@@ -3398,7 +3398,7 @@ async function startEngine({ database, signal }) {
   if (!ready || engine !== child || signal.aborted) {
     await stopEngine();
     throw new Error(
-      failure || 'Nod’s background service did not respond. Try again to restart it.',
+      failure || 'Mute’s background service did not respond. Try again to restart it.',
     );
   }
   enginePreferencesReady = true;
@@ -3410,7 +3410,7 @@ function restartEngine(shown) {
   engineRestarts = engineRestarts.filter((at) => now - at < 10 * 60_000);
   if (engineRestarts.length >= 3) return false;
   engineRestarts.push(now);
-  update({ phase: 'starting', message: 'Nod stopped unexpectedly. Restarting…' });
+  update({ phase: 'starting', message: 'Mute stopped unexpectedly. Restarting…' });
   if (shown) showSettings('general', true);
   const timer = setTimeout(
     () => {
@@ -3510,7 +3510,7 @@ async function chooseComputerDirectory(parent = setupWindow) {
   if (process.platform !== 'win32' || lifecycle.busy || quitting || !status.runtime.needsStorage)
     throw new Error('This setup action is unavailable.');
   const chosen = await dialog.showOpenDialog(parent, {
-    title: 'Choose a folder for Nod’s private computer',
+    title: 'Choose a folder for Mute’s private computer',
     buttonLabel: 'Use this folder',
     properties: ['openDirectory', 'createDirectory'],
   });
@@ -3522,21 +3522,22 @@ async function chooseComputerDirectory(parent = setupWindow) {
       index ? directory.toLowerCase().startsWith(path) : directory.toLowerCase() === path,
     )
   )
-    throw new Error('Choose a folder outside Nod’s own data.');
+    throw new Error('Choose a folder outside Mute’s own data.');
   await settings.save({ computerDirectory: directory });
   return prepare({ retry: true });
 }
 
 async function importRuntime(parent = setupWindow) {
-  if (lifecycle.busy || quitting) throw new Error('Wait for Nod to finish its current setup step.');
+  if (lifecycle.busy || quitting)
+    throw new Error('Wait for Mute to finish its current setup step.');
   const chosen = await dialog.showOpenDialog(parent, {
-    title: 'Choose the Nod Runtime pack',
+    title: 'Choose the Mute Runtime pack',
     buttonLabel: 'Install runtime',
     properties: ['openFile'],
-    filters: [{ name: 'Nod Runtime pack', extensions: ['gz', 'tgz'] }],
+    filters: [{ name: 'Mute Runtime pack', extensions: ['gz', 'tgz'] }],
   });
   if (chosen.canceled || !chosen.filePaths[0] || quitting) return status;
-  if (lifecycle.busy) throw new Error('Wait for Nod to finish its current setup step.');
+  if (lifecycle.busy) throw new Error('Wait for Mute to finish its current setup step.');
   try {
     await lifecycle.install(async ({ signal, onStatus }) => {
       const { installRuntimeArchive } = await import(
@@ -3616,8 +3617,8 @@ else {
         !app.isInApplicationsFolder()
       ) {
         const { response } = await dialog.showMessageBox({
-          message: 'Move Nod to your Applications folder?',
-          detail: 'Nod can update itself only from Applications.',
+          message: 'Move Mute to your Applications folder?',
+          detail: 'Mute can update itself only from Applications.',
           buttons: ['Move to Applications', 'Not Now'],
           defaultId: 0,
           cancelId: 1,
@@ -3827,7 +3828,7 @@ else {
       Menu.setApplicationMenu(
         Menu.buildFromTemplate([
           {
-            label: 'Nod',
+            label: 'Mute',
             submenu: [
               { role: 'about' },
               { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: () => showSettings() },
@@ -3856,8 +3857,8 @@ else {
               { role: 'hideOthers' },
               { role: 'unhide' },
               { type: 'separator' },
-              { label: 'Turn Off Nod', click: () => void turnOff() },
-              { label: 'Close Nod', accelerator: 'CmdOrCtrl+Q', click: closeApp },
+              { label: 'Turn Off Mute', click: () => void turnOff() },
+              { label: 'Close Mute', accelerator: 'CmdOrCtrl+Q', click: closeApp },
             ],
           },
           { role: 'editMenu' },
@@ -3883,7 +3884,7 @@ else {
         origin: () => engineOrigin,
         headers: authenticationHeaders,
         window: () => engineWindow,
-        icon: join(desktopRoot, 'assets/nod-macos.png'),
+        icon: join(desktopRoot, 'assets/mute-macos.png'),
       });
       ipcMain.handle('nod:renderer-ready', (event) => {
         const window = isSetup(event)
@@ -4069,7 +4070,7 @@ else {
       });
       ipcMain.handle('nod:preferences:theme', async (event, theme) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
-        if (quitting) throw new Error('Nod is closing.');
+        if (quitting) throw new Error('Mute is closing.');
         applyPreferences(await settings.save({ theme }));
         return publicPreferences();
       });
@@ -4151,7 +4152,7 @@ else {
           type: 'question',
           message: 'Install Windows Subsystem for Linux?',
           detail:
-            'Windows will ask for administrator approval. Restart your PC after installation, then open Nod again.',
+            'Windows will ask for administrator approval. Restart your PC after installation, then open Mute again.',
           buttons: ['Install WSL', 'Cancel'],
           defaultId: 0,
           cancelId: 1,
@@ -4162,7 +4163,7 @@ else {
           pathToFileURL(join(engineRoot, 'desktop/runtime/windows.mjs')).href
         );
         await lifecycle.install(installWsl, { warmup: false });
-        const restart = 'Restart your PC, then open Nod again.';
+        const restart = 'Restart your PC, then open Mute again.';
         if (engineReady)
           update({
             runtime: { ...status.runtime, phase: 'error', message: restart, needsWsl: false },
@@ -4182,7 +4183,7 @@ else {
       });
       ipcMain.handle('nod:chat-read:set', async (event, ownerId, threadId, cursor) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
-        if (quitting) throw new Error('Nod is closing.');
+        if (quitting) throw new Error('Mute is closing.');
         if (remoteConnection && ownerId !== remoteConnection.owner)
           throw new Error('This chat does not belong to your server.');
         await chatReadCursors.set(remoteConnection?.cursorOwner || ownerId, threadId, cursor);

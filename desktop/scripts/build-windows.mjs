@@ -72,7 +72,7 @@ console.log('Windows transport built.');
 configuration.version = process.env.NOD_DESKTOP_VERSION || configuration.version;
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(configuration.version))
   throw new Error('The Windows release version is invalid.');
-manifest.releaseTag = `nod-v${configuration.version}`;
+manifest.releaseTag = `mute-v${configuration.version}`;
 const electronVersion = configuration.devDependencies.electron;
 configuration.nodBuild = {
   source: await run('git', ['-C', root, 'rev-parse', 'HEAD'], { output: 'stdout' }),
@@ -88,21 +88,21 @@ const [application] = await packager({
   dir: source,
   out: output,
   name: configuration.productName,
-  executableName: 'nod',
+  executableName: 'mute',
   appVersion: configuration.version,
   electronVersion,
   download: { checksums: electronChecksums },
   platform: 'win32',
   arch: 'x64',
-  win32metadata: { CompanyName: 'n8n GmbH', ProductName: 'Nod', FileDescription: 'Nod' },
-  icon: join(root, 'desktop/assets/nod.ico'),
+  win32metadata: { CompanyName: 'Mute', ProductName: 'Mute', FileDescription: 'Mute' },
+  icon: join(root, 'desktop/assets/mute.ico'),
   asar: false,
   prune: false,
   overwrite: true,
 });
 console.log('Windows application packaged.');
 await rename(engine, join(application, 'resources/engine'));
-await hardenElectron(join(application, 'nod.exe'));
+await hardenElectron(join(application, 'mute.exe'));
 await copyAgentDesktop(application, 'win32', 'x64');
 if (signed) await signWindowsFiles(await windowsCodeFiles(application));
 const installedRuntime = join(application, 'resources/engine/windows-runtime');
@@ -111,8 +111,8 @@ manifest.transport = {
   sha256: await assetHash(join(installedRuntime, 'bin/docker.exe')),
 };
 await writeFile(join(installedRuntime, 'manifest.json'), JSON.stringify(manifest, null, 2));
-await cp(join(assets, 'guest.tar.gz'), join(output, 'nod-Runtime-win32-x64.tar.gz'));
-const installer = join(output, 'nod-Setup-x64.exe');
+await cp(join(assets, 'guest.tar.gz'), join(output, 'mute-Runtime-win32-x64.tar.gz'));
+const installer = join(output, 'mute-Setup-x64.exe');
 const nsis =
   process.env.NOD_NSIS ||
   join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'NSIS/makensis.exe');
@@ -123,7 +123,7 @@ await run(
     `/DAPP_DIR=${application}`,
     `/DOUTPUT=${installer}`,
     `/DVERSION=${configuration.version}`,
-    `/DICON=${join(root, 'desktop/assets/nod.ico')}`,
+    `/DICON=${join(root, 'desktop/assets/mute.ico')}`,
     ...(signed
       ? [
           `/DNODE=${process.execPath}`,
@@ -137,11 +137,11 @@ await run(
 if (signed) await signWindowsFiles([installer]);
 await writeFile(
   join(output, 'SHA256SUMS'),
-  `${await assetHash(installer)}  nod-Setup-x64.exe\n${await assetHash(join(output, 'nod-Runtime-win32-x64.tar.gz'))}  nod-Runtime-win32-x64.tar.gz\n`,
+  `${await assetHash(installer)}  mute-Setup-x64.exe\n${await assetHash(join(output, 'mute-Runtime-win32-x64.tar.gz'))}  mute-Runtime-win32-x64.tar.gz\n`,
 );
 console.log(`Windows installer ready: ${installer}`);
 
-const guest = join(output, 'nod-Runtime-win32-x64.tar.gz');
+const guest = join(output, 'mute-Runtime-win32-x64.tar.gz');
 await writeFile(
   join(output, 'release-win32-x64.json'),
   JSON.stringify(
@@ -152,12 +152,12 @@ await writeFile(
       ...(updateSourceUrl ? { updateSourceUrl } : {}),
       signing: { mode: signed ? 'artifact-signing' : 'unsigned' },
       installer: {
-        file: 'nod-Setup-x64.exe',
+        file: 'mute-Setup-x64.exe',
         bytes: (await stat(installer)).size,
         sha256: await assetHash(installer),
       },
       runtime: {
-        file: 'nod-Runtime-win32-x64.tar.gz',
+        file: 'mute-Runtime-win32-x64.tar.gz',
         bytes: (await stat(guest)).size,
         sha256: await assetHash(guest),
       },

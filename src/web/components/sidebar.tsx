@@ -1,6 +1,6 @@
 import { type Ref, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LayoutGrid, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from './icons';
-import { BrandMark } from './brand';
+import { BrandMark, BrandWord } from './brand';
 import { Tooltip } from './tooltip';
 import { desktopSettingsAvailable } from '../lib/desktop';
 import type { AccountControls } from './account-menu';
@@ -214,7 +214,9 @@ export function Sidebar({
           }}
         >
           <BrandMark />
-          <span>Mute</span>
+          <span className="brand-word">
+            <BrandWord />
+          </span>
         </a>
         <button
           type="button"

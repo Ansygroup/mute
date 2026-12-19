@@ -9,7 +9,7 @@ name: windows-build
 on:
   push:
     tags:
-      - 'mute-win-*'
+      - 'mute-v*'
   workflow_dispatch:
 
 permissions:
@@ -77,22 +77,22 @@ jobs:
         with:
           name: windows-installer
           path: |
-            dist/windows/nod-Setup-x64.exe
-            dist/windows/nod-Runtime-win32-x64.tar.gz
+            dist/windows/mute-Setup-x64.exe
+            dist/windows/mute-Runtime-win32-x64.tar.gz
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
           retention-days: 14
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/windows/nod-Setup-x64.exe
-            dist/windows/nod-Runtime-win32-x64.tar.gz
+            dist/windows/mute-Setup-x64.exe
+            dist/windows/mute-Runtime-win32-x64.tar.gz
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
           body: |
             Mute for Windows x64, built from ${{ github.sha }}.
 
-            Run `nod-Setup-x64.exe`. It installs for the current user and starts Mute.
+            Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.
 
             The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the
             first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the

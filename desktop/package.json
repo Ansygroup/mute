@@ -1,12 +1,12 @@
 {
   "name": "nod-desktop",
-  "productName": "Nod",
+  "productName": "Mute",
   "version": "0.10.3",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "main": "main/main.mjs",
-  "description": "Nod, the open source personal agent from n8n",
+  "description": "Mute desktop",
   "scripts": {
     "postinstall": "node scripts/patch-osx-sign.mjs",
     "start": "node scripts/postgres-binaries.mjs && electron .",

@@ -111,7 +111,7 @@ async function githubReleaseTag(repository, name, request, signal) {
     target.hash ||
     slash < 1 ||
     path.slice(slash + 1) !== name ||
-    !/^nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag)
+    !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag)
   )
     throw new Error('The latest desktop release is invalid.');
   versionParts(tag.slice(5));
@@ -204,13 +204,13 @@ export function createUpdateSource({
       return {
         async runtimeDownloadUrl(runtime) {
           if (
-            !/^nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag) ||
+            !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag) ||
             !hash.test(runtime.guest?.sha256) ||
             !Number.isSafeInteger(runtime.guest.bytes) ||
             runtime.guest.bytes < 1
           )
             throw new Error('The desktop runtime metadata is incompatible.');
-          return direct(runtime.releaseTag, 'nod-Runtime-win32-x64.tar.gz');
+          return direct(runtime.releaseTag, 'mute-Runtime-win32-x64.tar.gz');
         },
         async latest(currentVersion, signal) {
           const found = await latestManifest('release-win32-x64.json', currentVersion, signal);
@@ -220,8 +220,8 @@ export function createUpdateSource({
             manifest.version !== version ||
             manifest.platform !== platform ||
             !sourceHash.test(manifest.source) ||
-            manifest.installer?.file !== 'nod-Setup-x64.exe' ||
-            manifest.runtime?.file !== 'nod-Runtime-win32-x64.tar.gz'
+            manifest.installer?.file !== 'mute-Setup-x64.exe' ||
+            manifest.runtime?.file !== 'mute-Runtime-win32-x64.tar.gz'
           )
             throw new Error('The desktop update metadata is incompatible.');
           const files = {};
@@ -239,11 +239,11 @@ export function createUpdateSource({
         ![runtime?.fingerprint, runtime?.id, runtime?.archive?.sha256].every(
           (value) => typeof value === 'string' && hash.test(value),
         ) ||
-        runtime.archive.file !== `nod-Runtime-${platform}-${runtime.id.slice(0, 12)}.tar.gz` ||
+        runtime.archive.file !== `mute-Runtime-${platform}-${runtime.id.slice(0, 12)}.tar.gz` ||
         !Number.isSafeInteger(runtime.archive.bytes) ||
         runtime.archive.bytes < 1 ||
         runtime.platform !== platform ||
-        !/^nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime.releaseTag)
+        !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime.releaseTag)
       )
         throw new Error('The desktop runtime metadata is incompatible.');
       return direct(runtime.releaseTag, runtime.archive.file);
@@ -324,14 +324,14 @@ export function createUpdateSource({
       ![runtime?.fingerprint, runtime?.id, runtime?.archive?.sha256].every(
         (value) => typeof value === 'string' && hash.test(value),
       ) ||
-      runtime.archive.file !== `nod-Runtime-${platform}-${runtime.id.slice(0, 12)}.tar.gz` ||
+      runtime.archive.file !== `mute-Runtime-${platform}-${runtime.id.slice(0, 12)}.tar.gz` ||
       !Number.isSafeInteger(runtime.archive.bytes) ||
       runtime.archive.bytes < 1
     )
       throw new Error('The desktop runtime metadata is incompatible.');
     if (
       runtime.platform !== platform ||
-      !/^nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime.releaseTag)
+      !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime.releaseTag)
     )
       throw new Error('The desktop runtime target is incompatible.');
     return releaseAssetUrl(runtime.releaseTag, runtime.archive, signal);
@@ -345,7 +345,7 @@ export function createUpdateSource({
       .filter(
         (release) =>
           release?.draft === false &&
-          /^nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(release.tag_name) &&
+          /^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(release.tag_name) &&
           compareVersions(release.tag_name.slice(5), currentVersion) > 0,
       )
       .sort((a, b) => compareVersions(b.tag_name.slice(5), a.tag_name.slice(5)));
@@ -372,7 +372,7 @@ export function createUpdateSource({
     return {
       async runtimeDownloadUrl(runtime, signal) {
         if (
-          !/^nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag) ||
+          !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtime?.releaseTag) ||
           !hash.test(runtime.guest?.sha256) ||
           !Number.isSafeInteger(runtime.guest.bytes) ||
           runtime.guest.bytes < 1
@@ -380,7 +380,7 @@ export function createUpdateSource({
           throw new Error('The desktop runtime metadata is incompatible.');
         return releaseAssetUrl(
           runtime.releaseTag,
-          { ...runtime.guest, file: 'nod-Runtime-win32-x64.tar.gz' },
+          { ...runtime.guest, file: 'mute-Runtime-win32-x64.tar.gz' },
           signal,
         );
       },
@@ -392,8 +392,8 @@ export function createUpdateSource({
             manifest.version !== version ||
             manifest.platform !== platform ||
             !sourceHash.test(manifest.source) ||
-            manifest.installer?.file !== 'nod-Setup-x64.exe' ||
-            manifest.runtime?.file !== 'nod-Runtime-win32-x64.tar.gz'
+            manifest.installer?.file !== 'mute-Setup-x64.exe' ||
+            manifest.runtime?.file !== 'mute-Runtime-win32-x64.tar.gz'
           )
             throw new Error('The desktop update metadata is incompatible.');
           const files = {};

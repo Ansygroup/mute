@@ -145,7 +145,7 @@ async function build(source = '/Applications/Nod.app/Contents/Resources/engine')
       '-z',
       String(size),
       String(size),
-      join(root, 'desktop', 'assets', 'nod-macos.png'),
+      join(root, 'desktop', 'assets', 'mute-macos.png'),
       '--out',
       join(iconset, size === 1024 ? 'icon_512x512@2x.png' : `icon_${size}x${size}.png`),
     ]);
