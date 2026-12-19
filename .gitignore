@@ -15,3 +15,8 @@ dist/
 coverage/
 .astro/
 /postgres/
+
+# The versioned copies the owner runs, and the pointer that names one. Built, not committed.
+/versions/
+/current
+/current.next
