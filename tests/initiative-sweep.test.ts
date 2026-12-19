@@ -233,8 +233,8 @@ test('a finding opens an action, and a later sweep checks it with the watcher th
   assert.deepEqual(await sweep(), { found: 0, recorded: 0, verified: 1, closed: 0, failed: [] });
   assert.deepEqual(verdicts, [{ id: 'action-1', verdict: 'confirmed' }]);
   // A confirmation closes the matter and counts nothing as a failure.
-  assert.deepEqual(reopened, []);
-  assert.deepEqual(failures, []);
+  assert.equal(reopened.length, 0);
+  assert.equal(failures.length, 0);
 
   stillBroken = true;
   clock = at + 2 * tickMs;
