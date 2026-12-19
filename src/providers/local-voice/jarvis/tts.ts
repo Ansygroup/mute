@@ -1,5 +1,5 @@
 // Mute's own local Arabic voice (src/providers/local-tts), driven one sentence at
-// a time so the first sentence is audible while the rest is still being made.
+// A time so the first sentence is audible while the rest is still being made.
 import { loadEngine, type LocalVoiceEngine } from '../../local-tts/engine.ts';
 
 export class Tts {
@@ -34,7 +34,8 @@ export class Tts {
     for await (const chunk of this.engine.stream(text)) {
       if (!chunks) firstChunkMs = performance.now() - started;
       chunks += 1;
-      audioMs += (chunk.wav.length - 44) / 2 / 24; // 24 kHz, 16-bit mono
+      // 24 kHz, 16-bit mono.
+      audioMs += (chunk.wav.length - 44) / 2 / 24;
     }
     return { firstChunkMs, chunks, audioMs };
   }

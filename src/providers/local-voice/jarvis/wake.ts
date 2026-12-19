@@ -1,8 +1,8 @@
 // The wake word, without a second model.
 //
 // "يا ميوت" is not in any free wake-word model's vocabulary, and the pre-trained
-// openWakeWord models are English and non-commercial. Whisper is already loaded
-// for speech, so the wake word is a phrase test on its transcript: normalise the
+// OpenWakeWord models are English and non-commercial. Whisper is already loaded
+// For speech, so the wake word is a phrase test on its transcript: normalise the
 // Arabic, then accept a near miss ("يا موت", "يا ميت", "hey mute").
 const DIACRITICS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
 
@@ -66,7 +66,7 @@ export function matchWake(transcript: string, extraNames: string[] = []): WakeMa
           return { heard: true, word: token, distance: editDistance(token, name) };
     }
     // The merged form: "يميوت" / "ياميوت" is "يا" plus the name. Only at the start
-    // of the utterance: anywhere else "يموت" is the verb, not the assistant.
+    // Of the utterance: anywhere else "يموت" is the verb, not the assistant.
     if (index !== 0) continue;
     for (const prefix of ['يا', 'ي']) {
       if (!token.startsWith(prefix)) continue;

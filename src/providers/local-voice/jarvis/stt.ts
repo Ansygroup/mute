@@ -1,7 +1,7 @@
 // Whisper, in-process, quantised, on the CPU. One recogniser stays loaded for the
 // Life of the app: the model is paid for once at startup, not once per utterance.
 //
-// sherpa-onnx-node is not a dependency of this repository yet, so it is required, not
+// The sherpa-onnx-node package is not a dependency of this repository yet, so it is required, not
 // Imported, and the requirement sits inside the constructor: a build without it still
 // Type-checks and still loads this module, and the failure names the package in plain
 // Words instead of failing at import time.

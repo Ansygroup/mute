@@ -1,11 +1,11 @@
 // The measurement run: real models, real audio, one CPU, no network.
 //
 // Run it with --root pointing at a directory holding models/ with
-// sherpa-onnx-whisper-{tiny,base}/, mute-tts/ and silero_vad.onnx.
+// Models: sherpa-onnx-whisper-{tiny,base}/, mute-tts/ and silero_vad.onnx.
 //
 // Every number here is produced by the same code the shipped loop uses. The
-// machine is a 1-vCPU container, so treat the milliseconds as a slow-hardware
-// floor, not as the owner's laptop.
+// Machine is a 1-vCPU container, so treat the milliseconds as a slow-hardware
+// Floor, not as the owner's laptop.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ const UTTERANCES = [
   { id: 'plain-2', text: 'عايز أخلص التقرير قبل ما أنام.', expectWake: false },
   { id: 'trap-death', text: 'الفيلم ده يموت من الضحك.', expectWake: false },
   // Mute's Arabic voice cannot say English at all: the English trap is left out,
-  // and that gap is reported as a finding rather than papered over.
+  // And that gap is reported as a finding rather than papered over.
 ];
 
 const REPLY = 'تمام. الأخبار النهاردة هادية، وفي حاجة واحدة مستنياك.';

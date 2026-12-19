@@ -1,9 +1,9 @@
 // The hands-free loop: microphone frames in, spoken reply out.
 //
 // One clock drives everything. The VAD says when a turn started and ended; the
-// wake test says whether the turn was meant for the assistant; speech to text,
-// the reply and the voice run in that order, and the first sentence of the reply
-// is spoken while the rest is still being generated.
+// Wake test says whether the turn was meant for the assistant; speech to text,
+// The reply and the voice run in that order, and the first sentence of the reply
+// Is spoken while the rest is still being generated.
 import { SileroVad, FRAME_SAMPLES, FRAME_MS } from './silero.ts';
 import { concat } from './wav.ts';
 import type { Whisper } from './stt.ts';
@@ -93,7 +93,7 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
     if (probability < vad.negativeThreshold) silenceMs += FRAME_MS;
     else {
       // The person is still talking, so any early transcript is of half a sentence,
-      // whether it has landed yet or not.
+      // Whether it has landed yet or not.
       if (silenceMs > 0 && (pending || pendingResolved)) {
         pendingStale = true;
         pending = undefined;
@@ -112,7 +112,7 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
 
     if (pending && !pendingResolved && !pendingStale) {
       // A resolved promise is picked up on the next frame; this keeps the loop honest
-      // about whether the early transcript landed before the turn closed.
+      // About whether the early transcript landed before the turn closed.
       const settled = await Promise.race([pending, Promise.resolve(undefined)]);
       if (settled) pendingResolved = settled;
     }
@@ -131,7 +131,7 @@ export async function runLoop(audio: Float32Array, options: LoopOptions): Promis
       transcript = pendingResolved.text;
       sttSavedMs = pendingResolved.ms;
       // The early transcript started `pendingAtSilenceMs` into the silence and took
-      // this long, so it was ready at that point on the clock the person feels.
+      // This long, so it was ready at that point on the clock the person feels.
       sttReadyMs = Math.max(endSilenceMs, pendingAtSilenceMs + pendingResolved.ms);
     } else if (pending && !pendingStale) {
       const waitedAt = performance.now();

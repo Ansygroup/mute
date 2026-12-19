@@ -20,7 +20,8 @@ export interface VadOptions {
 }
 
 export const FRAME_SAMPLES = 512;
-export const FRAME_MS = (FRAME_SAMPLES / 16000) * 1000; // 32 ms
+// One frame of the clock the loop runs on, in milliseconds.
+export const FRAME_MS = (FRAME_SAMPLES / 16000) * 1000;
 
 export class SileroVad {
   private ort!: OnnxRuntime;
