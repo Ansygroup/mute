@@ -833,60 +833,77 @@ export function createAgentBrowserComputer(options: {
       await rm(resolve(profileOf(scope), 'SingletonLock'), { force: true });
     const timeZone = browserTimeZone(saved.timeZone);
     const locale = browserLocale(saved.locale);
-    const result = await run(
-      executable,
-      [
-        '--config',
-        config,
-        '--namespace',
-        namespace,
-        '--session',
-        browserSessionId(scope),
-        '--profile',
-        profileOf(scope),
-        ...(options.browserExecutable ? ['--executable-path', options.browserExecutable] : []),
-        ...(headed ? ['--headed'] : []),
-        '--no-webmcp',
-        '--init-script',
-        initScript,
-        '--json',
-        '--proxy',
-        proxyUrl,
-        '--proxy-bypass',
-        '<-loopback>',
-        '--download-path',
-        incomingDownloads,
-        '--args',
-        '--disable-quic,--force-webrtc-ip-handling-policy=disable_non_proxied_udp,--disable-background-networking,--disable-crash-reporter,--disable-breakpad,--disable-gpu-rasterization,--enable-unsafe-swiftshader,--disable-blink-features=AutomationControlled,--disable-features=BackForwardCache,--disable-background-timer-throttling,--disable-renderer-backgrounding,--disable-backgrounding-occluded-windows' +
-          `,--disk-cache-dir=${cacheRoot},--disk-cache-size=67108864` +
-          (locale ? `,--accept-lang=${locale}` : '') +
-          (sandbox ? '' : ',--no-sandbox') +
-          (headed && platform === 'darwin' ? ',--start-minimized' : ''),
-        '--idle-timeout',
-        '86400s',
-        'open',
-        'about:blank',
-      ],
-      {
-        cwd: runtimeRoot,
-        env: {
-          ...serviceEnvironment(),
-          // Same reason as the attach call below: the daemon's 25 s load wait is too short.
-          AGENT_BROWSER_DEFAULT_TIMEOUT: '90000',
-          ...(timeZone && { TZ: timeZone }),
-        },
-        signal,
-        timeoutMs: 90_000,
+    const startArguments = [
+      '--config',
+      config,
+      '--namespace',
+      namespace,
+      '--session',
+      browserSessionId(scope),
+      '--profile',
+      profileOf(scope),
+      ...(options.browserExecutable ? ['--executable-path', options.browserExecutable] : []),
+      ...(headed ? ['--headed'] : []),
+      '--no-webmcp',
+      '--init-script',
+      initScript,
+      '--json',
+      '--proxy',
+      proxyUrl,
+      '--proxy-bypass',
+      '<-loopback>',
+      '--download-path',
+      incomingDownloads,
+      '--args',
+      '--disable-quic,--force-webrtc-ip-handling-policy=disable_non_proxied_udp,--disable-background-networking,--disable-crash-reporter,--disable-breakpad,--disable-gpu-rasterization,--enable-unsafe-swiftshader,--disable-blink-features=AutomationControlled,--disable-features=BackForwardCache,--disable-background-timer-throttling,--disable-renderer-backgrounding,--disable-backgrounding-occluded-windows' +
+        `,--disk-cache-dir=${cacheRoot},--disk-cache-size=67108864` +
+        (locale ? `,--accept-lang=${locale}` : '') +
+        (sandbox ? '' : ',--no-sandbox') +
+        (headed && platform === 'darwin' ? ',--start-minimized' : ''),
+      '--idle-timeout',
+      '86400s',
+      'open',
+      'about:blank',
+    ];
+    const startOptions = {
+      cwd: runtimeRoot,
+      env: {
+        ...serviceEnvironment(),
+        // Same reason as the attach call below: the daemon's 25 s load wait is too short.
+        AGENT_BROWSER_DEFAULT_TIMEOUT: '90000',
+        ...(timeZone && { TZ: timeZone }),
       },
-    );
-    let response: { success?: boolean; error?: unknown };
-    try {
-      response = JSON.parse(result.stdout.trim());
-    } catch {
-      throw new Error(
-        'The workspace browser could not respond. Restart its container and try again.',
-      );
-    }
+      signal,
+      timeoutMs: 90_000,
+    };
+    /*
+     * A daemon that has just been started can answer with nothing at all while it finishes
+     * starting, and an empty answer is not the same as a broken container. The start is asked
+     * a bounded number of times with a bounded wait between the asks, and every empty answer
+     * writes a line: a silent retry would hide the very thing this exists to make visible.
+     */
+    const start = async (): Promise<{
+      result: Awaited<ReturnType<typeof run>>;
+      response: { success?: boolean; error?: unknown };
+    }> => {
+      const attempts = 3;
+      for (let attempt = 1; ; attempt += 1) {
+        const result = await run(executable, startArguments, startOptions);
+        try {
+          return { result, response: JSON.parse(result.stdout.trim()) };
+        } catch {
+          if (attempt >= attempts)
+            throw new Error(
+              'The workspace browser could not respond. Restart its container and try again.',
+            );
+          process.stderr.write(
+            `[browser] start attempt ${attempt}/${attempts}: the daemon returned no JSON yet, waiting for it to finish starting\n`,
+          );
+          await delay(attempt * 1_000);
+        }
+      }
+    };
+    const { result, response } = await start();
     if (result.exitCode || response.success === false)
       throw new BrowserActionError(
         'browser_start_failed',

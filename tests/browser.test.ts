@@ -10437,3 +10437,81 @@ test('the live-session budget reads one name and refuses a value that would gran
   );
   assert.throws(() => browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '0' }));
 });
+
+// A daemon that has just started can answer with nothing at all.
+// The start is asked a bounded number of times, and each empty answer says so in the log: a
+// Silent retry would hide the very thing the retry exists to make visible.
+async function silentStartFixture(emptyAnswers: number) {
+  const directory = await mkdtemp('/tmp/browser-silent-start-');
+  const browser = stagedLoginBrowser();
+  let starts = 0;
+  const computer = createBrowserFixture({
+    dataRoot: directory,
+    run: async (executable, args, options) => {
+      const command = args.slice(args.indexOf('--idle-timeout') + 2);
+      if (command[0] === 'open' && command[1] === 'about:blank') {
+        starts += 1;
+        if (starts <= emptyAnswers) return { stdout: '', stderr: '', exitCode: 0 };
+      }
+      return browser.run(executable, args, options);
+    },
+  });
+  const lines: string[] = [];
+  const original = process.stderr.write.bind(process.stderr);
+  return {
+    computer,
+    lines,
+    get starts() {
+      return starts;
+    },
+    capture() {
+      process.stderr.write = ((chunk: unknown) => {
+        lines.push(String(chunk));
+        return true;
+      }) as typeof process.stderr.write;
+    },
+    restore() {
+      process.stderr.write = original as typeof process.stderr.write;
+    },
+    async close() {
+      await computer.dispose();
+      await rm(directory, { recursive: true, force: true });
+    },
+  };
+}
+
+const startAttempts = (lines: string[]) =>
+  lines.filter((line) => line.startsWith('[browser] start attempt'));
+
+test('a browser start that answers nothing is asked three times and then fails', async () => {
+  const f = await silentStartFixture(3);
+  f.capture();
+  try {
+    await assert.rejects(f.computer.act('task', { action: 'open', url: 'https://1.1.1.1/login' }), {
+      message: /could not respond/,
+    });
+    assert.equal(f.starts, 3);
+    assert.deepEqual(startAttempts(f.lines), [
+      '[browser] start attempt 1/3: the daemon returned no JSON yet, waiting for it to finish starting\n',
+      '[browser] start attempt 2/3: the daemon returned no JSON yet, waiting for it to finish starting\n',
+    ]);
+  } finally {
+    f.restore();
+    await f.close();
+  }
+});
+
+test('a browser start that answers on the second ask opens the page', async () => {
+  const f = await silentStartFixture(1);
+  f.capture();
+  try {
+    await f.computer.act('task', { action: 'open', url: 'https://1.1.1.1/login' });
+    assert.ok(f.starts >= 2);
+    assert.deepEqual(startAttempts(f.lines), [
+      '[browser] start attempt 1/3: the daemon returned no JSON yet, waiting for it to finish starting\n',
+    ]);
+  } finally {
+    f.restore();
+    await f.close();
+  }
+});
