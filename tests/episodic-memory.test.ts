@@ -252,3 +252,75 @@ test('a turn missed by a stopped process is recorded by the next one', { skip: !
     await close();
   }
 });
+
+test('a turn that touched no project file takes the thread’s project', { skip: !url }, async () => {
+  const { pool, close, ownerId } = await fixture();
+  try {
+    const episodes = createEpisodicMemory({ pool, ownerId });
+    const thread = randomUUID();
+    const first = await turn(pool, ownerId, {
+      asked: 'Open the mute project',
+      answered: 'Opened.',
+      thread,
+      paths: ['/data/projects/mute.md'],
+      tools: ['files'],
+    });
+    const second = await turn(pool, ownerId, {
+      asked: 'What did we change there?',
+      answered: 'The memory record.',
+      thread,
+    });
+    await episodes.record(first.turnId);
+    await episodes.record(second.turnId);
+
+    const rows = await pool.query('SELECT project FROM memory_episodes WHERE turn_id=$1', [
+      second.turnId,
+    ]);
+    assert.equal(rows.rows[0].project, 'mute');
+  } finally {
+    await close();
+  }
+});
+
+test('a turn killed while running is recorded on the next boot', { skip: !url }, async () => {
+  const { pool, close, ownerId } = await fixture();
+  try {
+    const episodes = createEpisodicMemory({ pool, ownerId });
+    const killed = await turn(pool, ownerId, {
+      asked: 'Long task the process died under',
+      answered: '',
+      at: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+    });
+    await pool.query("UPDATE turns SET status='running',finished_at=NULL WHERE id=$1", [
+      killed.turnId,
+    ]);
+    assert.equal(await episodes.recordPending(), 1);
+    const found = await episodes.recall({ query: 'process died' });
+    assert.equal(found.episodes[0].turnId, killed.turnId);
+  } finally {
+    await close();
+  }
+});
+
+test('the same request asked twice is one entry in the slice', { skip: !url }, async () => {
+  const { pool, close, ownerId } = await fixture();
+  try {
+    const episodes = createEpisodicMemory({ pool, ownerId });
+    const first = await turn(pool, ownerId, {
+      asked: 'Where is the memory record kept',
+      answered: 'In Postgres.',
+    });
+    const second = await turn(pool, ownerId, {
+      asked: 'Where is the memory record kept',
+      answered: 'In memory_episodes.',
+    });
+    await episodes.record(first.turnId);
+    await episodes.record(second.turnId);
+
+    const found = await episodes.recall({ query: 'where is the memory record kept' });
+    assert.equal(found.episodes.length, 1, 'one piece of history, not two');
+    assert.equal(found.complete, false, 'the slice says it left a duplicate out');
+  } finally {
+    await close();
+  }
+});

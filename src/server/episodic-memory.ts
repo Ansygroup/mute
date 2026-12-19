@@ -159,6 +159,18 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
     const turn = rows[0];
     if (!turn) return false;
     const files = (turn.files ?? []).slice(0, 40);
+    // A turn that touched no project file still belongs to the thread it ran in: the thread's
+    // most recent project is the turn's project, so work on a project is not lost just because
+    // this particular turn only talked about it.
+    let project = projectOf(files);
+    if (!project && turn.thread_id) {
+      const previous = await pool.query<{ project: string }>(
+        `SELECT project FROM memory_episodes
+         WHERE owner_id=$1 AND thread_id=$2 AND project<>'' ORDER BY at DESC LIMIT 1`,
+        [ownerId, turn.thread_id],
+      );
+      project = previous.rows[0]?.project ?? '';
+    }
     await pool.query(
       `INSERT INTO memory_episodes(
          id,owner_id,turn_id,thread_id,project,asked,answered,tools,files,
@@ -172,7 +184,7 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
         ownerId,
         turn.id,
         turn.thread_id,
-        projectOf(files),
+        project,
         turn.prompt.slice(0, episodeAskChars),
         (turn.reply_text ?? '').slice(0, episodeAnswerChars),
         turn.tools ?? [],
@@ -194,10 +206,17 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
   async function recordPending({ hours = 24 * 7, limit = 20 } = {}) {
     const { rows } = await pool.query<{ id: string }>(
       `SELECT u.id FROM turns u
-       WHERE u.owner_id=$1 AND u.status IN ('succeeded','failed','cancelled','waiting')
-         AND u.finished_at IS NOT NULL AND u.finished_at > now() - make_interval(hours => $2)
+       WHERE u.owner_id=$1
+         AND (
+           (u.status IN ('succeeded','failed','cancelled','waiting')
+             AND u.finished_at IS NOT NULL AND u.finished_at > now() - make_interval(hours => $2))
+           -- A turn killed before it could finish never gets a finished_at. Ten minutes after
+           -- it started, the next boot records what it asked and what it touched.
+           OR (u.status='running' AND u.created_at < now() - interval '10 minutes'
+             AND u.created_at > now() - make_interval(hours => $2))
+         )
          AND NOT EXISTS (SELECT 1 FROM memory_episodes e WHERE e.owner_id=u.owner_id AND e.turn_id=u.id)
-       ORDER BY u.finished_at DESC LIMIT $3`,
+       ORDER BY COALESCE(u.finished_at,u.created_at) DESC LIMIT $3`,
       [ownerId, hours, limit],
     );
     let written = 0;
@@ -263,10 +282,20 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
       rows = (await pool.query<EpisodeRow>(statement(ranked), [ownerId, '', project, limit])).rows;
     }
     const totalMatches = Number(rows[0]?.total ?? 0);
+    // Asking the same thing twice is two turns but one piece of history. The slice keeps the
+    // best-ranked copy of each request, so the budget is spent on distinct work, and it says
+    // the slice was cut rather than pretending the duplicates were never there.
+    const seen = new Set<string>();
+    const unique = rows.filter((row) => {
+      const key = row.asked.toLowerCase().replace(/\s+/g, ' ').trim();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     const episodes: Episode[] = [];
     let used = 0;
-    let complete = true;
-    for (const row of rows) {
+    let complete = unique.length === rows.length;
+    for (const row of unique) {
       if (episodes.length >= limit) {
         complete = false;
         break;

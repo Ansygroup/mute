@@ -1127,6 +1127,9 @@ async function initializeApplication(
   const pendingCalls = createPendingCalls({ pool, ownerId });
   const toolUsage = createToolUsage({ pool, ownerId });
   const episodic = createEpisodicMemory({ pool, ownerId });
+  // A process that stopped mid-turn leaves a turn with no episode. Boot fills it in, so the
+  // record has no hole waiting for the owner's next message.
+  void episodic.recordPending().catch(() => 0);
   await ledger.initialize();
   await pendingCalls.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
@@ -1454,6 +1457,7 @@ async function initializeApplication(
       return retireScheduleConfirmations(client, id, waitForSend);
     },
     memory,
+    episodes: episodic,
     learnedSkills,
     models: adapters.models,
     localFilesAvailable: Boolean(adapters.trash),
