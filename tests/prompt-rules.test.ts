@@ -206,6 +206,11 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
   },
   { rule: 'cards over Markdown lists', mode: 'chat', matches: /Use cards over Markdown lists/i },
   {
+    rule: 'a greeting is answered without a tool call',
+    mode: 'chat',
+    matches: /A greeting, thanks or small talk is answered directly, with no tool call/i,
+  },
+  {
     rule: 'the compact prompt keeps the save rule',
     mode: 'guide',
     matches: /Only memory_learn writes notes from owner messages/i,
@@ -223,5 +228,5 @@ test('the prompt points at the guide for a rule that moved', () => {
 
 test('the rule list covers every mode of the prompt', () => {
   assert.ok(prompts.chat.length > 0 && prompts.task.length > 0 && prompts.background.length > 0);
-  assert.equal(rules.length, 40);
+  assert.equal(rules.length, 41);
 });
