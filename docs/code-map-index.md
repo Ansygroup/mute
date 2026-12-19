@@ -84,3 +84,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `POST /api/initiative/sweep` — how to run the sweep today, by hand, and what it answers. Ask: how do I make the initiative layer look at the data right now? §22
 - `src/providers/deskdive/session.ts` — the desktop hand: one MCP child per turn, six tools, a timeout that kills it. Ask: how does Mute click on a real screen? §23
 - `src/runtime/desktop-tools.ts` — the six desktop tools behind `MUTE_DESKTOP_HAND`, off by default. Ask: can the model see the desktop tools, and who decided that? §23
+- `src/server/follow-ups.ts` — the follow-up record: state, whose turn, what it waits on, what was done, and when to look again. Ask: where does an open request live until it closes? §27
