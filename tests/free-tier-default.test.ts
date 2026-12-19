@@ -71,12 +71,12 @@ test('every provider in the shipped chain states its training policy', () => {
     freeTierChain
       .filter((provider) => provider.trainingPolicy === 'unknown')
       .map(({ name }) => name),
-    ['freellmapi', 'flm', 'pollinations'],
+    ['flm', 'freellmapi', 'pollinations'],
     'the providers whose terms are not recorded yet',
   );
   assert.deepEqual(
     freeTierChain.filter((provider) => provider.trainingPolicy === 'yes').map(({ name }) => name),
-    ['nvidia', 'gemini'],
+    ['gemini', 'nvidia'],
     'the providers that may train on what they receive',
   );
 });
