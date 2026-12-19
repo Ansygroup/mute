@@ -103,7 +103,11 @@ test('an ask rule returns a confirmation and authorises nothing', async (t) => {
     'an ask rule must not produce an authorising basis',
   );
   assert.deepEqual(seen.used(), [], 'an ask rule must not record a use');
-  assert.equal(seen.touchedTurn(), false, 'an ask rule must not mark the turn as an outside action');
+  assert.equal(
+    seen.touchedTurn(),
+    false,
+    'an ask rule must not mark the turn as an outside action',
+  );
 });
 
 test('an allow rule authorises the action and records the use', async (t) => {
