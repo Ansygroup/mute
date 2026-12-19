@@ -22,7 +22,7 @@ export function windowsInstallCommand({
   const script = [
     "$ErrorActionPreference = 'Stop'",
     'Wait-Process -Id ([int]$env:NOD_UPDATE_PID) -Timeout 300 -ErrorAction SilentlyContinue',
-    `$installer = Start-Process -FilePath (Join-Path $env:NOD_UPDATE_DIRECTORY 'nod-Setup-x64.exe') -ArgumentList ('/S /D=' + $env:NOD_UPDATE_TARGET) -Wait -PassThru`,
+    `$installer = Start-Process -FilePath (Join-Path $env:NOD_UPDATE_DIRECTORY 'mute-Setup-x64.exe') -ArgumentList ('/S /D=' + $env:NOD_UPDATE_TARGET) -Wait -PassThru`,
     'if ($installer.ExitCode -ne 0) { exit $installer.ExitCode }',
     "if ($env:NOD_UPDATE_RELAUNCH -eq '1') { Start-Process -FilePath (Join-Path $env:NOD_UPDATE_TARGET 'nod.exe') }",
   ].join('\n');

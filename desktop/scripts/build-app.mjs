@@ -168,7 +168,7 @@ for (const size of [16, 32, 64, 128, 256, 512, 1024]) {
     '-z',
     String(size),
     String(size),
-    join(desktop, 'assets', 'nod-macos.png'),
+    join(desktop, 'assets', 'mute-macos.png'),
     '--out',
     join(iconset, filename),
   ]);

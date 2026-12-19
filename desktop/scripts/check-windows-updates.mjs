@@ -297,7 +297,7 @@ app.whenReady().then(async () => {
         `/DAPP_DIR=${application}`,
         `/DOUTPUT=${installers[version]}`,
         `/DVERSION=${version}`,
-        `/DICON=${join(repository, 'desktop/assets/nod.ico')}`,
+        `/DICON=${join(repository, 'desktop/assets/mute.ico')}`,
         join(repository, 'desktop/scripts/windows-installer.nsi'),
       ],
       { timeout: 600_000 },

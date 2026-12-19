@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BrandMark } from './brand';
+import { BrandMark, BrandWord } from './brand';
 
 // The conversation screen's own chrome, and the only chrome it has: one small brand line at the
 // Top, the conversation itself, and one Settings line at the bottom. No rail, no search, no report
@@ -17,7 +17,9 @@ export function ConversationFrame({
         <span className="conversation-brand-glyph" aria-hidden="true">
           <BrandMark />
         </span>
-        <span className="conversation-brand-name">Mute</span>
+        <span className="conversation-brand-word">
+          <BrandWord />
+        </span>
       </header>
       <div className="conversation-body">{children}</div>
       <footer className="conversation-settings">

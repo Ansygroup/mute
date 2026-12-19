@@ -1,5 +1,10 @@
 # Mute
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/mute-lockup-dark.svg">
+  <img src="docs/assets/mute-lockup.svg" alt="Mute" width="220">
+</picture>
+
 Mute is a personal agent that runs on your own machine and works through a real browser and a
 workspace of its own. It takes a task in plain language, plans it, and asks for your approval
 before it sends, books, buys or changes anything on your behalf.

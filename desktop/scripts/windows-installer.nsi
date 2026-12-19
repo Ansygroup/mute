@@ -1,10 +1,10 @@
 Unicode true
 !include "MUI2.nsh"
 !include "x64.nsh"
-Name "Nod"
+Name "Mute"
 OutFile "${OUTPUT}"
-InstallDir "$LOCALAPPDATA\Programs\nod"
-InstallDirRegKey HKCU "Software\nod" "InstallDir"
+InstallDir "$LOCALAPPDATA\Programs\Mute"
+InstallDirRegKey HKCU "Software\Mute" "InstallDir"
 RequestExecutionLevel user
 SetCompressor /SOLID zlib
 !ifdef SIGNER
@@ -24,13 +24,13 @@ AutoCloseWindow true
 
 Function .onInit
   ${IfNot} ${IsNativeAMD64}
-    MessageBox MB_ICONSTOP "Sorry, Nod requires Windows 11 on an Intel or AMD x64 computer. Windows on Arm is not supported." /SD IDOK
+    MessageBox MB_ICONSTOP "Sorry, Mute requires Windows 11 on an Intel or AMD x64 computer. Windows on Arm is not supported." /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}
   ReadRegStr $0 HKLM "Software\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
   ${If} $0 < 22000
-    MessageBox MB_ICONSTOP "Sorry, Nod requires Windows 11 or later." /SD IDOK
+    MessageBox MB_ICONSTOP "Sorry, Mute requires Windows 11 or later." /SD IDOK
     SetErrorLevel 1
     Abort
   ${EndIf}
@@ -38,19 +38,19 @@ FunctionEnd
 
 Function .onInstSuccess
   IfSilent installed
-  Exec '"$INSTDIR\nod.exe"'
+  Exec '"$INSTDIR\mute.exe"'
   installed:
 FunctionEnd
 
 Function CheckInstallDirectory
-  IfFileExists "$INSTDIR\.nod-installation" directory_ready
+  IfFileExists "$INSTDIR\.mute-installation" directory_ready
   FindFirst $0 $1 "$INSTDIR\*"
   directory_next:
     StrCmp $1 "" directory_empty
     StrCmp $1 "." directory_continue
     StrCmp $1 ".." directory_continue
     FindClose $0
-    MessageBox MB_ICONSTOP "Choose an empty folder for Nod. The selected folder contains other files." /SD IDOK
+    MessageBox MB_ICONSTOP "Choose an empty folder for Mute. The selected folder contains other files." /SD IDOK
     SetErrorLevel 1
     Abort
   directory_continue:
@@ -64,38 +64,38 @@ Function CheckInstallDirectory
 FunctionEnd
 
 !macro CLOSE_NOD UN
-Function ${UN}CloseNod
-  IfFileExists "$INSTDIR\nod.exe" 0 nod_closed
+Function ${UN}CloseMute
+  IfFileExists "$INSTDIR\mute.exe" 0 nod_closed
   StrCpy $1 0
   nod_check:
     ClearErrors
-    FileOpen $0 "$INSTDIR\nod.exe" a
+    FileOpen $0 "$INSTDIR\mute.exe" a
     IfErrors nod_running
     FileClose $0
     Goto nod_closed
   nod_running:
     IntCmp $1 0 0 nod_wait nod_wait
-    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Nod is still running. Select OK to quit Nod and continue." /SD IDOK IDOK nod_quit
+    MessageBox MB_OKCANCEL|MB_ICONINFORMATION "Mute is still running. Select OK to quit Mute and continue." /SD IDOK IDOK nod_quit
     SetErrorLevel 1
     Abort
   nod_quit:
-    DetailPrint "Waiting for Nod to quit..."
-    Exec '"$INSTDIR\nod.exe" --quit'
+    DetailPrint "Waiting for Mute to quit..."
+    Exec '"$INSTDIR\mute.exe" --quit'
   nod_wait:
     IntOp $1 $1 + 1
     IntCmp $1 240 nod_stuck 0 nod_stuck
     Sleep 500
     Goto nod_check
   nod_stuck:
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Nod is still running. Select its icon at the right of the taskbar, choose Quit Nod, then select Retry." /SD IDCANCEL IDRETRY nod_retry
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Mute is still running. Select its icon at the right of the taskbar, choose Quit Mute, then select Retry." /SD IDCANCEL IDRETRY nod_retry
     SetErrorLevel 1
     Abort
   nod_retry:
     StrCpy $1 1
     Goto nod_check
   nod_closed:
-  System::Call 'Kernel32::SetEnvironmentVariable(t "NOD_INSTALL_DIR", t "$INSTDIR")i'
-  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process -Filter 'Name=''postgres.exe''' | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$env:NOD_INSTALL_DIR + '\', 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
+  System::Call 'Kernel32::SetEnvironmentVariable(t "MUTE_INSTALL_DIR", t "$INSTDIR")i'
+  nsExec::Exec `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-CimInstance Win32_Process -Filter 'Name=''postgres.exe''' | Where-Object { $$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$env:MUTE_INSTALL_DIR + '\', 'OrdinalIgnoreCase') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }"`
   Pop $0
   ClearErrors
 FunctionEnd
@@ -103,13 +103,13 @@ FunctionEnd
 !insertmacro CLOSE_NOD ""
 !insertmacro CLOSE_NOD "un."
 
-Section "nod"
+Section "Mute"
   Call CheckInstallDirectory
-  Call CloseNod
+  Call CloseMute
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  FileOpen $0 "$INSTDIR\.nod-installation" w
-  FileWrite $0 "nod-win32-x64"
+  FileOpen $0 "$INSTDIR\.mute-installation" w
+  FileWrite $0 "mute-win32-x64"
   FileClose $0
   IfErrors 0 directory_marked
     SetErrorLevel 1
@@ -121,27 +121,27 @@ Section "nod"
     ClearErrors
     Rename "$INSTDIR\resources" "$INSTDIR\previous-resources"
     IfErrors 0 resources_moved
-      MessageBox MB_ICONSTOP "Nod could not replace the files of its previous version. Close any program that has files open in the Nod folder, then run this installer again." /SD IDOK
+      MessageBox MB_ICONSTOP "Mute could not replace the files of its previous version. Close any program that has files open in the Mute folder, then run this installer again." /SD IDOK
       SetErrorLevel 1
       Abort
   resources_moved:
   File /r "${APP_DIR}\*"
   Rename "$INSTDIR\previous-resources\engine\windows-runtime\guest.tar.gz" "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz"
   RMDir /r "$INSTDIR\previous-resources"
-  IfFileExists "$EXEDIR\nod-Runtime-win32-x64.tar.gz" 0 runtime_copied
+  IfFileExists "$EXEDIR\mute-Runtime-win32-x64.tar.gz" 0 runtime_copied
     ClearErrors
-    CopyFiles /SILENT "$EXEDIR\nod-Runtime-win32-x64.tar.gz" "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz"
+    CopyFiles /SILENT "$EXEDIR\mute-Runtime-win32-x64.tar.gz" "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz"
     IfErrors 0 runtime_copied
-      MessageBox MB_ICONSTOP "Nod could not copy its runtime. Check free disk space, then run this installer again." /SD IDOK
+      MessageBox MB_ICONSTOP "Mute could not copy its runtime. Check free disk space, then run this installer again." /SD IDOK
       SetErrorLevel 1
       Abort
   runtime_copied:
-  CreateDirectory "$SMPROGRAMS\Nod"
-  CreateShortcut "$SMPROGRAMS\Nod\Nod.lnk" "$INSTDIR\nod.exe"
-  CreateShortcut "$SMPROGRAMS\Nod\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$DESKTOP\Nod.lnk" "$INSTDIR\nod.exe"
-  WriteRegStr HKCU "Software\nod" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "DisplayName" "Nod"
+  CreateDirectory "$SMPROGRAMS\Mute"
+  CreateShortcut "$SMPROGRAMS\Mute\Mute.lnk" "$INSTDIR\mute.exe"
+  CreateShortcut "$SMPROGRAMS\Mute\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
+  CreateShortcut "$DESKTOP\Mute.lnk" "$INSTDIR\mute.exe"
+  WriteRegStr HKCU "Software\Mute" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "DisplayName" "Mute"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "Publisher" "n8n GmbH"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "UninstallString" '"$INSTDIR\Uninstall.exe"'
@@ -150,15 +150,15 @@ Section "nod"
 SectionEnd
 
 Section "Uninstall"
-  Call un.CloseNod
+  Call un.CloseMute
   SetShellVarContext current
-  Delete "$DESKTOP\Nod.lnk"
-  Delete "$SMPROGRAMS\Nod\Nod.lnk"
-  Delete "$SMPROGRAMS\Nod\Uninstall.lnk"
-  RMDir "$SMPROGRAMS\Nod"
-  IfFileExists "$INSTDIR\.nod-installation" 0 files_removed
+  Delete "$DESKTOP\Mute.lnk"
+  Delete "$SMPROGRAMS\Mute\Mute.lnk"
+  Delete "$SMPROGRAMS\Mute\Uninstall.lnk"
+  RMDir "$SMPROGRAMS\Mute"
+  IfFileExists "$INSTDIR\.mute-installation" 0 files_removed
     RMDir /r "$INSTDIR"
   files_removed:
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod"
-  DeleteRegKey HKCU "Software\nod"
+  DeleteRegKey HKCU "Software\Mute"
 SectionEnd

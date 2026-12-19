@@ -900,12 +900,12 @@ repository; step one is the transport and nothing else.
 - `.github/workflows/windows-client.yml` — the proof, on `windows-latest` with a stable Rust
   toolchain, `cargo test` in `windows-client/`. It runs only when the crate or its workflow changes,
   so an unrelated merge does not spend a Windows runner.
-- `.github/workflows/windows-build.yml` — the download a person clicks, from a `mute-win-*` tag.
+- `.github/workflows/windows-build.yml` — the download a person clicks, from a `mute-v*` tag.
   An Ubuntu job builds the Linux runtime guest with Docker (`pnpm run desktop:windows:prepare`,
   because `desktop/scripts/build-windows.mjs` refuses to run anywhere but Windows x64), and a
   `windows-latest` job builds the app, the Go transport and the NSIS installer
-  (`pnpm run desktop:windows:build`, `makensis` from Chocolatey) and publishes `nod-Setup-x64.exe`,
-  `nod-Runtime-win32-x64.tar.gz`, `SHA256SUMS` and `release-win32-x64.json` on that tag's release.
+  (`pnpm run desktop:windows:build`, `makensis` from Chocolatey) and publishes `mute-Setup-x64.exe`,
+  `mute-Runtime-win32-x64.tar.gz`, `SHA256SUMS` and `release-win32-x64.json` on that tag's release.
   The build is unsigned, so SmartScreen warns once on the first run.
 
 ---

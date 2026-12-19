@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 const backgroundSwitch = '--background';
 const flatpak = () => process.env.FLATPAK_ID === 'io.n8n.Nod';
 const autostartEntry = (background = true) =>
-  `[Desktop Entry]\nType=Application\nName=Nod\nExec=${flatpak() ? 'flatpak run io.n8n.Nod' : 'nod'}${background ? ` ${backgroundSwitch}` : ''}\n${flatpak() ? 'X-Flatpak=io.n8n.Nod\n' : ''}`;
+  `[Desktop Entry]\nType=Application\nName=Mute\nExec=${flatpak() ? 'flatpak run io.n8n.Nod' : 'mute'}${background ? ` ${backgroundSwitch}` : ''}\n${flatpak() ? 'X-Flatpak=io.n8n.Nod\n' : ''}`;
 const autostartPath = () =>
   join(
     (flatpak() ? process.env.HOST_XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME) ||
