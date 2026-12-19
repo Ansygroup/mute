@@ -945,3 +945,29 @@ owner an HTTP code.
   caller before the decision, so the next hop still answers the same turn.
 - `tests/reply-error.test.ts` — an error as the whole reply is a failure, in all three shapes; a real
   answer that talks about an error is not; a long reply that opens with `Error:` is an answer.
+
+---
+
+## 30. Recorded 2026-12-19: api-anything as the optional read layer
+
+API Anything (`goodnight000/api-anything`, MIT, npm `api-anything`) turns a site's own traffic into
+a read an agent can call as JSON. The owner's measured reason: reading a page costs 380 ms against
+3.13 s through the browser, and less of it reaches the model's context. It is optional, behind a
+flag, and not part of the main path until it is measured there.
+
+- `src/server/api-anything/index.ts` — the owner's rules in one place. `apiAnythingArgs` builds the
+  argv for `serve`, `mcp`, `call` and `setup`: the version is pinned to `0.8.0`, `serve` and `mcp`
+  always carry `--no-learn`, `setup` always carries `--no-share`, and a write, a sign-in, a cookie
+  import or a share (`--allow-writes`, `login`, `import`, `--cookies`, `--share`, `--learn`) is
+  refused by name rather than filtered out, so a caller that asks for one hears about it.
+  `planAfterCall` turns one answer into the next step: a drift is a re-learn and never a retry,
+  because retrying the same learned operation against a changed site fails the same way and spends
+  another request; a plain failure is reported as it is; an answer is an answer.
+- `tests/api-anything.test.ts` — the two rules the owner asked to be tested: every server this build
+  starts is read-only and pinned, and a drift is a re-learn, not a retry. Also: setup shares nothing
+  and never signs in, a refused flag is refused by name, and a call carries its site and operation.
+
+Measured from this sandbox on 2026-12-19, api-anything 0.8.0, one call: `call hacker-news search
+query=sqlite --fields title,url --max-tier 1` answered 30 rows, the tool reported `ms: 900`, and the
+wall clock was 1.038 s including Node startup. That is api-anything's own number, not a comparison:
+the browser figure above is the owner's measurement, not one taken here.
