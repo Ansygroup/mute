@@ -977,6 +977,11 @@ export function registerFreeTierGateway(
         return reply.code(503).type('application/json').send(triedBody(attempted, coolingFor));
       }
       let route = pickRoute(untried, state, Date.now(), pickOptions);
+      // A personal proxy answering is a fact about the turn, so it is named in the log every time:
+      // The share of replies served from a proxy rather than an official free tier is otherwise
+      // Invisible.
+      if (route?.provider.name === 'flm')
+        console.info(`[free-tier] served by flm ${route.provider.model} (personal proxy, keyless)`);
       if (route && attemptClass(route.provider) === 'keyless' && !keyedRetryTaken) {
         const keyed = keyedRetryRoute(
           fitting,
