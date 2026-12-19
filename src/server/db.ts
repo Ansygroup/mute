@@ -1,6 +1,7 @@
 import { logFailure } from './failure-log.ts';
 import pg from 'pg';
 import { databaseUrl, ownerId } from './config.ts';
+import { episodesSchema } from './episodic-memory.ts';
 import { locksTable } from './locks.ts';
 import { preferencesTableSql, preferencesUpgradeSql } from './schema.ts';
 import { transaction } from './transaction.ts';
@@ -173,6 +174,7 @@ export async function initializeDatabase() {
       hidden_at timestamptz
     );
     ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_quote text;
+    ${episodesSchema}
     CREATE TABLE IF NOT EXISTS feedback_drafts (
       id uuid PRIMARY KEY, owner_id text NOT NULL, thread_id uuid NOT NULL,
       summary text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()

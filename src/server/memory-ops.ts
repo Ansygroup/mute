@@ -5,6 +5,7 @@ import {
   areaEntries,
   fits,
   factSchema,
+  fold,
   foldQuote,
   line,
   lines,
@@ -46,6 +47,29 @@ const reflectOp = z.discriminatedUnion('op', [
 const union = (...lists: string[][]) => [...new Set(lists.flat())].slice(-5);
 
 export type Rejection = 'invalid' | 'source' | 'quote' | 'secret' | 'full';
+
+/**
+ * What a note is about, as a key two notes can share.
+ *
+ * A note is one declarative fact, and the model writes most of them with their subject before a
+ * colon ("Delivery address: 12 Nile St"). That subject is the key. A note without a colon uses
+ * its first three significant words, and a key shorter than two words is never used: a single
+ * word is a topic, not a subject, and superseding on it would archive unrelated notes.
+ *
+ * The rule this serves: a contradicted note is superseded, not duplicated. Two notes about the
+ * same subject in the same area cannot both be current, so the newer one wins and the older one
+ * moves to the archive with the replacement's path, instead of the index showing both.
+ */
+export function subjectKey(text: string) {
+  const head = (text.split('\n').find((row) => row.trim()) ?? '').trim();
+  const colon = head.indexOf(':');
+  const subject = colon > 0 && colon <= 60 ? head.slice(0, colon) : head;
+  return fold(subject)
+    .split(/[^a-z0-9\u0600-\u06ff]+/)
+    .filter((word) => word.length > 1 || /\d/.test(word))
+    .slice(0, 3)
+    .join(' ');
+}
 
 export function applyOps(
   tree: Tree,
@@ -104,8 +128,19 @@ export function applyOps(
       continue;
     }
     if (origin === 'inferred' && op.sensitive && !tree.sensitive) continue;
-    const match = areaEntries(tree, op.area).find((entry) => same(entry.text, op.text));
     const previous = { entries: tree.entries, archive: tree.archive, applied: applied.length };
+    const match = areaEntries(tree, op.area).find((entry) => same(entry.text, op.text));
+    // The note this one contradicts, if any: the same subject in the same area. An inferred
+    // note never supersedes what the owner stated; a stated note supersedes either.
+    const subject = subjectKey(op.text);
+    const prior =
+      match || subject.split(' ').length < 2
+        ? undefined
+        : areaEntries(tree, op.area).find(
+            (entry) =>
+              subjectKey(entry.text) === subject &&
+              (origin === 'stated' || entry.origin === 'inferred'),
+          );
     let entry: Entry;
     if (match) {
       if (origin === 'inferred' && match.origin !== 'inferred') continue;
@@ -120,7 +155,9 @@ export function applyOps(
     } else {
       entry = {
         area: op.area,
-        slug: slugFor(tree, op.area, op.slug),
+        // A replacement keeps the address it replaces, so the path in the index and in every
+        // citation still points at the fact rather than at one version of it.
+        slug: prior ? prior.slug : slugFor(tree, op.area, op.slug),
         text: op.text,
         ...(op.abstract ? { abstract: op.abstract } : {}),
         origin,
@@ -131,6 +168,10 @@ export function applyOps(
         ...(op.fact ? { fact: op.fact } : {}),
       };
       tree.entries = [...tree.entries, entry];
+      if (prior) {
+        archive(tree, prior, 'superseded', now, pathOf(entry));
+        applied.push({ operation: 'archive', path: prior, text: prior.text });
+      }
     }
     replace(op, pathOf(entry));
     if (!fits(tree)) {
