@@ -18,8 +18,13 @@ export interface LoopOptions {
   vadPath: string;
   stt: Transcriber;
   tts: Tts;
-  /** Silence that closes a turn. 300 ms is the fast setting, 700 ms is Mute's gate today. */
+  /** Silence that closes a short turn. */
   endSilenceMs?: number;
+  /** Silence that closes a long one: a reader breathes, and a breath is not the end. */
+  longEndSilenceMs?: number;
+  /** How far the turn may stretch for an unfinished sentence, and by how much each time. */
+  maxExtendMs?: number;
+  extendByMs?: number;
   /** Silence after which speech to text starts early, so it is done when the turn closes. */
   speculativeSilenceMs?: number;
   /** A turn only counts as a request when it starts with the wake word. */
@@ -80,9 +85,17 @@ export async function runFrames(
   frames: AsyncIterable<Float32Array>,
   options: LoopOptions,
 ): Promise<LoopRun> {
-  const endSilenceMs = options.endSilenceMs ?? 300;
+  const shortWindowMs = options.endSilenceMs ?? 400;
+  const longWindowMs = options.longEndSilenceMs ?? 800;
+  const maxExtendMs = options.maxExtendMs ?? 1600;
+  const extendByMs = options.extendByMs ?? 400;
+  /** The window grows with the turn: a two-second request gets 400 ms, a twelve-second one 800. */
+  const windowFor = (turnMs: number) => {
+    const ramp = Math.max(0, Math.min(1, (turnMs - 3000) / 9000));
+    return shortWindowMs + (longWindowMs - shortWindowMs) * ramp;
+  };
   const speculativeSilenceMs = options.speculativeSilenceMs ?? 120;
-  const vad = new SileroVad(options.vadPath, { endSilenceMs });
+  const vad = new SileroVad(options.vadPath, { endSilenceMs: shortWindowMs });
   await vad.init();
   const turns: TurnReport[] = [];
   const started = performance.now();
@@ -98,6 +111,7 @@ export async function runFrames(
   let pendingAtSilenceMs = 0;
   let lastFrameAt = performance.now();
   let maxFrameGapMs = 0;
+  let extensionMs = 0;
 
   for await (const chunk of frames) {
     const now = performance.now();
@@ -146,7 +160,19 @@ export async function runFrames(
       if (settled) pendingResolved = settled;
     }
 
-    if (silenceMs < endSilenceMs) continue;
+    const turnMs = (frame - speechStartFrame + 1) * FRAME_MS;
+    const windowMs = windowFor(turnMs) + extensionMs;
+    if (silenceMs < windowMs) continue;
+
+    // The window closed. If the sentence is still unfinished, a breath is not the end:
+    // Read what has been heard so far and keep listening, up to a cap.
+    if (extensionMs < maxExtendMs) {
+      const heard = pendingResolved?.text ?? (await options.stt.transcribe(concat(buffer))).text;
+      if (unfinished(heard)) {
+        extensionMs += extendByMs;
+        continue;
+      }
+    }
 
     // The turn is over.
     speaking = false;
@@ -154,30 +180,31 @@ export async function runFrames(
     let transcript: string;
     let sttAfterEndMs = 0;
     let sttSavedMs = 0;
-    let sttReadyMs = endSilenceMs;
+    let sttReadyMs = windowMs;
     if (pendingResolved) {
       transcript = pendingResolved.text;
       sttSavedMs = pendingResolved.ms;
       // The early transcript started `pendingAtSilenceMs` into the silence and took
       // This long, so it was ready at that point on the clock the person feels.
-      sttReadyMs = Math.max(endSilenceMs, pendingAtSilenceMs + pendingResolved.ms);
+      sttReadyMs = Math.max(windowMs, pendingAtSilenceMs + pendingResolved.ms);
     } else if (pending && !pendingStale) {
       const waitedAt = performance.now();
       const result = await pending;
       sttAfterEndMs = performance.now() - waitedAt;
       transcript = result.text;
       sttSavedMs = Math.max(0, result.ms - sttAfterEndMs);
-      sttReadyMs = endSilenceMs + sttAfterEndMs;
+      sttReadyMs = windowMs + sttAfterEndMs;
     } else {
       const result = await options.stt.transcribe(concat(buffer));
       sttAfterEndMs = result.ms;
       transcript = result.text;
-      sttReadyMs = endSilenceMs + result.ms;
+      sttReadyMs = windowMs + result.ms;
     }
     pending = undefined;
     pendingResolved = undefined;
     pendingStale = false;
     buffer = [];
+    extensionMs = 0;
 
     const wake = matchWake(transcript);
     const wanted = options.wakeRequired === false ? true : wake.heard;
@@ -185,7 +212,7 @@ export async function runFrames(
       transcript,
       wake,
       speechMs,
-      endSilenceMs,
+      endSilenceMs: Math.round(windowMs),
       sttAfterEndMs,
       sttSavedMs,
       sttReadyMs,
@@ -226,6 +253,81 @@ export async function runFrames(
     vadFrames: vad.frames,
     maxFrameGapMs,
   };
+}
+
+/**
+ * The words that mean a sentence is still going: a breath after "and" or "اللي" is a
+ * breath in the middle of a thought, not the end of one.
+ */
+const DANGLING = new Set([
+  'and',
+  'but',
+  'or',
+  'so',
+  'because',
+  'which',
+  'that',
+  'with',
+  'without',
+  'to',
+  'of',
+  'in',
+  'on',
+  'at',
+  'for',
+  'from',
+  'the',
+  'a',
+  'an',
+  'is',
+  'are',
+  'was',
+  'were',
+  'as',
+  'than',
+  'then',
+  'if',
+  'when',
+  'while',
+  'his',
+  'her',
+  'their',
+  'its',
+  'my',
+  'your',
+  'و',
+  'أو',
+  'لكن',
+  'لأن',
+  'اللي',
+  'إن',
+  'أن',
+  'مع',
+  'في',
+  'على',
+  'من',
+  'إلى',
+  'عن',
+  'ده',
+  'دي',
+  'ال',
+  'كان',
+  'كانت',
+  'هو',
+  'هي',
+  'انا',
+  'أنا',
+]);
+
+/** True when the transcript stops on a word that cannot end a sentence. */
+export function unfinished(transcript: string): boolean {
+  const words = transcript
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const last = words.at(-1);
+  return last ? DANGLING.has(last) : false;
 }
 
 /** A provider that only answers with the whole message at once. */
