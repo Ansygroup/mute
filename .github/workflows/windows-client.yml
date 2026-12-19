@@ -1,0 +1,29 @@
+name: windows-client
+
+# The Windows hand compiles and its transport is proved on a Windows runner, because that is the
+# only place this repository can compile it: the Linux boxes have no Rust toolchain, and a hand that
+# was never built is not a hand.
+
+on:
+  pull_request:
+    paths:
+      - 'windows-client/**'
+      - '.github/workflows/windows-client.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'windows-client/**'
+
+concurrency:
+  group: windows-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-client:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build and test the transport
+        working-directory: windows-client
+        run: cargo test

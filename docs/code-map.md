@@ -858,3 +858,30 @@ turn it is.
   refused; a blocked request keeps its reason and hands the turn to the owner; resuming clears what it
   waited on; closing keeps the summary as the last step and a closed record refuses another step or a
   second close; and `dueFollowUps` returns only what has come due, oldest check first.
+
+---
+
+## 28. Recorded 2026-12-19: the Windows hand, step one
+
+The Windows client is the hands on a Windows machine, and the brain talks to it over the one
+interface that already exists: MCP over stdio, the same six tool names the Linux hand declares, so
+the run path does not branch on the platform. The plan is `windows-client/PLAN.md` in this
+repository; step one is the transport and nothing else.
+
+- `windows-client/` — a Rust crate, `mute-windows-hand`. `src/lib.rs` is the protocol: `handle_line`
+  parses one JSON-RPC object and returns at most one line, `handle` answers `initialize`,
+  `tools/list` and `tools/call`, and every other method is refused by name with `-32601`. A
+  notification with no id gets no reply, and a line that is not JSON gets no reply: a client that
+  answers everything is a client that confuses the caller. `TOOLS` is the six names the brain knows,
+  and a name outside it is an error result rather than a new tool, because a seventh name would be
+  invisible to the runtime rather than useful. `src/main.rs` is the stdio loop and holds no logic.
+  Every tool answers `not implemented in this build` for now: this change is the transport, and the
+  screen work arrives behind the same names.
+- `windows-client/tests/protocol.rs` — nine cases with no screen and no Windows machine: the version
+  and server name, exactly the six tool names in order, a description and an object schema on every
+  tool, an unknown method refused by name, a notification and a non-JSON line answered with nothing,
+  a JSON line answered with exactly one line, an unknown tool as an error result, and a known tool
+  saying plainly that this build does not do it yet.
+- `.github/workflows/windows-client.yml` — the proof, on `windows-latest` with a stable Rust
+  toolchain, `cargo test` in `windows-client/`. It runs only when the crate or its workflow changes,
+  so an unrelated merge does not spend a Windows runner.
