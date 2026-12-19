@@ -205,7 +205,7 @@ test('a keyed turn still ends at the keyless tier, so a mid-turn refusal has som
   assert.ok(keyed, 'the keyed connection is offered');
   const chain = await owner.candidates({
     connectionId: keyed.id,
-    modelId: keyed.models[0]!.choice.id,
+    modelId: keyed.models[0]!.id,
     effort: 'off',
   });
   const ids = chain.map((access) => access.connectionId);
