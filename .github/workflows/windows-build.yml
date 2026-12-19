@@ -1,0 +1,100 @@
+name: windows-build
+
+# Builds the Windows installer for a person who wants to click once and run it, without a terminal
+# or a toolchain. Two machines are needed and only one of them is Windows: the runtime guest is a
+# Linux image set, so it is built on Ubuntu with Docker, and the app, the Go transport and the NSIS
+# installer are built on Windows x64, which is the only place `desktop/scripts/build-windows.mjs`
+# will run. The installer and its runtime pack land on the release for the tag that started this.
+
+on:
+  push:
+    tags:
+      - 'mute-win-*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      - name: Build the Windows runtime guest
+        run: pnpm run desktop:windows:prepare
+      - name: Show what was built
+        run: ls -l .local/windows-runtime-assets && cat .local/windows-runtime-assets/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-runtime-assets
+          path: .local/windows-runtime-assets
+          retention-days: 5
+
+  installer:
+    needs: runtime
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Install NSIS
+        run: choco install nsis -y --no-progress
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir desktop install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-runtime-assets
+          path: .local/windows-runtime-assets
+      - name: Build the app, the transport and the installer
+        shell: pwsh
+        env:
+          NOD_RUNTIME_ASSETS: ${{ github.workspace }}\.local\windows-runtime-assets
+          NOD_NSIS: C:\Program Files (x86)\NSIS\makensis.exe
+        run: pnpm run desktop:windows:build
+      - name: Show what was built
+        shell: pwsh
+        run: Get-ChildItem dist/windows | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: |
+            dist/windows/nod-Setup-x64.exe
+            dist/windows/nod-Runtime-win32-x64.tar.gz
+            dist/windows/SHA256SUMS
+            dist/windows/release-win32-x64.json
+          retention-days: 14
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/windows/nod-Setup-x64.exe
+            dist/windows/nod-Runtime-win32-x64.tar.gz
+            dist/windows/SHA256SUMS
+            dist/windows/release-win32-x64.json
+          body: |
+            Mute for Windows x64, built from ${{ github.sha }}.
+
+            Run `nod-Setup-x64.exe`. It installs for the current user and starts Mute.
+
+            The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the
+            first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the
+            installer and the runtime pack.
+          fail_on_unmatched_files: true
