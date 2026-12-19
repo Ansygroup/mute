@@ -2699,7 +2699,7 @@ async function initializeApplication(
         recordVerdict: (id, verdict, evidence) =>
           initiativeActions.recordVerdict(id, verdict, evidence),
         // A contradicted matter goes back in front of the owner, and the failure is counted where
-        // the loop guard reads it.
+        // The loop guard reads it.
         reopen: (finding) => candidates.reopen(finding),
         recordFailure: (event) => createLoopStore(pool, ownerId).add(event),
       },
