@@ -6,15 +6,14 @@ umask 077
 
 # This installer serves this repository and nothing else. Mute has no published release of its own
 # Yet, so the lookup below fails closed with a plain message instead of reaching for an upstream
-# Build: before 2026-12-18 this pointed at n8n-io/nod and installed that project.
+# Build.
 #
-# FIRST-RELEASE TASK: the certificate pin below, the update-source check and the bundle-id check
-# Still carry upstream's values. Replace the pin with Mute's own signing identity and the bundle id
-# With Mute's own app id in the release that first publishes a signed Mute build, and not before:
-# Until then they are unreachable, and removing them now would leave no signature check at all.
+# FIRST-RELEASE TASK: the expected signing identity is the certificate hash in signing.txt beside
+# This script. It is empty until the release that first publishes a signed Mute build, and while it
+# Is empty the installer refuses instead of trusting any signature. Fill it in that release.
 releases='https://github.com/Ansygroup/mute/releases'
-legacy_update_source='https://internal.users.n8n.cloud/webhook/nod/desktop'
-certificate='82e4c9de30d80541d1c59c0d590537e4c0abf4a04cc34fde6217a0f9e47e1e2d'
+installer_directory=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+certificate=$(tr -d '[:space:]' < "$installer_directory/signing.txt" 2>/dev/null || true)
 temporary=''
 mounted=false
 installed=false
@@ -197,9 +196,9 @@ printf '%s\n' "$digest" | grep -Eq '^[a-f0-9]{64}$' || fail 'The download hash i
 [ "$(field "$manifest" disk.file string)" = "nod-$arch.dmg" ] || fail 'The release filename is invalid.'
 update_source=''
 if plutil -extract updateSourceUrl raw -o - "$manifest" >/dev/null 2>&1; then
-  update_source=$(field "$manifest" updateSourceUrl string)
-  [ "$update_source" = "$legacy_update_source" ] || fail 'The Nod update service does not match.'
+  fail 'This release names an update service Mute does not have.'
 fi
+[ -n "$certificate" ] || fail 'Mute has no signing identity yet, so a download cannot be verified. Build it from source with the instructions in README.md.'
 [ "$(field "$manifest" signing.certificateSha256 string)" = "$certificate" ] || fail 'The release signing identity does not match.'
 source=$(field "$manifest" source string)
 printf '%s\n' "$source" | grep -Eq '^[a-f0-9]{40}$' || fail 'The release source is invalid.'
