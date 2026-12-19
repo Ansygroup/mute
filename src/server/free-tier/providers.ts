@@ -239,6 +239,22 @@ export const freeTierChain: readonly FreeProvider[] = [
     // One of the slugs whose providers all answer "does not train" in OpenRouter's own table.
   },
   {
+    name: 'cohere',
+    // Yes: the trial terms forbid production or commercial use, and what is sent is used to
+    // Improve their service. That is why this entry is development-only and never shipped.
+    trainingPolicy: 'yes',
+    // The OpenAI-compatible path. Cohere's own /v2/chat is a different shape and the gateway speaks
+    // OpenAI, so the compatibility endpoint is the one this chain can call.
+    baseUrl: 'https://api.cohere.ai/compatibility/v1',
+    model: 'command-r7b-12-2024',
+    keyEnv: 'COHERE_API_KEY',
+    // Measured 2026-12-19 on the trial key: first byte 0.06 s, full reply 0.34 s. The trial is
+    // 1,000 calls a month for the whole account and 20 chat requests a minute, so it is a
+    // Development road and not daily volume.
+    devOnly: true,
+    streaming: true,
+  },
+  {
     name: 'pollinations',
     // Unknown: the anonymous tier's terms are not recorded here.
     trainingPolicy: 'unknown',
