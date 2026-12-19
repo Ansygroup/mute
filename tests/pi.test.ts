@@ -12602,6 +12602,10 @@ test('a turn fallback moves on after Pi gives up or at once on request errors, n
     partial: '503 Service Unavailable (HTTP 503)',
     stop: '503 Service Unavailable (HTTP 503)',
     refusal: 'The model declined to answer.',
+    // The live refusal from 2026-12-19: the write tool had landed and the next call of the same
+    // Turn was refused for the minute's ten requests.
+    perMinute:
+      'Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01ka287rsjeb7bmed909frz8jf` on requests per minute (RPM): Limit 10, Used 10, please try again in 6.1s.',
   };
   const model = (id: string) =>
     ({
@@ -12729,6 +12733,20 @@ test('a turn fallback moves on after Pi gives up or at once on request errors, n
     [0, 1],
     [1, 3],
   ]);
+
+  // Measured 2026-12-19: the tool result was already in hand, the next call was refused for the
+  // Minute's requests, and the turn has to finish on the next provider instead of dying there.
+  const afterATool = setup({
+    'fixture-work': [undefined, 'perMinute'],
+    'fixture-first': [undefined],
+  });
+  assert.equal((await afterATool.send(true)).stopReason, 'stop');
+  assert.equal((await afterATool.send(true)).stopReason, 'stop');
+  assert.deepEqual(
+    afterATool.calls.map(({ id }) => id),
+    ['fixture-work', 'fixture-work', 'fixture-first'],
+  );
+  assert.deepEqual(afterATool.moved, [[0, 1]]);
 
   const pictured = setup({ 'fixture-work': ['quota'], 'fixture-last': [undefined] });
   const image = [{ type: 'image' as const, data: 'AA==', mimeType: 'image/png' }];
