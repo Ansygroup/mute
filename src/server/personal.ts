@@ -371,7 +371,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     app.get('/api/memory', memoryView);
     // The record of what Mute did, newest first, with the turn and message each line came from.
     // A memory the owner cannot see is one he cannot check, so this is the same record the
-    // request uses, read without a query.
+    // Request uses, read without a query.
     app.get('/api/memory/episodes', async () => {
       const found = await dependencies.episodes?.recall({ query: '', limit: 20 });
       return {

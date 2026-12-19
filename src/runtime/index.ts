@@ -2517,7 +2517,7 @@ export function createAgentRuntime(dependencies: {
         await Promise.allSettled([...activeToolCalls]);
         activeTurns.delete(context.turnId);
         // What this turn was, kept for the turns that come after it. A failure here never
-        // changes the turn's outcome: the next owner turn backfills what was missed.
+        // Changes the turn's outcome: the next owner turn backfills what was missed.
         await Promise.resolve(dependencies.episodic?.record(context.turnId)).catch(() => {});
         if (!screened)
           await context

@@ -160,8 +160,8 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
     if (!turn) return false;
     const files = (turn.files ?? []).slice(0, 40);
     // A turn that touched no project file still belongs to the thread it ran in: the thread's
-    // most recent project is the turn's project, so work on a project is not lost just because
-    // this particular turn only talked about it.
+    // Most recent project is the turn's project, so work on a project is not lost just because
+    // This particular turn only talked about it.
     let project = projectOf(files);
     if (!project && turn.thread_id) {
       const previous = await pool.query<{ project: string }>(
@@ -259,7 +259,7 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
     let matched: EpisodeRecall['matched'] = query ? 'full-text' : 'recent';
     let rows = (await pool.query<EpisodeRow>(statement(ranked), values)).rows;
     // A word search misses a plural, a typo or a different word for the same thing. The
-    // fallback looks for the words themselves, and says so, rather than answering nothing.
+    // Fallback looks for the words themselves, and says so, rather than answering nothing.
     const terms = query ? words(query) : [];
     if (!rows.length && terms.length) {
       matched = 'words';
@@ -275,16 +275,16 @@ export function createEpisodicMemory(options: { pool: Pick<Pool, 'query'>; owner
       ).rows;
     }
     // Nothing matched the words, or the request named nothing the record knows. The record is
-    // still what came before this request, so the newest turns answer, exactly as the notes do
-    // when no note matches: an empty answer would claim there was nothing to remember.
+    // Still what came before this request, so the newest turns answer, exactly as the notes do
+    // When no note matches: an empty answer would claim there was nothing to remember.
     if (!rows.length) {
       matched = 'recent';
       rows = (await pool.query<EpisodeRow>(statement(ranked), [ownerId, '', project, limit])).rows;
     }
     const totalMatches = Number(rows[0]?.total ?? 0);
     // Asking the same thing twice is two turns but one piece of history. The slice keeps the
-    // best-ranked copy of each request, so the budget is spent on distinct work, and it says
-    // the slice was cut rather than pretending the duplicates were never there.
+    // Best-ranked copy of each request, so the budget is spent on distinct work, and it says
+    // The slice was cut rather than pretending the duplicates were never there.
     const seen = new Set<string>();
     const unique = rows.filter((row) => {
       const key = row.asked.toLowerCase().replace(/\s+/g, ' ').trim();

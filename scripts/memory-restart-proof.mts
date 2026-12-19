@@ -1,12 +1,12 @@
 // Proves the memory record survives a restart: one process writes a turn, the process exits,
-// a second process asks a new question and gets the earlier fact back with its citation.
+// A second process asks a new question and gets the earlier fact back with its citation.
 //
 //   DATABASE_URL=postgres://... tsx scripts/memory-restart-proof.mts write
 //   DATABASE_URL=postgres://... tsx scripts/memory-restart-proof.mts ask "which branch"
 //
 // It runs the real modules: `initializeDatabase` creates the schema from `src/server/db.ts`,
 // `createEpisodicMemory` writes and reads `memory_episodes`, and nothing here re-reads the
-// conversation to answer the question.
+// Conversation to answer the question.
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { initializeDatabase } from '../src/server/db.ts';

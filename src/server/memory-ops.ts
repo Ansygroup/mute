@@ -131,7 +131,7 @@ export function applyOps(
     const previous = { entries: tree.entries, archive: tree.archive, applied: applied.length };
     const match = areaEntries(tree, op.area).find((entry) => same(entry.text, op.text));
     // The note this one contradicts, if any: the same subject in the same area. An inferred
-    // note never supersedes what the owner stated; a stated note supersedes either.
+    // Note never supersedes what the owner stated; a stated note supersedes either.
     const subject = subjectKey(op.text);
     const prior =
       match || subject.split(' ').length < 2
@@ -156,7 +156,7 @@ export function applyOps(
       entry = {
         area: op.area,
         // A replacement keeps the address it replaces, so the path in the index and in every
-        // citation still points at the fact rather than at one version of it.
+        // Citation still points at the fact rather than at one version of it.
         slug: prior ? prior.slug : slugFor(tree, op.area, op.slug),
         text: op.text,
         ...(op.abstract ? { abstract: op.abstract } : {}),

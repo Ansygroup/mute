@@ -1128,7 +1128,7 @@ async function initializeApplication(
   const toolUsage = createToolUsage({ pool, ownerId });
   const episodic = createEpisodicMemory({ pool, ownerId });
   // A process that stopped mid-turn leaves a turn with no episode. Boot fills it in, so the
-  // record has no hole waiting for the owner's next message.
+  // Record has no hole waiting for the owner's next message.
   void episodic.recordPending().catch(() => 0);
   await ledger.initialize();
   await pendingCalls.initialize();
@@ -1258,7 +1258,7 @@ async function initializeApplication(
     prepareMemory: (context, execution, canContinue) =>
       ledger.withExecution(execution, async () => {
         // A turn that was running when the process stopped has no record yet; this fills it
-        // in before the new request is read, so a restart never leaves a hole in the record.
+        // In before the new request is read, so a restart never leaves a hole in the record.
         await episodic.recordPending().catch(() => 0);
         return memoryRecall.prepare(context, canContinue);
       }),
