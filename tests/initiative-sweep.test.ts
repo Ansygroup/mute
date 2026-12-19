@@ -57,10 +57,16 @@ function harness(
 test('a sweep with nothing to find writes no candidate and one heartbeat', async () => {
   const { sweep, sweeps, recorded } = harness([{ name: 'quiet', find: async () => [] }]);
   const result = await sweep();
-  assert.deepEqual(result, { found: 0, recorded: 0, closed: 0, failed: [] });
+  assert.deepEqual(result, { found: 0, recorded: 0, verified: 0, closed: 0, failed: [] });
   assert.deepEqual(recorded, []);
   assert.equal(sweeps.length, 1, 'a sweep must leave exactly one heartbeat');
-  assert.deepEqual(sweeps[0]!.result, { found: 0, recorded: 0, closed: 0, failed: [] });
+  assert.deepEqual(sweeps[0]!.result, {
+    found: 0,
+    recorded: 0,
+    verified: 0,
+    closed: 0,
+    failed: [],
+  });
 });
 
 test('a sweep with three findings writes three', async () => {
@@ -153,4 +159,77 @@ test('a loop that has been quiet for twenty minutes is still found on the second
   assert.equal(second.found, 1, 'the second sweep lost the loop because of its own heartbeat');
   assert.deepEqual(recorded, ['loop', 'loop']);
   assert.equal(sweeps.length, 2);
+});
+
+test('a finding opens an action, and a later sweep checks it with the watcher that raised it', async () => {
+  const at = Date.parse('2026-12-17T04:00:00.000Z');
+  const tickMs = 5 * 60_000;
+  const started: Array<{
+    id: string;
+    watcher: string;
+    key: string;
+    startedAt: string;
+    verdict: string | null;
+  }> = [];
+  const verdicts: Array<{ id: string; verdict: string }> = [];
+  let stillBroken = true;
+  let clock = at;
+  const sweeps: SweepResult[] = [];
+  const sweep = createInitiativeSweep({
+    pool: {} as Pool,
+    ownerId: 'owner-1',
+    watchers: [
+      {
+        name: 'due-task',
+        find: async () => (stillBroken ? [finding('task-1')] : []),
+      },
+    ],
+    record: async () => {},
+    actions: {
+      start: async (item) => {
+        const action = {
+          id: `action-${started.length + 1}`,
+          watcher: item.watcher,
+          key: item.key,
+          startedAt: new Date(clock).toISOString(),
+          verdict: null,
+        };
+        started.push(action);
+        return action;
+      },
+      open: async () => started.map((action) => ({ ...action })),
+      recordVerdict: async (id, verdict) => {
+        verdicts.push({ id, verdict });
+        const action = started.find((entry) => entry.id === id);
+        if (action) action.verdict = verdict;
+      },
+    },
+    close: async () => [],
+    store: {
+      last: async () => null,
+      add: async (result) => {
+        sweeps.push(result);
+      },
+    },
+    now: () => clock,
+    tickMs,
+  });
+
+  assert.deepEqual(await sweep(), { found: 1, recorded: 1, verified: 0, closed: 0, failed: [] });
+  assert.equal(started.length, 1);
+  assert.deepEqual(verdicts, []);
+
+  stillBroken = false;
+  clock = at + tickMs;
+  assert.deepEqual(await sweep(), { found: 0, recorded: 0, verified: 1, closed: 0, failed: [] });
+  assert.deepEqual(verdicts, [{ id: 'action-1', verdict: 'confirmed' }]);
+
+  stillBroken = true;
+  clock = at + 2 * tickMs;
+  await sweep();
+  assert.equal(started.length, 2);
+  clock = at + 3 * tickMs;
+  await sweep();
+  assert.deepEqual(verdicts.at(-1), { id: 'action-2', verdict: 'contradicted' });
+  assert.equal(sweeps.length, 4);
 });

@@ -45,7 +45,7 @@ test('every action that reaches outside is refused, whoever asks', () => {
 test('a pass reports what it found and what it would have said, without sending anything', async () => {
   let sent = false;
   const report = await observePass({
-    sweep: async () => ({ found: 3, recorded: 3, closed: 1, failed: [] }),
+    sweep: async () => ({ found: 3, recorded: 3, verified: 0, closed: 1, failed: [] }),
     candidates: async () =>
       [
         {
@@ -101,7 +101,7 @@ test('the report lands at a stable path the owner can read', async () => {
     const path = observeReportPath(root);
     assert.match(path, /initiative\/observe\.json$/);
     const report = await observePass({
-      sweep: async () => ({ found: 0, recorded: 0, closed: 0, failed: [] }),
+      sweep: async () => ({ found: 0, recorded: 0, verified: 0, closed: 0, failed: [] }),
       candidates: async () => [],
       policy: async () => ({ watchers: [], deadlines: [], live: 0, dormant: 0 }),
       digest: () => ({ send: false, reason: 'nothing-material' }),

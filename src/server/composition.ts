@@ -11,6 +11,7 @@ import {
   writeObserveReport,
 } from './initiative-observe.ts';
 import { createInitiativeCandidates } from './initiative-candidates.ts';
+import { createInitiativeActions } from './initiative-actions.ts';
 import { createDefaultSweep } from './initiative-sweep.ts';
 import { createInitiativePolicy } from './initiative-policy.ts';
 import { composeDigest } from './initiative-digest.ts';
@@ -2669,10 +2670,35 @@ async function initializeApplication(
    */
   if (initiativeEnabled()) {
     const candidates = createInitiativeCandidates({ pool, ownerId });
+    const initiativeActions = createInitiativeActions({ pool, ownerId });
     const sweep = createDefaultSweep({
       pool,
       ownerId,
       record: (finding) => candidates.record(finding),
+      /*
+       * The action ledger and its check, wired here rather than described: a finding opens an
+       * action, and a later sweep checks it with the same watcher query that raised it. No model
+       * call is involved in either step.
+       */
+      actions: {
+        start: (finding) =>
+          initiativeActions.start({
+            watcher: finding.watcher,
+            key: finding.key,
+            action: 'watch',
+            expected: finding.evidence,
+          }),
+        open: async () =>
+          (await initiativeActions.list()).map((action) => ({
+            id: action.id,
+            watcher: action.watcher,
+            key: action.key,
+            startedAt: action.startedAt,
+            verdict: action.verdict,
+          })),
+        recordVerdict: (id, verdict, evidence) =>
+          initiativeActions.recordVerdict(id, verdict, evidence),
+      },
     });
     const policy = createInitiativePolicy({ pool, ownerId });
     const reportPath = observeReportPath(dataRoot);

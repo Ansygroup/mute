@@ -79,7 +79,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/initiative-slice.ts` — the daily slice and the MUTE_INITIATIVE flag in front of the layer. Ask: can initiative spend a model call now, and what stops it eating the answer's slot? §22
 - `src/server/initiative-digest.ts` — whether the initiative layer speaks, and the four caps that keep it quiet. Ask: why did Mute say nothing, or why did it say this much? §22
 - `src/server/initiative-verify.ts` — the check runner: confirmed, contradicted, unknown, and why unknown is never success. Ask: did that action actually work, and what happens when the check cannot tell? §22
-- `src/server/initiative-actions.ts` — the action record with its expectation written before it runs. Ask: what did an initiative action expect to be true, and who wrote that before it acted? §22
+- `src/server/initiative-actions.ts` — the action record with its expectation written before it runs, opened by the sweep and checked a tick later. Ask: what did an initiative action expect to be true, and who wrote that before it acted? §22
 - `src/server/initiative-sweep.ts` — the one sweep that runs every watcher, records candidates and ticks. Ask: what does the initiative layer do on its own every five minutes? §22
 - `POST /api/initiative/sweep` — how to run the sweep today, by hand, and what it answers. Ask: how do I make the initiative layer look at the data right now? §22
 - `src/providers/deskdive/session.ts` — the desktop hand: one MCP child per turn, six tools, a timeout that kills it. Ask: how does Mute click on a real screen? §23
