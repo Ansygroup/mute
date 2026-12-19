@@ -147,23 +147,61 @@ export async function resume(
   return next;
 }
 
+/**
+ * The proof a close needs: a step already recorded that shows the result happened, or the owner
+ * saying it happened. A close without one is refused, because "I think I am done" is not a result.
+ */
+export type CloseEvidence = { kind: 'step'; index: number } | { kind: 'owner'; text: string };
+
 /** Closes it, with the result kept as the last step so the record says how it ended. */
 export async function closeFollowUp(
   store: FollowUpStore,
   id: string,
-  input: { summary: string; now: number },
+  input: { summary: string; now: number; evidence: CloseEvidence },
 ): Promise<FollowUp> {
   const record = stateAfter(await mustGet(store, id));
+  const proof = await prove(record, input.evidence);
   const next: FollowUp = {
     ...record,
     state: 'done',
-    steps: [...record.steps, { at: input.now, text: input.summary }],
+    steps: [
+      ...record.steps,
+      { at: input.now, text: input.summary },
+      { at: input.now, text: `closed on ${proof}` },
+    ],
     nextCheckAt: null,
     updatedAt: input.now,
     closedAt: input.now,
   };
   await store.update(id, next);
   return next;
+}
+
+async function prove(record: FollowUp, evidence: CloseEvidence): Promise<string> {
+  if (evidence.kind === 'owner') {
+    const text = evidence.text.trim();
+    if (!text) throw new Error('An owner confirmation has to say what the owner confirmed.');
+    return `the owner's word: ${text}`;
+  }
+  const step = record.steps[evidence.index];
+  if (!step || !step.text.trim())
+    throw new Error(`Step ${evidence.index} is not a recorded step, so it cannot be the proof.`);
+  return `step ${evidence.index}: ${step.text}`;
+}
+
+/**
+ * What has stopped moving: an open or parked request with no new step for `windowMs`. It is listed,
+ * never closed, so a request that went quiet is visible in the report instead of disappearing.
+ */
+export async function stalledFollowUps(
+  store: FollowUpStore,
+  now: number,
+  windowMs: number,
+): Promise<FollowUp[]> {
+  const open = (await store.list()).filter((record) => record.state !== 'done');
+  return open
+    .filter((record) => now - record.updatedAt >= windowMs)
+    .sort((left, right) => left.updatedAt - right.updatedAt);
 }
 
 /** The requests whose next check has come, oldest first. A parked request keeps its slot free. */
