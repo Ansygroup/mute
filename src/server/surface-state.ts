@@ -24,6 +24,7 @@ const TABLE = `
     cards jsonb not null default '[]'::jsonb,
     closed jsonb not null default '[]'::jsonb,
     composer jsonb not null default '{}'::jsonb,
+    cursors jsonb not null default '{}'::jsonb,
     updated_at timestamptz not null default now(),
     primary key (owner_id, session_id)
   )`;
@@ -42,6 +43,7 @@ function rowToState(row: {
   cards: SurfaceState['cards'];
   closed: SurfaceState['closed'];
   composer: SurfaceState['composer'];
+  cursors: SurfaceState['cursors'];
   updated_at: Date;
 }): SurfaceState {
   return {
@@ -55,6 +57,18 @@ function rowToState(row: {
       focus: row.composer?.focus ?? false,
       ...(row.composer?.typing ? { typing: row.composer.typing } : {}),
     },
+    cursors: {
+      owner: {
+        card: row.cursors?.owner?.card ?? null,
+        composer: row.cursors?.owner?.composer ?? false,
+        at: row.cursors?.owner?.at ?? row.updated_at.toISOString(),
+      },
+      agent: {
+        card: row.cursors?.agent?.card ?? null,
+        composer: row.cursors?.agent?.composer ?? false,
+        at: row.cursors?.agent?.at ?? row.updated_at.toISOString(),
+      },
+    },
     updatedAt: row.updated_at.toISOString(),
   };
 }
@@ -67,7 +81,7 @@ export async function readSurface(
 ): Promise<SurfaceState> {
   await ensureSurfaceTable(database);
   const result = await database.query(
-    'select revision, front_card, cards, closed, composer, updated_at from surface_state where owner_id = $1 and session_id = $2',
+    'select revision, front_card, cards, closed, composer, cursors, updated_at from surface_state where owner_id = $1 and session_id = $2',
     [ownerId, sessionId],
   );
   const row = result.rows[0];
@@ -93,7 +107,7 @@ export async function applySurfaceIntent(
       [ownerId, sessionId],
     );
     const current = await client.query(
-      'select revision, front_card, cards, closed, composer, updated_at from surface_state where owner_id = $1 and session_id = $2 for update',
+      'select revision, front_card, cards, closed, composer, cursors, updated_at from surface_state where owner_id = $1 and session_id = $2 for update',
       [ownerId, sessionId],
     );
     const state = rowToState(current.rows[0]);
@@ -102,7 +116,7 @@ export async function applySurfaceIntent(
     await client.query(
       `update surface_state
           set revision = $3, front_card = $4, cards = $5::jsonb, closed = $6::jsonb,
-              composer = $7::jsonb, updated_at = $8
+              composer = $7::jsonb, cursors = $9::jsonb, updated_at = $8
         where owner_id = $1 and session_id = $2`,
       [
         ownerId,
@@ -113,6 +127,7 @@ export async function applySurfaceIntent(
         JSON.stringify(result.state.closed),
         JSON.stringify(result.state.composer),
         result.state.updatedAt,
+        JSON.stringify(result.state.cursors),
       ],
     );
     return result;

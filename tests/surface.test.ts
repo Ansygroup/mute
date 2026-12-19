@@ -261,3 +261,94 @@ test('the parser accepts every intent the reducer handles', () => {
   const parsed = parseIntent(intents[0]) as SurfaceIntent;
   assert.equal(parsed.type, 'open');
 });
+
+test('"show me everything" opens every card in one write, and ordinals follow the order he sees', () => {
+  let state = initialState(at);
+  const all = reduce(
+    state,
+    {
+      type: 'openAll',
+      cards: [
+        { id: 'projects', kind: 'projects', title: 'Projects' },
+        { id: 'running', kind: 'tasks', title: 'Running' },
+        { id: 'waiting', kind: 'waiting', title: 'Waiting on you' },
+      ],
+      expectedRevision: state.revision,
+      initiator: 'owner',
+    },
+    at,
+  );
+  assert.ok(all.ok);
+  state = all.state;
+  assert.deepEqual(
+    state.cards.map((card) => card.id),
+    ['projects', 'running', 'waiting'],
+  );
+  // The second card he sees is `running`, so "اقفل التاني" closes that one, not the second inserted.
+  const closed = reduce(
+    state,
+    { type: 'close', position: 2, expectedRevision: state.revision, initiator: 'owner' },
+    at,
+  );
+  assert.ok(closed.ok);
+  assert.deepEqual(
+    closed.state.cards.map((card) => card.id),
+    ['projects', 'waiting'],
+  );
+  assert.equal(closed.state.closed[0]!.card, 'running');
+});
+
+test('a position with no card at it is refused, not silently ignored', () => {
+  const state = opened('a');
+  const result = reduce(
+    state,
+    { type: 'close', position: 9, expectedRevision: state.revision, initiator: 'owner' },
+    at,
+  );
+  assert.deepEqual(result, { ok: false, reason: 'unknown_position' });
+});
+
+test('Mute moves its own cursor and never the owner’s', () => {
+  const state = opened('a');
+  const agent = reduce(
+    state,
+    {
+      type: 'cursor',
+      who: 'agent',
+      card: 'a',
+      expectedRevision: state.revision,
+      initiator: 'agent',
+    },
+    at,
+  );
+  assert.ok(agent.ok);
+  assert.equal(agent.state.cursors.agent.card, 'a');
+  assert.equal(agent.state.cursors.owner.card, null);
+
+  const owner = reduce(
+    agent.state,
+    {
+      type: 'cursor',
+      who: 'owner',
+      card: 'a',
+      expectedRevision: agent.state.revision,
+      initiator: 'agent',
+    },
+    at,
+  );
+  assert.deepEqual(owner, { ok: false, reason: 'owner_cursor' });
+
+  const mine = reduce(
+    agent.state,
+    {
+      type: 'cursor',
+      who: 'owner',
+      card: 'a',
+      expectedRevision: agent.state.revision,
+      initiator: 'owner',
+    },
+    at,
+  );
+  assert.ok(mine.ok);
+  assert.equal(mine.state.cursors.owner.card, 'a');
+});

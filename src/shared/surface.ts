@@ -37,15 +37,31 @@ export interface SurfaceComposer {
   typing?: Initiator;
 }
 
+/** One of the two cursors on the surface: the owner's, and Mute's own. */
+export interface SurfaceCursor {
+  /** The card the cursor sits on, or null when it sits on the surface itself. */
+  card: string | null;
+  /** True while the cursor is in the composer rather than on a card. */
+  composer: boolean;
+  /** When this cursor last moved, so a reader can tell a still cursor from a moving one. */
+  at: string;
+}
+
 export interface SurfaceState {
   /** Monotonic. Every accepted intent increments it, and a write that read an older one is refused. */
   revision: number;
   /** The card in front of the stack, or null when the surface itself is in front. */
   front: string | null;
+  /**
+   * The cards he has, in the order he sees them. `close { position }` counts this list, and the
+   * Ordinal a card shows is its index here plus one, so ordinals need no second field.
+   */
   cards: SurfaceCard[];
   /** What was closed, when, and by whom. Absence from `cards` never means "closed by the owner". */
   closed: ClosedCard[];
   composer: SurfaceComposer;
+  /** Two cursors, both visible and distinguishable. Mute moves its own and never the owner's. */
+  cursors: { owner: SurfaceCursor; agent: SurfaceCursor };
   updatedAt: string;
 }
 
@@ -56,7 +72,28 @@ export type SurfaceIntent =
       expectedRevision: number;
       initiator: Initiator;
     }
-  | { type: 'close'; card?: string; expectedRevision: number; initiator: Initiator }
+  | {
+      type: 'openAll';
+      cards: Array<{ id: string; kind: string; title: string }>;
+      expectedRevision: number;
+      initiator: Initiator;
+    }
+  | {
+      type: 'close';
+      card?: string;
+      /** The ordinal the owner sees, 1-based, resolved against `order`. */
+      position?: number;
+      expectedRevision: number;
+      initiator: Initiator;
+    }
+  | {
+      type: 'cursor';
+      who: Initiator;
+      card: string | null;
+      composer?: boolean;
+      expectedRevision: number;
+      initiator: Initiator;
+    }
   | { type: 'back'; expectedRevision: number; initiator: Initiator }
   | { type: 'focus'; card: string; expectedRevision: number; initiator: Initiator }
   | { type: 'expand'; card: string; expectedRevision: number; initiator: Initiator }
@@ -71,6 +108,10 @@ export type IntentRefusal =
   | 'unknown_card'
   /** Only the owner makes a message happen; the agent may draft, not send. */
   | 'agent_cannot_send'
+  /** The owner's cursor is the owner's: Mute moves its own and never his. */
+  | 'owner_cursor'
+  /** No card at that ordinal. */
+  | 'unknown_position'
   /** The intent did not parse. */
   | 'invalid';
 
@@ -116,7 +157,44 @@ export function parseIntent(value: unknown): SurfaceIntent | undefined {
     case 'close': {
       const card = value.card === undefined ? undefined : text(value.card);
       if (value.card !== undefined && !card) return undefined;
-      return { type: 'close', card, expectedRevision, initiator: who };
+      const position = value.position;
+      if (
+        position !== undefined &&
+        (typeof position !== 'number' || !Number.isInteger(position) || position < 1)
+      )
+        return undefined;
+      return {
+        type: 'close',
+        card,
+        ...(position === undefined ? {} : { position }),
+        expectedRevision,
+        initiator: who,
+      };
+    }
+    case 'openAll': {
+      if (!Array.isArray(value.cards)) return undefined;
+      const cards: Array<{ id: string; kind: string; title: string }> = [];
+      for (const entry of value.cards) {
+        if (!isRecord(entry)) return undefined;
+        const id = text(entry.id);
+        const kind = text(entry.kind);
+        const title = text(entry.title);
+        if (!id || !kind || !title) return undefined;
+        cards.push({ id, kind, title });
+      }
+      return { type: 'openAll', cards, expectedRevision, initiator: who };
+    }
+    case 'cursor': {
+      if (value.who !== 'owner' && value.who !== 'agent') return undefined;
+      if (value.card !== null && typeof value.card !== 'string') return undefined;
+      return {
+        type: 'cursor',
+        who: value.who,
+        card: value.card === null ? null : (text(value.card) ?? null),
+        ...(value.composer === undefined ? {} : { composer: Boolean(value.composer) }),
+        expectedRevision,
+        initiator: who,
+      };
     }
     case 'back':
       return { type: 'back', expectedRevision, initiator: who };
@@ -149,6 +227,10 @@ export function initialState(now = new Date().toISOString()): SurfaceState {
     cards: [],
     closed: [],
     composer: { expanded: false, draft: '', focus: false },
+    cursors: {
+      owner: { card: null, composer: false, at: now },
+      agent: { card: null, composer: false, at: now },
+    },
     updatedAt: now,
   };
 }
@@ -177,6 +259,7 @@ export function reduce(
     cards: state.cards.map((card) => ({ ...card })),
     closed: state.closed.map((entry) => ({ ...entry })),
     composer: { ...state.composer },
+    cursors: { owner: { ...state.cursors.owner }, agent: { ...state.cursors.agent } },
     updatedAt: now,
   };
 
@@ -215,8 +298,35 @@ export function reduce(
       next.front = intent.card.id;
       return { ok: true, state: next };
     }
+    case 'openAll': {
+      // "وريني كل حاجة": every card he has, in one write, in the order he sees them.
+      next.cards = intent.cards.map((card) => ({
+        id: card.id,
+        kind: card.kind,
+        title: card.title,
+        state: 'open' as const,
+        since: now,
+        openedBy: intent.initiator,
+      }));
+      next.front = intent.cards[0]?.id ?? null;
+      return { ok: true, state: next };
+    }
+    case 'cursor': {
+      if (intent.who === 'owner' && intent.initiator === 'agent')
+        return { ok: false, reason: 'owner_cursor' };
+      next.cursors[intent.who] = {
+        card: intent.card,
+        composer: Boolean(intent.composer),
+        at: now,
+      };
+      return { ok: true, state: next };
+    }
     case 'close': {
-      const id = intent.card ?? next.front;
+      const byPosition =
+        intent.position === undefined ? undefined : next.cards[intent.position - 1]?.id;
+      if (intent.position !== undefined && !byPosition)
+        return { ok: false, reason: 'unknown_position' };
+      const id = intent.card ?? byPosition ?? next.front;
       if (!id) return { ok: true, state: next };
       if (!closeCard(id)) return { ok: false, reason: 'unknown_card' };
       return { ok: true, state: next };
