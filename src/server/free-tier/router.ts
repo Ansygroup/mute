@@ -167,6 +167,23 @@ export function retiredKey(provider: StateKeyed): string {
 }
 
 /** True when the provider has what it needs to serve: keys, and any extra env. */
+/*
+ * A provider whose key is not in the environment is skipped, and it says so once per process.
+ *
+ * Without the line, a chain that answered on its fourth hop looks the same as a chain that answered
+ * on its first, and the owner cannot tell a missing key from a slow provider. Once per process, not
+ * once per request: a line repeated on every request is a log nobody reads.
+ */
+const notedMissingKey = new Set<string>();
+
+function noteMissingKey(provider: FreeProvider): void {
+  if (notedMissingKey.has(provider.name)) return;
+  notedMissingKey.add(provider.name);
+  console.warn(
+    `[free-tier] ${provider.name} no key (${provider.keyEnv ?? 'none'} not set), skipped`,
+  );
+}
+
 export function providerConfigured(provider: FreeProvider): boolean {
   if (provider.keyEnv && !process.env[provider.keyEnv]?.trim()) return false;
   return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
@@ -296,7 +313,10 @@ export function pickRoute(
   options: PickOptions = {},
 ): Route | undefined {
   for (const provider of chain) {
-    if (!providerConfigured(provider)) continue;
+    if (!providerConfigured(provider)) {
+      noteMissingKey(provider);
+      continue;
+    }
     if (isRetired(state, provider, now)) continue;
     if (accountCooling(state, provider, now)) continue;
     for (const key of providerKeys(provider)) {
