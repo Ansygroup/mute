@@ -143,6 +143,7 @@ export function LiveLine({
                   {entry.summary}
                 </Markdown>
                 {entry.site && <span className="live-line-site"> · {entry.site}</span>}
+                {entry.outcome && <span className="live-line-outcome">{entry.outcome}</span>}
               </span>
             </li>
           ))}

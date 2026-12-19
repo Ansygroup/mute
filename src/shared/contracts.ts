@@ -104,7 +104,7 @@ export interface Activity {
   background?: true;
   runId?: string;
   scheduleId?: string;
-  recent?: Array<{ id: string; summary: string; site: string | null }>;
+  recent?: Array<{ id: string; summary: string; site: string | null; outcome?: string }>;
 }
 export interface VaultLoginEntry {
   kind: 'login';

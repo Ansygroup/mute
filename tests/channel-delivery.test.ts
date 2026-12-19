@@ -4815,7 +4815,7 @@ test(
     const { createActivity } = await import('../src/server/activity.ts');
     const { pool, threadId, receive, turnOf, reply, create } = await outboxFixture(t);
     await pool.query(`CREATE TABLE tasks(id uuid,owner_id text,session_id uuid,title text,now_text text,message_id uuid,created_at timestamptz);
-      CREATE TABLE turn_events(id uuid DEFAULT gen_random_uuid(),turn_id uuid,type text,summary text,site text,detail text,call_id uuid,run_id uuid,created_at timestamptz DEFAULT clock_timestamp());`);
+      CREATE TABLE turn_events(id uuid DEFAULT gen_random_uuid(),turn_id uuid,type text,summary text,site text,detail text,outcome text,call_id uuid,run_id uuid,created_at timestamptz DEFAULT clock_timestamp());`);
     const channels = await create();
     const activity = createActivity({ pool, ownerId: 'local-development' });
     const emit = (turnId: string, type: string, summary = '') =>
@@ -4845,6 +4845,15 @@ test(
       );
       await emit(turnId, 'step', 'Comparing flight prices');
       assert.equal((await activity.read())[0]?.step, 'Comparing flight prices');
+      /*
+       * A finished tool carries what it produced, so the line the owner reads says what happened
+       * instead of only which tool ran.
+       */
+      await pool.query(
+        "INSERT INTO turn_events(turn_id,type,summary,outcome) VALUES($1,'tool_complete','web search','read 3 results')",
+        [turnId],
+      );
+      assert.equal((await activity.read())[0]?.recent?.[0]?.outcome, 'read 3 results');
       const milestoneId = randomUUID();
       await reply(turnId, 'Two direct flights meet your budget.', milestoneId, 0);
       assert.equal((await activity.read())[0]?.messageId, milestoneId);

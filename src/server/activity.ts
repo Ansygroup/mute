@@ -73,7 +73,7 @@ const query = (
     ORDER BY (e.site IS NOT NULL) DESC,e.created_at DESC,e.id DESC LIMIT 1) o ON true
   LEFT JOIN LATERAL (SELECT jsonb_agg(e ORDER BY e.created_at DESC,e.id DESC) AS recent FROM (
     SELECT * FROM (
-      SELECT DISTINCT ON (COALESCE(p.id,e.id)) e.id,e.summary,e.site,e.detail,e.created_at,p.summary AS step
+      SELECT DISTINCT ON (COALESCE(p.id,e.id)) e.id,e.summary,e.site,e.detail,e.outcome,e.created_at,p.summary AS step
       FROM turn_events e
       LEFT JOIN LATERAL (
         SELECT CASE WHEN p.type='step' AND btrim(p.summary,$2)<>'' THEN p.id END AS id,
@@ -213,12 +213,25 @@ export function createActivity({
                   summary: string;
                   site: string | null;
                   detail: string | null;
+                  outcome: string | null;
                   step: string | null;
                 }) => {
+                  const outcome = event.outcome?.trim();
                   const step = event.step?.trim();
-                  if (step) return { id: event.id, summary: step, site: event.site };
+                  if (step)
+                    return {
+                      id: event.id,
+                      summary: step,
+                      site: event.site,
+                      ...(outcome ? { outcome } : {}),
+                    };
                   const done = labelTool(event.summary, event.site, event.detail, true);
-                  return { id: event.id, summary: done.tool!, site: done.site };
+                  return {
+                    id: event.id,
+                    summary: done.tool!,
+                    site: done.site,
+                    ...(outcome ? { outcome } : {}),
+                  };
                 },
               ),
             }
