@@ -213,8 +213,45 @@ try {
   // One answer is a sample, not a number. The same message is sent again on request, so three
   // Answers and three call counts come from one tree and "stable" is shown rather than claimed.
   const repeats = Math.max(1, Number(process.env.FIRST_RUN_TURNS ?? '1'));
-  const turns = [{ turn: 1, firstSeenMs: firstSeenAt, settledMs: settledAt, text: sample.text }];
+  // A bubble is not an answer. The app draws its own failures and its own notices in the same bubble
+  // A real reply uses, so the run says which one it got: an error, the "no tool ran" draft notice
+  // With nothing beside it, an empty bubble, or an answer to the greeting.
+  const realAnswer = (text) => {
+    const cleaned = String(text ?? '')
+      .replace(/No tool ran in this turn[\s\S]*?Treat it as a draft, not a receipt\./i, '')
+      .replace(/\d{1,2}:\d{2}\s?(?:AM|PM)/gi, '')
+      .trim();
+    if (!cleaned) return { answer: false, why: 'the bubble carries only the app notice' };
+    if (/^(I couldn't finish this|The model request failed|Nothing was answered)/i.test(cleaned))
+      return { answer: false, why: 'the bubble is the app reporting a failed turn' };
+    return { answer: true, why: '' };
+  };
+  const first = realAnswer(sample.text);
+  const turns = [
+    {
+      turn: 1,
+      firstSeenMs: firstSeenAt,
+      settledMs: settledAt,
+      text: sample.text,
+      realAnswer: first.answer,
+      why: first.why,
+    },
+  ];
   for (let turn = 2; turn <= repeats; turn += 1) {
+    // "/clear" is the app's own way to start a fresh conversation, so every repeat is a first turn
+    // In a cleared thread rather than a continuation that is easy to answer.
+    await browser.typeMessage('/clear');
+    await browser.submitMessage();
+    let cleared = false;
+    for (let attempt = 0; attempt < 100 && !cleared; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const count = await browser.evaluate(
+        "document.querySelectorAll('.message-assistant').length",
+      );
+      cleared = count <= 1;
+    }
+    record('cleared', { turn, cleared });
+    if (!cleared) throw new Error(`the conversation did not clear before turn ${turn}`);
     const before = await browser.evaluate("document.querySelectorAll('.message-assistant').length");
     await browser.typeMessage(prompt);
     const startedAt = Date.now();
@@ -240,11 +277,24 @@ try {
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    turns.push({ turn, firstSeenMs: seenAt, settledMs: doneAt, text: answer });
+    const judged = realAnswer(answer);
+    turns.push({
+      turn,
+      firstSeenMs: seenAt,
+      settledMs: doneAt,
+      text: answer,
+      realAnswer: judged.answer,
+      why: judged.why,
+    });
     if (doneAt === null)
       throw new Error(`turn ${turn} never settled as a visible bubble after ${60_000} ms`);
   }
   record('turns', { turns: turns.map((entry) => ({ ...entry, text: redact(entry.text) })) });
+  const notAnswers = turns.filter((entry) => !entry.realAnswer);
+  if (notAnswers.length)
+    throw new Error(
+      `turn${notAnswers.length === 1 ? '' : 's'} ${notAnswers.map((entry) => entry.turn).join(', ')} did not answer the greeting: ${notAnswers.map((entry) => `turn ${entry.turn} ${entry.why}`).join('; ')}`,
+    );
 
   // Which road answered: the provider's own host and model on the last calls, the way the map asks
   // For it, so a keyed run cannot be read as a keyless one.
