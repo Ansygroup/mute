@@ -3262,6 +3262,9 @@ const drop=async(target,value,files=[])=>{
  await act(async()=>target.dispatchEvent(event));
  assert.equal(event.defaultPrevented,true);
 };
+const circle=()=>document.querySelector('.composer-circle');
+await waitFor(()=>circle());
+await act(async()=>circle().click());
 await waitFor(()=>editor());
 await drop(editor(),JSON.stringify(artifact(721)));
 await waitFor(()=>renewals.length===1&&!document.querySelector('.composer-file-status')?.textContent.includes('Checking'));
