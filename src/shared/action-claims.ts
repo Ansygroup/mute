@@ -110,6 +110,33 @@ export function transcriptClaims(text: string): string[] {
   return claims;
 }
 
+/** Verbs that assert a file was put somewhere, used only to find the paths beside them. */
+const WRITE_VERBS =
+  /\b(?:wrote|written|writes?|saved|saves|created|creates|stored|stores|put|puts|contains|holds|saved to|written to)\b/i;
+
+/** A path this text may name: an absolute one, in a charset that is safe to hand to a shell. */
+const SAFE_PATH = /(?:^|[\s"'`(])(\/[\w./-]{2,})/g;
+
+/**
+ * Paths a reply claims to have written.
+ *
+ * The claim is checked against the workspace, so the charset is deliberately narrow: letters,
+ * digits, dot, underscore, slash and hyphen. A path that carries anything else is not returned,
+ * because it would be handed to a shell command and a model can put anything in a reply.
+ */
+export function writtenPaths(text: string): string[] {
+  const paths: string[] = [];
+  for (const sentence of sentences(text)) {
+    if (NOT_A_CLAIM_OPENER.test(sentence) || /\bhow to\b/i.test(sentence)) continue;
+    if (!WRITE_VERBS.test(sentence)) continue;
+    for (const match of sentence.matchAll(SAFE_PATH)) {
+      const path = match[1]!.replace(/[.-]+$/, '');
+      if (path.length > 2 && !path.includes('..')) paths.push(path);
+    }
+  }
+  return [...new Set(paths)];
+}
+
 export type ToolOutcome = { name: string; ok: boolean };
 
 /**

@@ -22,7 +22,7 @@ import {
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { judgeReply } from '../shared/action-claims.ts';
+import { judgeReply, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -2400,9 +2400,32 @@ export function createAgentRuntime(dependencies: {
         ...Array.from({ length: toolsOk }, () => ({ name: 'tool', ok: true })),
         ...Array.from({ length: toolsFailed }, () => ({ name: 'tool', ok: false })),
       ]);
+      // The server-side half of the receipt check: a reply that says it wrote a path is checked
+      // Against the workspace itself, because a model can describe a file that was never saved
+      // And the owner reading "now contains" has no screen to check it against. The path charset
+      // Is already restricted to characters a shell cannot act on, and a failed check counts as
+      // Missing rather than passing, so an unreachable workspace never confirms a receipt.
+      const claimedFiles = writtenPaths(claimText).slice(0, 5);
+      const missingFiles =
+        claimedFiles.length > 0 && status === 'succeeded' && !stopped
+          ? (
+              await Promise.all(
+                claimedFiles.map(async (file) => {
+                  const present = await rootWorkspace
+                    .exec(`test -e '${file}'`)
+                    .then((out) => out.exitCode === 0)
+                    .catch(() => false);
+                  return present ? undefined : file;
+                }),
+              )
+            ).filter((file): file is string => Boolean(file))
+          : [];
       const unverifiedClaim =
-        status === 'succeeded' && !stopped && judged.unverified
-          ? { claims: judged.claims, toolCalls: toolsOk + toolsFailed }
+        status === 'succeeded' && !stopped && (judged.unverified || missingFiles.length > 0)
+          ? {
+              claims: judged.claims.length > 0 ? judged.claims : missingFiles,
+              toolCalls: toolsOk + toolsFailed,
+            }
           : undefined;
       if (unverifiedClaim && speaks)
         await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
