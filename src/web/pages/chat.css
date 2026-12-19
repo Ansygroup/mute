@@ -1698,3 +1698,37 @@ button.task-chip:is(:hover, :focus-visible) {
   color: var(--muted-foreground);
   font-size: 0.85rem;
 }
+
+/* The composer's resting state: one circle he talks to, with the bar as the expanded state. */
+.composer-resting {
+  display: flex;
+  justify-content: center;
+  padding: 4px 0 10px;
+}
+.composer-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: var(--shadow-composer);
+  cursor: pointer;
+  transition:
+    background-color 140ms,
+    transform 140ms;
+}
+.composer-circle:hover {
+  background: var(--primary-hover);
+}
+.composer-circle:active {
+  background: var(--primary-pressed);
+  transform: scale(0.97);
+}
+.composer-circle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}

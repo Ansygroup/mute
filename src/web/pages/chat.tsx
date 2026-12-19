@@ -11,7 +11,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Repeat, Route } from '../components/icons';
+import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Mic, Repeat } from '../components/icons';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -489,6 +489,17 @@ export function Chat({
   const audioPreviews = useRef(new Map<string, string>());
   const [stopping, setStopping] = useState(false);
   const composer = useRef<ComposerHandle>(null);
+  // The composer's resting state is the circle; the bar is the expanded state. The owner talks to
+  // The circle and asks for the bar by voice or by a tap, and it collapses back when he is done.
+  const [composerOpen, setComposerOpen] = useState(false);
+  useEffect(() => {
+    if (!composerOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setComposerOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [composerOpen]);
   const sendQueue = useRef(Promise.resolve(true));
   const sendCount = useRef(0);
   const pendingSends = useRef(0);
@@ -2930,6 +2941,18 @@ export function Chat({
               unreadPositioned.current = currentUnreadVisit.current;
             }}
           >
+            {!composerOpen && (
+              <div className="composer-resting">
+                <button
+                  type="button"
+                  className="composer-circle"
+                  aria-label="Talk to Mute"
+                  onClick={() => setComposerOpen(true)}
+                >
+                  <Mic size={22} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             <Suspense fallback={<GhostComposer />}>
               <Composer
                 key={`${ownerId}.${threadId}`}
