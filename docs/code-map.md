@@ -971,3 +971,24 @@ Measured from this sandbox on 2026-12-19, api-anything 0.8.0, one call: `call ha
 query=sqlite --fields title,url --max-tier 1` answered 30 rows, the tool reported `ms: 900`, and the
 wall clock was 1.038 s including Node startup. That is api-anything's own number, not a comparison:
 the browser figure above is the owner's measurement, not one taken here.
+
+---
+
+## 32. Recorded 2026-12-19: the tool-generation skill
+
+A program with a window and no command line is a program an agent cannot use. `tool-generation` is
+the procedure for turning one into a CLI, taken from CLI-Anything's HARNESS.md (`HKUDS/CLI-Anything`,
+Apache-2.0) as a **spec**, not as a generator: the project's own generator was tried and its output
+was not trusted.
+
+- `src/runtime/skills/tool-generation/SKILL.md` — the SOP in four steps (read the program, design the
+  surface, build data first then probes then mutations, plan the tests before writing them) and the
+  six rules the owner added after the trial: no hub adopted as a block, one CLI installed when the
+  work needs it and compared against the original program before it touches anyone's work,
+  conversions go to the real converter (`soffice`) with Mute's own job and verification layer on top,
+  verification checks content (text, page count, image dimensions) and never magic bytes, a generated
+  `SKILL.md` gets a correction pass, and no automatic generation pipeline until the chain carries a
+  cheap strong code model. The evidence behind those rules is kept in the skill itself: 15,615 bytes
+  against 29,549 with the image missing, 15 pages out as 12, a corrupt `.docx` returning `ok: true`
+  with exit 0 and a 122 KB PDF of garbage, and a generator that emitted a wrong package name and
+  commands that do not exist.
