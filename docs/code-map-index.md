@@ -92,3 +92,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/api-anything/index.ts` — the optional read layer: pinned version, read-only argv, and drift means re-learn. Ask: how does Mute read a site without a browser? §30
 - `src/server/free-tier/providers.ts` — the shipped chain and what a model may not be routed on: `freePlanBlocked` keeps a Workers AI model the free plan refuses out of the chain, and `browserUserAgent` is the string Groq accepts. Ask: why is this model not in the chain? §31
 - `src/runtime/skills/tool-generation/SKILL.md` — the SOP for turning a GUI program into a CLI, and the six rules that came out of the trial. Ask: how does Mute get a new tool out of a program that has no CLI? §32
+- `src/providers/local-voice/jarvis/loop.ts` — the hands-free turn: VAD opens it, a silence window closes it, speech to text runs early inside that window. Ask: how long is the silence before Mute answers? §33

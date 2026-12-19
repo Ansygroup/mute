@@ -1,0 +1,191 @@
+{
+  "model": "base",
+  "endMs": 500,
+  "specMs": 120,
+  "replyDelayMs": 0,
+  "ttsLoadMs": 1299.1,
+  "ttsWarmMs": 37.3,
+  "clipMs": [
+    {
+      "id": "wake-question",
+      "ms": 65.5,
+      "seconds": 3
+    },
+    {
+      "id": "wake-command",
+      "ms": 65.4,
+      "seconds": 3.1
+    },
+    {
+      "id": "plain-1",
+      "ms": 72.3,
+      "seconds": 3.3
+    },
+    {
+      "id": "plain-2",
+      "ms": 59,
+      "seconds": 2.9
+    },
+    {
+      "id": "trap-death",
+      "ms": 46.7,
+      "seconds": 2.4
+    }
+  ],
+  "sttLoadMs": 1402.2,
+  "stt": [
+    {
+      "id": "wake-question",
+      "ms": 869.6,
+      "text": "يا ميوت ايه الاخبار الناهردة"
+    },
+    {
+      "id": "wake-command",
+      "ms": 863.8,
+      "text": "يميوت افتحليم لفى المشروع"
+    },
+    {
+      "id": "plain-1",
+      "ms": 1059.6,
+      "text": "أنا راياها الشغلي بكرت الصبح ساعة سبعة"
+    },
+    {
+      "id": "plain-2",
+      "ms": 921.7,
+      "text": "عيز أخلص التقريرة قبل ما أنام"
+    },
+    {
+      "id": "trap-death",
+      "ms": 709.9,
+      "text": "الفيلم ده يموت من الضحك"
+    }
+  ],
+  "processSpawnMs": 33.9,
+  "scenarios": {
+    "wake-question": {
+      "expectWake": true,
+      "before": {
+        "transcript": "يا ميوت ، إيه الأخبار النهاردة",
+        "speechMs": 3392,
+        "sttAfterEndMs": 958.2,
+        "sttSavedMs": 0,
+        "replyMs": 0.1,
+        "ttsFirstChunkMs": 29.2,
+        "firstAudioMs": 1687.4
+      },
+      "beforeRealisticMs": 3123.5,
+      "after": {
+        "transcript": "يا ميوت ، إيه الأخبار النهاردة",
+        "speechMs": 3200,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 959.7,
+        "replyMs": 0.1,
+        "ttsFirstChunkMs": 22.4,
+        "firstAudioMs": 1110.1
+      },
+      "wakeCorrect": true
+    },
+    "wake-command": {
+      "expectWake": true,
+      "before": {
+        "transcript": "يميوت افتحليم لفى المشروع",
+        "speechMs": 3488,
+        "sttAfterEndMs": 915.8,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 19.1,
+        "firstAudioMs": 1634.9
+      },
+      "beforeRealisticMs": 3071,
+      "after": {
+        "transcript": "يميوت افتحليم لفى المشروع",
+        "speechMs": 3296,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 876.8,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 20.5,
+        "firstAudioMs": 1025.3
+      },
+      "wakeCorrect": true
+    },
+    "plain-1": {
+      "expectWake": false,
+      "before": {
+        "transcript": "أنا رايا هشغلي بكرت الصبح الساعة سبعة",
+        "speechMs": 3712,
+        "sttAfterEndMs": 962,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 19.6,
+        "firstAudioMs": 1681.7
+      },
+      "beforeRealisticMs": 3117.8,
+      "after": {
+        "transcript": "أنا راياها الشغلي بكرت الصبح الساعة سب",
+        "speechMs": 3520,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 921.5,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 0,
+        "firstAudioMs": 1049.5
+      },
+      "wakeCorrect": true
+    },
+    "plain-2": {
+      "expectWake": false,
+      "before": {
+        "transcript": "عيز أخلص التقريرة قبل ما أنام",
+        "speechMs": 3296,
+        "sttAfterEndMs": 868.6,
+        "sttSavedMs": 0,
+        "replyMs": 0.1,
+        "ttsFirstChunkMs": 19.8,
+        "firstAudioMs": 1588.4
+      },
+      "beforeRealisticMs": 3024.5,
+      "after": {
+        "transcript": "عيز أخلص التقريرة قبل ما أنام",
+        "speechMs": 3104,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 798,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 0,
+        "firstAudioMs": 926
+      },
+      "wakeCorrect": true
+    },
+    "trap-death": {
+      "expectWake": false,
+      "before": {
+        "transcript": "الفيلم ده يموت من الضحك",
+        "speechMs": 2784,
+        "sttAfterEndMs": 694.5,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 20.5,
+        "firstAudioMs": 1415.1
+      },
+      "beforeRealisticMs": 2851.2,
+      "after": {
+        "transcript": "الفيلم ده يموت من الضحك",
+        "speechMs": 2592,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 817.9,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 23,
+        "firstAudioMs": 968.8
+      },
+      "wakeCorrect": false
+    }
+  },
+  "vad": {
+    "frameMs": 0.3,
+    "frames": 138,
+    "dutyPercent": 0.8
+  },
+  "cpu": {
+    "userMs": 16920.1,
+    "systemMs": 499.1
+  },
+  "rssMb": 570.7
+}
