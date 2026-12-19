@@ -8,7 +8,7 @@
 // Carry a message to a compatible endpoint and render the answer. It proves nothing about a real
 // Model, a desktop build, or a connected account, and none of those happen here.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { accessKeyFrom, openBrowser, redactor } from './lib/browser-driver.mjs';
 
@@ -18,6 +18,13 @@ const outDir =
 const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
 const prompt = process.env.SYNTHETIC_CHAT_PROMPT ?? 'Say hello to prove the first run works.';
 const expected = process.env.SYNTHETIC_MODEL_REPLY ?? 'Synthetic local reply: the first run works.';
+
+// Two ways to run this: against the stub, whose sentence is known in advance, and against a real
+// Provider on a registered key, whose words are not. The live run is the number that matters for
+// Speed, so it names the provider and the model it measured beside the number.
+const live = process.env.FIRST_RUN_LIVE === '1';
+const provider = process.env.FIRST_RUN_PROVIDER ?? 'synthetic';
+const model = process.env.FIRST_RUN_MODEL ?? 'synthetic-local';
 
 const key = accessKeyFrom(logPath);
 const { redact, carries, encoded } = redactor(key);
@@ -105,15 +112,19 @@ try {
   let previous = null;
   let stable = 0;
   const deadline = Date.now() + 60_000;
-  let sample = null;
-  while (Date.now() < deadline) {
-    sample = await browser.evaluate(`(() => {
+  const sampleReply = () =>
+    browser.evaluate(`(() => {
+      const live = ${JSON.stringify(live)};
       const needle = ${JSON.stringify(expected)};
-      const nodes = [...document.querySelectorAll('body *')].filter(
-        (node) =>
-          (node.textContent || '').includes(needle) &&
-          ![...node.children].some((child) => (child.textContent || '').includes(needle)),
-      );
+      const nodes = live
+        ? [...document.querySelectorAll('.message-assistant')].filter(
+            (item) => (item.textContent || '').trim() !== '',
+          )
+        : [...document.querySelectorAll('body *')].filter(
+            (item) =>
+              (item.textContent || '').includes(needle) &&
+              ![...item.children].some((child) => (child.textContent || '').includes(needle)),
+          );
       const node = nodes.at(-1);
       const box = node?.getBoundingClientRect();
       let bubble = null;
@@ -125,12 +136,27 @@ try {
         }
       }
       return {
+        count: nodes.length,
         inDom: Boolean(node),
         visible: Boolean(node) && box.width > 0 && box.height > 0,
         box: box ? [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)] : null,
         bubble,
+        text: node ? (node.textContent || '').trim().slice(0, 300) : '',
       };
     })()`);
+
+  // The welcome block is an assistant bubble too, so a live run counts the assistant bubbles
+  // Before it sends and only accepts one that arrived after the count.
+  const assistantBefore = live
+    ? await browser.evaluate("document.querySelectorAll('.message-assistant').length")
+    : 0;
+  record('model', { live, provider, model, assistantBefore });
+
+  let sample = null;
+  while (Date.now() < deadline) {
+    sample = await sampleReply();
+    const reached = live ? sample.count > assistantBefore : sample.inDom;
+    sample = { ...sample, inDom: reached };
     const at = Date.now() - sentAt;
     const shaped = `${sample.inDom}|${sample.visible}|${sample.bubble}|${JSON.stringify(sample.box)}`;
     if (shaped !== previous) {
@@ -155,22 +181,7 @@ try {
   // State, the timeline says so, and that is a defect in the app rather than a picture taken early.
   const afterShotUntil = Date.now() + 2_500;
   while (Date.now() < afterShotUntil) {
-    const later = await browser.evaluate(`(() => {
-      const needle = ${JSON.stringify(expected)};
-      const nodes = [...document.querySelectorAll('body *')].filter(
-        (node) =>
-          (node.textContent || '').includes(needle) &&
-          ![...node.children].some((child) => (child.textContent || '').includes(needle)),
-      );
-      const node = nodes.at(-1);
-      const box = node?.getBoundingClientRect();
-      return {
-        inDom: Boolean(node),
-        visible: Boolean(node) && box.width > 0 && box.height > 0,
-        box: box ? [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)] : null,
-        bubble: node ? getComputedStyle(node).backgroundColor : null,
-      };
-    })()`);
+    const later = await sampleReply();
     const at = Date.now() - sentAt;
     const shaped = `after:${later.inDom}|${later.visible}|${JSON.stringify(later.box)}`;
     if (shaped !== previous) {
@@ -196,8 +207,17 @@ try {
     settledMs: settledAt,
     bubble: sample.bubble,
     box: sample.box,
-    text: redact(expected),
+    text: redact(sample.text || expected),
   });
+
+  // Which road answered: the provider's own host and model on the last calls, the way the map asks
+  // For it, so a keyed run cannot be read as a keyless one.
+  const callLines = readFileSync(logPath, 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('[call]'))
+    .slice(-10)
+    .map((line) => redact(line));
+  record('call-lines', { lines: callLines });
 } finally {
   browser.close();
   const report = JSON.stringify({ steps }, null, 2);

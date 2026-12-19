@@ -1103,3 +1103,27 @@ immutable copy per version, and a pointer that moves by one atomic rename.
   refused and the pointer stays, each gate refuses with its own reason, rollback is a pointer move
   with both trees untouched, the newest five stay with the pointer protected, and a directory name
   that is not a sha is refused before anything is written.
+
+---
+
+## 31. Recorded 2026-12-19: the first real turn, measured the way the stub is measured
+
+The `first-run-chat` job sends one message and records the time from send to a painted bubble, but
+its model is the local stub in `scripts/synthetic-model-server.mjs`, so its number measures the
+plumbing and not a provider. The claim that step 1 is fast is a claim about a real model, so the
+same script now runs in two modes and the live one names what it measured.
+
+- `scripts/first-run-chat-acceptance.mjs` — `FIRST_RUN_LIVE=1` finds the reply as the newest
+  `.message-assistant` bubble instead of by its sentence, and refuses to count the welcome block by
+  counting the assistant bubbles before it sends. `FIRST_RUN_PROVIDER` and `FIRST_RUN_MODEL` are
+  recorded in `report.json` beside the timeline, and the last ten `[call]` lines from the server log
+  are recorded with them, so the host that answered is in the evidence rather than in a claim.
+- `.github/workflows/live-turn.yml` — dispatch-only, because each run spends one request on the free
+  quota and a refusal is a measurement that did not happen rather than a failure of the product. It
+  registers the repository's Google AI Studio key through `POST /api/models/keys`, selects the first
+  model the catalog lists for that connection through `PUT /api/models/selection`, and runs the
+  script in live mode. It fails before starting the app when the key is absent, rather than measuring
+  the keyless road and calling it a keyed one.
+
+The rule from section 26 holds here: an arm is only an arm if the log shows the thing that
+distinguishes it, so a live run is read from its `[call]` host and model, never from the job's name.
