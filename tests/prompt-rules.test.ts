@@ -208,7 +208,7 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
   {
     rule: 'a greeting is answered without a tool call',
     mode: 'chat',
-    matches: /A greeting, thanks or small talk is answered directly, with no tool call/i,
+    matches: /A greeting, thanks or small talk is answered in one line with no tool call/i,
   },
   {
     rule: 'the compact prompt keeps the save rule',
