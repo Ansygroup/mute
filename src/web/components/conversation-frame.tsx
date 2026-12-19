@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { BrandMark } from './brand';
 
 // The conversation screen's own chrome, and the only chrome it has: one small brand line at the
-// top, the conversation itself, and one Settings line at the bottom. No rail, no search, no report
-// button, no panel toggle and no gear, because the owner removed all of them from this screen.
+// Top, the conversation itself, and one Settings line at the bottom. No rail, no search, no report
+// Button, no panel toggle and no gear, because the owner removed all of them from this screen.
 export function ConversationFrame({
   children,
   onSettings,
