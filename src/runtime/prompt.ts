@@ -134,6 +134,8 @@ export function cappedMemoryItems(
   // An episode travels as its citation and the two texts: the turn it was, when, and the
   // Files it touched. The ids stay whole, because a citation that cannot be opened is a claim.
   const keptEpisodes = episodes.slice(0, memoryMaxItems).map((episode) => ({
+    // A brief that has already been through `memoryForPrompt` may carry no `files` key, so
+    // Every reader here treats it as optional: a missing key is an empty list, never a crash.
     id: episode.id,
     at: episode.at,
     ...(episode.project ? { project: episode.project } : {}),
@@ -147,7 +149,7 @@ export function cappedMemoryItems(
         : `${episode.answered.slice(0, episodeTextCap - 1)}…`,
     // The key stays even when the turn touched nothing: a later reader must never find the
     // Array missing and read `.length` of undefined.
-    files: episode.files.slice(0, 3),
+    files: (episode.files ?? []).slice(0, 3),
     ...(episode.turnId ? { turn: episode.turnId } : {}),
     ...(episode.messageId ? { message: episode.messageId } : {}),
   }));
@@ -429,7 +431,7 @@ function memoryForPrompt(brief: MemoryBrief, budget: number) {
       ...(episode.project ? { project: episode.project } : {}),
       asked: episode.asked,
       answered: episode.answered,
-      ...(files.length ? { files: files.slice(0, 3) } : {}),
+      files: files.slice(0, 3),
       ...(episode.turnId ? { turn: episode.turnId } : {}),
       ...(episode.messageId ? { message: episode.messageId } : {}),
     });

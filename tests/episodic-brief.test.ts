@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { memoryBlockForRequest, memoryRequestBlockBudget } from '../src/runtime/prompt.ts';
+import {
+  compactMemory,
+  memoryBlockForRequest,
+  memoryRequestBlockBudget,
+} from '../src/runtime/prompt.ts';
 
 const episode = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -83,4 +87,25 @@ test('an episode that touched no file survives the block being trimmed', () => {
     episodes: many,
   });
   assert.match(second, /feat\/memory/);
+});
+
+test('a compacted brief can be read again without losing its episodes', () => {
+  // A background turn compacts the brief first (1,024 characters), which drops the `files` key
+  // When a turn touched nothing, and then the block is built from that compacted payload.
+  const many = Array.from({ length: 12 }, (_, index) => ({
+    ...episode,
+    id: `1111111${index}-1111-4111-8111-11111111111${index}`,
+    asked: 'A long request about the memory work. '.repeat(6),
+    answered: 'A long answer about branch feat/memory. '.repeat(6),
+    files: [] as string[],
+  }));
+  const compacted = compactMemory({
+    mode: 'recall',
+    facts: [],
+    messages: [],
+    searches: [],
+    episodes: many,
+  });
+  const block = memoryBlockForRequest(compacted);
+  assert.match(block, /feat\/memory/);
 });
