@@ -83,7 +83,8 @@ jobs:
           name: windows-installer
           path: |
             dist/windows/mute-Setup-x64.exe
-            dist/windows/mute-Runtime-win32-x64.tar.gz
+            dist/windows/mute-Runtime-win32-x64.tar.gz.part1
+            dist/windows/mute-Runtime-win32-x64.tar.gz.part2
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
           retention-days: 14
@@ -91,13 +92,21 @@ jobs:
         with:
           files: |
             dist/windows/mute-Setup-x64.exe
-            dist/windows/mute-Runtime-win32-x64.tar.gz
+            dist/windows/mute-Runtime-win32-x64.tar.gz.part1
+            dist/windows/mute-Runtime-win32-x64.tar.gz.part2
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
           body: |
             Mute for Windows x64, built from ${{ github.sha }}.
 
             Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.
+
+            The runtime is 3 GB, and GitHub caps one release file at 2 GB, so it comes in two parts:
+            `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`. Download the installer and both
+            parts into the same folder, then run the installer. It joins the parts itself and
+            deletes nothing you downloaded.
+
+            Next: the installer will fetch the runtime on first run, so this becomes one download.
 
             The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the
             first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the

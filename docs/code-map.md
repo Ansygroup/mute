@@ -905,8 +905,11 @@ repository; step one is the transport and nothing else.
   because `desktop/scripts/build-windows.mjs` refuses to run anywhere but Windows x64), and a
   `windows-latest` job builds the app, the Go transport and the NSIS installer
   (`pnpm run desktop:windows:build`, `makensis` from Chocolatey) and publishes `mute-Setup-x64.exe`,
-  `mute-Runtime-win32-x64.tar.gz`, `SHA256SUMS` and `release-win32-x64.json` on that tag's release.
-  The build is unsigned, so SmartScreen warns once on the first run.
+  the runtime pack split into `mute-Runtime-win32-x64.tar.gz.part1` and `.part2` because a release
+  asset is capped at 2 GiB and the pack is 3.0 GB, `SHA256SUMS` and `release-win32-x64.json` on that
+  tag's release. The installer joins the parts with `copy /b` when the single pack is not beside it,
+  so the person puts the three files in one folder and runs the installer. The build is unsigned,
+  so SmartScreen warns once on the first run.
 
 ---
 

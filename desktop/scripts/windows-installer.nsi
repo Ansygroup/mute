@@ -128,9 +128,23 @@ Section "Mute"
   File /r "${APP_DIR}\*"
   Rename "$INSTDIR\previous-resources\engine\windows-runtime\guest.tar.gz" "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz"
   RMDir /r "$INSTDIR\previous-resources"
-  IfFileExists "$EXEDIR\mute-Runtime-win32-x64.tar.gz" 0 runtime_copied
+  StrCpy $R0 "$EXEDIR\mute-Runtime-win32-x64.tar.gz"
+  IfFileExists "$EXEDIR\mute-Runtime-win32-x64.tar.gz" runtime_pack_ready 0
+  IfFileExists "$EXEDIR\mute-Runtime-win32-x64.tar.gz.part2" 0 runtime_pack_ready
+    DetailPrint "Joining the runtime parts..."
+    nsExec::ExecToLog 'cmd /c copy /b "$EXEDIR\mute-Runtime-win32-x64.tar.gz.part1"+"$EXEDIR\mute-Runtime-win32-x64.tar.gz.part2" "$TEMP\mute-runtime.tar.gz"'
+    Pop $0
+    StrCmp $0 "0" 0 runtime_join_failed
+    StrCpy $R0 "$TEMP\mute-runtime.tar.gz"
+    Goto runtime_pack_ready
+  runtime_join_failed:
+    MessageBox MB_ICONSTOP "Mute could not join the runtime parts. Download both part1 and part2 next to the installer, then run it again." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  runtime_pack_ready:
+  IfFileExists "$R0" 0 runtime_copied
     ClearErrors
-    CopyFiles /SILENT "$EXEDIR\mute-Runtime-win32-x64.tar.gz" "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz"
+    CopyFiles /SILENT "$R0" "$INSTDIR\resources\engine\windows-runtime\guest.tar.gz"
     IfErrors 0 runtime_copied
       MessageBox MB_ICONSTOP "Mute could not copy its runtime. Check free disk space, then run this installer again." /SD IDOK
       SetErrorLevel 1
