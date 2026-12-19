@@ -20,7 +20,7 @@ installed=false
 locked=false
 
 fail() {
-  printf 'Nod: %s\n' "$1" >&2
+  printf 'Mute: %s\n' "$1" >&2
   exit 1
 }
 
@@ -33,9 +33,9 @@ cleanup() {
   fi
   if [ -n "$temporary" ] && [ -d "$temporary/Previous.app" ] && [ "$installed" = false ]; then
     if [ ! -e "$target" ] && [ ! -L "$target" ] && mv "$temporary/Previous.app" "$target"; then
-      printf 'Your previous Nod app was restored.\n' >&2
+      printf 'Your previous Mute app was restored.\n' >&2
     else
-      printf 'Your previous Nod app is preserved at %s/Previous.app\n' "$temporary" >&2
+      printf 'Your previous Mute app is preserved at %s/Previous.app\n' "$temporary" >&2
       temporary=''
     fi
   fi
@@ -59,16 +59,16 @@ hash() {
 }
 
 check_stopped() {
-  if pgrep -x nod >/dev/null 2>&1; then fail 'Quit Nod, then run the installer again.'; fi
+  if pgrep -x nod >/dev/null 2>&1; then fail 'Quit Mute, then run the installer again.'; fi
 }
 
 stop_updater() {
   update_job="gui/$(id -u)/dev.nod.desktop.ShipIt"
   if launchctl print "$update_job" >/dev/null 2>&1; then
-    launchctl bootout "$update_job" >/dev/null 2>&1 || fail 'The previous Nod updater could not be stopped. Your app was kept.'
+    launchctl bootout "$update_job" >/dev/null 2>&1 || fail 'The previous Mute updater could not be stopped. Your app was kept.'
   fi
   if launchctl print "$update_job" >/dev/null 2>&1; then
-    fail 'The previous Nod updater is still running. Your app was kept.'
+    fail 'The previous Mute updater is still running. Your app was kept.'
   fi
 }
 
@@ -106,27 +106,27 @@ check_signature() {
 
 check_app() {
   candidate=$1
-  [ -d "$candidate" ] && [ ! -L "$candidate" ] || fail 'The disk image does not contain a Nod app.'
+  [ -d "$candidate" ] && [ ! -L "$candidate" ] || fail 'The disk image does not contain a Mute app.'
   check_signature "$candidate"
   info="$candidate/Contents/Info.plist"
   package="$candidate/Contents/Resources/app/package.json"
-  [ -f "$info" ] && [ ! -L "$info" ] && [ -f "$package" ] && [ ! -L "$package" ] || fail 'The Nod app metadata is invalid.'
-  [ "$(field "$info" CFBundleIdentifier string)" = 'dev.nod.desktop' ] || fail 'The downloaded app is not Nod.'
-  [ "$(field "$info" CFBundleShortVersionString string)" = "$version" ] || fail 'The Nod app version does not match the release.'
-  [ "$(field "$info" LSMinimumSystemVersion string)" = "$minimum" ] || fail 'The Nod system requirement does not match the release.'
-  [ "$(field "$package" version string)" = "$version" ] || fail 'The Nod package version does not match the release.'
-  [ "$(field "$package" nodBuild.source string)" = "$source" ] || fail 'The Nod app source does not match the release.'
-  [ "$(field "$package" nodBuild.modified bool)" = false ] || fail 'The Nod app was not built from a clean release.'
+  [ -f "$info" ] && [ ! -L "$info" ] && [ -f "$package" ] && [ ! -L "$package" ] || fail 'The Mute app metadata is invalid.'
+  [ "$(field "$info" CFBundleIdentifier string)" = 'dev.nod.desktop' ] || fail 'The downloaded app is not Mute.'
+  [ "$(field "$info" CFBundleShortVersionString string)" = "$version" ] || fail 'The Mute app version does not match the release.'
+  [ "$(field "$info" LSMinimumSystemVersion string)" = "$minimum" ] || fail 'The Mute system requirement does not match the release.'
+  [ "$(field "$package" version string)" = "$version" ] || fail 'The Mute package version does not match the release.'
+  [ "$(field "$package" nodBuild.source string)" = "$source" ] || fail 'The Mute app source does not match the release.'
+  [ "$(field "$package" nodBuild.modified bool)" = false ] || fail 'The Mute app was not built from a clean release.'
   if [ -n "$update_source" ]; then
-    [ "$(field "$package" nodBuild.updateSourceUrl string)" = "$update_source" ] || fail 'The Nod update service does not match.'
+    [ "$(field "$package" nodBuild.updateSourceUrl string)" = "$update_source" ] || fail 'The Mute update service does not match.'
   elif plutil -extract nodBuild.updateSourceUrl raw -o - "$package" >/dev/null 2>&1; then
-    fail 'The Nod update service does not match.'
+    fail 'The Mute update service does not match.'
   fi
-  file -b "$candidate/Contents/MacOS/nod" | grep -q "Mach-O 64-bit executable $machine_arch" || fail 'The Nod app architecture does not match this Mac.'
+  file -b "$candidate/Contents/MacOS/nod" | grep -q "Mach-O 64-bit executable $machine_arch" || fail 'The Mute app architecture does not match this Mac.'
 }
 
 [ "$#" -eq 0 ] || fail 'This installer takes no arguments and installs to /Applications/Nod.app.'
-[ "$(uname -s)" = Darwin ] || fail 'Nod requires macOS 14 or later.'
+[ "$(uname -s)" = Darwin ] || fail 'Mute requires macOS 14 or later.'
 case "$(uname -m)" in
   arm64) arch=arm64; machine_arch=arm64; manifest_name='release.json' ;;
   x86_64) arch=x64; machine_arch=x86_64; manifest_name='release-darwin-x64.json' ;;
@@ -136,7 +136,7 @@ esac
 os_version=$(sw_vers -productVersion)
 os_major=${os_version%%.*}
 case "$os_major" in ''|*[!0-9]*) fail 'Could not read the macOS version.' ;; esac
-[ "$os_major" -ge 14 ] || fail 'Nod requires macOS 14 or later.'
+[ "$os_major" -ge 14 ] || fail 'Mute requires macOS 14 or later.'
 applications='/Applications'
 target="$applications/Nod.app"
 if [ ! -e "$target" ] && [ ! -L "$target" ] && { [ -e "$applications/nod.app" ] || [ -L "$applications/nod.app" ]; }; then
@@ -145,7 +145,7 @@ fi
 [ ! -L "$applications" ] && [ ! -L "$target" ] || fail 'The installation destination must not be a symbolic link.'
 [ ! -e "$target" ] || [ -d "$target" ] || fail 'The installation destination is not an app directory.'
 [ -d "$applications" ] && [ -w "$applications" ] && [ -x "$applications" ] || fail 'You need permission to install apps in /Applications. Use a macOS administrator account.'
-[ ! -d "$target" ] || { [ -w "$target" ] && [ -x "$target" ]; } || fail 'You need permission to replace the installed Nod app. Ask its owner or your administrator.'
+[ ! -d "$target" ] || { [ -w "$target" ] && [ -x "$target" ]; } || fail 'You need permission to replace the installed Mute app. Ask its owner or your administrator.'
 check_stopped
 mkdir "$applications/.nod-install-lock" 2>/dev/null || fail 'Another installer is running. If it was interrupted, remove /Applications/.nod-install-lock and retry.'
 locked=true
@@ -161,12 +161,12 @@ current_metadata=''
 if [ -d "$target" ]; then
   [ "$(field "$target/Contents/Info.plist" CFBundleIdentifier string)" = 'dev.nod.desktop' ] || fail 'An unrelated app already occupies the installation path.'
   current_version=$(field "$target/Contents/Info.plist" CFBundleShortVersionString string)
-  valid_version "$current_version" || fail 'The installed Nod version is invalid.'
+  valid_version "$current_version" || fail 'The installed Mute version is invalid.'
   current_identity=$(stat -f '%d:%i' "$target")
   current_metadata=$(hash "$target/Contents/Info.plist")
 fi
 
-printf 'Finding the latest Nod release…\n'
+printf 'Finding the latest Mute release…\n'
 status=$(curl -q --proto '=https' --tlsv1.2 --head --silent --show-error \
   --max-time 30 --max-redirs 0 --dump-header "$temporary/latest.headers" \
   --output /dev/null --write-out '%{http_code}' \
@@ -178,14 +178,14 @@ fi
 redirect=$(awk 'tolower($1)=="location:" { sub(/\r$/, "", $2); print $2 }' "$temporary/latest.headers" | tail -n 1)
 case "$redirect" in
   "$releases/download/nod-v"*"/$manifest_name") tag=${redirect#"$releases/download/"}; tag=${tag%"/$manifest_name"} ;;
-  *) fail 'The latest Nod release tag is invalid.' ;;
+  *) fail 'The latest Mute release tag is invalid.' ;;
 esac
 version=${tag#nod-v}
-printf '%s\n' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || fail 'The latest Nod release tag is invalid.'
+printf '%s\n' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || fail 'The latest Mute release tag is invalid.'
 download "$releases/download/$tag/$manifest_name" "$temporary/release.json" 2097152
 manifest="$temporary/release.json"
 [ "$(field "$manifest" version string)" = "$version" ] || fail 'The release version does not match its tag.'
-if [ -n "$current_version" ] && newer_than "$current_version" "$version"; then fail 'A newer Nod version is already installed. Your app was kept.'; fi
+if [ -n "$current_version" ] && newer_than "$current_version" "$version"; then fail 'A newer Mute version is already installed. Your app was kept.'; fi
 disk_url="$releases/download/$tag/nod-$arch.dmg"
 bytes=$(field "$manifest" disk.bytes integer)
 digest=$(field "$manifest" disk.sha256 string)
@@ -204,37 +204,37 @@ source=$(field "$manifest" source string)
 printf '%s\n' "$source" | grep -Eq '^[a-f0-9]{40}$' || fail 'The release source is invalid.'
 minimum=$(field "$manifest" minimumSystemVersion string)
 printf '%s\n' "$minimum" | grep -Eq '^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?$' || fail 'The release system requirement is invalid.'
-awk -v current="$os_version" -v required="$minimum" 'BEGIN { split(current,a,"."); split(required,b,"."); for(i=1;i<=3;i++){if(a[i]+0>b[i]+0)exit 0;if(a[i]+0<b[i]+0)exit 1} }' || fail "This Nod release requires macOS $minimum or later."
+awk -v current="$os_version" -v required="$minimum" 'BEGIN { split(current,a,"."); split(required,b,"."); for(i=1;i<=3;i++){if(a[i]+0>b[i]+0)exit 0;if(a[i]+0<b[i]+0)exit 1} }' || fail "This Mute release requires macOS $minimum or later."
 
-printf 'Downloading Nod %s…\n' "$version"
+printf 'Downloading Mute %s…\n' "$version"
 download "$disk_url" "$temporary/nod.dmg" "$bytes"
-[ "$(stat -f %z "$temporary/nod.dmg")" = "$bytes" ] && [ "$(hash "$temporary/nod.dmg")" = "$digest" ] || fail 'The Nod download is incomplete or has the wrong hash.'
-printf 'Verifying Nod…\n'
+[ "$(stat -f %z "$temporary/nod.dmg")" = "$bytes" ] && [ "$(hash "$temporary/nod.dmg")" = "$digest" ] || fail 'The Mute download is incomplete or has the wrong hash.'
+printf 'Verifying Mute…\n'
 check_signature "$temporary/nod.dmg"
-hdiutil verify "$temporary/nod.dmg" >/dev/null 2>&1 || fail 'The Nod disk image is damaged.'
+hdiutil verify "$temporary/nod.dmg" >/dev/null 2>&1 || fail 'The Mute disk image is damaged.'
 mkdir "$temporary/mount"
-hdiutil attach "$temporary/nod.dmg" -mountpoint "$temporary/mount" -readonly -nobrowse -noautoopen -quiet || fail 'The Nod disk image could not be opened.'
+hdiutil attach "$temporary/nod.dmg" -mountpoint "$temporary/mount" -readonly -nobrowse -noautoopen -quiet || fail 'The Mute disk image could not be opened.'
 mounted=true
 candidate="$temporary/mount/Nod.app"
 check_app "$candidate"
-ditto "$candidate" "$temporary/nod.app" || fail 'The Nod app could not be copied.'
+ditto "$candidate" "$temporary/nod.app" || fail 'The Mute app could not be copied.'
 check_app "$temporary/nod.app"
-hdiutil detach "$temporary/mount" -quiet || fail 'The Nod disk image could not be closed.'
+hdiutil detach "$temporary/mount" -quiet || fail 'The Mute disk image could not be closed.'
 mounted=false
 check_stopped
 stop_updater
-rm -rf "$HOME/Library/Caches/dev.nod.desktop.ShipIt" || fail 'The previous Nod update cache could not be removed. Your app was kept.'
+rm -rf "$HOME/Library/Caches/dev.nod.desktop.ShipIt" || fail 'The previous Mute update cache could not be removed. Your app was kept.'
 [ ! -L "$target" ] || fail 'The installation destination changed during installation.'
 if [ -e "$target" ]; then
   [ -d "$target" ] || fail 'The installation destination changed during installation.'
-  [ -n "$current_identity" ] && [ "$(stat -f '%d:%i' "$target")" = "$current_identity" ] && [ "$(hash "$target/Contents/Info.plist")" = "$current_metadata" ] || fail 'Your Nod app changed during installation. Run the installer again.'
-  mv "$target" "$temporary/Previous.app" || fail 'Your current Nod app could not be moved.'
+  [ -n "$current_identity" ] && [ "$(stat -f '%d:%i' "$target")" = "$current_identity" ] && [ "$(hash "$target/Contents/Info.plist")" = "$current_metadata" ] || fail 'Your Mute app changed during installation. Run the installer again.'
+  mv "$target" "$temporary/Previous.app" || fail 'Your current Mute app could not be moved.'
 elif [ -n "$current_identity" ]; then
-  fail 'Your Nod app moved during installation. Run the installer again.'
+  fail 'Your Mute app moved during installation. Run the installer again.'
 fi
-mv "$temporary/nod.app" "$target" || fail 'The new Nod app could not be installed.'
-printf '\nNod %s is installed at %s\n' "$version" "$target"
-printf 'Your keys, conversations and workspace are kept. Updates are available inside Nod.\n'
-printf 'Opening Nod…\n'
-open "$target" || fail 'Nod is installed, but could not open. Open Nod from Applications.'
+mv "$temporary/nod.app" "$target" || fail 'The new Mute app could not be installed.'
+printf '\nMute %s is installed at %s\n' "$version" "$target"
+printf 'Your keys, conversations and workspace are kept. Updates are available inside Mute.\n'
+printf 'Opening Mute…\n'
+open "$target" || fail 'Mute is installed, but could not open. Open Mute from Applications.'
 installed=true

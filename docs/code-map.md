@@ -834,6 +834,12 @@ Twenty commits since `09eb2440`. The finding that matters most is that yesterday
 
 **Not re-read, so not claimed:** the README rewrite (`d0420b5e`, `28d70650`), `desktop/main/updates.mjs` beyond the no-release and own-host rules named above, `deployment/release/desktop-releases.mjs`, `.github/workflows/check.yml`'s Postgres cache change, and `docs/measure.md`. §15 carries them as unverified.
 
+- **Visible names are Mute; the identity is still nod.** Every message the two installers print says
+  Mute (`deployment/release/install.sh`, `deployment/release/install.ps1`), while the internal
+  identity keeps its value until a migration happens on its own: `pgrep -x nod`, `dev.nod.desktop`,
+  the `nodBuild.*` keys, `Contents/MacOS/nod`, and the `/Applications/Nod.app` path. A name the owner
+  reads is text; a name the system resolves is a definition, and the two move separately.
+
 ---
 
 ## 27. Recorded 2026-12-19: the follow-up loop
