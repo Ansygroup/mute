@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { systemPrompt } from '../src/runtime/prompt.ts';
+import { firstInstruction, systemPrompt } from '../src/runtime/prompt.ts';
 
 /*
  * The system prompt is compressed to fit the request budget, and compression is not allowed to
@@ -23,6 +23,20 @@ const prompts = {
   chat: systemPrompt(workspace, undefined, undefined, false),
   task: systemPrompt(workspace, undefined, { tools: ['read'] } as never, false),
   background: systemPrompt(workspace, undefined, undefined, true),
+  /*
+   * The first turn of a conversation adds its own guide to the request, and that guide is the
+   * last word on a greeting, so it is read here rather than from the system prompt.
+   */
+  firstTurn: firstInstruction(
+    {
+      history: [],
+      attachments: [],
+      currentMessageId: 'msg-1',
+      firstConversationTurn: true,
+    } as never,
+    false,
+    new Set(),
+  ),
 };
 
 type Mode = keyof typeof prompts | 'guide';
@@ -216,6 +230,17 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
     matches: /The welcome message and its idea cards are not a request/i,
   },
   {
+    rule: 'a first-turn greeting gets no guide and no tool call',
+    mode: 'firstTurn',
+    matches:
+      /A greeting gets one short line back and nothing else: no guide, no tool call, no first task/i,
+  },
+  {
+    rule: 'a first-turn request for ideas reads the mute guide',
+    mode: 'firstTurn',
+    matches: /When the owner asks for ideas, read the mute guide and offer one useful first task/i,
+  },
+  {
     rule: 'the compact prompt keeps the save rule',
     mode: 'guide',
     matches: /Only memory_learn writes notes from owner messages/i,
@@ -233,5 +258,5 @@ test('the prompt points at the guide for a rule that moved', () => {
 
 test('the rule list covers every mode of the prompt', () => {
   assert.ok(prompts.chat.length > 0 && prompts.task.length > 0 && prompts.background.length > 0);
-  assert.equal(rules.length, 42);
+  assert.equal(rules.length, 44);
 });
