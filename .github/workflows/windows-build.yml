@@ -64,6 +64,11 @@ jobs:
         with:
           name: windows-runtime-assets
           path: .local/windows-runtime-assets
+      - name: Build the web app the shell serves
+        run: pnpm exec vite build
+      - name: Check the web build the packager copies
+        shell: pwsh
+        run: if (-not (Test-Path dist/web/index.html)) { throw 'dist/web/index.html is missing, so the packager would fail.' }
       - name: Build the app, the transport and the installer
         shell: pwsh
         env:
