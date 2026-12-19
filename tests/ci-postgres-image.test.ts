@@ -59,8 +59,9 @@ test('the paths CI uses to start its own database also pull from the mirror', as
 });
 
 // The app's own container images are built during the first-run and compose jobs.
-// Their bases come from the same rate-limited registry.
-test('the app images build on mirror bases', async () => {
+// Their bases must come from a mirror and be pinned by digest: a bare Docker Hub reference is what
+// the rate limiter took down twice, and an unpinned mirror reference can move under the build.
+test('the app images build on digest-pinned mirror bases', async () => {
   const root = new URL('../', import.meta.url);
   const bare: string[] = [];
   for (const name of ['Dockerfile.browser', 'Dockerfile.workspace']) {
@@ -68,8 +69,13 @@ test('the app images build on mirror bases', async () => {
     for (const line of text.split('\n')) {
       const from = /^FROM\s+(\S+)/.exec(line)?.[1];
       if (!from || from === 'browser') continue;
-      if (!from.startsWith('public.ecr.aws/')) bare.push(`${name}: ${from}`);
+      if (!from.startsWith('mirror.gcr.io/') || !from.includes('@sha256:'))
+        bare.push(`${name}: ${from}`);
     }
   }
-  assert.deepEqual(bare, [], `these build on Docker Hub bases: ${bare.join(', ')}`);
+  assert.deepEqual(
+    bare,
+    [],
+    `these do not build on a digest-pinned mirror base: ${bare.join(', ')}`,
+  );
 });
