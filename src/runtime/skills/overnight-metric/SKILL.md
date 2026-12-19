@@ -1,6 +1,6 @@
 ---
 name: overnight-metric
-description: Run a loop that improves one number while the owner sleeps: one change per commit on its own branch, kept only when the command's number improves, every try logged to results.tsv, inside a fixed time and token budget. Use when one command prints one number and you know which way is better.
+description: Run a loop that improves one number while the owner sleeps, with one change per commit on its own branch, kept only when the command's number improves, every try logged to results.tsv, inside a fixed time and token budget. Use when one command prints one number and you know which way is better.
 ---
 
 # Overnight metric loop
