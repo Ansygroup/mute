@@ -12,6 +12,11 @@ export interface FreeProvider {
   model: string;
   /** Environment variable holding the API key, or several keys separated by commas. Keyless when absent. */
   keyEnv?: string;
+  /**
+   * True when the provider is for development only: used when MUTE_DEV_PROVIDERS is 1, never
+   * Otherwise, so a trial key cannot become a production dependency by being in the chain.
+   */
+  devOnly?: boolean;
   /** True when the provider refuses a non-browser client, so its calls carry a browser UA. */
   browserUserAgent?: boolean;
   /** Other environment variables the provider cannot be called without. */
@@ -204,6 +209,8 @@ function noteBlockedModel(provider: FreeProvider): void {
 }
 
 export function providerConfigured(provider: FreeProvider): boolean {
+  // A development-only provider is off unless the process says it is a development one.
+  if (provider.devOnly && process.env.MUTE_DEV_PROVIDERS !== '1') return false;
   if (provider.keyEnv && !process.env[provider.keyEnv]?.trim()) return false;
   return (provider.needs ?? []).every((name) => Boolean(process.env[name]));
 }
