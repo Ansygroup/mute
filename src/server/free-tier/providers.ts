@@ -213,6 +213,25 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Their API terms for the Business Services say prompts are not used for training.
   },
   {
+    name: 'experiential',
+    // Yes: the free tier's terms allow training on and selling de-identified data (sections 1.7
+    // And 7.4), read from the provider's own documentation on 2026-12-19. That is why it is never
+    // A silent fallback: silentFallbackModels drops every provider whose policy is 'yes', so it is
+    // Reached only as an explicit step in the chain, behind the keyed roads that do not train.
+    trainingPolicy: 'yes',
+    // OpenAI-compatible. Streaming carries `stream_options.include_usage`, so the last frame has
+    // The usage numbers the router learns its real ceilings from.
+    baseUrl: 'https://api.experientiallabs.ai/v1',
+    model: 'gpt-6-luna',
+    keyEnv: 'EXPERIENTIAL_API_KEY',
+    // The provider's own numbers, read 2026-12-19: 10 requests a minute, 250K input tokens a
+    // Minute, and one million input plus output tokens a day shared across the account. A retry
+    // Sends the same Idempotency-Key as the request it repeats, so a repeat is not a second charge.
+    requestsPerMinute: 10,
+    tokensPerMinute: 250_000,
+    streaming: true,
+  },
+  {
     name: 'ollama',
     // No: it runs on the user's own machine, so nothing reaches a third party at all.
     trainingPolicy: 'no',
