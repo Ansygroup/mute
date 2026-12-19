@@ -1,6 +1,6 @@
 import { copyEngineSource } from './engine-source.mjs';
 import { cp, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packager } from '@electron/packager';
 import { assetHash } from '../runtime/assets.mjs';
@@ -135,9 +135,23 @@ await run(
   { timeout: 1_200_000 },
 );
 if (signed) await signWindowsFiles([installer]);
+// A release asset is capped at 2 GiB and the runtime pack is about 3 GB, so it ships in parts the
+// Installer joins with copy /b when the single file is not beside it.
+const parts = [];
+{
+  const source = await readFile(join(output, 'mute-Runtime-win32-x64.tar.gz'));
+  const size = 1_600_000_000;
+  for (let offset = 0, index = 1; offset < source.length; offset += size, index += 1) {
+    const part = join(output, `mute-Runtime-win32-x64.tar.gz.part${index}`);
+    await writeFile(part, source.subarray(offset, offset + size));
+    parts.push(part);
+  }
+}
 await writeFile(
   join(output, 'SHA256SUMS'),
-  `${await assetHash(installer)}  mute-Setup-x64.exe\n${await assetHash(join(output, 'mute-Runtime-win32-x64.tar.gz'))}  mute-Runtime-win32-x64.tar.gz\n`,
+  `${await assetHash(installer)}  mute-Setup-x64.exe\n${await assetHash(join(output, 'mute-Runtime-win32-x64.tar.gz'))}  mute-Runtime-win32-x64.tar.gz\n${(
+    await Promise.all(parts.map(async (part) => `${await assetHash(part)}  ${basename(part)}`))
+  ).join('\n')}\n`,
 );
 console.log(`Windows installer ready: ${installer}`);
 
