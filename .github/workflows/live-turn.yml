@@ -6,12 +6,17 @@
 # and records the provider, the model and the `[call]` lines that name the host that answered, so
 # The number cannot be read as the stub's and a keyless fallback cannot be read as a keyed run.
 #
-# It is dispatch-only on purpose: every run spends a real request on a free quota, and a quota
-# Refusal is a measurement that did not happen rather than a failure of the product.
+# It never runs on an ordinary push: every run spends a real request on a free quota, and a quota
+# Refusal is a measurement that did not happen rather than a failure of the product. It runs when
+# Someone dispatches it, and when this file itself changes, because a harness that changed is a
+# Harness that has to be measured again.
 name: live turn
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/live-turn.yml
 
 permissions:
   contents: read
