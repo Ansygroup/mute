@@ -718,6 +718,12 @@ export async function watchCall(
             message?: { content?: string; tool_calls?: Array<{ function?: { name?: string } }> };
           }>;
           usage?: { completion_tokens?: number };
+          candidates?: Array<{
+            content?: {
+              parts?: Array<{ text?: string; thought?: boolean; functionCall?: { name?: string } }>;
+            };
+          }>;
+          usageMetadata?: { candidatesTokenCount?: number };
         };
         for (const choice of parsed.choices ?? []) {
           outChars += (choice.delta?.content ?? choice.message?.content ?? '').length;
@@ -727,8 +733,19 @@ export async function watchCall(
           ])
             if (call.function?.name) tools.add(call.function.name);
         }
+        // Google answers in its own shape on its native endpoint, and a reader that knew only the
+        // OpenAI one counted every Gemini answer as zero characters: a live turn logged out_chars=0
+        // On five calls that had answered, and the log read as a provider returning nothing. A
+        // Thought part is not answer text, so it is not counted as one.
+        for (const candidate of parsed.candidates ?? [])
+          for (const part of candidate.content?.parts ?? []) {
+            if (!part.thought) outChars += (part.text ?? '').length;
+            if (part.functionCall?.name) tools.add(part.functionCall.name);
+          }
         if (parsed.usage?.completion_tokens !== undefined)
           outTokens = parsed.usage.completion_tokens;
+        if (parsed.usageMetadata?.candidatesTokenCount !== undefined)
+          outTokens = parsed.usageMetadata.candidatesTokenCount;
       } catch {
         // A line that is not one whole event is counted by the next read of the same event.
       }

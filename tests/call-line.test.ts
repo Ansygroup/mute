@@ -164,3 +164,75 @@ test('a reply with no text says which tools it carried instead', async () => {
   assert.match(lines[1]!, /tools=bash/);
   assert.match(lines[1]!, /head=/);
 });
+
+test('a native Gemini answer is counted by its parts, not by an OpenAI shape', async () => {
+  const chunks = [
+    'data: {"candidates":[{"content":{"parts":[{"text":"Hello"}],"role":"model"},"index":0}]}\n\n',
+    'data: {"candidates":[{"content":{"parts":[{"text":" there"}]},"index":0}],"usageMetadata":{"candidatesTokenCount":4}}\n\n',
+  ];
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+      controller.close();
+    },
+  });
+  const lines: string[] = [];
+  enterTurn('turn-13');
+  await watchCall(
+    new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    callFacts(JSON.stringify({ model: 'gemini-2.5-flash', messages: [] })),
+    'generativelanguage.googleapis.com',
+    Date.now(),
+    nextCallIndex(),
+    (line) => lines.push(line),
+  );
+  assert.equal(lines.length, 1);
+  assert.match(lines[0]!, /out_tokens=4 out_chars=11/);
+});
+
+test('a native Gemini function call names its tool and counts no text', async () => {
+  const payload =
+    'data: {"candidates":[{"content":{"parts":[{"functionCall":{"name":"bash","args":{"command":"ls"}},"thoughtSignature":"x"}],"role":"model"},"index":0}]}\n\n';
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(payload));
+      controller.close();
+    },
+  });
+  const lines: string[] = [];
+  enterTurn('turn-14');
+  await watchCall(
+    new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    callFacts(JSON.stringify({ model: 'gemini-2.5-flash', messages: [] })),
+    'generativelanguage.googleapis.com',
+    Date.now(),
+    nextCallIndex(),
+    (line) => lines.push(line),
+  );
+  assert.equal(lines.length, 2);
+  assert.match(lines[0]!, /out_chars=0/);
+  assert.match(lines[1]!, /tools=bash/);
+});
+
+test('a thought part is not counted as answer text', async () => {
+  const payload =
+    'data: {"candidates":[{"content":{"parts":[{"text":"thinking out loud","thought":true}]},"index":0}]}\n\n';
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(payload));
+      controller.close();
+    },
+  });
+  const lines: string[] = [];
+  enterTurn('turn-15');
+  await watchCall(
+    new Response(body, { headers: { 'content-type': 'text/event-stream' } }),
+    callFacts(JSON.stringify({ model: 'gemini-2.5-flash', messages: [] })),
+    'generativelanguage.googleapis.com',
+    Date.now(),
+    nextCallIndex(),
+    (line) => lines.push(line),
+  );
+  assert.match(lines[0]!, /out_chars=0/);
+  assert.match(lines[1]!, /^\[empty\]/);
+});
