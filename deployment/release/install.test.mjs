@@ -55,9 +55,7 @@ async function fixture(options = {}) {
       modified: false,
       ...(options.legacyUpdateSource || options.badUpdateSource
         ? {
-            updateSourceUrl: options.badUpdateSource
-              ? 'https://attacker.invalid'
-              : anyUpdateSource,
+            updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
           }
         : {}),
     },
@@ -96,9 +94,7 @@ async function fixture(options = {}) {
     source,
     ...(options.legacyUpdateSource || options.badUpdateSource
       ? {
-          updateSourceUrl: options.badUpdateSource
-            ? 'https://attacker.invalid'
-            : anyUpdateSource,
+          updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
         }
       : {}),
     minimumSystemVersion: '14.0',
@@ -194,12 +190,7 @@ else stop();
 test('CLI-INSTALL: GitHub script installs verified bytes and preserves the existing profile', async () => {
   const embedded = new Function(installNodes()[1].parameters.jsCode)()[0].json.body;
   assert.equal(embedded, installer);
-  for (const options of [
-    {},
-    { fresh: true },
-    { legacyInstall: true },
-    { selfSigned: true },
-  ]) {
+  for (const options of [{}, { fresh: true }, { legacyInstall: true }, { selfSigned: true }]) {
     const state = await fixture(options);
     try {
       const result = state.run();
@@ -449,9 +440,7 @@ async function windowsInstall(options = {}) {
     signing: { mode: 'artifact-signing' },
     ...(options.legacyUpdateSource || options.badUpdateSource
       ? {
-          updateSourceUrl: options.badUpdateSource
-            ? 'https://attacker.invalid'
-            : anyUpdateSource,
+          updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
         }
       : {}),
     installer: entry('nod-Setup-x64.exe', bytes.installer),
