@@ -1,0 +1,299 @@
+/* One request, laid out the way the mockups show it: the steps it took on the left with their
+   real times, and the facts about where it stands on the right. */
+.request-panel {
+  --hair: var(--border-strong);
+  display: grid;
+  gap: 14px;
+  width: min(560px, calc(100cqw - 32px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--foreground);
+  font-size: 13px;
+}
+.request-panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.request-panel-heading {
+  flex: 1;
+  min-width: 0;
+}
+.request-panel-heading h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.request-panel-heading p {
+  margin: 2px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.request-panel-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-top: -3px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.request-panel-icon:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.request-phases {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.request-phases li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+.request-phases li::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  margin: 0 8px;
+  background: var(--border-strong);
+}
+.request-phases li:last-child {
+  flex: none;
+}
+.request-phases li:last-child::after {
+  display: none;
+}
+.request-phase-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+  color: var(--on-solid);
+}
+.request-phases li[data-state='done'] {
+  color: var(--text-secondary);
+}
+.request-phases li[data-state='done'] .request-phase-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.request-phases li[data-state='current'] {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.request-phases li[data-state='current'] .request-phase-dot {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.request-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 168px;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .request-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+.request-main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.request-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.request-steps li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  color: var(--muted-foreground);
+  line-height: 18px;
+}
+.request-step-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1.5px solid var(--hair);
+  border-radius: 50%;
+  color: var(--on-solid);
+}
+.request-steps li[data-state='done'] {
+  color: var(--text-secondary);
+}
+.request-steps li[data-state='done'] .request-step-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.request-steps li[data-state='current'] {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.request-steps li[data-state='current'] .request-step-mark {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.request-step-title {
+  overflow-wrap: anywhere;
+}
+.request-step-time {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.request-now {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+.request-ask {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.request-ask-head,
+.request-result-head {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.request-ask .message-text {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.request-ask-answer {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-solid);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.request-ask-answer:is(:hover, :focus-visible) {
+  background: var(--primary-hover);
+}
+.request-result {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+.request-result .message-text {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.request-facts {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+  font-size: 12px;
+}
+@media (max-width: 720px) {
+  .request-facts {
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+.request-facts div {
+  display: grid;
+  gap: 2px;
+}
+.request-facts span {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.request-facts b {
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.request-facts b[data-state='needs_you'],
+.request-facts b[data-state='waiting'] {
+  color: var(--warning);
+}
+.request-facts b[data-state='working'] {
+  color: var(--accent);
+}
+.request-panel-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.request-foot-note {
+  flex: 1;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.request-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.request-actions button {
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.request-actions button:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.request-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.request-error {
+  margin: 0;
+  color: var(--error);
+  font-size: 12px;
+}

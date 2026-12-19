@@ -60,7 +60,8 @@ import { formatDayLabel, isSameDay, useDateFormat } from '../lib/date-format';
 import { NodGlyph, Rise, prefersReducedMotion } from '../components/motion';
 import { trimNotice } from '../../shared/trim-notice.ts';
 import { LiveLine } from '../components/live-line';
-import { TaskChip, TaskLine, TaskStackCard } from '../components/task-stack';
+import { TaskChip, TaskLine } from '../components/task-stack';
+import { RequestPanel } from '../components/request-panel';
 import { recordingSource } from '../lib/recording';
 import { money } from '../lib/money';
 import type { ImagePreview } from '../components/attachment-images';
@@ -2743,7 +2744,7 @@ export function Chat({
                       allMessages.find((item) => item.id === task.questionMessageId) ??
                       allMessages.find((item) => item.id === task.messageId);
                     return (
-                      <TaskStackCard
+                      <RequestPanel
                         key={task.id}
                         task={task}
                         live={live.find((item) => item.taskId === task.id)}
