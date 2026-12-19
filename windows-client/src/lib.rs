@@ -7,6 +7,10 @@
 
 use serde_json::{json, Value};
 
+pub mod session;
+
+use session::Sessions;
+
 /// The MCP protocol version this hand speaks.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
 
@@ -104,6 +108,53 @@ fn schema(name: &str) -> Value {
         }),
         _ => json!({ "type": "object", "properties": {} }),
     }
+}
+
+/// The session tools, answered from the session manager rather than from a stub. The other three
+/// Still answer "not implemented", because the screen work is a later change and a tool that claims
+/// To have seen a screen it never saw is worse than one that says it cannot.
+pub fn tool_call_with(sessions: &mut Sessions, request: &Value) -> Value {
+    let name = request
+        .pointer("/params/name")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let arguments = request
+        .pointer("/params/arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let id = arguments.get("id").and_then(Value::as_str).unwrap_or("");
+    match name {
+        "session_status" => {
+            if id.is_empty() {
+                let live = sessions.agent_driven();
+                return text(format!(
+                    "{} session(s), {live} driven by the agent",
+                    sessions.len()
+                ));
+            }
+            match sessions.get(id) {
+                Some(found) => text(session::status_json(found).to_string()),
+                None => failure(format!("no session {id}")),
+            }
+        }
+        "session_resume" => match sessions.resume(id) {
+            Ok(found) => text(session::status_json(found).to_string()),
+            Err(reason) => failure(reason),
+        },
+        "session_stop" => match sessions.stop(id) {
+            Ok(found) => text(session::status_json(found).to_string()),
+            Err(reason) => failure(reason),
+        },
+        _ => tool_call(request),
+    }
+}
+
+fn text(body: String) -> Value {
+    json!({ "content": [{ "type": "text", "text": body }] })
+}
+
+fn failure(reason: String) -> Value {
+    json!({ "content": [{ "type": "text", "text": reason }], "isError": true })
 }
 
 fn tool_call(request: &Value) -> Value {
