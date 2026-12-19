@@ -1533,6 +1533,22 @@ export function createModelService(options: {
       const lastResort = implicitBackups(primary).filter(
         ({ row, definition }) => !listed.has(`${row.id}:${definition.choice.id}`),
       );
+      // The owner's policy: the keyless tier is the last resort for every turn, keyed or not, so
+      // A turn whose provider runs out mid-reply still answers instead of dying on the refusal.
+      // A keyed install has no free-tier row in `rows` at all, so it is built here and placed
+      // After every configured connection. Measured 2026-12-19: a Groq-only install had one
+      // Candidate, so a mid-turn 429 ended the turn with the provider's own message.
+      const keyless = freeTierRow(freeTierEndpoint(options.origin));
+      const keylessDefinition = keyless.models[0]!;
+      const keylessKey = `${keyless.id}:${keylessDefinition.choice.id}`;
+      if (
+        primary.connectionId !== keyless.id &&
+        !listed.has(keylessKey) &&
+        !lastResort.some(
+          ({ row, definition }) => `${row.id}:${definition.choice.id}` === keylessKey,
+        )
+      )
+        lastResort.push({ row: keyless, definition: keylessDefinition });
       const paused = (access: ModelAccess) => {
         const row = rows.find((item) => item.id === access.connectionId);
         return requested(row, access.definition.choice.id).some(

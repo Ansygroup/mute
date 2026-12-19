@@ -173,3 +173,42 @@ test('a provider key in the environment does not hide the free tier from the own
     `the free row is offered beside it: ${connections}`,
   );
 });
+
+// Measured 2026-12-19 on the live box: a Groq key and nothing else configured gave the turn one
+// Candidate, so a mid-turn 429 had nowhere to go and the turn ended on the provider's message.
+test('a keyed turn still ends at the keyless tier, so a mid-turn refusal has somewhere to go', async (t) => {
+  const { modelEnvironment } = await import('../src/server/composition.ts');
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const store = createAccountStore(pool);
+  t.after(() => pool.end());
+  await store.initialize();
+  const ownerId = `free-tier-last-resort-${randomUUID()}`;
+  await store.update(ownerId, { freeTier: true });
+  const owner = createModelService({
+    database: pool,
+    ownerId,
+    keyStore: {
+      id: 'free-tier-last-resort',
+      configured: true,
+      getKey: async () => Buffer.alloc(32),
+    },
+    backend: createPiModelBackend({
+      fetch: async () => assert.fail('The last-resort test must not reach the network.'),
+    }),
+    origin,
+    freeTier: storedFreeTier(pool, ownerId),
+    bootstrap: modelEnvironment({ OPENROUTER_API_KEY: 'fixture-openrouter-key' }),
+  });
+  t.after(() => owner.close());
+  await owner.initialize();
+  const keyed = owner.view().connections.find((row) => row.provider === 'openrouter');
+  assert.ok(keyed, 'the keyed connection is offered');
+  const chain = await owner.candidates({
+    connectionId: keyed.id,
+    modelId: keyed.models[0]!.choice.id,
+    effort: 'off',
+  });
+  const ids = chain.map((access) => access.connectionId);
+  assert.ok(ids.length > 1, `a single candidate cannot fail over: ${ids.join(' > ')}`);
+  assert.equal(ids.at(-1), 'free-tier', `the chain ends with ${ids.at(-1)}`);
+});
