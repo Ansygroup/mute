@@ -1424,30 +1424,35 @@ input[type='range']:disabled {
   }
 }
 .welcome {
-  background-image: radial-gradient(circle, var(--dot-grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-  border-radius: var(--dialog-radius);
   margin-block: 24px;
-  min-height: 48vh;
+  min-height: 46vh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 48px 16px 32px;
+  padding: 32px 16px;
+  gap: 18px;
 }
-.welcome > .brand-glyph {
-  margin-bottom: 24px;
-  font-size: 48px;
-  width: 48px;
-  height: 48px;
+.welcome-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--gray-20);
+  color: var(--muted-foreground);
+}
+.welcome-glyph svg {
+  width: 20px;
+  height: 20px;
 }
 .welcome h2 {
-  background: var(--canvas);
-  padding: 8px 16px;
-  border-radius: var(--control-radius);
-  font-size: var(--text-title);
-  font-weight: 500;
-  letter-spacing: 0;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  color: var(--foreground);
+  text-align: center;
 }
 .content-page {
   padding: var(--page-top) var(--page-inline) 64px;

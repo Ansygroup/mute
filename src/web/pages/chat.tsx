@@ -132,8 +132,10 @@ function atOrBefore(
 function Welcome() {
   return (
     <div className="welcome">
-      <BrandMark />
-      <h2>What’s on your mind?</h2>
+      <span className="welcome-glyph" aria-hidden="true">
+        <BrandMark />
+      </span>
+      <h2>What should I take off your plate?</h2>
     </div>
   );
 }
