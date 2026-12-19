@@ -127,6 +127,49 @@ const KNOWN: Record<string, string> = {
   subscription: 'سبسكربشن',
 };
 
+// Letter names, for an acronym: "PDF" is three letters, not a word.
+const LETTER_NAMES: Record<string, string> = {
+  a: 'إيه',
+  b: 'بي',
+  c: 'سي',
+  d: 'دي',
+  e: 'إي',
+  f: 'إف',
+  g: 'جي',
+  h: 'إتش',
+  i: 'آي',
+  j: 'جيه',
+  k: 'كيه',
+  l: 'إل',
+  m: 'إم',
+  n: 'إن',
+  o: 'أو',
+  p: 'بي',
+  q: 'كيو',
+  r: 'آر',
+  s: 'إس',
+  t: 'تي',
+  u: 'يو',
+  v: 'في',
+  w: 'دبليو',
+  x: 'إكس',
+  y: 'واي',
+  z: 'زد',
+};
+
+/** An all-capitals run of three letters or fewer is spelled, not said. */
+export function isAcronym(word: string): boolean {
+  return /^[A-Z]{1,3}$/.test(word);
+}
+
+export function spellAcronym(word: string): string {
+  return word
+    .toLowerCase()
+    .split('')
+    .map((letter) => LETTER_NAMES[letter] ?? letter)
+    .join(' ');
+}
+
 // Two letters that make one Arabic sound, longest first.
 const DIGRAPHS: [string, string][] = [
   ['tch', 'تش'],
@@ -206,5 +249,10 @@ export function latinToArabic(word: string): string {
  * and a Latin run of two or more words keeps its word boundaries.
  */
 export function transliterate(text: string): string {
-  return text.replace(/[A-Za-z][A-Za-z0-9'’\-]*/g, (word) => latinToArabic(word));
+  return text.replace(/[A-Za-z][A-Za-z0-9'’\-]*/g, (word) => {
+    // An acronym keeps its known spelling if it has one ("PDF" is "بي دي إف"),
+    // And is spelled letter by letter if it does not.
+    if (isAcronym(word)) return KNOWN[word.toLowerCase()] ?? spellAcronym(word);
+    return latinToArabic(word);
+  });
 }

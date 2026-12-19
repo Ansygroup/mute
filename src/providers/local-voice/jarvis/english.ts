@@ -2,7 +2,9 @@
 import { join } from 'node:path';
 import { Tts } from './tts.ts';
 
-const tts = await Tts.create(`${process.env.JARVIS_BENCH_ROOT ?? process.cwd()}/models/mute-tts`);
+const root =
+  process.argv.find((item) => item.startsWith('--root='))?.split('=')[1] ?? process.cwd();
+const tts = await Tts.create(`${root}/models/mute-tts`);
 await tts.warm();
 const cases = [
   ['arabic only', 'يا ميوت، افتح لوحة التحكم.'],
