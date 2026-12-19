@@ -1050,3 +1050,21 @@ numbers; with a real first token at 300 ms the tiny path lands at 0.87–1.13 s,
 pre-rendered acknowledgment is a product decision still open. Memory is 457–470 MB, and speech to
 text blocks the event loop for its 450–1000 ms, so the decoder moves to a worker thread before this
 carries a real microphone.
+
+---
+
+## 34. Governing rule recorded 2026-12-19: one white surface, voice first, everything else a card
+
+The owner's rule, in his words: Mute is **one white surface** with **voice first**, and everything else is a **card that opens in place (خش) and collapses (ارجع)**. No second window, no page routes, no chat surface separate from the work. This section is the rule and the retirement list it implies; it is a product decision, not something read out of the code, and the code below is what conflicts with it today.
+
+**What already matches.** One renderer, one React tree (`src/web/app.tsx`), and the server serves no page routes at all: `src/server/app.ts` has no `sendFile` and no `index.html` route, so every path is the same bundle resolved in the client. Cards already exist as components that open in place: `presentation-cards.tsx`, `action-card.tsx`, `attachment-card.tsx`, `integration-card.tsx`, `survey-card.tsx`, `vault-card.tsx`, `shared-message-card.tsx`, `bug-report-card.tsx`. `aria-expanded` is already used across `account-settings`, `chat-tools`, `composer`, `editor-formatting`, `feedback-diagnostics` and others. Voice has a foothold on the surface: the composer's press-and-hold microphone (`src/web/components/composer.tsx:861-885`, `use-voice-recorder`), and since 2026-12-19 the voice loop itself runs in process on the free tier (§33). What the rule adds is the hierarchy: today the composer is a text field with a microphone beside it, not a surface whose first move is speech.
+
+**What conflicts, as a retirement list for the dev lead.**
+
+1. **Six sidebar page routes.** `src/web/lib/navigation.ts:11-19`: `/` (Chat), `/tasks` (Scheduled), `/apps`, `/channels`, `/usage`, `/vault`, `/templates`. `/` is the surface. The other six are pages today and are what the rule turns into cards that open in place. A seventh path, `/features`, is already a redirect to `/` (`navigation.ts:22`), which is the shape the rest should take.
+2. **Eight settings routes.** `src/web/components/account-settings.tsx:47-59`: `/settings`, `/settings/notifications`, `/settings/models`, `/settings/voice`, `/settings/memory`, `/settings/rules`, `/settings/computer-use`, `/settings/privacy`. Each is a page path with its own tab id; the rule makes each one a card on the surface.
+3. **The remaining routed screens.** `/onboarding` (fifteen page components under `src/web/pages/`, with the onboarding set in `src/web/pages/onboarding`), `/privacy`, `/browser`, `/payments/:id`, `/memory` (which already redirects to `/settings/memory` at `src/web/app.tsx:571-572`), `/prepared/:id` (`preparedWorkId` in `src/shared/app-links.ts`), and `/not-found`. `/onboarding` is the one that is a sequence rather than a destination, so retiring it is a design decision before it is a routing one.
+4. **Two desktop windows.** `desktop/main/main.mjs:1227` builds `setupWindow` (title 'Nod', partition `nod-settings`, preload `preload/index.cjs`) and `:1368` builds `engineWindow` (partition `clientPartition`, preload `preload/engine.cjs`). Two windows, two partitions, two preloads, one title between them. The rule allows one.
+5. **A third window that is not a surface.** `desktop/main/computer-overlay.mjs:46` creates the computer-use overlay. It is a window over the screen, not a place the owner works, so whether it conflicts is a judgement for the dev lead; it is listed so the list is complete rather than convenient.
+
+**What this rule does not decide.** Whether the six sidebar destinations survive as cards with the same names; whether settings stays a card stack or becomes one card with sections; whether onboarding is a first card or a modal on the surface. Each is the dev lead's call once the retirement starts, and the map records the rule, not the answer.
