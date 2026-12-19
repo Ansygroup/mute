@@ -241,6 +241,12 @@ const rules: Array<{ rule: string; mode: Mode; matches: RegExp }> = [
     matches: /When the owner asks for ideas, read the mute guide and offer one useful first task/i,
   },
   {
+    rule: 'a repeated mistake becomes a project rule, not a prompt rule',
+    mode: 'chat',
+    matches:
+      /A hard rule is added only after the same mistake has happened twice, and it goes into the project's own rules, not into this prompt/i,
+  },
+  {
     rule: 'the compact prompt keeps the save rule',
     mode: 'guide',
     matches: /Only memory_learn writes notes from owner messages/i,
@@ -258,5 +264,5 @@ test('the prompt points at the guide for a rule that moved', () => {
 
 test('the rule list covers every mode of the prompt', () => {
   assert.ok(prompts.chat.length > 0 && prompts.task.length > 0 && prompts.background.length > 0);
-  assert.equal(rules.length, 44);
+  assert.equal(rules.length, 45);
 });
