@@ -934,7 +934,11 @@ export function createPiAgent(options: {
       };
       const limitBaseline = providerLimits().count;
       const callBudget = turnCallBudget(
-        turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin)),
+        turnCallCap(
+          isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
+          undefined,
+          input.tools.length > 0,
+        ),
         workspaceFailureSince,
         () => {
           const limit = limitSince(limitBaseline);
@@ -1172,7 +1176,11 @@ export function createPiAgent(options: {
       // Four 429s in twenty-three seconds on the free tier, each retry inside the window the
       // Provider named (retry_after=864), and the owner read "This turn made 2 model calls".
       const singleCall =
-        turnCallCap(isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin)) === 1;
+        turnCallCap(
+          isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
+          undefined,
+          input.tools.length > 0,
+        ) === 1;
       const retry = retrySettingsFor({ singleCall, hasBackups: backups.length > 0 });
       const settings = SettingsManager.inMemory({
         compaction: budget.compaction,
@@ -1913,6 +1921,8 @@ export function createPiAgent(options: {
             if (part.type === 'toolCall') calledTools.push(part.name);
           const cap = turnCallCap(
             isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
+            undefined,
+            input.tools.length > 0,
           );
           const asked = event.message.content.flatMap((part) =>
             part.type === 'toolCall' ? [part.name] : [],

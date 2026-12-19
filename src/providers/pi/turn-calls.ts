@@ -7,19 +7,25 @@
  * memory-select and summarisation calls, took a 429 and a status 0, and the answer request
  * reached a chain that had already gone cold at 70.3 s.
  *
- * One call is enough because a keyless turn declares no tools (src/runtime/index.ts:1260), so
- * there is no tool result to come back for. A turn that wants more stops with a reply that says
- * what was done and what is left. A keyed provider is not limited here.
+ * One call is only enough for a turn that cannot use a tool: a tool result has to come back to
+ * the model, so a tool-using turn needs a second call just to read it and a third to answer.
+ * Measured 2026-12-19 on the live instance: a free-tier turn was given eight tools, called bash
+ * once, and the next call was refused at "n=2 cap=1", and "continue" hit the same cap. So a
+ * tool-using turn gets its own allowance: still a setting, and still bounded. A keyed provider
+ * is not limited here.
  */
 export const defaultFreeTierTurnCalls = 1;
+export const defaultFreeTierToolTurnCalls = 8;
 
 export function turnCallCap(
   freeTier: boolean,
   setting: string | undefined = process.env.MUTE_FREE_TIER_TURN_CALLS,
+  toolTurn = false,
 ): number {
   if (!freeTier) return Number.POSITIVE_INFINITY;
   const parsed = Number(setting);
-  return Number.isInteger(parsed) && parsed >= 1 ? parsed : defaultFreeTierTurnCalls;
+  if (Number.isInteger(parsed) && parsed >= 1) return parsed;
+  return toolTurn ? defaultFreeTierToolTurnCalls : defaultFreeTierTurnCalls;
 }
 
 /** Whether the turn must stop after this call: the model asked for another tool at the cap. */
