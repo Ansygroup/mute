@@ -82,6 +82,31 @@ export function claimedActions(text: string): string[] {
       break;
     }
   }
+  for (const claim of transcriptClaims(text)) if (!claims.includes(claim)) claims.push(claim);
+  return claims;
+}
+
+/**
+ * A reply that shows a command and its output without having run anything.
+ *
+ * Measured 2026-12-19 on the live build: asked to run uname, whoami and pwd and to write a file,
+ * the model answered with a full shell transcript ending "File /home/sandbox/mute-workspace-test.txt
+ * now contains mute-ok". The turn log says asked=none: no tool was called, and the file did not
+ * exist. The verb list above missed it because a transcript has no claim verb, only a prompt and
+ * its output, and "contains" is not a verb of doing. So a transcript is read on its own shape.
+ */
+// A blockquote also starts with a bare ">", so only a dollar prompt and a host prompt count.
+const PROMPT_LINE = /^\s*(?:\$\s+\S|[\w.-]+@[\w.-]+:[^\n]*[$#]\s+\S)/;
+
+/** A path asserted to hold something, which is a claim about the filesystem, not about the model. */
+const PATH_STATE =
+  /(?:^|[\s"'`(])(?:~|\/|\.{1,2}\/)[\w./-]*[\w-]\s+(?:now\s+)?(?:contains|holds)\b/i;
+
+/** Every line that reads as a shell transcript, and every path asserted to hold something. */
+export function transcriptClaims(text: string): string[] {
+  const claims: string[] = [];
+  for (const line of text.split('\n')) if (PROMPT_LINE.test(line)) claims.push(line.trim());
+  for (const sentence of sentences(text)) if (PATH_STATE.test(sentence)) claims.push(sentence);
   return claims;
 }
 

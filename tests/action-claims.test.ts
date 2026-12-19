@@ -34,3 +34,26 @@ test('when in doubt it matches', () => {
   assert.equal(claimedActions('Updated.').length, 1);
   assert.equal(claimedActions('Booking confirmed for Thursday.').length, 1);
 });
+
+// Measured 2026-12-19 on the live build: a full shell transcript, asked=none, no file written.
+test('a fabricated shell transcript with no tool call is a claim', () => {
+  const text = [
+    '$ uname -a',
+    'Linux sandbox 6.8.0 #1 SMP x86_64 GNU/Linux',
+    '$ whoami',
+    'sandbox',
+    'File /home/sandbox/mute-workspace-test.txt now contains mute-ok',
+  ].join('\n');
+  const claims = claimedActions(text);
+  assert.ok(claims.some((claim) => /^\$ uname/.test(claim)));
+  assert.ok(claims.some((claim) => /now contains mute-ok/.test(claim)));
+});
+
+test('an explanation that names a command or a path is not a transcript claim', () => {
+  assert.deepEqual(claimedActions('Run it with `pnpm test` and read the output.'), []);
+  assert.deepEqual(claimedActions('The log lives at /tmp/mute.log on that machine.'), []);
+});
+
+test('a quoted line is not a shell prompt', () => {
+  assert.deepEqual(claimedActions('> the owner said the file is at /tmp/mute.log'), []);
+});
