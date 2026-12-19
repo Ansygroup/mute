@@ -354,6 +354,9 @@ export async function openBrowser({
     return evaluate(`(() => {
       if (document.querySelector('[contenteditable="true"]')) return '[contenteditable="true"]';
       if (document.querySelector('textarea')) return 'textarea';
+      // The composer's resting state is one circle, and the bar is the expanded state: a page whose
+      // Composer is resting has reached the thread just as surely as one showing the text bar.
+      if (document.querySelector('.composer-circle')) return '.composer-circle';
       return '';
     })()`);
   }
