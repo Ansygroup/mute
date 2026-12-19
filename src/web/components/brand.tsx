@@ -1,7 +1,7 @@
-// The Mute mark and wordmark. The wordmark is Thmanyah Sans (خط ثمانية), converted to outlines so
-// the font file is never shipped: the Thmanyah licence permits commercial use in logos and identity
-// but forbids redistributing the font. Do not replace this with a font-family: the face is not
-// installed for the app, and a webfont copy would break that licence.
+// The Mute mark and wordmark.
+// Wordmark: Thmanyah Sans (خط ثمانية), converted to outlines so the font is never shipped.
+// Licence: commercial use in logos and identity is allowed, redistributing the font is not.
+// Never replace it with a font-family: the face is not installed, and a webfont breaks the licence.
 export function BrandMark({ small = false }: { small?: boolean }) {
   return (
     <span className={`brand-glyph ${small ? 'brand-glyph-small' : ''}`} aria-hidden="true">
