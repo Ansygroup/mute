@@ -2953,54 +2953,58 @@ export function Chat({
                 </button>
               </div>
             )}
-            <Suspense fallback={<GhostComposer />}>
-              <Composer
-                key={`${ownerId}.${threadId}`}
-                active={visible}
-                ref={composer}
-                draftKey={`nod.chat-draft.${ownerId}.${threadId}`}
-                privateReply={Boolean(state.verificationRequests?.length)}
-                restoreReply={(saved) => {
-                  if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
-                }}
-                ready={
-                  (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
-                  !welcoming &&
-                  !recovering
-                }
-                busy={connected && working}
-                onBlockedSend={() =>
-                  setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
-                }
-                text={text}
-                setText={setText}
-                replyTo={replyTo}
-                replyPreviewPending={Boolean(
-                  replyTo && replyNeedsValidation(replyTo.id) && !replyValidationFailed(replyTo.id),
-                )}
-                retryReplyPreview={
-                  replyTo && replyNeedsValidation(replyTo.id) && replyValidationFailed(replyTo.id)
-                    ? () => setFailedReplyValidation(null)
-                    : undefined
-                }
-                clearReply={() => {
-                  taskReply.current = null;
-                  setReplyTo(null);
-                }}
-                onSend={(value, attachments, recording, displayText) =>
-                  send(value, attachments, replyTo, undefined, recording, undefined, displayText)
-                }
-                onStop={
-                  working ||
-                  state.tasks?.some((task) =>
-                    ['queued', 'working', 'needs_you'].includes(task.status),
-                  )
-                    ? () => void stop()
-                    : undefined
-                }
-                stopping={stopping}
-              />
-            </Suspense>
+            {composerOpen && (
+              <Suspense fallback={<GhostComposer />}>
+                <Composer
+                  key={`${ownerId}.${threadId}`}
+                  active={visible}
+                  ref={composer}
+                  draftKey={`nod.chat-draft.${ownerId}.${threadId}`}
+                  privateReply={Boolean(state.verificationRequests?.length)}
+                  restoreReply={(saved) => {
+                    if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);
+                  }}
+                  ready={
+                    (state.configuration.llmReady || text.trim().toLowerCase() === '/clear') &&
+                    !welcoming &&
+                    !recovering
+                  }
+                  busy={connected && working}
+                  onBlockedSend={() =>
+                    setBlockedSend(blockedSendNotice({ ready: false, hasText: true }))
+                  }
+                  text={text}
+                  setText={setText}
+                  replyTo={replyTo}
+                  replyPreviewPending={Boolean(
+                    replyTo &&
+                    replyNeedsValidation(replyTo.id) &&
+                    !replyValidationFailed(replyTo.id),
+                  )}
+                  retryReplyPreview={
+                    replyTo && replyNeedsValidation(replyTo.id) && replyValidationFailed(replyTo.id)
+                      ? () => setFailedReplyValidation(null)
+                      : undefined
+                  }
+                  clearReply={() => {
+                    taskReply.current = null;
+                    setReplyTo(null);
+                  }}
+                  onSend={(value, attachments, recording, displayText) =>
+                    send(value, attachments, replyTo, undefined, recording, undefined, displayText)
+                  }
+                  onStop={
+                    working ||
+                    state.tasks?.some((task) =>
+                      ['queued', 'working', 'needs_you'].includes(task.status),
+                    )
+                      ? () => void stop()
+                      : undefined
+                  }
+                  stopping={stopping}
+                />
+              </Suspense>
+            )}
           </div>
           {blockedSend && !state.configuration.llmReady && (
             <p role="status" className="composer-blocked-note">

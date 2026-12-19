@@ -58,6 +58,17 @@ try {
   await browser.shot('01-chat-thread.png');
   record('chat-opened', { composerVisible: true, text: redact(chat.slice(0, 300)) });
 
+  // The composer's resting state is one circle, and the bar is the expanded state the owner asks
+  // For by voice or by a tap. A person taps it before typing, so this does too; without the tap the
+  // Bar is not in the DOM at all and this run would be typing into nothing.
+  const expanded = await browser.evaluate(
+    "(() => { const circle = document.querySelector('.composer-circle'); if (!circle) return false; circle.click(); return true; })()",
+  );
+  record('composer-expanded', { tapped: expanded });
+  if (!expanded)
+    throw new Error('the composer has no resting circle to tap, so the bar cannot open');
+  await new Promise((resolve) => setTimeout(resolve, 150));
+
   // The composer is a contenteditable element on this build, so typing goes in as browser text
   // Input after focusing it, and the message goes out on Enter: both are what a person does, and
   // Neither depends on a button label.
