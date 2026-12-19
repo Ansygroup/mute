@@ -18,13 +18,22 @@ test(
   async (t) => {
     const name = 'test_artifacts_restart_' + randomUUID().replaceAll('-', '');
     const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    await retryOnRestart(() => admin.query(`CREATE DATABASE ${name}`));
+    // Measured 2026-12-19 in shard 2/3: the postgres service restarted mid-job, every live
+    // Connection took SQLSTATE 57P01, and the old budget of ten tries in two seconds gave up
+    // Before the server was back. A service restart takes tens of seconds, so this waits longer.
+    const restart = { attempts: 40, deadlineMs: 90_000, pauseMs: 1_000 } as const;
+    await retryOnRestart(() => admin.query(`CREATE DATABASE ${name}`), restart);
     const databaseUrl = new URL(process.env.TEST_DATABASE_URL!);
     databaseUrl.pathname = `/${name}`;
     const root = await mkdtemp(join(tmpdir(), 'nod-artifact-restart-'));
     t.after(async () => {
-      await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-      await admin.end();
+      // The drop runs after the body, so it meets the same restart with no retry around it and
+      // Fails the test in teardown instead of in the work. It gets the same budget.
+      await retryOnRestart(
+        () => admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`),
+        restart,
+      ).catch(() => {});
+      await admin.end().catch(() => {});
       await rm(root, { recursive: true, force: true });
     });
     const database = new pg.Pool({ connectionString: databaseUrl.toString() });
