@@ -2084,3 +2084,35 @@ input[type='range']:disabled {
   line-height: 1.5;
   text-align: center;
 }
+
+/* --- Approved design language: translucent chrome, hairline edges, softer depth --- */
+.sidebar {
+  background: color-mix(in srgb, var(--sidebar) 84%, transparent);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-right: 1px solid var(--hairline);
+}
+.brand {
+  letter-spacing: var(--tracking-tight);
+}
+h1,
+h2,
+h3 {
+  letter-spacing: var(--tracking-tight);
+}
+.composer {
+  border-radius: 28px;
+  background: var(--glass);
+  backdrop-filter: blur(24px) saturate(180%);
+  border-color: var(--hairline);
+}
+.send-button {
+  border-radius: 50%;
+}
+.send-button:not(:disabled) {
+  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--primary) 45%, transparent);
+}
+.task-card,
+.credential-card {
+  border-color: var(--hairline);
+  box-shadow: var(--shadow-sm);
+}

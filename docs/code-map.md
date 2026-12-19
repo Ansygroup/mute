@@ -971,3 +971,39 @@ Measured from this sandbox on 2026-12-19, api-anything 0.8.0, one call: `call ha
 query=sqlite --fields title,url --max-tier 1` answered 30 rows, the tool reported `ms: 900`, and the
 wall clock was 1.038 s including Node startup. That is api-anything's own number, not a comparison:
 the browser figure above is the owner's measurement, not one taken here.
+
+---
+
+## 31. Recorded 2026-12-19: the free plan's own refusals, and the user agent Groq accepts
+
+Two facts the chain has to carry, both measured on 2026-12-19 against the live providers.
+
+- `src/server/free-tier/providers.ts` — `freePlanBlocked(model)` keeps a Workers AI model that
+  answers 403 "not available on the Workers Free plan" out of the chain: kimi-k2.6, kimi-k2.7-code,
+  glm-5.2, glm-5.3, deepseek-v4-flash-0731, deepseek-v4.1-flash, deepseek-v4-pro-0813,
+  inkling-2-small, and three that failed a different way (qwen3.8-27b timed out at 40 s, glm-4.7-flash
+  and gemma-4-26b spent 700 reasoning tokens and never answered). The list only applies to a `@cf/`
+  id, because another provider serving a model with the same name is not this plan.
+- `browserUserAgent` is the string Groq is called with: a Python user agent answers 403 with code
+  1010 before the request reaches the model. Nothing about the request's content changes.
+- `tests/free-tier-free-plan.test.ts` — a blocked Workers AI id never routes, the same name from
+  another provider still does, and every groq hop carries the browser user agent.
+
+## 32. Recorded 2026-12-19: the tool-generation skill
+
+A program with a window and no command line is a program an agent cannot use. `tool-generation` is
+the procedure for turning one into a CLI, taken from CLI-Anything's HARNESS.md (`HKUDS/CLI-Anything`,
+Apache-2.0) as a **spec**, not as a generator: the project's own generator was tried and its output
+was not trusted.
+
+- `src/runtime/skills/tool-generation/SKILL.md` — the SOP in four steps (read the program, design the
+  surface, build data first then probes then mutations, plan the tests before writing them) and the
+  six rules the owner added after the trial: no hub adopted as a block, one CLI installed when the
+  work needs it and compared against the original program before it touches anyone's work,
+  conversions go to the real converter (`soffice`) with Mute's own job and verification layer on top,
+  verification checks content (text, page count, image dimensions) and never magic bytes, a generated
+  `SKILL.md` gets a correction pass, and no automatic generation pipeline until the chain carries a
+  cheap strong code model. The evidence behind those rules is kept in the skill itself: 15,615 bytes
+  against 29,549 with the image missing, 15 pages out as 12, a corrupt `.docx` returning `ok: true`
+  with exit 0 and a 122 KB PDF of garbage, and a generator that emitted a wrong package name and
+  commands that do not exist.
