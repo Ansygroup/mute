@@ -691,6 +691,9 @@ export async function watchCall(
   let firstDelta: number | undefined;
   let outChars = 0;
   let outTokens: number | undefined;
+  let bytes = 0;
+  let raw = '';
+  const tools = new Set<string>();
   let pending = '';
   const readContent = (chunk: string) => {
     pending += chunk;
@@ -710,11 +713,20 @@ export async function watchCall(
       if (!payload || payload === '[DONE]') continue;
       try {
         const parsed = JSON.parse(payload) as {
-          choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+          choices?: Array<{
+            delta?: { content?: string; tool_calls?: Array<{ function?: { name?: string } }> };
+            message?: { content?: string; tool_calls?: Array<{ function?: { name?: string } }> };
+          }>;
           usage?: { completion_tokens?: number };
         };
-        for (const choice of parsed.choices ?? [])
+        for (const choice of parsed.choices ?? []) {
           outChars += (choice.delta?.content ?? choice.message?.content ?? '').length;
+          for (const call of [
+            ...(choice.delta?.tool_calls ?? []),
+            ...(choice.message?.tool_calls ?? []),
+          ])
+            if (call.function?.name) tools.add(call.function.name);
+        }
         if (parsed.usage?.completion_tokens !== undefined)
           outTokens = parsed.usage.completion_tokens;
       } catch {
@@ -726,11 +738,22 @@ export async function watchCall(
     const { done, value } = await reader.read();
     if (done) break;
     firstDelta ??= Date.now() - startedAt;
-    readContent(decoder.decode(value, { stream: true }));
+    const text = decoder.decode(value, { stream: true });
+    bytes += value.byteLength;
+    if (raw.length < 400) raw += text.slice(0, 400 - raw.length);
+    readContent(text);
   }
+  // A whole answer that arrives as one JSON body has no newline in it, so it sat in the pending
+  // Piece and was never counted: every non-streamed reply logged out_chars=0, which read as a
+  // Provider answering with nothing when it had answered in full.
+  if (pending.trim()) readContent('\n');
   log(
     callLine(host, facts, { firstDelta, total: Date.now() - startedAt, outTokens, outChars }, idx),
   );
+  if (response.ok && outChars === 0)
+    log(
+      `[empty] host=${host} status=${response.status} type=${response.headers.get('content-type') ?? '-'} bytes=${bytes} tools=${[...tools].join(',') || 'none'} head=${JSON.stringify(raw.slice(0, 300))}`,
+    );
 }
 
 /**

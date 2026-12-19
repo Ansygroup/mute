@@ -114,3 +114,53 @@ test('a stream of bare JSON objects is counted, not skipped for missing the data
   assert.match(lines[0]!, /out_chars=5/);
   assert.match(lines[0]!, /first_delta=\d+ms/);
 });
+
+test('an answer that arrives as one JSON body with no newline is counted', async () => {
+  const payload = JSON.stringify({
+    model: 'gemini-2.5-flash',
+    choices: [{ message: { role: 'assistant', content: 'pong!' } }],
+    usage: { completion_tokens: 3 },
+  });
+  const lines: string[] = [];
+  enterTurn('turn-11');
+  await watchCall(
+    new Response(payload),
+    callFacts(JSON.stringify({ model: 'gemini-2.5-flash', messages: [] })),
+    'generativelanguage.googleapis.com',
+    Date.now(),
+    nextCallIndex(),
+    (line) => lines.push(line),
+  );
+  assert.equal(lines.length, 1);
+  assert.match(lines[0]!, /out_tokens=3 out_chars=5/);
+});
+
+test('a reply with no text says which tools it carried instead', async () => {
+  const payload = JSON.stringify({
+    model: 'gemini-2.5-flash',
+    choices: [
+      {
+        message: {
+          role: 'assistant',
+          content: null,
+          tool_calls: [{ function: { name: 'bash', arguments: '{"command":"ls"}' } }],
+        },
+      },
+    ],
+  });
+  const lines: string[] = [];
+  enterTurn('turn-12');
+  await watchCall(
+    new Response(payload),
+    callFacts(JSON.stringify({ model: 'gemini-2.5-flash', messages: [] })),
+    'generativelanguage.googleapis.com',
+    Date.now(),
+    nextCallIndex(),
+    (line) => lines.push(line),
+  );
+  assert.equal(lines.length, 2);
+  assert.match(lines[0]!, /out_chars=0/);
+  assert.match(lines[1]!, /^\[empty\] host=generativelanguage\.googleapis\.com status=200 /);
+  assert.match(lines[1]!, /tools=bash/);
+  assert.match(lines[1]!, /head=/);
+});
