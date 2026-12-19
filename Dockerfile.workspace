@@ -1,8 +1,8 @@
-FROM public.ecr.aws/docker/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS rtk
+FROM mirror.gcr.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS rtk
 COPY src/providers/docker/install-rtk.sh /tmp/install-rtk.sh
 RUN sh /tmp/install-rtk.sh
 
-FROM public.ecr.aws/docker/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS whisper
+FROM mirror.gcr.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20 AS whisper
 ARG NOD_RUNTIME_REFRESH
 RUN apt-get update -o Acquire::Retries=3 && apt-get install -o Acquire::Retries=3 -y --no-install-recommends cmake g++ make curl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL -o /tmp/whisper.tar.gz https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz && echo "ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720  /tmp/whisper.tar.gz" | sha256sum -c - && mkdir /tmp/whisper && tar xzf /tmp/whisper.tar.gz -C /tmp/whisper --strip-components=1
@@ -10,7 +10,7 @@ RUN x86="" && if [ "$(uname -m)" = x86_64 ]; then x86="-DGGML_AVX2=ON -DGGML_FMA
 ARG WHISPER_MODEL_SIZE=medium
 RUN case "$WHISPER_MODEL_SIZE" in small) sum=1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b;; medium) sum=6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208;; *) echo "WHISPER_MODEL_SIZE must be small or medium" >&2; exit 1;; esac && curl -fsSL -o /tmp/ggml-model.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$WHISPER_MODEL_SIZE.bin" && echo "$sum  /tmp/ggml-model.bin" | sha256sum -c -
 
-FROM public.ecr.aws/docker/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+FROM mirror.gcr.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 ARG NOD_RUNTIME_REFRESH
 RUN apt-get update -o Acquire::Retries=3 && apt-get install -o Acquire::Retries=3 -y --no-install-recommends iptables libgomp1 python3 python-is-python3 python3-pip python3-venv python3-requests python3-bs4 pipx ffmpeg poppler-utils jq tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-por tesseract-ocr-spa tesseract-ocr-fra ca-certificates curl git unzip ripgrep libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji qpdf ghostscript zip xz-utils file sqlite3 tesseract-ocr-cat tesseract-ocr-ita tesseract-ocr-nld && rm -rf /var/lib/apt/lists/*
 COPY src/providers/docker/workspace-video.txt /tmp/workspace-video.txt
