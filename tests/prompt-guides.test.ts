@@ -76,3 +76,17 @@ describe('built system prompt is byte-identical', () => {
     },
   );
 });
+
+// Measured 2026-12-19 on a live run: a creation flow asked one field per step, every question was
+// Its own model call, and Groq's free allowance ran out mid-flow with "Every provider that can
+// Answer is busy right now". The guide is where that shape was allowed, so the guide is guarded.
+test('a creation flow collects every field in one message, not one question per call', () => {
+  assert.match(guideSource, /One decision, one question\. One creation, one message\./);
+  assert.match(guideSource, /collects every missing field in ONE message/);
+  assert.match(guideSource, /A second question in a creation flow is allowed only when/);
+  assert.equal(
+    /one question at a time/.test(guideSource),
+    false,
+    'the rule that allowed a question per model call is back',
+  );
+});

@@ -27,6 +27,7 @@ export const freeTierBaseUrls = [
   'https://openrouter.ai/api/v1',
   'https://integrate.api.nvidia.com/v1',
   'https://flm.stonech.at/v1',
+  'https://api.cohere.ai/compatibility/v1',
 ] as const;
 
 /**
