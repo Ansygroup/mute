@@ -96,3 +96,26 @@ for (const text of ['rate_limit_error', 'rate-limit', 'ratelimited', 'rate limit
   test(`a rate limit written as ${text} is a quota refusal`, () => {
     assert.equal(isQuotaRefusal(text), true);
   });
+
+// The live wording from the run on 2026-12-19: the write tool had already landed and the second
+// Model call of the same turn was refused for the minute's ten requests. The turn died there.
+const GROQ_RPM =
+  'Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01ka287rsjeb7bmed909frz8jf` on requests per minute (RPM): Limit 10, Used 10, please try again in 6.1s.';
+
+test('the Groq requests-per-minute refusal is a quota refusal', () => {
+  assert.equal(isQuotaRefusal(GROQ_RPM), true);
+});
+
+test('a per-minute refusal moves the chain on the second call of a turn', () => {
+  assert.equal(
+    shouldMoveToNext({
+      failedBeforeAnswer: true,
+      notPrimary: false,
+      contextOverflow: false,
+      quotaRefusal: isQuotaRefusal(GROQ_RPM),
+      retryable: true,
+      retrying: true,
+    }),
+    true,
+  );
+});
