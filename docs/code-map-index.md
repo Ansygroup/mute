@@ -88,3 +88,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/web/components/live-line.tsx` — one line per tool call, and now the outcome it produced. Ask: what did that call actually return? §29
 - `src/server/follow-ups.ts` — the follow-up record: state, whose turn, what it waits on, what was done, and when to look again. Ask: where does an open request live until it closes? §27
 - `windows-client/` — the Windows hand: a Rust MCP server over stdio with the same six tool names, transport only so far. Ask: how does the brain drive a Windows machine? §28
+- `src/server/free-tier/reply-error.ts` — a 200 whose whole reply is an error is a provider failure. Ask: why did a call that "succeeded" fail over? §29
