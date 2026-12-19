@@ -1257,3 +1257,28 @@ Twelve commits since `7fdf4b7a`. The important one corrects the map's own accoun
 **What that makes stale, named rather than fixed:** the 16,000 figure still appears in five comments — `src/providers/pi/index.ts:54`, `:515` and `:1545` (the lite-prompt rationale rests on it), `src/server/free-tier/gateway.ts:931`, and `src/server/free-tier/providers.ts:290` where it is now quoted as the number that was wrong. §26's sentence about a 16,000-character request and the lite prompt spending 4,912 characters of it describes a budget the keyless road does not have. The lite prompt may still be the right choice, but its stated reason is now a number the same day's measurement contradicted, and that is the next thing to settle.
 
 **Weight at `f2725f51` (2026-12-21, second measurement).** 2,915 files, 677,472 lines; TypeScript 1,725 files and 447,951 lines: +6 files and +701 lines since the morning pass, which is the engine log, the two measure scripts and their tests. Tables 76, guides 203.
+
+---
+
+## 41. Recorded 2026-12-19: the voice loop's second and third rounds
+
+The prototype in §33 answered one question: how long the silence is before Mute speaks. Rounds two and
+three answer the ones that follow, and each has a file and a number behind it.
+
+- `src/providers/local-voice/jarvis/mic.ts` — the microphone adapter: 16 kHz mono frames in the shape
+  the VAD already eats, from the desktop client's recorder, so the loop is not tied to a bench file.
+- `src/providers/local-voice/jarvis/stt-worker.mjs` and `stt-worker-client.ts` — the decode in a worker
+  thread. `sherpa-onnx-node` is synchronous, so on the main thread it blocks the loop for its 450-1000
+  ms; the worker takes one request at a time and the loop stays free for barge-in.
+- `src/providers/local-voice/jarvis/reply.ts` — the reply as clauses: the first clause is spoken while
+  the rest is still being generated, which is what makes the first sound early without a faster model.
+- `src/providers/local-voice/jarvis/transliterate.ts` and `english.ts` — a Latin word inside an Arabic
+  sentence is rewritten into Arabic letters before it reaches the voice, because the phoneme inventory
+  is Arabic and a dropped word is a hole the owner hears. `english.ts` is the same problem in reverse.
+- `src/providers/local-voice/jarvis/mix.ts` — the reply and the microphone mixed for the bench, so a
+  measured turn is the audio a person would actually hear.
+- `src/providers/local-voice/jarvis/bench2.ts` and `bench3.ts` — the two later measurement runs; their
+  raw JSON is in `docs/voice/evidence/`, and `docs/voice/jarvis-local-stack.md` carries the tables.
+- `.github/workflows/jarvis-windows.yml` — the bench on `windows-latest`, which is the only way this
+  repository gets a real Windows number instead of an estimate: it downloads the models, installs the
+  two native packages and writes the run's numbers into the job summary.
