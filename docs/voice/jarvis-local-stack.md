@@ -254,3 +254,44 @@ seven come back recognisable when the audio is transcribed again. "Excel" did no
 What this does not show: whether it sounds good. There is no listening test here, only
 a round trip through a speech recogniser on a synthetic voice. The honest next step is
 ten seconds of his own ear on three clips.
+
+## 9. Round 4: real human speech
+
+Three LibriSpeech clips (16 kHz, one human reader) instead of Mute's own voice. This is
+the first time the VAD and the wake word met a person.
+
+| clip | length | WER, tiny (en) | speech the VAD kept | tail it lost | turns | woke | transcript ready |
+| ---- | ------ | -------------- | ------------------- | ------------ | ----- | ---- | ---------------- |
+| 0    | 5.9 s  | 6 %            | 5.38 s              | 0.48 s       | 1     | no   | 759 ms           |
+| 1    | 4.8 s  | 20 %           | 4.38 s              | 0.43 s       | 1     | no   | 689 ms           |
+| 2    | 12.5 s | 13 %           | 6.88 s              | 5.61 s       | 2     | no   | 872 ms           |
+
+What the numbers say:
+
+- Accuracy on a real voice is fine: 6-20 % word error with tiny in English, and the
+  transcripts are readable. The 20 % is one clipped surname.
+- The 500 ms endpoint breaks long sentences. Clip 2 is 12.5 s with a breath in the
+  middle; the VAD closed the turn at 6.9 s and the rest became a second turn. The owner
+  would hear the assistant answer half a sentence. This is the real-input defect, and it
+  did not show up on synthetic clips because Mute's voice does not breathe like a reader.
+- No false wake on human speech: three clips of ordinary speech, zero wakes.
+
+Wake word on a different voice (piper en_US, a second speaker): "Hey Mute, what is the
+weather like today?" fires with distance 0; "I think the mute button is broken on this
+remote" does not fire, because the name is not called.
+
+### The fix the endpoint needs
+
+The silence window cannot be one number. The turn should close on silence only when the
+transcript so far looks finished; otherwise it waits, up to a cap. The cheap version is
+to scale the window with the length of the turn (a 12 s turn gets 800 ms of silence, a
+2 s one gets 400 ms); the correct version reads the partial transcript for a dangling
+conjunction or an unfinished clause. Both need a corpus to tune; neither is guessed at
+here.
+
+### What is still not tested
+
+Arabic human speech. FLEURS (Egyptian Arabic) is gated behind the datasets server's scan
+limit and Common Voice is gated behind an account, so the Arabic numbers in sections 3
+and 8 are still synthetic. The next real test needs one recording of the owner saying
+five sentences, or a downloadable Arabic corpus with per-clip URLs.

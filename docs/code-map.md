@@ -1279,6 +1279,9 @@ three answer the ones that follow, and each has a file and a number behind it.
   measured turn is the audio a person would actually hear.
 - `src/providers/local-voice/jarvis/bench2.ts` and `bench3.ts` — the two later measurement runs; their
   raw JSON is in `docs/voice/evidence/`, and `docs/voice/jarvis-local-stack.md` carries the tables.
+- `src/providers/local-voice/jarvis/real.ts` and `wake-real.ts` — the same loop and the same matcher run
+  on recordings of a real human voice instead of Mute's synthetic one, because a synthetic clip cannot
+  tell you whether the VAD and the matcher survive a room.
 - `.github/workflows/jarvis-windows.yml` — the bench on `windows-latest`, which is the only way this
   repository gets a real Windows number instead of an estimate: it downloads the models, installs the
   two native packages and writes the run's numbers into the job summary.
