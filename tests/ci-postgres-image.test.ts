@@ -59,8 +59,8 @@ test('the paths CI uses to start its own database also pull from the mirror', as
 });
 
 // The app's own container images are built during the first-run and compose jobs.
-// Their bases must come from a mirror and be pinned by digest: a bare Docker Hub reference is what
-// the rate limiter took down twice, and an unpinned mirror reference can move under the build.
+// Their bases must come from a mirror and be pinned by digest. A bare Docker Hub reference is what
+// The rate limiter took down twice, and an unpinned mirror reference can move under the build.
 test('the app images build on digest-pinned mirror bases', async () => {
   const root = new URL('../', import.meta.url);
   const bare: string[] = [];
