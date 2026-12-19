@@ -145,7 +145,9 @@ export function cappedMemoryItems(
       episode.answered.length <= episodeTextCap
         ? episode.answered
         : `${episode.answered.slice(0, episodeTextCap - 1)}…`,
-    ...(episode.files.length ? { files: episode.files.slice(0, 3) } : {}),
+    // The key stays even when the turn touched nothing: a later reader must never find the
+    // Array missing and read `.length` of undefined.
+    files: episode.files.slice(0, 3),
     ...(episode.turnId ? { turn: episode.turnId } : {}),
     ...(episode.messageId ? { message: episode.messageId } : {}),
   }));
@@ -417,13 +419,17 @@ function memoryForPrompt(brief: MemoryBrief, budget: number) {
     keep(result.messages, { id: message.id, text: message.text.slice(0, 400) });
   }
   for (const episode of brief.episodes ?? []) {
+    // An episode that came through `cappedMemoryItems` may have no `files` key at all: the cap
+    // Omits it when the turn touched nothing, and reading it here is what turned every turn
+    // Into "Cannot read properties of undefined (reading 'length')".
+    const files = episode.files ?? [];
     keep(result.episodes, {
       id: episode.id,
       at: episode.at,
       ...(episode.project ? { project: episode.project } : {}),
       asked: episode.asked,
       answered: episode.answered,
-      ...(episode.files.length ? { files: episode.files.slice(0, 3) } : {}),
+      ...(files.length ? { files: files.slice(0, 3) } : {}),
       ...(episode.turnId ? { turn: episode.turnId } : {}),
       ...(episode.messageId ? { message: episode.messageId } : {}),
     });

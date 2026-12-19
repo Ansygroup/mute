@@ -54,3 +54,33 @@ test('an empty record adds no block at all', () => {
     '',
   );
 });
+
+test('an episode that touched no file survives the block being trimmed', () => {
+  const bare = { ...episode, files: [] as string[], tools: [] };
+  const first = memoryBlockForRequest({
+    mode: 'recall',
+    facts: [],
+    messages: [],
+    searches: [],
+    episodes: [bare],
+  });
+  assert.match(first, /feat\/memory/);
+  // The second pass is the one that broke every turn: the cap omits an empty `files` key, and
+  // The next reader has to survive that.
+  // The trim only runs when the brief is over budget, and that is the path that broke every
+  // Turn: enough episodes to force `memoryForPrompt` to rebuild the payload item by item.
+  const many = Array.from({ length: 12 }, (_, index) => ({
+    ...bare,
+    id: `1111111${index}-1111-4111-8111-11111111111${index}`,
+    asked: 'A long request about the memory work. '.repeat(6),
+    answered: 'A long answer about branch feat/memory. '.repeat(6),
+  }));
+  const second = memoryBlockForRequest({
+    mode: 'recall',
+    facts: [],
+    messages: [],
+    searches: [],
+    episodes: many,
+  });
+  assert.match(second, /feat\/memory/);
+});
