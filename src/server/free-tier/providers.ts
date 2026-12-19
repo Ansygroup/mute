@@ -25,6 +25,27 @@ import { requestExtrasFor } from '../../shared/provider-request.ts';
 // 2026-07-30, so no key can serve requests there.
 export const freeTierChain: readonly FreeProvider[] = [
   {
+    name: 'groq',
+    trainingPolicy: 'no',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    // 120b second: Groq gives it the same free allowance as 20b (30 RPM, 1K RPD, 8K TPM,
+    // 200K TPD, read 2026-12-07).
+    model: 'openai/gpt-oss-120b',
+    keyEnv: 'GROQ_API_KEY',
+    // Read from the Groq console on 2026-12-14: 10 requests a minute and 100 a day per model,
+    // Not the 30 and 1,000 a December 7 note recorded. The limits are per account and per model,
+    // And there is one key, so the day is the wall: at one call a turn this is a hundred turns.
+    requestsPerMinute: 10,
+    // No training: OpenRouter's provider table lists Groq as zero retention and
+    // "Does not train" (read 2026-12-07), so it serves the default route.
+    requestsPerDay: 100,
+    tokensPerMinute: 8_000,
+    tokensPerDay: 200_000,
+    // The same reasoning trap as 20b, measured on the same key: 88, 83 and 100 completion tokens
+    // With zero characters of content in three turns on 2026-12-15. Low effort is sent for both
+    // Rows so a fallback does not walk into the same empty answer.
+  },
+  {
     // 20b first. Both models sit on the same key, and each has its own allowance: measured on
     // 2026-12-15 the 120b row was down to 8 requests remaining with a 22-hour reset while 20b
     // Held 99 and answered in 0.22s. The pool refills at one request per 14.4 minutes rather
@@ -47,25 +68,22 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestExtras: requestExtrasFor('openai/gpt-oss-20b'),
   },
   {
-    name: 'groq',
-    trainingPolicy: 'no',
-    baseUrl: 'https://api.groq.com/openai/v1',
-    // 120b second: Groq gives it the same free allowance as 20b (30 RPM, 1K RPD, 8K TPM,
-    // 200K TPD, read 2026-12-07).
-    model: 'openai/gpt-oss-120b',
-    keyEnv: 'GROQ_API_KEY',
-    // Read from the Groq console on 2026-12-14: 10 requests a minute and 100 a day per model,
-    // Not the 30 and 1,000 a December 7 note recorded. The limits are per account and per model,
-    // And there is one key, so the day is the wall: at one call a turn this is a hundred turns.
-    requestsPerMinute: 10,
-    // No training: OpenRouter's provider table lists Groq as zero retention and
-    // "Does not train" (read 2026-12-07), so it serves the default route.
-    requestsPerDay: 100,
-    tokensPerMinute: 8_000,
-    tokensPerDay: 200_000,
-    // The same reasoning trap as 20b, measured on the same key: 88, 83 and 100 completion tokens
-    // With zero characters of content in three turns on 2026-12-15. Low effort is sent for both
-    // Rows so a fallback does not walk into the same empty answer.
+    name: 'gemini',
+    trainingPolicy: 'yes',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    // Measured 2026-12-09 on this key: gemini-flash-lite-latest answered in 3.05 / 0.77 /
+    // 1.81 s to first token, three calls 3 s apart, all 200. 2.5 Flash was the earlier pick,
+    // From when it was the only model this key had answered.
+    model: 'gemini-2.5-flash',
+    keyEnv: 'GEMINI_API_KEY',
+    // Opt-in only: unpaid Gemini may train on what it receives. Its Additional
+    // Terms (effective 2026-03-23) say submitted content is used to improve Google
+    // Products and machine learning technologies, that human reviewers may read it,
+    // And not to submit confidential or personal information. Read 2026-12-07 at
+    // https://ai.google.dev/gemini-api/terms.
+    // Free tier is per-project and per-model.
+    // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
+    // Uses 2.5 Flash, which answered 200.
   },
   {
     name: 'cloudflare',
@@ -82,24 +100,6 @@ export const freeTierChain: readonly FreeProvider[] = [
     // 10,000 Neurons a day. `@cf/zai-org/glm-5.3` answers 403 "not available on the Workers
     // Free plan", so a model here has to be answered before it is trusted.
     streaming: true,
-  },
-  {
-    name: 'gemini',
-    trainingPolicy: 'yes',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    // Measured 2026-12-09 on this key: gemini-flash-lite-latest answered in 3.05 / 0.77 /
-    // 1.81 s to first token, three calls 3 s apart, all 200. 2.5 Flash was the earlier pick,
-    // From when it was the only model this key had answered.
-    model: 'gemini-flash-lite-latest',
-    keyEnv: 'GEMINI_API_KEY',
-    // Opt-in only: unpaid Gemini may train on what it receives. Its Additional
-    // Terms (effective 2026-03-23) say submitted content is used to improve Google
-    // Products and machine learning technologies, that human reviewers may read it,
-    // And not to submit confidential or personal information. Read 2026-12-07 at
-    // https://ai.google.dev/gemini-api/terms.
-    // Free tier is per-project and per-model.
-    // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
-    // Uses 2.5 Flash, which answered 200.
   },
   {
     name: 'flm',
@@ -125,23 +125,6 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Whether requests are kept, so this road is left out of the chain unless the process declares
     // Its inputs synthetic: the filter lives in `src/server/composition.ts`, because a provider
     // Entry here carries no gate of its own (tests/no-training-gate.test.ts).
-  },
-  {
-    name: 'openrouter',
-    // No: every provider behind this slug answers "does not train" in OpenRouter's own table.
-    trainingPolicy: 'no',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
-    // Slug is one of the twelve marked `:free`.
-    model: 'meta/muse-ember-1.1:free',
-    keyEnv: 'OPENROUTER_API_KEY',
-    // Measured 2026-12-09 on this key: 0.59 / 1.39 / 1.15 s to first token, streaming SSE.
-    requestsPerMinute: 20,
-    requestsPerDay: 50,
-    streaming: true,
-    // OpenRouter itself does not train on what passes through it, but it is a router: each
-    // Free slug is served by a third party whose terms decide. `meta/muse-ember-1.1:free` is
-    // One of the slugs whose providers all answer "does not train" in OpenRouter's own table.
   },
   {
     name: 'freellmapi',
@@ -197,6 +180,23 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: process.env.FREE_TIER_OLLAMA_MODEL || 'qwen3:0.6b',
     local: true,
     // Tried before the keyless tier: no quota, the user's hardware is the limit.
+  },
+  {
+    name: 'openrouter',
+    // No: every provider behind this slug answers "does not train" in OpenRouter's own table.
+    trainingPolicy: 'no',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
+    // Slug is one of the twelve marked `:free`.
+    model: 'meta/muse-ember-1.1:free',
+    keyEnv: 'OPENROUTER_API_KEY',
+    // Measured 2026-12-09 on this key: 0.59 / 1.39 / 1.15 s to first token, streaming SSE.
+    requestsPerMinute: 20,
+    requestsPerDay: 50,
+    streaming: true,
+    // OpenRouter itself does not train on what passes through it, but it is a router: each
+    // Free slug is served by a third party whose terms decide. `meta/muse-ember-1.1:free` is
+    // One of the slugs whose providers all answer "does not train" in OpenRouter's own table.
   },
   {
     name: 'pollinations',

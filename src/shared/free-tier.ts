@@ -95,7 +95,7 @@ export const freeTierDefaults: ReadonlyArray<{
 }> = [
   {
     provider: 'gemini',
-    model: 'gemini-flash-lite-latest',
+    model: 'gemini-2.5-flash',
     fallback: undefined,
     trainsOnPrompts: true,
   },
