@@ -175,6 +175,20 @@ try {
 
   const readAt = Date.now();
   await browser.shot('03-reply-visible.png');
+
+  // The owner asked for pictures of the pages a person opens, so the run leaves with them beside
+  // The chat: the board, the settings page and the memory page, each a real page from this run.
+  const pages = [
+    ['04-tasks.png', '/tasks'],
+    ['05-settings.png', '/settings'],
+    ['06-memory.png', '/memory'],
+  ];
+  for (const [file, route] of pages) {
+    await browser.navigate(`${origin}${route}#access=${key}`);
+    await new Promise((done) => setTimeout(done, 2500));
+    await browser.shot(file);
+    record('page-shot', { file, route });
+  }
   const shotAt = Date.now();
 
   // Keep watching after the picture: if the reply is taken off the screen and replaced by a working
