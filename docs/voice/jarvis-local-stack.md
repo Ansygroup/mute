@@ -148,6 +148,7 @@ because "يموت" ("he dies") is a normal word. Before the second fix the clip
   a model: the two wake-word rules above and the frame clock are held by tests, so a later
   change cannot quietly undo them.
 
+
 ## 7. Round 2: the decoder off the main thread, the reply in the chain, the wake word on real speech
 
 ### 7.1 The decoder in a worker
@@ -160,10 +161,10 @@ interchangeable.
 
 Same clip, tiny int8, 500 ms window, 1 vCPU:
 
-|                                             | in-process decoder | worker decoder |
-| ------------------------------------------- | ------------------ | -------------- |
-| longest main-thread stall (10 ms heartbeat) | 162 ms             | 54 ms          |
-| first audio, same clip                      | 761 ms             | 1018 ms        |
+| | in-process decoder | worker decoder |
+| --- | --- | --- |
+| longest main-thread stall (10 ms heartbeat) | 162 ms | 54 ms |
+| first audio, same clip | 761 ms | 1018 ms |
 
 The worker fixes the stall and costs latency: the audio is copied, the worker is
 scheduled, and the decode comes back later. On this machine that is 250 ms; the
@@ -177,11 +178,11 @@ The reply is now clauses, not one string: `reply.ts` takes the runtime's streami
 `reply(text, ..., partial)` calls, keeps only the new text, cuts a clause as soon as
 it is complete and speaks it. Same clip, same window:
 
-| provider                                 | first clause | first audio         |
-| ---------------------------------------- | ------------ | ------------------- |
-| whole message, 300 ms                    | 300 ms       | 1064 ms             |
-| whole message, 1200 ms                   | 1200 ms      | 1933 ms             |
-| streamed, 250 ms first token, 30 chars/s | 451 ms       | 1179 ms (3 clauses) |
+| provider | first clause | first audio |
+| --- | --- | --- |
+| whole message, 300 ms | 300 ms | 1064 ms |
+| whole message, 1200 ms | 1200 ms | 1933 ms |
+| streamed, 250 ms first token, 30 chars/s | 451 ms | 1179 ms (3 clauses) |
 
 Streaming beats a slow provider by 750 ms and loses to a fast one by 150 ms, because
 the first clause has to be written before it can be spoken. With a provider that
@@ -227,6 +228,7 @@ optional platform packages, so the decoder has a Windows build. Nothing in this
 document was run on Windows: no microphone, no WASAPI capture, no timing. The
 measurement to run there is the same `bench2.ts` with `JARVIS_BENCH_ROOT` set.
 
+
 ## 8. Round 3: Latin words inside an Arabic sentence
 
 Decision taken: no second voice for now. A Latin word is rewritten in Arabic letters
@@ -237,15 +239,15 @@ model, no download, no extra memory.
 Seven sentences of the kind he actually says, before and after, transcribed back with
 the base model to hear what came out:
 
-| sentence                                       | before                                           | after                                                  |
-| ---------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------ |
-| ابعت الPDF على WhatsApp قبل ما أنام            | 2.17 s, both words gone ("اباة العلاقب لم أنام") | 3.18 s, heard "ابعت البدف على وطساب قبل ما أنام"       |
-| احجز في عيادة Smile Care بكرة الصبح            | 2.58 s, name gone ("أحجز في عيادة بكورة السب")   | 3.53 s, heard "عيادة سمائل كيرن"                       |
-| افتح Google واكتب في الSearch عن أسعار التقويم | 2.74 s, both gone                                | 3.57 s, heard "بوجل … السيرش"                          |
-| الاجتماع على Zoom الساعة عشرة                  | 2.41 s, gone                                     | 2.74 s, heard "زوم"                                    |
-| حمّل الWord وحوّله Excel                         | 1.56 s, gone ("حمل الوحوله")                     | 2.27 s, heard "الورد" and "قصل" (Excel came out wrong) |
-| رن عليّ على iPhone مش على التليفون الأرضي       | 2.93 s, gone                                     | 3.31 s, heard "يفون"                                   |
-| عيادة Dental Plus عندها عرض على التنظيف        | 2.68 s, name gone                                | 3.65 s, heard "دنتالي بلس"                             |
+| sentence | before | after |
+| --- | --- | --- |
+| ابعت الPDF على WhatsApp قبل ما أنام | 2.17 s, both words gone ("اباة العلاقب لم أنام") | 3.18 s, heard "ابعت البدف على وطساب قبل ما أنام" |
+| احجز في عيادة Smile Care بكرة الصبح | 2.58 s, name gone ("أحجز في عيادة بكورة السب") | 3.53 s, heard "عيادة سمائل كيرن" |
+| افتح Google واكتب في الSearch عن أسعار التقويم | 2.74 s, both gone | 3.57 s, heard "بوجل … السيرش" |
+| الاجتماع على Zoom الساعة عشرة | 2.41 s, gone | 2.74 s, heard "زوم" |
+| حمّل الWord وحوّله Excel | 1.56 s, gone ("حمل الوحوله") | 2.27 s, heard "الورد" and "قصل" (Excel came out wrong) |
+| رن عليّ على iPhone مش على التليفون الأرضي | 2.93 s, gone | 3.31 s, heard "يفون" |
+| عيادة Dental Plus عندها عرض على التنظيف | 2.68 s, name gone | 3.65 s, heard "دنتالي بلس" |
 
 What this shows: every word that used to be silence is now spoken, and six of the
 seven come back recognisable when the audio is transcribed again. "Excel" did not
@@ -255,16 +257,17 @@ What this does not show: whether it sounds good. There is no listening test here
 a round trip through a speech recogniser on a synthetic voice. The honest next step is
 ten seconds of his own ear on three clips.
 
+
 ## 9. Round 4: real human speech
 
 Three LibriSpeech clips (16 kHz, one human reader) instead of Mute's own voice. This is
 the first time the VAD and the wake word met a person.
 
 | clip | length | WER, tiny (en) | speech the VAD kept | tail it lost | turns | woke | transcript ready |
-| ---- | ------ | -------------- | ------------------- | ------------ | ----- | ---- | ---------------- |
-| 0    | 5.9 s  | 6 %            | 5.38 s              | 0.48 s       | 1     | no   | 759 ms           |
-| 1    | 4.8 s  | 20 %           | 4.38 s              | 0.43 s       | 1     | no   | 689 ms           |
-| 2    | 12.5 s | 13 %           | 6.88 s              | 5.61 s       | 2     | no   | 872 ms           |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 5.9 s | 6 % | 5.38 s | 0.48 s | 1 | no | 759 ms |
+| 1 | 4.8 s | 20 % | 4.38 s | 0.43 s | 1 | no | 689 ms |
+| 2 | 12.5 s | 13 % | 6.88 s | 5.61 s | 2 | no | 872 ms |
 
 What the numbers say:
 
@@ -295,3 +298,35 @@ Arabic human speech. FLEURS (Egyptian Arabic) is gated behind the datasets serve
 limit and Common Voice is gated behind an account, so the Arabic numbers in sections 3
 and 8 are still synthetic. The next real test needs one recording of the owner saying
 five sentences, or a downloadable Arabic corpus with per-clip URLs.
+
+
+## 10. Round 5: the breath
+
+The endpoint is no longer one number. `loop.ts` now:
+
+- ramps the silence window with the turn: 400 ms for a short request, 800 ms for a long
+  one (linear between 3 s and 12 s of speech);
+- before closing a turn, reads the transcript so far and, if it stops on a word that
+  cannot end a sentence ("and", "اللي", "في", ...), waits another 400 ms, up to 1.6 s.
+
+Measured, tiny int8, worker decoder, 1 vCPU:
+
+| | before (500 ms flat) | after (400/800) |
+| --- | --- | --- |
+| first audio, short request | 1018 ms | 664 ms |
+| clip 0, 5.9 s human | 1 turn, transcript at 759 ms | 1 turn, 506 ms |
+| clip 1, 4.8 s human | 1 turn, 689 ms | 1 turn, 460 ms |
+| clip 2, 12.5 s human | 2 turns, 5.6 s lost | 2 turns, 5.5 s lost |
+| wake false positives, 14 clips | 0 | 0 |
+
+The fix works for short requests and does not yet fix clip 2. The breath in that clip is
+longer than 800 ms, and the dangling-word rule cannot see it: the transcript at the
+breath ends on "…before us", a complete clause that looks finished. Measured with a
+longer window, the same clip is one turn at 1200 ms (12.58 s captured, 1.2 s to
+transcript) and at 1600 ms. So 800 ms buys 400 ms of latency and still cuts this reader;
+1200 ms keeps the sentence and costs the sub-second target on long turns.
+
+The way to have both is not a longer window but a cancelled reply: start the reply as
+usual, and if speech resumes before the first audio is out, drop the reply and merge the
+new speech into the same turn. That is a decision for the owner, not a tuning value, so
+it is written down here and not implemented.

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Whisper } from './stt.ts';
 import { WorkerStt } from './stt-worker-client.ts';
 import { Tts } from './tts.ts';
-import { runLoop, type TurnReport } from './loop.ts';
+import { runLoop, wholeReply, type TurnReport } from './loop.ts';
 import { matchWake } from './wake.ts';
 import { readWav, resample, silence, concat } from './wav.ts';
 
@@ -100,10 +100,7 @@ async function main() {
   report.wakeMisses = wakeRows.filter((row) => !row.heard && row.expect).length;
   report.wakeClips = wakeRows.length;
 
-  const provider = async (): Promise<string> => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    return REPLY;
-  };
+  const provider = () => wholeReply(REPLY, 250);
 
   const stream = concat([silence(600, 16000), clips[0]!.samples, silence(1400, 16000)]);
   const runs: Record<string, unknown> = {};
@@ -125,7 +122,8 @@ async function main() {
       vadPath: join(models, 'silero_vad.onnx'),
       stt: transcriber,
       tts,
-      endSilenceMs: 500,
+      endSilenceMs: 400,
+      longEndSilenceMs: 800,
       speculativeSilenceMs: 120,
       wakeRequired: true,
       reply: provider,

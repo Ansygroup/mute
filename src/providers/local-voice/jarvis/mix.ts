@@ -6,7 +6,8 @@ import { transliterate } from './transliterate.ts';
 import { Whisper } from './stt.ts';
 import { readWav, resample } from './wav.ts';
 
-const root = '/workspace/jarvis';
+const root =
+  process.argv.find((item) => item.startsWith('--root='))?.split('=')[1] ?? process.cwd();
 const out = join(root, 'results4');
 mkdirSync(out, { recursive: true });
 

@@ -10,7 +10,8 @@ import { Tts } from './tts.ts';
 import { runLoop } from './loop.ts';
 import { readWav, silence, concat } from './wav.ts';
 
-const root = '/workspace/jarvis';
+const root =
+  process.argv.find((item) => item.startsWith('--root='))?.split('=')[1] ?? process.cwd();
 const out = join(root, 'results5');
 mkdirSync(out, { recursive: true });
 const meta = JSON.parse(readFileSync(join(root, 'real/meta.json'), 'utf8')) as {
@@ -70,7 +71,8 @@ for (const clip of meta) {
     vadPath: join(root, 'models/silero_vad.onnx'),
     stt: worker,
     tts,
-    endSilenceMs: 500,
+    endSilenceMs: 400,
+    longEndSilenceMs: 800,
     speculativeSilenceMs: 120,
     wakeRequired: true,
     reply: async function* () {
