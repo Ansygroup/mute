@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { freeTierChain } from '../src/server/free-tier/providers.ts';
+import { silentFallbackModels } from '../src/server/free-tier/fallback.ts';
 
 const names = () => freeTierChain.map((provider) => provider.name);
 
@@ -27,5 +28,39 @@ test('the keyless provider is the last resort, after the local one', () => {
   assert.ok(
     order.indexOf('ollama') < order.indexOf('pollinations'),
     `ollama is not before pollinations: ${order.join(' > ')}`,
+  );
+});
+
+// Read from the provider's own documentation on 2026-12-19: the free tier's terms (1.7 and 7.4)
+// Allow training on and selling de-identified data, so this road can never be a silent fallback.
+test('experiential sits behind the keyed roads that answer and ahead of local and keyless', () => {
+  const order = names();
+  const at = order.indexOf('experiential');
+  assert.ok(at > 0, `experiential is not a hop: ${order.join(' > ')}`);
+  for (const keyed of ['groq', 'gemini', 'nvidia', 'zai'])
+    assert.ok(
+      order.indexOf(keyed) < at,
+      `${keyed} is not before experiential: ${order.join(' > ')}`,
+    );
+  assert.ok(
+    at < order.indexOf('ollama'),
+    `experiential is not before the local model: ${order.join(' > ')}`,
+  );
+  assert.ok(
+    at < order.indexOf('pollinations'),
+    `experiential is not before the keyless tier: ${order.join(' > ')}`,
+  );
+});
+
+test('experiential states that its terms train on input, so it is never a silent fallback', () => {
+  const entry = freeTierChain.find((provider) => provider.name === 'experiential');
+  assert.equal(entry?.trainingPolicy, 'yes');
+  assert.equal(entry?.model, 'gpt-6-luna');
+  assert.equal(entry?.keyEnv, 'EXPERIENTIAL_API_KEY');
+  assert.equal(entry?.baseUrl, 'https://api.experientiallabs.ai/v1');
+  assert.equal(
+    silentFallbackModels().has('experiential'),
+    false,
+    'a training road answered silently',
   );
 });
