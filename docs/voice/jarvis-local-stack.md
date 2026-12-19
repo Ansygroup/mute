@@ -326,3 +326,68 @@ The way to have both is not a longer window but a cancelled reply: start the rep
 usual, and if speech resumes before the first audio is out, drop the reply and merge the
 new speech into the same turn. That is a decision for the owner, not a tuning value, so
 it is written down here and not implemented.
+
+## 11. Round 5b: the cancelled reply
+
+A reply now starts in the background the moment the turn closes. If the person speaks
+again before the first sound is out, the reply is dropped and the new words are added to
+the same turn, so the assistant answers the whole sentence once.
+
+Two limits, both from the owner:
+
+- Cancel only while nothing has been heard. Once the first chunk is produced the reply
+  runs to the end, and later speech is a new turn: cutting him off mid-word is worse than
+  a late answer.
+- The merged turn is transcribed again from the start, so a different intent replaces the
+  old one. Two answers are never stitched together.
+
+Measured in the file harness, with a reply that takes 300 ms to its first clause and a
+400 ms window:
+
+| breath between the halves | what happened                                        |
+| ------------------------- | ---------------------------------------------------- |
+| 250 ms                    | first reply cancelled, second turn heard both halves |
+| 500 ms                    | same                                                 |
+| 900 ms                    | same                                                 |
+
+What that does not prove: where the boundary sits. The file harness plays audio far
+faster than real time, so speech always arrives before the reply's first sound and every
+breath merges. On a real microphone the boundary is the time to first audio, which the
+same harness measured at 300-600 ms. The merge therefore catches a breath up to about
+half a second; the 1 s breath in clip 2 still needs a longer window or a real playback
+clock, and that remains the open item.
+
+## 12. Round 6: the text appears while he is still talking
+
+`loop.ts` takes an `onPartial(text, atMs)` callback and refreshes it while the person
+speaks. Each refresh decodes the whole utterance so far and replaces the previous text,
+so the screen shows one growing sentence rather than a stitched one.
+
+Two things were tried and one was rejected:
+
+- 400 ms cadence on a 1 s overlap, merged word by word. Rejected: whisper rewrites the
+  earlier words each time, the overlap never matches exactly, and the text stutters
+  ("Mr. Cloth Mr. Quilter is... the ap--"). Decoding short slices instead is worse: 400 ms
+  of audio came back as "Mr. Cloth filters see a".
+- 1200 ms cadence, full utterance each time, newest text replaces the last. Kept.
+
+Measured on the three human clips, real-time paced frames, tiny int8, 1 vCPU:
+
+| clip | length | partials | first text appears | decoding left at the close | final transcript                               |
+| ---- | ------ | -------- | ------------------ | -------------------------- | ---------------------------------------------- |
+| 0    | 5.9 s  | 4        | 1.2 s into speech  | 1 ms                       | full sentence, correct                         |
+| 1    | 4.8 s  | 3        | 1.2 s into speech  | 0 ms                       | full sentence, correct                         |
+| 2    | 12.5 s | 5        | 1.2 s into speech  | 0 ms                       | first half (the turn still splits, section 10) |
+
+So the words are on screen from about 1.2 s after he starts, and when he stops the text
+is already there: the decode that used to happen after the silence is gone, because the
+last partial covered the end of the utterance. The reply can start on the text that is
+already visible.
+
+What it costs: one decode every 1.2 s of speech. On this machine that is 450 ms per
+decode at a 5.9 s utterance, about 37 % of one core while he talks; on a laptop with the
+same model it is 150-250 ms. The cadence is a setting (`partialEveryMs`).
+
+What it does not do: it does not make the text appear at 300 ms. That needs a streaming
+recogniser (sherpa-onnx online zipformer, 160 ms chunks) instead of an offline whisper
+window, which is a different model and a different measurement.
