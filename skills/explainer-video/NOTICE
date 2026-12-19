@@ -1,0 +1,36 @@
+This skill vendors the runtime of doorlessai/explainer-video, MIT licensed.
+
+- Upstream: https://github.com/doorlessai/explainer-video
+- Commit copied: 47369c4 ("fix(runtime): keep the bgm and narration options in ExplainerStage (#7)"), 2026-12-18
+- Copyright: Crazy Mei and the explainer-video contributors
+- Licence: MIT, kept verbatim in engine/LICENSE
+
+What was copied: engine/core/ (the renderer, the QA check, the gallery server, the CLI and the tests)
+and engine/styles-globe/ (the 3d-globe-network style, the one the first demo renders).
+
+What was not copied: the 132-style catalogue, the demo media, the MCP server's packaging, and the
+upstream README. Nothing inside engine/ is edited. Anything Mute needs differently lives outside
+engine/, in render.mjs and SKILL.md, so a future re-vendor is a copy and a diff rather than a merge.
+
+Engine edits, both in `engine/core/render/render-video.mjs` and both small:
+
+1. `renderExplainer` takes `captureFormat` ("jpeg" by default) and `captureQuality` (95 by default)
+   for the MP4 frame loop. Upstream hardcoded `type: "jpeg", quality: 92`. Reason: the screenshot is
+   most of a frame's cost, so the capture is the thing worth tuning, and q95 keeps small text clean.
+2. `engine/core/render/browser.mjs` reads the GL backend from `EXPLAINER_GL` (default "angle") and
+   always passes `--enable-unsafe-swiftshader`. Reason: a runner with no GPU never creates a WebGL
+   context through ANGLE, so the page never reports READY and the render times out after 15 s. CI
+   sets `EXPLAINER_GL=swiftshader`.
+3. `captureFormat: "canvas"` reads the largest canvas's drawing buffer through `toDataURL` instead
+   of a page screenshot. Reason: a screenshot pays the compositor as well as the encoder, and this
+   path skips the compositor. It only carries what is drawn in the canvas, so a style whose text is
+   DOM rather than canvas loses that text; it is an option, never the default.
+4. `reuseStaticFrames` (CLI `--reuse-static`) hashes a 16x16 thumbnail of the canvas and reuses the
+   previous frame when it is unchanged. It is off by default because the hash costs more than it
+   saves on a scene that moves every frame: measured here, the 3d-globe-network style reused 0 of
+   120 frames and took 105.631 s against 79.102 s without it. On a page that holds still it does
+   work: a static test page captured 1 frame and reused 29 of 30.
+5. Nothing else. The sharded render (`--workers N`) lives in `render.mjs` and calls the module's own
+   `renderExplainer({ startTime, duration })`, so sharding needed no engine change at all.
+
+A re-vendor means re-applying edit 1 and re-reading this file; the diff is those two lines.

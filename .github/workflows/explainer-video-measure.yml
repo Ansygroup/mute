@@ -1,0 +1,69 @@
+name: explainer-video measure
+
+# Four numbers from a runner that has more than one core, printed together: cores, frames, elapsed
+# And seconds of wall clock per finished minute, with the capture format named. A measurement job,
+# Not a gate: it reports and never blocks a merge.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'skills/explainer-video/**'
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: ffmpeg
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -version | head -1
+      - name: Install the renderer's two dependencies
+        run: pnpm add -w --ignore-scripts three@0.170.0 playwright-core@1.50.1
+      - name: Cores on this runner
+        run: nproc
+      - name: JPEG q95, one worker
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
+              --capture jpeg --quality 95 --out "$RUNNER_TEMP/jpeg1"
+      - name: JPEG q95, four workers
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 4 \
+              --capture jpeg --quality 95 --out "$RUNNER_TEMP/jpeg4"
+      - name: JPEG q95 with static-frame reuse, one worker
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
+              --capture jpeg --quality 95 --reuse-static --out "$RUNNER_TEMP/reuse1"
+      - name: Canvas capture, one worker
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
+              --capture canvas --quality 95 --out "$RUNNER_TEMP/canvas1"
+      - name: PNG master, one worker
+        run: |
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)" EXPLAINER_GL=swiftshader \
+            node skills/explainer-video/render.mjs --style globe --seconds 4 --workers 1 \
+              --capture png --out "$RUNNER_TEMP/png1"
+      - name: Every number together
+        run: |
+          echo "cores: $(nproc)"
+          echo "frames: 120 per render (4 s at 30 fps)"
+          for run in jpeg1 jpeg4 canvas1 png1 reuse1; do
+            echo "$run: $(cat "$RUNNER_TEMP/$run/status.json" | tr -d '\n ')"
+          done

@@ -10,3 +10,7 @@ src/runtime/skills/security-audit/
 # Copied verbatim from the note that defines it: it records what the measure rows cover, and
 # Its own line breaks are part of the record. Do not reformat it, and do not drop this line.
 docs/measure-scope.md
+
+# Vendored code is kept byte for byte, so it is not reformatted: the NOTICE promises an unedited
+# Copy and a re-vendor is a copy and a diff, which a reformat would break.
+skills/explainer-video/engine/
