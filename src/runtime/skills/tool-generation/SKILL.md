@@ -1,6 +1,6 @@
 ---
 name: tool-generation
-description: "Turns a program that only has a window into a command line an agent can drive, following the HARNESS.md SOP: find the backend engine, map the app actions onto it, build a CLI with machine-readable output, and prove it against real files before it touches anyone work."
+description: 'Turns a program that only has a window into a command line an agent can drive, following the HARNESS.md SOP: find the backend engine, map the app actions onto it, build a CLI with machine-readable output, and prove it against real files before it touches anyone work.'
 ---
 
 # Tool generation
