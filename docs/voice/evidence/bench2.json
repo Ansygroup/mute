@@ -5,19 +5,19 @@
       "id": "wake-1",
       "expect": true,
       "heard": true,
-      "text": "يميوت إيه الأخبر النهاردة"
+      "text": "يميوت إيه الأخبار النهاردة"
     },
     {
       "id": "wake-2",
       "expect": true,
       "heard": true,
-      "text": "يعميوت افتح لي ملاف المشروع"
+      "text": "يعميوت افتح لي ملافل مشروع"
     },
     {
       "id": "talk-1",
       "expect": false,
       "heard": false,
-      "text": "أنا ريح الشغل بكرة الصبح الساعة سبعة"
+      "text": "أنا راية حشغل بكرة الصبح الساعة سبعة"
     },
     {
       "id": "talk-2",
@@ -29,31 +29,31 @@
       "id": "talk-3",
       "expect": false,
       "heard": false,
-      "text": "الفيلم ده يموت من البحك"
+      "text": "الفيلم ده يموت من البحق"
     },
     {
       "id": "talk-4",
       "expect": false,
       "heard": false,
-      "text": "المدير قال إن الإجتمعات أجل للأصبوائل جي"
+      "text": "المدير قال إن الإشتماعة أجل للأصبوائل جي"
     },
     {
       "id": "talk-5",
       "expect": false,
       "heard": false,
-      "text": "فادل لليصف حتىين وأخلص الكتاب"
+      "text": "فاضل لليس of حطين وأخلص الكتاب"
     },
     {
       "id": "talk-6",
       "expect": false,
       "heard": false,
-      "text": "العربية محتاجة انزيد قبل الصفر"
+      "text": "العربية محتاجة زيطن قبل الصفر"
     },
     {
       "id": "talk-7",
       "expect": false,
       "heard": false,
-      "text": "خد بلك من الوقت اطيارة بدري"
+      "text": "خد بلك من الوقت الطيارة بدري"
     },
     {
       "id": "talk-8",
@@ -65,7 +65,7 @@
       "id": "talk-9",
       "expect": false,
       "heard": false,
-      "text": "أنت وقف من الصبحي والمشكلة في الرعوطر"
+      "text": "أن نتوقف من الصبحي والمشكيلة في الرعوطر"
     },
     {
       "id": "talk-10",
@@ -83,7 +83,7 @@
       "id": "noise-babble",
       "expect": false,
       "heard": false,
-      "text": "ألغية دشغل بمغرة سحساً"
+      "text": "ألغي أتشغل بمغرة سوف حساء المسابود"
     }
   ],
   "wakeFalsePositives": 0,
@@ -91,28 +91,28 @@
   "wakeClips": 14,
   "runs": {
     "sync": {
-      "maxHeartbeatGapMs": 186,
-      "maxFrameGapMs": 330,
-      "firstAudioMs": 667,
+      "maxHeartbeatGapMs": 183,
+      "maxFrameGapMs": 178,
+      "firstAudioMs": 669,
       "sttReadyMs": 405,
       "replyMs": 251,
-      "ttsFirstChunkMs": 12,
+      "ttsFirstChunkMs": 13,
       "transcript": "يميوت إيه الأخبر النهاردة"
     },
     "worker": {
-      "maxHeartbeatGapMs": 52,
-      "maxFrameGapMs": 752,
-      "firstAudioMs": 664,
+      "maxHeartbeatGapMs": 12,
+      "maxFrameGapMs": 514,
+      "firstAudioMs": 668,
       "sttReadyMs": 405,
-      "replyMs": 249,
-      "ttsFirstChunkMs": 10,
+      "replyMs": 250,
+      "ttsFirstChunkMs": 13,
       "transcript": "يميوت إيه الأخبر النهاردة"
     }
   },
   "babble": {
     "turns": 1,
     "woke": 0,
-    "transcripts": ["أن راية تشغلي بغضب في حساء المسلمدة"]
+    "transcripts": ["أن راية تجلني بغضب سحسات المسابود"]
   },
-  "rssMb": 707
+  "rssMb": 678
 }

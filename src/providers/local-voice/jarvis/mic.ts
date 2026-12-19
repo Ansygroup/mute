@@ -23,6 +23,29 @@ export class FileMic implements MicSource {
   }
 }
 
+/**
+ * Any source, paced like a real microphone: one frame every 32 ms of wall time. The
+ * file harness otherwise runs far faster than a person speaks, which hides the cadence
+ * of live text and the cost of finalising a turn.
+ */
+export class RealtimeMic implements MicSource {
+  private readonly source: MicSource;
+  constructor(source: MicSource) {
+    this.source = source;
+  }
+  async *frames(): AsyncGenerator<Float32Array> {
+    const started = performance.now();
+    let index = 0;
+    for await (const frame of this.source.frames()) {
+      index += 1;
+      const due = started + index * 32;
+      const wait = due - performance.now();
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      yield frame;
+    }
+  }
+}
+
 /** Raw little-endian 16-bit PCM on stdin, at 16 kHz mono. */
 export class PipeMic implements MicSource {
   private readonly stream: NodeJS.ReadableStream;
