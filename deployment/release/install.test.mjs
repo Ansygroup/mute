@@ -16,7 +16,7 @@ const pin = sha256(certificate);
 const source = 'a'.repeat(40);
 // The address upstream's installers wrote into a bundle. install.sh:16 still pins it until
 // Mute publishes its own signed build, so this is a fixed historical value, not the release base.
-const legacyUpdateSource = 'https://internal.users.n8n.cloud/webhook/nod/desktop';
+const anyUpdateSource = 'https://updates.example.invalid/nod/desktop';
 const githubReleases = 'https://github.com/Ansygroup/mute/releases';
 
 async function fixture(options = {}) {
@@ -55,9 +55,7 @@ async function fixture(options = {}) {
       modified: false,
       ...(options.legacyUpdateSource || options.badUpdateSource
         ? {
-            updateSourceUrl: options.badUpdateSource
-              ? 'https://attacker.invalid'
-              : legacyUpdateSource,
+            updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
           }
         : {}),
     },
@@ -96,9 +94,7 @@ async function fixture(options = {}) {
     source,
     ...(options.legacyUpdateSource || options.badUpdateSource
       ? {
-          updateSourceUrl: options.badUpdateSource
-            ? 'https://attacker.invalid'
-            : legacyUpdateSource,
+          updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
         }
       : {}),
     minimumSystemVersion: '14.0',
@@ -157,9 +153,13 @@ else stop();
     script,
     installer
       .replace('PATH=/usr/bin:/bin:/usr/sbin:/sbin', `PATH='${bin}':/usr/bin:/bin:/usr/sbin:/sbin`)
-      .replace(destination, `applications='${dirname(target)}'`)
-      .replace('82e4c9de30d80541d1c59c0d590537e4c0abf4a04cc34fde6217a0f9e47e1e2d', pin),
+      .replace(destination, `applications='${dirname(target)}'`),
   );
+  /*
+   * The expected signing identity lives beside the script, so the harness writes it here instead of
+   * rewriting the script. Leaving it out is the case where Mute has no identity yet.
+   */
+  if (!options.noSigning) await write(join(directory, 'signing.txt'), pin);
   if (options.fresh) await rm(target, { recursive: true });
   if (options.symlink) {
     await rm(target, { recursive: true });
@@ -190,13 +190,7 @@ else stop();
 test('CLI-INSTALL: GitHub script installs verified bytes and preserves the existing profile', async () => {
   const embedded = new Function(installNodes()[1].parameters.jsCode)()[0].json.body;
   assert.equal(embedded, installer);
-  for (const options of [
-    {},
-    { fresh: true },
-    { legacyInstall: true },
-    { legacyUpdateSource: true },
-    { selfSigned: true },
-  ]) {
+  for (const options of [{}, { fresh: true }, { legacyInstall: true }, { selfSigned: true }]) {
     const state = await fixture(options);
     try {
       const result = state.run();
@@ -234,6 +228,18 @@ test('CLI-INSTALL: with no Mute release published, the installer says so and ins
       false,
       'nothing was written to the install path',
     );
+  } finally {
+    await state.close();
+  }
+});
+
+test('CLI-INSTALL: with no signing identity yet, the installer refuses instead of trusting any signature', async () => {
+  const state = await fixture({ noSigning: true, fresh: true });
+  try {
+    const result = state.run();
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /has no signing identity yet, so a download cannot be verified/);
+    assert.equal(await readFile(state.target, 'utf8').catch(() => undefined), undefined);
   } finally {
     await state.close();
   }
@@ -281,6 +287,7 @@ test('CLI-INSTALL: rejected metadata, downloads, signatures and interrupted stag
     { badTag: true },
     { offRepoRedirect: true },
     { badUpdateSource: true },
+    { legacyUpdateSource: true },
     { wrongPin: true },
     { corruptDisk: true },
     { badSignature: true },
@@ -299,7 +306,8 @@ test('CLI-INSTALL: rejected metadata, downloads, signatures and interrupted stag
         const result = state.run();
         assert.equal(result.status, 1, result.stdout);
         if (options.badTag) assert.match(result.stderr, /release tag is invalid/);
-        if (options.badUpdateSource) assert.match(result.stderr, /update service does not match/);
+        if (options.badUpdateSource || options.legacyUpdateSource)
+          assert.match(result.stderr, /names an update service Mute does not have/);
         // The signature check is the reason this installer may install anything at all. These two
         // Assertions keep it from degrading into "no check" while the pin still belongs to upstream.
         if (options.badSignature) assert.match(result.stderr, /signature is invalid/);
@@ -432,9 +440,7 @@ async function windowsInstall(options = {}) {
     signing: { mode: 'artifact-signing' },
     ...(options.legacyUpdateSource || options.badUpdateSource
       ? {
-          updateSourceUrl: options.badUpdateSource
-            ? 'https://attacker.invalid'
-            : legacyUpdateSource,
+          updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
         }
       : {}),
     installer: entry('nod-Setup-x64.exe', bytes.installer),

@@ -11,7 +11,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `scripts/merge-pr.ts` — merges a PR by number with the PR title as the subject, refusing a head marker. Ask: how does a merge made from the command line read like a merge made by a person? §13
 - `.github/workflows/soak.yml` — when a soak starts (a push to the leg script, never a merge), and the one shared concurrency group. Ask: why did this merge not start a soak? §26
 - `desktop/main/flatpak-update.mjs` — the flatpak self-update path and the app id it does not own yet. Ask: can the desktop update itself? §26
-- `deployment/release/install.sh` — the installer: this repository's releases only, and a signature check that is unreachable until the first signed build. Ask: what does the installer trust? §26
+- `deployment/release/install.sh` — the installer: this repository's releases only; it trusts the certificate hash in `deployment/release/signing.txt`, and while that is empty it refuses to install. Ask: what does the installer trust? §26
 - `scripts/soak.mjs` — the 24-hour soak's conversation loop, its capability passes and the patterns it reads as a provider refusal. Ask: what does a soak row mean, and what counts as congestion? §25
 - `.github/workflows/soak-leg.yml` — one leg of the soak: the key it expects, `--every 300`, and the boot it waits for. Ask: what did a soak leg actually run against? §25
 - `scripts/start.mjs` — prepares the local Postgres and environment, then runs the server. Ask: how a local run starts? §1

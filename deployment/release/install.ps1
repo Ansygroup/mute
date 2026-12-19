@@ -3,14 +3,11 @@
   $ProgressPreference = 'SilentlyContinue'
   # This installer serves this repository and nothing else. Mute has no published release of its
   # Own yet, so the lookup below fails closed with a plain message instead of reaching for an
-  # Upstream build: before 2026-12-18 this pointed at n8n-io/nod and installed that project.
   #
-  # FIRST-RELEASE TASK: the signing-certificate requirement and the package-name check below still
-  # Carry upstream's values. Replace them with Mute's own signing identity and app id in the release
-  # That first publishes a signed Mute build, and not before: until then they are unreachable, and
-  # Removing them now would leave no signature check at all.
+  # FIRST-RELEASE TASK: the signer check below compares the installer's certificate hash with the
+  # Hash the release manifest names, so it carries no vendor name. The package-name check still
+  # Carries the app's current id and moves with the app.
   $releases = 'https://github.com/Ansygroup/mute/releases'
-  $legacyUpdateSource = 'https://internal.users.n8n.cloud/webhook/nod/desktop'
   $files = [ordered]@{ installer = 'nod-Setup-x64.exe'; runtime = 'nod-Runtime-win32-x64.tar.gz' }
 
   $windows = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
@@ -47,7 +44,7 @@
   $response = Invoke-WebRequest -Uri "$releases/download/$tag/release-win32-x64.json" -UseBasicParsing
   if ($response.RawContentStream.Length -gt 2097152) { throw 'The Nod release metadata is too large.' }
   $manifest = [Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) | ConvertFrom-Json
-  if ($manifest.version -ne $version -or $manifest.platform -ne 'win32-x64' -or "$($manifest.source)" -cnotmatch '^[a-f0-9]{40}$' -or $manifest.signing.mode -ne 'artifact-signing' -or ($null -ne $manifest.updateSourceUrl -and $manifest.updateSourceUrl -ne $legacyUpdateSource)) {
+  if ($manifest.version -ne $version -or $manifest.platform -ne 'win32-x64' -or "$($manifest.source)" -cnotmatch '^[a-f0-9]{40}$' -or $manifest.signing.mode -ne 'artifact-signing' -or ($null -ne $manifest.updateSourceUrl)) {
     throw 'The Nod release files do not match their metadata.'
   }
   foreach ($key in $files.Keys) {
@@ -89,7 +86,12 @@
     }
     $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $directory $files.installer)
     $certificate = $signature.SignerCertificate
-    if ($signature.Status -ne 'Valid' -or -not $certificate -or $certificate.GetNameInfo('SimpleName', $false) -ne 'n8n GmbH' -or @($certificate.EnhancedKeyUsageList.ObjectId) -notcontains '1.3.6.1.4.1.311.97.516399124.569093350.771684794.174905458' -or -not $signature.TimeStamperCertificate) {
+    $expectedSigner = "$($manifest.signing.certificateSha256)".ToLowerInvariant()
+    if (-not $certificate -or $signature.Status -ne 'Valid' -or -not $signature.TimeStamperCertificate -or $expectedSigner -cnotmatch '^[a-f0-9]{64}$') {
+      throw 'The Nod installer signature is invalid.'
+    }
+    $signerHash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($certificate.RawData) | ForEach-Object { $_.ToString('x2') })
+    if ($signerHash -ne $expectedSigner) {
       throw 'The Nod installer signature is invalid.'
     }
     Write-Host "Installing Nod $version..."
