@@ -35,8 +35,10 @@ for (const image of images.images)
   )
     throw new Error('A Windows workload image failed its integrity check.');
 for (const image of images.images) {
+  // The recorded id is the image configuration digest, and a store that keeps images under
+  // containerd answers only to the tag, so the size is read from the reference the build used.
   image.size = Number(
-    await run('docker', ['image', 'inspect', '--format', '{{.Size}}', image.id], {
+    await run('docker', ['image', 'inspect', '--format', '{{.Size}}', image.reference], {
       output: 'stdout',
     }),
   );
