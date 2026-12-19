@@ -2,9 +2,9 @@
 // A render as a job, not as a turn.
 //
 // The upstream renderer takes minutes per clip, so this wrapper keeps a status file the caller can
-// poll: queued, then running, then done or failed. It measures the render and prints seconds of
-// wall clock per second of finished video, which is the only number that decides whether a request
-// is a chat answer or a background job.
+// Poll: queued, then running, then done or failed. It measures the render and prints seconds of
+// Wall clock per second of finished video, which is the only number that decides whether a request
+// Is a chat answer or a background job.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ const arg = (flag, fallback) => {
 
 const style = arg('--style', 'globe');
 const workers = Math.max(1, Number(arg('--workers', '1')));
-// png is the lossless master; jpeg q95 is the default because the screenshot, not the draw, is
+// PNG is the lossless master; jpeg q95 is the default because the screenshot, not the draw, is
 // What a frame costs.
 const capture = arg('--capture', 'jpeg');
 const quality = Number(arg('--quality', '95'));
