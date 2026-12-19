@@ -259,6 +259,8 @@ handles_max=$(jq -r --arg m "$mode" '.[$m].libuv_handles_max // 0' "$baselines")
 ready_max=$(jq -r --arg m "$mode" '.[$m].ready_ms_max // ""' "$baselines")
 idle_max=$(jq -r --arg m "$mode" '.[$m].idle_rss_kb_max // ""' "$baselines")
 peak_max=$(jq -r --arg m "$mode" '.[$m].peak_rss_kb_max // ""' "$baselines")
+# The verdict is decided in verdict.sh, one file, so its test does not need a runner.
+. "$(cd "$(dirname "$0")" && pwd)/verdict.sh"
 within_baseline=true
 [ "${boot_fs_event:-0}" -le "$fs_max" ] 2>/dev/null || within_baseline=false
 [ "${boot_handles:-0}" -le "$handles_max" ] 2>/dev/null || within_baseline=false
@@ -291,7 +293,8 @@ peak_within=$(ceiling "${task_peak_rss:-}" "$peak_max" peak_rss_kb "${task_state
 if [ "$ready_within" = "false" ] || [ "$idle_within" = "false" ] || [ "$peak_within" = "false" ]; then
   within_baseline=false
 fi
-say "baseline $mode: ready $ready_within, idle $idle_within, peak $peak_within: $within_baseline (provider ${measure_provider:-none}, model ${measure_model:-none})"
+verdict_word=$(verdict "$within_baseline" "${task_state:-}" "${turn_status:-}")
+say "baseline $mode: ready $ready_within, idle $idle_within, peak $peak_within: $within_baseline, verdict $verdict_word (turn ${turn_status:-none}, provider ${measure_provider:-none}, model ${measure_model:-none})"
 
 # --- 5. every error, by severity --------------------------------------------
 # Words alone miss the structured signals: the first run reported "none" while the
@@ -334,6 +337,7 @@ jq -n \
   --arg fs_max "$fs_max" \
   --arg handles_max "$handles_max" \
   --arg within "$within_baseline" \
+  --arg verdict "$verdict_word" \
   --arg ready_max "$ready_max" \
   --arg idle_max "$idle_max" \
   --arg peak_max "$peak_max" \
@@ -374,6 +378,7 @@ jq -n \
     task_peak_rss_kb: ($peakrss | tonumber? // null),
     task_peak_cpu_percent: ($peakcpu | tonumber? // null),
     task_turn_status: (if $turn == "" then null else $turn end),
+    verdict: $verdict,
     task_reply: (if $reply == "" then null else $reply end),
     errors_by_severity: $errors,
     idle_memory_breakdown: (($samples | fromjson) | map(select(."label" == "after_5min"))[0] // null),
