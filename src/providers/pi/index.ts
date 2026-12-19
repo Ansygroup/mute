@@ -933,18 +933,15 @@ export function createPiAgent(options: {
         return now.count > workspaceBaseline.count ? now.reason : undefined;
       };
       const limitBaseline = providerLimits().count;
-      const callBudget = turnCallBudget(
-        turnCallCap(
-          isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
-          undefined,
-          input.tools.length > 0,
-        ),
-        workspaceFailureSince,
-        () => {
-          const limit = limitSince(limitBaseline);
-          return limit ? limitMessage(limit) : undefined;
-        },
+      const callCap = turnCallCap(
+        isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
+        undefined,
+        input.tools.length > 0,
       );
+      const callBudget = turnCallBudget(callCap, workspaceFailureSince, () => {
+        const limit = limitSince(limitBaseline);
+        return limit ? limitMessage(limit) : undefined;
+      });
       // One wrapper, applied to whatever stream the turn ends up using. It was installed on the
       // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
       // So every fallback attempt left without the budget and without the tool_choice rule:
@@ -959,6 +956,10 @@ export function createPiAgent(options: {
           const brokenWorkspace = workspaceFailureSince();
           if (brokenWorkspace) throw new Error(brokenWorkspace);
           callBudget.spend();
+          // A capped turn is a number the owner reads, so the count has to be traceable: this line
+          // Says which attempt spent which slot. A turn died at nine calls while its log held five
+          // Assistant messages and four requests, and nothing said where the other four came from.
+          console.log(`[budget] turn=${input.turnId ?? '-'} n=${callBudget.calls} cap=${callCap}`);
           // A turn that may not use tools declares no tools; it must not also forbid choosing one.
           // Measured 2026-12-15: `tool_choice: none` and a model that called a tool anyway ended a
           // Turn whose first provider had already answered 200 in 138 ms.

@@ -290,11 +290,6 @@ try {
       throw new Error(`turn ${turn} never settled as a visible bubble after ${60_000} ms`);
   }
   record('turns', { turns: turns.map((entry) => ({ ...entry, text: redact(entry.text) })) });
-  const notAnswers = turns.filter((entry) => !entry.realAnswer);
-  if (notAnswers.length)
-    throw new Error(
-      `turn${notAnswers.length === 1 ? '' : 's'} ${notAnswers.map((entry) => entry.turn).join(', ')} did not answer the greeting: ${notAnswers.map((entry) => `turn ${entry.turn} ${entry.why}`).join('; ')}`,
-    );
 
   // Which road answered: the provider's own host and model on the last calls, the way the map asks
   // For it, so a keyed run cannot be read as a keyless one.
@@ -310,6 +305,14 @@ try {
     .slice(-40)
     .map((line) => redact(line));
   record('call-counts', { lines: callCounts });
+
+  // The counts are written before the run is judged: a failed run is the one whose numbers are
+  // Needed most, and the first version threw before writing them.
+  const notAnswers = turns.filter((entry) => !entry.realAnswer);
+  if (notAnswers.length)
+    throw new Error(
+      `turn${notAnswers.length === 1 ? '' : 's'} ${notAnswers.map((entry) => entry.turn).join(', ')} did not answer the greeting: ${notAnswers.map((entry) => `turn ${entry.turn} ${entry.why}`).join('; ')}`,
+    );
 } finally {
   browser.close();
   const report = JSON.stringify({ steps }, null, 2);
