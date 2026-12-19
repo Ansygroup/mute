@@ -98,9 +98,9 @@ newer_than() {
 }
 
 check_signature() {
-  codesign --verify --deep --strict "$1" >/dev/null 2>&1 || fail 'The Nod signature is invalid.'
-  codesign -d --extract-certificates="$temporary/certificate" "$1" >/dev/null 2>&1 || fail 'The Nod signing certificate is missing.'
-  [ -f "$temporary/certificate0" ] && [ "$(hash "$temporary/certificate0")" = "$certificate" ] || fail 'The Nod signing identity does not match.'
+  codesign --verify --deep --strict "$1" >/dev/null 2>&1 || fail 'The Mute signature is invalid.'
+  codesign -d --extract-certificates="$temporary/certificate" "$1" >/dev/null 2>&1 || fail 'The Mute signing certificate is missing.'
+  [ -f "$temporary/certificate0" ] && [ "$(hash "$temporary/certificate0")" = "$certificate" ] || fail 'The Mute signing identity does not match.'
   rm -f "$temporary/certificate0"
 }
 
