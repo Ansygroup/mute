@@ -20,7 +20,7 @@ export const coreSkills = ['connected-apps', 'schedules-and-watches', 'artifacts
 
 const formatExample = new Date('2026-03-07T15:30:00Z');
 const firstConversationGuide =
-  'Setup is complete. For a greeting or request for ideas, read the mute guide and offer one useful first task. Do not start an interview.';
+  'Setup is complete. A greeting gets one short line back and nothing else: no guide, no tool call, no first task. When the owner asks for ideas, read the mute guide and offer one useful first task. Do not start an interview.';
 const spendingLimitGuide =
   "spendingLimitReached means the owner's monthly spending limit (monthlyUsd) is reached: only replies, mute usage_get and mute limits_update work. If the owner asks to raise, lower or remove it, change it with limits_update; other requests run only from a message sent after the change. Otherwise say the limit is reached and ask whether to raise or remove it, here or in [Usage](/usage).";
 const requestDataGuide =
