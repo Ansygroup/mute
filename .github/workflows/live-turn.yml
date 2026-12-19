@@ -6,17 +6,18 @@
 # and records the provider, the model and the `[call]` lines that name the host that answered, so
 # The number cannot be read as the stub's and a keyless fallback cannot be read as a keyed run.
 #
-# It never runs on an ordinary push: every run spends a real request on a free quota, and a quota
-# Refusal is a measurement that did not happen rather than a failure of the product. It runs when
-# Someone dispatches it, and when this file itself changes, because a harness that changed is a
-# Harness that has to be measured again.
+# Every merge to main measures, because the question this job answers is whether a real turn is
+# Stable, and one sample cannot answer it. Each run sends the same message three times and writes
+# Down three times to a painted bubble and the model calls behind each one. A dispatch runs it
+# Without a merge; this repository's token has no Actions permission, so a dispatch needs a token
+# That does.
 name: live turn
 
 on:
   workflow_dispatch:
   push:
-    paths:
-      - .github/workflows/live-turn.yml
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -104,6 +105,7 @@ jobs:
           FIRST_RUN_LOG: mute.log
           FIRST_RUN_OUT: live-turn-evidence
           FIRST_RUN_LIVE: '1'
+          FIRST_RUN_TURNS: '3'
           FIRST_RUN_ACCESS_KEY: ${{ env.NOD_AUTH_TOKEN }}
           FIRST_RUN_PROVIDER: google
           FIRST_RUN_MODEL: ${{ steps.provider.outputs.model }}
