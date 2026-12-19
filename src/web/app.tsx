@@ -68,6 +68,7 @@ const Onboarding = lazyPage(() =>
 import { SetupProgress } from './components/setup-progress';
 import { ServerAccess } from './components/server-access';
 import { Sidebar } from './components/sidebar';
+import { ConversationFrame } from './components/conversation-frame';
 import { DesktopToolbar } from './components/desktop-toolbar';
 import { ComputerNotice } from './components/computer-notice';
 import { DesktopUpdateToast } from './components/desktop-update-toast';
@@ -263,13 +264,13 @@ function Workspace({
   }
   return (
     <div
-      className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''} ${entering ? 'shell-entering' : ''} ${settingsPage(path) ? 'settings-open' : ''}`}
+      className={`app-shell ${collapsed && path !== '/' ? 'sidebar-collapsed' : ''} ${entering ? 'shell-entering' : ''} ${settingsPage(path) ? 'settings-open' : ''}`}
     >
       <a href="#workspace" className="skip-link">
         Skip to content
       </a>
       {desktopSettingsAvailable() && <DesktopToolbar actionsRef={setToolbarActions} />}
-      {!settingsPage(path) && (
+      {!settingsPage(path) && path !== '/' && (
         <Sidebar
           path={path}
           collapsed={collapsed}
@@ -296,45 +297,47 @@ function Workspace({
           <main id="workspace" className="main-workspace" tabIndex={-1}>
             <div className="chat-route" hidden={path !== '/'}>
               {state ? (
-                <Chat
-                  turnTraces={session.capabilities.turnTraces === true}
-                  onReset={
-                    session.capabilities.turnTraces === true
-                      ? (threadId) => resetConversation(threadId, true)
-                      : undefined
-                  }
-                  ownerId={session.user!.id}
-                  state={state}
-                  streams={streams}
-                  pendingTurns={pendingTurns}
-                  trimmedTurns={trimmedTurns}
-                  trimStarved={trimStarved}
-                  connected={connected}
-                  refresh={refresh}
-                  initialFocusMessageId={pendingMessageFocus}
-                  onReturnToMemory={onReturnToMemory}
-                  toolbarActions={
-                    path === '/'
-                      ? !desktopSettingsAvailable() && mobileHeader
-                        ? mobileActions
-                        : toolbarActions
-                      : null
-                  }
-                  visible={path === '/'}
-                  readCursor={unread.cursor}
-                  readUnavailable={unread.unavailable}
-                  onReadLatest={unread.markRead}
-                  onFeedback={onFeedback}
-                  onDismissFeedbackDiscovery={onDismissFeedbackDiscovery}
-                  requestedMessage={chatRequests[0]}
-                  onRequestHandled={(id) =>
-                    setChatRequests((current) => current.filter((request) => request.id !== id))
-                  }
-                  requestedDraft={chatDraft}
-                  onDraftHandled={(id) =>
-                    setChatDraft((current) => (current?.id === id ? undefined : current))
-                  }
-                />
+                <ConversationFrame onSettings={(anchor) => account?.onSettings('General', anchor)}>
+                  <Chat
+                    turnTraces={session.capabilities.turnTraces === true}
+                    onReset={
+                      session.capabilities.turnTraces === true
+                        ? (threadId) => resetConversation(threadId, true)
+                        : undefined
+                    }
+                    ownerId={session.user!.id}
+                    state={state}
+                    streams={streams}
+                    pendingTurns={pendingTurns}
+                    trimmedTurns={trimmedTurns}
+                    trimStarved={trimStarved}
+                    connected={connected}
+                    refresh={refresh}
+                    initialFocusMessageId={pendingMessageFocus}
+                    onReturnToMemory={onReturnToMemory}
+                    toolbarActions={
+                      path === '/'
+                        ? !desktopSettingsAvailable() && mobileHeader
+                          ? mobileActions
+                          : toolbarActions
+                        : null
+                    }
+                    visible={path === '/'}
+                    readCursor={unread.cursor}
+                    readUnavailable={unread.unavailable}
+                    onReadLatest={unread.markRead}
+                    onFeedback={onFeedback}
+                    onDismissFeedbackDiscovery={onDismissFeedbackDiscovery}
+                    requestedMessage={chatRequests[0]}
+                    onRequestHandled={(id) =>
+                      setChatRequests((current) => current.filter((request) => request.id !== id))
+                    }
+                    requestedDraft={chatDraft}
+                    onDraftHandled={(id) =>
+                      setChatDraft((current) => (current?.id === id ? undefined : current))
+                    }
+                  />
+                </ConversationFrame>
               ) : error ? (
                 <div className="initial-loading">
                   <Notice>{error}</Notice>

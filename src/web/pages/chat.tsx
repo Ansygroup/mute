@@ -1,5 +1,4 @@
 import { Tooltip } from '../components/tooltip';
-import { ResetChat } from '../components/reset-chat';
 import {
   Fragment,
   lazy,
@@ -11,7 +10,7 @@ import {
   useState,
   type SetStateAction,
 } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Repeat, Route } from '../components/icons';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
@@ -35,7 +34,6 @@ import { moreIdeasLine } from '../../shared/sender-apps';
 import { freeEndpointAction, freeEndpointNote } from '../../shared/onboarding-model';
 import { presentationChoices, presentationPick, presentationText } from '../../shared/presentation';
 import { classifyVerificationReply, securityCodeIn } from '../../shared/verification-code';
-import { ChatTools } from '../components/chat-tools';
 import { ServiceLogo } from '../components/service-logo';
 import type { ComposerHandle, ComposerSendResult } from '../components/composer';
 import { GhostComposer } from '../components/startup';
@@ -45,7 +43,6 @@ import { ArtifactWorkspace } from '../components/artifact-drawer';
 import { PrivateEntryWorkspace } from '../components/private-entry';
 import { PhoneOfferCard } from '../components/phone-offer';
 import { BrandMark } from '../components/brand';
-import { FeedbackLauncher } from '../components/feedback-discovery';
 import { Button, Notice } from '../components/ui';
 import type { ModelSelection } from '../../shared/models';
 import { desktopSettingsAvailable } from '../lib/desktop';
@@ -2355,31 +2352,6 @@ export function Chat({
       if (threadRef.current === stoppedThread) setStopping(false);
     }
   }
-  const chatActions = (
-    <>
-      <ChatTools files={files} tasks={state.tasks} />
-      {turnTraces && (
-        <Tooltip content={tracing ? 'Hide trace' : 'Show trace'}>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={tracing ? 'Hide trace' : 'Show trace'}
-            aria-pressed={tracing}
-            onClick={() => toggleTrace(!tracing)}
-          >
-            <Route size={16} />
-          </Button>
-        </Tooltip>
-      )}
-      {onReset && <ResetChat onReset={() => onReset(threadId)} />}
-      {onFeedback && (
-        <FeedbackLauncher
-          onFeedback={onFeedback}
-          onDismissDiscovery={visible ? onDismissFeedbackDiscovery : undefined}
-        />
-      )}
-    </>
-  );
   return (
     <PrivateEntryWorkspace key={`${ownerId}.${threadId}`} active={visible}>
       <ArtifactWorkspace
@@ -2387,17 +2359,7 @@ export function Chat({
         files={files}
         aside={tracing && <TraceDrawer changed={state.turns} onClose={() => toggleTrace(false)} />}
       >
-        {toolbarActions || desktopSettingsAvailable() ? (
-          <>
-            <h1 className="sr-only">Chat</h1>
-            {toolbarActions && createPortal(chatActions, toolbarActions)}
-          </>
-        ) : (
-          <header className="chat-report-action">
-            <h1 className="sr-only">Chat</h1>
-            {chatActions}
-          </header>
-        )}
+        <h1 className="sr-only">Chat</h1>
         <div
           className="conversation-scroll"
           ref={scroll}
