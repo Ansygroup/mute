@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { lockSetup } from './locks.ts';
 import { transaction } from './transaction.ts';
+import { verifyFinding } from './initiative-verify.ts';
 import {
   closeAnsweredOwnerMessages,
   findDueTasks,
@@ -83,8 +84,12 @@ export function createSweepStore(pool: Pool, ownerId: string): SweepStore {
         ts timestamptz NOT NULL DEFAULT now(),
         found integer NOT NULL,
         recorded integer NOT NULL,
+        verified integer NOT NULL DEFAULT 0,
         closed integer NOT NULL,
         failed text[] NOT NULL DEFAULT '{}')`);
+      await client.query(
+        'ALTER TABLE initiative_sweeps ADD COLUMN IF NOT EXISTS verified integer NOT NULL DEFAULT 0',
+      );
       await client.query(
         'CREATE INDEX IF NOT EXISTS initiative_sweeps_owner ON initiative_sweeps(owner_id, ts DESC)',
       );
@@ -105,8 +110,8 @@ export function createSweepStore(pool: Pool, ownerId: string): SweepStore {
     async add(result) {
       await ready();
       await pool.query(
-        'INSERT INTO initiative_sweeps(owner_id,found,recorded,closed,failed) VALUES($1,$2,$3,$4,$5)',
-        [ownerId, result.found, result.recorded, result.closed, result.failed],
+        'INSERT INTO initiative_sweeps(owner_id,found,recorded,verified,closed,failed) VALUES($1,$2,$3,$4,$5,$6)',
+        [ownerId, result.found, result.recorded, result.verified, result.closed, result.failed],
       );
     },
   };
@@ -115,15 +120,35 @@ export function createSweepStore(pool: Pool, ownerId: string): SweepStore {
 export interface SweepResult {
   found: number;
   recorded: number;
+  /** Actions opened by an earlier sweep that were checked against their own watcher this time. */
+  verified: number;
   closed: number;
   /** Watchers that threw, by name. Named, never swallowed silently. */
   failed: string[];
+}
+
+/**
+ * What the sweep does with a finding beyond recording it: it opens an action, and on a later sweep
+ * it checks the actions that have had a tick to take effect. Optional, so the observe-only path
+ * stays exactly as it was.
+ */
+export interface SweepActions {
+  start(finding: WatcherFinding): Promise<{ id: string; watcher: string; key: string } | undefined>;
+  open(): Promise<
+    Array<{ id: string; watcher: string; key: string; startedAt: string; verdict: string | null }>
+  >;
+  recordVerdict(
+    id: string,
+    verdict: 'confirmed' | 'contradicted' | 'unknown',
+    evidence: unknown,
+  ): Promise<unknown>;
 }
 
 export function createInitiativeSweep(options: {
   pool: Pool;
   ownerId: string;
   record(finding: WatcherFinding): Promise<unknown>;
+  actions?: SweepActions;
   close(context: SweepContext): Promise<string[]>;
   store: SweepStore;
   watchers?: SweepWatcher[];
@@ -164,6 +189,34 @@ export function createInitiativeSweep(options: {
       for (const finding of findings) {
         await options.record(finding);
         recorded += 1;
+        if (!options.actions) continue;
+        try {
+          await options.actions.start(finding);
+        } catch {
+          if (!failed.includes('start-action')) failed.push('start-action');
+        }
+      }
+    }
+    /*
+     * An action is checked on a later sweep, never the one that opened it: the thing it claims to
+     * have done has had one tick to take effect, and the check is the watcher's own query rather
+     * than a model's opinion.
+     */
+    let verified = 0;
+    if (options.actions) {
+      try {
+        const open = await options.actions.open();
+        for (const action of open) {
+          if (action.verdict) continue;
+          if (at - Date.parse(action.startedAt) < tickMs) continue;
+          const watcher = watchers.find((entry) => entry.name === action.watcher);
+          if (!watcher) continue;
+          const result = await verifyFinding(action, () => watcher.find(context), context);
+          await options.actions.recordVerdict(action.id, result.verdict, result.evidence);
+          verified += 1;
+        }
+      } catch {
+        if (!failed.includes('verify-action')) failed.push('verify-action');
       }
     }
     let closed: string[] = [];
@@ -172,7 +225,7 @@ export function createInitiativeSweep(options: {
     } catch {
       failed.push('close');
     }
-    const result = { found, recorded, closed: closed.length, failed };
+    const result = { found, recorded, verified, closed: closed.length, failed };
     await options.store.add(result);
     return result;
   };
@@ -183,6 +236,7 @@ export function createDefaultSweep(options: {
   pool: Pool;
   ownerId: string;
   record(finding: WatcherFinding): Promise<unknown>;
+  actions?: SweepActions;
   tickMs?: number;
   now?: () => number;
 }) {
