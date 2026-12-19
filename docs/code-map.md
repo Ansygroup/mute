@@ -1075,3 +1075,31 @@ The owner's rule, in his words: Mute is **one white surface** with **voice first
 4. **The computer-use overlay stays a window.** It draws on the owner's own screen and is not Mute's surface, so the window is not a second surface of the product.
 
 These are the owner's calls, relayed through main, and the map records them as decisions rather than as open questions. What is left is execution: the retirement list above, in whatever order the dev lead chooses.
+
+---
+
+## 35. Recorded 2026-12-19: the versioned copy the owner runs
+
+Until now `pnpm start` ran the tree on disk, so the running code was the code being edited and
+nothing stood between a bad edit and the next turn. This section records the replacement: a complete,
+immutable copy per version, and a pointer that moves by one atomic rename.
+
+- `src/server/versions.ts` — `prepareVersion` copies a built tree into `versions/<sha>/` and writes its
+  manifest; `promoteVersion` moves the `current` pointer by writing a temporary file and renaming it,
+  so there is no half-written pointer and no half-updated product; `rollbackVersion` moves the pointer
+  back to the version before this one, and nothing is rebuilt; `pruneVersions` keeps the newest five
+  and never deletes the version the pointer is on, because a rollback target that was just deleted is
+  not a rollback. Preparation stamps `createdAt` strictly increasing, so two versions built in the
+  same millisecond still have a total order and pruning is deterministic.
+- `promotionRefusal` is the gate list as code, not prose: build and tests green, no test that used to
+  pass now skipped, first token and card p95 no worse than the previous version by more than 5%, the
+  route/command equivalence, and a schema change that is additive only. A version with no manifest or
+  no gate results is refused, and the pointer does not move.
+- `scripts/versions.ts` — the command line over the same functions (`current`, `list`, `prepare`,
+  `promote`, `rollback`, `prune`), so a promotion made by hand and one made by the evolution loop are
+  the same code path. A refusal prints its reason and exits non-zero instead of throwing a stack.
+- `tests/versions.test.ts` — seven cases against a temporary directory: the copy arrives complete, the
+  pointer starts empty, promotion moves it and leaves the previous version, a version without gates is
+  refused and the pointer stays, each gate refuses with its own reason, rollback is a pointer move
+  with both trees untouched, the newest five stay with the pointer protected, and a directory name
+  that is not a sha is refused before anything is written.
