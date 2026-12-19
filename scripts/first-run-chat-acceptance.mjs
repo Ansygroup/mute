@@ -19,6 +19,13 @@ const logPath = process.env.FIRST_RUN_LOG ?? 'mute.log';
 const prompt = process.env.SYNTHETIC_CHAT_PROMPT ?? 'Say hello to prove the first run works.';
 const expected = process.env.SYNTHETIC_MODEL_REPLY ?? 'Synthetic local reply: the first run works.';
 
+// Two ways to run this: against the stub, whose sentence is known in advance, and against a real
+// Provider on a registered key, whose words are not. The live run is the number that matters for
+// Speed, so it names the provider and the model it measured beside the number.
+const live = process.env.FIRST_RUN_LIVE === '1';
+const provider = process.env.FIRST_RUN_PROVIDER ?? 'synthetic';
+const model = process.env.FIRST_RUN_MODEL ?? 'synthetic-local';
+
 const key = accessKeyFrom(logPath);
 const { redact, carries, encoded } = redactor(key);
 
