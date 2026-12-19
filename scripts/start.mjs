@@ -15,7 +15,14 @@ import { formatMemoryLimit, hostMemoryLimit, parseMemoryLimit } from './host-lim
 import { sourceAnalyticsVersion } from './source-version.ts';
 import { healthFromEnvironment, supervise } from './supervise.mjs';
 
-process.chdir(fileURLToPath(new URL('..', import.meta.url)));
+const repository = fileURLToPath(new URL('..', import.meta.url));
+// Run the version the pointer names, not whatever the tree happens to contain. A pointer that names a
+// Missing version is a broken install and says so; an empty pointer is a developer checkout and runs
+// The tree, which is what this script has always done.
+const { appRoot } = await import('../src/server/versions.ts');
+const where = await appRoot(repository);
+if (where.version) console.log(`running version ${where.version} from ${where.root}`);
+process.chdir(where.root);
 const production = process.argv.includes('--production');
 const launch = (command, args, options) =>
   process.platform === 'win32'

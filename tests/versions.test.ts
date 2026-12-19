@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import {
   KEEP_VERSIONS,
+  appRoot,
   listVersions,
   prepareVersion,
   promoteVersion,
@@ -141,4 +142,23 @@ test('a directory name that is not a sha is refused before anything is written',
   const root = await workspace();
   await assert.rejects(() => prepareVersion(root, { sha: '../escape', source: root }), /not one/);
   await assert.rejects(() => promoteVersion(root, 'not-a-sha'), /not one/);
+});
+
+test('the app runs from the version the pointer names, and the tree when it names nothing', async () => {
+  const root = await workspace();
+  assert.deepEqual(await appRoot(root), { root });
+  await version(root, 'aaa1111');
+  await promoteVersion(root, 'aaa1111');
+  const resolved = await appRoot(root);
+  assert.equal(resolved.version, 'aaa1111');
+  assert.match(resolved.root, /versions[/\\]aaa1111$/);
+});
+
+test('a pointer that names a missing version is an error, not a quiet fallback to the tree', async () => {
+  const root = await workspace();
+  await version(root, 'aaa1111');
+  await promoteVersion(root, 'aaa1111');
+  const { rm } = await import('node:fs/promises');
+  await rm(join(root, 'versions', 'aaa1111'), { recursive: true, force: true });
+  await assert.rejects(() => appRoot(root), /the install is broken, not empty/);
 });

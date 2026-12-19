@@ -152,6 +152,24 @@ export async function promoteVersion(
   return { sha: wanted, ...(previous && previous !== wanted ? { previous } : {}) };
 }
 
+/**
+ * Where the app should actually run from. A pointer that names a version makes that version the app;
+ * A pointer that names nothing falls back to the tree, which is what a developer checkout is. A
+ * Pointer that names a version whose directory is gone is an error rather than a silent fallback: a
+ * Missing version is a broken install, and starting from the tree would hide it.
+ */
+export async function appRoot(root: string): Promise<{ root: string; version?: string }> {
+  const current = await readCurrent(root);
+  if (!current) return { root };
+  const path = versionPath(root, current);
+  const info = await stat(path).catch(() => undefined);
+  if (!info?.isDirectory())
+    throw new Error(
+      `current names version ${current}, and there is no such directory: the install is broken, not empty`,
+    );
+  return { root: path, version: current };
+}
+
 /** Rollback is the pointer going back to the version before this one. Nothing is rebuilt. */
 export async function rollbackVersion(root: string): Promise<{ sha: string; from?: string }> {
   const current = await readCurrent(root);
