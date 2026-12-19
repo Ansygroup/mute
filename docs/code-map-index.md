@@ -8,6 +8,8 @@ How to use it: find the row whose question matches, open the section it names, r
 
 A change that adds a file, or moves a responsibility from one file to another, updates this index and `docs/code-map.md` in the same change. The row and the map are how the next question is answered, so a stale row is a wrong answer with a citation.
 
+- `.github/workflows/live-turn.yml` — one real turn on the free registered key, dispatch-only: the provider, the model and the `[call]` lines it records beside the timeline. Ask: is the fast number from a real provider or from the stub? §31
+- `scripts/first-run-chat-acceptance.mjs` — the walk to a thread, one message, and the send-to-painted-bubble timeline, in stub mode or in live mode. Ask: what does the first-run number actually measure? §31
 - `scripts/merge-pr.ts` — merges a PR by number with the PR title as the subject, refusing a head marker. Ask: how does a merge made from the command line read like a merge made by a person? §13
 - `.github/workflows/soak.yml` — when a soak starts (a push to the leg script, never a merge), and the one shared concurrency group. Ask: why did this merge not start a soak? §26
 - `desktop/main/flatpak-update.mjs` — the flatpak self-update path and the app id it does not own yet. Ask: can the desktop update itself? §26
