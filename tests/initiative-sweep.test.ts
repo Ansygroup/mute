@@ -172,6 +172,8 @@ test('a finding opens an action, and a later sweep checks it with the watcher th
     verdict: string | null;
   }> = [];
   const verdicts: Array<{ id: string; verdict: string }> = [];
+  const reopened: Array<{ watcher: string; key: string }> = [];
+  const failures: Array<{ kind: string; detail?: string }> = [];
   let stillBroken = true;
   let clock = at;
   const sweeps: SweepResult[] = [];
@@ -203,6 +205,13 @@ test('a finding opens an action, and a later sweep checks it with the watcher th
         const action = started.find((entry) => entry.id === id);
         if (action) action.verdict = verdict;
       },
+      reopen: async (item) => {
+        reopened.push({ watcher: item.watcher, key: item.key });
+        return true;
+      },
+      recordFailure: async (event) => {
+        failures.push({ kind: event.kind, detail: event.detail });
+      },
     },
     close: async () => [],
     store: {
@@ -223,6 +232,9 @@ test('a finding opens an action, and a later sweep checks it with the watcher th
   clock = at + tickMs;
   assert.deepEqual(await sweep(), { found: 0, recorded: 0, verified: 1, closed: 0, failed: [] });
   assert.deepEqual(verdicts, [{ id: 'action-1', verdict: 'confirmed' }]);
+  // A confirmation closes the matter and counts nothing as a failure.
+  assert.equal(reopened.length, 0);
+  assert.equal(failures.length, 0);
 
   stillBroken = true;
   clock = at + 2 * tickMs;
@@ -231,5 +243,12 @@ test('a finding opens an action, and a later sweep checks it with the watcher th
   clock = at + 3 * tickMs;
   await sweep();
   assert.deepEqual(verdicts.at(-1), { id: 'action-2', verdict: 'contradicted' });
+  // A contradiction reopens the matter and writes the failure the loop guard counts.
+  assert.deepEqual(reopened, [{ watcher: 'due-task', key: 'task-1' }]);
+  assert.deepEqual(
+    failures.map((event) => event.kind),
+    ['failed'],
+  );
+  assert.match(failures[0].detail ?? '', /check contradicted: due-task task-1/);
   assert.equal(sweeps.length, 4);
 });
