@@ -1,0 +1,96 @@
+{
+  "model": "base",
+  "endMs": 300,
+  "specMs": 120,
+  "replyDelayMs": 0,
+  "ttsLoadMs": 1292.8,
+  "ttsWarmMs": 36.1,
+  "clipMs": [
+    {
+      "id": "wake-question",
+      "ms": 63.2,
+      "seconds": 3
+    },
+    {
+      "id": "wake-command",
+      "ms": 63.8,
+      "seconds": 3.1
+    },
+    {
+      "id": "plain-1",
+      "ms": 67,
+      "seconds": 3.3
+    },
+    {
+      "id": "plain-2",
+      "ms": 58,
+      "seconds": 2.9
+    },
+    {
+      "id": "trap-death",
+      "ms": 70.3,
+      "seconds": 2.4
+    }
+  ],
+  "sttLoadMs": 1340.8,
+  "stt": [
+    {
+      "id": "wake-question",
+      "ms": 819.1,
+      "text": "يا ميوت ، إيه الأخبار النهاردة"
+    },
+    {
+      "id": "wake-command",
+      "ms": 790.9,
+      "text": "يميوت افتحلي ملافى المشروع"
+    },
+    {
+      "id": "plain-1",
+      "ms": 894.8,
+      "text": "أنا راياها الشغلي بكرة الصبح الساعة سبعة"
+    },
+    {
+      "id": "plain-2",
+      "ms": 778.9,
+      "text": "عيز أخلص التقريرة قبل ما أنام"
+    },
+    {
+      "id": "trap-death",
+      "ms": 671.1,
+      "text": "الفيلم ده يموت من الضحك"
+    }
+  ],
+  "processSpawnMs": 31.6,
+  "wake": [
+    {
+      "id": "wake-question",
+      "expectWake": true,
+      "text": "يا ميوت ، إيه الأخبار النهاردة",
+      "heard": true
+    },
+    {
+      "id": "wake-command",
+      "expectWake": true,
+      "text": "يميوت افتحلي ملافى المشروع",
+      "heard": true
+    },
+    {
+      "id": "plain-1",
+      "expectWake": false,
+      "text": "أنا راياها الشغلي بكرة الصبح الساعة سبعة",
+      "heard": false
+    },
+    {
+      "id": "plain-2",
+      "expectWake": false,
+      "text": "عيز أخلص التقريرة قبل ما أنام",
+      "heard": false
+    },
+    {
+      "id": "trap-death",
+      "expectWake": false,
+      "text": "الفيلم ده يموت من الضحك",
+      "heard": false
+    }
+  ]
+}

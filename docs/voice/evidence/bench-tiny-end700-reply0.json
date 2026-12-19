@@ -1,0 +1,191 @@
+{
+  "model": "tiny",
+  "endMs": 700,
+  "specMs": 120,
+  "replyDelayMs": 0,
+  "ttsLoadMs": 1480.2,
+  "ttsWarmMs": 74.7,
+  "clipMs": [
+    {
+      "id": "wake-question",
+      "ms": 74.6,
+      "seconds": 3
+    },
+    {
+      "id": "wake-command",
+      "ms": 75.7,
+      "seconds": 3.1
+    },
+    {
+      "id": "plain-1",
+      "ms": 77.2,
+      "seconds": 3.3
+    },
+    {
+      "id": "plain-2",
+      "ms": 63.3,
+      "seconds": 2.9
+    },
+    {
+      "id": "trap-death",
+      "ms": 51,
+      "seconds": 2.4
+    }
+  ],
+  "sttLoadMs": 1040.4,
+  "stt": [
+    {
+      "id": "wake-question",
+      "ms": 549.4,
+      "text": "يميوت إيه الأخبار النهاردة"
+    },
+    {
+      "id": "wake-command",
+      "ms": 501.4,
+      "text": "يعميوت افتح لي ملاف المشروع"
+    },
+    {
+      "id": "plain-1",
+      "ms": 591.2,
+      "text": "أنا راية الشغل بكرة الصبح ساعة سبا"
+    },
+    {
+      "id": "plain-2",
+      "ms": 531.3,
+      "text": "عيز أخلص التقرير قبل مع أنام"
+    },
+    {
+      "id": "trap-death",
+      "ms": 535,
+      "text": "الفيلم ده يموت من البحق"
+    }
+  ],
+  "processSpawnMs": 47.7,
+  "scenarios": {
+    "wake-question": {
+      "expectWake": true,
+      "before": {
+        "transcript": "يميوت إيه الأخبر النهاردة",
+        "speechMs": 3392,
+        "sttAfterEndMs": 532.6,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 32.9,
+        "firstAudioMs": 1265.5
+      },
+      "beforeRealisticMs": 2353.6,
+      "after": {
+        "transcript": "يميوت إيه الأخبار النهاردة",
+        "speechMs": 3392,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 525.4,
+        "replyMs": 0.1,
+        "ttsFirstChunkMs": 22.6,
+        "firstAudioMs": 722.7
+      },
+      "wakeCorrect": true
+    },
+    "wake-command": {
+      "expectWake": true,
+      "before": {
+        "transcript": "يعميوت افتح لي ملاف المشروع",
+        "speechMs": 3488,
+        "sttAfterEndMs": 480.1,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 19.6,
+        "firstAudioMs": 1199.7
+      },
+      "beforeRealisticMs": 2287.8,
+      "after": {
+        "transcript": "يعميوت افتح لي ملاف المشروع",
+        "speechMs": 3488,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 448.3,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 19.1,
+        "firstAudioMs": 719.1
+      },
+      "wakeCorrect": true
+    },
+    "plain-1": {
+      "expectWake": false,
+      "before": {
+        "transcript": "أنا ريح الشغل بكرة الصبح الساعة سبعة",
+        "speechMs": 3744,
+        "sttAfterEndMs": 512.3,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 19.3,
+        "firstAudioMs": 1231.6
+      },
+      "beforeRealisticMs": 2319.7,
+      "after": {
+        "transcript": "أنا ريح الشغل بكرة الصبح الساعة سبعة",
+        "speechMs": 3744,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 500.5,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 0,
+        "firstAudioMs": 700
+      },
+      "wakeCorrect": true
+    },
+    "plain-2": {
+      "expectWake": false,
+      "before": {
+        "transcript": "عيز أخلص التقرير قبل مع أنام",
+        "speechMs": 3296,
+        "sttAfterEndMs": 470.7,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 19.1,
+        "firstAudioMs": 1189.8
+      },
+      "beforeRealisticMs": 2277.9,
+      "after": {
+        "transcript": "عيز أخلص التقرير قبل مع أنا",
+        "speechMs": 3296,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 447.1,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 0,
+        "firstAudioMs": 700
+      },
+      "wakeCorrect": true
+    },
+    "trap-death": {
+      "expectWake": false,
+      "before": {
+        "transcript": "الفيلم ده يموت من البحق",
+        "speechMs": 2784,
+        "sttAfterEndMs": 376.1,
+        "sttSavedMs": 0,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 21.6,
+        "firstAudioMs": 1097.7
+      },
+      "beforeRealisticMs": 2185.8,
+      "after": {
+        "transcript": "الفيلم ده يموت من البحق",
+        "speechMs": 2784,
+        "sttAfterEndMs": 0,
+        "sttSavedMs": 362.8,
+        "replyMs": 0,
+        "ttsFirstChunkMs": 19.4,
+        "firstAudioMs": 719.4
+      },
+      "wakeCorrect": false
+    }
+  },
+  "vad": {
+    "frameMs": 0.3,
+    "frames": 138,
+    "dutyPercent": 0.8
+  },
+  "cpu": {
+    "userMs": 10848,
+    "systemMs": 404
+  },
+  "rssMb": 457.8
+}

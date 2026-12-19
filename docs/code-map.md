@@ -992,3 +992,46 @@ was not trusted.
   against 29,549 with the image missing, 15 pages out as 12, a corrupt `.docx` returning `ok: true`
   with exit 0 and a 122 KB PDF of garbage, and a generator that emitted a wrong package name and
   commands that do not exist.
+
+---
+
+## 33. Recorded 2026-12-19: the free local voice loop
+
+The owner's criterion is a first reply under one second, a voice that is not a robot, and an
+interruption that works, with no paid voice and no key. Today the loop pays a process spawn and a
+model load per utterance, because `src/providers/local-voice/index.ts` spawns whisper.cpp for every
+chunk. This section records the prototype that removes both, and the numbers it was measured at.
+
+- `src/providers/local-voice/jarvis/loop.ts` — one clock for the whole turn: the VAD opens it, the
+  silence window closes it, and speech to text starts early inside that window so the transcript is
+  already there when the person stops. `firstAudioMs` is the number the owner feels: silence he
+  makes, to the first sound he hears. The reply is a parameter, so the loop can be measured with a
+  stand-in and wired to the real chain later without touching the timing code.
+- `src/providers/local-voice/jarvis/silero.ts` — Silero VAD (MIT) at 512 samples, 32 ms. The runtime
+  comes from `onnxRuntime()` in `src/providers/local-tts/runtime.ts`, not from a direct
+  `onnxruntime-node` import, so the VAD starts wherever the voice starts: native install, a directory
+  named by `LOCAL_VOICE_RUNTIME`, or WebAssembly. A direct import would have been a second, quieter
+  answer to a question the voice had already answered.
+- `src/providers/local-voice/jarvis/stt.ts` — Whisper int8 in process through `sherpa-onnx-node`
+  (Apache-2.0, weights MIT). That package is not a dependency of this repository yet, so it is
+  required inside the constructor and its failure names the package: a build without it still
+  type-checks and still loads the module.
+- `src/providers/local-voice/jarvis/wake.ts` — the wake word is a phrase test on the transcript, so it
+  costs no second model and no download. Two rules came out of the measurement and are now held by
+  tests: whisper writes "يميوت" as one token, so a leading "يا"/"ي" is split off before the name is
+  compared; and the merged form only counts at the start of an utterance, because "يموت" ("he dies")
+  is an ordinary word, and the clip "الفيلم ده يموت من الضحك" woke the assistant before that rule.
+- `src/providers/local-voice/jarvis/bench.ts` — the run that produced the table in
+  `docs/voice/jarvis-local-stack.md`, with its raw JSON in `evidence/`. It takes the model root as
+  `--root`, not as an environment variable: this file sits under `src/providers`, where configuration
+  belongs to server composition.
+- `tests/jarvis-voice.test.ts` — the matcher, the WAV round trip and the frame clock, with no model
+  loaded, so the ordinary test pass holds the rules the measurement established.
+
+Measured on 1 vCPU, synthetic audio from Mute's own Arabic voice: first sound after the person stops
+speaking falls from 2.15–2.36 s to 0.57–0.83 s (tiny int8) and from 2.85–3.52 s to 0.93–1.11 s (base
+int8), at a 500 ms silence window with the early transcript. The reply stage is a stub in those
+numbers; with a real first token at 300 ms the tiny path lands at 0.87–1.13 s, which is why a
+pre-rendered acknowledgment is a product decision still open. Memory is 457–470 MB, and speech to
+text blocks the event loop for its 450–1000 ms, so the decoder moves to a worker thread before this
+carries a real microphone.
