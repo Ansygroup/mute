@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { claimedActions } from '../src/shared/action-claims.ts';
+import { claimedActions, writtenPaths } from '../src/shared/action-claims.ts';
 
 test('the false receipt the critic found is caught', () => {
   const text = 'Expense logged: 45 EGP for coffee (today). Total spent so far: 45 EGP.';
@@ -56,4 +56,26 @@ test('an explanation that names a command or a path is not a transcript claim', 
 
 test('a quoted line is not a shell prompt', () => {
   assert.deepEqual(claimedActions('> the owner said the file is at /tmp/mute.log'), []);
+});
+
+// Measured 2026-12-19: the reply said "File /home/sandbox/mute-workspace-test.txt now contains
+// Mute-ok" and the file did not exist. The path is what the server can check.
+test('the paths a reply claims to have written are the ones to check', () => {
+  assert.deepEqual(
+    writtenPaths('File /home/sandbox/mute-workspace-test.txt now contains mute-ok'),
+    ['/home/sandbox/mute-workspace-test.txt'],
+  );
+  assert.deepEqual(writtenPaths('Saved the draft to /workspace/notes/draft.md for you.'), [
+    '/workspace/notes/draft.md',
+  ]);
+});
+
+test('a reply that claims no write has no paths to check', () => {
+  assert.deepEqual(writtenPaths('The log lives at /tmp/mute.log on that machine.'), []);
+  assert.deepEqual(writtenPaths('Here is how to write a file: /tmp/x.txt.'), []);
+});
+
+test('a path with anything a shell could act on is not returned', () => {
+  assert.deepEqual(writtenPaths('Wrote /tmp/ok.txt; rm -rf /'), ['/tmp/ok.txt']);
+  assert.deepEqual(writtenPaths('Wrote /tmp/../etc/passwd'), []);
 });
