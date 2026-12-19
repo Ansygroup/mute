@@ -25,101 +25,6 @@ import { requestExtrasFor } from '../../shared/provider-request.ts';
 // 2026-07-30, so no key can serve requests there.
 export const freeTierChain: readonly FreeProvider[] = [
   {
-    name: 'freellmapi',
-    // Unknown, not no: the sidecar forwards to whichever provider it holds, and its own terms
-    // Are not recorded here, so nothing claims it is safe for owner content.
-    trainingPolicy: 'unknown',
-    // Optional sidecar: FreeLLMAPI runs its own multi-key router and answers
-    // OpenAI-compatible requests with model "auto". When the service is down or
-    // FREELLMAPI_KEY is unset, the chain moves straight to the providers below.
-    baseUrl: process.env.FREELLMAPI_BASE_URL ?? 'http://127.0.0.1:3001/v1',
-    model: 'auto',
-    keyEnv: 'FREELLMAPI_KEY',
-  },
-  {
-    name: 'cloudflare',
-    // No: "Cloudflare does not use Customer Content processed by Workers AI to train AI
-    // Models", with zero data retention for standard inference. Read 2026-12-10 at
-    // https://developers.cloudflare.com/workers-ai/platform/data-usage/
-    trainingPolicy: 'no',
-    // Workers AI through its OpenAI-compatible path; the account id is part of the URL.
-    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? 'missing'}/ai/v1`,
-    model: '@cf/openai/gpt-oss-120b',
-    keyEnv: 'CLOUDFLARE_WORKERS_AI_API_KEY',
-    needs: ['CLOUDFLARE_ACCOUNT_ID'],
-    // Measured 2026-12-09 on this account: 0.35-0.68 s to first token. The free plan allows
-    // 10,000 Neurons a day. `@cf/zai-org/glm-5.3` answers 403 "not available on the Workers
-    // Free plan", so a model here has to be answered before it is trusted.
-    streaming: true,
-  },
-  {
-    name: 'openrouter',
-    // No: every provider behind this slug answers "does not train" in OpenRouter's own table.
-    trainingPolicy: 'no',
-    baseUrl: 'https://openrouter.ai/api/v1',
-    // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
-    // Slug is one of the twelve marked `:free`.
-    model: 'meta/muse-ember-1.1:free',
-    keyEnv: 'OPENROUTER_API_KEY',
-    // Measured 2026-12-09 on this key: 0.59 / 1.39 / 1.15 s to first token, streaming SSE.
-    requestsPerMinute: 20,
-    requestsPerDay: 50,
-    streaming: true,
-    // OpenRouter itself does not train on what passes through it, but it is a router: each
-    // Free slug is served by a third party whose terms decide. `meta/muse-ember-1.1:free` is
-    // One of the slugs whose providers all answer "does not train" in OpenRouter's own table.
-  },
-  {
-    name: 'nvidia',
-    // Yes: the API Trial Terms collect "User Content and Generated Content to improve NVIDIA
-    // Products and services, including AI models" (3.3), and 2.6(a) forbids sending
-    // Confidential information at all. Read 2026-12-10 at
-    // https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf
-    // So it stays an explicit choice: it is never a silent fallback and the gate refuses it
-    // The owner's files.
-    trainingPolicy: 'yes',
-    // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed per
-    // Token: NVIDIA's FAQ says up to 40 requests per minute for most models with no per-token
-    // Billing. Measured 2026-12-09 from the sandbox with thinking off: TTFT 0.20-0.32 s and a
-    // Whole answer in 0.22-0.48 s, content non-empty on 3 of 3 calls.
-    baseUrl: 'https://integrate.api.nvidia.com/v1',
-    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
-    keyEnv: 'NVIDIA_API_KEY',
-    requestsPerMinute: 40,
-    streaming: true,
-    // This model is a reasoning model: with a small token budget every token goes to
-    // `reasoning_content` and `content` comes back null with finish_reason "length", which is
-    // The same trap as a fast empty answer. Thinking off is the fastest setting and the one
-    // Measured, so it is sent with every request rather than left to the caller.
-    requestExtras: requestExtrasFor('nvidia/nemotron-3.5-lightning-30b-a3b'),
-  },
-  // Experimental only, not a default route: `liquid/lfm-3-1.7b:free` answered in 0.40 / 1.54 /
-  // 0.83 s but with `content: null` every time, all of its 40 completion tokens spent on
-  // `reasoning_tokens` (finish_reason "length"). A fast empty answer is not a fast answer, so
-  // The slug is out of the chain until a budget that reaches an actual reply is measured.
-  // The entry it had, kept for that measurement:
-  //   Name: openrouter-lfm, baseUrl https://openrouter.ai/api/v1,
-  //   Model liquid/lfm-3-1.7b:free, keyEnv OPENROUTER_API_KEY,
-  //   RequestsPerMinute 20, requestsPerDay 50, streaming true.
-  {
-    name: 'gemini',
-    trainingPolicy: 'yes',
-    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-    // Measured 2026-12-09 on this key: gemini-flash-lite-latest answered in 3.05 / 0.77 /
-    // 1.81 s to first token, three calls 3 s apart, all 200. 2.5 Flash was the earlier pick,
-    // From when it was the only model this key had answered.
-    model: 'gemini-flash-lite-latest',
-    keyEnv: 'GEMINI_API_KEY',
-    // Opt-in only: unpaid Gemini may train on what it receives. Its Additional
-    // Terms (effective 2026-03-23) say submitted content is used to improve Google
-    // Products and machine learning technologies, that human reviewers may read it,
-    // And not to submit confidential or personal information. Read 2026-12-07 at
-    // https://ai.google.dev/gemini-api/terms.
-    // Free tier is per-project and per-model.
-    // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
-    // Uses 2.5 Flash, which answered 200.
-  },
-  {
     // 20b first. Both models sit on the same key, and each has its own allowance: measured on
     // 2026-12-15 the 120b row was down to 8 requests remaining with a 22-hour reset while 20b
     // Held 99 and answered in 0.22s. The pool refills at one request per 14.4 minutes rather
@@ -162,58 +67,39 @@ export const freeTierChain: readonly FreeProvider[] = [
     // With zero characters of content in three turns on 2026-12-15. Low effort is sent for both
     // Rows so a fallback does not walk into the same empty answer.
   },
-  // OpenRouter is deliberately absent: its free slug `baidu/ernie-5.5-flash-preview:free`
-  // Is gone from the catalog (GET /api/v1/models on 2026-12-07 lists only the paid
-  // `baidu/ernie-5.5-flash-preview`), and a request for the free slug answers 404
-  // "This model is unavailable for free". A replacement could not be proven to answer
-  // 200 because no OpenRouter key exists here, so the line is out rather than guessed.
-  // Cloudflare Workers AI is deliberately absent: on this account its free
-  // Allocation is spent by image generation before any text request arrives.
-  // Measured 2026-12-07 over the previous 24 hours: 96 requests to
-  // `@cf/black-forest-labs/flux-1-schnell` used 21.72k of the 21.73k neurons
-  // Spent against a 10,000-per-day limit, while all text use together was 12.49
-  // Neurons (`@cf/meta/llama-3.1-8b-instruct-fast`, 2 requests). The text model
-  // This entry named, `@cf/ibm-granite/granite-4.0-h-micro`, answered 429 on both
-  // Requests it received. Cloudflare is an image provider on this account, not a
-  // Text provider, so a text hop here only costs a failed request. The model and
-  // The base URL are recorded in docs/free-tier-measurements.md, and the base URL
-  // Is already in `freeTierBaseUrls` if an image pool is built later.
-  // NVIDIA NIM is not in the chain yet: its endpoint answers (GET /v1/models 200,
-  // 32 models; POST without a key 401, measured 2026-12-07) and its docs promise a
-  // Free trial tier without a card, but no key exists to measure a real reply, and
-  // Its API Trial Terms leave open whether User Content may be used during a
-  // Session. It belongs in the default route only after both are settled.
-  // Mistral is deliberately absent: the key works (its /v1/models answers 200)
-  // But every chat completion returns 402 billing_no_api_budget_configured,
-  // "You need a subscription to access this API". Its API is paid for this
-  // Account, and this project takes no paid key. Measured 2026-12-06.
-  // Cerebras is deliberately absent: its signup asks for a card, and this
-  // Project takes no paid key. See docs/free-tier-measurements.md.
-  // Regolo is deliberately absent: what it calls free is a 30-day trial, once per
-  // Subscriber, then pay-as-you-go (regolo.ai/pricing and /faq, read 2026-12-07),
-  // And no key exists for this account, so the entry could never serve a request
-  // And would only cost a failed hop. Its endpoint answers GET /v1/models 200 and
-  // POST without a key 401 (measured 2026-12-07). It comes back as one entry
-  // Behind REGOLO_API_KEY if a trial key ever exists, and its base URL is already
-  // In `freeTierBaseUrls` (src/shared/free-tier.ts).
   {
-    name: 'zai',
+    name: 'cloudflare',
+    // No: "Cloudflare does not use Customer Content processed by Workers AI to train AI
+    // Models", with zero data retention for standard inference. Read 2026-12-10 at
+    // https://developers.cloudflare.com/workers-ai/platform/data-usage/
     trainingPolicy: 'no',
-    baseUrl: 'https://api.z.ai/api/paas/v4',
-    // GLM-4.7-Flash is listed as free on Z.ai's own pricing table; not measured on this
-    // Account yet, so it is not a default route and nothing should rely on it before a run.
-    model: 'glm-4.7-flash',
-    keyEnv: 'ZAI_API_KEY',
-    // Their API terms for the Business Services say prompts are not used for training.
+    // Workers AI through its OpenAI-compatible path; the account id is part of the URL.
+    baseUrl: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID ?? 'missing'}/ai/v1`,
+    model: '@cf/openai/gpt-oss-120b',
+    keyEnv: 'CLOUDFLARE_WORKERS_AI_API_KEY',
+    needs: ['CLOUDFLARE_ACCOUNT_ID'],
+    // Measured 2026-12-09 on this account: 0.35-0.68 s to first token. The free plan allows
+    // 10,000 Neurons a day. `@cf/zai-org/glm-5.3` answers 403 "not available on the Workers
+    // Free plan", so a model here has to be answered before it is trusted.
+    streaming: true,
   },
   {
-    name: 'ollama',
-    // No: it runs on the user's own machine, so nothing reaches a third party at all.
-    trainingPolicy: 'no',
-    baseUrl: 'http://127.0.0.1:11434/v1',
-    model: process.env.FREE_TIER_OLLAMA_MODEL || 'qwen3:0.6b',
-    local: true,
-    // Tried before the keyless tier: no quota, the user's hardware is the limit.
+    name: 'gemini',
+    trainingPolicy: 'yes',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    // Measured 2026-12-09 on this key: gemini-flash-lite-latest answered in 3.05 / 0.77 /
+    // 1.81 s to first token, three calls 3 s apart, all 200. 2.5 Flash was the earlier pick,
+    // From when it was the only model this key had answered.
+    model: 'gemini-flash-lite-latest',
+    keyEnv: 'GEMINI_API_KEY',
+    // Opt-in only: unpaid Gemini may train on what it receives. Its Additional
+    // Terms (effective 2026-03-23) say submitted content is used to improve Google
+    // Products and machine learning technologies, that human reviewers may read it,
+    // And not to submit confidential or personal information. Read 2026-12-07 at
+    // https://ai.google.dev/gemini-api/terms.
+    // Free tier is per-project and per-model.
+    // Gemini 3.8 Flash answered 503 for this key on 2026-12-06, so the chain
+    // Uses 2.5 Flash, which answered 200.
   },
   {
     name: 'flm',
@@ -239,6 +125,78 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Whether requests are kept, so this road is left out of the chain unless the process declares
     // Its inputs synthetic: the filter lives in `src/server/composition.ts`, because a provider
     // Entry here carries no gate of its own (tests/no-training-gate.test.ts).
+  },
+  {
+    name: 'openrouter',
+    // No: every provider behind this slug answers "does not train" in OpenRouter's own table.
+    trainingPolicy: 'no',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    // Read from the live catalog on 2026-12-09 (GET /api/v1/models, no key needed): this
+    // Slug is one of the twelve marked `:free`.
+    model: 'meta/muse-ember-1.1:free',
+    keyEnv: 'OPENROUTER_API_KEY',
+    // Measured 2026-12-09 on this key: 0.59 / 1.39 / 1.15 s to first token, streaming SSE.
+    requestsPerMinute: 20,
+    requestsPerDay: 50,
+    streaming: true,
+    // OpenRouter itself does not train on what passes through it, but it is a router: each
+    // Free slug is served by a third party whose terms decide. `meta/muse-ember-1.1:free` is
+    // One of the slugs whose providers all answer "does not train" in OpenRouter's own table.
+  },
+  {
+    name: 'freellmapi',
+    // Unknown, not no: the sidecar forwards to whichever provider it holds, and its own terms
+    // Are not recorded here, so nothing claims it is safe for owner content.
+    trainingPolicy: 'unknown',
+    // Optional sidecar: FreeLLMAPI runs its own multi-key router and answers
+    // OpenAI-compatible requests with model "auto". When the service is down or
+    // FREELLMAPI_KEY is unset, the chain moves straight to the providers below.
+    baseUrl: process.env.FREELLMAPI_BASE_URL ?? 'http://127.0.0.1:3001/v1',
+    model: 'auto',
+    keyEnv: 'FREELLMAPI_KEY',
+  },
+  {
+    name: 'nvidia',
+    // Yes: the API Trial Terms collect "User Content and Generated Content to improve NVIDIA
+    // Products and services, including AI models" (3.3), and 2.6(a) forbids sending
+    // Confidential information at all. Read 2026-12-10 at
+    // https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf
+    // So it stays an explicit choice: it is never a silent fallback and the gate refuses it
+    // The owner's files.
+    trainingPolicy: 'yes',
+    // OpenAI-compatible NIM endpoint. The free tier is rate limited rather than billed per
+    // Token: NVIDIA's FAQ says up to 40 requests per minute for most models with no per-token
+    // Billing. Measured 2026-12-09 from the sandbox with thinking off: TTFT 0.20-0.32 s and a
+    // Whole answer in 0.22-0.48 s, content non-empty on 3 of 3 calls.
+    baseUrl: 'https://integrate.api.nvidia.com/v1',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    keyEnv: 'NVIDIA_API_KEY',
+    requestsPerMinute: 40,
+    streaming: true,
+    // This model is a reasoning model: with a small token budget every token goes to
+    // `reasoning_content` and `content` comes back null with finish_reason "length", which is
+    // The same trap as a fast empty answer. Thinking off is the fastest setting and the one
+    // Measured, so it is sent with every request rather than left to the caller.
+    requestExtras: requestExtrasFor('nvidia/nemotron-3.5-lightning-30b-a3b'),
+  },
+  {
+    name: 'zai',
+    trainingPolicy: 'no',
+    baseUrl: 'https://api.z.ai/api/paas/v4',
+    // GLM-4.7-Flash is listed as free on Z.ai's own pricing table; not measured on this
+    // Account yet, so it is not a default route and nothing should rely on it before a run.
+    model: 'glm-4.7-flash',
+    keyEnv: 'ZAI_API_KEY',
+    // Their API terms for the Business Services say prompts are not used for training.
+  },
+  {
+    name: 'ollama',
+    // No: it runs on the user's own machine, so nothing reaches a third party at all.
+    trainingPolicy: 'no',
+    baseUrl: 'http://127.0.0.1:11434/v1',
+    model: process.env.FREE_TIER_OLLAMA_MODEL || 'qwen3:0.6b',
+    local: true,
+    // Tried before the keyless tier: no quota, the user's hardware is the limit.
   },
   {
     name: 'pollinations',

@@ -13,8 +13,8 @@ test('a keyed hop that answers is in the chain, behind the first one, and does n
   const order = names();
   assert.ok(order.includes('groq'), `groq is not a hop: ${order.join(' > ')}`);
   assert.ok(
-    order.indexOf('gemini') < order.indexOf('groq'),
-    `gemini is not before groq: ${order.join(' > ')}`,
+    order.indexOf('groq') < order.indexOf('gemini'),
+    `groq is not before gemini: ${order.join(' > ')}`,
   );
   const groq = freeTierChain.find((provider) => provider.name === 'groq');
   assert.equal(groq?.trainingPolicy, 'no', 'groq states a training policy that is not yes');

@@ -746,9 +746,11 @@ test('a 429 from Gemini on the shipped chain answers from the next keyed provide
     payload: { model: 'anything', messages: [{ role: 'user', content: 'hi' }] },
   });
   assert.equal(res.statusCode, 200);
+  // The owner's order puts the keyless flm directly after Gemini, so that is the next hop a 429
+  // Reaches. It is named here as flm's own URL, not as another keyed provider.
   assert.deepEqual(calls, [
     'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-    'https://api.z.ai/api/paas/v4/chat/completions',
+    'https://flm.stonech.at/v1/chat/completions',
   ]);
   const text = res.body;
   // The stub's own text says "ok from zai", so the leak check covers the layer only.

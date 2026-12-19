@@ -13,16 +13,16 @@
   $windows = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
   $processor = Get-CimInstance -ClassName Win32_Processor -Property Architecture | Select-Object -First 1
   if (-not [Environment]::Is64BitOperatingSystem -or $processor.Architecture -ne 9) {
-    throw 'Sorry, Nod requires Windows 11 on an Intel or AMD x64 computer. Windows on Arm is not supported.'
+    throw 'Sorry, Mute requires Windows 11 on an Intel or AMD x64 computer. Windows on Arm is not supported.'
   }
   if ([int]$windows.CurrentBuildNumber -lt 22000) {
-    throw 'Sorry, Nod requires Windows 11 or later.'
+    throw 'Sorry, Mute requires Windows 11 or later.'
   }
   if ([Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Run this installer in a normal PowerShell window, not as administrator.'
   }
   if (Get-Process -Name nod -ErrorAction SilentlyContinue) {
-    throw 'Quit Nod, then run this command again.'
+    throw 'Quit Mute, then run this command again.'
   }
 
   try {
@@ -30,27 +30,27 @@
   } catch {
     $redirect = $_.Exception.Response
   }
-  if (-not $redirect) { throw 'The latest Nod release is unavailable.' }
+  if (-not $redirect) { throw 'The latest Mute release is unavailable.' }
   $location = if ($PSVersionTable.PSEdition -eq 'Core' -and $redirect -is [System.Net.Http.HttpResponseMessage]) { $redirect.Headers.Location } else { $redirect.Headers['Location'] }
   $locations = @($location)
-  if ($locations.Count -ne 1 -or -not $locations[0]) { throw 'The Nod release metadata is invalid.' }
+  if ($locations.Count -ne 1 -or -not $locations[0]) { throw 'The Mute release metadata is invalid.' }
   $targetUrl = [Uri]$locations[0]
   $match = [regex]::Match($targetUrl.AbsolutePath, '^/Ansygroup/mute/releases/download/(nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))/release-win32-x64\.json$')
   if ([int]$redirect.StatusCode -ne 302 -or $targetUrl.Scheme -ne 'https' -or $targetUrl.Host -ne 'github.com' -or $targetUrl.Port -ne 443 -or $targetUrl.UserInfo -or $targetUrl.Query -or $targetUrl.Fragment -or -not $match.Success -or $match.Groups[1].Value.Length -gt 70) {
-    throw 'The Nod release metadata is invalid.'
+    throw 'The Mute release metadata is invalid.'
   }
   $tag = $match.Groups[1].Value
   $version = $tag.Substring(5)
   $response = Invoke-WebRequest -Uri "$releases/download/$tag/release-win32-x64.json" -UseBasicParsing
-  if ($response.RawContentStream.Length -gt 2097152) { throw 'The Nod release metadata is too large.' }
+  if ($response.RawContentStream.Length -gt 2097152) { throw 'The Mute release metadata is too large.' }
   $manifest = [Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) | ConvertFrom-Json
   if ($manifest.version -ne $version -or $manifest.platform -ne 'win32-x64' -or "$($manifest.source)" -cnotmatch '^[a-f0-9]{40}$' -or $manifest.signing.mode -ne 'artifact-signing' -or ($null -ne $manifest.updateSourceUrl)) {
-    throw 'The Nod release files do not match their metadata.'
+    throw 'The Mute release files do not match their metadata.'
   }
   foreach ($key in $files.Keys) {
     $entry = $manifest.$key
     if ($entry.file -ne $files[$key] -or "$($entry.sha256)" -cnotmatch '^[a-f0-9]{64}$' -or [long]$entry.bytes -lt 1 -or [long]$entry.bytes -gt 4294967296) {
-      throw 'The Nod release files do not match their metadata.'
+      throw 'The Mute release files do not match their metadata.'
     }
   }
   $assets = "$releases/download/$tag/"
@@ -65,10 +65,10 @@
   if (Test-Path -LiteralPath $installedPackage -PathType Leaf) {
     $installedVersion = (Get-Content -LiteralPath $installedPackage -Raw | ConvertFrom-Json).version
     if ("$installedVersion" -cnotmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') {
-      throw 'The installed Nod version is invalid.'
+      throw 'The installed Mute version is invalid.'
     }
     if ([version]$installedVersion -gt [version]$version) {
-      throw 'A newer Nod version is already installed. Your app was kept.'
+      throw 'A newer Mute version is already installed. Your app was kept.'
     }
   }
 
@@ -88,31 +88,31 @@
     $certificate = $signature.SignerCertificate
     $expectedSigner = "$($manifest.signing.certificateSha256)".ToLowerInvariant()
     if (-not $certificate -or $signature.Status -ne 'Valid' -or -not $signature.TimeStamperCertificate -or $expectedSigner -cnotmatch '^[a-f0-9]{64}$') {
-      throw 'The Nod installer signature is invalid.'
+      throw 'The Mute installer signature is invalid.'
     }
     $signerHash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($certificate.RawData) | ForEach-Object { $_.ToString('x2') })
     if ($signerHash -ne $expectedSigner) {
-      throw 'The Nod installer signature is invalid.'
+      throw 'The Mute installer signature is invalid.'
     }
-    Write-Host "Installing Nod $version..."
+    Write-Host "Installing Mute $version..."
     $process = Start-Process -FilePath (Join-Path $directory $files.installer) -ArgumentList $arguments -Wait -PassThru
-    if ($process.ExitCode -ne 0) { throw 'The Nod installer did not finish.' }
+    if ($process.ExitCode -ne 0) { throw 'The Mute installer did not finish.' }
     $installed = (Get-ItemProperty -Path 'HKCU:\Software\nod' -ErrorAction SilentlyContinue).InstallDir
     if (-not $installed -or [IO.Path]::GetFullPath($installed) -ne [IO.Path]::GetFullPath($target)) {
-      throw 'The Nod installation destination could not be verified.'
+      throw 'The Mute installation destination could not be verified.'
     }
     $application = Join-Path $installed 'nod.exe'
     $package = Get-Content -LiteralPath (Join-Path $installed 'resources\app\package.json') -Raw | ConvertFrom-Json
     if (-not (Test-Path -LiteralPath $application -PathType Leaf) -or $package.name -ne 'nod-desktop' -or $package.version -ne $version -or $package.nodBuild.source -ne $manifest.source -or $package.nodBuild.updateSourceUrl -ne $manifest.updateSourceUrl) {
-      throw 'The installed app does not match the Nod release.'
+      throw 'The installed app does not match the Mute release.'
     }
   } finally {
     Remove-Item -LiteralPath $directory -Recurse -Force -ErrorAction SilentlyContinue
   }
-  Write-Host "Nod $version is installed. Opening Nod..."
+  Write-Host "Mute $version is installed. Opening Mute..."
   try {
     Start-Process -FilePath $application -WorkingDirectory $installed
   } catch {
-    throw 'Nod is installed, but could not open. Open Nod from the Start menu.'
+    throw 'Mute is installed, but could not open. Open Mute from the Start menu.'
   }
 }
