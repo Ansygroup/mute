@@ -10,6 +10,11 @@ on:
         description: 'Release tag, for example mute-v0.10.10'
         required: true
         type: string
+  # A tag push starts this run without needing the Actions permission a dispatch does. The suffix
+  # Is stripped in the job, so `mute-v0.10.10-verify` checks the `mute-v0.10.10` release.
+  push:
+    tags:
+      - 'mute-v*-verify'
 permissions:
   contents: read
 jobs:
@@ -17,9 +22,17 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     env:
-      TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      - name: Resolve the release tag
+        shell: pwsh
+        run: |
+          $event = '${{ github.event_name }}'
+          $tag = if ($event -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' -replace '-verify$', '' }
+          if (-not $tag) { throw 'No tag to verify.' }
+          Write-Host "verifying release $tag from a $event"
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Download the published installer and its manifest
         shell: pwsh
         run: |
