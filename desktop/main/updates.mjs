@@ -7,11 +7,13 @@ const sourceHash = /^[a-f0-9]{40}$/;
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function versionParts(value) {
+  // The value itself goes in the message: a check that fails without saying what it rejected
+  // Costs a run to find out, which is what "The desktop update version is invalid" did.
   if (typeof value !== 'string' || !versionPattern.test(value))
-    throw new Error('The desktop update version is invalid.');
+    throw new Error(`The desktop update version is invalid: ${JSON.stringify(value)}.`);
   const parts = value.split('.').map(Number);
   if (parts.some((part) => !Number.isSafeInteger(part)))
-    throw new Error('The desktop update version is invalid.');
+    throw new Error(`The desktop update version is invalid: ${JSON.stringify(value)}.`);
   return parts;
 }
 
