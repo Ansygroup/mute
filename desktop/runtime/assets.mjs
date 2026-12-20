@@ -655,7 +655,9 @@ export async function downloadParts(
   }
   const total = (await lstat(path)).size;
   if (total !== bytes)
-    throw new Error(`The joined Mute runtime pack is ${total} bytes, not the ${bytes} it should be.`);
+    throw new Error(
+      `The joined Mute runtime pack is ${total} bytes, not the ${bytes} it should be.`,
+    );
   return createReadStream(path);
 }
 
