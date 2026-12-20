@@ -11,7 +11,7 @@
 // Proves nothing about a real provider's answer quality.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openBrowser } from './lib/browser-driver.mjs';
 
@@ -21,6 +21,17 @@ const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TEMP ?? '/tmp'
 const prompt = process.env.FIRST_RUN_PROMPT ?? 'Say hello to prove the first run works.';
 const replyDeadlineMs = Number(process.env.FIRST_RUN_REPLY_DEADLINE_MS ?? 300_000);
 const startupDeadlineMs = Number(process.env.FIRST_RUN_STARTUP_DEADLINE_MS ?? 300_000);
+// The first run downloads a 3.0 GB runtime before the setup page becomes the chat page, so the walk
+// Has to wait for it: run 50685790023 attached while 134,438,454 of 3,006,341,754 bytes were on
+// Disk, the setup page went away under the session, and the check reported "Session with given id
+// Not found. (Runtime.evaluate)" instead of anything about the app. Fifteen minutes is generous for
+// 3 GB and still bounded.
+const runtimeDeadlineMs = Number(process.env.FIRST_RUN_RUNTIME_DEADLINE_MS ?? 900_000);
+const runtimeLog = path.join(
+  process.env.APPDATA ?? path.join(process.env.USERPROFILE ?? '', 'AppData/Roaming'),
+  'Mute/profiles/local/logs/startup.log',
+);
+const runtimeBytes = Number(process.env.RUNTIME_BYTES ?? 0);
 
 if (!application) {
   console.error('MUTE_APPLICATION is not set: this check drives an installed app, not a build.');
@@ -80,6 +91,49 @@ async function debuggingPortAnswers() {
   say(`the port ${port} never answered in ${startupDeadlineMs}ms, so it is closed in this build`);
   return false;
 }
+
+// The app writes every step it takes to its own log. Waiting on that file is the only signal the
+// Check has: the setup window shows a percentage, but the page behind it is replaced when the
+// Runtime is ready, and attaching before then loses the session.
+async function runtimeReady() {
+  const started = Date.now();
+  let reported = 0;
+  while (Date.now() - started < runtimeDeadlineMs) {
+    if (exited) return { ready: false, why: `the app exited with code ${exited.code}` };
+    let log = '';
+    try {
+      log = readFileSync(runtimeLog, 'utf8');
+    } catch {
+      // The log appears once the app has started writing it.
+    }
+    if (/Local runtime prepared\./.test(log)) return { ready: true };
+    const failure = /Local runtime failed\..*|Mute needs .*runtime.*/i.exec(log);
+    if (failure) return { ready: false, why: failure[0] };
+    if (Date.now() - reported > 15_000) {
+      reported = Date.now();
+      say(
+        `waiting for the runtime: ${Math.round((Date.now() - started) / 1000)}s of ${Math.round(
+          runtimeDeadlineMs / 1000,
+        )}s${runtimeBytes ? `, the pack is ${runtimeBytes} bytes` : ''}`,
+      );
+      const last = log.trim().split('\n').at(-1) ?? '';
+      if (last) say(`app log: ${last.slice(0, 200)}`);
+    }
+    await wait(2000);
+  }
+  return {
+    ready: false,
+    why: `the runtime was not ready within ${runtimeDeadlineMs}ms, so the chat could not be walked`,
+  };
+}
+
+const runtime = await runtimeReady();
+if (!runtime.ready) fail(runtime.why);
+say('the runtime is ready, so the app window can be walked');
+// The window is replaced once the runtime is ready, so give the page it lands on a moment before
+// Attaching: a session taken during the swap is the one that dies with "Session with given id not
+// Found".
+await wait(3000);
 
 if (!(await debuggingPortAnswers())) {
   fail(
