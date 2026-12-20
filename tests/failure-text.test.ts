@@ -97,12 +97,12 @@ test('a chain that is all cooling reads as busy, not as the provider JSON', () =
   assert.doesNotMatch(humanFailureText(reason), /openai-fast|503|cooling|\{/);
 });
 
-test('a service_unavailable body reads as busy', () => {
+test('a plain 503 keeps its status and reason', () => {
   const reason = 'The model request failed: 503: service_unavailable';
-  assert.equal(humanFailureText(reason), busyLine);
+  assert.equal(humanFailureText(reason), reason);
 });
 
 test('a reason with no advice loses the alias in front of it', () => {
   const reason = 'openai-fast: 500: the connection closed before the reply finished';
-  assert.equal(humanFailureText(reason), 'the connection closed before the reply finished');
+  assert.equal(humanFailureText(reason), '500: the connection closed before the reply finished');
 });
