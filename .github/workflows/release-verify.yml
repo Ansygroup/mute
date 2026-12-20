@@ -1,0 +1,144 @@
+name: release-verify
+# Proves a published release works from nothing: the installer is downloaded from the release itself,
+# Any runtime already on the machine is removed, and the app has to fetch the 3 GB pack in parts,
+# Join it, pass its own sha256 check, open, and answer a first message. It runs on dispatch only so a
+# Slow Windows run never blocks an edition, and any published tag can be re-checked without a release.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example mute-v0.10.10'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  first-run:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Download the published installer and its manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = '${{ github.repository }}'
+          gh release download $env:TAG --repo $repo --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
+          gh release download $env:TAG --repo $repo --pattern 'release-win32-x64.json' --dir $env:RUNNER_TEMP
+          $manifest = Get-Content (Join-Path $env:RUNNER_TEMP 'release-win32-x64.json') | ConvertFrom-Json
+          Write-Host "release $env:TAG version $($manifest.version) source $($manifest.source)"
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
+          $bytes = (Get-Item $installer).Length
+          Write-Host "installer bytes=$bytes sha256=$hash"
+          if ($hash -ne $manifest.installer.sha256) { throw "The installer sha256 $hash is not the manifest's $($manifest.installer.sha256)." }
+          if ($bytes -ne $manifest.installer.bytes) { throw "The installer is $bytes bytes, not the $($manifest.installer.bytes) in the manifest." }
+          "RUNTIME_SHA=$($manifest.runtime.sha256)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RUNTIME_BYTES=$($manifest.runtime.bytes)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Remove every runtime already on this machine
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appData = Join-Path $env:APPDATA 'Mute'
+          $local = Join-Path $env:LOCALAPPDATA 'Mute'
+          foreach ($path in @($appData, $local)) {
+            if (Test-Path $path) {
+              Write-Host "removing $path before the first run"
+              Get-ChildItem -Path $path -Recurse -File -ErrorAction SilentlyContinue |
+                Measure-Object -Property Length -Sum |
+                ForEach-Object { Write-Host "  $path held $($_.Count) files, $($_.Sum) bytes" }
+              Remove-Item -Path $path -Recurse -Force
+            }
+          }
+          $left = @($appData, $local) | Where-Object { Test-Path $_ }
+          if ($left.Count -ne 0) { throw "A runtime directory survived the clean: $($left -join ', ')." }
+          Write-Host 'no runtime on disk before the first run'
+
+      - name: Install, start, and wait for the first-run download
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $install = 'C:\Program Files\Mute'
+          $started = Get-Date
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
+          Write-Host "installer exited with $($setup.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds)s"
+          $application = Join-Path $install 'mute.exe'
+          if (-not (Test-Path $application)) { throw "The installer wrote no $application." }
+          $log = Join-Path $env:RUNNER_TEMP 'mute.log'
+          $running = Start-Process -FilePath $application -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+          $window = $false
+          $deadline = (Get-Date).AddMinutes(5)
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            if ($running.HasExited) { break }
+            $running.Refresh()
+            if ($running.MainWindowHandle -ne 0) { $window = $true; break }
+          }
+          Write-Host "window=$window after $([int]((Get-Date) - $started).TotalSeconds)s"
+          if (-not $window) { throw 'The app never showed a window.' }
+          "APP_LOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Send a first message and read the reply
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = $env:APP_LOG
+          $access = $null
+          $deadline = (Get-Date).AddMinutes(3)
+          while (-not $access -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 3
+            if (Test-Path $log) {
+              $match = Select-String -Path $log -Pattern '#access=([A-Za-z0-9._-]+)' -AllMatches | Select-Object -First 1
+              if ($match) { $access = $match.Matches[0].Groups[1].Value }
+            }
+          }
+          if (-not $access) { throw 'The boot log held no access value.' }
+          $headers = @{ Authorization = "Bearer $access" }
+          $origin = 'http://127.0.0.1:4310'
+          $body = @{ text = 'Reply with one short sentence that says the first run works.' } | ConvertTo-Json
+          $sent = Invoke-RestMethod -Method Post -Uri "$origin/api/messages" -Headers $headers -ContentType 'application/json' -Body $body
+          Write-Host "sent message $($sent.id)"
+          $reply = $null
+          $deadline = (Get-Date).AddMinutes(6)
+          while (-not $reply -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            $thread = Invoke-RestMethod -Method Get -Uri "$origin/api/thread" -Headers $headers
+            $assistant = @($thread.messages | Where-Object { $_.role -eq 'assistant' -and $_.text })
+            if ($assistant.Count -gt 0) { $reply = $assistant[-1].text }
+          }
+          if (-not $reply) { throw 'No assistant reply arrived within six minutes.' }
+          Write-Host "reply: $reply"
+          if ($reply -match '(?i)^\s*(error|failed|the reply failed)') { throw "The first reply was a failure line: $reply" }
+          "FIRST_REPLY=$reply" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Check the runtime that the first run fetched
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expected = [int64]$env:RUNTIME_BYTES
+          $roots = @((Join-Path $env:APPDATA 'Mute'), (Join-Path $env:LOCALAPPDATA 'Mute')) | Where-Object { Test-Path $_ }
+          if ($roots.Count -eq 0) { throw 'The first run wrote nothing under the app data folders, so the runtime never arrived.' }
+          $total = 0
+          foreach ($root in $roots) {
+            $sum = (Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+            if ($sum) { $total += $sum }
+            Write-Host "$root holds $sum bytes"
+          }
+          Write-Host "app data holds $total bytes in total; the published runtime pack is $expected bytes"
+          if ($total -lt 100MB) { throw "The first run fetched $total bytes, which is not a runtime." }
+          if (Test-Path $env:APP_LOG) { Get-Content $env:APP_LOG -Tail 80 | Write-Host }
+          if (Test-Path "$env:APP_LOG.err") { Get-Content "$env:APP_LOG.err" -Tail 40 | Write-Host }
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-verify-${{ inputs.tag }}
+          path: |
+            ${{ runner.temp }}/mute.log
+            ${{ runner.temp }}/mute.log.err
+          if-no-files-found: warn

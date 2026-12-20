@@ -903,6 +903,7 @@ repository; step one is the transport and nothing else.
   toolchain, `cargo test` in `windows-client/`. It runs only when the crate or its workflow changes,
   so an unrelated merge does not spend a Windows runner.
 - `.github/workflows/windows-build.yml` — the download a person clicks, from a `mute-v*` tag.
+- `.github/workflows/release-verify.yml` — the published release checked from nothing: the installer downloaded from the release itself, every runtime removed first, the app fetching the split pack and answering a first message, on dispatch with a tag input.
   An Ubuntu job builds the Linux runtime guest with Docker (`pnpm run desktop:windows:prepare`,
   because `desktop/scripts/build-windows.mjs` refuses to run anywhere but Windows x64), and a
   `windows-latest` job builds the app, the Go transport and the NSIS installer
