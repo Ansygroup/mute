@@ -73,7 +73,7 @@ jobs:
           if ($left.Count -ne 0) { throw "A runtime directory survived the clean: $($left -join ', ')." }
           Write-Host 'no runtime on disk before the first run'
 
-      - name: Install, start, and wait for the first-run download
+      - name: Install it
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -87,65 +87,36 @@ jobs:
           Write-Host "installer exited with $($setup.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds)s"
           $application = Join-Path $install 'mute.exe'
           if (-not (Test-Path $application)) { throw "The installer wrote no $application." }
-          $log = Join-Path $env:RUNNER_TEMP 'mute.log'
-          $running = Start-Process -FilePath $application -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-          $window = $false
-          $deadline = (Get-Date).AddMinutes(5)
-          while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            if ($running.HasExited) { break }
-            $running.Refresh()
-            if ($running.MainWindowHandle -ne 0) { $window = $true; break }
-          }
-          Write-Host "window=$window after $([int]((Get-Date) - $started).TotalSeconds)s"
-          if (-not $window) { throw 'The app never showed a window.' }
-          "APP_LOG=$log" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "MUTE_APPLICATION=$application" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "installed $application after $([int]((Get-Date) - $started).TotalSeconds)s; the driver starts it"
 
-      - name: Send a first message and read the reply
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Drive the app's own window and read its first reply
+        shell: pwsh
+        env:
+          FIRST_RUN_OUT: ${{ runner.temp }}/first-run-chat
+          MUTE_DEBUG_PORT: '9222'
+        run: node scripts/first-run-chat-windows.mjs
+
+      - name: Show what the app wrote while it started
+        if: always()
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          # A packaged app writes nothing to a redirected stdout, so the value is looked for in
-          # Whatever the app itself wrote under its own data folder, not only in mute.log.
-          $access = $null
-          $deadline = (Get-Date).AddMinutes(5)
-          while (-not $access -and (Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            $roots = @((Join-Path $env:APPDATA 'Mute'), (Join-Path $env:LOCALAPPDATA 'Mute')) | Where-Object { Test-Path $_ }
-            foreach ($root in $roots) {
-              if ($access) { break }
-              $files = Get-ChildItem -Path $root -Recurse -File -Include *.log, *.txt, *.json -ErrorAction SilentlyContinue
-              foreach ($file in $files) {
-                if ($file.Length -gt 20MB) { continue }
-                $match = Select-String -Path $file.FullName -Pattern '#access=([A-Za-z0-9._-]{8,})' -AllMatches -ErrorAction SilentlyContinue | Select-Object -First 1
-                if ($match) { $access = $match.Matches[0].Groups[1].Value; break }
-              }
-            }
+          $root = Join-Path $env:APPDATA 'Mute'
+          if (-not (Test-Path $root)) { throw 'The app wrote nothing under %APPDATA%\Mute.' }
+          Write-Host 'Everything the app wrote, with sizes:'
+          Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue |
+            Sort-Object FullName |
+            ForEach-Object { Write-Host ("  {0,12} {1}" -f $_.Length, $_.FullName) }
+          $startup = Join-Path $root 'logs/startup.log'
+          if (Test-Path $startup) {
+            Write-Host 'startup.log, last 120 lines:'
+            Get-Content $startup -Tail 120 | Write-Host
+          } else {
+            Write-Host 'There is no logs\startup.log, so the main process never wrote its first line.'
           }
-          if (-not $access) {
-            Write-Host 'What the app wrote under its data folders:'
-            foreach ($root in @((Join-Path $env:APPDATA 'Mute'), (Join-Path $env:LOCALAPPDATA 'Mute'))) {
-              if (Test-Path $root) { Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 20 FullName, Length | Format-Table -AutoSize | Out-String | Write-Host }
-            }
-            throw 'No access value was found in what the app wrote, so the first message cannot be sent.'
-          }
-          $headers = @{ Authorization = "Bearer $access" }
-          $origin = 'http://127.0.0.1:4310'
-          $body = @{ text = 'Reply with one short sentence that says the first run works.' } | ConvertTo-Json
-          $sent = Invoke-RestMethod -Method Post -Uri "$origin/api/messages" -Headers $headers -ContentType 'application/json' -Body $body
-          Write-Host "sent message $($sent.id)"
-          $reply = $null
-          $deadline = (Get-Date).AddMinutes(6)
-          while (-not $reply -and (Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            $thread = Invoke-RestMethod -Method Get -Uri "$origin/api/thread" -Headers $headers
-            $assistant = @($thread.messages | Where-Object { $_.role -eq 'assistant' -and $_.text })
-            if ($assistant.Count -gt 0) { $reply = $assistant[-1].text }
-          }
-          if (-not $reply) { throw 'No assistant reply arrived within six minutes.' }
-          Write-Host "reply: $reply"
-          if ($reply -match '(?i)^\s*(error|failed|the reply failed)') { throw "The first reply was a failure line: $reply" }
-          "FIRST_REPLY=$reply" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Check the runtime that the first run fetched
         shell: pwsh
