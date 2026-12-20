@@ -124,6 +124,10 @@ try {
   await browser.close();
   app.kill();
 } catch (error) {
-  await browser.close().catch(() => {});
+  // close() returns nothing, so awaiting .catch on it threw over the error this catch exists to
+  // Report: run 50681811542 printed a TypeError from this line and never the walk's own message.
+  try {
+    browser.close();
+  } catch {}
   fail(error.message);
 }
