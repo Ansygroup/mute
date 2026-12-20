@@ -99,7 +99,10 @@ async function start({ hold = false } = {}) {
   });
   return waitFor((entries) => {
     const ready = entries.find((entry) => entry.event === 'ready' && entry.pid === child.pid);
-    assert.ok(ready || child.exitCode === null, `Mute exited before readiness (${child.exitCode}).`);
+    assert.ok(
+      ready || child.exitCode === null,
+      `Mute exited before readiness (${child.exitCode}).`,
+    );
     return ready;
   });
 }

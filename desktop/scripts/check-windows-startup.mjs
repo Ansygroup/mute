@@ -61,7 +61,9 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
     const listening = fresh.some((line) => line.includes('Background service step: listening'));
     if (failed || Date.now() - started > limit) {
       console.log(fresh.map((line) => line.slice(0, 400)).join('\n'));
-      assert.fail(failed ? `Mute failed to start: ${name}.` : `Mute did not start in time: ${name}.`);
+      assert.fail(
+        failed ? `Mute failed to start: ${name}.` : `Mute did not start in time: ${name}.`,
+      );
     }
     if (prepared && (listening || !reported)) {
       const steps = Object.fromEntries(

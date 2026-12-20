@@ -80,7 +80,8 @@ export function Welcome({
         </ul>
         {usageShared && (
           <p className="ob-welcome-usage">
-            Please keep usage data on so the operator of this deployment can see where it gets stuck.
+            Please keep usage data on so the operator of this deployment can see where it gets
+            stuck.
             <br />
             <DataSharing className="ob-link" usage traces={traces?.enabled} />
           </p>

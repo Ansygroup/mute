@@ -93,7 +93,8 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
   if (!release || release.platform !== `darwin-${process.arch}`)
     throw new Error('Choose an installed engine with a matching runtime-release.json.');
   const assets = await findRuntimeAssets({ resourcesPath: resolve(source), release });
-  if (!assets) throw new Error('The verified runtime is not cached. Open the installed Mute first.');
+  if (!assets)
+    throw new Error('The verified runtime is not cached. Open the installed Mute first.');
   const installed = await lstat(application).catch((error) => {
     if (error.code !== 'ENOENT') throw error;
     return null;
