@@ -58,6 +58,8 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $appData = Join-Path $env:APPDATA 'Mute'
           $local = Join-Path $env:LOCALAPPDATA 'Mute'
+          $programs = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          if (Test-Path $programs) { Remove-Item -Path $programs -Recurse -Force }
           foreach ($path in @($appData, $local)) {
             if (Test-Path $path) {
               Write-Host "removing $path before the first run"
@@ -76,7 +78,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
-          $install = 'C:\Program Files\Mute'
+          # The installer is per user: the same path the release smoke reads its uninstall entry
+          # From. `C:\Program Files\Mute` is not where it writes.
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
           $started = Get-Date
           $setup = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
           Write-Host "installer exited with $($setup.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds)s"
