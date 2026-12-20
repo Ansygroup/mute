@@ -1,0 +1,159 @@
+/* The Work panel: a small docked card, white on the app's light background, listing what is
+   running, what is waiting and how much is remembered. */
+.work-toggle {
+  position: fixed;
+  top: 56px;
+  right: 20px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.work-toggle:is(:hover, :focus-visible) {
+  background: var(--surface-subtle);
+}
+.work-toggle-count {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-solid);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.work-panel {
+  position: fixed;
+  top: 88px;
+  right: 20px;
+  z-index: 41;
+  display: grid;
+  gap: 14px;
+  width: min(300px, calc(100vw - 40px));
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-menu);
+  color: var(--foreground);
+  font-size: 12px;
+}
+.work-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.work-panel-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.work-panel-live {
+  flex: 1;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.work-panel-head button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.work-panel-head button:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--foreground);
+}
+.work-group {
+  display: grid;
+  gap: 6px;
+}
+.work-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+}
+.work-count {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.work-group ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.work-group li button,
+.work-memory {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: baseline;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+}
+.work-group li button:is(:hover, :focus-visible),
+.work-memory:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.work-memory {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.work-title {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.work-meta {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.work-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gray-40);
+}
+.work-dot[data-state='needs_you'] {
+  background: var(--warning);
+}
+.work-dot[data-state='waiting'],
+.work-dot[data-state='scheduled'] {
+  background: var(--accent);
+}
+.work-empty {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}

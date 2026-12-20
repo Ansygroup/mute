@@ -60,7 +60,9 @@ import { formatDayLabel, isSameDay, useDateFormat } from '../lib/date-format';
 import { NodGlyph, Rise, prefersReducedMotion } from '../components/motion';
 import { trimNotice } from '../../shared/trim-notice.ts';
 import { LiveLine } from '../components/live-line';
-import { TaskChip, TaskLine, TaskStackCard } from '../components/task-stack';
+import { TaskChip, TaskLine } from '../components/task-stack';
+import { RequestPanel } from '../components/request-panel';
+import { WorkPanel } from '../components/work-panel';
 import { recordingSource } from '../lib/recording';
 import { money } from '../lib/money';
 import type { ImagePreview } from '../components/attachment-images';
@@ -842,6 +844,10 @@ export function Chat({
       ),
   ];
   const live = state.activity ?? [];
+  const [workOpen, setWorkOpen] = useState(false);
+  const workCount = (state.tasks ?? []).filter(
+    (task) => task.status === 'needs_you' || task.status === 'working',
+  ).length;
   const working = live.some((item) => !item.background);
   const lastMessage = allMessages.at(-1);
   const beforeLast = allMessages.at(-2);
@@ -2373,6 +2379,25 @@ export function Chat({
         aside={tracing && <TraceDrawer changed={state.turns} onClose={() => toggleTrace(false)} />}
       >
         <h1 className="sr-only">Chat</h1>
+        <button
+          type="button"
+          className="work-toggle"
+          aria-expanded={workOpen}
+          onClick={() => setWorkOpen(true)}
+        >
+          Work
+          <span className="work-toggle-count">{workCount}</span>
+        </button>
+        <WorkPanel
+          tasks={state.tasks ?? []}
+          activity={live}
+          open={workOpen}
+          onClose={() => setWorkOpen(false)}
+          onOpenTask={(id) => {
+            window.dispatchEvent(new CustomEvent('nod:open-task', { detail: { taskId: id } }));
+            setWorkOpen(false);
+          }}
+        />
         <div
           className="conversation-scroll"
           ref={scroll}
@@ -2743,7 +2768,7 @@ export function Chat({
                       allMessages.find((item) => item.id === task.questionMessageId) ??
                       allMessages.find((item) => item.id === task.messageId);
                     return (
-                      <TaskStackCard
+                      <RequestPanel
                         key={task.id}
                         task={task}
                         live={live.find((item) => item.taskId === task.id)}
