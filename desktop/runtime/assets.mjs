@@ -638,8 +638,10 @@ export async function downloadParts(
     } catch (error) {
       const status = error?.status ? ` HTTP ${error.status}` : '';
       throw Object.assign(
-        new Error(`Mute could not download part ${index + 1} of ${urls.length}${status}.`),
-        { status: error?.status, part: index + 1, cause: error },
+        new Error(
+          `Mute could not download part ${index + 1} of ${urls.length}${status} of its ${(bytes / 1e9).toFixed(1)} GB runtime. Check the connection, then try again.`,
+        ),
+        { status: error?.status, url, part: index + 1, received: error?.received, cause: error },
       );
     }
   }
@@ -691,6 +693,7 @@ export async function resumableDownload(
     return response;
   }
   async function* network() {
+    let received = 0;
     try {
       let response = await respond(start > 0);
       const resumed =
@@ -702,19 +705,29 @@ export async function resumableDownload(
       }
       if (!response?.ok || !response.body || (response.status === 206 && !resumed)) {
         await response?.body?.cancel();
-        throw Object.assign(new Error('The Mute download is unavailable. Try again.'), {
-          status: response?.status,
-        });
+        // A first run that fails here has to say what it needed and what to do about it: the
+        // Owner saw only "unavailable, try again" while the pack was 3 GB and the connection
+        // Was the thing that had to hold.
+        throw Object.assign(
+          new Error(
+            `Mute needs ${(bytes / 1e9).toFixed(1)} GB for its runtime and could not download it${
+              response?.status ? ` (HTTP ${response.status})` : ''
+            }. Check the connection, then try again.`,
+          ),
+          { status: response?.status, url },
+        );
       }
       let skip = resumed ? 0 : start;
       for await (const chunk of response.body) {
         onData();
         const data = chunk.subarray(Math.min(skip, chunk.length));
         skip -= chunk.length - data.length;
+        received += data.length;
         if (data.length) yield data;
       }
     } catch (error) {
       interrupted = true;
+      Object.assign(error, { url, received });
       throw error;
     }
   }
@@ -779,20 +792,12 @@ function downloadRuntime(release, options) {
       const save =
         (await freeSpace(dirname(root), inspectDisk)) >=
         installSpace(release, reused) + BigInt(Math.max(0, total - saved));
-      try {
-        download = await resumableDownload(url, partial, {
-          bytes: total,
-          fetch: options.fetch,
-          signal: downloadSignal,
-          save,
-          onData: alive,
-        });
-      } catch (error) {
-        // A release asset is capped at 2 GiB and this pack is 3 GB, so the build ships it as
-        // Parts. A 404 on the single file is that split, not a missing release: the owner's
-        // First run failed here while the parts were published the whole time.
-        const parts = runtimePartUrls(url, total);
-        if (error?.status !== 404 || parts.length === 0) throw error;
+      // The pack's size decides where it comes from, not a guess at the single-file address: a
+      // Pack larger than one release asset can hold is published as parts, so that address does
+      // Not exist. On 2026-12-20 the first run asked for it anyway and the answer did not match
+      // The fallback's expectation, so the download failed while both parts were published.
+      const parts = runtimePartUrls(url, total);
+      if (parts.length > 1) {
         if (!save)
           throw new Error('There is not enough disk space for the Mute runtime on this computer.');
         const joined = await downloadParts(parts, partial, {
@@ -802,10 +807,16 @@ function downloadRuntime(release, options) {
           onData: alive,
           onStatus,
         });
-        download = { start: 0, interrupted: () => false };
         joined.once('end', () => clearTimeout(timer));
         return joined;
       }
+      download = await resumableDownload(url, partial, {
+        bytes: total,
+        fetch: options.fetch,
+        signal: downloadSignal,
+        save,
+        onData: alive,
+      });
       download.stream.once('end', () => clearTimeout(timer));
       return download.stream;
     },
