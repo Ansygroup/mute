@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { pipeline } from 'node:stream/promises';
 import { constants as zlib, createZstdCompress } from 'node:zlib';
 import { buildLima } from './build-lima.mjs';
+import { runWithRegistryRetry } from './release-tools.mjs';
 import { runtimeInputs, runtimePlatform } from './runtime-inputs.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -170,7 +171,7 @@ if (hostOnly) {
   for (const item of imageDefinitions) {
     console.log(`Preparing ${item.name} image.`);
     if (item.dockerfile && !prebuiltImages)
-      await run(
+      await runWithRegistryRetry(
         'docker',
         [
           'build',
@@ -182,16 +183,18 @@ if (hostOnly) {
           item.tag,
           '.',
         ],
-        { stdio: 'inherit' },
+        { cwd: repository, tee: true, timeout: 1_800_000 },
       );
     else if (!item.dockerfile) {
       const current = await run('docker', ['image', 'inspect', item.tag])
         .then((output) => JSON.parse(output)[0])
         .catch(() => undefined);
       if (current?.Architecture !== architecture || current?.Os !== 'linux')
-        await run('docker', ['pull', '--platform', `linux/${architecture}`, item.tag], {
-          stdio: 'inherit',
-        });
+        await runWithRegistryRetry(
+          'docker',
+          ['pull', '--platform', `linux/${architecture}`, item.tag],
+          { cwd: repository, tee: true, timeout: 900_000 },
+        );
     }
     const inspection = JSON.parse(await run('docker', ['image', 'inspect', item.tag]))[0];
     if (inspection.Architecture !== architecture || inspection.Os !== 'linux')
