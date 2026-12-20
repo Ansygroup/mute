@@ -155,12 +155,14 @@ Section "Mute"
   CreateShortcut "$SMPROGRAMS\Mute\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\Mute.lnk" "$INSTDIR\mute.exe"
   WriteRegStr HKCU "Software\Mute" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "DisplayName" "Mute"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "Publisher" "n8n GmbH"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "NoModify" 1
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod" "NoRepair" 1
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute" "DisplayName" "Mute"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute" "Publisher" "Ansy Group"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute" "NoModify" 1
+  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute" "NoRepair" 1
+  ; Builds before this one registered themselves under the old key name.
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod"
 SectionEnd
 
 Section "Uninstall"
@@ -173,6 +175,8 @@ Section "Uninstall"
   IfFileExists "$INSTDIR\.mute-installation" 0 files_removed
     RMDir /r "$INSTDIR"
   files_removed:
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute"
+  ; Builds before this one registered themselves under the old key name.
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\nod"
   DeleteRegKey HKCU "Software\Mute"
 SectionEnd
