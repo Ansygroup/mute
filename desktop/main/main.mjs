@@ -129,6 +129,18 @@ if (app.isPackaged)
     'auto-open-devtools-for-tabs',
   ])
     app.commandLine.removeSwitch(name);
+// The switches are removed first because a packaged build must not honour one that an installer or
+// A shortcut could add. The release check drives the app's own window, so the one switch it needs is
+// Put back only when MUTE_DEBUG_PORT is set in this process's environment, which no installer sets.
+if (app.isPackaged) {
+  const debugPort = process.env.MUTE_DEBUG_PORT;
+  if (
+    typeof debugPort === 'string' &&
+    /^[1-9]\d{0,4}$/.test(debugPort) &&
+    Number(debugPort) <= 65535
+  )
+    app.commandLine.appendSwitch('remote-debugging-port', debugPort);
+}
 const rendererSecurity = {
   contextIsolation: true,
   nodeIntegration: false,

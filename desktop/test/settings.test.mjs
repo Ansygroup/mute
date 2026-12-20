@@ -32,6 +32,9 @@ import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { promisify } from 'node:util';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+
+// Every load of main.mjs records the command line it strips and puts back.
+const commandLine = { removed: [], appended: [] };
 import { JSDOM } from 'jsdom';
 import { build } from 'esbuild';
 import {
@@ -698,7 +701,10 @@ async function runningDesktop(
       once: (name, listener) => appEvents.once(name, listener),
       removeListener: (name, listener) => appEvents.removeListener(name, listener),
       isPackaged: packaged,
-      commandLine: { removeSwitch() {} },
+      commandLine: {
+        removeSwitch: (name) => commandLine.removed.push(name),
+        appendSwitch: (name, value) => commandLine.appended.push([name, value]),
+      },
       setName() {},
       setAppUserModelId() {},
       setPath: (name, path) => paths.set(name, path),
@@ -13250,4 +13256,74 @@ test('runtime wake monitor tolerates a transient thaw failure and recovers an un
   await settle();
   assert.equal(checks, 8);
   assert.equal(recoveries, 2);
+});
+
+test('a packaged build opens a debug port only when MUTE_DEBUG_PORT asks for one', async (t) => {
+  const stripped = [
+    'remote-debugging-port',
+    'remote-debugging-pipe',
+    'auto-open-devtools-for-tabs',
+  ];
+  for (const scenario of [
+    {
+      name: 'the raw switch is stripped and nothing is put back',
+      packaged: true,
+      environment: {},
+      argv: ['--remote-debugging-port=9222'],
+      removed: stripped,
+      appended: [],
+    },
+    {
+      name: 'MUTE_DEBUG_PORT puts the port back after the switch is stripped',
+      packaged: true,
+      environment: { MUTE_DEBUG_PORT: '9333' },
+      argv: ['--remote-debugging-port=9222'],
+      removed: stripped,
+      appended: [['remote-debugging-port', '9333']],
+    },
+    {
+      name: 'a value that is not a port is ignored',
+      packaged: true,
+      environment: { MUTE_DEBUG_PORT: 'not-a-port' },
+      argv: [],
+      removed: stripped,
+      appended: [],
+    },
+    {
+      name: 'a port outside the range is ignored',
+      packaged: true,
+      environment: { MUTE_DEBUG_PORT: '70000' },
+      argv: [],
+      removed: stripped,
+      appended: [],
+    },
+    {
+      name: 'an unpackaged build keeps whatever it was given',
+      packaged: false,
+      environment: { MUTE_DEBUG_PORT: '9333' },
+      argv: ['--remote-debugging-port=9222'],
+      removed: [],
+      appended: [],
+    },
+  ]) {
+    await t.test(scenario.name, async (t) => {
+      commandLine.removed.length = 0;
+      commandLine.appended.length = 0;
+      const f = await runningDesktop(t, async () => Response.json({ ok: true }), {
+        initialState: 'fresh',
+        allowStart: true,
+        packaged: scenario.packaged,
+        environment: scenario.environment,
+        argv: scenario.argv,
+      });
+      try {
+        assert.deepEqual(commandLine.removed, scenario.removed);
+        assert.deepEqual(commandLine.appended, scenario.appended);
+        await f.launch();
+        await f.prepare();
+      } finally {
+        await f.close();
+      }
+    });
+  }
 });
