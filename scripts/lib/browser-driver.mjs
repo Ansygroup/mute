@@ -139,6 +139,20 @@ export function removeProfile(
   return attempts;
 }
 
+/**
+ * The websocket path a browser that is already running publishes on its debugging port. Attaching
+ * Left it undefined, so the address read `ws://127.0.0.1:9222undefined` and the first-run check died
+ * With "TypeError: Invalid URL" one line after the port answered, having killed the app it started.
+ */
+export async function attachedSocketPath(port) {
+  const response = await fetch(`http://127.0.0.1:${port}/json/version`);
+  if (!response.ok)
+    throw new Error(`the debugging port ${port} answered ${response.status}, not its version`);
+  const { webSocketDebuggerUrl } = await response.json();
+  const socket = new URL(webSocketDebuggerUrl);
+  return `${socket.pathname}${socket.search}`;
+}
+
 export async function openBrowser({
   outDir,
   redact,
@@ -213,7 +227,13 @@ export async function openBrowser({
   const failures = [];
   const attemptsStartedAt = Date.now();
   let launched = attachTo
-    ? { ok: true, chrome: undefined, profile: undefined, port: attachTo, browserPath: undefined }
+    ? {
+        ok: true,
+        chrome: undefined,
+        profile: undefined,
+        port: attachTo,
+        browserPath: await attachedSocketPath(attachTo),
+      }
     : undefined;
   for (let attempt = 1; attempt <= launchAttempts && !launched; attempt++) {
     const result = await launch();
