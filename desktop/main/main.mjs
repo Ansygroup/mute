@@ -452,7 +452,7 @@ const lifecycle = createDesktopLifecycle({
       return prepared;
     } catch (error) {
       await writeDiagnostic(
-        `Local runtime failed. ${diagnosticFields({ phase, step, code: error.code, signal: error.signal, status: error.status, url: error.url, received: error.received, part: error.part, ms: Date.now() - started })}`,
+        `Local runtime failed. ${diagnosticFields({ phase, step, code: error.code, signal: error.signal, status: error.status, url: error.url, received: error.received, part: error.part, total: error.total, parts: error.parts, ms: Date.now() - started })}`,
         { event: 'runtime_failed', stage: phase, error, durationMs: Date.now() - started },
       ).catch(() => {});
       throw error;
