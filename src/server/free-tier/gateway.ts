@@ -124,6 +124,13 @@ const CACHE_TTL_MS = 10 * 60_000;
 
 /** How long one request may spend walking the chain before it answers with what it has. */
 export const REQUEST_BUDGET_MS = 25_000;
+
+/**
+ * How long one reply waits for a chain that is cooling before it says so. The cooldown behind it
+ * is seconds, so a short wait turns most of these into a reply instead of a sentence about being
+ * busy. The wait is inside the request budget and happens once.
+ */
+export const COOLING_WAIT_MS = 8_000;
 const CACHE_MAX = 200;
 const PROBE_TIMEOUT_MS = 20_000;
 /**
@@ -979,6 +986,7 @@ export function registerFreeTierGateway(
     // Waited for, because that wait is the owner's latency, and a 429 re-asked at once is
     // A 429 again.
     let keyedRetryTaken = false;
+    let cooledWaitTaken = false;
     hopStats.requests++;
     for (;;) {
       if (Date.now() - requestStartedAt > requestBudgetMs) {
@@ -999,6 +1007,19 @@ export function registerFreeTierGateway(
       if (untried.length === 0 || attempted.length >= maxProvidersPerRequest) {
         const soonest = soonestAvailable(fitting, state, Date.now());
         const coolingFor = soonest !== undefined && soonest > Date.now() ? soonest - Date.now() : 0;
+        // A chain cooling for a few seconds clears on its own. One bounded wait here is the
+        // Difference between a reply and a sentence about being busy.
+        if (coolingFor > 0 && !cooledWaitTaken) {
+          const waitMs = Math.min(coolingFor, COOLING_WAIT_MS);
+          if (waitMs >= 1_000 && Date.now() - requestStartedAt + waitMs <= requestBudgetMs) {
+            cooledWaitTaken = true;
+            console.warn(
+              `[free-tier] every road cooling ${Math.ceil(coolingFor / 1000)}s more; waiting ${waitMs}ms once`,
+            );
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+            continue;
+          }
+        }
         console.warn(
           `[free-tier] every road tried; tried: ${attempted.join(', ') || 'none'}${
             coolingFor ? `; cooling ${Math.ceil(coolingFor / 1000)}s more` : ''

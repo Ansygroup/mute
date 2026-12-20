@@ -40,6 +40,17 @@ const rateLimited =
  */
 const usageCap = /monthly|daily|per day|usage limit|allowance (?:exhausted|reached)/i;
 
+/**
+ * A chain whose providers are all cooling answers 503 with a body that names its own code. That is
+ * the same fact as a rate limit - Mute is busy this minute and nothing was lost - so it reads as
+ * the busy line rather than as the provider's JSON.
+ */
+const busyProviders =
+  /(^|[^0-9])503([^0-9]|$)|service_unavailable|"code"\s*:\s*"cooling"|\bcode:\s*cooling\b/i;
+
+/** A status or an alias in front of a reason is the transport talking, not Mute. */
+const transportPrefix = /^[a-z0-9][a-z0-9._-]*:\s*(?:\d{3}:\s*)?/i;
+
 export const toolRejectionLine =
   'The model tried to use a tool this request does not offer, so the reply stopped before it was written. Send the message again.';
 
@@ -81,8 +92,10 @@ export function busyLineFor(retryAt: number | undefined, now = Date.now()): stri
 export function humanFailureText(reason: string, advised = false): string {
   if (providerToolRejection.test(reason)) return toolRejectionLine;
   if (misconfiguredConnection.test(reason)) return misconfiguredConnectionLine;
-  if (!advised && rateLimited.test(reason) && !usageCap.test(reason)) return busyLine;
-  return reason;
+  if (!advised && (rateLimited.test(reason) || busyProviders.test(reason)) && !usageCap.test(reason))
+    return busyLine;
+  // Nothing the owner can act on is left once the transport's prefix is gone.
+  return reason.replace(transportPrefix, '');
 }
 
 /**

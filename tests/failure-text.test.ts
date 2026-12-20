@@ -89,3 +89,20 @@ test('a connection whose own definition is incomplete does not show the composer
     misconfiguredConnectionLine,
   );
 });
+
+test('a chain that is all cooling reads as busy, not as the provider JSON', () => {
+  const reason =
+    'The model request failed: openai-fast: 503: {"error":{"code":"cooling","message":"All providers for this model are cooling down"}}';
+  assert.equal(humanFailureText(reason), busyLine);
+  assert.doesNotMatch(humanFailureText(reason), /openai-fast|503|cooling|\{/);
+});
+
+test('a service_unavailable body reads as busy', () => {
+  const reason = 'The model request failed: 503: service_unavailable';
+  assert.equal(humanFailureText(reason), busyLine);
+});
+
+test('a reason with no advice loses the alias in front of it', () => {
+  const reason = 'openai-fast: 500: the connection closed before the reply finished';
+  assert.equal(humanFailureText(reason), 'the connection closed before the reply finished');
+});

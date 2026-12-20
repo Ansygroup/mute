@@ -1041,12 +1041,15 @@ export function instrumentFetch(
       ? init
       : { ...init, signal: AbortSignal.timeout(providerWaitLimitMs) };
     const streamed = wantsStream(init?.body);
+    // A provider that answers 503 is cooling or briefly away, which is the same wait as a rate
+    // Limit and clears the same way. One short retry keeps that off the person's screen.
+    const retryStatuses = new Set([429, 503]);
     const attempt = async () => {
       let silent = 0;
       let guarded = true;
       for (let tries = 0; ; tries += 1) {
         let response = await handle(input, bounded);
-        if (guarded && response.status !== 429 && streamed) {
+        if (guarded && !retryStatuses.has(response.status) && streamed) {
           const first = await firstEventWithin(response, firstTokenMs);
           if (!first) {
             silent += 1;
@@ -1064,7 +1067,7 @@ export function instrumentFetch(
           }
           response = first;
         }
-        if (response.status !== 429 || tries >= retryBackoffMs.length) return response;
+        if (!retryStatuses.has(response.status) || tries >= retryBackoffMs.length) return response;
         const wait = retryBackoffMs[tries]!;
         log(`[retry] ${host} attempt=${tries + 1} waited=${wait}ms`);
         await sleep(wait);
