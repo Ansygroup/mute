@@ -13,7 +13,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { openBrowser, redactor } from './lib/browser-driver.mjs';
+import { openBrowser } from './lib/browser-driver.mjs';
 
 const application = process.env.MUTE_APPLICATION;
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9222);
@@ -27,8 +27,12 @@ if (!application) {
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });
-const { redact } = redactor('');
-const say = (line) => console.log(redact(String(line)).slice(0, 400));
+// This check never holds the access value: the packaged app keeps it in memory (main.mjs:3202), so
+// There is nothing to redact here. A redactor built with an empty key redacts every line, which is
+// How the first run of this script reported `fREDACTEDRREDACTED...` instead of its own message.
+const redact = (value) => String(value);
+const carries = () => false;
+const say = (line) => console.log(redact(line).slice(0, 400));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const app = spawn(application, [`--remote-debugging-port=${port}`], {
@@ -78,7 +82,7 @@ say(`the debugging port answered on ${port}`);
 
 let browser;
 try {
-  browser = await openBrowser({ attachTo: port, outDir, redact });
+  browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
   fail(error.message);
 }
