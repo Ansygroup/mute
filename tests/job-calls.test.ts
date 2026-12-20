@@ -1,9 +1,9 @@
 // Behaviour tests for the job budget: the number a saved job may spend, and the one statement that
-// reserves it.
+// Reserves it.
 //
 // Two things have to hold for a long job to be possible and safe:
 // - Its own allowance is the smaller of what the job has left and what the day's pool has left, and
-//   the answer says which of the two ran out.
+// The answer says which of the two ran out.
 // - The reservation is one statement, so two turns of the same job cannot both take the last slot.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -35,7 +35,10 @@ test('the claim is one statement that names both limits', () => {
     .filter(Boolean);
   assert.equal(statements.length, 1, 'a claim that is two statements can admit two callers');
   assert.match(claimSql, /INSERT INTO job_calls/);
-  assert.match(claimSql, /< COALESCE\(\(SELECT t\.call_budget FROM tasks t WHERE t\.id = u\.task_id\), 0\)/);
+  assert.match(
+    claimSql,
+    /< COALESCE\(\(SELECT t\.call_budget FROM tasks t WHERE t\.id = u\.task_id\), 0\)/,
+  );
   assert.match(claimSql, /< \$4::int/);
   assert.match(claimSql, /RETURNING id/);
 });

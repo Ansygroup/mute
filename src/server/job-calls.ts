@@ -152,8 +152,7 @@ export function createJobCalls(options: {
     async remaining(turnId: string): Promise<JobCap | undefined> {
       await ready();
       const row = (await pool.query(remainingSql, [ownerId, turnId])).rows[0] as
-        | { taskId?: string | null; budget?: number; spent?: number }
-        | undefined;
+        { taskId?: string | null; budget?: number; spent?: number } | undefined;
       if (!row?.taskId) return undefined;
       return jobCap({
         budget: Number(row.budget ?? 0),
