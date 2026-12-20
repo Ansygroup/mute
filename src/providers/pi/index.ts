@@ -20,6 +20,7 @@ import {
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
+import { JobBudgetSpent } from '../../shared/job-budget.ts';
 import { workspaceFailure } from '../docker/command.ts';
 import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
 import { mayRetryAfterFailure, retrySettingsFor } from '../../shared/provider-wait.ts';
@@ -682,6 +683,11 @@ export function createPiAgent(options: {
   ownOrigin?: string;
   createSession?: typeof createAgentSession;
   traces?: ModelTraces;
+  /** The job's call budget: reserve one call before each model call, and read what is left. */
+  jobCalls?: {
+    claim(turnId: string): Promise<boolean>;
+    remaining(turnId: string): Promise<{ cap: number; stop: 'none' | 'job' | 'pool' } | undefined>;
+  };
 }): Agent {
   configureWebAccess(options.configRoot ?? join(tmpdir(), 'nod-pi'));
   const active = new Map<
@@ -939,10 +945,12 @@ export function createPiAgent(options: {
         return now.count > workspaceBaseline.count ? now.reason : undefined;
       };
       const limitBaseline = providerLimits().count;
+      const jobLeft = options.jobCalls ? await options.jobCalls.remaining(input.turnId) : undefined;
       const callCap = turnCallCap(
         isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
         undefined,
         input.tools.length > 0,
+        jobLeft?.cap,
       );
       const callBudget = turnCallBudget(callCap, workspaceFailureSince, () => {
         const limit = limitSince(limitBaseline);
@@ -952,15 +960,19 @@ export function createPiAgent(options: {
       // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
       // So every fallback attempt left without the budget and without the tool_choice rule:
       // Measured 2026-12-15, the turn died on `Tool choice is none` from the fallback provider.
+      const jobCalls = options.jobCalls;
       const guard =
         (inner: typeof runtime.streamSimple): typeof runtime.streamSimple =>
-        (target, context, options) => {
+        async (target, context, options) => {
           // A workspace that could not stop its own command is not going to answer the next tool
           // Call either: every later call throws "Restart Mute before continuing". Asking the model
           // Again spends the free tier's one call to learn nothing, and the owner then reads a
           // Message about model calls instead of the workspace that actually broke.
           const brokenWorkspace = workspaceFailureSince();
           if (brokenWorkspace) throw new Error(brokenWorkspace);
+          // The reservation is the count: a call that never comes back still holds its slot, and
+          // Two turns of one job cannot both take the last one.
+          if (jobCalls && !(await jobCalls.claim(input.turnId))) throw new JobBudgetSpent();
           callBudget.spend();
           // A capped turn is a number the owner reads, so the count has to be traceable: this line
           // Says which attempt spent which slot. A turn died at nine calls while its log held five
@@ -1931,11 +1943,7 @@ export function createPiAgent(options: {
           modelCalls += 1;
           for (const part of event.message.content)
             if (part.type === 'toolCall') calledTools.push(part.name);
-          const cap = turnCallCap(
-            isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
-            undefined,
-            input.tools.length > 0,
-          );
+          const cap = callCap;
           const asked = event.message.content.flatMap((part) =>
             part.type === 'toolCall' ? [part.name] : [],
           );

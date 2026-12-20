@@ -32,3 +32,20 @@ export function jobCap(input: {
   const cap = Math.min(own, pool);
   return { cap, stop: cap > 0 ? 'none' : own === 0 ? 'job' : 'pool' };
 }
+
+/**
+ * Raised when a saved job may not make another model call.
+ *
+ * The message is what the owner reads, so it names the limit that stopped the work and says the
+ * job is still there rather than failed: a job that used its calls is waiting, not broken.
+ */
+export class JobBudgetSpent extends Error {
+  constructor(readonly stop: JobStop = 'job') {
+    super(
+      stop === 'pool'
+        ? "Today's shared allowance for saved work is used up, so this job stopped where it was. Your own requests still answer, and the job carries on when the allowance resets."
+        : 'This saved job has used all of its model calls. It stopped where it was and nothing was lost. Say "continue" to give it another allowance.',
+    );
+    this.name = 'JobBudgetSpent';
+  }
+}
