@@ -111,15 +111,24 @@ jobs:
           Get-ChildItem -Path $root -Recurse -File -ErrorAction SilentlyContinue |
             Sort-Object FullName |
             ForEach-Object { Write-Host ("  {0,12} {1}" -f $_.Length, $_.FullName) }
-          $startup = Join-Path $root 'logs/startup.log'
-          if (Test-Path $startup) {
-            Write-Host 'startup.log, last 120 lines:'
-            Get-Content $startup -Tail 120 | Write-Host
-          } else {
-            Write-Host 'There is no logs\startup.log, so the main process never wrote its first line.'
+          # The main process writes startup.log under its own profile, not at the top of
+          # %APPDATA%\Mute: the file lands at profiles\local\logs\startup.log. Reading
+          # %APPDATA%\Mute\logs\startup.log printed "there is no startup.log" while a 1816 byte
+          # Log sat in the profile, so every line the engine wrote was lost from the evidence.
+          # Every .log under the app data folder is printed whole, whatever path the app picks.
+          $logs = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
+          if (-not $logs.Count) {
+            Write-Host 'The app wrote no .log file at all, so the main process never logged a line.'
+          }
+          foreach ($log in $logs) {
+            Write-Host "== $($log.FullName), $($log.Length) bytes, every line:"
+            Get-Content -Path $log.FullName -ErrorAction SilentlyContinue | Write-Host
           }
 
       - name: Check the runtime that the first run fetched
+        # This reads the evidence of the download, so it has to run even when the drive step failed:
+        # without this the only question that matters (did the 3 GB runtime arrive?) went unanswered.
+        if: always()
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -134,8 +143,6 @@ jobs:
           }
           Write-Host "app data holds $total bytes in total; the published runtime pack is $expected bytes"
           if ($total -lt 100MB) { throw "The first run fetched $total bytes, which is not a runtime." }
-          if (Test-Path $env:APP_LOG) { Get-Content $env:APP_LOG -Tail 80 | Write-Host }
-          if (Test-Path "$env:APP_LOG.err") { Get-Content "$env:APP_LOG.err" -Tail 40 | Write-Host }
 
       - name: Keep the evidence
         if: always()
