@@ -10,6 +10,15 @@ on:
   push:
     tags:
       - 'mute-v*'
+  pull_request:
+    paths:
+      - 'desktop/scripts/windows-installer.nsi'
+      - 'desktop/scripts/build-windows.mjs'
+      - 'desktop/scripts/release-tools.mjs'
+      - 'desktop/scripts/prepare-windows-runtime.mjs'
+      - 'desktop/scripts/windows-signing.mjs'
+      - 'desktop/scripts/build-ui.mjs'
+      - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
 permissions:
@@ -78,6 +87,63 @@ jobs:
       - name: Show what was built
         shell: pwsh
         run: Get-ChildItem dist/windows | Select-Object Name, Length
+      - name: Install it, launch it, quit it and remove it, the way a person would
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $PWD 'dist/windows/mute-Setup-x64.exe'
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          $application = Join-Path $install 'mute.exe'
+          $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Mute'
+          $legacy = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\nod'
+          if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
+          Write-Host 'Installing silently from the built installer.'
+          $installed = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "The installer exited $($installed.ExitCode)." }
+          if (-not (Test-Path $application)) { throw "The installer did not write $application." }
+          if (-not (Test-Path $entry)) { throw 'The installer wrote no uninstall entry under Mute.' }
+          $values = Get-ItemProperty -Path $entry
+          if ($values.DisplayName -ne 'Mute') { throw "The uninstall entry reads '$($values.DisplayName)'." }
+          if ($values.Publisher -ne 'Ansy Group') { throw "The publisher reads '$($values.Publisher)'." }
+          if (Test-Path $legacy) { throw 'The installer left the old nod uninstall key behind.' }
+          Write-Host "Installed $($values.DisplayName) $($values.DisplayVersion) by $($values.Publisher) at $install."
+          Write-Host 'Starting it and waiting for its window.'
+          $running = Start-Process -FilePath $application -PassThru
+          $deadline = (Get-Date).AddMinutes(10)
+          while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Seconds 5
+            if ($running.HasExited) { break }
+            $running.Refresh()
+            if ($running.MainWindowHandle -ne 0) { break }
+          }
+          $window = -not $running.HasExited -and $running.MainWindowHandle -ne 0
+          if (-not $window) {
+            Write-Host 'No window appeared. What the app left behind:'
+            if (Test-Path (Join-Path $env:APPDATA 'Mute')) {
+              Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -File -ErrorAction SilentlyContinue |
+                Select-Object -First 20 FullName, Length | Format-Table -AutoSize | Out-String | Write-Host
+              Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+                ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+            }
+            if ($running.HasExited) { throw "mute.exe exited with $($running.ExitCode) and never showed a window." }
+            throw 'mute.exe ran for 10 minutes without showing a window.'
+          }
+          $elapsed = [int](((Get-Date) - $running.StartTime).TotalSeconds)
+          Write-Host "The window appeared after $elapsed seconds."
+          $quit = Start-Process -FilePath $application -ArgumentList '--quit' -Wait -PassThru
+          $running.WaitForExit(120000) | Out-Null
+          if (-not $running.HasExited) { Stop-Process -Id $running.Id -Force; throw 'mute.exe did not quit when asked.' }
+          Write-Host 'Quit cleanly.'
+          Write-Host 'Uninstalling.'
+          $removed = Start-Process -FilePath (Join-Path $install 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($removed.ExitCode -ne 0) { throw "The uninstaller exited $($removed.ExitCode)." }
+          $deadline = (Get-Date).AddMinutes(2)
+          while ((Test-Path $install) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Seconds 2 }
+          if (Test-Path $install) { throw "The uninstaller left $install behind." }
+          if (Test-Path $entry) { throw 'The uninstaller left its uninstall entry behind.' }
+          if (Test-Path $legacy) { throw 'The uninstaller left the old nod uninstall key behind.' }
+          Write-Host 'The uninstaller removed the folder and both registry names.'
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
@@ -89,6 +155,7 @@ jobs:
             dist/windows/release-win32-x64.json
           retention-days: 14
       - uses: softprops/action-gh-release@v2
+        if: github.ref_type == 'tag'
         with:
           files: |
             dist/windows/mute-Setup-x64.exe
