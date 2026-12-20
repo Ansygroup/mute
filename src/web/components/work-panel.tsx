@@ -4,7 +4,7 @@ import type { Activity, Task } from '../../shared/contracts';
 import type { MemoryView } from '../../shared/memory';
 import { api } from '../lib/api';
 import { navigate } from '../lib/navigation';
-import { elapsedLabel, runningItems } from '../pages/tasks-board';
+import { runningItems } from '../pages/tasks-board';
 
 /*
  * The Work panel: what Mute is doing right now, what it is waiting on, and how much it remembers.
@@ -24,6 +24,14 @@ function useNow(active: boolean) {
     return () => clearInterval(timer);
   }, [active]);
   return now;
+}
+
+/** How long something has been running, short enough to sit beside its title. */
+function shortElapsed(since: string, now: number) {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
+  if (minutes < 1) return '<1m';
+  if (minutes < 60) return `${minutes}m`;
+  return `${Math.floor(minutes / 60)}h`;
 }
 
 const requestStates = new Set<Task['status']>(['needs_you', 'waiting', 'scheduled']);
@@ -103,10 +111,14 @@ export function WorkPanel({
                     if (item.target?.type === 'task') onOpenTask(item.target.id);
                   }}
                 >
+                  <span className="work-dot" data-state={item.status} aria-hidden="true" />
                   <span className="work-title">{item.title}</span>
                   <span className="work-meta">
-                    {item.status}
-                    {item.since && ` · ${elapsedLabel(item.since, now)}`}
+                    {item.status === 'Queued'
+                      ? 'Queued'
+                      : item.since
+                        ? shortElapsed(item.since, now)
+                        : ''}
                   </span>
                 </button>
               </li>
