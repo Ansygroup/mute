@@ -787,8 +787,8 @@ function downloadRuntime(release, options) {
         });
       } catch (error) {
         // A release asset is capped at 2 GiB and this pack is 3 GB, so the build ships it as
-        // parts. A 404 on the single file is that split, not a missing release: the owner's
-        // first run failed here while the parts were published the whole time.
+        // Parts. A 404 on the single file is that split, not a missing release: the owner's
+        // First run failed here while the parts were published the whole time.
         const parts = runtimePartUrls(url, total);
         if (error?.status !== 404 || parts.length === 0) throw error;
         if (!save)
