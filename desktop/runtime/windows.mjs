@@ -15,10 +15,9 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { basename, isAbsolute, join, resolve } from 'node:path';
-import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
-import { assetHash, resumableDownload, timeLeft } from './assets.mjs';
+import { assetHash, downloadVerified } from './assets.mjs';
 import { execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 
@@ -154,68 +153,6 @@ export async function installWsl({ signal } = {}) {
   );
 }
 
-async function download(
-  { url, bytes, sha256 },
-  path,
-  { signal, fetch, onProgress = () => {}, stallTimeout = 5 * 60_000 },
-) {
-  signal?.throwIfAborted();
-  const saved = await lstat(path).catch((error) => {
-    if (error.code !== 'ENOENT') throw error;
-  });
-  if (saved?.isFile() && saved.size === bytes) {
-    if ((await assetHash(path, signal)) === sha256) {
-      onProgress(1);
-      return;
-    }
-    await rm(path, { force: true });
-  }
-  const stalled = new AbortController();
-  const downloadSignal = AbortSignal.any([...(signal ? [signal] : []), stalled.signal]);
-  let timer;
-  const alive = () => {
-    clearTimeout(timer);
-    timer = setTimeout(
-      () => stalled.abort(new Error('The Mute download stopped receiving data.')),
-      stallTimeout,
-    );
-    timer.unref?.();
-  };
-  const { start, stream, interrupted } = await resumableDownload(url, path, {
-    bytes,
-    fetch,
-    signal: downloadSignal,
-    onData: alive,
-  });
-  const hash = createHash('sha256');
-  const estimate = timeLeft();
-  let received = 0;
-  let reported = 0;
-  const check = new Writable({
-    write(chunk, encoding, callback) {
-      received += chunk.length;
-      hash.update(chunk);
-      if (Date.now() - reported > 250) {
-        reported = Date.now();
-        onProgress(received / bytes, estimate(Math.max(0, received - start), bytes - received));
-      }
-      callback(received > bytes ? new Error('The Mute download is larger than expected.') : null);
-    },
-  });
-  try {
-    alive();
-    await pipeline(stream, check, { signal: downloadSignal });
-    if (received !== bytes || hash.digest('hex') !== sha256)
-      throw new Error('The Mute download failed its integrity check. Try again.');
-  } catch (error) {
-    if (!interrupted()) await rm(path, { force: true });
-    if (stalled.signal.aborted) throw stalled.signal.reason;
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export async function unsignedWindowsFiles(files, { release = false, signal } = {}) {
   const env = {
     ...windowsEnvironment(),
@@ -288,7 +225,7 @@ export async function stageWindowsUpdate(
   const total = files.reduce((sum, file) => sum + file.bytes, 0);
   let done = 0;
   for (const file of files) {
-    await download(file, join(target, file.file), {
+    await downloadVerified(file, join(target, file.file), {
       signal,
       fetch,
       stallTimeout,
@@ -475,7 +412,7 @@ async function prepareWindows(options, onComputerStart, progress) {
         const message = 'Downloading your private computer…';
         progress.step = 'download';
         status({ phase: 'downloading', message, progress: 0 });
-        await download(
+        await downloadVerified(
           { ...manifest.guest, url: await options.resolveDownloadUrl(manifest, signal) },
           archive,
           {

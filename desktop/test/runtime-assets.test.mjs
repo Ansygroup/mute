@@ -37,11 +37,14 @@ import { copyBundleSource, copyEngineDependencies } from '../scripts/engine-depe
 import { copyEngineSource } from '../scripts/engine-source.mjs';
 import {
   assetHash,
+  downloadAsset,
   downloadParts,
+  downloadVerified,
   ensureRuntimeAssets,
   findRuntimeAssets,
   installRuntimeArchive,
   openRuntimeAssets,
+  resumableDownload,
   runtimeCacheDirectory,
   runtimePartUrls,
   seedRuntimeCache,
@@ -6164,4 +6167,116 @@ test('a missing part names the part and its status', async () => {
     downloadParts(parts, join(dir, 'joined.download'), { bytes: 10, fetch: fake, partSize: 4 }),
     /part 2 of 3 HTTP 404/,
   );
+});
+
+test('the download asks for the parts the manifest implies and joins them', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-asset-'));
+  const url = 'https://example.test/mute-Runtime-win32-x64.tar.gz';
+  const body = randomBytes(10);
+  const parts = runtimePartUrls(url, 10, 4);
+  const asked = [];
+  const fake = async (target) => {
+    asked.push(String(target));
+    const index = parts.indexOf(String(target));
+    if (index < 0) return new Response('', { status: 404 });
+    return new Response(body.subarray(index * 4, Math.min(10, (index + 1) * 4)));
+  };
+  const { stream } = await downloadAsset({ url, bytes: 10 }, join(dir, 'pack.download'), {
+    fetch: fake,
+    partSize: 4,
+  });
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  assert.deepEqual(Buffer.concat(chunks), body);
+  assert.deepEqual(asked, parts);
+});
+
+test('a missing part falls through to the whole file instead of failing the first run', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-asset-'));
+  const url = 'https://example.test/mute-Runtime-win32-x64.tar.gz';
+  const body = randomBytes(10);
+  const asked = [];
+  const fake = async (target) => {
+    asked.push(String(target));
+    return String(target) === url ? new Response(body) : new Response('', { status: 404 });
+  };
+  const { stream } = await downloadAsset({ url, bytes: 10 }, join(dir, 'pack.download'), {
+    fetch: fake,
+    partSize: 4,
+  });
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  assert.deepEqual(Buffer.concat(chunks), body);
+  assert.deepEqual(asked, [runtimePartUrls(url, 10, 4)[0], url]);
+});
+
+test('a download that fails in both shapes carries the size and the part count', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-asset-'));
+  const url = 'https://example.test/mute-Runtime-win32-x64.tar.gz';
+  await assert.rejects(
+    downloadAsset({ url, bytes: 10 }, join(dir, 'pack.download'), {
+      fetch: async () => new Response('', { status: 404 }),
+      partSize: 4,
+    }),
+    (error) => {
+      assert.equal(error.status, 404);
+      assert.equal(error.total, 10);
+      assert.equal(error.parts, 3);
+      return true;
+    },
+  );
+});
+
+test('a 404 is thrown by the download call, not by the first read of its stream', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-asset-'));
+  await assert.rejects(
+    resumableDownload('https://example.test/pack.tar.gz', join(dir, 'pack.download'), {
+      bytes: 10,
+      fetch: async () => new Response('', { status: 404 }),
+    }),
+    (error) => {
+      assert.equal(error.status, 404);
+      assert.equal(error.received, 0);
+      return true;
+    },
+  );
+});
+
+test('a verified download refuses a file that does not hash to the manifest', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-asset-'));
+  const url = 'https://example.test/mute-Runtime-win32-x64.tar.gz';
+  const body = randomBytes(10);
+  const parts = runtimePartUrls(url, 10, 4);
+  const fake = async (target) => {
+    const index = parts.indexOf(String(target));
+    if (index < 0) return new Response('', { status: 404 });
+    return new Response(body.subarray(index * 4, Math.min(10, (index + 1) * 4)));
+  };
+  await assert.rejects(
+    downloadVerified({ url, bytes: 10, sha256: 'f'.repeat(64) }, join(dir, 'pack.download'), {
+      fetch: fake,
+      partSize: 4,
+    }),
+    /integrity check/,
+  );
+});
+
+test('a verified download accepts the parts and reports it finished', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-asset-'));
+  const url = 'https://example.test/mute-Runtime-win32-x64.tar.gz';
+  const body = randomBytes(10);
+  const parts = runtimePartUrls(url, 10, 4);
+  const fake = async (target) => {
+    const index = parts.indexOf(String(target));
+    if (index < 0) return new Response('', { status: 404 });
+    return new Response(body.subarray(index * 4, Math.min(10, (index + 1) * 4)));
+  };
+  let progress = 0;
+  await downloadVerified(
+    { url, bytes: 10, sha256: createHash('sha256').update(body).digest('hex') },
+    join(dir, 'pack.download'),
+    { fetch: fake, partSize: 4, onProgress: (value) => (progress = value) },
+  );
+  assert.equal(progress, 1);
+  assert.deepEqual(readFileSync(join(dir, 'pack.download')), body);
 });
