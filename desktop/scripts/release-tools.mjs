@@ -621,3 +621,15 @@ export async function sourceRevision() {
   if (!/^[a-f0-9]{40}$/.test(value)) throw new Error('A release requires a Git source revision.');
   return value;
 }
+
+// The tag, the artifact version and the manifest version have to be one string.
+// A download named for one version that installs another is a broken release, so the build fails.
+export function assertReleaseTag({ tag, version }) {
+  if (!tag || !tag.startsWith('mute-v')) return;
+  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version))
+    throw new Error('The Windows release version is invalid.');
+  if (tag !== `mute-v${version}`)
+    throw new Error(
+      `The tag ${tag} does not match the desktop version ${version}. Set desktop/package.json to ${tag.slice('mute-v'.length)} before tagging.`,
+    );
+}
