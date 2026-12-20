@@ -2,9 +2,9 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-**New here? Read `ARCHITECTURE.md` first** (2026-12-19): one page, one message end to end, the processes, the credential store, the provider chain, and a table of where to change the ten common things. It cites this file for every claim; where the two disagree, this file wins and ARCHITECTURE.md is what gets fixed. **Then `docs/code-map-index.md`.** It is the entry point, one row per file (89 rows as of 2026-12-19; this line said 47 for three passes after the index had grown, which is the stale line this pass found), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
+**New here? Read `ARCHITECTURE.md` first** (2026-12-19): one page, one message end to end, the processes, the credential store, the provider chain, and a table of where to change the ten common things. It cites this file for every claim; where the two disagree, this file wins and ARCHITECTURE.md is what gets fixed. **Then `docs/code-map-index.md`.** It is the entry point, one row per file (94 rows as of 2026-12-20; this line said 47 for three passes after the index had grown, which is the stale line this pass found), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
 
-- Anchor: `main` at `2776492a` (2026-12-19, 09:12). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, 11 to `531bafb9`, 89 more to `09eb2440`, 20 more to `9e7fe290`, and 13 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `eb68ea97` (2026-12-20, 09:50). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, 11 to `531bafb9`, 89 more to `09eb2440`, 20 more to `9e7fe290`, 13 more to `2776492a`, and 59 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -637,6 +637,8 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 
 **Weight at `2776492a` (2026-12-19).** 2,825 files, 654,011 lines; TypeScript 1,696 files and 444,121 lines. Since `9e7fe290`: +7 files and +2,076 lines. The new subsystem is `windows-client/`, 249 lines of Rust that speak MCP and do nothing else yet; the rest is the `turn_events.outcome` column, the sweep's action loop and the installer's signing file. Tables 76, guides 203, lazy-load 763 files, five heavy deps dynamic, deps 50 and 52. Unmeasured: install size, web bundle, cold start.
 
+**Weight at `eb68ea97` (2026-12-20).** 2,900 files, 674,793 lines; TypeScript 1,717 files and 447,029 lines. Since `2776492a`: +75 files and +20,782 lines, the largest single day so far, and it is not product code: `skills/explainer-video/` is a vendored renderer with its own engine, and `src/providers/local-voice/jarvis/` is seven files of on-device voice. Tables 76, guides 203, lazy-load 775 files, five heavy deps dynamic, deps 50 and 52. Unmeasured: install size, web bundle, cold start.
+
 ## 17. What others do differently
 
 Only where it touches a subsystem above. Each entry says what that project does, and where Mute stands, so a change can be judged against a working alternative rather than an opinion.
@@ -1116,7 +1118,32 @@ immutable copy per version, and a pointer that moves by one atomic rename.
 
 ---
 
-## 31. Recorded 2026-12-19: the first real turn, measured the way the stub is measured
+## 36. Recorded 2026-12-20: the surface is being built, and the rest of the day
+
+Fifty-nine commits since `2776492a`, 85 files added. The one that matters is that the rule in §34 stopped being a plan.
+
+**The conversation surface exists now (#963, #966).** `src/web/components/conversation-frame.tsx` (34 lines) is the chat route's own chrome, and the comment states what it is not: "no rail, no search, no report button, no panel toggle and no gear, because the owner removed all of them from this screen". It is one brand line at the top, the conversation, and one Settings line at the bottom, and `src/web/app.tsx:300-340` renders the chat inside it. `sidebar-toggle.tsx` and its CSS are deleted.
+
+- `src/web/components/request-panel.tsx` (326 lines) — one request shown as the steps the task actually took. The steps are the task's own step records, a step's time is when its event was recorded, and the right-hand facts are the task's state, next check, waits and result; a fact the task does not have is left out rather than filled in. Phases are `Open`, `Working`, `Waiting`, `Done`, and the panel opens narrow and expands in place (`request-panel.css`).
+- `src/web/components/work-panel.tsx` (166 lines) — what Mute is doing now, what it is waiting on, and how much it remembers, all read from the app's own records: running items from the reported activity plus open tasks, requests as open tasks with their real state and update time, memory as the count the memory view returns. A section with nothing in it says so.
+
+**What is not done from §34's list.** `src/web/lib/navigation.ts:11-19` still declares the six destinations as routes, `src/web/components/sidebar.tsx` still exists (433 lines), and `/tasks`, `/apps`, `/channels`, `/usage`, `/vault`, `/templates` and the eight `/settings/*` paths still resolve. The chat route became the surface; the other six are still places. §34's list is the remaining work, not a description of the past.
+
+**A vendored renderer, measured (#886).** `skills/explainer-video/` is a whole renderer checked in: `engine/core/` (render, audio, MCP studio, three.js runtimes), `render.mjs`, `NOTICE`, `LICENSE`. Its own measurement is in `SKILL.md`: one rendered minute costs about 19.5 minutes of wall clock on the machine it was measured on (4.000 s of 1920x1080 at 30 fps in 78.164 s, 120 frames, style `3d-globe-network`), which is why it runs as a background job. No model call and no key.
+
+**The product is Mute, and its assets say so (#950).** `desktop/assets/nod-*` are deleted and `mute-*` added (macOS png and svg, a Windows `.ico`), the docs assets gained `mute-lockup.svg` and `mute-lockup-dark.svg`, `src/web/components/brand.tsx` renders the mark and the word, and the Windows installer registers under Mute with Ansy Group as publisher. The repository's own strings still say Nod in places, which §15 already carries as a known gap.
+
+**Three more roads in the free-tier chain, each gated by its own policy.** `src/server/free-tier/providers.ts`: `experiential` (`:216-230`) is OpenAI-compatible with `trainingPolicy: 'yes'`, so it is never a silent fallback — `silentFallbackModels` drops every provider whose policy is `yes`, and it is reached only as an explicit step behind the keyed roads that do not train; `cohere` (`:261-274`) is the same policy and `devOnly: true`, with the trial's own numbers (1,000 calls a month, 20 requests a minute, first byte 0.06 s measured 2026-12-19); and Groq now carries `browserUserAgent: true` (`:66-73`), because it answers 403 with code 1010 to a client that is not a browser (`:29-33`).
+
+**Numbering fix.** Two sections were numbered 31: the free plan's own refusals, and the first real turn measured like the stub. The second is now §37, and its text is unchanged.
+
+**Weight at `eb68ea97` (2026-12-20).** 2,900 files, 674,793 lines; TypeScript 1,717 files and 447,029 lines: +75 files and +20,782 lines since yesterday. Most of it is `skills/explainer-video/` (a vendored renderer, its own engine and assets) and the voice work under `src/providers/local-voice/jarvis/`. Tables 76, guides 203, lazy-load 775 files with the same five heavy deps dynamic. §16 carries the dated line.
+
+**Not re-read, so not claimed:** `src/server/api-anything/index.ts` beyond §30, the `live-turn`, `windows-build` and `explainer-video-measure` workflows, `.github/measure/verdict.sh`, `docs/voice/jarvis-local-stack.md` and its six evidence files, `src/shared/action-claims.ts`, `src/shared/permission-rules.ts`, and the desktop build scripts that the Windows release touched.
+
+---
+
+## 37. Recorded 2026-12-19: the first real turn, measured the way the stub is measured
 
 The `first-run-chat` job sends one message and records the time from send to a painted bubble, but
 its model is the local stub in `scripts/synthetic-model-server.mjs`, so its number measures the
@@ -1137,3 +1164,5 @@ same script now runs in two modes and the live one names what it measured.
 
 The rule from section 26 holds here: an arm is only an arm if the log shows the thing that
 distinguishes it, so a live run is read from its `[call]` host and model, never from the job's name.
+
+---

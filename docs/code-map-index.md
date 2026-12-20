@@ -72,6 +72,9 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/lanes.ts` — concurrency by lane. Ask: what may run at once? §10
 - `desktop/main/main.mjs` — the Electron main process. Ask: what the desktop shell starts? §11
 - `src/web/main.tsx` — the React entry. Ask: where the UI starts? §12
+- `src/web/components/conversation-frame.tsx` — the chat route's only chrome: brand line, conversation, Settings line, and the list of things it deliberately does not have. Ask: what surrounds the conversation now? §36
+- `src/web/components/request-panel.tsx` — one request as the steps the task actually took, opening narrow and expanding in place. Ask: what did this request do, in order? §36
+- `src/web/components/work-panel.tsx` — what Mute is doing, what it waits on, and how much it remembers, all from the app's own records. Ask: what is happening right now? §36
 - `src/web/app.tsx` — the shell, routes and lazy pages. Ask: which page renders? §12
 - `src/server/request-log.ts` — the [call] and [request] lines, per turn and per attempt. Ask: what a call cost and why it failed? §19
 - `src/server/request-queue.ts` — paces requests. Ask: why a request waited? §19
@@ -97,4 +100,5 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/free-tier/providers.ts` — the shipped chain and what a model may not be routed on: `freePlanBlocked` keeps a Workers AI model the free plan refuses out of the chain, and `browserUserAgent` is the string Groq accepts. Ask: why is this model not in the chain? §31
 - `src/runtime/skills/tool-generation/SKILL.md` — the SOP for turning a GUI program into a CLI, and the six rules that came out of the trial. Ask: how does Mute get a new tool out of a program that has no CLI? §32
 - `src/providers/local-voice/jarvis/loop.ts` — the hands-free turn: VAD opens it, a silence window closes it, speech to text runs early inside that window. Ask: how long is the silence before Mute answers? §33
+- `skills/explainer-video/` — a vendored renderer that draws an explainer video from code, with its measured cost per rendered minute. Ask: how is a video made without a model call? §36
 - `src/server/versions.ts` — the immutable copy per version and the `current` pointer that moves by one rename. Ask: what is the owner running, and how does a rollback work? §35
