@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import { createGzip } from 'node:zlib';
 import { assetHash } from '../runtime/assets.mjs';
 import { copyBundleSource } from './engine-dependencies.mjs';
-import { run } from './release-tools.mjs';
+import { run, runWithRegistryRetry } from './release-tools.mjs';
 import { runtimeInputs } from './runtime-inputs.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -73,7 +73,7 @@ for (const notice of lock.notices) {
   await download(notice.url, notice.sha256, file);
 }
 const image = 'nod-windows-rootfs:local';
-await run(
+await runWithRegistryRetry(
   'docker',
   [
     'build',
@@ -86,7 +86,7 @@ await run(
     context,
   ],
   {
-    stdio: 'inherit',
+    tee: true,
     timeout: 1_200_000,
   },
 );

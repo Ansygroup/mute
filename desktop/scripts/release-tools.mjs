@@ -90,7 +90,11 @@ export const minimumSystemVersion = JSON.parse(
   await readFile(join(directory, 'runtime-build-lock.json'), 'utf8'),
 ).minimumSystemVersion;
 
-export function run(command, args, { output = 'combined', timeout = 120_000, ...options } = {}) {
+export function run(
+  command,
+  args,
+  { output = 'combined', timeout = 120_000, tee = false, ...options } = {},
+) {
   return new Promise((accept, reject) => {
     const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], ...options });
     let stdout = '';
@@ -108,9 +112,11 @@ export function run(command, args, { output = 'combined', timeout = 120_000, ...
     }, timeout);
     child.stdout?.on('data', (value) => {
       stdout = (stdout + value).slice(-8 * 1024 * 1024);
+      if (tee) process.stdout.write(value);
     });
     child.stderr?.on('data', (value) => {
       stderr = (stderr + value).slice(-8 * 1024 * 1024);
+      if (tee) process.stderr.write(value);
     });
     child.once('error', () => reject(new Error(`${basename(command)} could not start.`)));
     child.once('close', (code) => {
@@ -126,6 +132,30 @@ export function run(command, args, { output = 'combined', timeout = 120_000, ...
       else accept((output === 'stdout' ? stdout : stdout + stderr).trim());
     });
   });
+}
+
+// A registry answers 502 or a rate limit when it is busy, and one of those answers used to cost a
+// whole rebuild. The commands that talk to a registry are retried before the job is failed, and a
+// failure that is not the registry's is raised on the first attempt.
+const registryFailure =
+  /(?:unexpected status from GET request to https:\/\/[^\s]*registry|50[234] (?:Bad Gateway|Service Unavailable|Gateway Timeout)|429 Too Many Requests|TLS handshake timeout|i\/o timeout|connection reset by peer|net\/http: request canceled)/i;
+
+export async function runWithRegistryRetry(
+  command,
+  args,
+  { attempts = 3, delayMs = 15_000, ...options } = {},
+) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await run(command, args, options);
+    } catch (error) {
+      if (attempt >= attempts || !registryFailure.test(error.diagnostic || '')) throw error;
+      console.log(
+        `${basename(command)} hit a registry error on attempt ${attempt} of ${attempts}; retrying in ${Math.round((delayMs * attempt) / 1000)} seconds.`,
+      );
+      await delay(delayMs * attempt);
+    }
+  }
 }
 
 export function signingConfiguration(env = process.env) {
