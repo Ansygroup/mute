@@ -572,6 +572,95 @@ export function timeLeft(span = 45_000) {
   };
 }
 
+/**
+ * A release asset is capped at 2 GiB and the Windows runtime pack is about 3 GB, so the build
+ * splits it. This is the same size `desktop/scripts/build-windows.mjs` splits at, and the two
+ * numbers have to move together.
+ */
+export const RUNTIME_PART_BYTES = 1_600_000_000;
+
+/**
+ * The part addresses for a pack that was split, in order. The single-file address is not among
+ * them: it is what the download tries first, and a pack under the cap has no parts at all.
+ */
+export function runtimePartUrls(url, bytes, partSize = RUNTIME_PART_BYTES) {
+  const count = Math.ceil(bytes / partSize);
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || count <= 1) return [];
+  return Array.from({ length: count }, (_, index) => `${url}.part${index + 1}`);
+}
+
+/** How many bytes part `index` (one based) holds in a pack of `bytes`. */
+function partBytes(bytes, index, count, partSize = RUNTIME_PART_BYTES) {
+  return index < count ? partSize : bytes - partSize * (count - 1);
+}
+
+/**
+ * Download a split pack and join it into one file. Each part resumes on its own, so a connection
+ * that drops at 2.9 GB keeps the parts it already has instead of starting again. The caller
+ * verifies the joined file against the manifest hash before anything is unpacked.
+ */
+export async function downloadParts(
+  urls,
+  path,
+  {
+    bytes,
+    fetch: request = fetch,
+    signal,
+    save = true,
+    onData = () => {},
+    onStatus = () => {},
+    partSize = RUNTIME_PART_BYTES,
+  },
+) {
+  const joined = await lstat(path).catch(() => undefined);
+  if (joined?.isFile() && joined.size === bytes) return createReadStream(path);
+  await rm(path, { force: true });
+  for (const [index, url] of urls.entries()) {
+    signal?.throwIfAborted();
+    const partPath = `${path}.${index + 1}`;
+    const size = partBytes(bytes, index + 1, urls.length, partSize);
+    onStatus({
+      phase: 'downloading',
+      message: `Downloading Mute part ${index + 1} of ${urls.length}…`,
+    });
+    try {
+      const part = await resumableDownload(url, partPath, {
+        bytes: size,
+        fetch: request,
+        signal,
+        save,
+        onData,
+      });
+      let received = 0;
+      for await (const chunk of part.stream) received += chunk.length;
+      if (received !== size)
+        throw new Error(`Part ${index + 1} held ${received} bytes, not the ${size} it should be.`);
+    } catch (error) {
+      const status = error?.status ? ` HTTP ${error.status}` : '';
+      throw Object.assign(
+        new Error(`Mute could not download part ${index + 1} of ${urls.length}${status}.`),
+        { status: error?.status, part: index + 1, cause: error },
+      );
+    }
+  }
+  const out = createWriteStream(path, { mode: 0o600 });
+  try {
+    for (let index = 1; index <= urls.length; index += 1) {
+      const partPath = `${path}.${index}`;
+      await pipeline(createReadStream(partPath), out, { end: false });
+      await rm(partPath, { force: true });
+    }
+  } finally {
+    await new Promise((resolve) => out.end(resolve));
+  }
+  const total = (await lstat(path)).size;
+  if (total !== bytes)
+    throw new Error(
+      `The joined Mute runtime pack is ${total} bytes, not the ${bytes} it should be.`,
+    );
+  return createReadStream(path);
+}
+
 export async function resumableDownload(
   url,
   path,
@@ -690,13 +779,33 @@ function downloadRuntime(release, options) {
       const save =
         (await freeSpace(dirname(root), inspectDisk)) >=
         installSpace(release, reused) + BigInt(Math.max(0, total - saved));
-      download = await resumableDownload(url, partial, {
-        bytes: total,
-        fetch: options.fetch,
-        signal: downloadSignal,
-        save,
-        onData: alive,
-      });
+      try {
+        download = await resumableDownload(url, partial, {
+          bytes: total,
+          fetch: options.fetch,
+          signal: downloadSignal,
+          save,
+          onData: alive,
+        });
+      } catch (error) {
+        // A release asset is capped at 2 GiB and this pack is 3 GB, so the build ships it as
+        // Parts. A 404 on the single file is that split, not a missing release: the owner's
+        // First run failed here while the parts were published the whole time.
+        const parts = runtimePartUrls(url, total);
+        if (error?.status !== 404 || parts.length === 0) throw error;
+        if (!save)
+          throw new Error('There is not enough disk space for the Mute runtime on this computer.');
+        const joined = await downloadParts(parts, partial, {
+          bytes: total,
+          fetch: options.fetch,
+          signal: downloadSignal,
+          onData: alive,
+          onStatus,
+        });
+        download = { start: 0, interrupted: () => false };
+        joined.once('end', () => clearTimeout(timer));
+        return joined;
+      }
       download.stream.once('end', () => clearTimeout(timer));
       return download.stream;
     },

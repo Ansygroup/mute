@@ -37,11 +37,13 @@ import { copyBundleSource, copyEngineDependencies } from '../scripts/engine-depe
 import { copyEngineSource } from '../scripts/engine-source.mjs';
 import {
   assetHash,
+  downloadParts,
   ensureRuntimeAssets,
   findRuntimeAssets,
   installRuntimeArchive,
   openRuntimeAssets,
   runtimeCacheDirectory,
+  runtimePartUrls,
   seedRuntimeCache,
 } from '../runtime/assets.mjs';
 import {
@@ -6123,3 +6125,43 @@ setInterval(() => {}, 1000);`,
     assert.equal(holderExited, true, 'Expected holder process to exit on parent SIGKILL');
   },
 );
+
+test('a split runtime pack is fetched in parts and joined in order', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-parts-'));
+  const body = randomBytes(10);
+  const url = 'https://example.test/mute-Runtime-win32-x64.tar.gz';
+  const parts = runtimePartUrls(url, body.length, 4);
+  assert.deepEqual(parts, [`${url}.part1`, `${url}.part2`, `${url}.part3`]);
+  const sizes = [4, 4, 2];
+  const fake = async (target) => {
+    const index = parts.indexOf(String(target));
+    assert.notEqual(index, -1, `unexpected address ${target}`);
+    const from = index * 4;
+    return new Response(body.subarray(from, from + sizes[index]), { status: 200 });
+  };
+  const stream = await downloadParts(parts, join(dir, 'joined.download'), {
+    bytes: body.length,
+    fetch: fake,
+    partSize: 4,
+  });
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  assert.deepEqual(Buffer.concat(chunks), body);
+  assert.deepEqual(readFileSync(join(dir, 'joined.download')), body);
+  assert.equal(readdirSync(dir).filter((name) => name.includes('.part')).length, 0);
+});
+
+test('a missing part names the part and its status', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mute-parts-'));
+  const url = 'https://example.test/mute-Runtime-win32-x64.tar.gz';
+  const parts = runtimePartUrls(url, 10, 4);
+  const fake = async (target) => {
+    const index = parts.indexOf(String(target));
+    if (index === 1) return new Response('', { status: 404 });
+    return new Response(randomBytes(4), { status: 200 });
+  };
+  await assert.rejects(
+    downloadParts(parts, join(dir, 'joined.download'), { bytes: 10, fetch: fake, partSize: 4 }),
+    /part 2 of 3 HTTP 404/,
+  );
+});
