@@ -92,7 +92,11 @@ export function busyLineFor(retryAt: number | undefined, now = Date.now()): stri
 export function humanFailureText(reason: string, advised = false): string {
   if (providerToolRejection.test(reason)) return toolRejectionLine;
   if (misconfiguredConnection.test(reason)) return misconfiguredConnectionLine;
-  if (!advised && (rateLimited.test(reason) || busyProviders.test(reason)) && !usageCap.test(reason))
+  if (
+    !advised &&
+    (rateLimited.test(reason) || busyProviders.test(reason)) &&
+    !usageCap.test(reason)
+  )
     return busyLine;
   // Nothing the owner can act on is left once the transport's prefix is gone.
   return reason.replace(transportPrefix, '');
