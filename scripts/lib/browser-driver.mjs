@@ -153,6 +153,20 @@ export async function attachedSocketPath(port) {
   return `${socket.pathname}${socket.search}`;
 }
 
+/**
+ * The page a check should drive: a page, not a devtools target, and not the setup window the app
+ * Opens first. The setup page is replaced when the runtime is ready, and a session attached to it
+ * Dies with "Session with given id not found" the moment it goes.
+ */
+export function drivablePage(targetInfos = []) {
+  return targetInfos.find(
+    (target) =>
+      target.type === 'page' &&
+      !String(target.url).startsWith('devtools://') &&
+      !String(target.url).startsWith('nod-setup://'),
+  );
+}
+
 export async function openBrowser({
   outDir,
   redact,
@@ -255,26 +269,41 @@ export async function openBrowser({
 
   const cdp = await Cdp.open(port, browserPath);
 
+  // The app opens a setup page first and swaps it for its own page once the runtime is ready, so the
+  // First page target is not the one to drive: a session attached to the setup page dies with
+  // "Session with given id not found" the moment the swap happens, which is what release-verify run
+  // 50688172756 reported five seconds after the runtime was ready.
+  const appPage = async () => {
+    const deadline = Date.now() + 20_000;
+    let seen = [];
+    while (Date.now() < deadline) {
+      const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
+      seen = targetInfos.map((target) => `${target.type} ${target.url}`);
+      const page = drivablePage(targetInfos);
+      if (page) return page.targetId;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    throw new Error(`the app opened no page to drive: ${seen.join(', ') || 'no targets'}`);
+  };
   let targetId;
   if (attachTo) {
-    const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
-    const page = targetInfos.find(
-      (target) => target.type === 'page' && !String(target.url).startsWith('devtools://'),
-    );
-    if (!page)
-      throw new Error(
-        `the app opened no page to drive: ${targetInfos.map((target) => `${target.type} ${target.url}`).join(', ') || 'no targets'}`,
-      );
-    targetId = page.targetId;
+    targetId = await appPage();
   } else {
     ({ targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' }));
   }
-  const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+  let sessionId;
+  const attach = async (target) => {
+    ({ sessionId } = await cdp.send('Target.attachToTarget', { targetId: target, flatten: true }));
+  };
   const send = (method, params) => cdp.send(method, params, sessionId);
-  await send('Page.enable');
-  await send('Runtime.enable');
-  await send('Network.enable');
-  await send('Log.enable');
+  const enable = async () => {
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Network.enable');
+    await send('Log.enable');
+  };
+  await attach(targetId);
+  await enable();
 
   // What the page said and asked for, so a screen that never appears reports why instead of only
   // That it did not. Every line is redacted as it is kept, and the report guard in each check
@@ -323,11 +352,20 @@ export async function openBrowser({
   });
 
   async function evaluate(expression) {
-    const result = await send('Runtime.evaluate', {
-      expression,
-      returnByValue: true,
-      awaitPromise: true,
-    });
+    const run = () =>
+      send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    let result;
+    try {
+      result = await run();
+    } catch (error) {
+      // A page swap takes the session with it. Re-attach once to the page that is there now and run
+      // The same expression: a check that cannot survive the app replacing its own window measures
+      // The window it started with, not the one a person would type into.
+      if (!attachTo || !/Session with given id not found/.test(String(error?.message))) throw error;
+      await attach(await appPage());
+      await enable();
+      result = await run();
+    }
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text ?? 'evaluate failed');
     return result.result.value;
   }
