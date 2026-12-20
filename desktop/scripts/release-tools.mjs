@@ -134,9 +134,10 @@ export function run(
   });
 }
 
-// A registry answers 502 or a rate limit when it is busy, and one of those answers used to cost a
-// whole rebuild. The commands that talk to a registry are retried before the job is failed, and a
-// failure that is not the registry's is raised on the first attempt.
+// A registry answers 502 or a rate limit when it is busy.
+// One such answer used to cost a whole rebuild.
+// Registry commands are retried before the job is failed.
+// A failure that is not the registry's is raised on the first attempt.
 const registryFailure =
   /(?:unexpected status from GET request to https:\/\/[^\s]*registry|50[234] (?:Bad Gateway|Service Unavailable|Gateway Timeout)|429 Too Many Requests|TLS handshake timeout|i\/o timeout|connection reset by peer|net\/http: request canceled)/i;
 
