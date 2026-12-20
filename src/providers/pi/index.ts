@@ -966,10 +966,13 @@ export function createPiAgent(options: {
       // The SDK's streamSimple is synchronous, so a call cannot be claimed inside the guard: the
       // Turn's whole allowance is reserved here, in one statement, and spent from memory. The
       // Slots it does not use go back when the session closes, which is the end of the turn.
+      // A turn that belongs to no saved job is not limited by the job budget at all: the reserve
+      // Below only exists for a turn that has one, and the guard reads the same fact.
+      const jobLimited = Boolean(jobCalls && jobLeft);
       let jobReserved = 0;
       let jobSpent = 0;
       const releaseJobReservations = async () => {
-        if (!jobCalls || jobReserved <= jobSpent) return;
+        if (!jobCalls || !jobLimited || jobReserved <= jobSpent) return;
         await jobCalls.release(input.turnId, jobReserved - jobSpent).catch(() => {});
         jobReserved = jobSpent;
       };
@@ -986,8 +989,8 @@ export function createPiAgent(options: {
           if (brokenWorkspace) throw new Error(brokenWorkspace);
           // The reservation is the count: a call that never comes back still holds its slot, and
           // Two turns of one job cannot both take the last one.
-          if (jobCalls && jobSpent >= jobReserved) throw new JobBudgetSpent();
-          if (jobCalls) jobSpent += 1;
+          if (jobLimited && jobSpent >= jobReserved) throw new JobBudgetSpent();
+          if (jobLimited) jobSpent += 1;
           callBudget.spend();
           // A capped turn is a number the owner reads, so the count has to be traceable: this line
           // Says which attempt spent which slot. A turn died at nine calls while its log held five
