@@ -141,7 +141,7 @@ export function RulesSettings() {
             required
             maxLength={200}
             list={`${id}-actions`}
-            placeholder="NOD_schedule_create or any"
+            placeholder="any, or an exact action name"
             onChange={(event) => setAction(event.target.value)}
           />
           <datalist id={`${id}-actions`}>
