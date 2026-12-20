@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // The driver is a script rather than a typed module, so its shape is named here.
-const { attachedSocketPath } = (await import('../scripts/lib/browser-driver.mjs')) as {
+const { attachedSocketPath } = (await import('../scripts/lib/browser-driver.mjs')) as unknown as {
   attachedSocketPath: (port: number) => Promise<string>;
 };
 
