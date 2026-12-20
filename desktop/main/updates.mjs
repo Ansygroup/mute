@@ -17,6 +17,15 @@ function versionParts(value) {
   return parts;
 }
 
+// Our releases are tagged `mute-v0.10.13`, and the version is what follows the `-v`. Stripping a
+// Fixed number of characters left the `v` in place, so every check refused the version it had just
+// Read: "The desktop update version is invalid: \"v0.10.13\"", twice a minute, on every launch.
+function tagVersion(tag) {
+  const match = /-v(\d+\.\d+\.\d+)$/.exec(String(tag));
+  if (!match) throw new Error(`The desktop update tag is invalid: ${JSON.stringify(tag)}.`);
+  return match[1];
+}
+
 function compareVersions(left, right) {
   const a = versionParts(left);
   const b = versionParts(right);
@@ -116,7 +125,7 @@ async function githubReleaseTag(repository, name, request, signal) {
     !/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(tag)
   )
     throw new Error('The latest desktop release is invalid.');
-  versionParts(tag.slice(5));
+  versionParts(tagVersion(tag));
   return tag;
 }
 
@@ -165,7 +174,7 @@ export function createUpdateSource({
       versionParts(currentVersion);
       const tag = await githubReleaseTag(repository, name, request, signal);
       if (!tag) return undefined;
-      const version = tag.slice(5);
+      const version = tagVersion(tag);
       if (compareVersions(version, currentVersion) <= 0) return undefined;
       return {
         tag,
@@ -348,9 +357,9 @@ export function createUpdateSource({
         (release) =>
           release?.draft === false &&
           /^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(release.tag_name) &&
-          compareVersions(release.tag_name.slice(5), currentVersion) > 0,
+          compareVersions(tagVersion(release.tag_name), currentVersion) > 0,
       )
-      .sort((a, b) => compareVersions(b.tag_name.slice(5), a.tag_name.slice(5)));
+      .sort((a, b) => compareVersions(tagVersion(b.tag_name), tagVersion(a.tag_name)));
     let failure;
     for (const listed of newer.slice(0, 3)) {
       try {
@@ -388,7 +397,7 @@ export function createUpdateSource({
       },
       latest: (currentVersion, signal) =>
         newest(currentVersion, signal, async (release) => {
-          const version = release.tag_name.slice(5);
+          const version = tagVersion(release.tag_name);
           const manifest = await getAsset(release, 'release-win32-x64.json', signal);
           if (
             manifest.version !== version ||
@@ -423,7 +432,7 @@ export function createUpdateSource({
     latest: (currentVersion, signal) =>
       newest(currentVersion, signal, async (release) => {
         const manifest = await getAsset(release, metadataName('release'), signal);
-        const version = release.tag_name.slice(5);
+        const version = tagVersion(release.tag_name);
         if (
           manifest.version !== version ||
           manifest.platform !== platform ||

@@ -13327,3 +13327,38 @@ test('a packaged build opens a debug port only when MUTE_DEBUG_PORT asks for one
     });
   }
 });
+
+test('the update check reads the tag this project publishes, and refuses the verify tag', async () => {
+  const base = 'https://github.com/Ansygroup/mute/releases';
+  const tag = 'mute-v0.10.13';
+  const sha = 'e'.repeat(64);
+  const alias = `${base}/latest/download/release-win32-x64.json`;
+  const manifestUrl = `${base}/download/${tag}/release-win32-x64.json`;
+  const cdn = 'https://release-assets.githubusercontent.com/fixture/mute';
+  const manifest = {
+    version: '0.10.13',
+    platform: 'win32-x64',
+    source: 'a'.repeat(40),
+    installer: { file: 'mute-Setup-x64.exe', bytes: 336405465, sha256: sha },
+    runtime: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: 3006348194, sha256: sha },
+  };
+  let redirect = manifestUrl;
+  const windows = createUpdateSource({
+    os: 'win32',
+    fetch: async (url) => {
+      if (url === alias)
+        return new Response(null, { status: 302, headers: { location: redirect } });
+      if (url === manifestUrl)
+        return new Response(null, { status: 302, headers: { location: cdn } });
+      if (url === cdn) return Response.json(manifest);
+      assert.fail(`Unexpected release request ${url}`);
+    },
+  });
+  const update = await windows.latest('0.10.12');
+  assert.equal(update.version, '0.10.13');
+  assert.equal(update.installer.url, `${base}/download/${tag}/mute-Setup-x64.exe`);
+  assert.equal(update.runtime.url, `${base}/download/${tag}/mute-Runtime-win32-x64.tar.gz`);
+  assert.equal(await windows.latest('0.10.13'), undefined);
+  redirect = `${base}/download/verify/mute-v0.10.13/release-win32-x64.json`;
+  await assert.rejects(windows.latest('0.10.12'), /latest desktop release is invalid/);
+});
