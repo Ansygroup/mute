@@ -12,6 +12,9 @@
   box-shadow: var(--shadow-menu);
   color: var(--foreground);
   font-size: 13px;
+  /* The panel is its own container so the two columns answer to the width it actually got,
+     which inside a popover is not the width of the window. */
+  container-type: inline-size;
 }
 .request-panel-head {
   display: flex;
@@ -113,7 +116,7 @@
   gap: 18px;
   align-items: start;
 }
-@media (max-width: 720px) {
+@container (max-width: 520px) {
   .request-body {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -230,7 +233,7 @@
   border-left: 1px solid var(--border);
   font-size: 12px;
 }
-@media (max-width: 720px) {
+@container (max-width: 520px) {
   .request-facts {
     padding-left: 0;
     padding-top: 12px;
@@ -296,4 +299,20 @@
   margin: 0;
   color: var(--error);
   font-size: 12px;
+}
+
+/* Opened from the Work panel, for a request the task line is not carrying. */
+.request-peek {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.18);
+}
+.request-peek-body {
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  border-radius: 18px;
 }

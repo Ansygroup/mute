@@ -111,6 +111,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 6px;
   align-items: baseline;
+  box-sizing: border-box;
   width: 100%;
   padding: 5px 6px;
   border: 0;
@@ -135,14 +136,23 @@
   white-space: nowrap;
 }
 .work-meta {
+  max-width: 72px;
+  overflow: hidden;
   color: var(--muted-foreground);
   font-size: 11px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .work-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  background: var(--gray-40);
+}
+.work-dot[data-state='Working'] {
+  background: var(--accent);
+}
+.work-dot[data-state='Queued'] {
   background: var(--gray-40);
 }
 .work-dot[data-state='needs_you'] {

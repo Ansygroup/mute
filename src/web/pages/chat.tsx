@@ -22,6 +22,7 @@ import type {
   Message,
   MessageHistoryPage,
   SubmitMessageResponse,
+  Task,
 } from '../../shared/contracts';
 import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
@@ -61,7 +62,7 @@ import { NodGlyph, Rise, prefersReducedMotion } from '../components/motion';
 import { trimNotice } from '../../shared/trim-notice.ts';
 import { LiveLine } from '../components/live-line';
 import { TaskChip, TaskLine } from '../components/task-stack';
-import { RequestPanel } from '../components/request-panel';
+import { RequestPanel, RequestPeek } from '../components/request-panel';
 import { WorkPanel } from '../components/work-panel';
 import { recordingSource } from '../lib/recording';
 import { money } from '../lib/money';
@@ -845,6 +846,7 @@ export function Chat({
   ];
   const live = state.activity ?? [];
   const [workOpen, setWorkOpen] = useState(false);
+  const [peek, setPeek] = useState<Task | null>(null);
   const workCount = (state.tasks ?? []).filter(
     (task) => task.status === 'needs_you' || task.status === 'working',
   ).length;
@@ -2394,10 +2396,30 @@ export function Chat({
           open={workOpen}
           onClose={() => setWorkOpen(false)}
           onOpenTask={(id) => {
-            window.dispatchEvent(new CustomEvent('nod:open-task', { detail: { taskId: id } }));
             setWorkOpen(false);
+            const task = (state.tasks ?? []).find((entry) => entry.id === id);
+            if (!task) return;
+            // The task line carries what is running or waiting on him; anything else opens here.
+            const carried =
+              Boolean(task.messageId) &&
+              (task.status === 'queued' ||
+                task.status === 'working' ||
+                task.status === 'needs_you' ||
+                live.some((item) => item.taskId === id));
+            if (carried) {
+              window.dispatchEvent(new CustomEvent('nod:open-task', { detail: { taskId: id } }));
+              return;
+            }
+            setPeek(task);
           }}
         />
+        {peek && (
+          <RequestPeek
+            task={peek}
+            live={live.find((item) => item.taskId === peek.id)}
+            onClose={() => setPeek(null)}
+          />
+        )}
         <div
           className="conversation-scroll"
           ref={scroll}

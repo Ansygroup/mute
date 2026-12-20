@@ -83,6 +83,20 @@ export function RequestPanel({
   const index = Math.min(task.stepIndex ?? 0, steps.length);
   const phase = currentPhase(task);
   const phaseAt = phase ? phases.indexOf(phase) : -1;
+  const finished = task.status === 'done';
+  const over = finished || task.status === 'failed' || task.status === 'cancelled';
+  const footNote =
+    task.status === 'needs_you'
+      ? 'Waiting on you'
+      : finished
+        ? 'Finished'
+        : task.status === 'failed'
+          ? 'Stopped short'
+          : task.status === 'cancelled'
+            ? 'Stopped'
+            : task.status === 'waiting' || task.status === 'scheduled'
+              ? 'Waiting'
+              : 'Mute is on it';
 
   useEffect(() => {
     if (!steps.length) return;
@@ -137,18 +151,21 @@ export function RequestPanel({
 
       {phase && (
         <ol className="request-phases" aria-label="Where this request is">
-          {phases.map((name, at) => (
-            <li
-              key={name}
-              data-state={at < phaseAt ? 'done' : at === phaseAt ? 'current' : 'todo'}
-              aria-current={at === phaseAt ? 'step' : undefined}
-            >
-              <span className="request-phase-dot" aria-hidden="true">
-                {at < phaseAt && <Check size={9} strokeWidth={3} />}
-              </span>
-              {name}
-            </li>
-          ))}
+          {phases.map((name, at) => {
+            const done = finished || at < phaseAt;
+            return (
+              <li
+                key={name}
+                data-state={done ? 'done' : at === phaseAt ? 'current' : 'todo'}
+                aria-current={at === phaseAt ? 'step' : undefined}
+              >
+                <span className="request-phase-dot" aria-hidden="true">
+                  {done && <Check size={9} strokeWidth={3} />}
+                </span>
+                {name}
+              </li>
+            );
+          })}
         </ol>
       )}
 
@@ -165,7 +182,9 @@ export function RequestPanel({
                       {at < index && <Check size={10} strokeWidth={3} />}
                     </span>
                     <span className="request-step-title">{step}</span>
-                    {time && <time className="request-step-time">{formatTime(time, format)}</time>}
+                    {at < index && time && (
+                      <time className="request-step-time">{formatTime(time, format)}</time>
+                    )}
                   </li>
                 );
               })}
@@ -233,32 +252,32 @@ export function RequestPanel({
       </div>
 
       <footer className="request-panel-foot">
-        <span className="request-foot-note">
-          {task.status === 'needs_you' ? 'Waiting on you' : `Mute is on it`}
-        </span>
+        <span className="request-foot-note">{footNote}</span>
         <span className="request-actions">
-          {onReply && task.status !== 'needs_you' && (
+          {onReply && !over && task.status !== 'needs_you' && (
             <button type="button" onClick={onReply}>
               Reply
             </button>
           )}
-          <button
-            type="button"
-            disabled={stopping}
-            onClick={async () => {
-              setStopping(true);
-              setError('');
-              try {
-                await post(`/api/tasks/${task.id}/stop`);
-              } catch (cause) {
-                setError(errorMessage(cause));
-              } finally {
-                setStopping(false);
-              }
-            }}
-          >
-            {stopping ? 'Stopping…' : 'Stop'}
-          </button>
+          {!over && (
+            <button
+              type="button"
+              disabled={stopping}
+              onClick={async () => {
+                setStopping(true);
+                setError('');
+                try {
+                  await post(`/api/tasks/${task.id}/stop`);
+                } catch (cause) {
+                  setError(errorMessage(cause));
+                } finally {
+                  setStopping(false);
+                }
+              }}
+            >
+              {stopping ? 'Stopping…' : 'Stop'}
+            </button>
+          )}
         </span>
       </footer>
       {error && (
@@ -267,5 +286,41 @@ export function RequestPanel({
         </p>
       )}
     </article>
+  );
+}
+
+/**
+ * A request opened from somewhere that is not the chat's task line, such as the Work panel.
+ * The task line only carries tasks that are running or waiting on him, so a request that is
+ * parked or scheduled opens here instead, with the same panel and the same facts.
+ */
+export function RequestPeek({
+  task,
+  live,
+  onClose,
+}: {
+  task: Task;
+  live?: Activity;
+  onClose(): void;
+}) {
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [onClose]);
+  return (
+    <div className="request-peek" role="presentation" onClick={onClose}>
+      <div
+        className="request-peek-body"
+        role="dialog"
+        aria-modal="true"
+        aria-label={task.title}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <RequestPanel task={task} live={live} onClose={onClose} />
+      </div>
+    </div>
   );
 }
