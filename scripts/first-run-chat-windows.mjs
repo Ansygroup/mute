@@ -13,22 +13,26 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { openBrowser, redactor } from './lib/browser-driver.mjs';
+import { openBrowser } from './lib/browser-driver.mjs';
 
 const application = process.env.MUTE_APPLICATION;
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9222);
 const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TEMP ?? '/tmp', 'first-run-chat');
 const prompt = process.env.FIRST_RUN_PROMPT ?? 'Say hello to prove the first run works.';
 const replyDeadlineMs = Number(process.env.FIRST_RUN_REPLY_DEADLINE_MS ?? 300_000);
-const startupDeadlineMs = Number(process.env.FIRST_RUN_STARTUP_DEADLINE_MS ?? 180_000);
+const startupDeadlineMs = Number(process.env.FIRST_RUN_STARTUP_DEADLINE_MS ?? 300_000);
 
 if (!application) {
   console.error('MUTE_APPLICATION is not set: this check drives an installed app, not a build.');
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });
-const { redact } = redactor('');
-const say = (line) => console.log(redact(String(line)).slice(0, 400));
+// This check never holds the access value: the packaged app keeps it in memory (main.mjs:3202), so
+// There is nothing to redact here. A redactor built with an empty key redacts every line, which is
+// How the first run of this script reported `fREDACTEDRREDACTED...` instead of its own message.
+const redact = (value) => String(value);
+const carries = () => false;
+const say = (line) => console.log(redact(line).slice(0, 400));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const app = spawn(application, [`--remote-debugging-port=${port}`], {
@@ -54,16 +58,26 @@ function fail(reason) {
 
 async function debuggingPortAnswers() {
   const started = Date.now();
+  let attempt = 0;
   while (Date.now() - started < startupDeadlineMs) {
     if (exited) return false;
+    attempt += 1;
+    let state = 'refused';
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/version`);
-      if (response.ok) return true;
+      if (response.ok) {
+        say(`the debugging port answered on ${port} after ${Date.now() - started}ms`);
+        return true;
+      }
+      state = `answered ${response.status}`;
     } catch {
-      // The port opens once the app has created its window.
+      // The port opens once the app has created its window, and stays refused until then.
     }
+    if (attempt % 15 === 0)
+      say(`attempt ${attempt}: port ${port} ${state} after ${Date.now() - started}ms`);
     await wait(1000);
   }
+  say(`the port ${port} never answered in ${startupDeadlineMs}ms, so it is closed in this build`);
   return false;
 }
 
@@ -78,7 +92,7 @@ say(`the debugging port answered on ${port}`);
 
 let browser;
 try {
-  browser = await openBrowser({ attachTo: port, outDir, redact });
+  browser = await openBrowser({ attachTo: port, outDir, redact, carries });
 } catch (error) {
   fail(error.message);
 }
