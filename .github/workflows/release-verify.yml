@@ -10,11 +10,12 @@ on:
         description: 'Release tag, for example mute-v0.10.10'
         required: true
         type: string
-  # A tag push starts this run without needing the Actions permission a dispatch does. The suffix
-  # Is stripped in the job, so `mute-v0.10.10-verify` checks the `mute-v0.10.10` release.
+  # A tag push starts this run without needing the Actions permission a dispatch does. The prefix
+  # Is what keeps the release build out of it: `windows-build` runs on `mute-v*`, and `verify/` does
+  # Not match that pattern, so `verify/mute-v0.10.10` checks the release without rebuilding it.
   push:
     tags:
-      - 'mute-v*-verify'
+      - 'verify/mute-v*'
 permissions:
   contents: read
 jobs:
@@ -28,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           $event = '${{ github.event_name }}'
-          $tag = if ($event -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' -replace '-verify$', '' }
+          $tag = if ($event -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' -replace '^verify/', '' }
           if (-not $tag) { throw 'No tag to verify.' }
           Write-Host "verifying release $tag from a $event"
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
