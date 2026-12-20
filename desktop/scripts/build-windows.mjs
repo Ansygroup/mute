@@ -7,7 +7,13 @@ import { assetHash } from '../runtime/assets.mjs';
 import { copyBundleSource, copyEngineDependencies } from './engine-dependencies.mjs';
 import { buildDesktopUI } from './build-ui.mjs';
 import { copyPostgres } from './postgres-binaries.mjs';
-import { copyAgentDesktop, desktopBuildOptions, hardenElectron, run } from './release-tools.mjs';
+import {
+  assertReleaseTag,
+  copyAgentDesktop,
+  desktopBuildOptions,
+  hardenElectron,
+  run,
+} from './release-tools.mjs';
 import { signWindowsFiles, windowsCodeFiles } from './windows-signing.mjs';
 
 if (process.platform !== 'win32' || process.arch !== 'x64')
@@ -72,6 +78,7 @@ console.log('Windows transport built.');
 configuration.version = process.env.NOD_DESKTOP_VERSION || configuration.version;
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(configuration.version))
   throw new Error('The Windows release version is invalid.');
+assertReleaseTag({ tag: process.env.GITHUB_REF_NAME, version: configuration.version });
 manifest.releaseTag = `mute-v${configuration.version}`;
 const electronVersion = configuration.devDependencies.electron;
 configuration.nodBuild = {
