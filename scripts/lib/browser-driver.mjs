@@ -212,7 +212,9 @@ export async function openBrowser({
 
   const failures = [];
   const attemptsStartedAt = Date.now();
-  let launched = attachTo ? { ok: true, chrome: undefined, profile: undefined, port: attachTo, browserPath: undefined } : undefined;
+  let launched = attachTo
+    ? { ok: true, chrome: undefined, profile: undefined, port: attachTo, browserPath: undefined }
+    : undefined;
   for (let attempt = 1; attempt <= launchAttempts && !launched; attempt++) {
     const result = await launch();
     if (result.ok) launched = result;
