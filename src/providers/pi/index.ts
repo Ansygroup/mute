@@ -683,10 +683,12 @@ export function createPiAgent(options: {
   ownOrigin?: string;
   createSession?: typeof createAgentSession;
   traces?: ModelTraces;
-  /** The job's call budget: reserve one call before each model call, and read what is left. */
+  /** The job's call budget: the turn's allowance is reserved up front and given back at the end. */
   jobCalls?: {
     claim(turnId: string): Promise<boolean>;
     remaining(turnId: string): Promise<{ cap: number; stop: 'none' | 'job' | 'pool' } | undefined>;
+    reserve(turnId: string, count: number): Promise<number>;
+    release(turnId: string, count: number): Promise<void>;
   };
 }): Agent {
   configureWebAccess(options.configRoot ?? join(tmpdir(), 'nod-pi'));
@@ -961,9 +963,21 @@ export function createPiAgent(options: {
       // So every fallback attempt left without the budget and without the tool_choice rule:
       // Measured 2026-12-15, the turn died on `Tool choice is none` from the fallback provider.
       const jobCalls = options.jobCalls;
+      // The SDK's streamSimple is synchronous, so a call cannot be claimed inside the guard: the
+      // Turn's whole allowance is reserved here, in one statement, and spent from memory. The
+      // Slots it does not use go back when the session closes, which is the end of the turn.
+      let jobReserved = 0;
+      let jobSpent = 0;
+      const releaseJobReservations = async () => {
+        if (!jobCalls || jobReserved <= jobSpent) return;
+        await jobCalls.release(input.turnId, jobReserved - jobSpent).catch(() => {});
+        jobReserved = jobSpent;
+      };
+      if (jobCalls && jobLeft && jobLeft.stop === 'none')
+        jobReserved = await jobCalls.reserve(input.turnId, Math.min(callCap, jobLeft.cap));
       const guard =
         (inner: typeof runtime.streamSimple): typeof runtime.streamSimple =>
-        async (target, context, options) => {
+        (target, context, options) => {
           // A workspace that could not stop its own command is not going to answer the next tool
           // Call either: every later call throws "Restart Mute before continuing". Asking the model
           // Again spends the free tier's one call to learn nothing, and the owner then reads a
@@ -972,7 +986,8 @@ export function createPiAgent(options: {
           if (brokenWorkspace) throw new Error(brokenWorkspace);
           // The reservation is the count: a call that never comes back still holds its slot, and
           // Two turns of one job cannot both take the last one.
-          if (jobCalls && !(await jobCalls.claim(input.turnId))) throw new JobBudgetSpent();
+          if (jobCalls && jobSpent >= jobReserved) throw new JobBudgetSpent();
+          if (jobCalls) jobSpent += 1;
           callBudget.spend();
           // A capped turn is a number the owner reads, so the count has to be traceable: this line
           // Says which attempt spent which slot. A turn died at nine calls while its log held five
@@ -2024,6 +2039,7 @@ export function createPiAgent(options: {
         unsubscribe();
         session.dispose();
         active.delete(session);
+        await releaseJobReservations();
       };
       const dispose = async () => {
         if (!input.parentRunId) turnModels.delete(input.turnId);

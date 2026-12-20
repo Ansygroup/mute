@@ -53,6 +53,36 @@ export const claimSql = `
          < $4::int
   RETURNING id`;
 
+/**
+ * The same limits as `claimSql`, for the whole allowance a turn reserves up front. The row
+ * number `n` is what keeps the statement honest: it stops at the job's budget and at the day's
+ * pool instead of taking every slot asked for.
+ */
+export const reserveSql = `
+  INSERT INTO job_calls(owner_id, task_id, turn_id)
+  SELECT $1, u.task_id, u.id
+    FROM turns u, generate_series(1, $5::int) AS n
+   WHERE u.id = $2::uuid
+     AND u.owner_id = $1
+     AND u.task_id IS NOT NULL
+     AND (SELECT count(*) FROM job_calls c WHERE c.task_id = u.task_id) + n
+         <= COALESCE((SELECT t.call_budget FROM tasks t WHERE t.id = u.task_id), 0)
+     AND (SELECT count(*) FROM job_calls d
+           WHERE d.owner_id = $1
+             AND d.at >= date_trunc('day', now() AT TIME ZONE COALESCE($3::text,'UTC'))
+                          AT TIME ZONE COALESCE($3::text,'UTC')) + n
+         <= $4::int
+  RETURNING id`;
+
+/** The reservations a turn did not spend, newest first, so a finished turn leaves no trace. */
+export const releaseSql = `
+  DELETE FROM job_calls
+   WHERE id IN (
+     SELECT id FROM job_calls
+      WHERE owner_id = $1 AND turn_id = $2::uuid
+      ORDER BY at DESC
+      LIMIT $3::int)`;
+
 export const spentForTaskSql = `SELECT count(*)::int AS calls FROM job_calls WHERE task_id=$1`;
 
 export const poolSpentSql = `
@@ -130,6 +160,28 @@ export function createJobCalls(options: {
         spent: Number(row.spent ?? 0),
         poolRemaining: poolLimit - (await poolSpent()),
       });
+    },
+    /**
+     * Reserve `count` calls for this turn at once, so a turn that needs several calls does not
+     * race another turn for the last slot. Only what the job and the day still hold is granted,
+     * and the unused part goes back with `release` when the turn ends.
+     */
+    async reserve(turnId: string, count: number): Promise<number> {
+      if (count < 1) return 0;
+      await ready();
+      const inserted = await pool.query(reserveSql, [
+        ownerId,
+        turnId,
+        options.timeZone ?? null,
+        poolLimit,
+        count,
+      ]);
+      return inserted.rows.length;
+    },
+    /** Give back the reservations a turn did not spend. */
+    async release(turnId: string, count: number): Promise<void> {
+      if (count < 1) return;
+      await pool.query(releaseSql, [ownerId, turnId, count]);
     },
     async spentFor(taskId: string): Promise<number> {
       await ready();
