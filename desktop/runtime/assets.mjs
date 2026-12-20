@@ -751,7 +751,7 @@ export async function resumableDownload(
   };
 }
 
-function downloadRuntime(release, options) {
+export function downloadRuntime(release, options) {
   const {
     onStatus = () => {},
     signal,
@@ -792,12 +792,11 @@ function downloadRuntime(release, options) {
       const save =
         (await freeSpace(dirname(root), inspectDisk)) >=
         installSpace(release, reused) + BigInt(Math.max(0, total - saved));
-      // The pack's size decides where it comes from, not a guess at the single-file address: a
-      // Pack larger than one release asset can hold is published as parts, so that address does
-      // Not exist. On 2026-12-20 the first run asked for it anyway and the answer did not match
-      // The fallback's expectation, so the download failed while both parts were published.
+      // The manifest's size decides the address, and every failure says which branch ran: a run
+      // On 2026-12-20 failed the first-run download while both parts were published, and the log
+      // Could not say whether the single address or the parts were asked for.
       const parts = runtimePartUrls(url, total);
-      if (parts.length > 1) {
+      const fromParts = async () => {
         if (!save)
           throw new Error('There is not enough disk space for the Mute runtime on this computer.');
         const joined = await downloadParts(parts, partial, {
@@ -809,16 +808,39 @@ function downloadRuntime(release, options) {
         });
         joined.once('end', () => clearTimeout(timer));
         return joined;
+      };
+      const fromFile = async () => {
+        const single = await resumableDownload(url, partial, {
+          bytes: total,
+          fetch: options.fetch,
+          signal: downloadSignal,
+          save,
+          onData: alive,
+        });
+        single.stream.once('end', () => clearTimeout(timer));
+        return single.stream;
+      };
+      try {
+        // A pack larger than one release asset can hold is published as parts, so the single-file
+        // Address cannot exist. A 404 from either address falls through to the other, because the
+        // Manifest is what says how the pack was published.
+        if (parts.length > 1) {
+          try {
+            return await fromParts();
+          } catch (error) {
+            if (error?.status !== 404) throw error;
+            return await fromFile();
+          }
+        }
+        try {
+          return await fromFile();
+        } catch (error) {
+          if (error?.status !== 404 || parts.length === 0) throw error;
+          return await fromParts();
+        }
+      } catch (error) {
+        throw Object.assign(error, { total, parts: parts.length });
       }
-      download = await resumableDownload(url, partial, {
-        bytes: total,
-        fetch: options.fetch,
-        signal: downloadSignal,
-        save,
-        onData: alive,
-      });
-      download.stream.once('end', () => clearTimeout(timer));
-      return download.stream;
     },
     {
       message: setupMessage,
