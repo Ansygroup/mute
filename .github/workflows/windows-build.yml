@@ -84,6 +84,31 @@ jobs:
           NOD_RUNTIME_ASSETS: ${{ github.workspace }}\.local\windows-runtime-assets
           NOD_NSIS: C:\Program Files (x86)\NSIS\makensis.exe
         run: pnpm run desktop:windows:build
+      - name: Check the package carries the checkout's own files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Nothing in this job compared what the packager copied against the checkout, so a stale
+          # Copy could ship under the current version. Both sides are hashed and compared here.
+          $pairs = @(
+            @{ name = 'main.mjs'; source = 'desktop/main/main.mjs'; packaged = 'resources/app/main/main.mjs' },
+            @{ name = 'assets.mjs'; source = 'desktop/runtime/assets.mjs'; packaged = 'resources/engine/desktop/runtime/assets.mjs' }
+          )
+          $application = Get-ChildItem -Path dist/windows -Recurse -Filter 'mute.exe' -File | Select-Object -First 1
+          if (-not $application) { throw 'The packaged app was not found under dist/windows, so nothing can be compared.' }
+          $root = Split-Path $application.FullName -Parent
+          Write-Host "packaged app: $root"
+          $stale = @()
+          foreach ($pair in $pairs) {
+            $checkout = (Get-FileHash -Algorithm SHA256 -Path $pair.source).Hash.ToLower()
+            $copy = Join-Path $root $pair.packaged
+            if (-not (Test-Path $copy)) { throw "The package has no $($pair.packaged)." }
+            $built = (Get-FileHash -Algorithm SHA256 -Path $copy).Hash.ToLower()
+            Write-Host "$($pair.name) checkout=$checkout packaged=$built"
+            if ($checkout -ne $built) { $stale += $pair.name }
+          }
+          if ($stale.Count -gt 0) { throw "The package carries files that are not the checkout ($($stale -join ', ')), so a stale build would ship." }
+          Write-Host 'The package carries the checkout: every hashed file matches.'
       - name: Show what was built
         shell: pwsh
         run: Get-ChildItem dist/windows | Select-Object Name, Length

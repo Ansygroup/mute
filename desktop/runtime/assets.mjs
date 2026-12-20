@@ -692,34 +692,45 @@ export async function resumableDownload(
     }
     return response;
   }
+  // The first answer is awaited here rather than on the first read of the stream. A 404 or a
+  // Refused connection has to be thrown where the caller can still choose another address: while
+  // It was thrown from inside the stream, the caller already held a stream and every fallback was
+  // Decided against an attempt that had not started.
+  let response;
+  let resumed = false;
+  let received = 0;
+  try {
+    response = await respond(start > 0);
+    resumed =
+      response?.status === 206 &&
+      response.headers.get('content-range') === `bytes ${start}-${bytes - 1}/${bytes}`;
+    if (start && !resumed && [206, 416].includes(response?.status)) {
+      await response.body?.cancel();
+      response = await respond(false);
+    }
+    if (!response?.ok || !response.body || (response.status === 206 && !resumed)) {
+      await response?.body?.cancel();
+      // A first run that fails here has to say what it needed and what to do about it: the
+      // Owner saw only "unavailable, try again" while the pack was 3 GB and the connection
+      // Was the thing that had to hold.
+      throw Object.assign(
+        new Error(
+          `Mute needs ${(bytes / 1e9).toFixed(1)} GB for its runtime and could not download it${
+            response?.status ? ` (HTTP ${response.status})` : ''
+          }. Check the connection, then try again.`,
+        ),
+        { status: response?.status, url },
+      );
+    }
+  } catch (error) {
+    Object.assign(error, { url, received });
+    throw error;
+  }
   async function* network() {
-    let received = 0;
     try {
-      let response = await respond(start > 0);
-      const resumed =
-        response?.status === 206 &&
-        response.headers.get('content-range') === `bytes ${start}-${bytes - 1}/${bytes}`;
-      if (start && !resumed && [206, 416].includes(response?.status)) {
-        await response.body?.cancel();
-        response = await respond(false);
-      }
-      if (!response?.ok || !response.body || (response.status === 206 && !resumed)) {
-        await response?.body?.cancel();
-        // A first run that fails here has to say what it needed and what to do about it: the
-        // Owner saw only "unavailable, try again" while the pack was 3 GB and the connection
-        // Was the thing that had to hold.
-        throw Object.assign(
-          new Error(
-            `Mute needs ${(bytes / 1e9).toFixed(1)} GB for its runtime and could not download it${
-              response?.status ? ` (HTTP ${response.status})` : ''
-            }. Check the connection, then try again.`,
-          ),
-          { status: response?.status, url },
-        );
-      }
       let skip = resumed ? 0 : start;
       for await (const chunk of response.body) {
-        onData();
+        onData(chunk.length);
         const data = chunk.subarray(Math.min(skip, chunk.length));
         skip -= chunk.length - data.length;
         received += data.length;
@@ -749,6 +760,138 @@ export async function resumableDownload(
     stream: Readable.from(whole(), { objectMode: false }),
     interrupted: () => interrupted || Boolean(signal?.aborted),
   };
+}
+
+/**
+ * Download one published asset from the address the release serves it at: one file, or the parts a
+ * pack larger than a release asset is split into. The manifest's byte count decides which shape is
+ * expected first, and a 404 from either falls through to the other, because the address that does
+ * not exist cannot be the end of the download. Every failure names the size and the shape tried.
+ */
+export async function downloadAsset(
+  { url, bytes },
+  path,
+  {
+    fetch: request,
+    signal,
+    save = true,
+    onData = () => {},
+    onStatus = () => {},
+    partSize = RUNTIME_PART_BYTES,
+  } = {},
+) {
+  const parts = runtimePartUrls(url, bytes, partSize);
+  const fromParts = async () => {
+    if (!save)
+      throw new Error('There is not enough disk space for the Mute runtime on this computer.');
+    const joined = await downloadParts(parts, path, {
+      bytes,
+      fetch: request,
+      signal,
+      onData,
+      onStatus,
+      partSize,
+    });
+    return { start: 0, stream: joined, interrupted: () => false };
+  };
+  const fromFile = () => resumableDownload(url, path, { bytes, fetch: request, signal, onData });
+  try {
+    if (parts.length > 1) {
+      try {
+        return await fromParts();
+      } catch (error) {
+        // A release can publish the whole file instead of the parts the size implies. The 404 is
+        // Thrown by the awaited attempt, so this fallback is decided before any stream is handed
+        // Out and the caller cannot end up reading an address that was never there.
+        if (error?.status !== 404) throw error;
+      }
+    }
+    return await fromFile();
+  } catch (error) {
+    throw Object.assign(error, { total: bytes, parts: parts.length });
+  }
+}
+
+/**
+ * Download one published asset and refuse it unless it arrives whole and hashes to what the
+ * manifest says. The address is chosen by `downloadAsset`, so a pack published in parts and a
+ * pack published as one file are both downloaded the same way.
+ */
+export async function downloadVerified(
+  { url, bytes, sha256 },
+  path,
+  {
+    signal,
+    fetch: request,
+    onProgress = () => {},
+    stallTimeout = 5 * 60_000,
+    partSize = RUNTIME_PART_BYTES,
+  } = {},
+) {
+  signal?.throwIfAborted();
+  const saved = await lstat(path).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (saved?.isFile() && saved.size === bytes) {
+    if ((await assetHash(path, signal)) === sha256) {
+      onProgress(1);
+      return;
+    }
+    await rm(path, { force: true });
+  }
+  const stalled = new AbortController();
+  const downloadSignal = AbortSignal.any([...(signal ? [signal] : []), stalled.signal]);
+  let timer;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => stalled.abort(new Error('The Mute download stopped receiving data.')),
+      stallTimeout,
+    );
+    timer.unref?.();
+  };
+  const hash = createHash('sha256');
+  const estimate = timeLeft();
+  let received = 0;
+  let reported = 0;
+  let oversized = false;
+  let interrupted = () => false;
+  const progress = () => {
+    if (Date.now() - reported <= 250) return;
+    reported = Date.now();
+    onProgress(received / bytes, estimate(received, bytes - received));
+  };
+  try {
+    alive();
+    const source = await downloadAsset({ url, bytes }, path, {
+      fetch: request,
+      signal: downloadSignal,
+      partSize,
+      onData: (length = 0) => {
+        received += length;
+        oversized ||= received > bytes;
+        alive();
+        progress();
+      },
+    });
+    interrupted = source.interrupted;
+    const check = new Writable({
+      write(chunk, encoding, callback) {
+        hash.update(chunk);
+        callback(oversized ? new Error('The Mute download is larger than expected.') : null);
+      },
+    });
+    await pipeline(source.stream, check, { signal: downloadSignal });
+    if (received !== bytes || hash.digest('hex') !== sha256)
+      throw new Error('The Mute download failed its integrity check. Try again.');
+    onProgress(1);
+  } catch (error) {
+    if (!interrupted()) await rm(path, { force: true });
+    if (stalled.signal.aborted) throw stalled.signal.reason;
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function downloadRuntime(release, options) {
@@ -792,55 +935,18 @@ export function downloadRuntime(release, options) {
       const save =
         (await freeSpace(dirname(root), inspectDisk)) >=
         installSpace(release, reused) + BigInt(Math.max(0, total - saved));
-      // The manifest's size decides the address, and every failure says which branch ran: a run
-      // On 2026-12-20 failed the first-run download while both parts were published, and the log
-      // Could not say whether the single address or the parts were asked for.
-      const parts = runtimePartUrls(url, total);
-      const fromParts = async () => {
-        if (!save)
-          throw new Error('There is not enough disk space for the Mute runtime on this computer.');
-        const joined = await downloadParts(parts, partial, {
-          bytes: total,
-          fetch: options.fetch,
-          signal: downloadSignal,
-          onData: alive,
-          onStatus,
-        });
-        joined.once('end', () => clearTimeout(timer));
-        return joined;
-      };
-      const fromFile = async () => {
-        const single = await resumableDownload(url, partial, {
-          bytes: total,
-          fetch: options.fetch,
-          signal: downloadSignal,
-          save,
-          onData: alive,
-        });
-        single.stream.once('end', () => clearTimeout(timer));
-        return single.stream;
-      };
-      try {
-        // A pack larger than one release asset can hold is published as parts, so the single-file
-        // Address cannot exist. A 404 from either address falls through to the other, because the
-        // Manifest is what says how the pack was published.
-        if (parts.length > 1) {
-          try {
-            return await fromParts();
-          } catch (error) {
-            if (error?.status !== 404) throw error;
-            return await fromFile();
-          }
-        }
-        try {
-          return await fromFile();
-        } catch (error) {
-          if (error?.status !== 404 || parts.length === 0) throw error;
-          return await fromParts();
-        }
-      } catch (error) {
-        throw Object.assign(error, { total, parts: parts.length });
-      }
+      // The manifest's size decides the address, and every failure says which shape was tried: a
+      // Run on 2026-12-20 failed the first-run download while both parts were published, and the
+      // Log could not say whether the single address or the parts had been asked for.
+      const { stream } = await downloadAsset({ url, bytes: total }, partial, {
+        fetch: options.fetch,
+        signal: downloadSignal,
+        save,
+        onData: alive,
+        onStatus,
+      });
+      stream.once('end', () => clearTimeout(timer));
+      return stream;
     },
     {
       message: setupMessage,
