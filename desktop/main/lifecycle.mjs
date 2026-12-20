@@ -42,7 +42,7 @@ export function createDesktopLifecycle({
   const controllers = new Set();
 
   function checkOpen(signal) {
-    if (closed || signal?.aborted) throw new Error('Nod is closing.');
+    if (closed || signal?.aborted) throw new Error('Mute is closing.');
   }
 
   function controlled() {
@@ -53,7 +53,7 @@ export function createDesktopLifecycle({
 
   function aborted(signal) {
     return new Promise((_, reject) =>
-      signal.addEventListener('abort', () => reject(new Error('Nod is closing.')), { once: true }),
+      signal.addEventListener('abort', () => reject(new Error('Mute is closing.')), { once: true }),
     );
   }
 
@@ -120,7 +120,7 @@ export function createDesktopLifecycle({
       .then(async () => {
         const value = await storage(controller.signal);
         checkOpen(controller.signal);
-        report({ message: 'Setting up Nod on this computer…' });
+        report({ message: 'Setting up Mute on this computer…' });
         const prepared = await prepareRuntime({
           signal: controller.signal,
           database: value,
@@ -163,7 +163,7 @@ export function createDesktopLifecycle({
         if (value.pendingMove) {
           const waiting = new Promise((resolve) => movedWaiters.push(resolve));
           await Promise.race([waiting, computer(options), aborted(controller.signal)]);
-          if (value.pendingMove) throw failure ?? new Error('Nod could not move your saved data.');
+          if (value.pendingMove) throw failure ?? new Error('Mute could not move your saved data.');
         }
         await Promise.race([chosen, aborted(controller.signal)]);
         checkOpen(controller.signal);
@@ -192,12 +192,12 @@ export function createDesktopLifecycle({
   function install(installer, { warmup: prepare = true } = {}) {
     checkOpen();
     if (warming || installing || runtime)
-      throw new Error('Wait for Nod to finish its current setup step.');
+      throw new Error('Wait for Mute to finish its current setup step.');
     const controller = controlled();
     installing = Promise.resolve()
       .then(async () => {
         checkOpen(controller.signal);
-        report({ message: 'Setting up Nod on this computer…' });
+        report({ message: 'Setting up Mute on this computer…' });
         await installer({ signal: controller.signal, onStatus: report });
         checkOpen(controller.signal);
         failure = undefined;

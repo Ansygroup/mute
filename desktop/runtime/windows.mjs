@@ -46,14 +46,14 @@ export function windowsEnvironment() {
       'PSModuleAnalysisCachePath',
     ].flatMap((key) => (process.env[key] ? [[key, process.env[key]]] : [])),
   );
-  if (!environment.SYSTEMROOT) throw new Error('Nod could not find the Windows system folder.');
+  if (!environment.SYSTEMROOT) throw new Error('Mute could not find the Windows system folder.');
   environment.PATH = join(environment.SYSTEMROOT, 'System32');
   return environment;
 }
 
 export async function protectWindowsProfile(root, resourcesPath) {
   await mkdir(root, { recursive: true });
-  if ((await lstat(root)).isSymbolicLink()) throw new Error('The Nod profile cannot be a link.');
+  if ((await lstat(root)).isSymbolicLink()) throw new Error('The Mute profile cannot be a link.');
   const env = { ...windowsEnvironment(), NOD_PROFILE_PATH: root };
   await execute(
     join(env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
@@ -116,7 +116,7 @@ async function runWsl(wsl, args, options, source = 'host') {
       throw error;
     throw Object.assign(
       new Error(
-        `Nod could not start WSL 2. Select Install WSL, then restart Windows and open Nod. ${error.message}`,
+        `Mute could not start WSL 2. Select Install WSL, then restart Windows and open Mute. ${error.message}`,
       ),
       {
         code: 'NOD_WSL_REQUIRED',
@@ -176,7 +176,7 @@ async function download(
   const alive = () => {
     clearTimeout(timer);
     timer = setTimeout(
-      () => stalled.abort(new Error('The Nod download stopped receiving data.')),
+      () => stalled.abort(new Error('The Mute download stopped receiving data.')),
       stallTimeout,
     );
     timer.unref?.();
@@ -199,14 +199,14 @@ async function download(
         reported = Date.now();
         onProgress(received / bytes, estimate(Math.max(0, received - start), bytes - received));
       }
-      callback(received > bytes ? new Error('The Nod download is larger than expected.') : null);
+      callback(received > bytes ? new Error('The Mute download is larger than expected.') : null);
     },
   });
   try {
     alive();
     await pipeline(stream, check, { signal: downloadSignal });
     if (received !== bytes || hash.digest('hex') !== sha256)
-      throw new Error('The Nod download failed its integrity check. Try again.');
+      throw new Error('The Mute download failed its integrity check. Try again.');
   } catch (error) {
     if (!interrupted()) await rm(path, { force: true });
     if (stalled.signal.aborted) throw stalled.signal.reason;
@@ -269,7 +269,7 @@ export async function stageWindowsUpdate(
         !/^[a-f0-9]{64}$/.test(file.sha256),
     )
   )
-    throw new Error('The Nod update is invalid.');
+    throw new Error('The Mute update is invalid.');
   const target = join(directory, candidate.version);
   await mkdir(target, { recursive: true });
   for (const name of await readdir(directory))
@@ -299,7 +299,7 @@ export async function stageWindowsUpdate(
   }
   if ((await unsigned([join(target, candidate.installer.file)], { signal })).length) {
     await rm(join(target, candidate.installer.file), { force: true });
-    throw new Error(`The Nod update is not signed by ${windowsPublisher.name}.`);
+    throw new Error(`The Mute update is not signed by ${windowsPublisher.name}.`);
   }
   return target;
 }
@@ -353,7 +353,7 @@ async function prepareWindows(options, onComputerStart, progress) {
         image.size > 24 * 1024 ** 3,
     )
   )
-    throw new Error('The Windows runtime is incompatible. Reinstall Nod.');
+    throw new Error('The Windows runtime is incompatible. Reinstall Mute.');
   if (
     manifest.transport?.file !== 'bin/docker.exe' ||
     !/^[a-f0-9]{64}$/.test(manifest.transport.sha256)
@@ -388,7 +388,7 @@ async function prepareWindows(options, onComputerStart, progress) {
         signal?.throwIfAborted();
         status({
           phase: 'installing',
-          message: `Nod could not reopen its private computer, so it is setting up a new one. The old disk was kept. ${error.message}`,
+          message: `Mute could not reopen its private computer, so it is setting up a new one. The old disk was kept. ${error.message}`,
         });
         return false;
       },
@@ -460,8 +460,8 @@ async function prepareWindows(options, onComputerStart, progress) {
       throw Object.assign(
         new Error(
           existing
-            ? 'Nod needs more free disk space to prepare its private computer. Free space, then select Try again.'
-            : 'Nod needs more free disk space to prepare its private computer. Free space, or select Choose folder to keep the private computer on another drive.',
+            ? 'Mute needs more free disk space to prepare its private computer. Free space, then select Try again.'
+            : 'Mute needs more free disk space to prepare its private computer. Free space, or select Choose folder to keep the private computer on another drive.',
         ),
         existing ? {} : { code: 'NOD_COMPUTER_STORAGE_FULL' },
       );
@@ -512,7 +512,7 @@ async function prepareWindows(options, onComputerStart, progress) {
       } else {
         progress.step = 'update';
         if ((await guest(['/bin/cat', '/var/lib/nod/identity'])) !== distribution.slice(4))
-          throw new Error('The Nod computer identity changed.');
+          throw new Error('The Mute computer identity changed.');
         await guest(
           [
             '/bin/tar',
@@ -626,7 +626,7 @@ export async function stopWindowsRuntime(options) {
     if (error.code === 'ENOENT') return;
     throw Object.assign(
       new Error(
-        'Nod could not confirm that its private computer stopped. Try again before quitting.',
+        'Mute could not confirm that its private computer stopped. Try again before quitting.',
         { cause: error },
       ),
       { code: 'NOD_RUNTIME_STOP_FAILED' },

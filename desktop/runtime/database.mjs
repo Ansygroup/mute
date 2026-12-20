@@ -53,7 +53,7 @@ async function readState(path) {
     state = JSON.parse(await readFile(path, 'utf8'));
   } catch (error) {
     if (error.code === 'ENOENT') return undefined;
-    throw Object.assign(new Error('Nod could not read its database settings.', { cause: error }), {
+    throw Object.assign(new Error('Mute could not read its database settings.', { cause: error }), {
       code: 'NOD_DATABASE_STATE_INVALID',
     });
   }
@@ -62,7 +62,7 @@ async function readState(path) {
     !/^[a-f0-9]{64}$/.test(state.password) ||
     typeof state.ready !== 'boolean'
   )
-    throw Object.assign(new Error('Nod’s database settings are invalid.'), {
+    throw Object.assign(new Error('Mute’s database settings are invalid.'), {
       code: 'NOD_DATABASE_STATE_INVALID',
     });
   return state;
@@ -99,7 +99,7 @@ async function checkSpace(path, bytes = 0, purpose = 'for its database') {
   if (bavail * bsize < required)
     throw failure(
       'NOD_DATABASE_STORAGE_FULL',
-      `Nod needs about ${Math.round(required / 1024 / 1024)} MB of free disk space ${purpose}. Free some space, then try again.`,
+      `Mute needs about ${Math.round(required / 1024 / 1024)} MB of free disk space ${purpose}. Free some space, then try again.`,
     );
 }
 
@@ -249,7 +249,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       await rm(temporary, { recursive: true, force: true }).catch(() => {});
       signal?.throwIfAborted();
       await checkSpace(root);
-      throw failure('NOD_DATABASE_SETUP_FAILED', 'Nod could not create its database.', cause);
+      throw failure('NOD_DATABASE_SETUP_FAILED', 'Mute could not create its database.', cause);
     } finally {
       await rm(passwordFile, { force: true });
     }
@@ -320,7 +320,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       await checkSpace(root);
       throw failure(
         'NOD_DATABASE_START_FAILED',
-        'Nod could not start its database.',
+        'Mute could not start its database.',
         cause,
         details,
       );
@@ -374,7 +374,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
     await close().catch(() => {});
     throw failure(
       'NOD_DATABASE_CONNECTION_FAILED',
-      'Nod could not open its database.',
+      'Mute could not open its database.',
       cause,
       await logTail(log),
     );

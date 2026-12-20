@@ -290,7 +290,7 @@ export function createUpdateSource({
         );
         if (
           feed.url !== direct(tag, manifest.update.file) ||
-          ![`Nod ${version}`, `nod ${version}`].includes(feed.name)
+          ![`Mute ${version}`, `nod ${version}`].includes(feed.name)
         )
           throw new Error('The desktop update feed does not match.');
         return {
@@ -481,8 +481,8 @@ export function createDesktopUpdater({
       return ready;
     },
     check() {
-      if (disposed) return Promise.reject(new Error('Nod is closing.'));
-      if (restarting) return Promise.reject(new Error('Nod is restarting.'));
+      if (disposed) return Promise.reject(new Error('Mute is closing.'));
+      if (restarting) return Promise.reject(new Error('Mute is restarting.'));
       if (checking) return checking;
       checking = (async () => {
         onStatus('checking');
@@ -510,13 +510,13 @@ export function createDesktopUpdater({
             const failed = (error) => finish(error);
             const downloaded = (_event, _notes, name) =>
               finish(
-                name === `nod ${candidate.version}` || name === `Nod ${candidate.version}`
+                name === `nod ${candidate.version}` || name === `Mute ${candidate.version}`
                   ? undefined
                   : new Error('The downloaded update does not match the selected version.'),
               );
             const unavailable = () =>
               finish(new Error('The selected desktop update is unavailable.'));
-            const aborted = () => finish(new Error('Nod is closing.'));
+            const aborted = () => finish(new Error('Mute is closing.'));
             const timeout = setTimeout(
               () => finish(new Error('The desktop update download timed out.')),
               downloadTimeout,
@@ -565,7 +565,7 @@ export function createNoticeUpdater({ source, currentVersion, command, onStatus 
   return {
     ready: undefined,
     check() {
-      if (disposed) return Promise.reject(new Error('Nod is closing.'));
+      if (disposed) return Promise.reject(new Error('Mute is closing.'));
       if (!checking) onStatus('checking');
       checking ??= source
         .latest(currentVersion, controller.signal)
@@ -576,7 +576,7 @@ export function createNoticeUpdater({ source, currentVersion, command, onStatus 
         });
       return checking;
     },
-    restart: () => Promise.reject(new Error(`Update Nod with your package manager: ${command}`)),
+    restart: () => Promise.reject(new Error(`Update Mute with your package manager: ${command}`)),
     dispose() {
       disposed = true;
       controller.abort();

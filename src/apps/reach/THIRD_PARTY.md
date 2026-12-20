@@ -1,7 +1,7 @@
 Third-party software
 
 This app installs and runs api-anything 0.5.0 (https://github.com/goodnight000/api-anything,
-npm package api-anything) in Nod's sealed CLI runner. Nod does not include or modify its code.
+npm package api-anything) in Mute's sealed CLI runner. Mute does not include or modify its code.
 api-anything is distributed under the MIT License:
 
 MIT License

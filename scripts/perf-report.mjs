@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-command perf report for Nod: dependency weight, lazy-load violations,
+// One-command perf report for Mute: dependency weight, lazy-load violations,
 // And server module-load time, checked against perf-budgets.json when present.
 // Usage: perf-report.mjs [--runs N]
 import { spawnSync } from "node:child_process";

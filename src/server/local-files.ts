@@ -566,7 +566,7 @@ export function createLocalFiles(
       );
     if (process.platform !== 'darwin') return;
     const stamp = Math.floor(Date.now() / 1000).toString(16);
-    await run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${stamp};Nod;`, path]).catch(
+    await run('/usr/bin/xattr', ['-w', 'com.apple.quarantine', `0081;${stamp};Mute;`, path]).catch(
       () => undefined,
     );
   }

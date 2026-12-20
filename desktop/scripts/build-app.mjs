@@ -194,7 +194,7 @@ const paths = await packager({
   extendInfo: {
     LSMinimumSystemVersion: minimumSystemVersion,
     ElectronSquirrelPreventDowngrades: true,
-    NSMicrophoneUsageDescription: 'Nod uses your microphone when you record a voice message.',
+    NSMicrophoneUsageDescription: 'Mute uses your microphone when you record a voice message.',
   },
 });
 const application = join(paths[0], `${configuration.productName}.app`);
@@ -334,7 +334,7 @@ await writeFile(
   JSON.stringify(
     {
       url: `https://github.com/${repository}/releases/download/nod-v${version}/${update.file}`,
-      name: `Nod ${version}`,
+      name: `Mute ${version}`,
       pub_date: configuration.nodBuild.builtAt.replace(/\.\d{3}Z$/, 'Z'),
     },
     null,

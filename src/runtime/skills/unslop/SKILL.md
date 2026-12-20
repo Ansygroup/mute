@@ -5,7 +5,7 @@ description: 'Turn AI-looking, vibecoded UI into a designed interface with its o
 
 # unslop
 
-Adapted from "unslop" by Damir Sokolovsky (@heydamir), https://github.com/heydamir/unslop, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: condensed into one file for Nod; the story video and snapshot scripts were left out. Keep this credit in any copy or adaptation.
+Adapted from "unslop" by Damir Sokolovsky (@heydamir), https://github.com/heydamir/unslop, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: condensed into one file for Mute; the story video and snapshot scripts were left out. Keep this credit in any copy or adaptation.
 
 Unslopping fixes the craft and keeps the product. Features, content and the order of sections stay; every size, color, word and image becomes deliberate. Keep the chrome quiet and put the richness into one or two moments of real content. A clean screen that could belong to any product is not done: each run ends with a screen only this product could have.
 

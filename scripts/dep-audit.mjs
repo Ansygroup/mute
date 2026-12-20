@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Dependency audit for a light Nod: count prod deps, size node_modules,
+// Dependency audit for a light Mute: count prod deps, size node_modules,
 // Flag known heavy packages as lazy-load candidates. Usage:
 //   Usage: dep-audit.mjs [--root DIR] [--count-budget N] [--size-budget-mb M]
 // Defaults: root=. count budget=NOD_DEP_COUNT_BUDGET size budget=NOD_DEP_SIZE_MB_BUDGET

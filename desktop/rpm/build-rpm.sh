@@ -3,7 +3,7 @@ set -eu
 
 version="${NOD_DESKTOP_VERSION:?NOD_DESKTOP_VERSION is required}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-application="$root/dist/desktop/Nod-linux-x64"
+application="$root/dist/desktop/Mute-linux-x64"
 output="$root/dist/desktop/rpm"
 
 test -x "$application/nod" || { echo "The packaged app is missing at $application." >&2; exit 1; }

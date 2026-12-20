@@ -95,7 +95,7 @@ export function Welcome({
 export function WelcomeNote() {
   return (
     <p className="ob-welcome-note">
-      This is a preview version of Mute, based on Nod by n8n
+      This is a preview version of Mute, based on Mute by n8n
       <br />
       {legalLinks.terms ? (
         <>
