@@ -38,24 +38,26 @@ test('a port that answers something other than its version is named, not built i
   }
 });
 
-// The app opens a setup window and swaps it for its own page when the runtime is ready. Attaching to
-// The setup page loses the session the moment it is replaced: release-verify run 50688172756 failed
-// With "Session with given id not found. (Runtime.evaluate)" five seconds after the runtime was
-// Ready, while the setup page was the first page target.
-test('the page to drive is the app page, not the setup window that is about to be replaced', async () => {
+// The app's own page is the setup page at nod-setup://app/index.html, and it stays that page after
+// The runtime is prepared: release-verify run 50691301557 found only that page 24 seconds after
+// "Local runtime prepared.". The page does reload when the engine comes up, which is what killed the
+// Session in run 50688172756, so the driver re-attaches rather than avoiding the page.
+test('the page to drive is the app page, and the setup page is the app page', async () => {
   const { drivablePage } = (await import('../scripts/lib/browser-driver.mjs')) as unknown as {
     drivablePage: (targets: { type: string; url: string; targetId: string }[]) => unknown;
   };
   const targets = [
-    { type: 'page', url: 'nod-setup://app/index.html', targetId: 'setup' },
+    { type: 'page', url: 'nod-setup://app/index.html?firstSetup=true', targetId: 'setup' },
     { type: 'page', url: 'devtools://devtools/bundled/inspector.html', targetId: 'devtools' },
-    { type: 'page', url: 'http://127.0.0.1:4310/', targetId: 'app' },
     { type: 'background_page', url: 'http://127.0.0.1:4310/', targetId: 'worker' },
   ];
   assert.deepEqual(drivablePage(targets), {
     type: 'page',
-    url: 'http://127.0.0.1:4310/',
-    targetId: 'app',
+    url: 'nod-setup://app/index.html?firstSetup=true',
+    targetId: 'setup',
   });
-  assert.equal(drivablePage(targets.slice(0, 1)), undefined);
+  assert.equal(
+    drivablePage([{ type: 'background_page', url: 'http://127.0.0.1:4310/', targetId: 'worker' }]),
+    undefined,
+  );
 });

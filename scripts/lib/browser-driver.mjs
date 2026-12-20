@@ -154,16 +154,14 @@ export async function attachedSocketPath(port) {
 }
 
 /**
- * The page a check should drive: a page, not a devtools target, and not the setup window the app
- * Opens first. The setup page is replaced when the runtime is ready, and a session attached to it
- * Dies with "Session with given id not found" the moment it goes.
+ * The page a check should drive: a page, not a devtools target. The app's own page is the setup
+ * Page at nod-setup://app/index.html, and it stays that page after the runtime is prepared (run
+ * 50691301557 found it there 24 seconds after "Local runtime prepared."), so it is the page to
+ * Drive. It does reload when the engine comes up, which is why a session can vanish under a check.
  */
 export function drivablePage(targetInfos = []) {
   return targetInfos.find(
-    (target) =>
-      target.type === 'page' &&
-      !String(target.url).startsWith('devtools://') &&
-      !String(target.url).startsWith('nod-setup://'),
+    (target) => target.type === 'page' && !String(target.url).startsWith('devtools://'),
   );
 }
 
@@ -269,10 +267,8 @@ export async function openBrowser({
 
   const cdp = await Cdp.open(port, browserPath);
 
-  // The app opens a setup page first and swaps it for its own page once the runtime is ready, so the
-  // First page target is not the one to drive: a session attached to the setup page dies with
-  // "Session with given id not found" the moment the swap happens, which is what release-verify run
-  // 50688172756 reported five seconds after the runtime was ready.
+  // The page can go away under the session: run 50688172756 lost it five seconds after the runtime
+  // Was ready. Wait for a page to exist, and let evaluate re-attach once if the session vanishes.
   const appPage = async () => {
     const deadline = Date.now() + 20_000;
     let seen = [];
