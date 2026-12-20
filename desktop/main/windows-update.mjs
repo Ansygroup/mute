@@ -71,7 +71,7 @@ export function startWindowsInstall(options) {
     launcher.once('exit', (code) =>
       code === 0
         ? resolve()
-        : reject(new Error(`Nod could not start the Windows installer (${code}).`)),
+        : reject(new Error(`Mute could not start the Windows installer (${code}).`)),
     );
   });
 }

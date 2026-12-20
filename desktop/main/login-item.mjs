@@ -4,15 +4,15 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 const backgroundSwitch = '--background';
-const flatpak = () => process.env.FLATPAK_ID === 'io.n8n.Nod';
+const flatpak = () => process.env.FLATPAK_ID === 'io.mute.mute';
 const autostartEntry = (background = true) =>
-  `[Desktop Entry]\nType=Application\nName=Mute\nExec=${flatpak() ? 'flatpak run io.n8n.Nod' : 'mute'}${background ? ` ${backgroundSwitch}` : ''}\n${flatpak() ? 'X-Flatpak=io.n8n.Nod\n' : ''}`;
+  `[Desktop Entry]\nType=Application\nName=Mute\nExec=${flatpak() ? 'flatpak run io.mute.mute' : 'mute'}${background ? ` ${backgroundSwitch}` : ''}\n${flatpak() ? 'X-Flatpak=io.mute.mute\n' : ''}`;
 const autostartPath = () =>
   join(
     (flatpak() ? process.env.HOST_XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME) ||
       join(homedir(), '.config'),
     'autostart',
-    'io.n8n.Nod.desktop',
+    'io.mute.mute.desktop',
   );
 
 export function opensAtLogin() {

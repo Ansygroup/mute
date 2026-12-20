@@ -33,7 +33,7 @@ const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const runner = await realpath(process.env.RUNNER_TEMP);
 const root = await mkdtemp(join(runner, 'nod-update-'));
 const profile = join(root, 'profile');
-const installation = join(root, 'installed Nod');
+const installation = join(root, 'installed Mute');
 const events = join(root, 'events.jsonl');
 const stop = join(root, 'stop');
 const output = join(repository, '.local/windows-update-acceptance');
@@ -99,7 +99,10 @@ async function start({ hold = false } = {}) {
   });
   return waitFor((entries) => {
     const ready = entries.find((entry) => entry.event === 'ready' && entry.pid === child.pid);
-    assert.ok(ready || child.exitCode === null, `Nod exited before readiness (${child.exitCode}).`);
+    assert.ok(
+      ready || child.exitCode === null,
+      `Mute exited before readiness (${child.exitCode}).`,
+    );
     return ready;
   });
 }
@@ -283,7 +286,7 @@ app.whenReady().then(async () => {
       electronVersion: configuration.devDependencies.electron,
       download: { checksums: electronChecksums },
       appVersion: version,
-      win32metadata: { CompanyName: 'n8n GmbH', ProductName: 'Nod', FileDescription: 'Nod' },
+      win32metadata: { CompanyName: 'n8n GmbH', ProductName: 'Mute', FileDescription: 'Mute' },
       overwrite: true,
     });
     await mkdir(join(application, 'resources/engine/windows-runtime'), { recursive: true });
@@ -349,7 +352,7 @@ app.whenReady().then(async () => {
       },
     );
     if (accepted) await staged;
-    else await assert.rejects(staged, { message: 'The Nod update is not signed by n8n GmbH.' });
+    else await assert.rejects(staged, { message: 'The Mute update is not signed by n8n GmbH.' });
   }
   const system = join(process.env.SYSTEMROOT, 'System32/kernel32.dll');
   assert.deepEqual(await unsignedWindowsFiles([system], { release: true }), []);
@@ -432,13 +435,13 @@ app.whenReady().then(async () => {
   const rejectedSource = join(rejected, 'failed.nsi');
   await writeFile(
     rejectedSource,
-    `Unicode true\nName "Nod rejected update fixture"\nOutFile "${join(rejected, 'nod-Setup-x64.exe')}"\nRequestExecutionLevel user\nSilentInstall silent\nSection\nSetErrorLevel 5\nSectionEnd\n`,
+    `Unicode true\nName "Mute rejected update fixture"\nOutFile "${join(rejected, 'nod-Setup-x64.exe')}"\nRequestExecutionLevel user\nSilentInstall silent\nSection\nSetErrorLevel 5\nSectionEnd\n`,
   );
   await run(nsis, [rejectedSource]);
   receipt.stage = 'rejecting failed update';
   const readyBeforeRejection = (await recorded()).filter((entry) => entry.event === 'ready').length;
   const rejectedUpdate = await replace(rejected);
-  assert.equal(rejectedUpdate.ok, false, 'A rejected installer must fail without opening Nod.');
+  assert.equal(rejectedUpdate.ok, false, 'A rejected installer must fail without opening Mute.');
   await delay(500);
   assert.equal(
     (await recorded()).filter((entry) => entry.event === 'ready').length,

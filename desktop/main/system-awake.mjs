@@ -16,7 +16,7 @@ public static class NodAwake {
 $reason = New-Object NodAwake+Reason
 $reason.Version = 0
 $reason.Flags = 1
-$reason.Text = 'Nod is keeping this computer awake for its work and schedules'
+$reason.Text = 'Mute is keeping this computer awake for its work and schedules'
 $request = [NodAwake]::PowerCreateRequest([ref]$reason)
 if ($request -eq [IntPtr]::new(-1)) { throw "Windows refused a power request (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))." }
 while ($null -ne ($line = [Console]::In.ReadLine())) {

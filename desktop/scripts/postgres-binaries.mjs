@@ -133,7 +133,7 @@ export async function copyPostgres({
   cacheDir = join(homedir(), '.cache', 'nod', 'postgres'),
 }) {
   const build = builds[`${platform}-${arch}`];
-  if (!build) throw new Error(`Nod has no PostgreSQL build for ${platform}-${arch}.`);
+  if (!build) throw new Error(`Mute has no PostgreSQL build for ${platform}-${arch}.`);
   const archive = archiveEntry(await download(build, cacheDir), /^postgres-.+\.txz$/);
   const work = await mkdtemp(join(tmpdir(), 'nod-postgres-'));
   const output = join(target, 'postgres');

@@ -52,7 +52,7 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
   }
   const seen = (await lines()).length;
   const started = Date.now();
-  console.log(`Opening Nod: ${name}.`);
+  console.log(`Opening Mute: ${name}.`);
   spawn(application, [], { detached: true, stdio: 'ignore', windowsHide: false }).unref();
   for (;;) {
     const fresh = (await lines()).slice(seen);
@@ -61,7 +61,9 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
     const listening = fresh.some((line) => line.includes('Background service step: listening'));
     if (failed || Date.now() - started > limit) {
       console.log(fresh.map((line) => line.slice(0, 400)).join('\n'));
-      assert.fail(failed ? `Nod failed to start: ${name}.` : `Nod did not start in time: ${name}.`);
+      assert.fail(
+        failed ? `Mute failed to start: ${name}.` : `Mute did not start in time: ${name}.`,
+      );
     }
     if (prepared && (listening || !reported)) {
       const steps = Object.fromEntries(
@@ -91,10 +93,10 @@ async function launch(name, { limit = 900_000, reported = true, attempts = 1 } =
 }
 
 async function close() {
-  console.log('Quitting Nod.');
+  console.log('Quitting Mute.');
   await run(application, ['--quit'], { timeout: 60_000 }).catch(() => {});
   for (let attempt = 0; (await running()) && attempt < 180; attempt++) await delay(1000);
-  assert.equal(await running(), false, 'Nod did not quit.');
+  assert.equal(await running(), false, 'Mute did not quit.');
 }
 
 async function quit() {
@@ -111,8 +113,8 @@ async function returning() {
   await writeFile(path, JSON.stringify({ ...saved, onboardingPreferenceStep: 'complete' }));
 }
 
-assert.equal(await present(application), false, 'Nod is already installed on this runner.');
-assert.equal(await present(profile), false, 'A Nod profile already exists on this runner.');
+assert.equal(await present(application), false, 'Mute is already installed on this runner.');
+assert.equal(await present(profile), false, 'A Mute profile already exists on this runner.');
 const protection = await run(powershell, [
   '-NoProfile',
   '-NonInteractive',
@@ -155,8 +157,8 @@ try {
       updated.moved,
       !hostDatabase,
       hostDatabase
-        ? 'Nod moved data that was already on this computer.'
-        : 'Nod did not move the earlier version’s data.',
+        ? 'Mute moved data that was already on this computer.'
+        : 'Mute did not move the earlier version’s data.',
     );
     assert.equal(
       JSON.parse(await readFile(join(profile, 'database/state.json'), 'utf8')).ready,

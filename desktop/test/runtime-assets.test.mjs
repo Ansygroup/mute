@@ -999,7 +999,7 @@ async function releaseFixture(
   const signingEnv = {
     NOD_DESKTOP_TARGET: 'darwin-arm64',
     NOD_SIGNING_MODE: developerId ? 'developer-id' : 'self-signed',
-    NOD_SIGNING_IDENTITY: 'Synthetic Nod Signing',
+    NOD_SIGNING_IDENTITY: 'Synthetic Mute Signing',
     NOD_SIGNING_CERTIFICATE_SHA256: digest(certificate),
   };
   const fingerprint = plan
@@ -1043,7 +1043,7 @@ async function releaseFixture(
   const updateName = 'nod-arm64.zip';
   const feed = {
     url: `https://github.com/synthetic/nod/releases/download/${appTag}/${updateName}`,
-    name: `Nod ${version}`,
+    name: `Mute ${version}`,
     pub_date: '2026-10-04T12:00:00Z',
   };
   const metadata = {
@@ -1703,7 +1703,7 @@ test('one official release waits for verified runtime and downloaded app bytes',
   await assert.rejects(f.invoke('draft'));
 });
 
-test('all four checked bundles publish together as one regular Nod release', async (t) => {
+test('all four checked bundles publish together as one regular Mute release', async (t) => {
   const highlights = '## A synthetic feature\n\nTry it with example files.';
   for (const { isPublic, updateSourceUrl, rejectBroker = false, reusedRuntime = false } of [
     { isPublic: false, updateSourceUrl: 'https://releases.example.invalid/nod' },
@@ -1797,7 +1797,7 @@ test('all four checked bundles publish together as one regular Nod release', asy
           env: {
             NOD_DESKTOP_TARGET: 'darwin-x64',
             NOD_SIGNING_MODE: f.release.signing.mode,
-            NOD_SIGNING_IDENTITY: 'Synthetic Nod Signing',
+            NOD_SIGNING_IDENTITY: 'Synthetic Mute Signing',
             NOD_SIGNING_CERTIFICATE_SHA256: f.metadata.signing.certificateSha256,
           },
         })
@@ -4361,7 +4361,7 @@ test('a failed runtime command names its cause from the end of its output, inclu
     (error) => {
       assert.match(
         error.message,
-        /^Nod runtime command failed \(3\): …x+ Error response from daemon: Pool overlaps$/,
+        /^Mute runtime command failed \(3\): …x+ Error response from daemon: Pool overlaps$/,
       );
       assert.equal(
         error.details,
@@ -4377,7 +4377,7 @@ test('a failed runtime command names its cause from the end of its output, inclu
     ]),
     {
       message:
-        'Nod runtime command failed (1): Error code: Wsl/Service/CreateInstance/CreateVm/HCS_E_HYPERV_NOT_INSTALLED',
+        'Mute runtime command failed (1): Error code: Wsl/Service/CreateInstance/CreateVm/HCS_E_HYPERV_NOT_INSTALLED',
     },
   );
 });
@@ -4413,7 +4413,7 @@ test('runtime command results keep stderr diagnostics out of parsed stdout', asy
       'console.log(JSON.stringify({ ok: true })); console.error("Synthetic docker failure"); process.exit(1)',
     ]),
     (error) =>
-      error.message.includes('Nod runtime command failed (1)') &&
+      error.message.includes('Mute runtime command failed (1)') &&
       error.details.includes('Synthetic docker failure') &&
       error.details.includes('{"ok":true}'),
   );
@@ -4441,7 +4441,7 @@ test('runtime command results are bounded by an explicit limit instead of trunca
         ],
         { encoding },
       ),
-      { message: 'Nod runtime command produced too much output.' },
+      { message: 'Mute runtime command produced too much output.' },
     );
   }
 });
@@ -4453,12 +4453,12 @@ test('stopping a runtime command reports cancellation and timeouts', async () =>
     execute(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], {
       signal: AbortSignal.timeout(200),
     }),
-    { message: 'Nod setup was cancelled.' },
+    { message: 'Mute setup was cancelled.' },
   );
   await assert.rejects(
     execute(process.execPath, ['-e', 'setTimeout(() => {}, 60_000)'], { timeout: 200 }),
     (error) => {
-      assert.equal(error.message, 'Nod runtime setup took too long. Please retry.');
+      assert.equal(error.message, 'Mute runtime setup took too long. Please retry.');
       assert.equal(startupErrorFacts(error).class, 'TimeoutError');
       return true;
     },
@@ -5705,7 +5705,7 @@ test('runtime fingerprints cover the locked packages and every source the images
   assert.equal(
     await windowsRun({
       NOD_SIGNING_MODE: 'self-signed',
-      NOD_SIGNING_IDENTITY: 'Synthetic Nod Signing',
+      NOD_SIGNING_IDENTITY: 'Synthetic Mute Signing',
       NOD_SIGNING_CERTIFICATE_SHA256: 'a'.repeat(64),
     }),
     windowsBefore,
@@ -6003,7 +6003,7 @@ test('local test installs refuse normal apps and cannot reuse or follow foreign 
   const packagePath = join(application, 'Contents', 'Resources', 'app', 'package.json');
   await mkdir(dirname(packagePath), { recursive: true });
   await writeFile(packagePath, JSON.stringify({ name: 'nod-desktop', productName: 'nod' }));
-  await assert.rejects(validateTestApplication(application), /not an isolated Nod test/);
+  await assert.rejects(validateTestApplication(application), /not an isolated Mute test/);
   await writeFile(
     packagePath,
     JSON.stringify({

@@ -3,7 +3,7 @@
 The guides in this folder are adapted from **instagram-agent-skill** by Jake Schincariol,
 https://github.com/Jakeschincariol/instagram-agent-skill (commit d03c56b), used under the MIT License below.
 
-Adopted, with edits for Nod (owner wording, task-folder paths, the source's Python tools replaced by written checks, JSON data rewritten as Markdown tables): ig-reel (+ hooks.json), ig-caption, ig-human (+ slop.json), ig-carousel, ig-story, ig-plan, ig-profile (+ rubric.json), ig-repurpose, ig-reply, ig-audit, and the safety rules added in SKILL.md.
+Adopted, with edits for Mute (owner wording, task-folder paths, the source's Python tools replaced by written checks, JSON data rewritten as Markdown tables): ig-reel (+ hooks.json), ig-caption, ig-human (+ slop.json), ig-carousel, ig-story, ig-plan, ig-profile (+ rubric.json), ig-repurpose, ig-reply, ig-audit, and the safety rules added in SKILL.md.
 
 Not adopted: ig-viral (drives a browser over Instagram feeds), ig-dm (outreach messages), ig-comment (engagement on other accounts), and the Python scripts (hookscore.py, beats.py, caption.py, humanize.py, detect.py, swipe.py).
 

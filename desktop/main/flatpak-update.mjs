@@ -88,7 +88,7 @@ export async function connectFlatpakPortal() {
     },
     close() {
       handlers = {};
-      pendingReject?.(new Error('Nod is closing.'));
+      pendingReject?.(new Error('Mute is closing.'));
       pendingReject = undefined;
       call(path, monitorInterface, 'Close', '', [])
         .catch(() => {})
@@ -103,7 +103,7 @@ export const MUTE_FLATPAK_ID = 'io.mute.Mute';
 /**
  * Whether the flatpak update path may run at all.
  *
- * It used to run whenever the app was packaged as upstream's flatpak, `io.n8n.Nod`, and then
+ * It used to run whenever the app was packaged as upstream's flatpak, `io.mute.mute`, and then
  * reinstalled that id from whichever remote serves it, which is another project's build. Mute
  * publishes no flatpak of its own yet, so the path stays off until it does: the app runs, and it
  * never replaces itself with something else. Both conditions have to hold, so turning the id on
@@ -153,8 +153,8 @@ export function createFlatpakUpdater({
       return ready;
     },
     check() {
-      if (disposed) return Promise.reject(new Error('Nod is closing.'));
-      if (restarting) return Promise.reject(new Error('Nod is restarting.'));
+      if (disposed) return Promise.reject(new Error('Mute is closing.'));
+      if (restarting) return Promise.reject(new Error('Mute is restarting.'));
       if (checking) return checking;
       checking = (async () => {
         onStatus('checking');
@@ -167,14 +167,14 @@ export function createFlatpakUpdater({
               started,
               new Promise((_, reject) => {
                 connectTimer = setTimeout(
-                  () => reject(new Error('Nod could not reach the Flatpak portal. Try again.')),
+                  () => reject(new Error('Mute could not reach the Flatpak portal. Try again.')),
                   installTimeout,
                 );
                 connectTimer.unref?.();
               }),
               new Promise((_, reject) => {
-                if (controller.signal.aborted) return reject(new Error('Nod is closing.'));
-                onAbort = () => reject(new Error('Nod is closing.'));
+                if (controller.signal.aborted) return reject(new Error('Mute is closing.'));
+                onAbort = () => reject(new Error('Mute is closing.'));
                 controller.signal.addEventListener('abort', onAbort, { once: true });
               }),
             ]);
@@ -198,7 +198,7 @@ export function createFlatpakUpdater({
               timer = setTimeout(() => {
                 reject(
                   new Error(
-                    'The update did not finish. If your desktop asked to allow Nod to update itself, answer it and try again.',
+                    'The update did not finish. If your desktop asked to allow Mute to update itself, answer it and try again.',
                   ),
                 );
               }, installTimeout);

@@ -639,7 +639,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
         client_id: saved?.clientId ?? registration,
         ...(saved
           ? { id_token_hint: saved.idToken, ...(saved.email ? { login_hint: saved.email } : {}) }
-          : { agent_name_hint: 'Nod' }),
+          : { agent_name_hint: 'Mute' }),
         ext_agent_host_id: `urn:uuid:${hostId}`,
         response_type: 'code',
         redirect_uri: expected.href,
@@ -999,7 +999,7 @@ export function createPiModelBackend(options: { fetch?: typeof fetch } = {}): Mo
         state,
         code_challenge: challenge,
         code_challenge_method: 'S256',
-        key_label: 'Nod',
+        key_label: 'Mute',
       }).toString();
       return { url: url.toString(), state, secret: { state, verifier, redirectUri } };
     },
