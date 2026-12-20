@@ -83,6 +83,20 @@ export function RequestPanel({
   const index = Math.min(task.stepIndex ?? 0, steps.length);
   const phase = currentPhase(task);
   const phaseAt = phase ? phases.indexOf(phase) : -1;
+  const finished = task.status === 'done';
+  const over = finished || task.status === 'failed' || task.status === 'cancelled';
+  const footNote =
+    task.status === 'needs_you'
+      ? 'Waiting on you'
+      : finished
+        ? 'Finished'
+        : task.status === 'failed'
+          ? 'Stopped short'
+          : task.status === 'cancelled'
+            ? 'Stopped'
+            : task.status === 'waiting' || task.status === 'scheduled'
+              ? 'Waiting'
+              : 'Mute is on it';
 
   useEffect(() => {
     if (!steps.length) return;
@@ -137,18 +151,21 @@ export function RequestPanel({
 
       {phase && (
         <ol className="request-phases" aria-label="Where this request is">
-          {phases.map((name, at) => (
-            <li
-              key={name}
-              data-state={at < phaseAt ? 'done' : at === phaseAt ? 'current' : 'todo'}
-              aria-current={at === phaseAt ? 'step' : undefined}
-            >
-              <span className="request-phase-dot" aria-hidden="true">
-                {at < phaseAt && <Check size={9} strokeWidth={3} />}
-              </span>
-              {name}
-            </li>
-          ))}
+          {phases.map((name, at) => {
+            const done = finished || at < phaseAt;
+            return (
+              <li
+                key={name}
+                data-state={done ? 'done' : at === phaseAt ? 'current' : 'todo'}
+                aria-current={at === phaseAt ? 'step' : undefined}
+              >
+                <span className="request-phase-dot" aria-hidden="true">
+                  {done && <Check size={9} strokeWidth={3} />}
+                </span>
+                {name}
+              </li>
+            );
+          })}
         </ol>
       )}
 
@@ -165,7 +182,9 @@ export function RequestPanel({
                       {at < index && <Check size={10} strokeWidth={3} />}
                     </span>
                     <span className="request-step-title">{step}</span>
-                    {time && <time className="request-step-time">{formatTime(time, format)}</time>}
+                    {at < index && time && (
+                      <time className="request-step-time">{formatTime(time, format)}</time>
+                    )}
                   </li>
                 );
               })}
@@ -233,32 +252,32 @@ export function RequestPanel({
       </div>
 
       <footer className="request-panel-foot">
-        <span className="request-foot-note">
-          {task.status === 'needs_you' ? 'Waiting on you' : `Mute is on it`}
-        </span>
+        <span className="request-foot-note">{footNote}</span>
         <span className="request-actions">
-          {onReply && task.status !== 'needs_you' && (
+          {onReply && !over && task.status !== 'needs_you' && (
             <button type="button" onClick={onReply}>
               Reply
             </button>
           )}
-          <button
-            type="button"
-            disabled={stopping}
-            onClick={async () => {
-              setStopping(true);
-              setError('');
-              try {
-                await post(`/api/tasks/${task.id}/stop`);
-              } catch (cause) {
-                setError(errorMessage(cause));
-              } finally {
-                setStopping(false);
-              }
-            }}
-          >
-            {stopping ? 'Stopping…' : 'Stop'}
-          </button>
+          {!over && (
+            <button
+              type="button"
+              disabled={stopping}
+              onClick={async () => {
+                setStopping(true);
+                setError('');
+                try {
+                  await post(`/api/tasks/${task.id}/stop`);
+                } catch (cause) {
+                  setError(errorMessage(cause));
+                } finally {
+                  setStopping(false);
+                }
+              }}
+            >
+              {stopping ? 'Stopping…' : 'Stop'}
+            </button>
+          )}
         </span>
       </footer>
       {error && (
