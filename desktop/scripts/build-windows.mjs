@@ -1,5 +1,5 @@
 import { copyEngineSource } from './engine-source.mjs';
-import { cp, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packager } from '@electron/packager';
@@ -139,12 +139,33 @@ if (signed) await signWindowsFiles([installer]);
 // Installer joins with copy /b when the single file is not beside it.
 const parts = [];
 {
-  const source = await readFile(join(output, 'mute-Runtime-win32-x64.tar.gz'));
-  const size = 1_600_000_000;
-  for (let offset = 0, index = 1; offset < source.length; offset += size, index += 1) {
-    const part = join(output, `mute-Runtime-win32-x64.tar.gz.part${index}`);
-    await writeFile(part, source.subarray(offset, offset + size));
-    parts.push(part);
+  const source = join(output, 'mute-Runtime-win32-x64.tar.gz');
+  const partSize = 1_600_000_000;
+  const chunk = 64 * 1024 * 1024;
+  const input = await open(source, 'r');
+  const { size } = await input.stat();
+  try {
+    for (let offset = 0, index = 1; offset < size; offset += partSize, index += 1) {
+      const part = join(output, `mute-Runtime-win32-x64.tar.gz.part${index}`);
+      const end = Math.min(offset + partSize, size);
+      const buffer = Buffer.allocUnsafe(chunk);
+      const out = await open(part, 'w');
+      try {
+        let position = offset;
+        while (position < end) {
+          const length = Math.min(chunk, end - position);
+          const { bytesRead } = await input.read(buffer, 0, length, position);
+          if (!bytesRead) throw new Error('The runtime pack ended early while it was split.');
+          await out.write(buffer, 0, bytesRead);
+          position += bytesRead;
+        }
+      } finally {
+        await out.close();
+      }
+      parts.push(part);
+    }
+  } finally {
+    await input.close();
   }
 }
 await writeFile(
