@@ -150,6 +150,9 @@ export async function openBrowser({
   // 149671274582 failed twice at ten seconds with the browser alive and an empty stderr.
   launchDeadlineMs = 20_000,
   launchAttempts = 3,
+  // A packaged app is already running and owns the page, so there is nothing to launch: attach to
+  // The debugging port it opened and drive the page it shows. Chrome is never started or killed.
+  attachTo = undefined,
 }) {
   // One launch attempt. It reports why it failed in the same sentence that the caller throws, with
   // The browser's own exit code or signal, because an empty stderr on its own says nothing: a
@@ -209,7 +212,7 @@ export async function openBrowser({
 
   const failures = [];
   const attemptsStartedAt = Date.now();
-  let launched;
+  let launched = attachTo ? { ok: true, chrome: undefined, profile: undefined, port: attachTo, browserPath: undefined } : undefined;
   for (let attempt = 1; attempt <= launchAttempts && !launched; attempt++) {
     const result = await launch();
     if (result.ok) launched = result;
@@ -230,7 +233,20 @@ export async function openBrowser({
 
   const cdp = await Cdp.open(port, browserPath);
 
-  const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' });
+  let targetId;
+  if (attachTo) {
+    const { targetInfos = [] } = await cdp.send('Target.getTargets', {});
+    const page = targetInfos.find(
+      (target) => target.type === 'page' && !String(target.url).startsWith('devtools://'),
+    );
+    if (!page)
+      throw new Error(
+        `the app opened no page to drive: ${targetInfos.map((target) => `${target.type} ${target.url}`).join(', ') || 'no targets'}`,
+      );
+    targetId = page.targetId;
+  } else {
+    ({ targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' }));
+  }
   const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
   const send = (method, params) => cdp.send(method, params, sessionId);
   await send('Page.enable');
@@ -506,8 +522,10 @@ export async function openBrowser({
     },
     close() {
       cdp.close();
-      chrome.kill('SIGKILL');
-      removeProfile(profile);
+      if (!attachTo) {
+        chrome.kill('SIGKILL');
+        removeProfile(profile);
+      }
     },
   };
 }

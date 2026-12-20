@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// Does the installed Windows app answer a message, on the machine it was installed on?
+//
+// The Linux check drives a browser against the dev server, where the access value is printed in the
+// Url. A packaged app never writes that value anywhere: desktop/main/main.mjs:3202 keeps it in
+// Memory and hands it to the engine as NOD_DESKTOP_AUTH_TOKEN. So the only honest way to prove the
+// Installed app can answer is to drive its own window, which is what this does: it attaches to the
+// Debugging port the app was started with and types into the composer the person would use.
+//
+// It proves the window, the engine behind it, the runtime download and one reply, together. It
+// Proves nothing about a real provider's answer quality.
+
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { openBrowser, redactor } from './lib/browser-driver.mjs';
+
+const application = process.env.MUTE_APPLICATION;
+const port = Number(process.env.MUTE_DEBUG_PORT ?? 9222);
+const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TEMP ?? '/tmp', 'first-run-chat');
+const prompt = process.env.FIRST_RUN_PROMPT ?? 'Say hello to prove the first run works.';
+const replyDeadlineMs = Number(process.env.FIRST_RUN_REPLY_DEADLINE_MS ?? 300_000);
+const startupDeadlineMs = Number(process.env.FIRST_RUN_STARTUP_DEADLINE_MS ?? 180_000);
+
+if (!application) {
+  console.error('MUTE_APPLICATION is not set: this check drives an installed app, not a build.');
+  process.exit(1);
+}
+mkdirSync(outDir, { recursive: true });
+const { redact } = redactor('');
+const say = (line) => console.log(redact(String(line)).slice(0, 400));
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const app = spawn(application, [`--remote-debugging-port=${port}`], {
+  stdio: ['ignore', 'pipe', 'pipe'],
+});
+let exited;
+app.on('exit', (code, signal) => (exited = { code, signal }));
+const stderr = [];
+app.stderr.on('data', (chunk) => {
+  if (stderr.length < 200) stderr.push(String(chunk));
+});
+
+function fail(reason) {
+  say(`failed: ${reason}`);
+  if (stderr.length) say(`app stderr: ${stderr.join('').slice(0, 800)}`);
+  try {
+    app.kill('SIGKILL');
+  } catch {
+    // The app may have exited already.
+  }
+  process.exit(1);
+}
+
+async function debuggingPortAnswers() {
+  const started = Date.now();
+  while (Date.now() - started < startupDeadlineMs) {
+    if (exited) return false;
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/version`);
+      if (response.ok) return true;
+    } catch {
+      // The port opens once the app has created its window.
+    }
+    await wait(1000);
+  }
+  return false;
+}
+
+if (!(await debuggingPortAnswers())) {
+  fail(
+    exited
+      ? `the app exited with code ${exited.code} and signal ${exited.signal} before opening a debugging port on ${port}`
+      : `the app ran for ${startupDeadlineMs}ms without opening a debugging port on ${port}, so its window cannot be driven`,
+  );
+}
+say(`the debugging port answered on ${port}`);
+
+let browser;
+try {
+  browser = await openBrowser({ attachTo: port, outDir, redact });
+} catch (error) {
+  fail(error.message);
+}
+
+try {
+  // A fresh install opens onboarding before the thread, so the walk presses onward until the
+  // Composer is on screen: the same journey the Linux check walks, on the app's own window.
+  await browser.walkSteps({ until: () => browser.composer().then(Boolean), timeoutMs: 120_000 });
+  if (!(await browser.composer())) fail('the composer never appeared, so no message could be sent');
+
+  await browser.typeMessage(prompt);
+  await browser.submitMessage();
+  say('message sent from the window');
+
+  const started = Date.now();
+  let reply = '';
+  while (Date.now() - started < replyDeadlineMs && !reply) {
+    await wait(2000);
+    reply = await browser.evaluate(
+      "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
+    );
+  }
+  writeFileSync(path.join(outDir, 'reply.txt'), reply);
+  if (!reply) fail(`no assistant reply appeared in the window within ${replyDeadlineMs}ms`);
+  say(`reply: ${reply}`);
+  if (/^\s*(error|failed|the reply failed)/i.test(reply))
+    fail(`the first reply was a failure line: ${reply}`);
+  say('first run verified: the installed app answered in its own window');
+  await browser.close();
+  app.kill();
+} catch (error) {
+  await browser.close().catch(() => {});
+  fail(error.message);
+}
