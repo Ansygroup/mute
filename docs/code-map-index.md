@@ -13,6 +13,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `scripts/first-run-chat-acceptance.mjs` — the walk to a thread, one message, and the send-to-painted-bubble timeline, in stub mode or in live mode. Ask: what does the first-run number actually measure? §31
 - `scripts/merge-pr.ts` — merges a PR by number with the PR title as the subject, refusing a head marker. Ask: how does a merge made from the command line read like a merge made by a person? §13
 - `.github/workflows/windows-build.yml` — the Windows installer a person downloads and runs: an Ubuntu job for the Linux runtime guest, a Windows job for the app, the Go transport and NSIS, published on a `mute-win-*` tag's release. Ask: where does the Windows download come from? §28
+- `.github/workflows/release-verify.yml` — the same release proven end to end: installer from the release, no runtime on disk, the split pack fetched and joined, the sha256 checked, and a first message answered. Ask: was this edition actually run, or only built? §28
 - `.github/workflows/soak.yml` — when a soak starts (a push to the leg script, never a merge), and the one shared concurrency group. Ask: why did this merge not start a soak? §26
 - `desktop/main/flatpak-update.mjs` — the flatpak self-update path and the app id it does not own yet. Ask: can the desktop update itself? §26
 - `deployment/release/signing.txt` — the expected signing certificate hash, empty until Mute publishes a signed build; while empty the installer refuses. Ask: what does the installer trust today? §29
