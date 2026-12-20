@@ -2,9 +2,9 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-**New here? Read `ARCHITECTURE.md` first** (2026-12-19): one page, one message end to end, the processes, the credential store, the provider chain, and a table of where to change the ten common things. It cites this file for every claim; where the two disagree, this file wins and ARCHITECTURE.md is what gets fixed. **Then `docs/code-map-index.md`.** It is the entry point, one row per file (94 rows as of 2026-12-20; this line said 47 for three passes after the index had grown, which is the stale line this pass found), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
+**New here? Read `ARCHITECTURE.md` first** (2026-12-19): one page, one message end to end, the processes, the credential store, the provider chain, and a table of where to change the ten common things. It cites this file for every claim; where the two disagree, this file wins and ARCHITECTURE.md is what gets fixed. **Then `docs/code-map-index.md`.** It is the entry point, one row per file (99 rows as of 2026-12-20; this line said 47 for three passes after the index had grown, which is the stale line this pass found), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
 
-- Anchor: `main` at `eb68ea97` (2026-12-20, 09:50). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, 11 to `531bafb9`, 89 more to `09eb2440`, 20 more to `9e7fe290`, 13 more to `2776492a`, and 59 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `05d1c96c` (2026-12-20, 14:17). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, 11 to `531bafb9`, 89 more to `09eb2440`, 20 more to `9e7fe290`, 13 more to `2776492a`, 59 more to `eb68ea97`, and 14 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -639,6 +639,8 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 
 **Weight at `eb68ea97` (2026-12-20).** 2,900 files, 674,793 lines; TypeScript 1,717 files and 447,029 lines. Since `2776492a`: +75 files and +20,782 lines, the largest single day so far, and it is not product code: `skills/explainer-video/` is a vendored renderer with its own engine, and `src/providers/local-voice/jarvis/` is seven files of on-device voice. Tables 76, guides 203, lazy-load 775 files, five heavy deps dynamic, deps 50 and 52. Unmeasured: install size, web bundle, cold start.
 
+**Weight at `05d1c96c` (2026-12-20, second measurement the same day).** 2,941 files, 676,431 lines; TypeScript 1,717 files and 447,087 lines. Since `eb68ea97` the same morning: +41 files and +1,638 lines, and 38 of those files are working scripts in the repository root rather than product code. Tables 76, guides 203.
+
 ## 17. What others do differently
 
 Only where it touches a subsystem above. Each entry says what that project does, and where Mute stands, so a change can be judged against a working alternative rather than an opinion.
@@ -1167,3 +1169,19 @@ The rule from section 26 holds here: an arm is only an arm if the log shows the 
 distinguishes it, so a live run is read from its `[call]` host and model, never from the job's name.
 
 ---
+
+---
+
+## 38. Recorded 2026-12-20, second pass: the Windows first-run check, the attach mode, and what is in the root
+
+Fourteen commits since `eb68ea97`. One new check, one new capability in an existing helper, one workflow, and a pile of files in the repository root that nobody meant to publish.
+
+**A first-run check for the installed Windows app.** `scripts/first-run-chat-windows.mjs` drives the app's own window instead of a dev server: a packaged app never prints its access value, because `desktop/main/main.mjs:3202` keeps it in memory and hands it to the engine as `NOD_DESKTOP_AUTH_TOKEN`, so the honest proof is to attach to the debugging port the app was started with (`MUTE_DEBUG_PORT`, default 9222) and type into the composer a person would use. It proves the window, the engine behind it, the runtime download and one reply, together, and it says plainly that it proves nothing about a real provider's answer quality.
+
+**The browser driver can attach instead of launching.** `scripts/lib/browser-driver.mjs` gained `attachTo`: with it set, the driver connects to an already-running app's debugging port, picks the first `page` target that is not `devtools://`, and never starts Chrome, never kills it and never removes a profile. Without it, behaviour is unchanged. That is what lets one driver serve both a dev server and an installed app.
+
+**`release-verify` proves a published release from nothing** (`.github/workflows/release-verify.yml`): dispatch-only with a tag input, it downloads the installer from the release itself, removes any runtime already on the machine, and requires the app to fetch the 3 GB pack in parts, join it, pass its own sha256 check, open, and answer a first message. Dispatch-only so a slow Windows run never blocks an edition.
+
+**Thirty-eight files in the repository root are working scripts, not product.** `rv.sh`, `tag.sh`, `tag2.sh`, `tag3.sh`, `prrv.sh`, `prvt.sh`, `prvwin.sh`, `dispatch.sh`, `facts.sh`, `assets.sh`, `check.sh` and the rest are shell helpers that read a GitHub token out of `/home/sandbox/.vault/.../password` and call the API by hand; `attach.py`, `fixpath.py`, `reorder2.py`, `prefix.py` and `addlog.py` are one-off editors that rewrite a file in place (`attach.py` patches `scripts/lib/browser-driver.mjs`). They contain no credential — they read one from a path that exists on one machine — but they are absolute paths from somebody's session committed to the root of the product, and `attach.py` rewrites source. Recorded here so the next reader knows what they are; retiring them is a cleanup, not a code change.
+
+**Weight at `05d1c96c` (2026-12-20).** 2,941 files, 676,431 lines; TypeScript 1,717 files and 447,087 lines: +41 files and +1,638 lines since the morning pass, which is 38 root scripts plus the Windows check and the workflow. Tables 76, guides 203. §16 carries the dated line.

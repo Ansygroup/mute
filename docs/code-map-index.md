@@ -8,11 +8,15 @@ How to use it: find the row whose question matches, open the section it names, r
 
 A change that adds a file, or moves a responsibility from one file to another, updates this index and `docs/code-map.md` in the same change. The row and the map are how the next question is answered, so a stale row is a wrong answer with a citation.
 
+- the thirty-eight `*.sh` and `*.py` files in the repository root — working scripts from a release session, not product; one of them rewrites a source file. Ask: what are these and can they go? §38
 - `ARCHITECTURE.md` — the one page a newcomer reads first: one turn end to end, a Mermaid diagram of it, the processes and isolation, the credential store, the provider chain, and where to change ten common things. Ask: what happens to a message without opening a file? §1, §3, §7, §9
 - `.github/workflows/live-turn.yml` — one real turn on the free registered key, dispatch-only: the provider, the model and the `[call]` lines it records beside the timeline. Ask: is the fast number from a real provider or from the stub? §31
+- `scripts/first-run-chat-windows.mjs` — the first-run check for the installed Windows app: attach to its debugging port and type into its own composer. Ask: does a packaged app answer a message? §38
+- `scripts/lib/browser-driver.mjs` — the CDP driver for the checks, with `attachTo` for an app that is already running and owning the page. Ask: how does a check drive an installed app instead of launching Chrome? §38
 - `scripts/first-run-chat-acceptance.mjs` — the walk to a thread, one message, and the send-to-painted-bubble timeline, in stub mode or in live mode. Ask: what does the first-run number actually measure? §31
 - `scripts/merge-pr.ts` — merges a PR by number with the PR title as the subject, refusing a head marker. Ask: how does a merge made from the command line read like a merge made by a person? §13
 - `.github/workflows/windows-build.yml` — the Windows installer a person downloads and runs: an Ubuntu job for the Linux runtime guest, a Windows job for the app, the Go transport and NSIS, published on a `mute-win-*` tag's release. Ask: where does the Windows download come from? §28
+- `.github/workflows/release-verify.yml` — dispatch-only proof of a published release from nothing: install, fetch the pack in parts, join, verify, open, answer. Ask: does a release work on a clean machine? §38
 - `.github/workflows/release-verify.yml` — the same release proven end to end: installer from the release, no runtime on disk, the split pack fetched and joined, the sha256 checked, and a first message answered. Ask: was this edition actually run, or only built? §28
 - `.github/workflows/soak.yml` — when a soak starts (a push to the leg script, never a merge), and the one shared concurrency group. Ask: why did this merge not start a soak? §26
 - `desktop/main/flatpak-update.mjs` — the flatpak self-update path and the app id it does not own yet. Ask: can the desktop update itself? §26
