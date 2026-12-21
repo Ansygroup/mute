@@ -699,6 +699,80 @@ test('the self-check sends no budget to a keyless road, and keeps it for a keyed
   delete process.env.P_KEY;
 });
 
+test('a keyless body carries none of the fields the road refuses', () => {
+  // The keyless road answers 400 "Invalid model or alias" to a body carrying any of these, one at a
+  // Time: measured 2026-12-18 for the tool fields and the stream, 2026-12-21 for max_tokens. The
+  // Normalizer is the one place that decides the envelope, so one body carrying all eight proves
+  // The whole list is stripped rather than the one field a test happened to name.
+  const everything = {
+    model: 'openai',
+    messages: [{ role: 'user', content: 'hi' }],
+    tools: [{ type: 'function', function: { name: 'look' } }],
+    tool_choice: 'auto',
+    parallel_tool_calls: false,
+    stream: true,
+    stream_options: { include_usage: true },
+    store: false,
+    max_tokens: 512,
+    max_completion_tokens: 512,
+  };
+  const out = outboundBody(everything, { name: 'pollinations' }, undefined);
+  for (const key of [
+    'tools',
+    'tool_choice',
+    'parallel_tool_calls',
+    'stream',
+    'stream_options',
+    'store',
+    'max_tokens',
+    'max_completion_tokens',
+  ])
+    assert.equal(key in out, false, `${key} reached the keyless road`);
+  assert.deepEqual(Object.keys(out).sort(), ['messages', 'model']);
+});
+
+test('a 400 names the fields the normalizer dropped', async () => {
+  // The road refuses with a message about a model name, never about the field it refused, so the
+  // Line has to carry the list or the next reader bisects the body by hand.
+  const lines: string[] = [];
+  const warn = console.warn;
+  const info = console.info;
+  console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
+  console.info = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
+  try {
+    const fetchFn = (async () =>
+      new Response(JSON.stringify({ error: { message: 'Invalid model or alias' } }), {
+        status: 400,
+        headers: { 'content-type': 'application/json' },
+      })) as unknown as typeof fetch;
+    const app = Fastify();
+    const handle = registerFreeTierGateway(app, {
+      ownerContent: false,
+      chain: [{ name: 'pollinations', baseUrl: 'http://p', model: 'openai', trainingPolicy: 'no' }],
+      fetchFn,
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/v1/free-tier/chat/completions',
+      payload: {
+        model: 'openai',
+        messages: [{ role: 'user', content: 'hi' }],
+        tools: [{ type: 'function', function: { name: 'look' } }],
+        stream: true,
+        max_tokens: 512,
+      },
+    });
+    handle.close();
+  } finally {
+    console.warn = warn;
+    console.info = info;
+  }
+  const named = lines.find((line) => line.includes('dropped='));
+  assert.ok(named, `no line named the dropped fields: ${lines.join(' | ')}`);
+  for (const field of ['tools', 'stream', 'max_tokens'])
+    assert.ok(named.includes(field), `${field} was dropped but not named: ${named}`);
+});
+
 test('the self-check removes a model the provider no longer serves', async () => {
   process.env.B_KEY = 'secret';
   const calls: string[] = [];
