@@ -269,6 +269,11 @@ try {
   });
 
   await step('the app offers a model to choose', async () => {
+    // Saving a key leaves the app on Settings > General, not on the model list, so the models page
+    // Is opened again before a model is looked for. Run 50859273448 looked for the options on the
+    // Page the save had left behind and found a settings form instead.
+    await browser.navigate(`${origin}/settings/models`);
+    await browser.waitForText('Models', 'the models page opened again');
     let chosen = '';
     for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
       chosen = await browser.evaluate(`(() => {
