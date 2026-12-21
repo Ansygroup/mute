@@ -199,6 +199,11 @@ export function AccountSettings({
     return () => window.removeEventListener('keydown', escape);
   }, [open, onOpenChange, requestExit]);
   function jump(target: string, smooth = false, focus = true) {
+    // The section is chosen before anything is scrolled: in the packaged app the content shows one
+    // Section at a time, so a section that is not on screen has no heading to scroll to, and a
+    // Person pressing "Models" was left on General with nothing happening (measured on the
+    // Installed 0.10.20 build, 2026-12-21).
+    setSection(target);
     const scroller = content.current;
     const heading = document.getElementById(`${id}-${target}`);
     if (!scroller || !heading) return;
