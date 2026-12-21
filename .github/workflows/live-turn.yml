@@ -51,7 +51,7 @@ jobs:
       # The registry that serves this image has refused a pull with "Data limit exceeded" before, so
       # Load it from the cache when the cache has it and pull only on a miss.
       - name: Restore the Postgres image
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: /tmp/postgres-17-alpine.tar
           key: postgres-image-public.ecr.aws-docker-library-postgres-17-alpine
