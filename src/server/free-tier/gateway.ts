@@ -1040,6 +1040,11 @@ export function registerFreeTierGateway(
             coolingFor ? `; cooling ${Math.ceil(coolingFor / 1000)}s more` : ''
           }`,
         );
+        // Nothing was tried and nothing fits: the chain has no road for this request at all, so
+        // The owner gets the sentence that names what to do about it rather than the one that
+        // Describes a walk nobody took.
+        if (attempted.length === 0)
+          return reply.code(503).type('application/json').send(noRouteBody());
         return reply.code(503).type('application/json').send(triedBody(attempted, coolingFor));
       }
       let route = pickRoute(untried, state, Date.now(), pickOptions);
