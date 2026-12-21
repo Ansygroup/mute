@@ -22,6 +22,15 @@ test('a keyed hop that answers is in the chain, behind the first one, and does n
   assert.equal(groq?.model, 'openai/gpt-oss-120b', `groq names ${groq?.model}`);
 });
 
+test('the keyless hop names an alias the provider answers', () => {
+  const pollinations = freeTierChain.find((provider) => provider.name === 'pollinations');
+  // Measured 2026-12-21 against text.pollinations.ai/openai with a body carrying no tools and no
+  // System message: `openai-fast` answered 400 "Invalid model or alias: openai/gpt-6-luna:classic"
+  // And `openai` answered 200 in 0.37s. The provider's own /models still lists openai-fast, so a
+  // Name on that list is not proof the alias answers.
+  assert.equal(pollinations?.model, 'openai', `pollinations names ${pollinations?.model}`);
+});
+
 test('the keyless provider is the last resort, after the local one', () => {
   const order = names();
   assert.equal(order.at(-1), 'pollinations', `the chain ends with ${order.at(-1)}`);
