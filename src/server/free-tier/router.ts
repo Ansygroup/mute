@@ -27,11 +27,21 @@ export interface FreeProvider {
   tokensPerMinute?: number;
   tokensPerDay?: number;
   /**
-   * Characters of request body the provider accepts at all, when it publishes
-   * one. Pollinations' free Classic API states 16,000, counting messages and
-   * tools, in its own 413 body.
+   * Characters of request body the provider accepts at all, when that is known.
+   * Pollinations' own 413 body states 16,000, and measured 2026-12-21 it answered 27
+   * Characters and refused 39, so this carries what was measured rather than what a
+   * Provider's refusal claims.
    */
   requestChars?: number;
+  /**
+   * False when the provider cannot carry a whole turn: it takes a short message and refuses
+   * Anything longer. Such a road may still be tried last for a short one, and it must not set
+   * The size every inbound turn is fitted to. The gateway's inbound ceiling is the lowest
+   * Ceiling among the roads that carry a turn, because the keyless road's 27 characters
+   * Otherwise trimmed every real turn to 27 and then refused it, before a keyed provider that
+   * Could take it was ever asked (measured on the 0.10.18 chain, #1040).
+   */
+  carriesTurn?: boolean;
   /** True for a local endpoint (e.g. ollama) that may be absent. */
   local?: boolean;
   /**

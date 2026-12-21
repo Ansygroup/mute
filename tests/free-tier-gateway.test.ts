@@ -777,6 +777,62 @@ test('a 400 names the fields the normalizer dropped', async () => {
     assert.ok(named.includes(field), `${field} was dropped but not named: ${named}`);
 });
 
+test('a turn is never fitted to the keyless road, and a prompt it cannot take never reaches it', async () => {
+  // Measured 2026-12-21, 46 seconds apart so the road's own window cannot explain a refusal: a
+  // 27-character message answered 200, and 39, 53, 65, 113, 200 and 4,451 characters were each
+  // Refused with 400 "Invalid model or alias". A turn's prompt is about 4,500 characters, so the
+  // Road is filtered out before the call, and the size the gateway fits an inbound turn to comes
+  // From the roads that can carry one.
+  const { freeTierChain } = await import('../src/server/free-tier/providers.ts');
+  const keyless = freeTierChain.filter((provider) => provider.name === 'pollinations');
+  assert.equal(keyless.length, 1, 'the shipped keyless record');
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+    sent.push(String(init?.body ?? ''));
+    return okResponse('x');
+  }) as unknown as typeof fetch;
+  const long = 'a'.repeat(4_485);
+  const ask = (app: ReturnType<typeof Fastify>) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/free-tier/chat/completions',
+      payload: { model: 'openai', messages: [{ role: 'user', content: long }] },
+    });
+
+  // No key at all: the keyless road is the only one left, and it is not handed a turn.
+  const alone = gateway([...keyless], fetchFn);
+  const reply = await ask(alone.app);
+  alone.handle.close();
+  assert.equal(
+    sent.length,
+    0,
+    `a prompt the keyless road cannot take was sent: ${sent.join(' | ')}`,
+  );
+  assert.equal(reply.statusCode, 503);
+  assert.match(reply.json().error.message, /key/i);
+  assert.doesNotMatch(reply.json().error.message, /busy/i);
+
+  // A road that can carry the turn sits beside it: the keyless ceiling trims nothing.
+  const keyed: FreeProvider = {
+    name: 'keyed',
+    baseUrl: 'http://k',
+    model: 'm',
+    keyEnv: 'K_KEY',
+    trainingPolicy: 'no',
+  };
+  process.env.K_KEY = 'k';
+  const together = gateway([keyed, ...keyless], fetchFn);
+  const answered = await ask(together.app);
+  together.handle.close();
+  delete process.env.K_KEY;
+  assert.equal(
+    answered.statusCode,
+    200,
+    `the keyless ceiling refused a turn a keyed road could take: ${answered.body}`,
+  );
+  assert.match(String(sent.at(-1)), /aaaa/, 'the keyed road was handed the prompt');
+});
+
 test('the self-check removes a model the provider no longer serves', async () => {
   process.env.B_KEY = 'secret';
   const calls: string[] = [];

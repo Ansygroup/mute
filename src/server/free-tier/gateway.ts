@@ -920,13 +920,19 @@ export function registerFreeTierGateway(
    * so the same fit has to run here, on the way in, before a provider is asked to take it.
    */
   const inboundCeiling = () =>
-    chain.reduce<number>(
-      (lowest, provider) => Math.min(lowest, provider.requestChars ?? lowest),
-      // The fit target may never sit above the gateway's own hard limit. A provider ceiling
-      // Higher than REQUEST_SIZE_LIMIT would trim a body into the band between the two, and the
-      // Oversized check would then refuse a request the gateway had just spent work fitting.
-      REQUEST_SIZE_LIMIT,
-    );
+    chain
+      // A road that cannot carry a turn publishes a ceiling that describes what it refuses, not
+      // What it takes. Fitting every inbound turn to the keyless road's 27 characters trimmed
+      // Each real turn to 27 and then refused it with the over-budget sentence, before a keyed
+      // Provider that could take the whole thing was asked.
+      .filter((provider) => provider.carriesTurn !== false)
+      .reduce<number>(
+        (lowest, provider) => Math.min(lowest, provider.requestChars ?? lowest),
+        // The fit target may never sit above the gateway's own hard limit. A provider ceiling
+        // Higher than REQUEST_SIZE_LIMIT would trim a body into the band between the two, and the
+        // Oversized check would then refuse a request the gateway had just spent work fitting.
+        REQUEST_SIZE_LIMIT,
+      );
 
   // The gateway has its own path on purpose. At /v1/chat/completions it would collide with
   // The app's inbound OpenAI-compatible API, and a connection pointing at this server would
@@ -1034,6 +1040,11 @@ export function registerFreeTierGateway(
             coolingFor ? `; cooling ${Math.ceil(coolingFor / 1000)}s more` : ''
           }`,
         );
+        // Nothing was tried and nothing fits: the chain has no road for this request at all, so
+        // The owner gets the sentence that names what to do about it rather than the one that
+        // Describes a walk nobody took.
+        if (attempted.length === 0)
+          return reply.code(503).type('application/json').send(noRouteBody());
         return reply.code(503).type('application/json').send(triedBody(attempted, coolingFor));
       }
       let route = pickRoute(untried, state, Date.now(), pickOptions);
