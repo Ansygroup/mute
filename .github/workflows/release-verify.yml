@@ -152,4 +152,5 @@ jobs:
           path: |
             ${{ runner.temp }}/mute.log
             ${{ runner.temp }}/mute.log.err
+            ${{ runner.temp }}/first-run-chat/reply.txt
           if-no-files-found: warn

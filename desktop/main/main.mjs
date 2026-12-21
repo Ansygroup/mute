@@ -21,6 +21,7 @@ import {
   Tray,
   utilityProcess,
 } from 'electron';
+import { createEngineLog } from './engine-log.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -3305,7 +3306,12 @@ async function startEngine({ database, signal }) {
     )
       stayAwake(message.working);
   });
-  child.stdout?.resume();
+  // The engine's provider lines are the only evidence of which road answered and with what
+  // Status. They were drained and thrown away, so a failed turn read as "every provider is
+  // Busy" with nothing behind it; this keeps them in the profile's logs folder, redacted.
+  const engineLog = createEngineLog({ directory: join(profileRoot, 'logs') });
+  child.stdout?.on('data', (chunk) => engineLog.write(chunk));
+  child.stderr?.on('data', (chunk) => engineLog.write(chunk));
   let diagnostics = '';
   let failure = '';
   child.stderr?.on('data', (chunk) => {
