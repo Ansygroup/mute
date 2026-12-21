@@ -292,7 +292,13 @@ try {
     fail(`the first reply was a failure line: ${reply}`);
   say('first run verified: the installed app answered in its own window');
   await browser.close();
-  app.kill();
+  // Run 50713587216 printed that line at 02:25:36Z and the job still ended at 02:41:35Z with "the
+  // Check ran past its 1200s budget": closing the browser and asking the app to stop leaves the
+  // Socket and the child process in the event loop, so a check that had its answer never exited and
+  // The watchdog reported a reason that never happened.
+  app.kill('SIGKILL');
+  clearTimeout(watchdog);
+  process.exit(0);
 } catch (error) {
   // Close() returns nothing, so awaiting .catch on it threw over the error this catch exists to
   // Report: run 50681811542 printed a TypeError from this line and never the walk's own message.
