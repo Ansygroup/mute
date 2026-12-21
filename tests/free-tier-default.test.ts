@@ -6,7 +6,6 @@ import {
   freeTierDefaultModel,
   freeTierDefaults,
   freeTierModelsFor,
-  freeTierPromptTokens,
 } from '../src/shared/free-tier.ts';
 
 test('a tier that trains on prompts is never the default model', () => {
@@ -50,13 +49,13 @@ test('the shared table matches the provider chain it mirrors', () => {
   }
 });
 
-test('a provider that is not a hop has no row and no cap in the table', () => {
-  assert.equal(
-    freeTierDefaults.some((entry) => entry.provider === 'groq'),
-    false,
-    'groq has a table row while it is not a hop',
-  );
-  assert.equal(freeTierPromptTokens('groq'), undefined);
+test('groq is the first default, because it is the road that answers', () => {
+  // It came back into the chain and the table did not follow it: the first default a person met
+  // Was a tier that trains on prompts, behind one that answers in about three seconds.
+  assert.equal(freeTierDefaults[0]?.provider, 'groq');
+  assert.equal(freeTierDefaults[0]?.model, 'openai/gpt-oss-120b');
+  assert.equal(freeTierDefaults[0]?.trainsOnPrompts, false);
+  assert.equal(freeTierDefaultModel('groq', ['openai/gpt-oss-120b']), 'openai/gpt-oss-120b');
 });
 
 // The provider's own terms decide this, so a provider that says nothing has to say that too:
