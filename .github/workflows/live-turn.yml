@@ -20,7 +20,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: live-turn
@@ -130,6 +130,28 @@ jobs:
             exit 1
           fi
           echo "evidence carries no access value"
+      - name: Record the first reply in the measure table
+        # The number this job exists for is the time from the send to a painted reply, and until now
+        # It died in an artifact nobody opens. The row names the provider and the model, so a keyed
+        # Run cannot be read as the keyless one.
+        if: always() && steps.sanitize.outcome == 'success'
+        run: |
+          test -f live-turn-evidence/report.json || { echo "::warning::no report, so no first-reply row is recorded"; exit 0; }
+          when=$(date -u +%Y-%m-%dT%H:%MZ)
+          node scripts/record-real-turn.mjs \
+            --report live-turn-evidence/report.json \
+            --table docs/measure.md \
+            --when "$when" \
+            --sha "${GITHUB_SHA:0:8}" \
+            --provider google \
+            --model "${{ steps.provider.outputs.model }}" \
+            || { echo "::warning::no turn in the report, so no first-reply row is recorded"; exit 0; }
+          pnpm exec prettier --write docs/measure.md
+          git config user.name 'Mute measure'
+          git config user.email 'measure@ansygroup.com'
+          node --experimental-transform-types scripts/commit-and-push.ts \
+            --message "docs: record the real first reply on $when" \
+            docs/measure.md || echo "::warning::the row is in this run, not in docs/measure.md: the push failed after the retries"
       - uses: actions/upload-artifact@v4
         if: always() && steps.sanitize.outcome == 'success'
         with:
