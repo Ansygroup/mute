@@ -10,6 +10,11 @@ A change that adds a file, or moves a responsibility from one file to another, u
 
 - `ARCHITECTURE.md` — the one page a newcomer reads first: one turn end to end, a Mermaid diagram of it, the processes and isolation, the credential store, the provider chain, and where to change ten common things. Ask: what happens to a message without opening a file? §1, §3, §7, §9
 - `.github/workflows/live-turn.yml` — one real turn on the free registered key, dispatch-only: the provider, the model and the `[call]` lines it records beside the timeline. Ask: is the fast number from a real provider or from the stub? §31
+- `scripts/verify-release-tag.ts` — says which workflows a tag push starts, and refuses a tag that would start the 3 GB release build. Ask: will this tag start the wrong build? §39
+- `tests/repository-root.test.ts` — the root holds the product's files and no script of its own. Ask: why can't I add a helper at the root? §39
+- `tests/wire-names.test.ts` — a wire name live under two spellings fails the build. Ask: why did a rename break sign-in? §39
+- `tests/bridge-header.test.ts` — the bridge page and the route that answers it must name the same header. Ask: which two files have to agree for sign-in? §39
+- `tests/browser-attach.test.ts` — `attachedSocketPath` in the driver, pinned. Ask: how does the check find the app's browser socket? §39
 - `scripts/first-run-chat-windows.mjs` — the first-run check for the installed Windows app: attach to its debugging port and type into its own composer. Ask: does a packaged app answer a message? §38
 - `scripts/lib/browser-driver.mjs` — the CDP driver for the checks, with `attachTo` for an app that is already running and owning the page. Ask: how does a check drive an installed app instead of launching Chrome? §38
 - `scripts/first-run-chat-acceptance.mjs` — the walk to a thread, one message, and the send-to-painted-bubble timeline, in stub mode or in live mode. Ask: what does the first-run number actually measure? §31
