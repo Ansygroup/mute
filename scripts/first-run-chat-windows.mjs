@@ -269,15 +269,14 @@ try {
   });
 
   await step('the app offers a model to choose', async () => {
-    // Saving a key leaves the app on Settings > General, not on the model list, so the models page
-    // Is opened again before a model is looked for - through the sidebar link a person would press.
-    // Runs 50859273448 and 50862001966 looked for the options on the page the save left behind, and
-    // Loading /settings/models by URL landed on General again, so the link is the way in.
-    // The settings page is one scrolling page whose sidebar switches section, so the section is
-    // Reached the way a person reaches it: the "Models" item in that sidebar.
-    // The sidebar item is a button with its own class, and pressing anything else labelled
-    // "Models" does nothing: run 50867912542 pressed a match that was not the nav item and the
-    // Page stayed on General.
+    // Saving a key leaves the person on the settings page, and the models section is reached the way
+    // A person reaches it: the "Models" item in the sidebar, which is a button with its own class -
+    // Pressing anything else labelled "Models" does nothing (run 50867912542 stayed on General).
+    // What that section shows once a key is saved is the connection and the model in use, with the
+    // Picker that changes it. "Add connection" belongs to the empty state before any key exists
+    // (src/web/components/models.tsx:693 sits inside `{!connections.length && (` at line 670), so
+    // Run 50894249798 waited 21s for a label this screen cannot show once a key is saved, and the
+    // Check failed on a screen that was right.
     const pressed = await browser.evaluate(`(() => {
       const button = [...document.querySelectorAll('button.settings-nav-item')].find(
         (node) => (node.textContent || '').trim() === 'Models',
@@ -287,7 +286,20 @@ try {
       return true;
     })()`);
     if (!pressed) throw new Error('the settings sidebar offered no Models item');
-    await browser.waitForText('Add connection', 'the models section opened again');
+    await browser.waitForText('Current model:', 'the saved key put a model in use');
+    const opened = await browser.evaluate(`(() => {
+      const trigger = document.querySelector('.model-picker-trigger');
+      if (!trigger) return '';
+      trigger.click();
+      return (trigger.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+    })()`);
+    if (!opened) throw new Error('the models section offered no model picker after the key');
+    let offered = 0;
+    for (let attempt = 0; attempt < 40 && !offered; attempt++) {
+      offered = await browser.evaluate(`document.querySelectorAll('button.model-option').length`);
+      if (!offered) await wait(500);
+    }
+    if (!offered) throw new Error('the model picker offered no model to choose');
     let chosen = '';
     for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
       chosen = await browser.evaluate(`(() => {
@@ -302,7 +314,7 @@ try {
       if (!chosen) await wait(1000);
     }
     if (!chosen) throw new Error('no model option was offered after the key');
-    say(`first run: chose the model the app offered: ${chosen}`);
+    say(`first run: the picker offered ${offered} models and the app took "${chosen}"`);
     await wait(3000);
   });
 
