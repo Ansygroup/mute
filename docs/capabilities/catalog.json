@@ -89,7 +89,7 @@
       "test": "approvals (4), permission-rules",
       "measurement": "5 test files green",
       "spec": null,
-      "testCount": 51
+      "testCount": 53
     },
     {
       "name": "Spend limits",
@@ -152,7 +152,7 @@
       "test": "free-tier-gateway",
       "measurement": "3 modules; failover measured per probe, 1 test file",
       "spec": null,
-      "testCount": 51
+      "testCount": 53
     },
     {
       "name": "Soak harness",
