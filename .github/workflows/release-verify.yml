@@ -94,6 +94,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.22.3'
+      # A failure from this job is evidence about the app only if the check that ran is the check on
+      # The tag. Run 50925757094 failed with a message the tag's driver cannot produce - it had no
+      # "Regions:" and no "Tail:" - so the commit and the two files the walk reads are printed
+      # Before it starts, and a result that does not name them is not evidence about the app.
+      - name: Say which commit and which driver this run will use
+        shell: pwsh
+        run: |
+          Write-Host "runner commit: $(git rev-parse HEAD)"
+          Write-Host "driver commit: $(git rev-parse HEAD:scripts/lib/browser-driver.mjs)"
+          Write-Host "harness commit: $(git rev-parse HEAD:scripts/first-run-chat-windows.mjs)"
       - name: Drive the app's own window and read its first reply
         shell: pwsh
         env:
