@@ -254,8 +254,16 @@ try {
     );
   }
   say('the app took the key: the form closed');
+  // The app rebuilds its page after a key is saved, so the composer comes back rather than being
+  // There the instant the route changes. Run 50849515375 read it once, found it missing, and
+  // Failed with the key already accepted.
   await browser.navigate(`${origin}/`);
-  if (!(await browser.composer()))
+  let back = false;
+  for (let attempt = 0; attempt < 60 && !back; attempt++) {
+    back = Boolean(await browser.composer());
+    if (!back) await wait(1000);
+  }
+  if (!back)
     fail(`the composer never came back after the key was connected; app log: ${appLogTail()}`);
   const stillAsking = await browser.evaluate(
     `String(document.body.innerText || '').includes('needs a key before it can answer')`,
