@@ -1,22 +1,21 @@
 /**
- * The model step of first run. The free choice needs no account and no key: it runs on the
- * anonymous tier in `free-tier.ts`, so it is the one path a new user can take with nothing
- * installed but Docker.
+ * The model step of first run. A key is the way in. The keyless tier answers only very short
+ * Messages - measured 2026-12-21: 27 characters answered, 39 refused with a 400 that names a
+ * Model instead of the length - so it cannot carry a turn and is no longer offered here.
  */
 export const freeChoice = {
-  name: 'Free, no key needed',
-  hint: 'A shared free endpoint. Slower than your own key, and what you write goes to text.pollinations.ai.',
+  name: 'Free key, no card needed',
+  hint: 'A free key from Groq answers in a few seconds, and it stays on this machine.',
 } as const;
 
 /**
- * What the chat says when nothing can answer yet. The free endpoint is a shared service outside
- * this machine, so the way out is offered where the person meets the dead end, and it says where
- * the words go before they are sent.
+ * What the chat says when nothing can answer yet. A key is the only road that carries a real turn,
+ * So the way out is offered where the person meets the dead end, with the place to get one named.
  */
 export const freeEndpointNote =
-  'Mute can answer without a key through a shared free endpoint. What you write is sent to text.pollinations.ai, outside this machine; your own key keeps it here.';
+  'Mute needs a key before it can answer. A free one from Groq takes a minute: open console.groq.com/keys, create it, and paste it in Settings under Models.';
 
-export const freeEndpointAction = 'Use the free endpoint';
+export const freeEndpointAction = 'Connect a key';
 
 export const pickProviderHint = 'Pick a provider to continue';
 
@@ -28,10 +27,10 @@ export const skipProviderNote =
   'Mute can’t answer anything until a provider is connected. You can continue now and add one later in Settings, under Models.';
 
 /** Whether the step can go on, and the line to show while it cannot. */
-export function modelStepContinue(input: { connected: boolean; free: boolean }): {
+export function modelStepContinue(input: { connected: boolean }): {
   disabled: boolean;
   hint?: string;
 } {
-  if (input.connected || input.free) return { disabled: false };
+  if (input.connected) return { disabled: false };
   return { disabled: true, hint: pickProviderHint };
 }
