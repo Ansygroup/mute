@@ -1431,24 +1431,19 @@ test('the keyless pollinations road carries no tools and every other road keeps 
     streaming,
     'another provider keeps its stream',
   );
-  // Measured 2026-12-18: max_completion_tokens is refused by the same 400, so the budget goes out
-  // Under the older name the road knows, and a body that already carries max_tokens keeps it.
+  // Measured 2026-12-21: the budget itself is refused under either name, so a keyless body that
+  // Carries one goes out as the same body without it, and the road's own default applies.
   const budget = { model: 'openai-fast', messages: [], max_completion_tokens: 900 };
-  assert.equal(
-    outboundBody(budget, pollinations, undefined).max_tokens,
-    900,
-    'the budget did not survive the rename',
-  );
-  assert.equal(
-    'max_completion_tokens' in outboundBody(budget, pollinations, undefined),
-    false,
-    'the refused name still reached the keyless road',
+  assert.deepEqual(
+    outboundBody(budget, pollinations, undefined),
+    { model: 'openai-fast', messages: [] },
+    'the budget still reached the keyless road',
   );
   const both = { model: 'openai-fast', messages: [], max_tokens: 64, max_completion_tokens: 900 };
-  assert.equal(
-    outboundBody(both, pollinations, undefined).max_tokens,
-    64,
-    'an existing max_tokens was overwritten',
+  assert.deepEqual(
+    outboundBody(both, pollinations, undefined),
+    { model: 'openai-fast', messages: [] },
+    'a budget reached the keyless road under the older name',
   );
   // Measured 2026-12-18: the same conversation with one system message is a 400 on the keyless
   // Road and without it is a 200, so the instruction is folded into the first user message instead
