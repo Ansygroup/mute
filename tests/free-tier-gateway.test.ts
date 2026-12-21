@@ -777,6 +777,38 @@ test('a 400 names the fields the normalizer dropped', async () => {
     assert.ok(named.includes(field), `${field} was dropped but not named: ${named}`);
 });
 
+test('a prompt longer than the keyless road takes never reaches it', async () => {
+  // Measured 2026-12-21: the road answered 27 characters and refused 39 with a 400 that names a
+  // Model. A turn's prompt is about 4,500 characters, so the road is filtered out before the call
+  // And the reply tells the owner to add a key, instead of a 400 read as a busy provider.
+  const sent: string[] = [];
+  const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+    sent.push(String(init?.body ?? ''));
+    return okResponse('x');
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, {
+    ownerContent: false,
+    chain: [{ name: 'pollinations', baseUrl: 'http://p', model: 'openai', trainingPolicy: 'no' }],
+    fetchFn,
+  });
+  const long = 'a'.repeat(4_485);
+  const reply = await app.inject({
+    method: 'POST',
+    url: '/v1/free-tier/chat/completions',
+    payload: { model: 'openai', messages: [{ role: 'user', content: long }] },
+  });
+  handle.close();
+  assert.equal(
+    sent.some((body) => body.includes('aaaa')),
+    false,
+    'the long prompt reached a road that refuses it',
+  );
+  assert.equal(reply.statusCode, 503);
+  assert.match(reply.json().error.message, /key/i);
+  assert.doesNotMatch(reply.json().error.message, /busy/i);
+});
+
 test('the self-check removes a model the provider no longer serves', async () => {
   process.env.B_KEY = 'secret';
   const calls: string[] = [];
