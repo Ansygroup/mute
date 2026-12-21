@@ -11,7 +11,7 @@
 // Proves nothing about a real provider's answer quality.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openBrowser } from './lib/browser-driver.mjs';
 
@@ -25,11 +25,14 @@ const startupDeadlineMs = Number(process.env.FIRST_RUN_STARTUP_DEADLINE_MS ?? 30
 // To wait for it: 219 to 269 seconds measured on GitHub's Windows runners. Fifteen minutes is
 // Generous for 3 GB and still bounded.
 const walkDeadlineMs = Number(process.env.FIRST_RUN_RUNTIME_DEADLINE_MS ?? 900_000);
+// Measured 2026-12-21 on GitHub's Windows runner: 215.4 seconds to prepare the runtime. Ten minutes
+// Is double that and still bounded.
+const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 600_000);
 const totalBudgetMs = Number(process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? 1_200_000);
 let watchdog;
-const runtimeLog = path.join(
+const appDataRoot = path.join(
   process.env.APPDATA ?? path.join(process.env.USERPROFILE ?? '', 'AppData/Roaming'),
-  'Mute/profiles/local/logs/startup.log',
+  'Mute',
 );
 const runtimeBytes = Number(process.env.RUNTIME_BYTES ?? 0);
 
@@ -93,14 +96,77 @@ async function debuggingPortAnswers() {
   return false;
 }
 
-// The app's own log is evidence, not a signal: the check cannot rely on a path that may differ per
-// Runner, and waiting on one is what left run 50693366874 in a step for 34 minutes. The walk waits
-// For the composer instead, and the log's last lines are printed with any failure.
+// Every line the app logged, joined. The app picks its own profile directory, so reading one fixed
+// Path reported "no log file" while the engine's lines sat elsewhere; this reads every .log under
+// The app data folder instead, whatever path the app chose.
+function appLogText(limitBytes = 4_000_000) {
+  const files = [];
+  const walk = (dir, depth) => {
+    if (depth > 4) return;
+    let entries = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, depth + 1);
+      else if (entry.name.endsWith('.log')) files.push(full);
+    }
+  };
+  walk(appDataRoot, 0);
+  let text = '';
+  for (const file of files) {
+    try {
+      if (statSync(file).size > limitBytes) continue;
+      text += readFileSync(file, 'utf8');
+    } catch {
+      // A log that vanishes between the listing and the read is not evidence of anything.
+    }
+  }
+  return text;
+}
+
 function appLogTail(lines = 5) {
-  try {
-    return readFileSync(runtimeLog, 'utf8').trim().split('\n').slice(-lines).join(' | ');
-  } catch {
-    return 'no log file';
+  const text = appLogText();
+  if (!text.trim()) return 'no log file';
+  return text.trim().split('\n').slice(-lines).join(' | ');
+}
+
+const runtimePrepared = /Local runtime prepared\./;
+const runtimeFailed = /Local runtime failed\..*|Mute needs .*runtime.*/i;
+
+// The window's composer exists long before the engine behind it is ready: run 50701808316 typed a
+// Message at 00:37:05 while the app logged "Local runtime prepared. ms=215380" at 00:40:25, so the
+// Reply clock, five minutes from send, expired with 100 seconds of runtime life behind it. The
+// Message is typed only after the app's own log says the runtime is prepared, and this wait is
+// Bounded by its own deadline and says why when it gives up.
+async function waitForRuntimePrepared() {
+  const started = Date.now();
+  let reported = 0;
+  for (;;) {
+    if (exited) return { ready: false, why: `the app exited with code ${exited.code}` };
+    const log = appLogText();
+    if (runtimePrepared.test(log)) return { ready: true };
+    const failure = runtimeFailed.exec(log);
+    if (failure) return { ready: false, why: failure[0] };
+    if (Date.now() - started >= prepareDeadlineMs)
+      return {
+        ready: false,
+        why: `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms`,
+      };
+    if (Date.now() - reported > 15_000) {
+      reported = Date.now();
+      say(
+        `waiting for the runtime: ${Math.round((Date.now() - started) / 1000)}s of ${Math.round(
+          prepareDeadlineMs / 1000,
+        )}s${runtimeBytes ? `, the pack is ${runtimeBytes} bytes` : ''}`,
+      );
+      const last = log.trim().split('\n').at(-1) ?? '';
+      if (last) say(`app log: ${last.slice(0, 200)}`);
+    }
+    await wait(2000);
   }
 }
 
@@ -118,6 +184,12 @@ if (!(await debuggingPortAnswers())) {
   );
 }
 say(`the debugging port answered on ${port}`);
+
+// The page is replaced when the runtime finishes, so attaching before then takes a session that
+// Dies with the page it was opened on. Wait for the app's own word first, then attach.
+const runtime = await waitForRuntimePrepared();
+if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
+say('the app says its runtime is prepared, so its window can be walked');
 
 let browser;
 try {
