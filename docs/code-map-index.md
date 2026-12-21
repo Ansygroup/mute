@@ -18,7 +18,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `tests/wire-names.test.ts` — a wire name live under two spellings fails the build. Ask: why did a rename break sign-in? §39
 - `tests/bridge-header.test.ts` — the bridge page and the route that answers it must name the same header. Ask: which two files have to agree for sign-in? §39
 - `tests/browser-attach.test.ts` — `attachedSocketPath` in the driver, pinned. Ask: how does the check find the app's browser socket? §39
-- `scripts/first-run-chat-windows.mjs` — the first-run check for the installed Windows app: attach to its debugging port and type into its own composer. Ask: does a packaged app answer a message? §38
+- `scripts/first-run-chat-windows.mjs` — the first-run check for the installed Windows app: attach to its debugging port connect a key through Settings > Models, and type into its own composer. Ask: does a packaged app answer a message? §38
 - `scripts/lib/browser-driver.mjs` — the CDP driver for the checks, with `attachTo` for an app that is already running and owning the page. Ask: how does a check drive an installed app instead of launching Chrome? §38
 - `scripts/first-run-chat-acceptance.mjs` — the walk to a thread, one message, and the send-to-painted-bubble timeline, in stub mode or in live mode. Ask: what does the first-run number actually measure? §31
 - `scripts/ceiling-drift.mjs` — reads the measured table and the baselines, and says out loud when a ceiling has stopped protecting, naming the rows and a suggested number; it changes nothing. Ask: is this green row green because the weight is good, or because the ceiling is old? §13
