@@ -15,14 +15,19 @@ import { createPiModelBackend } from '../src/providers/pi/models.ts';
 
 const origin = 'http://127.0.0.1:4310';
 
-function service(pool: pg.Pool, ownerId: string, freeTier: () => Promise<boolean>) {
+function service(
+  pool: pg.Pool,
+  ownerId: string,
+  freeTier: () => Promise<boolean>,
+  backend = createPiModelBackend({
+    fetch: async () => assert.fail('The free tier wiring test must not reach the network.'),
+  }),
+) {
   return createModelService({
     database: pool,
     ownerId,
     keyStore: { id: 'free-tier-wiring', configured: true, getKey: async () => Buffer.alloc(32) },
-    backend: createPiModelBackend({
-      fetch: async () => assert.fail('The free tier wiring test must not reach the network.'),
-    }),
+    backend,
     origin,
     freeTier,
   });
@@ -191,4 +196,28 @@ test('the keyless tier is appended last, and the owner chain keeps its own order
     'a chain that already ends at the keyless tier is left alone',
   );
   assert.deepEqual(ids(withKeylessLastResort(chain, undefined)), ['groq', 'gemini']);
+});
+
+// Measured on the 0.10.21 installer, run 50900223734: the key was accepted, the models section
+// Never showed a model in use, and the first-run check stopped there. The free tier was the choice
+// In place, so nothing the person had made themselves was selected when their own key arrived.
+test('a key pasted after the free tier becomes the model in use', async (t) => {
+  const pool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
+  const store = createAccountStore(pool);
+  t.after(() => pool.end());
+  await store.initialize();
+  const ownerId = `free-tier-key-${randomUUID()}`;
+  await store.update(ownerId, { freeTier: true });
+  const backend = createPiModelBackend({
+    fetch: async () => Response.json({ data: ['gpt-6.1-sol', 'gpt-6-luna'].map((id) => ({ id })) }),
+  });
+  const owner = service(pool, ownerId, storedFreeTier(pool, ownerId), backend);
+  t.after(() => owner.close());
+  await owner.initialize();
+  assert.equal(owner.current.name, 'openai-fast', 'the free tier is the choice before the key');
+  const before = owner.view().selection?.connectionId;
+  const added = await owner.addKey('openai', 'fixture-pasted-key');
+  const after = owner.view().selection;
+  assert.equal(after?.connectionId, added, 'the key the person pasted is the model in use');
+  assert.notEqual(after?.connectionId, before, 'the free tier no longer holds the choice');
 });
