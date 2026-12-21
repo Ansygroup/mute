@@ -81,6 +81,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/schedules.ts` — owner-authored schedules as turns. Ask: when a schedule fires? §10
 - `src/server/tasks.ts` — saved tasks and their lifecycle. Ask: what a background task does? §10
 - `src/server/lanes.ts` — concurrency by lane. Ask: what may run at once? §10
+- `desktop/main/engine-log.mjs` — keeps the engine's provider lines in `logs/engine.log`, redacted and bounded, where they used to be drained. Ask: which provider answered, and with what status? §11
 - `desktop/main/main.mjs` — the Electron main process. Ask: what the desktop shell starts? §11
 - `src/web/main.tsx` — the React entry. Ask: where the UI starts? §12
 - `src/web/components/conversation-frame.tsx` — the chat route's only chrome: brand line, conversation, Settings line, and the list of things it deliberately does not have. Ask: what surrounds the conversation now? §36
