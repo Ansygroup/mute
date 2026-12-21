@@ -95,6 +95,12 @@ export const freeTierDefaults: ReadonlyArray<{
   requestTokens?: number;
 }> = [
   {
+    provider: 'groq',
+    model: 'openai/gpt-oss-120b',
+    fallback: undefined,
+    trainsOnPrompts: false,
+  },
+  {
     provider: 'gemini',
     model: 'gemini-2.5-flash',
     fallback: undefined,
@@ -156,7 +162,10 @@ export function freeTierPromptTokens(provider: string) {
  */
 export const freeTierSettings = {
   name: 'Free endpoint',
-  note: 'Answers without a key through a shared free service at text.pollinations.ai, outside this machine. Slower than your own key.',
-  on: 'Use the free endpoint',
+  // Measured 2026-12-21: the shared endpoint answers a 27-character message and refuses 39, 53, 65,
+  // 113, 200 and 4,451 with a 400 that names a model rather than the length. It cannot carry a real
+  // Turn, so it is a hidden last resort and the page says what it can actually do.
+  note: 'Answers only very short messages, without a key, through a shared free service at text.pollinations.ai outside this machine. A key from Groq answers a real conversation.',
+  on: 'Use the free endpoint for very short messages',
   off: 'Turn off',
 } as const;
