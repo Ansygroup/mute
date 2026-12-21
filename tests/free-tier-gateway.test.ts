@@ -740,11 +740,15 @@ test('a 400 names the fields the normalizer dropped', async () => {
   console.warn = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
   console.info = (...args: unknown[]) => void lines.push(args.map(String).join(' '));
   try {
-    const fetchFn = (async () =>
-      new Response(JSON.stringify({ error: { message: 'Invalid model or alias' } }), {
+    const fetchFn = (async (_url: string, init?: { body?: unknown }) => {
+      // The startup probe answers, so the road is not cooled before the turn: this test is about
+      // The line a refused turn writes, not about the probe.
+      if (String(init?.body ?? '').includes('"ping"')) return okResponse('x');
+      return new Response(JSON.stringify({ error: { message: 'Invalid model or alias' } }), {
         status: 400,
         headers: { 'content-type': 'application/json' },
-      })) as unknown as typeof fetch;
+      });
+    }) as unknown as typeof fetch;
     const app = Fastify();
     const handle = registerFreeTierGateway(app, {
       ownerContent: false,
