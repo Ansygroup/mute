@@ -275,7 +275,18 @@ try {
     // Loading /settings/models by URL landed on General again, so the link is the way in.
     // The settings page is one scrolling page whose sidebar switches section, so the section is
     // Reached the way a person reaches it: the "Models" item in that sidebar.
-    await browser.clickText('Models');
+    // The sidebar item is a button with its own class, and pressing anything else labelled
+    // "Models" does nothing: run 50867912542 pressed a match that was not the nav item and the
+    // Page stayed on General.
+    const pressed = await browser.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button.settings-nav-item')].find(
+        (node) => (node.textContent || '').trim() === 'Models',
+      );
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    if (!pressed) throw new Error('the settings sidebar offered no Models item');
     await browser.waitForText('Add connection', 'the models section opened again');
     let chosen = '';
     for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
