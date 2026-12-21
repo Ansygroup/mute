@@ -66,6 +66,7 @@ Every row is one live-turn run against a real provider, measured from the send t
 | 2026-12-21T21:19Z | f71b5b26 | google   | gemini-2.5-flash | 4479 ms     | 4680 ms | 3 of 3                |
 | 2026-12-21T21:57Z | 8229241c | google   | gemini-2.5-flash | 5089 ms     | 5292 ms | 3 of 3                |
 | 2026-12-21T22:26Z | 05136034 | google   | gemini-2.5-flash | 3982 ms     | 4184 ms | 3 of 3                |
+| 2026-12-21T23:36Z | c0e0fb99 | google   | gemini-2.5-flash | 3951 ms     | 4155 ms | 3 of 3                |
 
 ## First-run gaps found by the harness
 
