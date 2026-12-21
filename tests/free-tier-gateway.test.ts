@@ -655,7 +655,7 @@ test('the status payload is refused without the owner access key', async () => {
 test('the self-check sends no budget to a keyless road, and keeps it for a keyed one', async () => {
   // Measured 2026-12-21: text.pollinations.ai answers 200 to a body without a budget and 400
   // "Invalid model or alias" to the same body with max_tokens 512. The self-check sent max_tokens 1
-  // straight to the road, so the probe itself was refused and the road was cooled as if it had
+  // Straight to the road, so the probe itself was refused and the road was cooled as if it had
   // Gone, on every turn. The probe now leaves through the same normalizer as a turn.
   process.env.B_KEY = 'secret';
   const probes: Array<{ url: string; body: string }> = [];
