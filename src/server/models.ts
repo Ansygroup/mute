@@ -1170,9 +1170,9 @@ export function createModelService(options: {
       preferred &&
       status === 'connected' &&
       (!managed || options.bootstrap?.provider === provider) &&
-      (chosenByHand
-        ? !previousChoiceWasTheirs && (freeTierChosen || !previousChoice)
-        : !state.selectionSet || (!managed && !selectedConnectionWorks(state)))
+      (!state.selectionSet ||
+        (!managed && !selectedConnectionWorks(state)) ||
+        (chosenByHand && !previousChoiceWasTheirs && (freeTierChosen || !previousChoice)))
     ) {
       state.selection = {
         connectionId: id,
