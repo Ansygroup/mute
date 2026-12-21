@@ -170,6 +170,14 @@ jobs:
             | if .value == false
               then "::warning::\(.key) passed its ceiling in this measurement"
               else "::warning::\(.key) was not measured (\(.value)); it did not pass" end' measure/numbers.json
+      - name: Say out loud when a ceiling has stopped protecting
+        # A ceiling far above every recent measurement is a gate that cannot fail. This reads the
+        # table and names the ceiling, the rows and a suggested re-derivation; it changes nothing.
+        # Silent below three rows, because a conclusion from one row is a guess.
+        if: always()
+        run: |
+          [ -f docs/measure.md ] || exit 0
+          node scripts/ceiling-drift.mjs --table docs/measure.md --baselines .github/measure/baselines.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
