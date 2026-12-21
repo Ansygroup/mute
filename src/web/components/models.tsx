@@ -444,6 +444,7 @@ type ModelPanel =
   | { type: 'connect'; provider: ModelProvider; connectionId?: string };
 
 export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean): void } = {}) {
+  const root = useRef<HTMLDivElement>(null);
   const models = useModels();
   const [freeBusy, setFreeBusy] = useState(false);
   const keyErrorId = useId();
@@ -514,6 +515,10 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
     if (saved) {
       resetForm();
       setPanel(null);
+      // The panel closes and the settings page scrolls back to the top, which leaves a person who
+      // Has just connected a provider on General with the model list below the fold. The list is
+      // Brought back into view so the next step - picking a model - is the thing in front of them.
+      requestAnimationFrame(() => root.current?.scrollIntoView({ block: 'start' }));
     }
     return saved;
   }
@@ -589,7 +594,7 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
   }
   const panelProvider = panel && 'provider' in panel ? panel.provider : null;
   return (
-    <div className="model-settings">
+    <div className="model-settings" ref={root}>
       {available && <ModelSentences />}
       <div className="model-section-heading">
         <h3>{connections.length ? 'Connections' : 'Connect a model'}</h3>
