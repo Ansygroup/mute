@@ -208,47 +208,118 @@ try {
   if (!(await browser.composer()))
     fail(`the composer never appeared, so no message could be sent; app log: ${appLogTail()}`);
 
-  // A fresh install has no model, and the chat says so instead of taking a message. Since #1039 a
-  // Key is the only road that carries a turn: measured 2026-12-21 the keyless one answered 27
-  // Characters and refused 39, so it is no longer offered here. The check takes the path the screen
-  // Points at - Settings > Models, Add connection, Google Gemini, the paste box, Connect - and with
-  // No key in its environment it says so in one line instead of waiting five minutes for a reply
-  // The app is right to refuse.
+  // The first run, end to end, in one pass. #1039 made a key the only road that carries a turn, and
+  // A key alone does not choose a model, so the walk is: the chat's key screen, Settings > Models,
+  // The provider, the key, the model, and back to the chat. Every step is named, so a failure says
+  // Which screen a person would have been on and what the app showed there.
   const key = (process.env.MUTE_VERIFY_KEY ?? '').trim();
   if (!key)
     fail(
       'no key was given to this check, so a fresh install cannot answer: set MUTE_VERIFY_KEY, which release-verify takes from secrets.GOOGLE_AI_STUDIO_API_KEY',
     );
   const origin = await browser.evaluate('location.origin');
-  say('connecting a key through Settings > Models');
-  await browser.clickText('Open Settings > Models');
-  await browser.waitForText('Add connection', 'the models page opened');
-  await browser.clickText('Add connection');
-  await browser.waitForText('Google Gemini', 'the provider list opened');
-  await browser.clickText('Google Gemini');
-  await browser.fill('input[type="password"]', key);
-  await browser.clickText('Connect');
-  let connected = false;
-  for (let attempt = 0; attempt < 120 && !connected; attempt++) {
-    await wait(1000);
-    connected = !(await browser.evaluate(
-      'Boolean(document.querySelector(\'input[type="password"]\'))',
-    ));
-  }
-  if (!connected) {
-    const page = await browser.diagnostics();
-    fail(
-      `the key was pasted but the app never closed the form: ${JSON.stringify(page).slice(0, 800)}`,
-    );
-  }
-  say('the app took the key: the form closed');
-  await browser.navigate(`${origin}/`);
-  if (!(await browser.composer()))
-    fail(`the composer never came back after the key was connected; app log: ${appLogTail()}`);
-  const stillAsking = await browser.evaluate(
-    `String(document.body.innerText || '').includes('needs a key before it can answer')`,
+  const onScreen = async () =>
+    (await browser.visibleText()).replace(/\s+/g, ' ').trim().slice(0, 300) || 'nothing';
+  const step = async (name, run) => {
+    try {
+      return await run();
+    } catch (error) {
+      fail(`first run, step "${name}": ${error.message}; the page says: ${await onScreen()}`);
+    }
+  };
+
+  await step('the key screen opens Settings > Models', async () => {
+    let openedFrom = '';
+    for (const label of ['Connect a key', 'Open Settings > Models']) {
+      try {
+        await browser.clickText(label);
+        openedFrom = label;
+        break;
+      } catch {}
+    }
+    if (!openedFrom) throw new Error('no control named "Connect a key" on the screen');
+    say(`first run: opened Settings > Models from "${openedFrom}"`);
+  });
+
+  await step('Settings > Models offers a connection', () =>
+    browser.waitForText('Add connection', 'the models page opened'),
   );
-  if (stillAsking) fail('the app still asks for a key after the key was connected');
+
+  await step('the provider list offers Google Gemini', async () => {
+    await browser.clickText('Add connection');
+    await browser.waitForText('Google Gemini', 'the provider list opened');
+  });
+
+  await step('the key form takes the key', async () => {
+    await browser.clickText('Google Gemini');
+    await browser.fill('input[type="password"]', key);
+    await browser.clickText('Connect');
+  });
+
+  await step('the app accepts the key', async () => {
+    let closed = false;
+    for (let attempt = 0; attempt < 120 && !closed; attempt++) {
+      await wait(1000);
+      closed = !(await browser.evaluate(
+        `Boolean(document.querySelector('input[type="password"]'))`,
+      ));
+    }
+    if (!closed) throw new Error('the key form never closed');
+    say('first run: the app took the key');
+  });
+
+  await step('the app offers a model to choose', async () => {
+    // Saving a key leaves the app on Settings > General, not on the model list, so the models page
+    // Is opened again before a model is looked for - through the sidebar link a person would press.
+    // Runs 50859273448 and 50862001966 looked for the options on the page the save left behind, and
+    // Loading /settings/models by URL landed on General again, so the link is the way in.
+    // The settings page is one scrolling page whose sidebar switches section, so the section is
+    // Reached the way a person reaches it: the "Models" item in that sidebar.
+    // The sidebar item is a button with its own class, and pressing anything else labelled
+    // "Models" does nothing: run 50867912542 pressed a match that was not the nav item and the
+    // Page stayed on General.
+    const pressed = await browser.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button.settings-nav-item')].find(
+        (node) => (node.textContent || '').trim() === 'Models',
+      );
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    if (!pressed) throw new Error('the settings sidebar offered no Models item');
+    await browser.waitForText('Add connection', 'the models section opened again');
+    let chosen = '';
+    for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
+      chosen = await browser.evaluate(`(() => {
+        const options = [...document.querySelectorAll('button.model-option')].filter(
+          (node) => !/No model available/i.test(node.textContent || ''),
+        );
+        const hit = options.find((node) => /gemini/i.test(node.textContent || '')) ?? options[0];
+        if (!hit) return '';
+        hit.click();
+        return (hit.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+      })()`);
+      if (!chosen) await wait(1000);
+    }
+    if (!chosen) throw new Error('no model option was offered after the key');
+    say(`first run: chose the model the app offered: ${chosen}`);
+    await wait(3000);
+  });
+
+  await step('the chat comes back ready to answer', async () => {
+    await browser.navigate(`${origin}/`);
+    let back = false;
+    for (let attempt = 0; attempt < 60 && !back; attempt++) {
+      back = Boolean(await browser.composer());
+      if (!back) await wait(1000);
+    }
+    if (!back) throw new Error('the composer never came back after the key and model were chosen');
+    const stillAsking = await browser.evaluate(
+      `String(document.body.innerText || '').includes('needs a key before it can answer')`,
+    );
+    if (stillAsking) throw new Error('the chat still asks for a key with a key and a model chosen');
+    say('first run: the chat is ready, with a key and a model');
+  });
 
   const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
