@@ -692,7 +692,6 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
                 disabled={c.locked}
                 onClick={() => {
                   c.clearError();
-                  setFree(false);
                   if (existing) c.open(existing.id);
                   else setPicked(item.provider);
                 }}
