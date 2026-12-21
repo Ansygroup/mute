@@ -1418,7 +1418,16 @@ export function createModelService(options: {
                 ...requested(row, model.choice.id).map((id) => row.retry?.[id] ?? 0),
               );
               return retryAt > now
-                ? [{ provider: row.provider, model: model.choice.id, retryAt }]
+                ? [
+                    {
+                      provider: row.provider,
+                      model: model.choice.id,
+                      retryAt,
+                      ...(row.issues?.[model.choice.id]?.reason
+                        ? { reason: row.issues[model.choice.id]!.reason }
+                        : {}),
+                    },
+                  ]
                 : [];
             }),
       );

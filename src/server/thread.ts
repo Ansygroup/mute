@@ -36,6 +36,8 @@ import { loopbackHost } from '../shared/loopback.ts';
 import {
   busyLine,
   busyLineFor,
+  everyRoadRefusedItsModel,
+  refusedModelLine,
   busyLogLine,
   humanFailureText,
   presentedFailureText,
@@ -399,7 +401,7 @@ export interface ThreadDependencies {
     turnId: string,
   ) => Promise<{ selection: ModelSelection; provider: string; name: string } | undefined>;
   modelAlternative?: () => string | undefined;
-  modelBusy?: () => Array<{ provider: string; model: string; retryAt: number }>;
+  modelBusy?: () => Array<{ provider: string; model: string; retryAt: number; reason?: string }>;
   desktopRuntime?: boolean;
   present?: (
     threadId: string,
@@ -3842,8 +3844,10 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       const soonest = paused.length ? Math.min(...paused.map((item) => item.retryAt)) : undefined;
       const busy = humanFailureText(reasonText, composed.advised);
       // A busy line names the wait when the record holds one, so the owner is not told to
-      // Wait a minute when the connection is back in twelve seconds.
-      const text = busy === busyLine ? busyLineFor(soonest) : busy;
+      // Wait a minute when the connection is back in twelve seconds. A road that was refused for
+      // Its own model name is not busy at all, and its wait may never end: it gets its own line.
+      const refused = everyRoadRefusedItsModel(paused.map((item) => item.reason ?? ''));
+      const text = busy === busyLine ? (refused ? refusedModelLine : busyLineFor(soonest)) : busy;
       const presented = presentedFailureText(text, replyCommitted);
       const alternative =
         failure === 'model' || output ? dependencies.modelAlternative?.() : undefined;
