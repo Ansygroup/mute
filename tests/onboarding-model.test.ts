@@ -10,33 +10,27 @@ import {
   skipProviderNote,
 } from '../src/shared/onboarding-model.ts';
 
-test('the model step cannot go on until the user picks a provider or the free choice', () => {
-  assert.deepEqual(modelStepContinue({ connected: false, free: false }), {
+test('the model step cannot go on until a key is connected', () => {
+  assert.deepEqual(modelStepContinue({ connected: false }), {
     disabled: true,
     hint: 'Pick a provider to continue',
   });
 });
 
-test('the free choice alone is enough to go on', () => {
-  assert.deepEqual(modelStepContinue({ connected: false, free: true }), { disabled: false });
+// The keyless tier answered 27 characters and refused 39 on 2026-12-21, so it cannot carry a turn
+// And is no longer a way past this step. This used to assert the opposite, with `free: true`.
+test('a connected provider is the only way on', () => {
+  assert.deepEqual(modelStepContinue({ connected: true }), { disabled: false });
 });
 
-test('a connected provider is enough to go on', () => {
-  assert.deepEqual(modelStepContinue({ connected: true, free: false }), { disabled: false });
-});
-
-test('a connected provider and the free choice agree', () => {
-  assert.deepEqual(modelStepContinue({ connected: true, free: true }), { disabled: false });
-});
-
-test('the free choice is offered by that name, with no key asked for', () => {
-  assert.equal(freeChoice.name, 'Free, no key needed');
-  assert.doesNotMatch(freeChoice.name, /key required|api key/i);
+test('the free choice is offered by that name, and it is a key', () => {
+  assert.equal(freeChoice.name, 'Free key, no card needed');
+  assert.doesNotMatch(freeChoice.name, /key required/i);
 });
 
 test('the hint names the same sentence the button waits for', () => {
   assert.equal(pickProviderHint, 'Pick a provider to continue');
-  assert.equal(modelStepContinue({ connected: false, free: false }).hint, pickProviderHint);
+  assert.equal(modelStepContinue({ connected: false }).hint, pickProviderHint);
 });
 
 test('an unavailable email step says what one step turns connections on', () => {
@@ -54,11 +48,9 @@ test('a provider step with nothing connected offers a way past itself', () => {
   assert.doesNotMatch(skipProviderNote, /NOD_[A-Z_]+|API key/i);
 });
 
-test('the chat offers the free endpoint where the dead end is, and says where the words go', () => {
-  assert.match(freeEndpointNote, /without a key/);
-  assert.match(freeEndpointNote, /text\.pollinations\.ai/);
-  assert.match(freeEndpointNote, /outside this machine/);
-  assert.doesNotMatch(freeEndpointNote, /Groq/i);
-  assert.match(freeChoice.hint, /text\.pollinations\.ai/);
-  assert.equal(freeEndpointAction, 'Use the free endpoint');
+test('the chat names the key where the dead end is, and where to get one', () => {
+  assert.match(freeEndpointNote, /needs a key/);
+  assert.match(freeEndpointNote, /console\.groq\.com\/keys/);
+  assert.doesNotMatch(freeEndpointNote, /without a key/i);
+  assert.equal(freeEndpointAction, 'Connect a key');
 });
