@@ -57,3 +57,4 @@ Every row is one live-turn run against a real provider, measured from the send t
 | 2026-12-21T13:09Z | 94a004a3 | google   | gemini-2.5-flash | 2061 ms     | 2264 ms | 3 of 3                |
 | 2026-12-21T13:46Z | 67d404cc | google   | gemini-2.5-flash | 2166 ms     | 2369 ms | 3 of 3                |
 | 2026-12-21T14:00Z | 805ad58c | google   | gemini-2.5-flash | 2383 ms     | 2585 ms | 3 of 3                |
+| 2026-12-21T15:27Z | d8a168a4 | google   | gemini-2.5-flash | 2776 ms     | 2978 ms | 3 of 3                |
