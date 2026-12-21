@@ -61,9 +61,30 @@ test('the first turn time is recorded with the count of real answers beside it',
 
 test('a run whose turns were not answers records the time and says zero answered', () => {
   const { out } = run([
-    { turn: 1, firstSeenMs: 28000, settledMs: 28100, text: 'busy', realAnswer: false, why: 'failure text' },
-    { turn: 2, firstSeenMs: 28100, settledMs: 28200, text: 'busy', realAnswer: false, why: 'failure text' },
-    { turn: 3, firstSeenMs: 28200, settledMs: 28300, text: 'busy', realAnswer: false, why: 'failure text' },
+    {
+      turn: 1,
+      firstSeenMs: 28000,
+      settledMs: 28100,
+      text: 'busy',
+      realAnswer: false,
+      why: 'failure text',
+    },
+    {
+      turn: 2,
+      firstSeenMs: 28100,
+      settledMs: 28200,
+      text: 'busy',
+      realAnswer: false,
+      why: 'failure text',
+    },
+    {
+      turn: 3,
+      firstSeenMs: 28200,
+      settledMs: 28300,
+      text: 'busy',
+      realAnswer: false,
+      why: 'failure text',
+    },
   ]);
   assert.match(out, /\| 28000 ms \| 28100 ms \| 0 of 3 \|$/);
 });
@@ -86,12 +107,21 @@ test('a report with no turn records nothing and fails loudly', () => {
 test('the table gets its heading and header when it has never had one', () => {
   const { table } = run(real);
   assert.match(table, /^## Real turns$/m);
-  assert.match(table, /^\| When \(UTC\) \| main \| Provider \| Model \| First reply \| Settled \| Replies that answered \|$/m);
-  assert.match(table, /^\| 2026-12-21T10:18Z \| 020ac47d \| google \| gemini-3-pro \| 3231 ms \| 3434 ms \| 3 of 3 \|$/m);
+  assert.match(
+    table,
+    /^\| When \(UTC\) \| main \| Provider \| Model \| First reply \| Settled \| Replies that answered \|$/m,
+  );
+  assert.match(
+    table,
+    /^\| 2026-12-21T10:18Z \| 020ac47d \| google \| gemini-3-pro \| 3231 ms \| 3434 ms \| 3 of 3 \|$/m,
+  );
 });
 
 test('a row lands under the heading, before the next section, and never twice', () => {
-  const first = run(real, '# Measured numbers\n\n## Real turns\n\n| When (UTC) | main |\n|---|---|\n\n## Something else\n\nA line.\n');
+  const first = run(
+    real,
+    '# Measured numbers\n\n## Real turns\n\n| When (UTC) | main |\n|---|---|\n\n## Something else\n\nA line.\n',
+  );
   assert.match(
     first.table,
     /## Real turns\n\n\| When \(UTC\) \| main \|\n\|---\|---\|\n\| 2026-12-21T10:18Z \| 020ac47d \|[\s\S]*\| 3 of 3 \|\n\n## Something else/,
