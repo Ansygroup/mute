@@ -85,6 +85,23 @@ export const busyLine =
  * say out loud. "In a minute" is a guess; the failure record already holds the moment the
  * connection comes back, so the owner reads the number instead.
  */
+/**
+ * A provider that refuses its own model name is not busy, and the busy line's promise ("that clears
+ * on its own, send it again in a minute") can be false for hours. Measured 2026-12-15: the same
+ * keyless alias answered 200 in 252ms at 07:06 and was refused with `400 Invalid model or alias` at
+ * 07:20 and 07:21. Measured again 2026-12-21: 200 at 03:14Z and 03:16Z, then the same 400 for both
+ * published names at 04:11Z. The way past it is a connection of the owner's own, so the line says so.
+ */
+export const refusedModelLine =
+  'The free model Mute was using was refused by the service that provides it. That is on their side, not yours, and it usually clears within the hour. To stop depending on it, add your own key in Settings > Models and Mute will use that instead.';
+
+const modelRefused = /invalid model or alias|isn't on the classic api|model[ _-]?not[ _-]?found/i;
+
+/** Whether every paused road was refused for its own model name rather than for being busy. */
+export function everyRoadRefusedItsModel(reasons: readonly string[]): boolean {
+  return reasons.length > 0 && reasons.every((reason) => modelRefused.test(reason));
+}
+
 export function busyLineFor(retryAt: number | undefined, now = Date.now()): string {
   if (retryAt === undefined) return busyLine;
   const seconds = Math.ceil((retryAt - now) / 1000);

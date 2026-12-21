@@ -5,9 +5,11 @@ import {
   busyLine,
   busyLineFor,
   busyLogLine,
+  everyRoadRefusedItsModel,
   humanFailureText,
   misconfiguredConnectionLine,
   presentedFailureText,
+  refusedModelLine,
   toolRejectionLine,
 } from '../src/shared/failure-text.ts';
 
@@ -105,4 +107,29 @@ test('a plain 503 keeps its status and reason', () => {
 test('a reason with no advice loses the alias in front of it', () => {
   const reason = 'openai-fast: 500: the connection closed before the reply finished';
   assert.equal(humanFailureText(reason), '500: the connection closed before the reply finished');
+});
+
+test('a road refused for its own model name is not busy, and says where the way out is', () => {
+  // Measured 2026-12-21: the same keyless alias answered 200 at 03:14Z and was refused with this
+  // Exact 400 at 04:11Z, so the busy line's "send it again in a minute" was a promise nobody kept.
+  const reason =
+    'compatible / openai-fast: 400: Invalid model or alias: "openai/gpt-6-luna:classic". Must be a valid model name or alias.';
+  assert.equal(everyRoadRefusedItsModel([reason]), true);
+  assert.match(refusedModelLine, /Settings > Models/);
+  assert.doesNotMatch(refusedModelLine, /busy/i);
+});
+
+test('a road out of allowance is still busy, not refused', () => {
+  assert.equal(
+    everyRoadRefusedItsModel(['compatible / openai-fast: 429: too many requests']),
+    false,
+  );
+  assert.equal(everyRoadRefusedItsModel([]), false);
+  assert.equal(
+    everyRoadRefusedItsModel([
+      'compatible / openai-fast: 400: Invalid model or alias: nope',
+      'compatible / openai-fast: 429: too many requests',
+    ]),
+    false,
+  );
 });
