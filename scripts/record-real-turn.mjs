@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // The number that says whether Mute works is the time from the owner's send to a painted reply on
-// a real provider. The live-turn job measures it on every merge and then threw it away in an
-// artifact nobody opens, so docs/measure.md carried no first-reply number at all. This reads that
-// run's report and appends one row to the table, and it invents nothing: a run with no real reply
-// is recorded as a run with no real reply, with the count beside it.
+// A real provider. The live-turn job measures it on every merge and then threw it away in an
+// Artifact nobody opens, so docs/measure.md carried no first-reply number at all. This reads that
+// Run's report and appends one row to the table, and it invents nothing: a run with no real reply
+// Is recorded as a run with no real reply, with the count beside it.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 /** The heading the rows live under, created when the table does not carry it yet. */
