@@ -208,6 +208,38 @@ try {
   if (!(await browser.composer()))
     fail(`the composer never appeared, so no message could be sent; app log: ${appLogTail()}`);
 
+  // A fresh install has no model, and the chat says so instead of taking a message. The free choice
+  // Is the same one a person takes on that screen: no account, no key. Proving a reply on a clean
+  // Machine means taking it, not skipping it.
+  const free = await browser.evaluate(`(() => {
+    const button = [...document.querySelectorAll('button')].find((node) =>
+      /free endpoint/i.test(node.textContent || ''),
+    );
+    if (!button) return '';
+    button.click();
+    return (button.textContent || '').trim();
+  })()`);
+  if (free) {
+    say(`took the free endpoint the page offered: ${free}`);
+    const ready = Date.now() + 120_000;
+    let said = '';
+    while (Date.now() < ready) {
+      await wait(2000);
+      said = await browser
+        .evaluate(
+          `(() => {
+          const setup = document.querySelector('.model-setup');
+          if (!setup) return '';
+          return String(setup.innerText || '').replace(/\\s+/g, ' ').slice(0, 200);
+        })()`,
+        )
+        .catch(() => '');
+      if (!said) break;
+    }
+    if (said) fail(`the free endpoint was chosen but the page still asks: ${said}`);
+    say('the page stopped asking for a model');
+  }
+
   const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
   say(`message typed into ${composer} and sent from the window`);
