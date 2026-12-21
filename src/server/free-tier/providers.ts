@@ -286,10 +286,13 @@ export const freeTierChain: readonly FreeProvider[] = [
     model: 'openai',
     // Documented anonymous-tier estimate, unverified.
     requestsPerMinute: 20,
-    // From the provider's own 413 of 2026-12-07: "Prompt too long for the free
-    // Classic API: 16,000 characters max (about 4,000 tokens), counting
-    // Messages and tools counted together."
-    requestChars: 16_000,
+    // The provider's own 413 of 2026-12-07 said 16,000 characters, and that number was never the
+    // Real ceiling: measured 2026-12-21, 46 seconds apart so the road's own window cannot explain
+    // A refusal, a 27-character message answered 200 and 39, 53, 65, 113, 200 and 4,451 characters
+    // Were each refused with 400 "Invalid model or alias". A turn's prompt is about 4,500
+    // Characters, so the road is not offered one: it is filtered out here rather than sent and
+    // Reported as a provider that is busy.
+    requestChars: 30,
     // Keyless anonymous tier, last on purpose, after the local model: its documentation says
     // One request at a time, at least 45 seconds apart, and at most 100 replies a day per IP,
     // So it cannot be a fast route. It answers only when every provider above is spent.
