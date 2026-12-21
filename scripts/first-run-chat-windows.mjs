@@ -254,6 +254,20 @@ try {
     );
   }
   say('the app took the key: the form closed');
+  // A key is not a choice of model: the app lists what the provider serves and the first-run chat
+  // Refuses to answer until one is picked. Run 50852774122 stopped here, with the key accepted and
+  // The chat still asking for one.
+  const chosen = await browser.evaluate(`(() => {
+    const options = [...document.querySelectorAll('button.model-option')];
+    const usable = options.filter((node) => !/No model available/i.test(node.textContent || ''));
+    const hit = usable.find((node) => /gemini/i.test(node.textContent || '')) ?? usable[0];
+    if (!hit) return '';
+    hit.click();
+    return (hit.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+  })()`);
+  if (!chosen) fail('the app offered no model to choose after the key was connected');
+  say(`chose the model the app offered: ${chosen}`);
+  await wait(3000);
   // The app rebuilds its page after a key is saved, so the composer comes back rather than being
   // There the instant the route changes. Run 50849515375 read it once, found it missing, and
   // Failed with the key already accepted.
