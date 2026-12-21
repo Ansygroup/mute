@@ -791,11 +791,17 @@ export function registerFreeTierGateway(
       const response = await fetchFn(`${provider.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: authHeaders(route.key.secret, route.provider),
-        body: JSON.stringify({
-          model: provider.model,
-          messages: [{ role: 'user', content: 'ping' }],
-          max_tokens: 1,
-        }),
+        body: JSON.stringify(
+          outboundBody(
+            {
+              model: provider.model,
+              messages: [{ role: 'user', content: 'ping' }],
+              max_tokens: 1,
+            },
+            provider,
+            route.key.secret,
+          ),
+        ),
         signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
       });
       status = response.status;
