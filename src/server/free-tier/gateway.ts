@@ -659,6 +659,7 @@ export function outboundBody(
     !('stream_options' in body) &&
     !('store' in body) &&
     !('max_completion_tokens' in body) &&
+    !('max_tokens' in body) &&
     !(
       Array.isArray(body.messages) &&
       body.messages.some(
@@ -684,15 +685,15 @@ export function outboundBody(
     stream_options: _streamOptions,
     store: _store,
     max_completion_tokens: _completionTokens,
+    max_tokens: _tokens,
     ...rest
   } = body;
-  // The newer name for the same budget is refused, so it goes out under the older name the road
-  // Does know rather than being dropped: the answer keeps the ceiling the caller asked for.
-  const budget =
-    typeof body.max_completion_tokens === 'number' && typeof rest.max_tokens !== 'number'
-      ? { max_tokens: body.max_completion_tokens }
-      : {};
-  return { ...rest, ...budget, messages: foldSystemMessages(rest.messages) };
+  // The budget goes too, under both names. Measured 2026-12-21 against text.pollinations.ai with
+  // Model openai, 47 s apart so the road's 45-second window cannot explain it: the same body with
+  // Max_tokens 512 is a 400 Invalid model or alias, and without it a 200. The older name this road
+  // Was believed to know is refused exactly like the newer one, so no budget is sent at all, the
+  // Way the flm road sends none, and the road's own default applies.
+  return { ...rest, messages: foldSystemMessages(rest.messages) };
 }
 
 export function withoutEmptyTools(body: Record<string, unknown>): Record<string, unknown> {
