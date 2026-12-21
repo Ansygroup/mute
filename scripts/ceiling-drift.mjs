@@ -2,9 +2,9 @@
 // A ceiling that has stopped protecting is a gate that cannot fail.
 //
 // Every ceiling in .github/measure/baselines.json was derived from measurements, and a ceiling
-// stays honest only while the thing it measures stays near it. When the measured value sits far
-// below its ceiling for several rows in a row, the row is green because the ceiling is old, not
-// because the weight is good. This reads the table and says so, and it changes nothing.
+// Stays honest only while the thing it measures stays near it. A measured value that sits far
+// Below its ceiling for several rows in a row makes the row green because the ceiling is old,
+// Not because the weight is good. This reads the table and says so, and it changes nothing.
 //
 // Three rules, and they are the whole design:
 //   - three rows minimum, because a conclusion from one row is a guess;
