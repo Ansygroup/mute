@@ -59,3 +59,16 @@ Every row is one live-turn run against a real provider, measured from the send t
 | 2026-12-21T14:00Z | 805ad58c | google   | gemini-2.5-flash | 2383 ms     | 2585 ms | 3 of 3                |
 | 2026-12-21T15:27Z | d8a168a4 | google   | gemini-2.5-flash | 2776 ms     | 2978 ms | 3 of 3                |
 | 2026-12-21T15:40Z | cdd5c9df | google   | gemini-2.5-flash | 2754 ms     | 2957 ms | 3 of 3                |
+
+## First-run gaps found by the harness
+
+Every row is a step of a first run on an installed build that failed, in the order the check reached
+it, and where the defect was. The check is `scripts/first-run-chat-windows.mjs`; a row here is a
+thing a person would have hit on that build, not a flake.
+
+| When (UTC)        | Build   | Step the check failed at            | What the app showed                                                             | Where the defect was                                          | Fixed by |
+| ----------------- | ------- | ----------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------- |
+| 2026-12-21T14:18Z | 0.10.19 | drive the window and read a reply   | "Mute needs a key before it can answer. A free one from Groq takes a minute..." | the check still pressed the free choice #1039 removed         | #1043    |
+| 2026-12-21T16:45Z | 0.10.20 | open Settings > Models              | the key screen offered one control, "Connect a key"                             | the check pressed the label #1044 removed                     | #1046    |
+| 2026-12-21T17:02Z | 0.10.20 | wait for the composer after the key | the form closed, the page was rebuilding                                        | the check read the composer once instead of waiting for it    | #1046    |
+| 2026-12-21T17:12Z | 0.10.20 | the chat after the key              | the chat still asked for a key                                                  | a key does not choose a model, and the check never picked one | #1046    |
