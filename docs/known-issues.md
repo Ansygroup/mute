@@ -255,3 +255,25 @@ The CI shards run on separate runners with `--test-concurrency=1` inside each sh
 **Measured on 2026-12-11.** With `free_tier = true` stored and no connection: `service.configured` true, `current.provider` `compatible`, `current.name` `openai-fast`, `view().freeTier` true (`tests/free-tier-wiring.test.ts`, 4 tests, 4 pass). In headless Chrome against a fresh database the models page rendered the row with its note naming `text.pollinations.ai`; `account_settings.free_tier` read `f` after `Turn off` and `t` after `Use the free endpoint`; no `model_connections` row was written at any point.
 
 **What was not measured.** Whether a full answer comes back through that endpoint in this build, and how long it takes. The free tier's own pacing is recorded from its documentation in `src/server/free-tier/providers.ts`, not measured here.
+
+## The shared free tier refuses its own published model names
+
+**What it is.** `https://text.pollinations.ai/models` publishes exactly one model, `openai-fast`, with `openai` among its aliases. On 2026-12-21 that endpoint stopped answering for both names within the hour, and a fresh install's first message got the busy line instead of an answer.
+
+**Measured on 2026-12-21, from this machine, same body and headers every time** (`{"model":"<name>","messages":[{"role":"user","content":"Reply with one word: ready"}],"max_tokens":16}`):
+
+| Time (UTC) | Model asked for                              | Answer                                                                                                                 |
+| ---------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 03:14      | `openai`                                     | 200 in 0.37s, `gpt-6-luna-classic`, content `ready`                                                                    |
+| 03:16      | `openai`                                     | 200, same shape                                                                                                        |
+| 04:11      | `openai`                                     | 400 `Invalid model or alias: "openai/gpt-6-luna:classic". Must be a valid model name or alias.` (three times in a row) |
+| 04:11      | `openai-fast`                                | 400, same message                                                                                                      |
+| 04:11      | `openai`, `stream: true`, one system message | no answer at all: 0 bytes in 40s, request timed out here                                                               |
+
+The provider's model list did not change across those times: it still names `openai-fast` and still lists `openai` as an alias, so a name on that list is not proof the name answers. The app's own first-run check, on a clean Windows install of 0.10.15 and again of 0.10.16, typed its message 19 seconds after the runtime was ready and got the busy line 28 seconds later both times (runs 50713587216 and 50725434651).
+
+**What the owner sees.** `Every provider Mute can use is busy this minute. That clears on its own, so this is temporary, not a fault: send the message again in a minute. The reply failed and your message was not answered. Send it again.` For a provider refusing its own model name that sentence is generous: the busy line promises a wait that may not end.
+
+**What to do when it happens.** Send again once. If it repeats, the shared tier is not usable at that moment and the answer is a key of the owner's own: Settings > Models, a provider row, the key pasted there, which also keeps the words on the machine of whoever serves it. The free tier is chosen only while no connection of the owner's exists (`rows.length === 0` in `src/server/models.ts`), so adding one takes over on the next turn with nothing else to switch.
+
+**Not established.** Which alias will answer tomorrow, whether the 400 is a rollout in progress or a permanent rename, and why a streaming request with a system message hung rather than refusing. Nothing here claims the provider is down for everyone; it was measured from one machine and from GitHub's Windows runners.
