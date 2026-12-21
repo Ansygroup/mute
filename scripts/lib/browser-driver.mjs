@@ -594,20 +594,20 @@ export async function openBrowser({
       }
       // The first 500 characters of a settings page are its sidebar and General, so a check that
       // Waited for something in another section printed everything except the section it was
-      // Waiting on (run 50900223734 named no control in the models section it had just opened).
-      // The section is asked for by three selectors in turn because the one that matters is the
-      // One that is there: the models root is absent when the store has no data and the section
-      // Shows a spinner or a Notice instead (run 50917654735 printed no section at all for that
-      // Reason), so the section element and then the settings body answer when it is not.
-      const section = await evaluate(`(() => {
-        const node =
-          document.querySelector('.model-settings') ??
-          document.querySelector('section[aria-labelledby$="-models"]') ??
-          document.querySelector('.account-settings-body');
-        return node ? node.innerText.replace(/\\s+/g, ' ').slice(0, 400) : '';
-      })()`).catch(() => '');
+      // Waiting on (run 50900223734). Asking for the models root printed nothing at all, because
+      // That root exists only once the store has data (run 50917654735), and asking for the root,
+      // The section and the settings body still printed nothing while the page showed the settings
+      // Sidebar (run 50921328473). This dump names the regions that are there and the end of the
+      // Page, so a failure says what the page is instead of what it is not.
+      const shape = await evaluate(`(() => {
+        const classes = [...document.querySelectorAll('[class*="settings"]')]
+          .map((node) => String(node.className))
+          .slice(0, 24);
+        const text = document.body ? document.body.innerText.replace(/\\s+/g, ' ') : '';
+        return { classes, tail: text.slice(Math.max(0, text.length - 700)) };
+      })()`).catch((error) => ({ classes: [], tail: `dump failed: ${error.message}` }));
       throw new Error(
-        `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))}${section ? ` Settings section: ${redact(section)}` : ''}`,
+        `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))} Regions: ${redact(shape.classes.join(' | '))} Tail: ${redact(shape.tail)}`,
       );
     },
     async clickText(label) {
