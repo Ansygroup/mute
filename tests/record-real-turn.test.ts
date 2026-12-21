@@ -8,9 +8,9 @@ import test from 'node:test';
 
 /*
  * The first-reply number is the one that says whether Mute works, so the tests are about what the
- * row says and what it refuses to say: the first turn's own milliseconds, the count of turns that
- * were real answers beside it, nothing invented when a run recorded no turn, and no duplicate row
- * when the same run is recorded twice.
+ * Row says and what it refuses to say: the first turn's own milliseconds, the count of turns that
+ * Were real answers beside it, nothing invented when a run recorded no turn, and no duplicate row
+ * When the same run is recorded twice.
  */
 const script = fileURLToPath(new URL('../scripts/record-real-turn.mjs', import.meta.url));
 
