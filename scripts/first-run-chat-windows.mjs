@@ -208,37 +208,47 @@ try {
   if (!(await browser.composer()))
     fail(`the composer never appeared, so no message could be sent; app log: ${appLogTail()}`);
 
-  // A fresh install has no model, and the chat says so instead of taking a message. The free choice
-  // Is the same one a person takes on that screen: no account, no key. Proving a reply on a clean
-  // Machine means taking it, not skipping it.
-  const free = await browser.evaluate(`(() => {
-    const button = [...document.querySelectorAll('button')].find((node) =>
-      /free endpoint/i.test(node.textContent || ''),
+  // A fresh install has no model, and the chat says so instead of taking a message. Since #1039 a
+  // Key is the only road that carries a turn: measured 2026-12-21 the keyless one answered 27
+  // Characters and refused 39, so it is no longer offered here. The check takes the path the screen
+  // Points at - Settings > Models, Add connection, Google Gemini, the paste box, Connect - and with
+  // No key in its environment it says so in one line instead of waiting five minutes for a reply
+  // The app is right to refuse.
+  const key = (process.env.MUTE_VERIFY_KEY ?? '').trim();
+  if (!key)
+    fail(
+      'no key was given to this check, so a fresh install cannot answer: set MUTE_VERIFY_KEY, which release-verify takes from secrets.GOOGLE_AI_STUDIO_API_KEY',
     );
-    if (!button) return '';
-    button.click();
-    return (button.textContent || '').trim();
-  })()`);
-  if (free) {
-    say(`took the free endpoint the page offered: ${free}`);
-    const ready = Date.now() + 120_000;
-    let said = '';
-    while (Date.now() < ready) {
-      await wait(2000);
-      said = await browser
-        .evaluate(
-          `(() => {
-          const setup = document.querySelector('.model-setup');
-          if (!setup) return '';
-          return String(setup.innerText || '').replace(/\\s+/g, ' ').slice(0, 200);
-        })()`,
-        )
-        .catch(() => '');
-      if (!said) break;
-    }
-    if (said) fail(`the free endpoint was chosen but the page still asks: ${said}`);
-    say('the page stopped asking for a model');
+  const origin = await browser.evaluate('location.origin');
+  say('connecting a key through Settings > Models');
+  await browser.clickText('Open Settings > Models');
+  await browser.waitForText('Add connection', 'the models page opened');
+  await browser.clickText('Add connection');
+  await browser.waitForText('Google Gemini', 'the provider list opened');
+  await browser.clickText('Google Gemini');
+  await browser.fill('input[type="password"]', key);
+  await browser.clickText('Connect');
+  let connected = false;
+  for (let attempt = 0; attempt < 120 && !connected; attempt++) {
+    await wait(1000);
+    connected = !(await browser.evaluate(
+      'Boolean(document.querySelector(\'input[type="password"]\'))',
+    ));
   }
+  if (!connected) {
+    const page = await browser.diagnostics();
+    fail(
+      `the key was pasted but the app never closed the form: ${JSON.stringify(page).slice(0, 800)}`,
+    );
+  }
+  say('the app took the key: the form closed');
+  await browser.navigate(`${origin}/`);
+  if (!(await browser.composer()))
+    fail(`the composer never came back after the key was connected; app log: ${appLogTail()}`);
+  const stillAsking = await browser.evaluate(
+    `String(document.body.innerText || '').includes('needs a key before it can answer')`,
+  );
+  if (stillAsking) fail('the app still asks for a key after the key was connected');
 
   const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
