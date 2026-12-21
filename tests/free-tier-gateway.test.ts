@@ -652,6 +652,36 @@ test('the status payload is refused without the owner access key', async () => {
   handle.close();
 });
 
+test('the self-check sends no budget to a keyless road, and keeps it for a keyed one', async () => {
+  // Measured 2026-12-21: text.pollinations.ai answers 200 to a body without a budget and 400
+  // "Invalid model or alias" to the same body with max_tokens 512. The self-check sent max_tokens 1
+  // straight to the road, so the probe itself was refused and the road was cooled as if it had
+  // Gone, on every turn. The probe now leaves through the same normalizer as a turn.
+  process.env.B_KEY = 'secret';
+  const probes: Array<{ url: string; body: string }> = [];
+  const fetchFn = (async (url: string, init?: { body?: unknown }) => {
+    probes.push({ url, body: String(init?.body ?? '') });
+    return okResponse('x');
+  }) as unknown as typeof fetch;
+  const app = Fastify();
+  const handle = registerFreeTierGateway(app, { ownerContent: false, chain: [A, B], fetchFn });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const ping = (prefix: string) =>
+    probes.find((probe) => probe.url.startsWith(prefix) && probe.body.includes('"ping"'));
+  const keyless = ping('http://a');
+  const keyed = ping('http://b');
+  assert.ok(keyless, 'the keyless road was probed');
+  assert.ok(keyed, 'the keyed road was probed');
+  assert.equal(
+    JSON.parse(keyless.body).max_tokens,
+    undefined,
+    'the keyless self-check carried a budget the road refuses',
+  );
+  assert.equal(JSON.parse(keyed.body).max_tokens, 1, 'the keyed self-check lost its budget');
+  handle.close();
+  delete process.env.B_KEY;
+});
+
 test('the self-check removes a model the provider no longer serves', async () => {
   process.env.B_KEY = 'secret';
   const calls: string[] = [];
