@@ -593,10 +593,12 @@ function loggedReason(
   status: number,
   body: Record<string, unknown>,
   timedOut: boolean,
+  dropped: string[] = [],
 ): string {
   if (timedOut) return 'timeout';
   if (status === 400 && Array.isArray(body.tools))
     return `body-rejected tools=${body.tools.length}`;
+  if (status === 400 && dropped.length) return `body-rejected dropped=${dropped.join(',')}`;
   if (reason === 'request-shape') return 'body-rejected';
   return reason ?? 'unknown';
 }
@@ -1109,6 +1111,10 @@ export function registerFreeTierGateway(
         ),
         route.provider.model,
       );
+      // Which fields the normalizer removed for this road. The keyless road answers a 400 that
+      // Names a model instead of the field it refused, so the line carries the list and the next
+      // Reader does not have to bisect a body to find the one that was rejected.
+      const dropped = Object.keys(body).filter((key) => !(key in sentBody));
       try {
         upstream = await fetchFn(`${route.provider.baseUrl}/chat/completions`, {
           method: 'POST',
@@ -1266,7 +1272,7 @@ export function registerFreeTierGateway(
         );
       else
         console.warn(
-          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut)} fields=${Object.keys(sentBody).sort().join(',')} budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
+          `[free-tier] call ${route.provider.name} ${route.provider.model} ${status} ${elapsedMs}ms reason=${loggedReason(route.state.lastReason, status, body, timedOut, dropped)} fields=${Object.keys(sentBody).sort().join(',')} dropped=${dropped.join(',') || 'none'} budget=${typeof sentBody.max_tokens === 'number' ? sentBody.max_tokens : 'none'}`,
         );
       if (ok) {
         // Read the reply before it leaves: a provider can answer 200 with its own failure text, or
