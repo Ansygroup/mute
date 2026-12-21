@@ -59,13 +59,31 @@ class Cdp {
     this.listeners.set(method, handlers);
   }
 
-  static async open(port, browserPath) {
+  static async open(port, browserPath, connectDeadlineMs = 30_000) {
     const socket = new WebSocket(`ws://127.0.0.1:${port}${browserPath}`);
+    // A socket that neither opens nor errors is the one wait in this driver that had no deadline:
+    // Release-verify run 50693366874 sat in a step for 34 minutes past every other budget.
     await new Promise((resolve, reject) => {
-      socket.addEventListener('open', resolve, { once: true });
-      socket.addEventListener('error', () => reject(new Error('the browser socket refused')), {
-        once: true,
-      });
+      const timer = setTimeout(
+        () => reject(new Error(`the browser socket did not open in ${connectDeadlineMs}ms`)),
+        connectDeadlineMs,
+      );
+      socket.addEventListener(
+        'open',
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+      socket.addEventListener(
+        'error',
+        () => {
+          clearTimeout(timer);
+          reject(new Error('the browser socket refused'));
+        },
+        { once: true },
+      );
     });
     const cdp = new Cdp();
     cdp.#socket = socket;

@@ -21,12 +21,12 @@ const outDir = process.env.FIRST_RUN_OUT ?? path.join(process.env.TEMP ?? '/tmp'
 const prompt = process.env.FIRST_RUN_PROMPT ?? 'Say hello to prove the first run works.';
 const replyDeadlineMs = Number(process.env.FIRST_RUN_REPLY_DEADLINE_MS ?? 300_000);
 const startupDeadlineMs = Number(process.env.FIRST_RUN_STARTUP_DEADLINE_MS ?? 300_000);
-// The first run downloads a 3.0 GB runtime before the setup page becomes the chat page, so the walk
-// Has to wait for it: run 50685790023 attached while 134,438,454 of 3,006,341,754 bytes were on
-// Disk, the setup page went away under the session, and the check reported "Session with given id
-// Not found. (Runtime.evaluate)" instead of anything about the app. Fifteen minutes is generous for
-// 3 GB and still bounded.
-const runtimeDeadlineMs = Number(process.env.FIRST_RUN_RUNTIME_DEADLINE_MS ?? 900_000);
+// The first run downloads a 3.0 GB runtime before the chat is usable, so the walk has to be willing
+// To wait for it: 219 to 269 seconds measured on GitHub's Windows runners. Fifteen minutes is
+// Generous for 3 GB and still bounded.
+const walkDeadlineMs = Number(process.env.FIRST_RUN_RUNTIME_DEADLINE_MS ?? 900_000);
+const totalBudgetMs = Number(process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? 1_200_000);
+let watchdog;
 const runtimeLog = path.join(
   process.env.APPDATA ?? path.join(process.env.USERPROFILE ?? '', 'AppData/Roaming'),
   'Mute/profiles/local/logs/startup.log',
@@ -58,6 +58,7 @@ app.stderr.on('data', (chunk) => {
 
 function fail(reason) {
   say(`failed: ${reason}`);
+  clearTimeout(watchdog);
   if (stderr.length) say(`app stderr: ${stderr.join('').slice(0, 800)}`);
   try {
     app.kill('SIGKILL');
@@ -92,48 +93,22 @@ async function debuggingPortAnswers() {
   return false;
 }
 
-// The app writes every step it takes to its own log. Waiting on that file is the only signal the
-// Check has: the setup window shows a percentage, but the page behind it is replaced when the
-// Runtime is ready, and attaching before then loses the session.
-async function runtimeReady() {
-  const started = Date.now();
-  let reported = 0;
-  while (Date.now() - started < runtimeDeadlineMs) {
-    if (exited) return { ready: false, why: `the app exited with code ${exited.code}` };
-    let log = '';
-    try {
-      log = readFileSync(runtimeLog, 'utf8');
-    } catch {
-      // The log appears once the app has started writing it.
-    }
-    if (/Local runtime prepared\./.test(log)) return { ready: true };
-    const failure = /Local runtime failed\..*|Mute needs .*runtime.*/i.exec(log);
-    if (failure) return { ready: false, why: failure[0] };
-    if (Date.now() - reported > 15_000) {
-      reported = Date.now();
-      say(
-        `waiting for the runtime: ${Math.round((Date.now() - started) / 1000)}s of ${Math.round(
-          runtimeDeadlineMs / 1000,
-        )}s${runtimeBytes ? `, the pack is ${runtimeBytes} bytes` : ''}`,
-      );
-      const last = log.trim().split('\n').at(-1) ?? '';
-      if (last) say(`app log: ${last.slice(0, 200)}`);
-    }
-    await wait(2000);
+// The app's own log is evidence, not a signal: the check cannot rely on a path that may differ per
+// Runner, and waiting on one is what left run 50693366874 in a step for 34 minutes. The walk waits
+// For the composer instead, and the log's last lines are printed with any failure.
+function appLogTail(lines = 5) {
+  try {
+    return readFileSync(runtimeLog, 'utf8').trim().split('\n').slice(-lines).join(' | ');
+  } catch {
+    return 'no log file';
   }
-  return {
-    ready: false,
-    why: `the runtime was not ready within ${runtimeDeadlineMs}ms, so the chat could not be walked`,
-  };
 }
 
-const runtime = await runtimeReady();
-if (!runtime.ready) fail(runtime.why);
-say('the runtime is ready, so the app window can be walked');
-// The window is replaced once the runtime is ready, so give the page it lands on a moment before
-// Attaching: a session taken during the swap is the one that dies with "Session with given id not
-// Found".
-await wait(3000);
+// Nothing in this check may outlive its budget: a watchdog fails it with the app's own last lines,
+// So a hung socket or a page that never settles ends the step instead of the runner's timeout.
+watchdog = setTimeout(() => {
+  fail(`the check ran past its ${Math.round(totalBudgetMs / 1000)}s budget: ${appLogTail()}`);
+}, totalBudgetMs);
 
 if (!(await debuggingPortAnswers())) {
   fail(
@@ -154,8 +129,12 @@ try {
 try {
   // A fresh install opens onboarding before the thread, so the walk presses onward until the
   // Composer is on screen: the same journey the Linux check walks, on the app's own window.
-  await browser.walkSteps({ until: () => browser.composer().then(Boolean), timeoutMs: 120_000 });
-  if (!(await browser.composer())) fail('the composer never appeared, so no message could be sent');
+  await browser.walkSteps({
+    until: () => browser.composer().then(Boolean),
+    timeoutMs: walkDeadlineMs,
+  });
+  if (!(await browser.composer()))
+    fail(`the composer never appeared, so no message could be sent; app log: ${appLogTail()}`);
 
   await browser.typeMessage(prompt);
   await browser.submitMessage();
