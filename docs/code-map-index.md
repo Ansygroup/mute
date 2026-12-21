@@ -10,6 +10,9 @@ A change that adds a file, or moves a responsibility from one file to another, u
 
 - `ARCHITECTURE.md` — the one page a newcomer reads first: one turn end to end, a Mermaid diagram of it, the processes and isolation, the credential store, the provider chain, and where to change ten common things. Ask: what happens to a message without opening a file? §1, §3, §7, §9
 - `.github/workflows/live-turn.yml` — one real turn on the free registered key, dispatch-only: the provider, the model and the `[call]` lines it records beside the timeline. Ask: is the fast number from a real provider or from the stub? §31
+- `scripts/ceiling-drift.mjs` — flags a measured value that has sat far below its ceiling for rows in a row, because a stale ceiling is a gate that cannot fail. Ask: is this ceiling still protecting anything? §40
+- `scripts/record-real-turn.mjs` — appends one real first-reply row to `docs/measure.md` from a live-turn run's report, inventing nothing. Ask: where does the first-reply number come from? §40
+- `desktop/main/engine-log.mjs` — keeps the engine's provider lines, redacted, in the profile's Logs folder. Ask: why did a failed first run say only that every provider is busy? §40
 - `scripts/verify-release-tag.ts` — says which workflows a tag push starts, and refuses a tag that would start the 3 GB release build. Ask: will this tag start the wrong build? §39
 - `tests/repository-root.test.ts` — the root holds the product's files and no script of its own. Ask: why can't I add a helper at the root? §39
 - `tests/wire-names.test.ts` — a wire name live under two spellings fails the build. Ask: why did a rename break sign-in? §39

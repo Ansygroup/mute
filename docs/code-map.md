@@ -2,9 +2,9 @@
 
 Where each subsystem lives, what it does, how it is wired, and what it stores.
 
-**New here? Read `ARCHITECTURE.md` first** (2026-12-19): one page, one message end to end, the processes, the credential store, the provider chain, and a table of where to change the ten common things. It cites this file for every claim; where the two disagree, this file wins and ARCHITECTURE.md is what gets fixed. **Then `docs/code-map-index.md`.** It is the entry point, one row per file (104 rows as of 2026-12-21; this line said 47 for three passes after the index had grown, which is the stale line this pass found), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
+**New here? Read `ARCHITECTURE.md` first** (2026-12-19): one page, one message end to end, the processes, the credential store, the provider chain, and a table of where to change the ten common things. It cites this file for every claim; where the two disagree, this file wins and ARCHITECTURE.md is what gets fixed. **Then `docs/code-map-index.md`.** It is the entry point, one row per file (110 rows as of 2026-12-21; this line said 47 for three passes after the index had grown, which is the stale line this pass found), each naming the question that file answers and the section here that cites it. This file stays the evidence; the index is the way in. If a row and this file disagree, this file wins and the index is the thing to fix.
 
-- Anchor: `main` at `5eb35cef` (2026-12-21, 09:56). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, 11 to `531bafb9`, 89 more to `09eb2440`, 20 more to `9e7fe290`, 13 more to `2776492a`, 59 more to `eb68ea97`, 14 more to `05d1c96c`, and 32 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
+- Anchor: `main` at `f2725f51` (2026-12-21, 14:31). The first version was written at `af4ef33`; the passes since folded in 95 commits to `728f9baff`, 111 to `5957fdd22`, 167 to `762f60b43`, 101 to `73f810a46`, 21 the same day to `db4f82e8a`, 59 to `12687cb89`, 2 to `cde8e5085`, 9 to `7e3eef448`, 30 to `fa8c25afd`, 9 to `f0f9732db`, 22 to `132d47b58`, 30 to `4d73c542d`, 20 to `1a1d19655`, 11 to `531bafb9`, 89 more to `09eb2440`, 20 more to `9e7fe290`, 13 more to `2776492a`, 59 more to `eb68ea97`, 14 more to `05d1c96c`, 32 more to `5eb35cef`, and 12 more to this anchor. Line numbers are from the anchor and drift with edits; paths are the stable part.
 - Every claim below was read from the source in this repository at that commit. Nothing here comes from another document or from memory.
 - Legend: **verified** = read in the code named. **unverified** = not confirmed by reading; treat as a lead, not a fact.
 - A file that moves, or a subsystem that appears or is removed, changes this map in the same change.
@@ -653,6 +653,8 @@ The rows count code files only (`ts`, `tsx`, `mjs`, `cjs`, `js`, `jsx`, `css`) a
 
 **Weight at `5eb35cef` (2026-12-21).** 2,909 files, 676,771 lines; TypeScript 1,723 files and 447,662 lines. Since `05d1c96c`: 32 files fewer and 340 lines more — 38 root scripts deleted, six files added. The repository root holds no `.sh` or `.py` file for the first time. Tables 76, guides 203.
 
+**Weight at `f2725f51` (2026-12-21, second measurement the same day).** 2,915 files, 677,472 lines; TypeScript 1,725 files and 447,951 lines. Since `5eb35cef` the same morning: +6 files and +701 lines — the engine log, the two measure scripts, their tests. Tables 76, guides 203.
+
 ## 17. What others do differently
 
 Only where it touches a subsystem above. Each entry says what that project does, and where Mute stands, so a change can be judged against a working alternative rather than an opinion.
@@ -1224,3 +1226,21 @@ Thirty-two commits since `05d1c96c`. Three of them are corrections to what the m
 **Weight at `5eb35cef` (2026-12-21).** 2,909 files, 676,771 lines; TypeScript 1,723 files and 447,662 lines. Since `05d1c96c`: 32 files fewer and 340 lines more, because 38 root scripts left and six files arrived. The root holds no `.sh` or `.py` file for the first time. Tables 76, guides 203.
 
 **Not re-read, so not claimed:** `desktop/runtime/assets.mjs` and `desktop/runtime/windows.mjs` past the manifest rules named above, `desktop/main/updates.mjs`, `.github/workflows/windows-build.yml` and `release-verify.yml` past the tag patterns, and `AGENTS.md`.
+
+---
+
+## 40. Recorded 2026-12-21, second pass: the keyless body had more than one wrong field
+
+Twelve commits since `7fdf4b7a`. The important one corrects the map's own account of the free-tier 400.
+
+**The empty `tools` array was one of six fields, not the cause.** `outboundBody` (`src/server/free-tier/gateway.ts:631`) normalizes the body for the two roads whose envelope we own, and for the pollinations keyless road it drops `tools`, `tool_choice`, `parallel_tool_calls`, `stream`, `stream_options`, `store`, `max_completion_tokens` and `max_tokens`, and folds a system message into the first message that is not one (`foldSystemMessages`, `:610-629`). Each field has its own measurement in the comment: `tools` on 2026-12-18 (a real tool list was a 400 in 1194 ms, the same body without it a 200), `tool_choice` alone on 2026-12-18, a system message on 2026-12-18, and the output budget on 2026-12-21 (`#1032`): the same body with `max_tokens: 512` is a 400 "Invalid model or alias" and without it a 200, 47 seconds apart so the road's 45-second window cannot explain the difference. The `flm` road sends no budget at all (`:641-647`, measured 2026-12-18: with the app's budget the reply arrived in 1.4 s and ended at the limit).
+
+**What that does to §26 and §39.** The empty-`tools` rule in `src/shared/provider-request.ts` is still right and still needed: it is the one place both roads pass through, and it stops an empty list being sent. But it is not the whole story, and neither is the router's `request-shape` classification on its own. The alias 400 the free tier kept returning came from any one of the fields above, and the log now says which: `loggedReason` (`:591-602`) records a 400 that carried tools as `body-rejected tools=N`, and a `request-shape` reason as `body-rejected`, so the next reader does not have to reconstruct a field from a message about a model.
+
+**The engine's own lines are kept now.** `desktop/main/engine-log.mjs` (53 lines) appends the engine's provider lines, redacted, to the profile's Logs folder, because they were drained and thrown away: a failed first run said "every provider is busy" with nothing behind it. `tests/engine-log.test.mjs` pins it, and `#1033` keeps the provider lines in the release workflow.
+
+**Two measurement scripts, both about honesty rather than numbers.** `scripts/ceiling-drift.mjs` (123 lines) reads `.github/measure/baselines.json` and flags a measured value that has sat far below its ceiling for several rows in a row, because a ceiling that stopped protecting is a gate that cannot fail. `scripts/record-real-turn.mjs` (90 lines) reads the live-turn run's report and appends one row to the table in `docs/measure.md`; a run with no real reply is recorded as a run with no real reply, with the count beside it, and nothing is invented. `#1035` then made the self-check be refused for the same budget a turn is refused for, so the check cannot pass where a turn would not.
+
+**Releases 0.10.17 and 0.10.18** (`#1033`, `#1036`) are desktop version bumps; the map does not track release numbers, only the paths that produce them.
+
+**Weight at `f2725f51` (2026-12-21, second measurement).** 2,915 files, 677,472 lines; TypeScript 1,725 files and 447,951 lines: +6 files and +701 lines since the morning pass, which is the engine log, the two measure scripts and their tests. Tables 76, guides 203.
