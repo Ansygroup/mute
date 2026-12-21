@@ -279,6 +279,15 @@ try {
     );
   }
   say(`reply: ${reply}`);
+  // The app's own words for a turn that did not answer are not an answer. They live in
+  // `src/shared/failure-text.ts`: the unanswered note, the busy line, the tool-rejection line and the
+  // Connection line, and the page prints the last one under the reply. Run 50713587216 was called
+  // Verified with "I couldn't finish this. Every provider Mute can use is busy this minute." because
+  // The check only rejected a reply that started with error or failed.
+  const failureText =
+    /The reply failed and your message was not answered|Every provider Mute can use is busy|Change the model or check its connection|The model tried to use a tool this request does not offer|The connection Mute used is not set up correctly|Mute cannot reach its model/i;
+  if (failureText.test(reply))
+    fail(`the first reply was the app's own failure text, not an answer: ${reply.slice(0, 300)}`);
   if (/^\s*(error|failed|the reply failed)/i.test(reply))
     fail(`the first reply was a failure line: ${reply}`);
   say('first run verified: the installed app answered in its own window');
