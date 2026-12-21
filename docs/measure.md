@@ -43,3 +43,11 @@ The Verdict column carries one of seven words and nothing else: `pass`, `fail`, 
 | 2026-12-21T09:56Z | 7fdf4b7a | development | fail                   | succeeded    | 4030 ms       | 481112 KB            | 620080        | 122.0         | failed_lines=1                                                                                                                    | Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz, 4 cores, 15.6 GB             |
 | 2026-12-21T11:07Z | 66e9c65a | production  | pass                   | succeeded    | 5035 ms       | 309884 KB            | 416760        | 64.3          | turn_failed= 1                                                                                                                    | AMD EPYC 9V74 80-Core Processor, 4 cores, 15.6 GB                           |
 | 2026-12-21T11:07Z | 66e9c65a | development | pass                   | succeeded    | 3031 ms       | 479672 KB            | 619072        | 125.0         | failed_lines=1                                                                                                                    | AMD EPYC 9V74 80-Core Processor, 4 cores, 15.6 GB                           |
+
+## Real turns
+
+Every row is one live-turn run against a real provider, measured from the send to the painted reply. A run with no real reply is recorded as one, so the count beside the time cannot be read as a pass.
+
+| When (UTC)        | main     | Provider | Model            | First reply | Settled | Replies that answered |
+| ----------------- | -------- | -------- | ---------------- | ----------- | ------- | --------------------- |
+| 2026-12-21T11:46Z | 2ffb8cc1 | google   | gemini-2.5-flash | 1936 ms     | 2138 ms | 3 of 3                |
