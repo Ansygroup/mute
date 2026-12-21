@@ -15111,8 +15111,13 @@ test(
     });
     let pid = 0;
     t.after(async () => {
-      await pool.end();
+      // The backend is killed while its pool is still open. A postgres backend holds an OS pid, and
+      // A pid freed by closing the pool first is handed straight to the next connection on a busy
+      // Runner, so the terminate then cuts another test's connection instead of this one. Measured
+      // 2026-12-21 in shard 2/3: tests/artifact-versions-restart failed twice in a row with
+      // "terminating connection due to administrator command" while this teardown ran.
       if (pid) await admin.query('SELECT pg_terminate_backend($1)', [pid]);
+      await pool.end();
       await admin.query(`DROP SCHEMA ${schema} CASCADE`);
       await admin.end();
     });
