@@ -273,16 +273,10 @@ try {
     // Is opened again before a model is looked for - through the sidebar link a person would press.
     // Runs 50859273448 and 50862001966 looked for the options on the page the save left behind, and
     // Loading /settings/models by URL landed on General again, so the link is the way in.
-    const toModels = await browser.evaluate(`(() => {
-      const link = [...document.querySelectorAll('a')].find((node) =>
-        String(node.getAttribute('href') || '').endsWith('/settings/models'),
-      );
-      if (!link) return false;
-      link.click();
-      return true;
-    })()`);
-    if (!toModels) throw new Error('the settings navigation offered no link to Models');
-    await browser.waitForText('Add connection', 'the models page opened again');
+    // The settings page is one scrolling page whose sidebar switches section, so the section is
+    // Reached the way a person reaches it: the "Models" item in that sidebar.
+    await browser.clickText('Models');
+    await browser.waitForText('Add connection', 'the models section opened again');
     let chosen = '';
     for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
       chosen = await browser.evaluate(`(() => {
