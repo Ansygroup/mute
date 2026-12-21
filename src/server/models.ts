@@ -1122,16 +1122,27 @@ export function createModelService(options: {
       if (!previous) state.connections.push(row);
       if (state.selection && duplicates.some((item) => item.id === state.selection!.connectionId))
         state.selection = { ...state.selection, connectionId: row.id };
-      selectDefault(state, row);
+      selectDefault(state, row, !previous && !managed);
       return row.id;
     }, signal);
     await reload();
     return saved;
   }
-  function selectDefault(state: ModelState, row: ModelRecord) {
+  function selectDefault(state: ModelState, row: ModelRecord, chosenByHand = false) {
     const { provider, method, models: definitions, id, managed, status } = row;
     const choices = definitions.map((model) => model.choice);
     const selected = state.selection;
+    // A person who has just pasted a key means "use this". When the choice in place before it was
+    // Not one of their own - nothing selected yet, or the free tier Mute offers - the key's model
+    // Becomes the one in use. Leaving that choice in place is how a saved key became a connection
+    // With no model in use (measured on the 0.10.21 installer, run 50900223734: the models section
+    // Never showed "Current model:" after the key was accepted). A key added over a choice the
+    // Person already made with another key, or over a connection the deployment provides, leaves
+    // That choice alone.
+    const previousChoice = state.connections.find(
+      (item) => item.id === state.selection?.connectionId,
+    );
+    const previousChoiceWasTheirs = Boolean(previousChoice && !previousChoice.managed);
     const choice = choices.find((model) => model.id === selected?.modelId);
     if (
       selected?.connectionId === id &&
@@ -1159,7 +1170,9 @@ export function createModelService(options: {
       preferred &&
       status === 'connected' &&
       (!managed || options.bootstrap?.provider === provider) &&
-      (!state.selectionSet || (!managed && !selectedConnectionWorks(state)))
+      (!state.selectionSet ||
+        (!managed && !selectedConnectionWorks(state)) ||
+        (chosenByHand && !previousChoiceWasTheirs && (freeTierChosen || !previousChoice)))
     ) {
       state.selection = {
         connectionId: id,

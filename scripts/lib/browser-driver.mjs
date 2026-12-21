@@ -592,8 +592,15 @@ export async function openBrowser({
         if (text.includes(needle)) return text;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      // The first 500 characters of a settings page are its sidebar and General, so a check that
+      // Waited for something in another section printed everything except the section it was
+      // Waiting on (run 50900223734 named no control in the models section it had just opened).
+      const section = await evaluate(`(() => {
+        const node = document.querySelector('.model-settings');
+        return node ? node.innerText.replace(/\\s+/g, ' ').slice(0, 400) : '';
+      })()`).catch(() => '');
       throw new Error(
-        `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))}`,
+        `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))}${section ? ` Models section: ${redact(section)}` : ''}`,
       );
     },
     async clickText(label) {
