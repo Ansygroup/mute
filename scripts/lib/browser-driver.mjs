@@ -451,12 +451,41 @@ export async function openBrowser({
     })()`);
   }
 
+  // A thread draws a resting circle until someone asks to talk, and only then mounts the editor
+  // (`src/web/pages/chat.tsx:2995`: `composerOpen` false renders `.composer-circle`). Typing into
+  // That circle types into a button, which takes no text at all, so a check that stopped at
+  // `composer()` said "message sent" while nothing had been sent (measured 2026-12-21).
+  async function openComposer(timeoutMs = 15_000) {
+    const editable = () =>
+      evaluate(`(() => {
+        if (document.querySelector('[contenteditable="true"]')) return '[contenteditable="true"]';
+        if (document.querySelector('textarea')) return 'textarea';
+        return '';
+      })()`);
+    const present = await editable();
+    if (present) return present;
+    const clicked = await evaluate(`(() => {
+      const circle = document.querySelector('.composer-circle');
+      if (!circle) return false;
+      circle.click();
+      return true;
+    })()`);
+    if (!clicked) throw new Error('no composer on screen');
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const found = await editable();
+      if (found) return found;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    throw new Error('the composer circle opened no editor to type into');
+  }
+
   // Typing goes in through the browser's own text input after focusing the composer, so the page
   // Sees the same input events a person produces. Setting `innerText` from a script leaves a React
-  // Editor with an empty model behind a full-looking box.
+  // Editor with an empty model behind a full-looking box, and the text is read back afterwards so
+  // A send that never had any text in it cannot be reported as sent.
   async function typeMessage(text) {
-    const selector = await composer();
-    if (!selector) throw new Error('no composer on screen');
+    const selector = await openComposer();
     const focused = await evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(selector)});
       if (!node) return false;
@@ -465,6 +494,15 @@ export async function openBrowser({
     })()`);
     if (!focused) throw new Error(`the composer would not take focus (${selector})`);
     await send('Input.insertText', { text });
+    const held = await evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)});
+      if (!node) return '';
+      return String(node.innerText ?? node.value ?? '').trim();
+    })()`);
+    if (!held.includes(text.trim().slice(0, 24)))
+      throw new Error(
+        `the composer did not take the text (${selector} holds "${held.slice(0, 80)}")`,
+      );
     return selector;
   }
 
@@ -544,6 +582,7 @@ export async function openBrowser({
     pressOnward,
     walkSteps,
     composer,
+    openComposer,
     typeMessage,
     submitMessage,
     diagnostics,

@@ -208,9 +208,26 @@ try {
   if (!(await browser.composer()))
     fail(`the composer never appeared, so no message could be sent; app log: ${appLogTail()}`);
 
-  await browser.typeMessage(prompt);
+  const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
-  say('message sent from the window');
+  say(`message typed into ${composer} and sent from the window`);
+
+  // What the page itself holds is the evidence a person would give: their message, the answer, or
+  // Nothing at all. Reading it after the send is how a send that reached no engine stops looking
+  // Like a slow reply.
+  const pageState = () =>
+    browser
+      .evaluate(
+        `(() => ({
+        user: document.querySelectorAll('.message-user').length,
+        assistant: document.querySelectorAll('.message-assistant').length,
+        text: String(document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 400),
+      }))()`,
+      )
+      .catch(() => ({}));
+
+  const sent = await pageState();
+  say(`the page holds ${sent.user ?? '?'} of its own messages after the send`);
 
   const started = Date.now();
   let reply = '';
@@ -221,7 +238,14 @@ try {
     );
   }
   writeFileSync(path.join(outDir, 'reply.txt'), reply);
-  if (!reply) fail(`no assistant reply appeared in the window within ${replyDeadlineMs}ms`);
+  if (!reply) {
+    const now = await pageState();
+    fail(
+      `no assistant reply appeared in the window within ${replyDeadlineMs}ms: the page holds ${
+        now.user ?? '?'
+      } of its own messages and ${now.assistant ?? '?'} answers, and says "${now.text ?? 'nothing'}"`,
+    );
+  }
   say(`reply: ${reply}`);
   if (/^\s*(error|failed|the reply failed)/i.test(reply))
     fail(`the first reply was a failure line: ${reply}`);
