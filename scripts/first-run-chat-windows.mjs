@@ -221,7 +221,19 @@ try {
     );
   const origin = await browser.evaluate('location.origin');
   say('connecting a key through Settings > Models');
-  await browser.clickText('Open Settings > Models');
+  // The key screen carries one control and its label is the action it performs (#1044), so that is
+  // The one to press. A build from before that fix names the page instead, so either label is taken
+  // And both land on the same page.
+  let openedFrom = '';
+  for (const label of ['Connect a key', 'Open Settings > Models']) {
+    try {
+      await browser.clickText(label);
+      openedFrom = label;
+      break;
+    } catch {}
+  }
+  if (!openedFrom) fail('the key screen offered no control that opens Settings > Models');
+  say(`opened Settings > Models from "${openedFrom}"`);
   await browser.waitForText('Add connection', 'the models page opened');
   await browser.clickText('Add connection');
   await browser.waitForText('Google Gemini', 'the provider list opened');
