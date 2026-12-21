@@ -1,7 +1,7 @@
 // The engine's own lines are the only evidence of which provider answered and with what status.
 // They were drained and thrown away, so a failed first run said "every provider is busy" with
-// nothing behind it. This keeps the lines that carry provider facts, redacted, in the profile's
-// logs folder, which the first-run check already prints whole.
+// Nothing behind it. This keeps the lines that carry provider facts, redacted, in the profile's
+// Logs folder, which the first-run check already prints whole.
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
