@@ -278,7 +278,12 @@ export const freeTierChain: readonly FreeProvider[] = [
     // Unknown: the anonymous tier's terms are not recorded here.
     trainingPolicy: 'unknown',
     baseUrl: 'https://text.pollinations.ai/openai',
-    model: 'openai-fast',
+    // The provider's own alias list still offers `openai-fast`, and on 2026-12-21 that alias came
+    // Back 400 "Invalid model or alias: \"openai/gpt-6-luna:classic\"" for a body with no tools and
+    // No system message, while the same body with `openai` answered 200 in 0.37s. A list is not
+    // Proof an alias answers. Mute's own id for this model stays `openai-fast`
+    // (src/server/models.ts); only the alias sent upstream changes.
+    model: 'openai',
     // Documented anonymous-tier estimate, unverified.
     requestsPerMinute: 20,
     // From the provider's own 413 of 2026-12-07: "Prompt too long for the free
