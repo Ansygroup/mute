@@ -65,7 +65,14 @@ function main(argv) {
   }
   const row = rowFor({
     turns,
-    when: option(argv, 'when', new Date().toISOString().replace(/\.\d+Z$/, 'Z').replace(/:\d\dZ$/, 'Z')),
+    when: option(
+      argv,
+      'when',
+      new Date()
+        .toISOString()
+        .replace(/\.\d+Z$/, 'Z')
+        .replace(/:\d\dZ$/, 'Z'),
+    ),
     sha: option(argv, 'sha', 'unknown'),
     provider: option(argv, 'provider', ''),
     model: option(argv, 'model', ''),
