@@ -270,10 +270,19 @@ try {
 
   await step('the app offers a model to choose', async () => {
     // Saving a key leaves the app on Settings > General, not on the model list, so the models page
-    // Is opened again before a model is looked for. Run 50859273448 looked for the options on the
-    // Page the save had left behind and found a settings form instead.
-    await browser.navigate(`${origin}/settings/models`);
-    await browser.waitForText('Models', 'the models page opened again');
+    // Is opened again before a model is looked for - through the sidebar link a person would press.
+    // Runs 50859273448 and 50862001966 looked for the options on the page the save left behind, and
+    // Loading /settings/models by URL landed on General again, so the link is the way in.
+    const toModels = await browser.evaluate(`(() => {
+      const link = [...document.querySelectorAll('a')].find((node) =>
+        String(node.getAttribute('href') || '').endsWith('/settings/models'),
+      );
+      if (!link) return false;
+      link.click();
+      return true;
+    })()`);
+    if (!toModels) throw new Error('the settings navigation offered no link to Models');
+    await browser.waitForText('Add connection', 'the models page opened again');
     let chosen = '';
     for (let attempt = 0; attempt < 30 && !chosen; attempt++) {
       chosen = await browser.evaluate(`(() => {
