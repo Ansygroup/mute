@@ -33,6 +33,22 @@ export function toolOutputReference(
 
 export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: string) {
   const files = new Map<string, string>();
+  /**
+   * What this turn has already sent, by content hash, and where its full text lives.
+   *
+   * A read repeated in one turn was the same perception paid for twice: the second read sent the
+   * whole body again, because nothing remembered the first. Measured 2026-12-22: a file read twice
+   * in one task is a whole file of input tokens bought twice.
+   */
+  const sent = new Map<string, { file: string; characters: number }>();
+  /**
+   * How large a result must be before a repeat of it is answered with a reference.
+   *
+   * A short result is cheap to send again, and the short ones are confirmations: a write's
+   * "Saved" twice in one turn must read as two writes, never as "unchanged". Only a body this
+   * large is worth not sending twice, and only a body can safely be pointed at instead.
+   */
+  const repeatFloorCharacters = 400;
   const save = async (
     content: Array<TextContent | ImageContent>,
     previewCharacters: number,
@@ -93,6 +109,7 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
         await writeWorkspaceFile(workspace, `${workspace.path}/${file}`, Buffer.from(text), signal);
       files.set(key, file);
     }
+    sent.set(key, { file, characters: text.length });
     return JSON.stringify({
       workspaceFile: file,
       characters: text.length,
@@ -102,6 +119,32 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
   };
   return {
     save,
+    /**
+     * One line for content this turn already sent, or nothing when it is new.
+     *
+     * The model keeps what it needs: the size, where the full text is, and that nothing changed.
+     * Reading it again after a change is still a normal call, because a changed file is new content.
+     */
+    repeat(content: Array<TextContent | ImageContent>) {
+      const key = createHash('sha256').update(JSON.stringify(content)).digest('hex');
+      const earlier = sent.get(key);
+      if (earlier === undefined || earlier.characters < repeatFloorCharacters) return undefined;
+      const text = content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+      return JSON.stringify({
+        unchanged: true,
+        characters: text.length,
+        ...(earlier.file ? { workspaceFile: earlier.file } : {}),
+        note: 'This exact result was already sent earlier in this turn and nothing has changed since. Read it whole again only after a change, with workspace_read on that path.',
+      });
+    },
+    /** Record content this turn has just shown whole, so a repeat is answered from here. */
+    shown(content: Array<TextContent | ImageContent>) {
+      const text = content.flatMap((part) => (part.type === 'text' ? [part.text] : [])).join('\n');
+      sent.set(createHash('sha256').update(JSON.stringify(content)).digest('hex'), {
+        file: '',
+        characters: text.length,
+      });
+    },
     async bound(
       message: Parameters<typeof estimateTokens>[0],
       limit: number,

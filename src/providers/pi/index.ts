@@ -840,6 +840,10 @@ export function createPiAgent(options: {
         const room = contextUsed
           ? Math.max(0, model.contextWindow - budget.margin - contextUsed)
           : Infinity;
+        // The same result twice in one turn is the same perception bought twice; answer the second
+        // One with where it already went instead of the whole body again.
+        const repeated = output.repeat(result.content);
+        if (repeated) return { ...result, content: [{ type: 'text' as const, text: repeated }] };
         if (
           text.length <= toolResultReferenceCharacters &&
           Buffer.byteLength(text) <= budget.toolOutput.maxBytes / toolCallCount &&
@@ -852,8 +856,10 @@ export function createPiAgent(options: {
             timestamp: 0,
           }) <=
             Math.min(budget.toolOutput.maxTokens, room) / toolCallCount
-        )
+        ) {
+          output.shown(result.content);
           return result;
+        }
         const saved = await output.save(
           result.content,
           Math.floor(Math.min(budget.toolOutput.previewCharacters, room * 3) / toolCallCount),
