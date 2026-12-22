@@ -359,14 +359,54 @@ try {
         );
         const hit = options.find((node) => /gemini/i.test(node.textContent || '')) ?? options[0];
         if (!hit) return '';
+        const name = (hit.querySelector('.model-option-heading strong')?.textContent ?? '').trim();
         hit.click();
-        return (hit.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+        return JSON.stringify({
+          text: (hit.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 120),
+          name,
+        });
       })()`);
       if (!chosen) await wait(1000);
     }
     if (!chosen) throw new Error('no model option was offered after the key');
-    say(`first run: the picker offered ${offered} models and the app took "${chosen}"`);
-    await browser.waitForText('Current model:', 'the model the person chose is the model in use');
+    const picked = JSON.parse(chosen);
+    say(`first run: the picker offered ${offered} models and the app took "${picked.text}"`);
+    // A Google key's free tier trains on what it receives, so the app asks before it saves the
+    // Choice: src/web/components/models.tsx renders the consent with "Enable anyway", and nothing is
+    // Saved until that is pressed. Run 50972210022 stopped here and the section still said "no model
+    // Yet". This check makes that decision for the synthetic install, which types one fixed
+    // Sentence and nothing else, and it says in the log that it did.
+    let consented = false;
+    for (let attempt = 0; attempt < 40 && !consented; attempt++) {
+      consented = await browser.evaluate(`(() => {
+        const panel = document.querySelector('.model-consent');
+        if (!panel) return false;
+        const button = [...panel.querySelectorAll('button')].find(
+          (node) => (node.textContent || '').trim() === 'Enable anyway',
+        );
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      if (!consented) await wait(250);
+    }
+    if (consented) say('first run: the app asked about the free tier, and the check enabled it');
+    // What a person sees afterwards is the section's own sentence naming the model in use. The
+    // "Current model:" label belongs to the connection card inside a panel that is closed here, so
+    // This reads the section itself: it has to name the chosen model and stop saying "no model yet".
+    let inUse = '';
+    for (let attempt = 0; attempt < 60 && !inUse; attempt++) {
+      inUse = await browser.evaluate(`(() => {
+        const section = document.querySelector('section[aria-labelledby$="-models"]');
+        const text = section ? section.innerText.replace(/\\s+/g, ' ').trim() : '';
+        const named = ${JSON.stringify(picked.name)} ? text.includes(${JSON.stringify(picked.name)}) : true;
+        return named && !/no model yet/i.test(text) ? text.slice(0, 240) : '';
+      })()`);
+      if (!inUse) await wait(500);
+    }
+    if (!inUse)
+      throw new Error(`the models section never named "${picked.name}" as the model in use`);
+    say(`first run: the models section names the model in use: ${inUse}`);
     await wait(3000);
   });
 
