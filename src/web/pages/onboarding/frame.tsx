@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from 'react';
 import { onboardingSteps, type OnboardingStep } from '../../../shared/onboarding';
-import { NodGlyph } from '../../components/motion';
+import { MuteGlyph } from '../../components/motion';
 
 const stepNames: Record<OnboardingStep, string> = {
   welcome: 'Welcome to Mute',
@@ -31,7 +31,7 @@ export function OnboardingFrame({
       {!welcome && (
         <header className="ob-header">
           <div className="ob-brand">
-            <NodGlyph mode="still" />
+            <MuteGlyph mode="still" />
             <span>Mute</span>
           </div>
           <div

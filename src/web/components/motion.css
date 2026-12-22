@@ -4,7 +4,7 @@
 }
 .ob-glyph-pulse {
   transform-box: view-box;
-  transform-origin: 25px 6px;
+  transform-origin: 16px 16px;
   animation: ob-pulse 2.8s ease-in-out 2;
 }
 .ob-glyph-orbit {
@@ -17,36 +17,24 @@
 .ob-glyph-orbit[data-phase='settle'] {
   animation: ob-spin-out 1.6s cubic-bezier(0.33, 0.48, 0.4, 1);
 }
-.ob-glyph-orbiting > .ob-glyph-orbit {
-  transition: transform 300ms linear;
-}
 .ob-glyph-track {
   stroke: var(--border);
   stroke-width: 1.5;
 }
+.ob-glyph-arc,
 .ob-glyph-trail {
   stroke: var(--brand-pink);
-  stroke-width: 1.75;
+  stroke-width: 2;
   stroke-linecap: round;
+}
+.ob-glyph-trail {
   transition: stroke-dasharray 300ms linear;
 }
 .ob-glyph-receiving {
-  transform-box: view-box;
-  transform-origin: 25px 6px;
   animation: ob-receiving 1.2s ease-in-out infinite;
 }
 .ob-glyph-waiting {
   animation: ob-waiting 2.4s ease-in-out infinite;
-}
-.ob-glyph-react {
-  transform-box: view-box;
-  transform-origin: 25px 6px;
-}
-.ob-glyph-react[data-reaction='on'] {
-  animation: ob-dot-hop 480ms var(--ease-enter);
-}
-.ob-glyph-react[data-reaction='off'] {
-  animation: ob-dot-droop 440ms var(--ease-enter);
 }
 @keyframes ob-pulse {
   0%,
@@ -54,7 +42,7 @@
     transform: scale(1);
   }
   50% {
-    transform: scale(1.2);
+    transform: scale(1.06);
   }
 }
 @keyframes ob-spin {
@@ -69,7 +57,7 @@
 }
 @keyframes ob-receiving {
   50% {
-    transform: scale(1.25);
+    stroke-width: 2.9;
   }
 }
 @keyframes ob-waiting {
@@ -79,26 +67,6 @@
   }
   50% {
     opacity: 0.3;
-  }
-}
-@keyframes ob-dot-hop {
-  30% {
-    transform: translate(2px, -5px) scale(1.35);
-  }
-  55% {
-    transform: translate(1px, 0) scale(0.9, 1.1);
-  }
-  75% {
-    transform: translate(0.5px, -1.5px) scale(1.06);
-  }
-}
-@keyframes ob-dot-droop {
-  35% {
-    opacity: 0.6;
-    transform: translate(-1.5px, 3px) scale(0.75);
-  }
-  70% {
-    transform: translate(-0.5px, 0.5px) scale(1.04);
   }
 }
 .sidebar .brand-glyph {
@@ -117,18 +85,10 @@
   transform: scale(0.96);
   transition-duration: 100ms;
 }
-.ob-glyph-bounce > circle,
-.ob-glyph-bounce > .ob-glyph-orbit {
+.ob-glyph-bounce > circle {
   transform-box: view-box;
   transform-origin: center;
-}
-
-.ob-glyph-bounce > circle {
   animation: ob-bounce-ring 1.5s 0.25s var(--ease-enter) infinite;
-}
-
-.ob-glyph-bounce > .ob-glyph-orbit {
-  animation: ob-bounce-dot 1.5s 0.4s var(--ease-enter) infinite;
 }
 
 @keyframes ob-bounce-ring {
@@ -141,19 +101,6 @@
   }
   65% {
     transform: translateY(-1%) scaleY(1);
-  }
-}
-
-@keyframes ob-bounce-dot {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(8%);
-  }
-  67% {
-    transform: translateY(-2%);
   }
 }
 

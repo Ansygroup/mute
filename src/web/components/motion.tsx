@@ -8,23 +8,22 @@ export function prefersReducedMotion() {
   );
 }
 
-type GlyphReaction = { kind: 'on' | 'off'; count: number };
-
-const orbitRadius = Math.hypot(9, 10);
+// The sweep keeps the bearing the mark's old dot started from, so work still begins where the eye
+// Expects it. The radius keeps a thin stroke clear of the ring rather than hugging it.
+const orbitRadius = 15;
 const orbitStart = (Math.atan2(-10, 9) * 180) / Math.PI;
 const orbitLength = 2 * Math.PI * orbitRadius;
+const orbitArc = orbitLength * 0.22;
 
-export function NodGlyph({
+export function MuteGlyph({
   size = 32,
   mode = 'idle',
-  reaction,
   className,
   progress,
   waiting = false,
 }: {
   size?: number;
   mode?: 'idle' | 'thinking' | 'still' | 'bounce';
-  reaction?: GlyphReaction | null;
   className?: string;
   progress?: number;
   waiting?: boolean;
@@ -38,25 +37,6 @@ export function NodGlyph({
     if (prefersReducedMotion()) setPhase(thinking ? 'spin' : 'rest');
     else if (thinking) setPhase((current) => (current === 'rest' ? 'spin' : current));
   }, [thinking]);
-  const circle = (
-    <circle
-      cx="25"
-      cy="6"
-      r="4"
-      className={cn(
-        mode === 'idle' && phase === 'rest' && 'ob-glyph-pulse',
-        orbiting && (waiting ? 'ob-glyph-waiting' : progress < 1 && 'ob-glyph-receiving'),
-      )}
-      fill="var(--brand-pink)"
-    />
-  );
-  const dot = reaction ? (
-    <g key={reaction.count} className="ob-glyph-react" data-reaction={reaction.kind}>
-      {circle}
-    </g>
-  ) : (
-    circle
-  );
   return (
     <svg
       className={cn(
@@ -76,7 +56,10 @@ export function NodGlyph({
           <circle className="ob-glyph-track" cx="16" cy="16" r={orbitRadius} />
           {progress > 0 && (
             <circle
-              className="ob-glyph-trail"
+              className={cn(
+                'ob-glyph-trail',
+                waiting ? 'ob-glyph-waiting' : progress < 1 && 'ob-glyph-receiving',
+              )}
               cx="16"
               cy="16"
               r={orbitRadius}
@@ -86,11 +69,17 @@ export function NodGlyph({
           )}
         </>
       )}
-      <circle cx="16" cy="16" r="10" stroke="currentColor" strokeWidth="4" />
+      <circle
+        className={cn('ob-glyph-ring', mode === 'idle' && phase === 'rest' && 'ob-glyph-pulse')}
+        cx="16"
+        cy="16"
+        r="10"
+        stroke="currentColor"
+        strokeWidth="4"
+      />
       <g
         className="ob-glyph-orbit"
         data-phase={phase}
-        style={orbiting ? { transform: `rotate(${progress * 360}deg)` } : undefined}
         onAnimationIteration={(event) => {
           if (
             event.target !== event.currentTarget ||
@@ -105,7 +94,17 @@ export function NodGlyph({
             setPhase(live.current.thinking ? 'spin' : 'rest');
         }}
       >
-        {dot}
+        {/* The mark is one ring, so work in progress is a sweep of the same orbit, not a dot. */}
+        {!orbiting && phase !== 'rest' && (
+          <circle
+            className="ob-glyph-arc"
+            cx="16"
+            cy="16"
+            r={orbitRadius}
+            transform={`rotate(${orbitStart} 16 16)`}
+            strokeDasharray={`${orbitArc} ${orbitLength}`}
+          />
+        )}
       </g>
     </svg>
   );

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { apiResponse, responseError } from '../lib/api';
 import { shorten } from '../../shared/text.ts';
-import { NodGlyph } from './motion';
+import { MuteGlyph } from './motion';
 import { Button, Field, Input, Notice } from './ui';
 
 export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> }) {
@@ -44,7 +44,7 @@ export function ServerAccess({ onConnected }: { onConnected(): Promise<boolean> 
         onSubmit={(event) => void connect(event)}
       >
         <header className="server-access-header">
-          <NodGlyph size={72} mode="still" />
+          <MuteGlyph size={72} mode="still" />
           <h1 id="server-access-title">Connect to Mute</h1>
           <p>Enter your server’s token to open your assistant.</p>
         </header>
