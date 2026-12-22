@@ -1,7 +1,17 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, readlink, rm, stat, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  mkdir,
+  readdir,
+  readFile,
+  readlink,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { hostname } from 'node:os';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import type {
@@ -162,6 +172,18 @@ export function browserSessionId(id: string): string {
   return `sk-${createHash('sha256').update(threadIdentity(id)).digest('hex').slice(0, 24)}`;
 }
 
+/**
+ * Whether a project gets a browser of its own. It does unless the owner turns it off.
+ *
+ * The switch is read in one place and passed to the computer, because a worker that happened to
+ * inherit the variable used to decide the mode on its own (#744). Only an explicit off turns
+ * isolation off: `0`, `false`, `off` or `no`. Any other value, or none, keeps one browser per
+ * project, so an empty value or a typo cannot silently put two projects back in one profile.
+ */
+export function perProjectSetting(env: NodeJS.ProcessEnv = process.env): boolean {
+  return !/^(0|false|off|no)$/i.test(env.NOD_BROWSER_PER_PROJECT?.trim() ?? '');
+}
+
 export function redactBrowserText(text: string, secrets: Iterable<string>): string {
   const variants = new Set<string>();
   for (const secret of secrets) {
@@ -297,15 +319,19 @@ export function createAgentBrowserComputer(options: {
   const discarded = new Set<string>();
   const runtimeRoot = resolve(options.dataRoot, 'runtime');
   const ownerSession = 'owner';
-  // One Chrome per project, off unless asked for: with the flag off every conversation
-  // Keeps attaching to the owner's browser and the profile layout is unchanged.
-  const perProjectBrowser =
-    options.perProject ?? /^(1|true|on|yes)$/i.test(process.env.NOD_BROWSER_PER_PROJECT ?? '');
+  // One Chrome per project, on unless the owner turns it off. With it off every conversation
+  // Keeps attaching to the owner's browser and the profile layout is what it was before #707.
+  const perProjectBrowser = options.perProject ?? perProjectSetting(process.env);
   function scopeOf(id: string): string {
     if (!perProjectBrowser) return ownerSession;
     const thread = threadIdentity(id);
     const project = options.projectOf?.(thread);
-    const key = project ? `project:${threadIdentity(project)}` : thread;
+    // A project is the isolation unit: its threads share one profile and two projects never do.
+    // A thread with no project is the owner's own conversation, so it keeps the owner's browser
+    // And the sign-ins already in it. Giving every conversation its own profile would sign the
+    // Owner out of every site in every new chat.
+    if (!project) return ownerSession;
+    const key = `project:${threadIdentity(project)}`;
     return 'project-' + createHash('sha256').update(key).digest('hex').slice(0, 16);
   }
   const profileOf = (scope: string) => resolve(runtimeRoot, 'profiles', scope);
@@ -771,6 +797,37 @@ export function createAgentBrowserComputer(options: {
     return entry.launching;
   }
 
+  /**
+   * A project's profile starts as a copy of the owner's, once.
+   *
+   * Before projects had profiles of their own, every project browsed in the owner's profile, so
+   * that is where its sign-ins and carts are. Opening an empty profile instead would look like
+   * every site had signed the owner out. The copy is taken only when the project has no profile
+   * yet, and it is staged under another name first so a copy that fails is never opened: a
+   * profile that is missing next time is copied again. Chromium's own lock files name a running
+   * browser and are left behind, and a copy that fails still lets the project open, signed out.
+   */
+  async function seedProfile(scope: string) {
+    const target = profileOf(scope);
+    if (await stat(target).catch(() => undefined)) return;
+    if (!(await stat(ownerProfile).catch(() => undefined))) return;
+    const staging = `${target}.seeding`;
+    await rm(staging, { recursive: true, force: true }).catch(() => {});
+    try {
+      await cp(ownerProfile, staging, {
+        recursive: true,
+        filter: (source) =>
+          !/^(?:Singleton\w*|DevToolsActivePort|lockfile)$/.test(basename(source)),
+      });
+      await rename(staging, target);
+    } catch {
+      await rm(staging, { recursive: true, force: true }).catch(() => {});
+      process.stderr.write(
+        '[browser] the shared profile could not be copied into a project profile; the project starts signed out\n',
+      );
+    }
+  }
+
   async function launchScope(scope: string, saved: StoredScreen, signal?: AbortSignal) {
     const entry = scopeState(scope);
     const { config, initScript } = await browserFiles();
@@ -780,12 +837,14 @@ export function createAgentBrowserComputer(options: {
       // Live-view test on main spent 30 s before the browser answered with "Resource temporarily
       // Unavailable", so the launch gets a minute before the retry below is the only repair left.
       const service = { cwd: runtimeRoot, env: serviceEnvironment(), timeoutMs: 60_000 };
-      // Closing every daemon in the namespace is an owner-launch repair: a project that
-      // Starts later must not take the other projects' browsers down with it.
+      // The repair closes the owner's own daemon, not every daemon in the namespace: a project's
+      // Browser is another project's work in progress, and one owner launch must not end it.
       if (scope === ownerSession)
-        await run(executable, ['--namespace', namespace, 'close', '--all'], service).catch(
-          () => {},
-        );
+        await run(
+          executable,
+          ['--namespace', namespace, '--session', browserSessionId(ownerSession), 'close'],
+          service,
+        ).catch(() => {});
       const info = await run(
         executable,
         [
@@ -820,10 +879,12 @@ export function createAgentBrowserComputer(options: {
         for (const file of await readdir(socketDir).catch(() => []))
           if (file.endsWith('.target')) await rm(resolve(socketDir, file), { force: true });
     }
-    if (perProjectBrowser && scope !== ownerSession)
+    if (perProjectBrowser && scope !== ownerSession) {
+      await seedProfile(scope);
       await writeFile(resolve(profileOf(scope), 'last-used'), String(Date.now()), {
         mode: 0o600,
       }).catch(() => {});
+    }
     entry.proxy ??= createBrowserProxy({ privateNetwork });
     const proxyUrl = await entry.proxy.url();
     const lockHost = /^(.+)-\d+$/.exec(

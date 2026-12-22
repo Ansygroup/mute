@@ -134,9 +134,9 @@ See [Task sessions](/how-it-works/task-sessions/) for the ledger, shared context
 - **Files.** Each subagent starts in `.nod/runs/<run ID>` inside the shared workspace. It returns complete file paths to its parent.
 - **Outcomes.** Model failures and incomplete responses return as errors. They do not count as successful empty answers.
 
-## One browser, a tab per session
+## A browser per project, a tab per session
 
-A session opens its tab on its first browser call, so a session that never browses never opens one. Every tab lives in the owner's one browser and profile, so sessions share sign-ins and carts, including sessions that run at the same time. See [One browser, a tab per session](/how-it-works/sandbox-and-browser/#one-browser-a-tab-per-session).
+A session opens its tab on its first browser call, so a session that never browses never opens one. Each project has a browser and profile of its own, so its sessions share sign-ins and carts with each other and never with another project. A chat, or any session with no project, uses the owner's browser and profile. See [A browser per project, a tab per session](/how-it-works/sandbox-and-browser/#a-browser-per-project-a-tab-per-session).
 
 - A chat or background session can hand its tab to you. The handoff identifies the exact turn and tab. It closes when that session continues. The developer browser page shows the chat's tab.
 - A background session's tab closes when the session ends without waiting, or when **Stop** or reset cancels it. The profile stays, so if you later continue that task, its new tab is still signed in. A reset conversation's tab never comes back.
