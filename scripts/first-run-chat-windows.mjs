@@ -78,6 +78,13 @@ app.stderr.on('data', (chunk) => {
 function fail(reason) {
   failLine(`failed: ${reason}`);
   clearTimeout(watchdog);
+  // A failed run has to leave its own reason in the folder the artifact takes, not only in a job
+  // Log that needs admin rights to download. Every earlier failure lived in the log and nowhere else.
+  try {
+    writeFileSync(path.join(outDir, 'failure.txt'), `${reason}\n`);
+  } catch {
+    // The folder may be unwritable; the line above still reached the job log.
+  }
   if (stderr.length) say(`app stderr: ${stderr.join('').slice(0, 800)}`);
   try {
     app.kill('SIGKILL');
