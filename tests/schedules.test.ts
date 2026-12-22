@@ -3552,7 +3552,8 @@ test(
         hour_cycle text NOT NULL DEFAULT 'auto', quiet_hours_enabled boolean NOT NULL DEFAULT false,
         quiet_start text NOT NULL DEFAULT '22:00', quiet_end text NOT NULL DEFAULT '08:00',
         speech_voice text, speech_reply text NOT NULL DEFAULT 'auto',
-        proactive_paused boolean NOT NULL DEFAULT false, local_files_enabled boolean NOT NULL DEFAULT false
+        proactive_paused boolean NOT NULL DEFAULT false, local_files_enabled boolean NOT NULL DEFAULT false,
+        reply_language text
       );
     `);
     const store = createPostgresObjectStore({ database: singlePool, ownerId });
