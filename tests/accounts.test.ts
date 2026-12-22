@@ -10007,3 +10007,104 @@ test('startup facts keep only structured bounded codes and do not call getters o
     undefined,
   );
 });
+
+// A person who has just saved a key is left on the settings page with no model in use. The section
+// Has to carry the picker itself, labelled with what it does, because saving a key closes the
+// Connection panel and that is where the only picker used to live: run 50956926157 walked a real
+// Install, saved a key, and found no picker on the screen afterwards.
+test('the models section carries the picker, labelled with what it does', async (t) => {
+  const { JSDOM } = await import('jsdom');
+  const { act, createElement } = await import('react');
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+    url: 'https://nod.example.test/settings/models',
+  });
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  Object.defineProperty(dom.window, 'matchMedia', {
+    value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+  });
+  Object.defineProperty(dom.window, 'ResizeObserver', {
+    value: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    Event: dom.window.Event,
+    CustomEvent: dom.window.CustomEvent,
+    NodeFilter: dom.window.NodeFilter,
+    DOMRect: dom.window.DOMRect,
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const originals = new Map(
+    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { createRoot } = await import('react-dom/client');
+  let root = createRoot(dom.window.document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    for (const [key, value] of originals)
+      if (value) Object.defineProperty(globalThis, key, value);
+      else Reflect.deleteProperty(globalThis, key);
+  });
+  const flush = async () => {
+    await act(async () => {});
+    await act(async () => {});
+  };
+  const state = (selection: Record<string, string> | null) => ({
+    connections: [
+      {
+        id: 'google-1',
+        provider: 'google',
+        method: 'api-key',
+        label: 'Google Gemini key',
+        status: 'connected',
+        managed: false,
+        models: [
+          {
+            id: 'gemini-3-pro',
+            name: 'Gemini 3 Pro',
+            efforts: [],
+            images: false,
+            contextWindow: 1_000_000,
+          },
+        ],
+      },
+    ],
+    selection,
+    routes: {},
+    backups: [],
+    light: null,
+    freeTier: false,
+  });
+  let payload = state(null);
+  t.mock.method(globalThis, 'fetch', async (path: RequestInfo | URL) => {
+    const url = String(path);
+    if (url.endsWith('/api/models')) return Response.json(payload);
+    if (url.endsWith('/api/schedules') || url.endsWith('/api/tasks')) return Response.json([]);
+    return Response.json(null);
+  });
+  const { ModelSettings } = await import('../src/web/components/models.tsx');
+  const render = async () => {
+    await act(async () => root.render(createElement(ModelSettings, {})));
+    await flush();
+  };
+  await render();
+  const picker = () =>
+    dom.window.document.querySelector('.model-section-heading .model-picker-trigger');
+  assert.equal(picker()?.textContent?.trim(), 'Choose a model');
+  payload = state({ connectionId: 'google-1', modelId: 'gemini-3-pro' });
+  await act(async () => root.unmount());
+  root = createRoot(dom.window.document.getElementById('root')!);
+  await render();
+  assert.equal(picker()?.textContent?.trim(), 'Change model');
+});
