@@ -1,0 +1,36 @@
+name: windows-installer-tests
+
+# The PowerShell cases in deployment/release/install.test.mjs skip on every runner this repository
+# has today: `fast` runs on Linux, which has no `pwsh`, so the file reports 28 passes and 4 skips
+# and reads as coverage of the Windows installer that it does not provide. This runs the same file
+# on a Windows runner, where `pwsh` exists, so those four cases execute against the real script.
+
+on:
+  pull_request:
+    paths:
+      - 'deployment/release/**'
+      - '.github/workflows/windows-installer-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deployment/release/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer-tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Run the installer's own cases
+        run: node --test deployment/release/install.test.mjs
