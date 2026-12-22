@@ -17,7 +17,8 @@ import {
   DialogTrigger,
 } from './ui';
 
-const detailsUrl = 'https://nod.n8n.io/docs/trust/privacy/';
+const detailsUrl =
+  'https://github.com/Ansygroup/mute/blob/main/docs/src/content/docs/trust/privacy.md';
 
 function Item({
   icon: Icon,

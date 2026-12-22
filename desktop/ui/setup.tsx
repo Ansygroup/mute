@@ -223,7 +223,7 @@ function ConnectionSetup() {
           <input
             id="server-address"
             type="url"
-            placeholder="https://nod.example.com"
+            placeholder="https://mute.example.com"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             autoComplete="url"
