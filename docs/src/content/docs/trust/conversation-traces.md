@@ -53,7 +53,7 @@ Each trace includes the Mute version as `app_version` metadata when a valid rele
 
 ### IDs, errors, and cost
 
-First desktop release for `user_id`, stable `thread_id`, and the expanded error classes: **v0.9.1**. See [release coverage](/deploy/analytics/#event-properties) for older data and fallback IDs.
+First desktop release for `user_id`, stable `thread_id`, and the expanded error classes: **v0.9.1**. See [Identity](/deploy/analytics/#identity) for how that ID is made and when it can be missing.
 
 A trace can lack `user_id` when Mute cannot load the analytics ID. Mute still sends the trace. Count analytics IDs only where this field exists. Older releases can also omit it.
 

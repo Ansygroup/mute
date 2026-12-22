@@ -7,16 +7,16 @@ sidebar:
 
 Status: **audit only**. Nothing on this page changes behaviour, and nothing was run to write it. Every file reference is to `main` at the time of writing.
 
-This is the first half of item R1 in [Design: development queue](/how-it-works/development-queue-design/). The second half is the fix, in its own change.
+This is the first half of item R1 in the design for the development queue, which is not published here. The second half is the fix, in its own change.
 
 ## 1. What already stops a hung tool
 
-| Tool | What stops it | Where |
-|---|---|---|
-| Shell command in the workspace | `timeout --verbose -k 5 <seconds>` around the command, 3540 s (59 minutes) by default, and the caller's own limit at `seconds + 30` | `src/providers/pi/sandbox.ts` |
-| Shell command output | A 16 MB cap; the command fails with an error that names the limit and its value | documented in [Sandbox and browser](/how-it-works/sandbox-and-browser/) |
-| Browser action | Every browser command has a deadline of 60 s, or a wait's own timeout plus 30 s; a session that misses it has its browser process killed and its tab closed | documented in [Sandbox and browser](/how-it-works/sandbox-and-browser/) |
-| Cloud browser lease | The lease expires, and a lease with no browser command for a while is released | the cloud browser lease, outside this repository |
+| Tool                           | What stops it                                                                                                                                               | Where                                                                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Shell command in the workspace | `timeout --verbose -k 5 <seconds>` around the command, 3540 s (59 minutes) by default, and the caller's own limit at `seconds + 30`                         | `src/providers/pi/sandbox.ts`                                           |
+| Shell command output           | A 16 MB cap; the command fails with an error that names the limit and its value                                                                             | documented in [Sandbox and browser](/how-it-works/sandbox-and-browser/) |
+| Browser action                 | Every browser command has a deadline of 60 s, or a wait's own timeout plus 30 s; a session that misses it has its browser process killed and its tab closed | documented in [Sandbox and browser](/how-it-works/sandbox-and-browser/) |
+| Cloud browser lease            | The lease expires, and a lease with no browser command for a while is released                                                                              | the cloud browser lease, outside this repository                        |
 
 So a shell command and a browser action cannot hang forever. Each one fails with a message that names the limit, which is what a report needs.
 
