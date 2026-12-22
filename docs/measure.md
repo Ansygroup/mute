@@ -115,6 +115,20 @@ thing a person would have hit on that build, not a flake.
 | 2026-12-22T00:41Z | 0.10.22 | the app offers a model to choose    | "Models When you talk to Mute, it uses no model yet." beside the saved Google key                       | Google publishes no default model, so nothing was ever selected                                                          | #1057    |
 | 2026-12-22T05:01Z | 0.10.24 | the app offers a model to choose    | "Models When you talk to Mute, it uses no model yet." after the key, the model and the free-tier answer | answering the free-tier question read the acknowledgement from the render it was created in, so the answer saved nothing | #1064    |
 
+## The first run that passed
+
+The rows above are failures. This is the run where the whole walk finished, so the next person can see the
+check is not still red and what it looked like when it was green.
+
+| When (UTC)        | Build   | Check commit | Run         | What the app did                                                                                                                                               |
+| ----------------- | ------- | ------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-22T17:32Z | 0.10.25 | 30c19e50     | 51124193703 | opened Settings > Models from "Add a key", took the key, took Gemini 2.5 Flash, answered the free-tier question, and answered "Done. Hello!" in its own window |
+
+Every step of the job is green, and the artifact `release-verify-mute-v0.10.25` holds `reply.txt` (21 bytes), the
+app's own `startup.log`, `engine.log` and `postgres.log`, and `wsl.txt`. The installer was the published
+0.10.25 build, made from 45d1d2d2; the check and the driver came from 30c19e50, so this is the published
+build driven by the current check, not a build of that commit.
+
 ## What this check cannot answer
 
 The job proves the installed build on a clean Windows runner: the window opens, the engine and its database come up, the 3 GB runtime is fetched and joined, the app takes a key, offers a model, and answers a first message. It does not prove the surfaces that need WSL.
