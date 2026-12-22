@@ -1,0 +1,25 @@
+/**
+ * The Settings sections: the one list of what exists, where it lives and what it is called.
+ *
+ * It lives here rather than beside the component because three things read it: the page (which adds
+ * an icon to each), the router that maps a path to a tab, and the table chat messages link with
+ * (`src/shared/app-pages.json`). A section that exists in the page but not in that table is a page
+ * the app cannot link to, and it is not served as a document either; a test checks the two against
+ * each other so the next section cannot land on one side only.
+ */
+export const settingsSections = [
+  { id: 'agents', label: 'Agents', path: '/settings/agents' },
+  { id: 'skills', label: 'Skills', path: '/settings/skills' },
+  { id: 'general', label: 'General', path: '/settings' },
+  { id: 'notifications', label: 'Notifications', path: '/settings/notifications' },
+  { id: 'models', label: 'Models', path: '/settings/models' },
+  { id: 'voice', label: 'Voice & audio', path: '/settings/voice' },
+  { id: 'memory', label: 'Memory', path: '/settings/memory' },
+  { id: 'rules', label: 'Rules', path: '/settings/rules' },
+  { id: 'computer', label: 'Computer use', path: '/settings/computer-use' },
+  { id: 'connections', label: 'Connections', path: '/settings/connections' },
+  { id: 'privacy', label: 'Privacy & data', path: '/settings/privacy' },
+  { id: 'about', label: 'About', path: '/settings/about' },
+] as const;
+
+export type SettingsSectionId = (typeof settingsSections)[number]['id'];
