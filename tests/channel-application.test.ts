@@ -10,7 +10,10 @@ import pg from 'pg';
 import { createChannelSettings } from '../src/server/channel-settings.ts';
 import { createChannelSessionStore } from '../src/server/channel-session.ts';
 import { createChatSdkSetupVerifier } from '../src/providers/chat-sdk/settings.ts';
-import { createWhatsAppLinkedTransport, muteMessageId } from '../src/providers/chat-sdk/whatsapp.ts';
+import {
+  createWhatsAppLinkedTransport,
+  muteMessageId,
+} from '../src/providers/chat-sdk/whatsapp.ts';
 import type { ApplicationAdapters } from '../src/server/composition.ts';
 import type { MessagingTransport } from '../src/ports/messaging.ts';
 import type { SpeechProvider } from '../src/ports/speech.ts';

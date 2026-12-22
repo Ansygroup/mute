@@ -68,7 +68,9 @@ import { createDesktopAnalytics } from './analytics.mjs';
     }
   }
   if (adopted.length > 0)
-    console.warn(`Mute read ${adopted.join(', ')}. Rename them: the old names stop working in the next release.`);
+    console.warn(
+      `Mute read ${adopted.join(', ')}. Rename them: the old names stop working in the next release.`,
+    );
 }
 import {
   assistantNotificationPreview,
@@ -3258,7 +3260,9 @@ async function startEngine({ database, signal }) {
   const containers = computerNames(profileRoot);
   const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   const tracesToken =
-    typeof muteBuild?.tracesToken === 'string' ? muteBuild.tracesToken : process.env.MUTE_TRACES_TOKEN;
+    typeof muteBuild?.tracesToken === 'string'
+      ? muteBuild.tracesToken
+      : process.env.MUTE_TRACES_TOKEN;
   if (tracesToken) knownSecrets.add(tracesToken);
   const analytics = await analyticsConfiguration().catch(() => ({ enabled: false }));
   const build = buildIdentity(muteBuild);

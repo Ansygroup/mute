@@ -41,7 +41,11 @@ export function StickerPlayer({ item, onError }: { item: ImagePreview; onError?(
       if (event.data === 'mute:sticker:ready' && !initialized && animation) {
         initialized = true;
         frame.current.contentWindow?.postMessage(
-          { type: 'mute:sticker:init', animation, play: !motion.matches && !window.document.hidden },
+          {
+            type: 'mute:sticker:init',
+            animation,
+            play: !motion.matches && !window.document.hidden,
+          },
           '*',
         );
       } else if (event.data === 'mute:sticker:rendered') {

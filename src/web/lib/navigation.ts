@@ -58,7 +58,12 @@ function observeHistory(listener: () => void) {
     const pushState = history.pushState;
     const replaceState = history.replaceState;
     const push: History['pushState'] = (state, unused, url) => {
-      pushState.call(history, { ...state, muteNavigationIndex: navigationIndex() + 1 }, unused, url);
+      pushState.call(
+        history,
+        { ...state, muteNavigationIndex: navigationIndex() + 1 },
+        unused,
+        url,
+      );
       for (const observer of listeners) observer();
     };
     const replace: History['replaceState'] = (state, unused, url) => {

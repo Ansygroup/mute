@@ -171,7 +171,8 @@ export function clientPlatform(): ClientPlatform {
       },
       subscribeStatus: (listener) => bridge.onStatus?.(listener) ?? (() => {}),
       prepare: (options) => {
-        if (!bridge.prepare) throw new Error('Restart Mute to try setting up your workspace again.');
+        if (!bridge.prepare)
+          throw new Error('Restart Mute to try setting up your workspace again.');
         return bridge.prepare(options);
       },
       installWsl: bridge.installWsl,
@@ -390,7 +391,8 @@ const runtimeActions = {
 
 function runtimeAction(name: keyof typeof runtimeActions) {
   const action = localRuntime()[name];
-  if (!action) return Promise.reject(new Error(`Update Mute to ${runtimeActions[name]} from here.`));
+  if (!action)
+    return Promise.reject(new Error(`Update Mute to ${runtimeActions[name]} from here.`));
   return action();
 }
 

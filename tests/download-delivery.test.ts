@@ -32,7 +32,8 @@ test(
   { skip: !process.env.TEST_DATABASE_URL, timeout: 150_000 },
   async (t) => {
     assert.ok(process.env.TEST_DATABASE_URL, 'A disposable test database is required.');
-    if (native) assert.ok(process.env.MUTE_TEST_BROWSER_EXECUTABLE, 'A native browser is required.');
+    if (native)
+      assert.ok(process.env.MUTE_TEST_BROWSER_EXECUTABLE, 'A native browser is required.');
     const cleanup: Array<() => Promise<unknown>> = [];
     t.after(async () => {
       const failures: unknown[] = [];

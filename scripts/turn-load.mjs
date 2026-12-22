@@ -64,7 +64,10 @@ console.log(`task kick: ${kick.status}`);
 const taskDeadline = Date.now() + Math.min(timeoutMs, 30_000);
 let started = 0;
 while (Date.now() < taskDeadline) {
-  const result = await pool.query(`SELECT count(*)::int AS count FROM tasks WHERE created_at >= $1`, [startedAt]);
+  const result = await pool.query(
+    `SELECT count(*)::int AS count FROM tasks WHERE created_at >= $1`,
+    [startedAt],
+  );
   started = result.rows[0]?.count ?? 0;
   if (started >= tasks) break;
   await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -112,7 +115,9 @@ console.log(`turns: ${rows.length}, failed: ${failures}, of those rate limited: 
 if (chatRow) {
   // A failure is terminal too, so the status is printed next to the timing: 272 ms to a
   // Refusal is not a fast answer.
-  console.log(`chat status: ${chatRow.status}${chatRow.error ? ` (${chatRow.error.slice(0, 60)})` : ''}`);
+  console.log(
+    `chat status: ${chatRow.status}${chatRow.error ? ` (${chatRow.error.slice(0, 60)})` : ''}`,
+  );
   console.log(`chat queued for: ${span(at(chatRow.created_at), at(chatRow.started_at))}`);
   console.log(`chat answered in: ${span(at(chatRow.started_at), at(chatRow.finished_at))}`);
   console.log(`chat end to end: ${span(at(chatRow.created_at), at(chatRow.finished_at))}`);

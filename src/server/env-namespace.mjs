@@ -34,7 +34,9 @@ export function applyEnvNamespace(env = process.env, warn = (line) => console.wa
       if (env[current] === undefined) env[current] = env[name];
       if (announced.has(name)) continue;
       announced.add(name);
-      warn(`${name} is deprecated; use ${current}. The old name will be removed in a later release.`);
+      warn(
+        `${name} is deprecated; use ${current}. The old name will be removed in a later release.`,
+      );
       continue;
     }
     if (!name.startsWith(NEW_PREFIX)) continue;

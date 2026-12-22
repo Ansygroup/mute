@@ -301,7 +301,9 @@ test('container per task: the limits reach the container as environment flags', 
     taskLimits(['browser'], { paths: ['drafts', 'outputs'], seconds: 30 }),
   );
   assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_NETWORK'), ['MUTE_SANDBOX_NETWORK=1']);
-  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_PATHS'), ['MUTE_SANDBOX_PATHS=drafts:outputs']);
+  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_PATHS'), [
+    'MUTE_SANDBOX_PATHS=drafts:outputs',
+  ]);
   assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_SECONDS'), ['MUTE_SANDBOX_SECONDS=30']);
 });
 

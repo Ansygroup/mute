@@ -11,8 +11,8 @@ The guard exists only when `MUTE_PROJECT_RESUME=on`. With the switch off there i
 
 ## Limits
 
-| Setting                      | Default | Range  | What it does                                                      |
-| ---------------------------- | ------- | ------ | ----------------------------------------------------------------- |
+| Setting                       | Default | Range  | What it does                                                      |
+| ----------------------------- | ------- | ------ | ----------------------------------------------------------------- |
 | `MUTE_LOOP_MAX_TURNS_PER_DAY` | 24      | 1–1000 | Most items the loop starts in any 24 hours.                       |
 | `MUTE_LOOP_MAX_FAILURES`      | 3       | 1–20   | Failed items in a row that stop the loop.                         |
 | `MUTE_LOOP_HALT_HOURS`        | 6       | 1–72   | How long the loop stays stopped after repeated failures.          |

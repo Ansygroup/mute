@@ -167,8 +167,8 @@ If the private conversation key cannot load, Mute records `trace_conversation_ke
 
 The receiver accepts at most 20 input metadata keys. Contract checks send the full producer payload through the receiver, accept 20 keys, and reject 21. Keep this check when you add a metadata field.
 
-| Variable           | What it does                                                                                   |
-| ------------------ | ---------------------------------------------------------------------------------------------- |
+| Variable            | What it does                                                                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
 | `MUTE_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.          |
 | `MUTE_TRACES_TOKEN` | The token sent as `x-nod-traces-token`. Without it, Mute sends no traces and hides the switch. |
 

@@ -89,9 +89,11 @@ test('delegate_land asks the owner first and commits nothing on that call', asyn
   );
   assert.ok(found);
   const result = (await found.execute({ worktree: '/tmp/worktree', message: 'add a file' })) as
-    | Record<string, unknown>
-    | undefined;
-  assert.deepEqual(pauses.map((entry) => entry.reason), ['approval']);
+    Record<string, unknown> | undefined;
+  assert.deepEqual(
+    pauses.map((entry) => entry.reason),
+    ['approval'],
+  );
   assert.match(String(pauses[0]?.message), /Nothing is pushed/);
   assert.equal(result?.pending, true);
   assert.deepEqual(calls, [], 'nothing is committed before the owner answers');
@@ -103,8 +105,10 @@ test('delegate_land commits only after the owner approved', async () => {
     (tool) => tool.name === 'delegate_land',
   );
   assert.ok(found);
-  const result = (await found.execute({ worktree: '/tmp/worktree', message: 'add a file' })) as
-    Record<string, unknown>;
+  const result = (await found.execute({
+    worktree: '/tmp/worktree',
+    message: 'add a file',
+  })) as Record<string, unknown>;
   assert.deepEqual(calls, ['land:/tmp/worktree']);
   assert.equal(result.branch, 'mute/delegate-1');
   assert.equal(result.pushed, false);
@@ -113,7 +117,11 @@ test('delegate_land commits only after the owner approved', async () => {
 test('a commit that fails after approval reports the failure and claims nothing', async () => {
   const calls: string[] = [];
   const found = tools(
-    turnWith(fakeDelegation(calls, new Error('The reviewed changes could not be committed.')), true, []),
+    turnWith(
+      fakeDelegation(calls, new Error('The reviewed changes could not be committed.')),
+      true,
+      [],
+    ),
   ).find((tool) => tool.name === 'delegate_land');
   assert.ok(found);
   await assert.rejects(

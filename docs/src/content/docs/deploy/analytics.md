@@ -13,8 +13,8 @@ This page describes the switch, the recipient, and exactly what an event may con
 
 Server and source installs send no analytics unless the deployment sets `MUTE_ANALYTICS_ENABLED=true`. Unset, empty, or any other value sends nothing.
 
-| Variable                    | Effect                                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Variable                     | Effect                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `MUTE_ANALYTICS_ENABLED`     | `true` allows analytics events. Unset or any other value sends none from server and source installs. |
 | `MUTE_ANALYTICS_ENVIRONMENT` | Labels events `production` or `development`; it doesn't enable collection.                           |
 | `MUTE_ANALYTICS_ID`          | Supplies a fixed installation ID instead of the generated one. Must be a UUID.                       |

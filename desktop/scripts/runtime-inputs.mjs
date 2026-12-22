@@ -179,7 +179,8 @@ export async function runtimeInputs(platform = runtimePlatform()) {
     );
     entries.push(['@electron/osx-sign', configuration.devDependencies['@electron/osx-sign']]);
     const signingMode =
-      process.env.MUTE_SIGNING_MODE || (process.env.MUTE_SIGNING_IDENTITY ? 'self-signed' : 'ad-hoc');
+      process.env.MUTE_SIGNING_MODE ||
+      (process.env.MUTE_SIGNING_IDENTITY ? 'self-signed' : 'ad-hoc');
     if (!['ad-hoc', 'self-signed', 'developer-id'].includes(signingMode))
       throw new Error('Unknown runtime signing mode.');
     if (signingMode !== 'ad-hoc') {

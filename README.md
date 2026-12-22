@@ -61,12 +61,12 @@ No key is required to start. If you have one, Mute uses it; the free tier is the
 
 The variables that matter, all optional:
 
-| Variable                                     | What it does                                                                                     |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                               | Postgres connection string. Set by `pnpm start`; set it yourself if you bring your own database. |
-| `MUTE_DATA_ROOT`                              | Where local state lives. Default `.local`. Must be absolute if you set it.                       |
-| `PORT`                                       | Port the server listens on.                                                                      |
-| `MUTE_AUTH_TOKEN`                             | Bearer token the HTTP API requires when it is set.                                               |
+| Variable                                       | What it does                                                                                     |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `DATABASE_URL`                                 | Postgres connection string. Set by `pnpm start`; set it yourself if you bring your own database. |
+| `MUTE_DATA_ROOT`                               | Where local state lives. Default `.local`. Must be absolute if you set it.                       |
+| `PORT`                                         | Port the server listens on.                                                                      |
+| `MUTE_AUTH_TOKEN`                              | Bearer token the HTTP API requires when it is set.                                               |
 | `MUTE_BROWSER_MEMORY`, `MUTE_WORKSPACE_MEMORY` | Container ceilings in Docker.                                                                    |
 
 Every setting is named `MUTE_*`. A `.env` that still uses the old `NOD_*` names keeps working: `src/server/env-namespace.mjs` publishes each old name under its new one before anything reads it, and prints one warning naming both. Compose reads the file itself, so an older `.env` needs its keys renamed once with `sed -i 's/^NOD_/MUTE_/' .env`.

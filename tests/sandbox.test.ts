@@ -1140,7 +1140,10 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
     assert.equal((await call('/containers/unrelated/exec', command)).status, 403);
     assert.equal((await call(`/exec/${executionId}/json`)).status, 403);
     assert.equal(forwarded.length, 0);
-    assert.equal((await call('/v1.41/containers/mute-workspace-fixture/exec', command)).status, 201);
+    assert.equal(
+      (await call('/v1.41/containers/mute-workspace-fixture/exec', command)).status,
+      201,
+    );
     assert.equal(forwarded.length, 1);
     assert.deepEqual(forwarded[0], {
       path: '/v1.41/containers/mute-workspace-fixture/exec',

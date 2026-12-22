@@ -940,7 +940,10 @@ export function Chat({
         ? {
             onOpen: () => {
               const opened = !window.dispatchEvent(
-                new CustomEvent('mute:open-task', { detail: { taskId: task.id }, cancelable: true }),
+                new CustomEvent('mute:open-task', {
+                  detail: { taskId: task.id },
+                  cancelable: true,
+                }),
               );
               if (!opened)
                 window.dispatchEvent(

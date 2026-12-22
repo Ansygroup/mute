@@ -11,8 +11,8 @@ The short version: each limited resource is a lane with a fixed number of slots.
 
 ## The lanes
 
-| Lane        | Default | Setting                      |
-| ----------- | ------- | ---------------------------- |
+| Lane        | Default | Setting                       |
+| ----------- | ------- | ----------------------------- |
 | `browser`   | 2       | `MUTE_LANE_BROWSER_SLOTS`     |
 | `live_call` | 1       | `MUTE_LANE_LIVE_CALLS`        |
 | `model`     | 4       | `MUTE_LANE_MODEL_CONCURRENCY` |
