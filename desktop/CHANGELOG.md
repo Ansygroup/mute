@@ -1,6 +1,545 @@
 # Desktop changelog
 
-Releases from before the rename to Nod are the `desktop-v*` [GitHub releases](https://github.com/n8n-io/nod/releases).
+The entries from 0.10.7 to 0.10.24 were reconstructed after the fact. Those releases were published with a body that named only their source commit, so each entry below is rebuilt from the commits and merged pull requests between that release's tag and the previous one, and says so at the top.
+
+`scripts/release-notes.mjs` writes the entry for a new release in the release workflow, before the release is published, so the release and this file say the same thing.
+
+The entries from 0.10.3 down are the history of the project Mute started from, unchanged; releases from before its rename to Nod are its `desktop-v*` [releases](https://github.com/n8n-io/nod/releases).
+
+## 0.10.24 - 2026-12-22
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.23` and `8f68023037ba8bb6e45bcf302d26c6ce87d2e985`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.23...8f68023037ba8bb6e45bcf302d26c6ce87d2e985).
+
+### Fixes
+
+- **models:** The models section carries the picker, so a saved key shows the choice. [#1060](https://github.com/Ansygroup/mute/pull/1060) (0e9fc08)
+
+### Documentation
+
+- Record the real first reply on 2026-12-22T03:26Z. [commit](https://github.com/Ansygroup/mute/commit/8cac3db77e2849c46e4fd5118fcfeb86fd2bf457) (8cac3db)
+- Record the real first reply on 2026-12-22T02:20Z. [commit](https://github.com/Ansygroup/mute/commit/2f75f2cc963f3b199091f6565967b90452128648) (2f75f2c)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.24. [#1061](https://github.com/Ansygroup/mute/pull/1061) (8f68023)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.23...8f68023037ba8bb6e45bcf302d26c6ce87d2e985)
+
+<details>
+<summary>Build details</summary>
+
+Source: `8f68023037ba8bb6e45bcf302d26c6ce87d2e985`
+Previous release: `mute-v0.10.23`
+
+</details>
+
+## 0.10.23 - 2026-12-22
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.22` and `88d2552ba787f811708b9c5095d70c8201b2c710`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.22...88d2552ba787f811708b9c5095d70c8201b2c710).
+
+### Fixes
+
+- **models:** A saved key always leaves a model in use, and a picker beside it. [#1057](https://github.com/Ansygroup/mute/pull/1057) (cf3d6cc)
+- **first-run:** Print the models section a failed wait was reading. [#1056](https://github.com/Ansygroup/mute/pull/1056) (b97f811)
+- **first-run:** Print the whole failure, and say which process ran it. [#1055](https://github.com/Ansygroup/mute/pull/1055) (2105586)
+- **verify:** Print the commit and the driver the walk will use. [#1054](https://github.com/Ansygroup/mute/pull/1054) (7d84309)
+- **first-run:** Make a failed wait dump the page it is looking at. [#1053](https://github.com/Ansygroup/mute/pull/1053) (c0e0fb9)
+- **first-run:** Name the settings section a failed wait was reading. [#1052](https://github.com/Ansygroup/mute/pull/1052) (f95dcb1)
+
+### Documentation
+
+- Record the real first reply on 2026-12-22T01:52Z. [commit](https://github.com/Ansygroup/mute/commit/49f51fe50729b07f355ec1957c1dae987f7ec2d3) (49f51fe)
+- Record the real first reply on 2026-12-22T01:22Z. [commit](https://github.com/Ansygroup/mute/commit/c25bffc1e56f8d7128c3a7b4baeaa638f3892ea0) (c25bffc)
+- Record the real first reply on 2026-12-22T00:43Z. [commit](https://github.com/Ansygroup/mute/commit/983babb82bf1337f067f24aa00f2ac203436a2de) (983babb)
+- Record the real first reply on 2026-12-22T00:21Z. [commit](https://github.com/Ansygroup/mute/commit/e9e30e03a7f1aca509070eccff96cbad5ba8c3a4) (e9e30e0)
+- Record the real first reply on 2026-12-21T23:57Z. [commit](https://github.com/Ansygroup/mute/commit/2412804ae760edeff8e5c4eb9be49571ecf7e044) (2412804)
+- Record the real first reply on 2026-12-21T23:36Z. [commit](https://github.com/Ansygroup/mute/commit/47a1b88ae9adcb85a5f658a3656183fa73063a78) (47a1b88)
+- Record the real first reply on 2026-12-21T22:26Z. [commit](https://github.com/Ansygroup/mute/commit/d3e7f41ccb4ad74e3720c07a4579067e284212e8) (d3e7f41)
+
+<details>
+<summary>Maintenance (2 changes)</summary>
+
+- **desktop:** Release 0.10.23. [#1058](https://github.com/Ansygroup/mute/pull/1058) (88d2552)
+- **db:** The restart test survives a connection cut from outside. [#1059](https://github.com/Ansygroup/mute/pull/1059) (75ef27c)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.22...88d2552ba787f811708b9c5095d70c8201b2c710)
+
+<details>
+<summary>Build details</summary>
+
+Source: `88d2552ba787f811708b9c5095d70c8201b2c710`
+Previous release: `mute-v0.10.22`
+
+</details>
+
+## 0.10.22 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.21` and `051360345f1cd849a7edb143353376f3cb05cc0d`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.21...051360345f1cd849a7edb143353376f3cb05cc0d).
+
+### Fixes
+
+- **models:** A key pasted over the free tier becomes the model in use. [#1050](https://github.com/Ansygroup/mute/pull/1050) (8229241)
+- **first-run:** Check the model picker a saved key shows. [#1049](https://github.com/Ansygroup/mute/pull/1049) (f71b5b2)
+- **first-run:** Click the control the key screen shows. [#1046](https://github.com/Ansygroup/mute/pull/1046) (561a5e9)
+
+### Documentation
+
+- Record the real first reply on 2026-12-21T21:57Z. [commit](https://github.com/Ansygroup/mute/commit/8d7130c8880042fd5fd6306ea9e35e259a85e70a) (8d7130c)
+- Record the real first reply on 2026-12-21T21:19Z. [commit](https://github.com/Ansygroup/mute/commit/1a63a102ccd11a06c7aa3e62b9d1f0c57e2110e4) (1a63a10)
+- Record the real first reply on 2026-12-21T20:47Z. [commit](https://github.com/Ansygroup/mute/commit/48883ce899db27528e22ee87276089256cdd4907) (48883ce)
+- Record the real first reply on 2026-12-21T19:33Z. [commit](https://github.com/Ansygroup/mute/commit/d3bf977423f49948bdfcfff34b70966027d2e64d) (d3bf977)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.22. [#1051](https://github.com/Ansygroup/mute/pull/1051) (0513603)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.21...051360345f1cd849a7edb143353376f3cb05cc0d)
+
+<details>
+<summary>Build details</summary>
+
+Source: `051360345f1cd849a7edb143353376f3cb05cc0d`
+Previous release: `mute-v0.10.21`
+
+</details>
+
+## 0.10.21 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.20` and `67d453b996038354c834c905f9e2ff6422107e97`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.20...67d453b996038354c834c905f9e2ff6422107e97).
+
+### Fixes
+
+- **settings:** A saved key brings the model list back into view. [#1047](https://github.com/Ansygroup/mute/pull/1047) (1e730be)
+
+### Documentation
+
+- Record the real first reply on 2026-12-21T19:11Z. [commit](https://github.com/Ansygroup/mute/commit/294de428373f0782783be8a06a45e6a90d754916) (294de42)
+- Record the real first reply on 2026-12-21T16:05Z. [commit](https://github.com/Ansygroup/mute/commit/fc47179df619986ba3d52673da25a3638faeef77) (fc47179)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.21. [#1048](https://github.com/Ansygroup/mute/pull/1048) (67d453b)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.20...67d453b996038354c834c905f9e2ff6422107e97)
+
+<details>
+<summary>Build details</summary>
+
+Source: `67d453b996038354c834c905f9e2ff6422107e97`
+Previous release: `mute-v0.10.20`
+
+</details>
+
+## 0.10.20 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.19` and `4218b9e15b9b5ca228875e017efb6f1647518c36`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.19...4218b9e15b9b5ca228875e017efb6f1647518c36).
+
+### Fixes
+
+- **chat:** Connect a key opens Settings \> Models instead of the keyless tier. [#1044](https://github.com/Ansygroup/mute/pull/1044) (cdd5c9d)
+- **first-run:** The Windows check connects a key instead of the free choice that is gone. [#1043](https://github.com/Ansygroup/mute/pull/1043) (d8a168a)
+
+### Documentation
+
+- Record the real first reply on 2026-12-21T15:40Z. [commit](https://github.com/Ansygroup/mute/commit/49b0c4762cfd0698c1092694458c1c87c506a995) (49b0c47)
+- Record the real first reply on 2026-12-21T15:27Z. [commit](https://github.com/Ansygroup/mute/commit/7e157a8f95173a5c711858b321eae7ba6bfe4def) (7e157a8)
+- Record the real first reply on 2026-12-21T14:00Z. [commit](https://github.com/Ansygroup/mute/commit/043d458b06d976bc84988d57fc5465e4ef73bf86) (043d458)
+- **code-map:** The keyless road's real ceiling is 27 characters, not 16,000. [commit](https://github.com/Ansygroup/mute/commit/c2636c35bdcbd80888d00130bd9398bf46e58851) (c2636c3)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.20. [#1045](https://github.com/Ansygroup/mute/pull/1045) (4218b9e)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.19...4218b9e15b9b5ca228875e017efb6f1647518c36)
+
+<details>
+<summary>Build details</summary>
+
+Source: `4218b9e15b9b5ca228875e017efb6f1647518c36`
+Previous release: `mute-v0.10.19`
+
+</details>
+
+## 0.10.19 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.18` and `7219838cf9cc05dad5603862904d5c88c6888a84`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.18...7219838cf9cc05dad5603862904d5c88c6888a84).
+
+### Features
+
+- **onboarding:** A key is the way in, and groq is the first key. [#1039](https://github.com/Ansygroup/mute/pull/1039) (67d404c)
+
+### Fixes
+
+- **free-tier:** The keyless road declares the length it really takes. [#1040](https://github.com/Ansygroup/mute/pull/1040) (805ad58)
+- **free-tier:** The call line names the fields the keyless road dropped. [#1038](https://github.com/Ansygroup/mute/pull/1038) (94a004a)
+
+### Documentation
+
+- Record the real first reply on 2026-12-21T13:46Z. [commit](https://github.com/Ansygroup/mute/commit/82c7aaac2f41af2b362adb39cbde7fd54925ae20) (82c7aaa)
+- Record the real first reply on 2026-12-21T13:09Z. [commit](https://github.com/Ansygroup/mute/commit/31c20ef6a8261304580daa2e4c0fef256921f0bb) (31c20ef)
+- Record the real first reply on 2026-12-21T12:40Z. [commit](https://github.com/Ansygroup/mute/commit/dccc4e785529581a250b011bc607f99442f0f546) (dccc4e7)
+- **code-map:** The keyless body had more than one wrong field. [commit](https://github.com/Ansygroup/mute/commit/0527914c547f786bf459421c4afcfa304c51707b) (0527914)
+- Record the real first reply on 2026-12-21T12:13Z. [commit](https://github.com/Ansygroup/mute/commit/f2725f51af783491afe9cb34c52b10225f688459) (f2725f5)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.19. [commit](https://github.com/Ansygroup/mute/commit/7219838cf9cc05dad5603862904d5c88c6888a84) (7219838)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.18...7219838cf9cc05dad5603862904d5c88c6888a84)
+
+<details>
+<summary>Build details</summary>
+
+Source: `7219838cf9cc05dad5603862904d5c88c6888a84`
+Previous release: `mute-v0.10.18`
+
+</details>
+
+## 0.10.18 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.17` and `7492514977bc24d2c3ccde89b7fc932b85b8fbf9`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.17...7492514977bc24d2c3ccde89b7fc932b85b8fbf9).
+
+### Features
+
+- **measure:** Record the real first reply in the measured table. [#1034](https://github.com/Ansygroup/mute/pull/1034) (2ffb8cc)
+
+### Fixes
+
+- **free-tier:** The self-check is refused for the same budget a turn was. [#1035](https://github.com/Ansygroup/mute/pull/1035) (190c907)
+
+### Documentation
+
+- Record the real first reply on 2026-12-21T12:03Z. [commit](https://github.com/Ansygroup/mute/commit/2d2085422ea16ca87c2e6f305aae6c82e6896bdc) (2d20854)
+- Record the real first reply on 2026-12-21T11:46Z. [commit](https://github.com/Ansygroup/mute/commit/2c52e970824f7732836cc59e9629c301a4dbf53a) (2c52e97)
+- Record the measured numbers on 2026-12-21T11:07Z. [commit](https://github.com/Ansygroup/mute/commit/618d86c6570ecd42bac13cf541b224aebc20781f) (618d86c)
+
+<details>
+<summary>Maintenance (2 changes)</summary>
+
+- **desktop:** Release 0.10.18. [#1036](https://github.com/Ansygroup/mute/pull/1036) (7492514)
+- **release:** Keep the engine's provider lines, so a failed turn says which road it tried. [#1031](https://github.com/Ansygroup/mute/pull/1031) (ab839a2)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.17...7492514977bc24d2c3ccde89b7fc932b85b8fbf9)
+
+<details>
+<summary>Build details</summary>
+
+Source: `7492514977bc24d2c3ccde89b7fc932b85b8fbf9`
+Previous release: `mute-v0.10.17`
+
+</details>
+
+## 0.10.17 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.16` and `020ac47d93b6a5db5fe6404856e6c54d24a71403`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.16...020ac47d93b6a5db5fe6404856e6c54d24a71403).
+
+### Fixes
+
+- **free-tier:** The keyless road refuses a budget, so none is sent. [#1032](https://github.com/Ansygroup/mute/pull/1032) (be38bed)
+- **model:** A road refused for its own model name is not busy. [#1027](https://github.com/Ansygroup/mute/pull/1027) (5eb35ce)
+
+### Documentation
+
+- Record the measured numbers on 2026-12-21T09:56Z. [commit](https://github.com/Ansygroup/mute/commit/9416f137521c0ff87927dd0f03d4b10cc85a5267) (9416f13)
+- **code-map:** The root guarded, a rename that broke sign-in, and the free tier's own names. [commit](https://github.com/Ansygroup/mute/commit/7fdf4b7a49fa64ac570fe02f9c944485b8c390f7) (7fdf4b7)
+- **known-issues:** Record what the shared free tier did, and the key that avoids it. [#1026](https://github.com/Ansygroup/mute/pull/1026) (ab70d6e)
+
+<details>
+<summary>Maintenance (2 changes)</summary>
+
+- **desktop:** Release 0.10.17. [#1033](https://github.com/Ansygroup/mute/pull/1033) (020ac47)
+- **measure:** Say out loud when a ceiling has stopped protecting. [#1030](https://github.com/Ansygroup/mute/pull/1030) (66e9c65)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.16...020ac47d93b6a5db5fe6404856e6c54d24a71403)
+
+<details>
+<summary>Build details</summary>
+
+Source: `020ac47d93b6a5db5fe6404856e6c54d24a71403`
+Previous release: `mute-v0.10.16`
+
+</details>
+
+## 0.10.16 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.15` and `af25df3be3a2259014de53c3c262b98da5db5268`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.15...af25df3be3a2259014de53c3c262b98da5db5268).
+
+### Fixes
+
+- **free-tier:** Ask the keyless road for an alias it answers. [#1015](https://github.com/Ansygroup/mute/pull/1015) (73eafcf)
+- **desktop:** Exit when the check has its answer. [#1014](https://github.com/Ansygroup/mute/pull/1014) (335a457)
+- **desktop:** A busy notice is not a verified answer. [#1013](https://github.com/Ansygroup/mute/pull/1013) (5fe4a51)
+- **desktop:** Take the free endpoint a person takes, so a reply can be proved. [#1012](https://github.com/Ansygroup/mute/pull/1012) (4a27e99)
+- **desktop:** Type into the composer that takes text, and say what the page holds. [#1011](https://github.com/Ansygroup/mute/pull/1011) (2fb5081)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.16. [#1016](https://github.com/Ansygroup/mute/pull/1016) (af25df3)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.15...af25df3be3a2259014de53c3c262b98da5db5268)
+
+<details>
+<summary>Build details</summary>
+
+Source: `af25df3be3a2259014de53c3c262b98da5db5268`
+Previous release: `mute-v0.10.15`
+
+</details>
+
+## 0.10.15 - 2026-12-21
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.14` and `f9a968cfb1469b1a5d0b1979b392c9e87f4d57bb`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.14...f9a968cfb1469b1a5d0b1979b392c9e87f4d57bb).
+
+### Fixes
+
+- **desktop:** Type only after the app says its runtime is prepared. [#1009](https://github.com/Ansygroup/mute/pull/1009) (fb16ba1)
+- **desktop:** Bound every wait in the first-run check. [#1007](https://github.com/Ansygroup/mute/pull/1007) (6f2dc28)
+- **tests:** Kill the held backend before its pool closes. [#1008](https://github.com/Ansygroup/mute/pull/1008) (f75647f)
+- **desktop:** Drive the setup page, which is the app's own page. [#1006](https://github.com/Ansygroup/mute/pull/1006) (a1e4b8e)
+- **desktop:** Drive the app page, not the setup window it replaces. [#1005](https://github.com/Ansygroup/mute/pull/1005) (38d0a9a)
+- **desktop:** Wait for the runtime before the check walks the chat. [#1004](https://github.com/Ansygroup/mute/pull/1004) (fce44db)
+- **desktop:** Report the first-run check's own error instead of a TypeError from close. [#1003](https://github.com/Ansygroup/mute/pull/1003) (0167eb3)
+- **desktop:** Attach to the browser socket path it publishes. [#1002](https://github.com/Ansygroup/mute/pull/1002) (c929e5a)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.15. [#1010](https://github.com/Ansygroup/mute/pull/1010) (f9a968c)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.14...f9a968cfb1469b1a5d0b1979b392c9e87f4d57bb)
+
+<details>
+<summary>Build details</summary>
+
+Source: `f9a968cfb1469b1a5d0b1979b392c9e87f4d57bb`
+Previous release: `mute-v0.10.14`
+
+</details>
+
+## 0.10.14 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.13` and `6e93dd7894929ab7744250fd92691c1303ba6e9d`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.13...6e93dd7894929ab7744250fd92691c1303ba6e9d).
+
+### Fixes
+
+- **desktop:** Read the version out of the tag we actually publish. [#1000](https://github.com/Ansygroup/mute/pull/1000) (2ac90c2)
+- **desktop:** Honour MUTE\_DEBUG\_PORT in a packaged build, and nothing else. [#999](https://github.com/Ansygroup/mute/pull/999) (cf3b99b)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **desktop:** Release 0.10.14. [#1001](https://github.com/Ansygroup/mute/pull/1001) (6e93dd7)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.13...6e93dd7894929ab7744250fd92691c1303ba6e9d)
+
+<details>
+<summary>Build details</summary>
+
+Source: `6e93dd7894929ab7744250fd92691c1303ba6e9d`
+Previous release: `mute-v0.10.13`
+
+</details>
+
+## 0.10.13 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.12` and `a4ef9a66ae26223a82b03ec086056933d244a16c`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.12...a4ef9a66ae26223a82b03ec086056933d244a16c).
+
+<details>
+<summary>Maintenance (2 changes)</summary>
+
+- **desktop:** Release 0.10.13. [#998](https://github.com/Ansygroup/mute/pull/998) (a4ef9a6)
+- **windows:** Prove the package carries the checkout's own files. [#996](https://github.com/Ansygroup/mute/pull/996) (f2101e0)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.12...a4ef9a66ae26223a82b03ec086056933d244a16c)
+
+<details>
+<summary>Build details</summary>
+
+Source: `a4ef9a66ae26223a82b03ec086056933d244a16c`
+Previous release: `mute-v0.10.12`
+
+</details>
+
+## 0.10.12 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.11` and `ad62d9f2182ca805c029e0482db5d99f82209c14`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.11...ad62d9f2182ca805c029e0482db5d99f82209c14).
+
+### Fixes
+
+- **desktop:** Ask for the address the manifest implies, and say which branch ran. [#994](https://github.com/Ansygroup/mute/pull/994) (3faeebb)
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.11...ad62d9f2182ca805c029e0482db5d99f82209c14)
+
+<details>
+<summary>Build details</summary>
+
+Source: `ad62d9f2182ca805c029e0482db5d99f82209c14`
+Previous release: `mute-v0.10.11`
+
+</details>
+
+## 0.10.11 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.10` and `5b4e888224fd857fa92a37449a8f7db41d397aaa`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.10...5b4e888224fd857fa92a37449a8f7db41d397aaa).
+
+### Fixes
+
+- **desktop:** Download the runtime from the size the manifest declares. [#992](https://github.com/Ansygroup/mute/pull/992) (9b5edce)
+- **release-verify:** Read startup.log where the app writes it. [#987](https://github.com/Ansygroup/mute/pull/987) (2466117)
+- **access:** The bridge page sends the header its route reads. [#990](https://github.com/Ansygroup/mute/pull/990) (cfc92e6)
+- **release:** The driver prints its own failure, waits five minutes and says what the port answers. [#986](https://github.com/Ansygroup/mute/pull/986) (05d1c96)
+
+### Documentation
+
+- **code-map:** The Windows first-run check, attach mode, release-verify, and the root scripts. [commit](https://github.com/Ansygroup/mute/commit/034c5738e49f7cba766f464ca3917fe9e5486fc2) (034c573)
+- Record the measured numbers on 2026-12-20T09:11Z. [commit](https://github.com/Ansygroup/mute/commit/106c112fe0f04ed66302ee94188d758a4100efb4) (106c112)
+
+<details>
+<summary>Maintenance (9 changes)</summary>
+
+- **wire:** A wire name live under two spellings fails the build. [#991](https://github.com/Ansygroup/mute/pull/991) (e777bd6)
+- **repo:** The root holds no one-off scripts. [#989](https://github.com/Ansygroup/mute/pull/989) (67e1fc3)
+- **release:** Check the repository out before running the driver. [#984](https://github.com/Ansygroup/mute/pull/984) (56a8c38)
+- **release:** Drive the installed app's own window for the first reply. [#983](https://github.com/Ansygroup/mute/pull/983) (bf2d821)
+- **release:** Find the access value where the app writes it. [#981](https://github.com/Ansygroup/mute/pull/981) (bc9f81c)
+- **release:** Install where the installer actually writes. [#980](https://github.com/Ansygroup/mute/pull/980) (3ee1439)
+- **release:** A verify/ tag prefix keeps the release build out of the check. [#979](https://github.com/Ansygroup/mute/pull/979) (59a4d8c)
+- **release:** A verify tag starts the release check without the actions permission. [#978](https://github.com/Ansygroup/mute/pull/978) (d0fb2a2)
+- **release:** Verify a published release from nothing, on dispatch. [#977](https://github.com/Ansygroup/mute/pull/977) (b5f3aab)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.10...5b4e888224fd857fa92a37449a8f7db41d397aaa)
+
+<details>
+<summary>Build details</summary>
+
+Source: `5b4e888224fd857fa92a37449a8f7db41d397aaa`
+Previous release: `mute-v0.10.10`
+
+</details>
+
+## 0.10.10 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.9` and `67b268ee1697f96d2c8acfda2b4944a7508efe53`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.9...67b268ee1697f96d2c8acfda2b4944a7508efe53).
+
+### Fixes
+
+- **desktop:** Read Mute, not the old name, everywhere the owner can see it. [#972](https://github.com/Ansygroup/mute/pull/972) (dfa03cf)
+- **free-tier:** Read a cooling chain as busy, not as provider json. [#971](https://github.com/Ansygroup/mute/pull/971) (499b31e)
+- **runtime:** Join the split runtime pack instead of failing the first run on a 404. [#973](https://github.com/Ansygroup/mute/pull/973) (545594a)
+
+### Documentation
+
+- **code-map:** The surface is being built, and the rest of the day. [commit](https://github.com/Ansygroup/mute/commit/14bfe8de2f9d930b996f3a1ec53ae27af38b3d71) (14bfe8d)
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.9...67b268ee1697f96d2c8acfda2b4944a7508efe53)
+
+<details>
+<summary>Build details</summary>
+
+Source: `67b268ee1697f96d2c8acfda2b4944a7508efe53`
+Previous release: `mute-v0.10.9`
+
+</details>
+
+## 0.10.9 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.8` and `eb68ea9714b2430430e7a73ff135201fd609be84`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.8...eb68ea9714b2430430e7a73ff135201fd609be84).
+
+### Features
+
+- **web:** The request panel reads in a narrow popover, and a request opens when it is pressed. [#967](https://github.com/Ansygroup/mute/pull/967) (9bc1e2d)
+- **web:** The request panel and the Work panel. [#963](https://github.com/Ansygroup/mute/pull/963) (e133b19)
+
+### Fixes
+
+- **web:** The Rules example stops naming the old brand. [#964](https://github.com/Ansygroup/mute/pull/964) (75bafee)
+- **runtime:** Retry a registry pull instead of failing the build on a 502. [#962](https://github.com/Ansygroup/mute/pull/962) (b8a6023)
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.8...eb68ea9714b2430430e7a73ff135201fd609be84)
+
+<details>
+<summary>Build details</summary>
+
+Source: `eb68ea9714b2430430e7a73ff135201fd609be84`
+Previous release: `mute-v0.10.8`
+
+</details>
+
+## 0.10.8 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.7` and `821171365feccc234825e00707e04fb6b762784f`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.7...821171365feccc234825e00707e04fb6b762784f).
+
+### Fixes
+
+- **windows:** Fail the build when the release tag and the desktop version disagree. [#960](https://github.com/Ansygroup/mute/pull/960) (e4a560e)
+- **windows:** Register the installer under Mute, and name Ansy Group as the publisher. [#959](https://github.com/Ansygroup/mute/pull/959) (75c38f2)
+
+<details>
+<summary>Maintenance (1 changes)</summary>
+
+- **windows:** Install, launch and remove the built installer on a Windows runner. [#961](https://github.com/Ansygroup/mute/pull/961) (8211713)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.7...821171365feccc234825e00707e04fb6b762784f)
+
+<details>
+<summary>Build details</summary>
+
+Source: `821171365feccc234825e00707e04fb6b762784f`
+Previous release: `mute-v0.10.7`
+
+</details>
+
+## 0.10.7 - 2026-12-20
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.6` and `adf52be13b3f4844b1789bf63364eb0f76f8b6c3`, because this release was published with a body that named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.6...adf52be13b3f4844b1789bf63364eb0f76f8b6c3).
+
+### Other changes
+
+- The split I shipped an hour ago could not run: \`readFile\` on the 3 GB pack throws \`RangeError \[ERR\_FS\_FILE\_TOO\_LARGE\]: File size (3006338668) is greater than 2 GiB\` at \`desktop/scripts/build-windows.mjs:142\`, which is exactly where the run died after "Building the Windows installer.". [#958](https://github.com/Ansygroup/mute/pull/958) (adf52be)
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.6...adf52be13b3f4844b1789bf63364eb0f76f8b6c3)
+
+<details>
+<summary>Build details</summary>
+
+Source: `adf52be13b3f4844b1789bf63364eb0f76f8b6c3`
+Previous release: `mute-v0.10.6`
+
+</details>
 
 ## 0.10.3 - 2026-11-27
 
