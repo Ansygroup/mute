@@ -182,7 +182,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     submit: () => {},
     upload: (_files: File[], _method: 'paste') => {},
   });
-  const placeholder = busy ? 'Send another message to Mute…' : 'Message Mute…'; // rtl-exempt: the editor placeholder carries its direction in chat.css
+  // Rtl-exempt: the editor placeholder carries its direction in chat.css.
+  const placeholder = busy ? 'Send another message to Mute…' : 'Message Mute…';
   const currentPlaceholder = useRef(placeholder);
   currentPlaceholder.current = placeholder;
   const extensions = useMemo(
@@ -1003,13 +1004,19 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
             {attachments.map((item) => {
               const preview = images.some((image) => image.id === item.id);
               const uploading = item.state === 'uploading' || item.state === 'queued';
+              // Rtl-exempt: the progress labels are rendered inside <bdi dir="ltr">.
+              const checkingText = 'Checking…';
+              // Rtl-exempt: the progress labels are rendered inside <bdi dir="ltr">.
+              const uploadingText = 'Uploading…';
+              // Rtl-exempt: the progress labels are rendered inside <bdi dir="ltr">.
+              const waitingText = 'Waiting…';
               const status =
                 item.state === 'checking'
-                  ? 'Checking…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
+                  ? checkingText
                   : item.state === 'uploading'
-                    ? 'Uploading…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
+                    ? uploadingText
                     : item.state === 'queued'
-                      ? 'Waiting…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
+                      ? waitingText
                       : item.state === 'failed'
                         ? item.artifact
                           ? 'Check failed'

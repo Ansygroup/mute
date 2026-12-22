@@ -447,7 +447,7 @@
   height: 12px;
   width: 52%;
   margin-block: 0 4px;
-    margin-inline: auto 0;
+  margin-inline: auto 0;
   background: #ffd0de;
 }
 .account-theme-scene b:nth-child(3) {
@@ -968,7 +968,7 @@
 .voice-provider-connection {
   width: min(340px, 62%);
   margin-block: -4px 8px;
-    margin-inline: auto 0;
+  margin-inline: auto 0;
 }
 @container account-settings (max-width: 400px) {
   .voice-settings-choice,

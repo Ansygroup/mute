@@ -846,7 +846,7 @@ input[type='range']:disabled {
   justify-content: space-between;
   gap: 12px;
   padding-block: 8px;
-    padding-inline: 14px 10px;
+  padding-inline: 14px 10px;
   color: var(--muted-foreground);
   font-size: 13px;
 }
@@ -875,7 +875,7 @@ input[type='range']:disabled {
   align-items: center;
   gap: 8px;
   padding-block: 6px;
-    padding-inline: 14px 10px;
+  padding-inline: 14px 10px;
   border-bottom: 1px solid var(--border);
   font-size: 13px;
   font-weight: 550;
@@ -1214,7 +1214,7 @@ input[type='range']:disabled {
   gap: 8px;
   margin: 8px 0 2px;
   padding-block: 0;
-    padding-inline: 12px 0;
+  padding-inline: 12px 0;
   border-inline-start: 1px solid var(--border);
   list-style: none;
   color: var(--muted-foreground);

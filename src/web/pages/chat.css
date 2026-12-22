@@ -66,7 +66,7 @@
   max-width: 100%;
   margin: 2px 0 8px;
   padding-block: 6px 7px;
-    padding-inline: 10px 12px;
+  padding-inline: 10px 12px;
   border: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--background) 65%, transparent);
@@ -1067,7 +1067,7 @@ button.message-work:is(:hover, :focus-visible) {
 .chat-search-dialog h2 {
   flex: none;
   margin-block: 0 20px;
-    margin-inline: 0 32px;
+  margin-inline: 0 32px;
   font-size: 20px;
 }
 .chat-search-dialog > .search-field {
@@ -1384,7 +1384,7 @@ button.message-work:is(:hover, :focus-visible) {
   gap: 12px;
   width: min(400px, calc(100cqw - 32px));
   padding-block: 14px 10px;
-    padding-inline: 16px 12px;
+  padding-inline: 16px 12px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
@@ -1411,7 +1411,7 @@ button.message-work:is(:hover, :focus-visible) {
   width: 26px;
   height: 26px;
   margin-block: -3px 0;
-    margin-inline: 0 -2px;
+  margin-inline: 0 -2px;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -1420,7 +1420,7 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .task-stack-back {
   margin-block: -3px 0;
-    margin-inline: -8px 0;
+  margin-inline: -8px 0;
 }
 .task-stack-close:is(:hover, :focus-visible) {
   background: var(--hover);
