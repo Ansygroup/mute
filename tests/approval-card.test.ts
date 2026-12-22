@@ -35,7 +35,7 @@ test('the card says what refusing means: nothing runs', () => {
 });
 
 // A task the owner started asks about one step of it. The card quotes the sentence he wrote,
-// because a summary is something he has to check against the original and a quote is the original.
+// Because a summary is something he has to check against the original and a quote is the original.
 test('the card quotes the sentence that started the work', () => {
   const text = approvalCardText({
     tool: 'manage_apps',

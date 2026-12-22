@@ -1217,7 +1217,7 @@ async function initializeApplication(
         const threadId = thread.rows[0]?.id;
         if (!threadId) return false;
         // The sentence that started the work, quoted on the card, so the owner can answer without
-        // leaving it to go and read the message he already wrote.
+        // Leaving it to go and read the message he already wrote.
         const quote = turnId
           ? await originSentence(pool, ownerId, turnId).catch(() => undefined)
           : undefined;

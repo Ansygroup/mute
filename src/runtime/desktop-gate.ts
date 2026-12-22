@@ -122,7 +122,7 @@ export async function askBeforeDesktopAct(
     ...(ask.turnId ? { turnId: ask.turnId } : {}),
   });
   // Saying a question is in chat when none was stored sends the owner looking for a card that does
-  // not exist, so the two cases say different things.
+  // Not exist, so the two cases say different things.
   return {
     allow: false,
     reason: raised

@@ -9,8 +9,8 @@ import {
 } from '../src/runtime/desktop-gate.ts';
 
 // The four tools that act on the owner's screen cannot name where they act from their arguments:
-// the place lives in the observation the turn looked at. These tests pin the join and the honest
-// card when there is nothing to join to.
+// The place lives in the observation the turn looked at. These tests pin the join and the honest
+// Card when there is nothing to join to.
 
 const now = 1_000_000;
 
@@ -77,8 +77,8 @@ test('the card is raised once and the call is refused until the owner answers', 
 });
 
 test('reading the screen is not gated, so a task can still look before it asks', () => {
-  // desktop_observe and session_status are not in the acting set: a task that cannot look cannot
-  // tell the owner what it is about to do, and the gate would be asking about nothing.
+  // Desktop_observe and session_status are not in the acting set: a task that cannot look cannot
+  // Tell the owner what it is about to do, and the gate would be asking about nothing.
   const acting = ['desktop_act', 'overlay_annotate', 'session_resume', 'session_stop'];
   const reading = ['desktop_observe', 'session_status'];
   for (const tool of reading) assert.equal(acting.includes(tool), false);
