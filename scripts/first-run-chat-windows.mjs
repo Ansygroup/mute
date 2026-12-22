@@ -302,7 +302,11 @@ try {
       return true;
     })()`);
     if (!pressed) throw new Error('the settings sidebar offered no Models item');
-    await browser.waitForText('Current model:', 'the saved key put a model in use');
+    // A Google key is never selected for the person: Google's free tier trains on what it receives,
+    // So the app asks them to choose, with the warning on the choice (tests/accounts.test.ts asserts
+    // That a Google key leaves the selection empty). What the app owes them is the step: the picker
+    // In the section, labelled "Choose a model". Run 50936367051 showed the section without it.
+    await browser.waitForText('Choose a model', 'the saved key offered a model to choose');
     const opened = await browser.evaluate(`(() => {
       const trigger = document.querySelector('.model-picker-trigger');
       if (!trigger) return '';
@@ -331,6 +335,7 @@ try {
     }
     if (!chosen) throw new Error('no model option was offered after the key');
     say(`first run: the picker offered ${offered} models and the app took "${chosen}"`);
+    await browser.waitForText('Current model:', 'the model the person chose is the model in use');
     await wait(3000);
   });
 
