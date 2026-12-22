@@ -539,7 +539,7 @@ export function createAgentRuntime(dependencies: {
         checkInSpent += usage.costUsd ?? usage.estimateUsd ?? 0;
         if (usage.costUsd == null) checkInPlan += usage.estimateUsd ?? 0;
         // Every call is counted against the task's own ceiling here, which is the one place a
-        // model call's usage is seen. Cache reads count too: they are cheaper, not free.
+        // Model call's usage is seen. Cache reads count too: they are cheaper, not free.
         taskBudget?.spendTokens((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0));
       }
     };
@@ -1128,7 +1128,7 @@ export function createAgentRuntime(dependencies: {
             }
           }
           // The task's own token ceiling, said out loud as a number while there is still room to
-          // change course, rather than only at the point where it stops the work.
+          // Change course, rather than only at the point where it stops the work.
           if (taskBudget && !reportingTools.has(name)) {
             const tokens = taskBudget.tokensUsed();
             const alert = nextBudgetAlert(tokens, taskBudget.tokensLimit(), announcedTokenAlerts);
