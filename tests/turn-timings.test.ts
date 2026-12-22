@@ -34,6 +34,8 @@ test('the route reports each mark separately from one received time', () => {
       status: 'succeeded',
       received_at: base,
       started_at: at(400),
+      provider_sent_at: at(700),
+      provider_first_byte_at: at(1100),
       first_token_at: at(1500),
       first_send_at: at(2200),
       first_output_at: at(9000),
@@ -46,6 +48,8 @@ test('the route reports each mark separately from one received time', () => {
       status: 'succeeded',
       received_at: base,
       started_at: at(600),
+      provider_sent_at: at(900),
+      provider_first_byte_at: at(2000),
       first_token_at: at(2500),
       first_send_at: at(3000),
       first_output_at: null,
@@ -54,9 +58,46 @@ test('the route reports each mark separately from one received time', () => {
   ]);
   assert.equal(timings.turns, 2);
   assert.deepEqual(timings.queue, { n: 2, p50: 400, p95: 600, max: 600 });
+  assert.deepEqual(timings.providerSent, { n: 2, p50: 700, p95: 900, max: 900 });
+  assert.deepEqual(timings.providerWait, { n: 2, p50: 400, p95: 1100, max: 1100 });
+  assert.deepEqual(timings.prefill, { n: 2, p50: 400, p95: 500, max: 500 });
   assert.deepEqual(timings.firstSend, { n: 2, p50: 2200, p95: 3000, max: 3000 });
   assert.deepEqual(timings.firstOutput, { n: 1, p50: 9000, p95: 9000, max: 9000 });
   assert.deepEqual(timings.complete, { n: 2, p50: 12000, p95: 20000, max: 20000 });
+});
+
+test('a turn without provider marks contributes nothing, and a mark out of order is not a wait', () => {
+  const base = '2026-12-08T10:00:00.000Z';
+  const at = (ms: number) => new Date(Date.parse(base) + ms).toISOString();
+  const timings = turnTimings([
+    {
+      id: 'keyless',
+      source: 'user',
+      channel: 'web',
+      status: 'succeeded',
+      received_at: base,
+      started_at: at(400),
+      first_token_at: at(2400),
+      first_send_at: at(3000),
+      complete_at: at(4000),
+    },
+    {
+      id: 'out-of-order',
+      source: 'user',
+      channel: 'web',
+      status: 'succeeded',
+      received_at: base,
+      started_at: at(400),
+      provider_sent_at: at(2000),
+      provider_first_byte_at: at(1000),
+      first_token_at: at(2400),
+      first_send_at: at(3000),
+      complete_at: at(4000),
+    },
+  ]);
+  assert.equal(timings.providerSent.n, 1, 'only the marked turn has a send');
+  assert.equal(timings.providerWait.n, 0, 'a byte before the send is not a wait');
+  assert.deepEqual(timings.prefill, { n: 1, p50: 1400, p95: 1400, max: 1400 });
 });
 
 test('a turn still running counts where it has reached, and nowhere it has not', () => {

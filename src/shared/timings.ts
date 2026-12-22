@@ -1,6 +1,6 @@
-// The four marks a turn carries, and the arithmetic the timings route and the
-// Probe share. Received, started, first token, first send and complete are the
-// Only inputs: nothing here measures anything by itself.
+// The marks a turn carries, and the arithmetic the timings route and the
+// Probe share. Received, started, the two provider marks, first token, first send
+// And complete are the only inputs: nothing here measures anything by itself.
 
 export interface TurnTimingRow {
   id: string;
@@ -9,6 +9,10 @@ export interface TurnTimingRow {
   status: string;
   received_at: Date | string;
   started_at: Date | string | null;
+  /** When the answer's request left for the provider. */
+  provider_sent_at?: Date | string | null;
+  /** When that provider's response headers came back. */
+  provider_first_byte_at?: Date | string | null;
   first_token_at: Date | string | null;
   first_send_at: Date | string | null;
   complete_at: Date | string | null;
@@ -56,6 +60,9 @@ export function latency(values: readonly number[]): Latency {
 // First token and a slow send are different problems.
 export function turnTimings(rows: readonly TurnTimingRow[]) {
   const queue: number[] = [];
+  const providerSent: number[] = [];
+  const providerWait: number[] = [];
+  const prefill: number[] = [];
   const firstToken: number[] = [];
   const firstSend: number[] = [];
   const firstOutput: number[] = [];
@@ -65,6 +72,14 @@ export function turnTimings(rows: readonly TurnTimingRow[]) {
     const received = row.received_at;
     const waited = msBetween(received, row.started_at);
     if (waited !== null) queue.push(waited);
+    // The provider's share of the wait, in the order it happened: what Mute did before the
+    // Request left, what the provider did before it answered, then prefill to the first token.
+    const left = msBetween(received, row.provider_sent_at ?? null);
+    if (left !== null) providerSent.push(left);
+    const answer = msBetween(row.provider_sent_at ?? null, row.provider_first_byte_at ?? null);
+    if (answer !== null) providerWait.push(answer);
+    const prefilled = msBetween(row.provider_first_byte_at ?? null, row.first_token_at);
+    if (prefilled !== null) prefill.push(prefilled);
     const token = msBetween(received, row.first_token_at);
     if (token !== null) firstToken.push(token);
     const send = msBetween(received, row.first_send_at);
@@ -82,6 +97,9 @@ export function turnTimings(rows: readonly TurnTimingRow[]) {
     turns: rows.length,
     started,
     queue: latency(queue),
+    providerSent: latency(providerSent),
+    providerWait: latency(providerWait),
+    prefill: latency(prefill),
     firstToken: latency(firstToken),
     firstSend: latency(firstSend),
     firstOutput: latency(firstOutput),
