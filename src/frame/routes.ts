@@ -10,7 +10,7 @@
    chat link. access.ts is authoritative, the frame is the side that is wrong
    when the two disagree, and scripts/check-routes.mjs fails the build until
    they match. The frame may never drop a route to make the check pass. */
-import appPages from '../../shared/app-pages.json';
+import appPages from '../shared/app-pages.json';
 
 export type RouteGroup = 'talk' | 'work' | 'system' | 'settings';
 
