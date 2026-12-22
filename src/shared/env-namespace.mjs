@@ -1,6 +1,5 @@
-// Mute's settings are MUTE_*. Upstream, and in every .env written before this change, they are
-// NOD_*. Both are read: the supported name wins when both are set, an old name is published under
-// the supported one, and a run that uses an old name says so once and names both.
+// Mute's settings are MUTE_*. Upstream, and in every .env written before this change, they are NOD_*.
+// Both are read: the supported name wins when both are set, an old name is published under the supported one, and a run that uses an old name says so once and names both.
 
 export const ENV_PREFIX = 'MUTE_';
 export const DEPRECATED_ENV_PREFIX = 'NOD_';
