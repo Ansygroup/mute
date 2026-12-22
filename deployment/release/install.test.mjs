@@ -475,7 +475,7 @@ async function windowsInstall(options = {}) {
       lookupFailure: Boolean(options.lookupFailure),
       ps7Redirect: Boolean(options.ps7Redirect && options.powershell !== 'powershell.exe'),
       arrayRedirect: Boolean(options.arrayRedirect),
-      legacyUpdateSource: options.legacyUpdateSource ? legacyUpdateSource : null,
+      legacyUpdateSource: options.legacyUpdateSource ? anyUpdateSource : null,
       source,
       target,
       exitCode: options.exitCode || 0,
