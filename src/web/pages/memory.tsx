@@ -1423,7 +1423,7 @@ export function Memory({
       detailsOpen: panel?.querySelector<HTMLDetailsElement>('.memory-provenance')?.open ?? false,
     };
     // Only a real change is reported: the page stores it, and a stored view that matches would
-    // re-render this panel on every report.
+    // Re-render this panel on every report.
     const key = JSON.stringify(view);
     if (key === reportedView.current) return;
     reportedView.current = key;
