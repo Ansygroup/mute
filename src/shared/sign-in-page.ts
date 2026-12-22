@@ -29,7 +29,7 @@ export function signInPage(succeeded: boolean, nonce: string, provider?: 'ChatGP
 </head>
 <body>
   <main aria-labelledby="title">
-    <div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="10" stroke="currentColor" stroke-width="4"/><circle cx="25" cy="6" r="4" fill="#ff91ac"/></svg><span>Mute</span></div>
+    <div class="brand"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="10" stroke="currentColor" stroke-width="4"/></svg><span>Mute</span></div>
     <h1 id="title">${succeeded ? `${provider ?? 'Your model'} is connected` : 'Sign-in didn’t finish'}</h1>
     <p>${succeeded ? 'You can close this tab and return to Mute.' : 'Return to Mute and try connecting again.'}</p>
     ${succeeded ? '<button type="button" id="close">Close page</button>' : ''}

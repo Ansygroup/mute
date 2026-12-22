@@ -1,4 +1,9 @@
 import { copyEngineSource } from './engine-source.mjs';
+import {
+  WINDOWS_INSTALLER_FILE,
+  WINDOWS_RUNTIME_FILE,
+  windowsRuntimePart,
+} from '../../src/shared/windows-release.mjs';
 import { cp, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -118,8 +123,8 @@ manifest.transport = {
   sha256: await assetHash(join(installedRuntime, 'bin/docker.exe')),
 };
 await writeFile(join(installedRuntime, 'manifest.json'), JSON.stringify(manifest, null, 2));
-await cp(join(assets, 'guest.tar.gz'), join(output, 'mute-Runtime-win32-x64.tar.gz'));
-const installer = join(output, 'mute-Setup-x64.exe');
+await cp(join(assets, 'guest.tar.gz'), join(output, WINDOWS_RUNTIME_FILE));
+const installer = join(output, WINDOWS_INSTALLER_FILE);
 const nsis =
   process.env.NOD_NSIS ||
   join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'NSIS/makensis.exe');
@@ -153,7 +158,7 @@ const parts = [];
   const { size } = await input.stat();
   try {
     for (let offset = 0, index = 1; offset < size; offset += partSize, index += 1) {
-      const part = join(output, `mute-Runtime-win32-x64.tar.gz.part${index}`);
+      const part = join(output, windowsRuntimePart(index));
       const end = Math.min(offset + partSize, size);
       const buffer = Buffer.allocUnsafe(chunk);
       const out = await open(part, 'w');
@@ -177,13 +182,13 @@ const parts = [];
 }
 await writeFile(
   join(output, 'SHA256SUMS'),
-  `${await assetHash(installer)}  mute-Setup-x64.exe\n${await assetHash(join(output, 'mute-Runtime-win32-x64.tar.gz'))}  mute-Runtime-win32-x64.tar.gz\n${(
+  `${await assetHash(installer)}  ${WINDOWS_INSTALLER_FILE}\n${await assetHash(join(output, WINDOWS_RUNTIME_FILE))}  ${WINDOWS_RUNTIME_FILE}\n${(
     await Promise.all(parts.map(async (part) => `${await assetHash(part)}  ${basename(part)}`))
   ).join('\n')}\n`,
 );
 console.log(`Windows installer ready: ${installer}`);
 
-const guest = join(output, 'mute-Runtime-win32-x64.tar.gz');
+const guest = join(output, WINDOWS_RUNTIME_FILE);
 await writeFile(
   join(output, 'release-win32-x64.json'),
   JSON.stringify(
@@ -194,12 +199,12 @@ await writeFile(
       ...(updateSourceUrl ? { updateSourceUrl } : {}),
       signing: { mode: signed ? 'artifact-signing' : 'unsigned' },
       installer: {
-        file: 'mute-Setup-x64.exe',
+        file: WINDOWS_INSTALLER_FILE,
         bytes: (await stat(installer)).size,
         sha256: await assetHash(installer),
       },
       runtime: {
-        file: 'mute-Runtime-win32-x64.tar.gz',
+        file: WINDOWS_RUNTIME_FILE,
         bytes: (await stat(guest)).size,
         sha256: await assetHash(guest),
       },

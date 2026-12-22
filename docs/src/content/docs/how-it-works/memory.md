@@ -72,7 +72,7 @@ The full note index stays available. The selected evidence appears next to the c
 
 For totals and comparisons, Mute can select up to 100 facts. Other requests use up to 12 selected facts. Automatic retrieval follows up to five pages per search. It uses up to five searches and keeps at most 100 messages. A history excerpt has at most 1,200 characters. A saved support quote has at most 400 characters. Each model input is bounded at 256,000 characters. The packet marks omitted records when retrieval reaches its limit. A shortened message remains marked so Pi can read the full source. Ranking can select fewer records. Pi receives a smaller packet when its model has a small context window. A shortened packet keeps source references and requires further reads for complete evidence.
 
-On a resumed conversation turn, Nod skips unchanged facts and messages it already sent in that session and notes how many it left out. Items cut by the 32,000-character packet budget stay queued for a later turn. Scheduled, proactive, and other automatic turns always carry the full packet and clear the session record, and compaction or a server restart resets it too.
+On a resumed conversation turn, Mute skips unchanged facts and messages it already sent in that session and notes how many it left out. Items cut by the 32,000-character packet budget stay queued for a later turn. Scheduled, proactive, and other automatic turns always carry the full packet and clear the session record, and compaction or a server restart resets it too.
 
 `history_search` returns `totalMatches`, `nextCursor` and `complete`. Continue with `cursor: nextCursor`, keeping the same query, dates and order. `before` limits the message date; it is not a relevance-page cursor. `order` can be `relevance` or `newest`. Dates filter when messages were sent, not when their events happened. A reset conversation is not searched.
 
@@ -107,9 +107,9 @@ flowchart LR
 
 This is one call to the memory model per save, about $0.0002 with GPT-6 Luna, made again once if its answer can't be read. If the model is unreachable or its answer still can't be read, nothing is saved and Pi gets the reason.
 
-| Action           | What the server requires                                                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `memory_learn`   | Work the owner started, in chat or a task, with an owner message. Every message it reads is the owner's own, and every note cites one.                                                          |
+| Action           | What the server requires                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `memory_learn`   | Work the owner started, in chat or a task, with an owner message. Every message it reads is the owner's own, and every note cites one.                                                           |
 | `memory_forget`  | A turn started by an owner message, and the [trust check](/trust/approvals/): unless the owner's words ask to forget that note, Mute asks first. It deletes the entry and its archived versions. |
 | `memory_control` | The complete current owner message, quoted, and the trust check: unless it asks to stop, resume or clear memory, Mute asks first. Clearing also needs a turn started by an owner message.        |
 

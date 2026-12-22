@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './env.ts';
 import { isAbsolute, resolve } from 'node:path';
 import type { Configuration } from '../shared/contracts.ts';
 import { z } from 'zod';

@@ -1,5 +1,5 @@
 name: Bug report
-description: Report something in Nod that doesn't work as described
+description: Report something in Mute that doesn't work as described
 labels: [bug]
 body:
   - type: markdown
@@ -12,7 +12,7 @@ body:
     id: description
     attributes:
       label: What happened?
-      description: What Nod did, including any error message.
+      description: What Mute did, including any error message.
     validations:
       required: true
   - type: textarea
@@ -21,7 +21,7 @@ body:
       label: Steps to reproduce
       description: Use synthetic data where you can.
       placeholder: |
-        1. Ask Nod to ...
+        1. Ask Mute to ...
         2. Approve ...
         3. See ...
     validations:
@@ -43,7 +43,7 @@ body:
   - type: dropdown
     id: install
     attributes:
-      label: How do you run Nod?
+      label: How do you run Mute?
       options:
         - Desktop app
         - From source (pnpm start)
@@ -54,7 +54,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Nod version
+      label: Mute version
       description: 'Desktop: About in the app menu. Source: `git rev-parse --short HEAD`.'
       placeholder: ex. 0.1.10 or 6c3af62
     validations:

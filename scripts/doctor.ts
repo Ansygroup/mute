@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../src/server/env.ts';
 import { readFile, stat, statfs } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';

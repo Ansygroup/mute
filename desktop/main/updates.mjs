@@ -272,7 +272,7 @@ export function createUpdateSource({
           !['self-signed', 'developer-id'].includes(manifest.signing?.mode) ||
           !hash.test(manifest.runtime?.fingerprint) ||
           !hash.test(manifest.runtime?.id) ||
-          manifest.update?.file !== `nod-${arch}.zip` ||
+          manifest.update?.file !== `mute-${arch}.zip` ||
           !hash.test(manifest.update.sha256) ||
           !Number.isSafeInteger(manifest.update.bytes) ||
           manifest.update.bytes < 1
@@ -440,7 +440,7 @@ export function createUpdateSource({
           !['self-signed', 'developer-id'].includes(manifest.signing?.mode) ||
           !hash.test(manifest.runtime?.fingerprint) ||
           !hash.test(manifest.runtime?.id) ||
-          manifest.update?.file !== `nod-${arch}.zip` ||
+          manifest.update?.file !== `mute-${arch}.zip` ||
           !hash.test(manifest.update.sha256)
         )
           throw new Error('The desktop update metadata is incompatible.');

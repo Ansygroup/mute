@@ -33,11 +33,11 @@ const asset = (id, name) => ({
 });
 const release = (overrides = {}) => ({
   id: 42,
-  tag_name: 'nod-v0.2.0',
+  tag_name: 'mute-v0.2.0',
   draft: false,
   prerelease: true,
   published_at: '2026-10-04T12:00:00Z',
-  assets: [asset(101, 'release.json'), asset(102, 'nod-arm64.zip'), asset(103, 'nod-arm64.dmg')],
+  assets: [asset(101, 'release.json'), asset(102, 'mute-arm64.zip'), asset(103, 'mute-arm64.dmg')],
   author: { secret: 'synthetic-private-field' },
   ...overrides,
 });
@@ -55,7 +55,7 @@ test('N8ND-REQUEST and N8ND-TAG: only fixed repository URLs and exact request sh
     { params: { releaseId: '42', assetId: '102', filename: 'https://attacker.invalid' } },
     { params: { releaseId: '9007199254740993' } },
     { params: { tag: 'v0.2.0' } },
-    { params: { tag: 'nod-v01.2.0' } },
+    { params: { tag: 'mute-v01.2.0' } },
     { params: { tag: `runtime-darwin-arm64-${'b'.repeat(64)}` } },
     {
       params: { releaseId: '42', assetId: '102' },
@@ -83,7 +83,7 @@ test('N8ND-PUBLISHED: broker omits drafts, legacy tags, unknown assets and priva
   assert.equal(result.body[1].assets.length, 0);
   assert.equal(
     result.body[0].assets[1].browser_download_url,
-    `${base}/releases/42/assets/102/nod-arm64.zip`,
+    `${base}/releases/42/assets/102/mute-arm64.zip`,
   );
   assert.doesNotMatch(
     JSON.stringify(result),
@@ -97,10 +97,10 @@ test('N8ND-INSTALLER: latest metadata pins the highest published current desktop
   const input = { query: { installer: 'true' } };
   const result = read(
     [
-      release({ tag_name: 'nod-v0.9.0' }),
-      release({ id: 43, tag_name: 'nod-v0.10.0' }),
-      release({ id: 44, tag_name: 'nod-v0.10.0-beta.1' }),
-      release({ id: 45, tag_name: 'nod-v9.0.0', draft: true }),
+      release({ tag_name: 'mute-v0.9.0' }),
+      release({ id: 43, tag_name: 'mute-v0.10.0' }),
+      release({ id: 44, tag_name: 'mute-v0.10.0-beta.1' }),
+      release({ id: 45, tag_name: 'mute-v9.0.0', draft: true }),
       release({ id: 46, tag_name: 'v99.0.0' }),
       release({ id: 47, tag_name: `runtime-darwin-arm64-${'b'.repeat(64)}` }),
     ],
@@ -113,7 +113,7 @@ test('N8ND-INSTALLER: latest metadata pins the highest published current desktop
       version: '0.10.0',
       releaseId: 43,
       disk: {
-        url: `${base}/releases/43/assets/103/nod-arm64.dmg`,
+        url: `${base}/releases/43/assets/103/mute-arm64.dmg`,
         bytes: 1234,
         sha256: 'a'.repeat(64),
       },
@@ -122,13 +122,13 @@ test('N8ND-INSTALLER: latest metadata pins the highest published current desktop
   });
   assert.equal(read([], input).status, 404);
   assert.equal(
-    read([release(), release({ id: 43, tag_name: 'nod-v1.0.0', assets: [] })], input).status,
+    read([release(), release({ id: 43, tag_name: 'mute-v1.0.0', assets: [] })], input).status,
     503,
   );
-  assert.equal(read([release({ assets: [asset(103, 'nod-arm64.dmg')] })], input).status, 503);
+  assert.equal(read([release({ assets: [asset(103, 'mute-arm64.dmg')] })], input).status, 503);
   const pages = [
     { statusCode: 200, body: [release()] },
-    { statusCode: 200, body: [release({ id: 43, tag_name: 'nod-v0.3.0' })] },
+    { statusCode: 200, body: [release({ id: 43, tag_name: 'mute-v0.3.0' })] },
   ];
   assert.equal(releaseResponse(pages, checkRequest(input), base).body.version, '0.3.0');
   const full = Array.from({ length: 5 }, () => ({
@@ -139,26 +139,26 @@ test('N8ND-INSTALLER: latest metadata pins the highest published current desktop
 });
 
 test('N8ND-PIN: asset resolution binds release, asset ID and filename including replacement races', () => {
-  const input = { params: { releaseId: '42', assetId: '102', filename: 'nod-arm64.zip' } };
+  const input = { params: { releaseId: '42', assetId: '102', filename: 'mute-arm64.zip' } };
   assert.deepEqual(read(release(), input), {
     assetUrl: 'https://api.github.com/repositories/1387586059/releases/assets/102',
   });
   assert.equal(read(release({ id: 43 }), input).status, 404);
   assert.equal(
-    read(release(), { params: { ...input.params, filename: 'nod-arm64.dmg' } }).status,
+    read(release(), { params: { ...input.params, filename: 'mute-arm64.dmg' } }).status,
     404,
   );
-  assert.equal(read(release({ assets: [asset(200, 'nod-arm64.zip')] }), input).status, 404);
+  assert.equal(read(release({ assets: [asset(200, 'mute-arm64.zip')] }), input).status, 404);
   assert.equal(
     read(
       release({
-        assets: [asset(102, 'nod-arm64.zip'), asset(200, 'nod-arm64.zip')],
+        assets: [asset(102, 'mute-arm64.zip'), asset(200, 'mute-arm64.zip')],
       }),
       input,
     ).status,
     503,
   );
-  const name = 'nod-arm64.dmg';
+  const name = 'mute-arm64.dmg';
   const installer = { params: { releaseId: '42', assetId: '103', filename: name } };
   assert.deepEqual(read(release({ assets: [asset(103, name)] }), installer), {
     assetUrl: 'https://api.github.com/repositories/1387586059/releases/assets/103',
@@ -181,7 +181,7 @@ test('N8ND-PIN: asset resolution binds release, asset ID and filename including 
   assert.equal(
     read(
       release({
-        assets: [asset(102, 'nod-arm64.zip'), { ...asset(200, 'release.json'), digest: null }],
+        assets: [asset(102, 'mute-arm64.zip'), { ...asset(200, 'release.json'), digest: null }],
       }),
       input,
     ).status,
@@ -230,24 +230,24 @@ test('N8ND-FEED: native feed uses the exact newer app ZIP and handles version or
   assert.deepEqual(result, {
     status: 200,
     body: {
-      url: `${base}/releases/42/assets/102/nod-arm64.zip`,
-      name: 'nod 0.2.0',
+      url: `${base}/releases/42/assets/102/mute-arm64.zip`,
+      name: 'Mute 0.2.0',
       pub_date: '2026-10-04T12:00:00Z',
     },
   });
   assert.equal(read(release(), input('0.2.0')).status, 204);
   assert.equal(read(release(), input('0.3.0')).status, 204);
   assert.equal(
-    read(release({ tag_name: 'nod-v0.2.0-alpha.2' }), input('0.2.0-alpha.10')).status,
+    read(release({ tag_name: 'mute-v0.2.0-alpha.2' }), input('0.2.0-alpha.10')).status,
     204,
   );
   assert.equal(
-    read(release({ tag_name: 'nod-v0.2.0-alpha.10' }), input('0.2.0-alpha.2')).status,
+    read(release({ tag_name: 'mute-v0.2.0-alpha.10' }), input('0.2.0-alpha.2')).status,
     200,
   );
-  assert.equal(read(release({ tag_name: 'nod-v0.2.0-alpha' }), input('0.2.0')).status, 204);
+  assert.equal(read(release({ tag_name: 'mute-v0.2.0-alpha' }), input('0.2.0')).status, 204);
   assert.equal(
-    read(release({ assets: [asset(102, 'nod-arm64.dmg')] }), input('0.1.0')).status,
+    read(release({ assets: [asset(102, 'mute-arm64.dmg')] }), input('0.1.0')).status,
     404,
   );
   assert.equal(
@@ -282,7 +282,7 @@ test('N8ND-REDIRECT: archive resolution exposes only an exact HTTPS GitHub downl
 });
 
 test('N8ND-METADATA200: bounded JSON bytes and digest are verified before direct delivery', () => {
-  const body = JSON.stringify({ name: 'nod \u00e1', version: '0.2.0' });
+  const body = JSON.stringify({ name: 'Mute \u00e1', version: '0.2.0' });
   const digest = (value) => `sha256:${createHash('sha256').update(value).digest('hex')}`;
   const metadataAsset = {
     ...asset(101, 'release.json'),
@@ -323,7 +323,7 @@ test('N8ND-METADATA200: bounded JSON bytes and digest are verified before direct
     503,
   );
   const archive = read(release(), {
-    params: { releaseId: '42', assetId: '102', filename: 'nod-arm64.zip' },
+    params: { releaseId: '42', assetId: '102', filename: 'mute-arm64.zip' },
   });
   assert.equal(method(archive), 'HEAD');
   assert.equal(execute({ statusCode: 200, body }, archive).status, 503);
@@ -346,7 +346,7 @@ test('N8ND-CONFIG: actual embedded request pipeline gates credentialed metadata 
   const nodes = workflowNodes();
   const requestNode = nodes.find((entry) => entry.name === 'Check desktop request');
   const responseNode = nodes.find((entry) => entry.name === 'Build desktop response');
-  const input = { params: { releaseId: '42', assetId: '102', filename: 'nod-arm64.zip' } };
+  const input = { params: { releaseId: '42', assetId: '102', filename: 'mute-arm64.zip' } };
   const request = new Function('$input', requestNode.parameters.jsCode)({
     first: () => ({ json: input }),
   })[0].json;
@@ -369,7 +369,7 @@ test('N8ND-CONFIG: actual embedded request pipeline gates credentialed metadata 
 test('N8ND-ADAPTER: real updater reads broker routes, a long release list and an earlier release runtime', async () => {
   const fingerprint = 'b'.repeat(64);
   const archive = {
-    file: `nod-Runtime-darwin-arm64-${'c'.repeat(12)}.tar.gz`,
+    file: `mute-Runtime-darwin-arm64-${'c'.repeat(12)}.tar.gz`,
     bytes: 1234,
     sha256: 'a'.repeat(64),
   };
@@ -378,19 +378,19 @@ test('N8ND-ADAPTER: real updater reads broker routes, a long release list and an
     id: 'c'.repeat(64),
     fingerprint,
     archive,
-    releaseTag: 'nod-v0.1.9',
+    releaseTag: 'mute-v0.1.9',
   };
   const appRelease = release({
     assets: [
       asset(101, 'release.json'),
-      asset(102, 'nod-arm64.zip'),
-      asset(103, 'nod-arm64.dmg'),
+      asset(102, 'mute-arm64.zip'),
+      asset(103, 'mute-arm64.dmg'),
       asset(104, 'runtime-release.json'),
     ],
   });
   const runtimeRelease = release({
     id: 70,
-    tag_name: 'nod-v0.1.9',
+    tag_name: 'mute-v0.1.9',
     assets: [asset(105, archive.file)],
   });
   const manifest = {
@@ -398,8 +398,8 @@ test('N8ND-ADAPTER: real updater reads broker routes, a long release list and an
     platform: 'darwin-arm64',
     source: 'd'.repeat(40),
     signing: { mode: 'self-signed' },
-    disk: { file: 'nod-arm64.dmg', bytes: 1234, sha256: 'a'.repeat(64) },
-    update: { file: 'nod-arm64.zip', bytes: 1234, sha256: 'a'.repeat(64) },
+    disk: { file: 'mute-arm64.dmg', bytes: 1234, sha256: 'a'.repeat(64) },
+    update: { file: 'mute-arm64.zip', bytes: 1234, sha256: 'a'.repeat(64) },
     runtime,
   };
   const unrelated = Array.from({ length: 100 }, (_, index) =>
@@ -485,7 +485,7 @@ test('N8ND-ADAPTER: real updater reads broker routes, a long release list and an
   const candidate = await updater.check();
   await updater.dispose();
   assert.equal(requests[0], `${base}/releases`);
-  assert.ok(requests.includes(`${base}/tags/nod-v0.1.9`));
+  assert.ok(requests.includes(`${base}/tags/mute-v0.1.9`));
   assert.equal(candidate.version, '0.2.0');
   assert.equal(
     candidate.feedUrl,

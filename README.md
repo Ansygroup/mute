@@ -9,7 +9,7 @@ Mute is a personal agent that runs on your own machine and works through a real 
 workspace of its own. It takes a task in plain language, plans it, and asks for your approval
 before it sends, books, buys or changes anything on your behalf.
 
-It is a fork of [Nod](https://github.com/doorlessai/nod) and it is a research preview.
+It is a fork of [Nod](https://github.com/n8n-io/nod) and it is a research preview.
 
 ## Current state
 
@@ -69,7 +69,9 @@ The variables that matter, all optional:
 | `NOD_AUTH_TOKEN`                             | Bearer token the HTTP API requires when it is set.                                               |
 | `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY` | Container ceilings in Docker.                                                                    |
 
-The full env contract is `src/server/config.ts`.
+Every setting also answers to its `MUTE_` name, so `MUTE_VAULT_KEY` sets what `NOD_VAULT_KEY` used to. The `NOD_` names still work and print one warning each. The Compose files still interpolate the `NOD_` names, so keep `NOD_DATA_ROOT`, `NOD_POSTGRES_PASSWORD`, `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY`, `NOD_BROWSER_CPUS` and `NOD_WORKSPACE_CPUS` in `.env` until the breaking change lands.
+
+The full env contract is `src/server/config.ts`; the two names are mapped in `src/shared/env-namespace.mjs`.
 
 ## Tests and checks
 

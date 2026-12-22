@@ -191,7 +191,7 @@ export async function bindRecovery({ root, artifacts, expected, getAttemptJobs }
       );
       if (
         context.runtimeReused[arch] !==
-        (runtime.releaseTag !== undefined && runtime.releaseTag !== `nod-v${context.version}`)
+        (runtime.releaseTag !== undefined && runtime.releaseTag !== `mute-v${context.version}`)
       )
         throw new Error(`The ${arch} runtime does not match the original build context.`);
     }

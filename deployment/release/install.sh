@@ -4,9 +4,9 @@ PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH
 umask 077
 
-# This installer serves this repository and nothing else. Mute has no published release of its own
-# Yet, so the lookup below fails closed with a plain message instead of reaching for an upstream
-# Build.
+# This installer serves this repository and nothing else. Mute publishes Windows builds and has no
+# macOS build yet, so the lookup below fails closed with a plain message instead of reaching for an
+# upstream build.
 #
 # FIRST-RELEASE TASK: the expected signing identity is the certificate hash in signing.txt beside
 # This script. It is empty until the release that first publishes a signed Mute build, and while it
@@ -125,7 +125,7 @@ check_app() {
   file -b "$candidate/Contents/MacOS/nod" | grep -q "Mach-O 64-bit executable $machine_arch" || fail 'The Mute app architecture does not match this Mac.'
 }
 
-[ "$#" -eq 0 ] || fail 'This installer takes no arguments and installs to /Applications/Nod.app.'
+[ "$#" -eq 0 ] || fail 'This installer takes no arguments and installs to /Applications/Mute.app.'
 [ "$(uname -s)" = Darwin ] || fail 'Mute requires macOS 14 or later.'
 case "$(uname -m)" in
   arm64) arch=arm64; machine_arch=arm64; manifest_name='release.json' ;;
@@ -138,9 +138,9 @@ os_major=${os_version%%.*}
 case "$os_major" in ''|*[!0-9]*) fail 'Could not read the macOS version.' ;; esac
 [ "$os_major" -ge 14 ] || fail 'Mute requires macOS 14 or later.'
 applications='/Applications'
-target="$applications/Nod.app"
-if [ ! -e "$target" ] && [ ! -L "$target" ] && { [ -e "$applications/nod.app" ] || [ -L "$applications/nod.app" ]; }; then
-  target="$applications/nod.app"
+target="$applications/Mute.app"
+if [ ! -e "$target" ] && [ ! -L "$target" ] && { [ -e "$applications/mute.app" ] || [ -L "$applications/mute.app" ]; }; then
+  target="$applications/mute.app"
 fi
 [ ! -L "$applications" ] && [ ! -L "$target" ] || fail 'The installation destination must not be a symbolic link.'
 [ ! -e "$target" ] || [ -d "$target" ] || fail 'The installation destination is not an app directory.'
@@ -172,28 +172,28 @@ status=$(curl -q --proto '=https' --tlsv1.2 --head --silent --show-error \
   --output /dev/null --write-out '%{http_code}' \
   "$releases/latest/download/$manifest_name") || fail 'The latest Mute release is unavailable.'
 if [ "$status" = 404 ]; then
-  fail 'Mute has no published release yet, so there is nothing to install. Build it from source with the instructions in README.md.'
+  fail 'Mute has no published macOS build yet, so there is nothing to install. Build it from source with the instructions in README.md.'
 fi
 [ "$status" = 302 ] || fail 'The latest Mute release is unavailable.'
 redirect=$(awk 'tolower($1)=="location:" { sub(/\r$/, "", $2); print $2 }' "$temporary/latest.headers" | tail -n 1)
 case "$redirect" in
-  "$releases/download/nod-v"*"/$manifest_name") tag=${redirect#"$releases/download/"}; tag=${tag%"/$manifest_name"} ;;
+  "$releases/download/mute-v"*"/$manifest_name") tag=${redirect#"$releases/download/"}; tag=${tag%"/$manifest_name"} ;;
   *) fail 'The latest Mute release tag is invalid.' ;;
 esac
-version=${tag#nod-v}
+version=${tag#mute-v}
 printf '%s\n' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || fail 'The latest Mute release tag is invalid.'
 download "$releases/download/$tag/$manifest_name" "$temporary/release.json" 2097152
 manifest="$temporary/release.json"
 [ "$(field "$manifest" version string)" = "$version" ] || fail 'The release version does not match its tag.'
 if [ -n "$current_version" ] && newer_than "$current_version" "$version"; then fail 'A newer Mute version is already installed. Your app was kept.'; fi
-disk_url="$releases/download/$tag/nod-$arch.dmg"
+disk_url="$releases/download/$tag/mute-$arch.dmg"
 bytes=$(field "$manifest" disk.bytes integer)
 digest=$(field "$manifest" disk.sha256 string)
 printf '%s\n' "$bytes" | grep -Eq '^[1-9][0-9]{0,9}$' || fail 'The download size is invalid.'
 [ "$bytes" -le 2147483648 ] || fail 'The download exceeds the installer limit.'
 printf '%s\n' "$digest" | grep -Eq '^[a-f0-9]{64}$' || fail 'The download hash is invalid.'
 [ "$(field "$manifest" platform string)" = "darwin-$arch" ] || fail 'The release platform is unsupported.'
-[ "$(field "$manifest" disk.file string)" = "nod-$arch.dmg" ] || fail 'The release filename is invalid.'
+[ "$(field "$manifest" disk.file string)" = "mute-$arch.dmg" ] || fail 'The release filename is invalid.'
 update_source=''
 if plutil -extract updateSourceUrl raw -o - "$manifest" >/dev/null 2>&1; then
   fail 'This release names an update service Mute does not have.'
@@ -215,7 +215,7 @@ hdiutil verify "$temporary/nod.dmg" >/dev/null 2>&1 || fail 'The Mute disk image
 mkdir "$temporary/mount"
 hdiutil attach "$temporary/nod.dmg" -mountpoint "$temporary/mount" -readonly -nobrowse -noautoopen -quiet || fail 'The Mute disk image could not be opened.'
 mounted=true
-candidate="$temporary/mount/Nod.app"
+candidate="$temporary/mount/Mute.app"
 check_app "$candidate"
 ditto "$candidate" "$temporary/nod.app" || fail 'The Mute app could not be copied.'
 check_app "$temporary/nod.app"

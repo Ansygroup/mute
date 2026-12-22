@@ -5,9 +5,8 @@
 export function BrandMark({ small = false }: { small?: boolean }) {
   return (
     <span className={`brand-glyph ${small ? 'brand-glyph-small' : ''}`} aria-hidden="true">
-      <svg viewBox="0 0 48 48" fill="currentColor">
-        <rect x="11" y="10" width="10" height="28" />
-        <rect x="27" y="10" width="10" height="28" />
+      <svg viewBox="0 0 48 48" fill="none">
+        <circle cx="24" cy="24" r="11" stroke="currentColor" strokeWidth="4.8" />
       </svg>
     </span>
   );

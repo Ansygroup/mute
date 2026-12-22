@@ -6,7 +6,7 @@ file and a line there, and where the two disagree the map wins and this page is 
 
 Mute is a personal agent that runs on your own machine. It works through a real browser and a
 workspace of its own, takes a task in plain language, and asks for approval before it sends, books,
-buys or changes anything on your behalf. It is a fork of [Nod](https://github.com/doorlessai/nod)
+buys or changes anything on your behalf. It is a fork of [Nod](https://github.com/n8n-io/nod)
 and it is a research preview.
 
 ## One turn, end to end

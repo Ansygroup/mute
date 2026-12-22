@@ -30,7 +30,7 @@ async function fixture(options = {}) {
   );
   const directory = await mkdtemp(join(tmpdir(), 'nod-install-fixture-'));
   const home = join(directory, 'home');
-  const target = join(directory, 'Applications', options.legacyInstall ? 'nod.app' : 'Nod.app');
+  const target = join(directory, 'Applications', options.legacyInstall ? 'mute.app' : 'Mute.app');
   const bin = join(directory, 'bin');
   await mkdir(bin);
   await mkdir(dirname(target), { recursive: true });
@@ -66,7 +66,7 @@ async function fixture(options = {}) {
     CFBundleShortVersionString: options.currentVersion || '0.1.0',
   });
   await write(join(target, 'previous'), 'previous app');
-  const namedTarget = join(dirname(target), 'Nod.app');
+  const namedTarget = join(dirname(target), 'Mute.app');
   const installTarget = await readFile(join(namedTarget, 'previous')).then(
     () => namedTarget,
     () => target,
@@ -106,7 +106,7 @@ async function fixture(options = {}) {
       certificateSha256: options.wrongPin ? 'b'.repeat(64) : pin,
       ...(!options.selfSigned ? { teamId: 'GRHFXT3RL9' } : {}),
     },
-    disk: { file: `nod-${arch}.dmg`, bytes: disk.length, sha256: sha256(disk) },
+    disk: { file: `mute-${arch}.dmg`, bytes: disk.length, sha256: sha256(disk) },
   });
   const driver = `#!${process.execPath}
 import{readFileSync,writeFileSync,copyFileSync,cpSync,statSync,mkdirSync,renameSync,existsSync,unlinkSync}from'node:fs';
@@ -121,9 +121,9 @@ else if(command==='pgrep')process.exit(options.running?0:1);
 else if(command==='launchctl'){if(args[1]!=='gui/1000/dev.nod.desktop.ShipIt')stop();const job=join(root,'shipit-job');if(args[0]==='print')process.exit(existsSync(job)?0:113);if(args[0]!=='bootout'||options.updaterStopFailure)stop();unlinkSync(job)}
 else if(command==='file')print('Mach-O 64-bit executable '+(options.intel&&!options.wrongArchitecture?'x86_64':'arm64'));
 else if(command==='plutil'){let value=JSON.parse(readFileSync(args.at(-1),'utf8'));for(const key of args[1].split('.'))value=value?.[key];const type=args[args.indexOf('-expect')+1];if(value===undefined||value===null||(type==='string'&&typeof value!=='string')||(type==='bool'&&typeof value!=='boolean')||(type==='integer'&&!Number.isInteger(value)))stop();print(value)}
-else if(command==='curl'){const url=args.at(-1),tag='nod-v'+(options.releaseVersion||'0.2.0'),manifest=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/'+${JSON.stringify(manifestName)},disk=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/nod-'+(options.intel?'x64':'arm64')+'.dmg',alias=${JSON.stringify(`${githubReleases}/latest/download/${manifestName}`)};if(url===alias){if(options.noRelease){process.stdout.write('404');process.exit(0)}const location=options.offRepoRedirect?'https://attacker.invalid/download/nod-v0.2.0/${manifestName}':options.badTag?${JSON.stringify(`${githubReleases}/download/other-v0.2.0/${manifestName}`)}:manifest;writeFileSync(args[args.indexOf('--dump-header')+1],'HTTP/2 302\\r\\nlocation: '+location+'\\r\\n\\r\\n');process.stdout.write('302')}else{const input=url===manifest?'release.json':url===disk?'disk':null;if(!input)stop();copyFileSync(join(root,input),args[args.indexOf('--output')+1]);if(options.targetChanged&&input==='disk'){const path=join(${JSON.stringify(target)},'Contents/Info.plist');const info=JSON.parse(readFileSync(path,'utf8'));info.CFBundleShortVersionString='0.1.1';writeFileSync(path,JSON.stringify(info))}}}
-else if(command==='codesign'){if(options.badSignature&&args.at(-1).includes('mount/'))stop();if(options.missingCertificate&&args.some(value=>value.startsWith('--extract-certificates=')))stop();const extract=args.find(value=>value.startsWith('--extract-certificates='));if(extract)copyFileSync(join(root,options.earlierCertificate&&args.at(-1).endsWith('/Applications/nod.app')?'earlier-certificate':'certificate'),extract.split('=')[1]+'0')}
-else if(command==='hdiutil'){if(args[0]==='attach')cpSync(join(root,'fixture.app'),join(args[args.indexOf('-mountpoint')+1],'Nod.app'),{recursive:true})}
+else if(command==='curl'){const url=args.at(-1),tag='mute-v'+(options.releaseVersion||'0.2.0'),manifest=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/'+${JSON.stringify(manifestName)},disk=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/mute-'+(options.intel?'x64':'arm64')+'.dmg',alias=${JSON.stringify(`${githubReleases}/latest/download/${manifestName}`)};if(url===alias){if(options.noRelease){process.stdout.write('404');process.exit(0)}const location=options.offRepoRedirect?'https://attacker.invalid/download/mute-v0.2.0/${manifestName}':options.badTag?${JSON.stringify(`${githubReleases}/download/other-v0.2.0/${manifestName}`)}:manifest;writeFileSync(args[args.indexOf('--dump-header')+1],'HTTP/2 302\\r\\nlocation: '+location+'\\r\\n\\r\\n');process.stdout.write('302')}else{const input=url===manifest?'release.json':url===disk?'disk':null;if(!input)stop();copyFileSync(join(root,input),args[args.indexOf('--output')+1]);if(options.targetChanged&&input==='disk'){const path=join(${JSON.stringify(target)},'Contents/Info.plist');const info=JSON.parse(readFileSync(path,'utf8'));info.CFBundleShortVersionString='0.1.1';writeFileSync(path,JSON.stringify(info))}}}
+else if(command==='codesign'){if(options.badSignature&&args.at(-1).includes('mount/'))stop();if(options.missingCertificate&&args.some(value=>value.startsWith('--extract-certificates=')))stop();const extract=args.find(value=>value.startsWith('--extract-certificates='));if(extract)copyFileSync(join(root,options.earlierCertificate&&args.at(-1).endsWith('/Applications/mute.app')?'earlier-certificate':'certificate'),extract.split('=')[1]+'0')}
+else if(command==='hdiutil'){if(args[0]==='attach')cpSync(join(root,'fixture.app'),join(args[args.indexOf('-mountpoint')+1],'Mute.app'),{recursive:true})}
 else if(command==='ditto'){if(options.copyFailure){mkdirSync(args[1],{recursive:true});writeFileSync(join(args[1],'partial'),'partial copy');stop()}cpSync(args[0],args[1],{recursive:true})}
 else if(command==='open'){if(existsSync(join(root,'shipit-job'))||existsSync(join(process.env.HOME,'Library/Caches/dev.nod.desktop.ShipIt')))stop();const installed=JSON.parse(readFileSync(join(args[0],'Contents/Resources/app/package.json'),'utf8'));const log=join(root,'launches.json');writeFileSync(log,JSON.stringify([...JSON.parse(readFileSync(log,'utf8')),{args,source:installed.nodBuild.source}]));if(options.launchFailure)stop()}
 else if(command==='mv'){if(existsSync(join(root,'shipit-job')))stop();if(options.swapFailure&&args[0].endsWith('/nod.app')&&args[0].includes('/.nod-install.'))stop();renameSync(args[0],args[1])}
@@ -217,7 +217,7 @@ test('CLI-INSTALL: with no Mute release published, the installer says so and ins
     assert.notEqual(result.status, 0, 'the installer must not report success');
     assert.match(
       result.stderr,
-      /Mute has no published release yet, so there is nothing to install/,
+      /Mute has no published macOS build yet, so there is nothing to install/,
       'the message names the reason instead of blaming the network',
     );
     assert.equal(
@@ -245,7 +245,7 @@ test('CLI-INSTALL: with no signing identity yet, the installer refuses instead o
   }
 });
 
-test('CLI-INSTALL: a Nod app signed with an earlier certificate is replaced by the verified release', async () => {
+test('CLI-INSTALL: a Mute app signed with an earlier certificate is replaced by the verified release', async () => {
   const state = await fixture({ earlierCertificate: true });
   try {
     const result = state.run();
@@ -343,7 +343,7 @@ test('CLI-INSTALL: launch failure keeps the previous Mac app, verified new app a
       await readFile(join(dirname(state.target), backup, 'Previous.app/previous'), 'utf8'),
       'previous app',
     );
-    assert.match(result.stderr, /previous Nod app is preserved/);
+    assert.match(result.stderr, /previous Mute app is preserved/);
   } finally {
     await state.close();
   }
@@ -420,7 +420,7 @@ async function windowsInstall(options = {}) {
     installer: Buffer.from('synthetic Windows installer'),
     runtime: Buffer.from('synthetic Windows runtime pack'),
   };
-  const tag = 'nod-v0.2.0';
+  const tag = 'mute-v0.2.0';
   const url = (name) => `${githubReleases}/download/${tag}/${name}`;
   const entry = (name, value) => ({
     file: name,
@@ -429,7 +429,7 @@ async function windowsInstall(options = {}) {
   });
   const alias = `${githubReleases}/latest/download/release-win32-x64.json`;
   const redirect = options.offRepoRedirect
-    ? 'https://attacker.invalid/releases/download/nod-v0.2.0/release-win32-x64.json'
+    ? 'https://attacker.invalid/releases/download/mute-v0.2.0/release-win32-x64.json'
     : options.badTag
       ? `${githubReleases}/download/other-v0.2.0/release-win32-x64.json`
       : url('release-win32-x64.json');
@@ -443,8 +443,8 @@ async function windowsInstall(options = {}) {
           updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
         }
       : {}),
-    installer: entry('nod-Setup-x64.exe', bytes.installer),
-    runtime: entry('nod-Runtime-win32-x64.tar.gz', bytes.runtime),
+    installer: entry('mute-Setup-x64.exe', bytes.installer),
+    runtime: entry('mute-Runtime-win32-x64.tar.gz', bytes.runtime),
     ...options.manifest,
   };
   const served = { installer: options.installer || bytes.installer, runtime: bytes.runtime };
@@ -473,8 +473,8 @@ async function windowsInstall(options = {}) {
       exitCode: options.exitCode || 0,
       redirects: { [alias]: redirect },
       files: {
-        [url('nod-Setup-x64.exe')]: served.installer.toString('base64'),
-        [url('nod-Runtime-win32-x64.tar.gz')]: served.runtime.toString('base64'),
+        [url('mute-Setup-x64.exe')]: served.installer.toString('base64'),
+        [url('mute-Runtime-win32-x64.tar.gz')]: served.runtime.toString('base64'),
         [url('release-win32-x64.json')]: Buffer.from(JSON.stringify(manifest)).toString('base64'),
       },
     }),
@@ -522,7 +522,7 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
     return
   }
   if (-not $Wait -or -not $PassThru) { throw 'Installer must finish before launch' }
-  $runtime = Join-Path (Split-Path $FilePath) 'nod-Runtime-win32-x64.tar.gz'
+  $runtime = Join-Path (Split-Path $FilePath) 'mute-Runtime-win32-x64.tar.gz'
   Add-Content $env:NOD_LOG "install $ArgumentList runtime=$([IO.File]::Exists($runtime))"
   if ($fixture.exitCode -eq 0) {
     $script:installed = $true
@@ -624,7 +624,7 @@ test(
       { manifest: { version: '0.3.0' } },
       {
         manifest: {
-          runtime: { file: 'nod-Runtime-win32-x64.tar.gz', bytes: 1, sha256: 'b'.repeat(64) },
+          runtime: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: 1, sha256: 'b'.repeat(64) },
         },
       },
       { running: true },

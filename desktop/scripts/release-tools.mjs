@@ -588,7 +588,7 @@ export async function verifyRuntimeRelease(
   const platform = runtimePlatform(env);
   if (
     release.platform !== platform ||
-    !new RegExp(`^nod-Runtime-${platform}-[a-f0-9]{12}\\.tar\\.gz$`).test(
+    !new RegExp(`^mute-Runtime-${platform}-[a-f0-9]{12}\\.tar\\.gz$`).test(
       release.archive?.file || '',
     )
   )

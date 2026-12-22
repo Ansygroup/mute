@@ -430,7 +430,7 @@ test('a version prepared but never published can be prepared again', async (t) =
   const highlights = '## Synthetic update\n\nUpdates now finish correctly.';
   await prepareRelease(f.root, '0.1.0', highlights);
   f.commit();
-  f.git('tag', 'nod-v0.1.0');
+  f.git('tag', 'mute-v0.1.0');
   for (const failed of ['0.1.1', '0.1.2']) {
     await writeFile(join(f.root, 'desktop/main.mjs'), `export const attempt = '${failed}';\n`);
     f.commit();
@@ -459,7 +459,7 @@ test('release videos are optional and attached videos stay bound to the reviewed
   const pending = await readFile(manifestPath, 'utf8');
   for (const url of [
     'http://github.com/user-attachments/assets/11111111-1111-4111-8111-111111111111',
-    'https://github.com/owner/repo/releases/download/nod-v0.1.0/video.mp4',
+    'https://github.com/owner/repo/releases/download/mute-v0.1.0/video.mp4',
     syntheticVideoUrl + '?token=synthetic',
     syntheticVideoUrl + '\nUnreviewed text',
     syntheticVideoUrl.replace('github.com', 'user:password@github.com'),
@@ -492,7 +492,7 @@ test('release videos are optional and attached videos stay bound to the reviewed
   );
   f.commit();
   await promisify(execFile)(process.execPath, [script, '--check'], { cwd: f.root });
-  f.git('tag', 'nod-v0.1.0');
+  f.git('tag', 'mute-v0.1.0');
   await writeFile(join(f.root, 'desktop/main.mjs'), 'export const improved = true;\n');
   f.commit();
   const next = await prepareRelease(f.root, '0.1.1', highlights);
@@ -524,14 +524,14 @@ test('automatic patches release unchanged source and bind generated notes across
   const f = await releaseRepository(t);
   await prepareRelease(f.root, '0.1.0');
   const source = f.commit();
-  f.git('tag', 'nod-v0.1.0');
-  const releases = [{ tag_name: 'nod-v0.1.0', draft: false }];
+  f.git('tag', 'mute-v0.1.0');
+  const releases = [{ tag_name: 'mute-v0.1.0', draft: false }];
   const highlights = '## Synthetic update\n\nTry the updated installer.';
   const plan = automaticRelease(f.root, releases, 'synthetic/nod', highlights);
   plan.video = { url: syntheticVideoUrl, releaseSha256: releaseVideoDigest(plan) };
   assert.equal(plan.version, '0.1.1');
   assert.equal(plan.source, source);
-  assert.equal(plan.previousTag, 'nod-v0.1.0');
+  assert.equal(plan.previousTag, 'mute-v0.1.0');
   assert.equal(plan.highlights, highlights);
   assert.equal(f.git('status', '--porcelain'), '');
   const path = join(f.root, 'release-plan.json');
@@ -582,12 +582,12 @@ test('automatic patches resume the matching draft and never reuse an occupied or
   const f = await releaseRepository(t);
   await prepareRelease(f.root, '0.1.0');
   f.commit();
-  f.git('tag', 'nod-v0.1.0');
+  f.git('tag', 'mute-v0.1.0');
   await writeFile(join(f.root, 'desktop/main.mjs'), 'export const updated = true;\n');
   const source = f.commit();
-  const published = { tag_name: 'nod-v0.1.0', draft: false };
+  const published = { tag_name: 'mute-v0.1.0', draft: false };
   const pending = {
-    tag_name: 'nod-v0.1.1',
+    tag_name: 'mute-v0.1.1',
     draft: true,
     target_commitish: source,
     body: `Source: https://github.com/synthetic/nod/commit/${source}`,
@@ -598,15 +598,15 @@ test('automatic patches resume the matching draft and never reuse an occupied or
   );
   const stale = { ...pending, target_commitish: '0'.repeat(40) };
   assert.equal(automaticRelease(f.root, [published, stale], 'synthetic/nod').version, '0.1.2');
-  f.git('tag', 'nod-v0.1.2');
+  f.git('tag', 'mute-v0.1.2');
   assert.equal(automaticRelease(f.root, [published, stale], 'synthetic/nod').version, '0.1.3');
-  f.git('tag', 'nod-v0.1.1');
+  f.git('tag', 'mute-v0.1.1');
   assert.equal(
     automaticRelease(f.root, [published, { ...pending, draft: false }], 'synthetic/nod').version,
     '0.1.3',
   );
   assert.throws(() =>
-    automaticRelease(f.root, [{ tag_name: 'nod-v9.0.0', draft: false }], 'synthetic/nod'),
+    automaticRelease(f.root, [{ tag_name: 'mute-v9.0.0', draft: false }], 'synthetic/nod'),
   );
 });
 
@@ -634,13 +634,13 @@ test('release recovery binds normal and automatic builds to their original run a
         let version = '0.1.0';
         let planBytes;
         if (automatic) {
-          f.git('tag', 'nod-v0.1.0');
+          f.git('tag', 'mute-v0.1.0');
           await writeFile(join(f.root, 'desktop/main.mjs'), 'export const next = true;\n');
           source = f.commit();
           version = '0.1.1';
           const plan = automaticRelease(
             f.root,
-            [{ tag_name: 'nod-v0.1.0', draft: false }],
+            [{ tag_name: 'mute-v0.1.0', draft: false }],
             'synthetic/nod',
             legacy ? undefined : highlights,
           );
@@ -716,7 +716,7 @@ test('release recovery binds normal and automatic builds to their original run a
           if (platform.startsWith('darwin-'))
             await writeFile(
               join(dirname(path), 'runtime-release.json'),
-              JSON.stringify({ releaseTag: automatic ? 'nod-v0.1.0' : `nod-v${version}` }),
+              JSON.stringify({ releaseTag: automatic ? 'mute-v0.1.0' : `mute-v${version}` }),
             );
         }
         const expected = {
@@ -923,7 +923,7 @@ async function releaseFixture(
     publish = false,
     plan = false,
     runtimeRepository = 'synthetic/nod',
-    diskName = 'nod-arm64.dmg',
+    diskName = 'mute-arm64.dmg',
     updateSourceUrl,
     automatic = false,
     highlights = '## Synthetic update\n\nTry the updated installer.',
@@ -942,9 +942,9 @@ async function releaseFixture(
     fileURLToPath(new URL('../../.github/scripts/prepare-desktop-release.mjs', import.meta.url)),
     join(scripts, 'prepare-desktop-release.mjs'),
   );
-  await mkdir(join(root, 'deployment/n8n'), { recursive: true });
-  await writeFile(join(root, 'deployment/n8n/install.sh'), 'exit 0\n');
-  await writeFile(join(root, 'deployment/n8n/install.ps1'), 'Write-Output "Synthetic"\n');
+  await mkdir(join(root, 'deployment/release'), { recursive: true });
+  await writeFile(join(root, 'deployment/release/install.sh'), 'exit 0\n');
+  await writeFile(join(root, 'deployment/release/install.ps1'), 'Write-Output "Synthetic"\n');
   if (plan) {
     const { runtimeInputs } = await import('../scripts/runtime-inputs.mjs');
     const input = await runtimeInputs();
@@ -983,7 +983,7 @@ async function releaseFixture(
   let source = f.commit();
   const baseline = source;
   if (automatic) {
-    f.git('tag', 'nod-v0.1.0');
+    f.git('tag', 'mute-v0.1.0');
     await writeFile(join(root, 'desktop/main.mjs'), 'export const next = true;\n');
     source = f.commit();
   }
@@ -1018,8 +1018,8 @@ async function releaseFixture(
     : digest('Synthetic runtime inputs');
   const runtimeTag = `runtime-darwin-arm64-${fingerprint}`;
   const version = automatic ? '0.1.1' : '0.1.0';
-  const appTag = `nod-v${version}`;
-  const name = `nod-Runtime-darwin-arm64-${digest('Synthetic runtime files').slice(0, 12)}.tar.gz`;
+  const appTag = `mute-v${version}`;
+  const name = `mute-Runtime-darwin-arm64-${digest('Synthetic runtime files').slice(0, 12)}.tar.gz`;
   const release = {
     version: 1,
     platform: 'darwin-arm64',
@@ -1043,7 +1043,7 @@ async function releaseFixture(
   };
   const disk = Buffer.from('Synthetic signed disk image');
   const update = Buffer.from('Synthetic signed application ZIP');
-  const updateName = 'nod-arm64.zip';
+  const updateName = 'mute-arm64.zip';
   const feed = {
     url: `https://github.com/synthetic/nod/releases/download/${appTag}/${updateName}`,
     name: `Mute ${version}`,
@@ -1086,9 +1086,9 @@ async function releaseFixture(
     runtimeRepository,
     releases: automatic
       ? {
-          'nod-v0.1.0': {
+          'mute-v0.1.0': {
             id: 100,
-            tag_name: 'nod-v0.1.0',
+            tag_name: 'mute-v0.1.0',
             target_commitish: baseline,
             draft: false,
             assets: [],
@@ -1207,7 +1207,7 @@ save();
   await writeFile(
     network,
     String.raw`import { readFileSync, writeFileSync } from 'node:fs';
-import { checkRedirect, checkRequest, releaseResponse } from ${JSON.stringify(new URL('../../deployment/n8n/desktop-releases.mjs', import.meta.url).href)};
+import { checkRedirect, checkRequest, releaseResponse } from ${JSON.stringify(new URL('../../deployment/release/desktop-releases.mjs', import.meta.url).href)};
 const broker = (state, url, source) => {
   const path = url.pathname.slice(new URL(source).pathname.length + 1).split('/');
   const params = path[0] === 'tags' ? { tag: path[1] } : Object.fromEntries([['releaseId', path[1]], ['assetId', path[3]], ['filename', path[4]]].filter(([, value]) => value !== undefined));
@@ -1470,7 +1470,7 @@ test('automatic delivery requires current exact-main CI and publishes only its c
   assert.equal(published.releases[f.appTag].prerelease, false);
   assert.equal(published.releases[f.runtimeTag], undefined);
   assert.equal(published.created, 1);
-  assert.deepEqual(published.releases['nod-v0.1.0'], initial.releases['nod-v0.1.0']);
+  assert.deepEqual(published.releases['mute-v0.1.0'], initial.releases['mute-v0.1.0']);
   f.git('tag', f.appTag);
   await assert.rejects(f.invoke('plan', true, { APPLE_CONFIGURED: 'false' }));
   await assert.rejects(f.invoke('plan'), /release video does not match/);
@@ -1753,7 +1753,7 @@ test('all four checked bundles publish together as one regular Mute release', as
         })
       ).stdout,
     ).fingerprint;
-    const linuxRuntimeArchiveName = `nod-Runtime-linux-x64-${linuxRuntimeId.slice(0, 12)}.tar.gz`;
+    const linuxRuntimeArchiveName = `mute-Runtime-linux-x64-${linuxRuntimeId.slice(0, 12)}.tar.gz`;
     const linuxRuntime = {
       version: 1,
       platform: 'linux-x64',
@@ -1778,11 +1778,11 @@ test('all four checked bundles publish together as one regular Mute release', as
       'update.json',
       'SHA256SUMS',
       'signing.cer',
-      'nod-arm64.dmg',
-      'nod-arm64.zip',
+      'mute-arm64.dmg',
+      'mute-arm64.zip',
     ];
     for (const directory of [arm, intel, windows]) await mkdir(directory, { recursive: true });
-    const reusedTag = 'nod-v0.0.9';
+    const reusedTag = 'mute-v0.0.9';
     const armRuntime = reusedRuntime
       ? {
           ...f.release,
@@ -1817,8 +1817,8 @@ test('all four checked bundles publish together as one regular Mute release', as
       ...f.metadata,
       platform: 'darwin-x64',
       runtime: { fingerprint, id: runtime.id, archive: runtime.archive },
-      disk: { ...f.metadata.disk, file: 'nod-x64.dmg' },
-      update: { ...f.metadata.update, file: 'nod-x64.zip' },
+      disk: { ...f.metadata.disk, file: 'mute-x64.dmg' },
+      update: { ...f.metadata.update, file: 'mute-x64.zip' },
     };
     await writeFile(join(intel, 'release.json'), JSON.stringify(metadata));
     await writeFile(join(intel, 'runtime-release.json'), JSON.stringify(runtime));
@@ -1828,12 +1828,12 @@ test('all four checked bundles publish together as one regular Mute release', as
     );
     await writeFile(
       join(intel, 'SHA256SUMS'),
-      `${metadata.disk.sha256}  nod-x64.dmg\n${metadata.update.sha256}  nod-x64.zip\n`,
+      `${metadata.disk.sha256}  mute-x64.dmg\n${metadata.update.sha256}  mute-x64.zip\n`,
     );
     for (const [old, next] of [
       ['signing.cer', 'signing.cer'],
-      ['nod-arm64.dmg', 'nod-x64.dmg'],
-      ['nod-arm64.zip', 'nod-x64.zip'],
+      ['mute-arm64.dmg', 'mute-x64.dmg'],
+      ['mute-arm64.zip', 'mute-x64.zip'],
     ])
       await copyFile(join(arm, old), join(intel, next));
     await mkdir(join(f.assets, 'x64'), { recursive: true });
@@ -1879,11 +1879,15 @@ test('all four checked bundles publish together as one regular Mute release', as
       updateSourceUrl: f.metadata.updateSourceUrl,
       signing: { mode: 'artifact-signing' },
       installer: {
-        file: 'nod-Setup-x64.exe',
+        file: 'mute-Setup-x64.exe',
         bytes: installer.length,
         sha256: f.digest(installer),
       },
-      runtime: { file: 'nod-Runtime-win32-x64.tar.gz', bytes: pack.length, sha256: f.digest(pack) },
+      runtime: {
+        file: 'mute-Runtime-win32-x64.tar.gz',
+        bytes: pack.length,
+        sha256: f.digest(pack),
+      },
     };
     await writeFile(join(windows, win.installer.file), installer);
     await writeFile(join(windows, win.runtime.file), pack);
@@ -1952,18 +1956,18 @@ test('all four checked bundles publish together as one regular Mute release', as
       const linuxRuntimePath = join(linuxRuntimeDirectory, 'runtime-release.json');
       await writeFile(
         linuxRuntimePath,
-        JSON.stringify({ ...linuxRuntime, url: linuxRuntime.url.replace(f.appTag, 'nod-v0.0.1') }),
+        JSON.stringify({ ...linuxRuntime, url: linuxRuntime.url.replace(f.appTag, 'mute-v0.0.1') }),
       );
       await assert.rejects(f.invoke('draft-all'), /Linux runtime descriptor does not match/);
       assert.equal((await f.readState()).created, 0);
       await writeFile(linuxRuntimePath, JSON.stringify(linuxRuntime));
-      assert(subjects.includes('nod-install.sh'));
-      assert(subjects.includes('nod-install.ps1'));
-      await writeFile(join(intel, 'nod-x64.zip'), 'Corrupt Intel ZIP');
+      assert(subjects.includes('mute-install.sh'));
+      assert(subjects.includes('mute-install.ps1'));
+      await writeFile(join(intel, 'mute-x64.zip'), 'Corrupt Intel ZIP');
       await assert.rejects(f.invoke('draft-all'));
       assert.equal((await f.readState()).created, 0);
       assert.equal((await f.readState()).releases[f.appTag], undefined);
-      await copyFile(join(arm, 'nod-arm64.zip'), join(intel, 'nod-x64.zip'));
+      await copyFile(join(arm, 'mute-arm64.zip'), join(intel, 'mute-x64.zip'));
       await writeFile(
         join(windows, windowsManifest),
         JSON.stringify({
@@ -1974,10 +1978,10 @@ test('all four checked bundles publish together as one regular Mute release', as
       await assert.rejects(f.invoke('draft-all'), /Windows runtime does not match/);
       await writeFile(join(windows, windowsManifest), JSON.stringify(windowsRuntime));
       for (const name of [
-        'nod-arm64.dmg',
-        'nod-arm64.zip',
-        'nod-x64.dmg',
-        'nod-x64.zip',
+        'mute-arm64.dmg',
+        'mute-arm64.zip',
+        'mute-x64.dmg',
+        'mute-x64.zip',
         win.installer.file,
         win.runtime.file,
         'nod-linux-x64.flatpak',
@@ -2069,9 +2073,9 @@ test('all four checked bundles publish together as one regular Mute release', as
       Array(isPublic ? 2 : 4).fill(f.appTag),
     );
     for (const name of [
-      'nod-arm64.dmg',
-      'nod-x64.dmg',
-      'nod-Setup-x64.exe',
+      'mute-arm64.dmg',
+      'mute-x64.dmg',
+      'mute-Setup-x64.exe',
       'release-linux-x64.json',
       'SHA256SUMS-linux-x64',
       'nod-linux-x64.flatpak',
@@ -2079,8 +2083,8 @@ test('all four checked bundles publish together as one regular Mute release', as
       ...(!reusedRuntime ? [runtime.archive.file, f.release.archive.file] : []),
       win.runtime.file,
       windowsManifest,
-      'nod-install.sh',
-      'nod-install.ps1',
+      'mute-install.sh',
+      'mute-install.ps1',
     ])
       assert(completed.releases[f.appTag].assets.some((asset) => asset.name === name));
     if (isPublic && !updateSourceUrl) {
@@ -2138,26 +2142,28 @@ test('a reused Windows runtime must match its published manifest and asset diges
     asset = { digest: f.digest(pack), size: pack.length },
   ) => {
     const state = await f.readState();
-    state.releases['nod-v0.0.9'] = {
+    state.releases['mute-v0.0.9'] = {
       id: 90,
-      tag_name: 'nod-v0.0.9',
+      tag_name: 'mute-v0.0.9',
       draft,
       assets: [
         { name, size: 1, digest: `sha256:${f.digest(JSON.stringify(manifest))}` },
         {
-          name: 'nod-Runtime-win32-x64.tar.gz',
+          name: 'mute-Runtime-win32-x64.tar.gz',
           size: asset.size,
           digest: `sha256:${asset.digest}`,
         },
       ],
     };
-    state.contents[`nod-v0.0.9/${name}`] = Buffer.from(JSON.stringify(manifest)).toString('base64');
-    state.contents['nod-v0.0.9/nod-Runtime-win32-x64.tar.gz'] = bytes.toString('base64');
+    state.contents[`mute-v0.0.9/${name}`] = Buffer.from(JSON.stringify(manifest)).toString(
+      'base64',
+    );
+    state.contents['mute-v0.0.9/mute-Runtime-win32-x64.tar.gz'] = bytes.toString('base64');
     await f.writeState(state);
   };
   const reuse = () =>
     f.invoke('reuse-windows-runtime', false, {
-      NOD_WINDOWS_RUNTIME_TAG: 'nod-v0.0.9',
+      NOD_WINDOWS_RUNTIME_TAG: 'mute-v0.0.9',
       NOD_WINDOWS_RUNTIME_FINGERPRINT: fingerprint,
     });
   const assets = join(f.root, '.local/windows-runtime-assets');

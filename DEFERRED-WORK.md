@@ -4,31 +4,53 @@ Changes that are decided but not done yet, so they stay decisions rather than ov
 
 ## Rename the environment variables
 
-The `NOD_*` settings in `.env.example` (109 distinct names, for example `NOD_VAULT_KEY`, `NOD_DATA_ROOT`, `NOD_SERVER_TOKEN`) and the identifiers they feed still carry the upstream name: the `dev.nod.vault` Keychain item, the `nod-local-workspace` and `nod-browser` containers, the `nod://open` protocol, the `nod-v*` release tags, and `nod.n8n.io`.
+The application reads `MUTE_*` as the supported name and still accepts `NOD_*` as a deprecated
+alias: `src/shared/env-namespace.mjs` publishes each name under the other on the way in, the
+supported name wins when both are set, and an old name prints one warning that names both. No
+`NOD_` path was removed.
 
-Renaming any of them breaks an existing `.env`, an existing data folder, or an installed app that registers the protocol, so it needs its own change with a migration path: read the old name, warn once, write the new one. Until then, documentation uses the names that the code actually reads.
+What still carries the upstream name:
+
+- the deployment layer, which reads its own environment before the app starts: `compose.yaml`, the
+  Dockerfiles, `deployment/self-host/` and `scripts/start.mjs`. `NOD_DATA_ROOT`,
+  `NOD_POSTGRES_PASSWORD`, `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY`, `NOD_BROWSER_CPUS` and
+  `NOD_WORKSPACE_CPUS` keep their old name in `.env` until those files accept `MUTE_` too.
+- the identifiers: the `dev.nod.vault` Keychain item, the `nod-local-workspace` and `nod-browser`
+  containers, the `nod://open` protocol, the `dev.nod.desktop` bundle id, the `nod` executable and
+  the `nodBuild.*` package keys. Each breaks an existing install, data folder or registered
+  protocol when it changes, so it needs its own change with a migration path.
+- the Linux packages: `desktop/rpm/nod.spec` and `nod-linux-x64.rpm`, which the update feed still
+  names, and the `io.n8n.Nod.*` Flatpak manifests beside the `io.mute.mute.*` ones, which
+  `desktop/scripts/linux-release.mjs` still builds into `nod-linux-x64.flatpak`. The macOS and
+  Windows release assets are `mute-*` and their tags are `mute-v*`.
 
 ## Desktop releases and signing
 
-There is no published desktop build, and no signing identity of this project's own. The release guide in `docs/src/content/docs/contribute/desktop-releases.mdx` describes the upstream release process; none of it runs for this repository yet.
+Desktop builds are published on this repository's releases page, Windows x64 only so far:
+`mute-Setup-x64.exe`, `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`,
+`release-win32-x64.json` and `SHA256SUMS`. They are unsigned - `signing.mode` is `unsigned` and
+`deployment/release/signing.txt` is empty.
 
-## The installer scripts download upstream releases
+Both scripted installers refuse a build they cannot verify, so they stop with a plain message until
+a signing identity of this project's own exists and its certificate hash is pinned in
+`signing.txt`. There is no macOS build yet, so `install.sh` has nothing to fetch.
 
-`deployment/release/install.sh` and `deployment/release/install.ps1` fetch
-`https://github.com/n8n-io/nod/releases`, so anyone running them installs the
-upstream build rather than this one. They stay as they are until this
-repository publishes its own releases: pointing them at `Ansygroup/mute` now
-would make both scripts fail for everyone instead of installing the wrong
-build. Moving them is part of the first release, not before it.
+The release guide `docs/src/content/docs/contribute/desktop-releases.mdx`, linked from `AGENTS.md`
+and `desktop/README.md`, is not in the repository.
 
-A link change alone cannot work: `install.sh` pins n8n's signing certificate
-(`certificate='82e4c9de…1e2d'`, checked against the app and against
-`signing.certificateSha256` in the release manifest), and `install.ps1` matches
-the download URL against a regular expression containing `n8n-io/nod` and
-requires `signing.mode` to be `artifact-signing`. Both also carry an
-`internal.users.n8n.cloud` webhook as the update source. The scripts need a
-published release, a signing identity of this project's own and an updated
-pinned certificate before any of those strings can change.
+## The Windows in-app updater still expects the old asset names
+
+`desktop/main/updates.mjs` reads `release-win32-x64.json` from this repository's releases and hands
+the candidate to `stageWindowsUpdate` in `desktop/runtime/windows.mjs`, which refuses it unless
+`installer.file` is `nod-Setup-x64.exe` and `runtime.file` is `nod-Runtime-win32-x64.tar.gz`. Every
+published release names those files `mute-Setup-x64.exe` and `mute-Runtime-win32-x64.tar.gz`, so the
+staged update throws `The Mute update is invalid.`
+
+The rename has to happen in one change with the packer and the Windows acceptance scripts:
+`desktop/scripts/runtime-pack.mjs`, `desktop/scripts/release-tools.mjs`,
+`desktop/scripts/check-windows.mjs`, `desktop/scripts/check-windows-startup.mjs`,
+`desktop/scripts/check-windows-updates.mjs` and the fixtures in `desktop/test/settings.test.mjs` and
+`desktop/test/runtime-assets.test.mjs` all still use the old names.
 
 ## The initiative layer's separate queue (design D2) - done
 

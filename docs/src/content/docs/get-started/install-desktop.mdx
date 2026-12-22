@@ -7,7 +7,7 @@ sidebar:
 
 import { Steps } from '@astrojs/starlight/components';
 
-Mute is a fork of Nod. This repository publishes no desktop builds: there is no Mac DMG, no Windows installer and no Flatpak bundle to download, and no release assets to check. Nothing here installs itself or updates itself.
+Mute publishes a Windows desktop build on its [releases page](https://github.com/Ansygroup/mute/releases): a `mute-Setup-x64.exe` installer, the runtime pack it needs beside it, a `release-win32-x64.json` manifest and `SHA256SUMS`. The builds are unsigned today, so Windows warns before it runs one, and the scripted installers in `deployment/release/` refuse a build they cannot verify. There is no macOS build and no Flatpak bundle yet.
 
 Two paths work today.
 
@@ -41,7 +41,7 @@ Either way you need Node.js 24.21.0 or newer, pnpm 10.34.5 through Corepack, Git
 
 ## Linux
 
-No Flatpak bundle is published for this repository. The Flatpak app id `io.mute.mute`, the `nod` package name and the release files belong to the Nod project, so installing them gives you upstream Nod, not this fork. On Linux, use [Install from source](/get-started/install-from-source/), which runs the same way on any distribution that has Docker. A local model, if you use one, needs hardware virtualization and access to `/dev/kvm` for the workspace container.
+No Flatpak bundle is published for this repository yet. On Linux, use [Install from source](/get-started/install-from-source/), which runs the same way on any distribution that has Docker. A local model, if you use one, needs hardware virtualization and access to `/dev/kvm` for the workspace container.
 
 ## Keep Mute running
 
@@ -55,14 +55,14 @@ If you run Mute on a laptop, a scheduled task only runs while the machine is awa
 
 ## Update Mute
 
-Stop Mute, pull the new code, and start it again. `pnpm start` reinstalls dependencies when they changed and rebuilds the web app.
+For a source install, stop Mute, pull the new code, and start it again. `pnpm start` reinstalls dependencies when they changed and rebuilds the web app.
 
 ```sh title="Terminal"
 git pull
 pnpm start
 ```
 
-There is no in-app updater, because there is no installed app to update.
+A Windows desktop build updates itself from this repository's releases, once a release it can verify is published.
 
 ## Where your data lives
 

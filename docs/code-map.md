@@ -24,6 +24,8 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 - `scripts/start.mjs` — `pnpm dev` / `pnpm start`: prepares the local Postgres and environment, then runs the server.
 - `src/server/index.ts` — process entry. `createDefaultAdapters(process.env, computer)` then `createApplication(...)`; Vite middleware in dev, `@fastify/static` plus SPA fallback in production; SIGINT/SIGTERM shutdown closes the app and the pool; desktop handshake over `parentPort` (`nod-starting`, `nod-runtime`, `nod-ready`).
 - `src/server/config.ts` — env contract: `NOD_DATA_ROOT` (default `.local`), `DATABASE_URL`, `NOD_WEB_ROOT` (default `dist/web`), `NOD_DESKTOP`, `NOD_DESKTOP_OWNER_ID`, `NOD_DESKTOP_AUTH_TOKEN`, `NOD_ENVIRONMENT`; owner id is `local-development` unless desktop.
+- `src/server/env.ts` — the one place a process applies the environment namespace: `dotenv`, then `applyEnvNamespace(process.env)`, so a deprecated `NOD_*` name is announced once before any setting is read.
+- `src/shared/env-namespace.mjs` — `MUTE_*` and `NOD_*` as two names for one setting: each is published under the other, the supported name wins when both are set, and an old name warns once, naming both.
 - `src/server/composition.ts` — 3654 lines. `createDefaultAdapters` (380) picks every provider; `createApplication` (831) builds services and routes. AGENTS.md makes this the only place that selects providers.
 - `src/server/db.ts` — pool, `initializeDatabase()` (threads, turns, messages, artifacts, approvals, preferences, permission rules, card offers and interactions, tool usage, turn events, feedback drafts, model call traces).
 - `src/server/locks.ts` — `nod_locks` table and helpers.
@@ -35,7 +37,7 @@ Layout: `src/server` (product policy, HTTP, state), `src/runtime` (prompt, tool 
 
 **Stores.** `nod_locks`, `private_objects` (see §5), plus the tables owned by each module in §14.
 
-**Gaps.** `createApplication` is 3654 lines and holds ordering knowledge nothing tests directly. The `DEFERRED-WORK.md` env-rename item applies to every `NOD_*` name above.
+**Gaps.** `createApplication` is 3654 lines and holds ordering knowledge nothing tests directly. Every name above is read under both its `MUTE_*` and its `NOD_*` name; the deployment layer still interpolates the old names, which is the `DEFERRED-WORK.md` item.
 
 ---
 
@@ -398,7 +400,7 @@ It is a queue rule rather than a call-site rule on purpose: a fourth internal ca
 
 **Wiring** (verified). `src/server/index.ts` reads `NOD_DESKTOP` through `config.ts`, which validates the loopback host, an absolute data root and a 43+ character `NOD_DESKTOP_AUTH_TOKEN`. The server receives its environment from the parent over `parentPort` (`nod-runtime`) and posts `nod-ready` with the listening port. `src/server/computer-readiness.ts` reports readiness, and `/api/desktop/status` exposes it.
 
-**Gaps.** `DEFERRED-WORK.md`: there is no published desktop build and no signing identity of this project's own. The release guide it names, `docs/src/content/docs/contribute/desktop-releases.mdx`, is not in the repository, and `AGENTS.md:21` and `desktop/README.md:7` link to the same missing file (checked with `git ls-files`); the release tooling that does exist is `deployment/n8n/desktop-releases.mjs` and `.github/scripts/desktop-release*.mjs`. Product strings still say Nod (`productName: "Nod"`, `nod://open`, `dev.nod.vault`).
+**Gaps.** There is no signing identity of this project's own: desktop builds are published for Windows x64 and unsigned, and both scripted installers refuse a build they cannot verify (`DEFERRED-WORK.md`). The release guide they name, `docs/src/content/docs/contribute/desktop-releases.mdx`, is not in the repository, and `AGENTS.md:21` and `desktop/README.md:7` link to the same missing file (checked with `git ls-files`); the release tooling that does exist is `deployment/n8n/desktop-releases.mjs` and `.github/scripts/desktop-release*.mjs`. Product strings say Mute (`productName: "Mute"`); the identifiers still say nod (`nod://open`, `dev.nod.vault`).
 
 ---
 
@@ -528,9 +530,10 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 
 **Decided but not done** (`DEFERRED-WORK.md`, verified):
 
-1. Rename the `NOD_*` env names (109 in `.env.example`), the `dev.nod.vault` Keychain item, the `nod-local-workspace` and `nod-browser` containers, `nod://open`, the `nod-v*` tags and `nod.n8n.io`. Needs its own migration path.
-2. Desktop releases and signing: no published build, no signing identity of this project's own.
-3. `deployment/n8n/install.sh` (line 7: `releases='https://github.com/n8n-io/nod/releases'`) and `install.ps1` still install the upstream build and pin n8n's certificate.
+1. Finish the rename of the `NOD_*` env names. The application reads `MUTE_*` and still accepts `NOD_*` as a deprecated alias, one warning per old name (`src/shared/env-namespace.mjs`); the deployment layer (`compose.yaml`, the Dockerfiles, `deployment/self-host/`, `scripts/start.mjs`) still interpolates the old names.
+2. The identifiers keep the old name and need their own migration: the `dev.nod.vault` Keychain item, the `nod-local-workspace` and `nod-browser` containers, `nod://open`, `dev.nod.desktop`, the `nodBuild.*` keys and the Linux RPM (`nod-linux-x64.rpm`).
+3. Desktop releases: Windows x64 builds are published and unsigned, so both scripted installers refuse them until a signing identity exists and its certificate hash is pinned in `deployment/release/signing.txt`. There is no macOS build yet.
+4. The Windows in-app updater still expects `nod-Setup-x64.exe` and `nod-Runtime-win32-x64.tar.gz` while every release names those files `mute-*`, so staging an update throws.
 
 **Measured 2026-12-16: six capabilities, and what the wall actually was.** Each was exercised through the app
 on the free tier with a real fixture and its real output kept: a 623-byte PDF, a Word document, an MP3, an MP4,
@@ -567,7 +570,7 @@ failed, not from the sentence the model used to describe it.
 - `docs/src/content/docs/contribute/desktop-releases.mdx` is linked from `AGENTS.md:21`, `DEFERRED-WORK.md:13` and `desktop/README.md:7` but is not in the repository. All three links sit outside the Astro content tree, so the docs site build (which fails on a broken link) probably does not catch them; `unverified` whether any check does.
 - No migrations: the schema is inline `CREATE TABLE IF NOT EXISTS` plus `ALTER TABLE ... IF NOT EXISTS` across about 30 modules, so a table's history lives only in git.
 - `composition.ts` (3654 lines) and `thread.ts` (3626 lines) carry ordering and failure knowledge that no test names.
-- The `docs/` site still describes upstream (`nod.n8n.io`, `n8n-io/nod`) while the product strings in code say Nod and the repository is called Mute.
+- The `docs/` site describes Mute. `docs/upstream.md` and `NOTICE` still name the upstream project, which is the attribution the licence requires.
 - `tests/` is flat, 245 files, with no mapping from subsystem to test file.
 
 **Not verified in this pass** (do not treat as true): proactivity thresholds and how often `proactivity.ts` interrupts; `deployment/neko/` versus `browser-neko.ts`; which providers are desktop only; the curator's per-turn cost; anything in `src/server/integrations.ts` beyond its routes and tables; the full body of `channels.ts`; every weight figure in §16 that is listed there as not measured.
@@ -858,8 +861,8 @@ Twenty commits since `09eb2440`. The finding that matters most is that yesterday
 - **Visible names are Mute; the identity is still nod.** Every message the two installers print says
   Mute (`deployment/release/install.sh`, `deployment/release/install.ps1`), while the internal
   identity keeps its value until a migration happens on its own: `pgrep -x nod`, `dev.nod.desktop`,
-  the `nodBuild.*` keys, `Contents/MacOS/nod`, and the `/Applications/Nod.app` path. A name the owner
-  reads is text; a name the system resolves is a definition, and the two move separately.
+  the `nodBuild.*` keys and `Contents/MacOS/nod`. A name the owner reads is text; a name the system
+  resolves is a definition, and the two move separately.
 
 ---
 
@@ -945,7 +948,7 @@ Thirteen commits since `9e7fe290`, nine files added. Two of the additions are su
 
 **The browser asks a cold daemon three times before calling it unresponsive.** `src/providers/agent-browser/index.ts:889-900`: `const attempts = 3`, a loop that waits `attempt * 1_000` ms between tries and logs `[browser] start attempt n/3: the daemon returned no JSON yet, waiting for it to finish starting`, failing only at `attempt >= 3`. The retry is logged rather than silent, because a silent retry hides the thing the line exists to make visible.
 
-**The installer has no signing identity and says so.** `deployment/release/install.sh:16` reads the expected certificate hash from `signing.txt` beside the script, and `:201` refuses outright while it is empty: "Mute has no signing identity yet, so a download cannot be verified. Build it from source". `:202` compares the release manifest's `signing.certificateSha256` with that file. `signing.txt` is added empty, and the FIRST-RELEASE TASK note says to fill it in the release that first publishes a signed Mute build. Two messages in the macOS path (`:102-103`) still say "Nod signing certificate", which is the naming gap §15 already carries.
+**The installer has no signing identity and says so.** `deployment/release/install.sh:16` reads the expected certificate hash from `signing.txt` beside the script, and `:201` refuses outright while it is empty: "Mute has no signing identity yet, so a download cannot be verified. Build it from source". `:202` compares the release manifest's `signing.certificateSha256` with that file. `signing.txt` is added empty, and the FIRST-RELEASE TASK note says to fill it in the release that first publishes a signed Mute build. Every message it prints says Mute.
 
 **The container base images come from Google's mirror.** `Dockerfile.browser` and `Dockerfile.workspace` now pull `mirror.gcr.io/library/...` instead of `public.ecr.aws/docker/library/...`, after the registry rate-limited the build. The node digest is unchanged (`sha256:d6aa754f…`); the rust digest differs because it is the mirror's copy of the same tag.
 
@@ -1151,7 +1154,7 @@ Fifty-nine commits since `2776492a`, 85 files added. The one that matters is tha
 
 **A vendored renderer, measured (#886).** `skills/explainer-video/` is a whole renderer checked in: `engine/core/` (render, audio, MCP studio, three.js runtimes), `render.mjs`, `NOTICE`, `LICENSE`. Its own measurement is in `SKILL.md`: one rendered minute costs about 19.5 minutes of wall clock on the machine it was measured on (4.000 s of 1920x1080 at 30 fps in 78.164 s, 120 frames, style `3d-globe-network`), which is why it runs as a background job. No model call and no key.
 
-**The product is Mute, and its assets say so (#950).** `desktop/assets/nod-*` are deleted and `mute-*` added (macOS png and svg, a Windows `.ico`), the docs assets gained `mute-lockup.svg` and `mute-lockup-dark.svg`, `src/web/components/brand.tsx` renders the mark and the word, and the Windows installer registers under Mute with Ansy Group as publisher. The repository's own strings still say Nod in places, which §15 already carries as a known gap.
+**The product is Mute, and its assets say so (#950).** `desktop/assets/nod-*` are deleted and `mute-*` added (macOS png and svg, a Windows `.ico`), the docs assets gained `mute-lockup.svg` and `mute-lockup-dark.svg`, `src/web/components/brand.tsx` renders the mark and the word, and the Windows installer registers under Mute with Ansy Group as publisher. The installers, the security policy and the product documentation now say Mute; the identifiers and the Windows update staging keep the old names, which §15 carries as a known gap.
 
 **Three more roads in the free-tier chain, each gated by its own policy.** `src/server/free-tier/providers.ts`: `experiential` (`:216-230`) is OpenAI-compatible with `trainingPolicy: 'yes'`, so it is never a silent fallback — `silentFallbackModels` drops every provider whose policy is `yes`, and it is reached only as an explicit step behind the keyed roads that do not train; `cohere` (`:261-274`) is the same policy and `devOnly: true`, with the trial's own numbers (1,000 calls a month, 20 requests a minute, first byte 0.06 s measured 2026-12-19); and Groq now carries `browserUserAgent: true` (`:66-73`), because it answers 403 with code 1010 to a client that is not a browser (`:29-33`).
 

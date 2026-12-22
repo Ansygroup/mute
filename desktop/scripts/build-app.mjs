@@ -249,9 +249,9 @@ for (const entry of await readdir(output, { withFileTypes: true }))
     await rm(join(output, entry.name));
 const updateArchive = join(
   output,
-  full ? `nod-full-${process.arch}.zip` : `nod-${process.arch}.zip`,
+  full ? `mute-full-${process.arch}.zip` : `mute-${process.arch}.zip`,
 );
-const diskImage = join(output, full ? `nod-full-${process.arch}.dmg` : `nod-${process.arch}.dmg`);
+const diskImage = join(output, full ? `mute-full-${process.arch}.dmg` : `mute-${process.arch}.dmg`);
 const diskReady = (async () => {
   console.time('Create the disk image');
   const diskStage = join(stage, 'disk');
@@ -333,7 +333,7 @@ await writeFile(
   join(output, 'update.json'),
   JSON.stringify(
     {
-      url: `https://github.com/${repository}/releases/download/nod-v${version}/${update.file}`,
+      url: `https://github.com/${repository}/releases/download/mute-v${version}/${update.file}`,
       name: `Mute ${version}`,
       pub_date: configuration.nodBuild.builtAt.replace(/\.\d{3}Z$/, 'Z'),
     },
