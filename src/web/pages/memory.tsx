@@ -1221,12 +1221,21 @@ export function Memory({
   onDone,
   onDirtyChange,
   onOpenSource,
+  onViewChange,
   initialView,
   stages: allowedStages,
 }: {
   onDone(): void;
   onDirtyChange?(dirty: boolean): void;
   onOpenSource?(messageId: string, view: MemoryNavigationState): void;
+  /**
+   * Says which view is on screen whenever it changes.
+   *
+   * The page that hosts this panel owns the view and passes it back as `initialView`, so closing
+   * and reopening restores it. The panel is a window onto that view, not its keeper: a close used
+   * to be able to spend it.
+   */
+  onViewChange?(view: MemoryNavigationState): void;
   initialView?: MemoryNavigationState;
   /** Limits the stages this instance offers. Settings shows notes and Skills on separate pages. */
   stages?: Stage[];
@@ -1237,12 +1246,38 @@ export function Memory({
   const entries = allowedStages
     ? stages.filter((entry) => allowedStages.includes(entry.id))
     : stages;
-  const [restoredView] = useState(initialView);
+  const [restoredView, setRestoredView] = useState(initialView);
   const [stage, setStage] = useState<Stage | null>(
     initialView?.stage ?? (entries.length === 1 ? entries[0]!.id : null),
   );
   const [query, setQuery] = useState(initialView?.query ?? '');
   const [chosen, setChosen] = useState<Selection | undefined>(initialView?.selection);
+  const adoptedView = useRef(false);
+  const touchedView = useRef(false);
+  /*
+   * The view is sampled once, at mount, and that is right for a page that mounts the panel with the
+   * view in hand. It is wrong for one that hands it over a moment later: the panel mounts in the
+   * same commit that opens it, decides its search is empty, and never looks again.
+   *
+   * So a view that arrives after mount is adopted, once, and only while nobody has touched the
+   * panel. Anything typed, any stage or row pressed, marks it touched and the late view is ignored,
+   * because theirs is the newer intent. A search that was typed and then cleared still counts as
+   * touched: adopting over it would put back text they had just removed.
+   *
+   * A null selection in the adopted view means "no note was chosen", which is not the same as
+   * "choose nothing": this panel selects the first note of the list by itself when no note is
+   * chosen, and an explicit null would close the note the person was reading. So null is adopted as
+   * no explicit choice, and the derived selection stands.
+   */
+  useEffect(() => {
+    if (!initialView || adoptedView.current || touchedView.current) return;
+    if (restoredView === initialView) return;
+    adoptedView.current = true;
+    setRestoredView(initialView);
+    setStage(initialView.stage);
+    setQuery(initialView.query);
+    setChosen(initialView.selection ?? undefined);
+  }, [initialView, restoredView]);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const importButton = useRef<HTMLButtonElement>(null);
@@ -1378,6 +1413,22 @@ export function Memory({
   const back = compact ? () => setChosen(null) : undefined;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
+  const reportedView = useRef('');
+  useEffect(() => {
+    if (!onViewChange) return;
+    const view: MemoryNavigationState = {
+      stage,
+      query,
+      selection: selection ?? null,
+      detailsOpen: panel?.querySelector<HTMLDetailsElement>('.memory-provenance')?.open ?? false,
+    };
+    // Only a real change is reported: the page stores it, and a stored view that matches would
+    // Re-render this panel on every report.
+    const key = JSON.stringify(view);
+    if (key === reportedView.current) return;
+    reportedView.current = key;
+    onViewChange(view);
+  }, [onViewChange, stage, query, selection, panel]);
   const detailDirty = useCallback((next: boolean) => {
     if (next && selectionRef.current) setChosen(selectionRef.current);
     setDirty(next);
@@ -1553,7 +1604,17 @@ export function Memory({
   ) : null;
 
   return (
-    <div className="memory-panel" ref={panelRef} data-analytics-private>
+    <div
+      className="memory-panel"
+      ref={panelRef}
+      data-analytics-private
+      onInput={() => {
+        touchedView.current = true;
+      }}
+      onClick={() => {
+        touchedView.current = true;
+      }}
+    >
       {view && (
         <div className="memory-settings">
           <label className="memory-setting">
