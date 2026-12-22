@@ -2,9 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // The driver is a script rather than a typed module, so its shape is named here.
-const { attachedSocketPath } = (await import('../scripts/lib/browser-driver.mjs')) as unknown as {
-  attachedSocketPath: (port: number) => Promise<string>;
-};
+const { attachedSocketPath, redactor } =
+  (await import('../scripts/lib/browser-driver.mjs')) as unknown as {
+    attachedSocketPath: (port: number) => Promise<string>;
+    redactor: (key: string) => {
+      redact: (text: string) => string;
+      carries: (text: string) => boolean;
+    };
+  };
+
+// A check that holds no key still has to report its own failure. `redactor('')` split on every
+// Character, so the Windows first-run check printed fREDACTEDRREDACTED... where the line saying what
+// Broke should have been, and the run named no cause at all.
+test('a redactor built with no key leaves every line alone', () => {
+  const guard = redactor('');
+  assert.equal(
+    guard.redact('the models section never named a model'),
+    'the models section never named a model',
+  );
+  assert.equal(guard.carries('anything at all'), false);
+});
 
 // Release-verify run 50677094583 job 156374084663: the port answered after 1,060ms, then the check
 // Died with "TypeError: Invalid URL". Attaching left the socket path undefined, so the address it

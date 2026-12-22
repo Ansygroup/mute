@@ -25,6 +25,10 @@ export function chromeBinary() {
 // The access value reaches text in three shapes: the raw value, its encoded form, and any URL
 // That carries it. All three are removed before anything is written or uploaded.
 export function redactor(key) {
+  // A check that holds no key must not redact. `split('')` splits between every character, so an
+  // Empty key turned every line of a Windows first run into fREDACTEDRREDACTED... and the run's own
+  // Failure was replaced by it. No key means there is nothing to guard.
+  if (!key) return { encoded: '', redact: (text) => String(text), carries: () => false };
   const encoded = encodeURIComponent(key);
   return {
     encoded,
