@@ -9419,7 +9419,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const events = event => sent.filter(item => item.event === event);
       const settings = () => events('settings_viewed').map(item => item.properties.tab);
       const tabs = () => events('tab_viewed').map(item => [item.properties.page, item.properties.tab]);
-      const sectionLabels = ['General', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Privacy & data'];
+      const sectionLabels = ['Agents', 'Skills', 'General', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
@@ -9429,9 +9429,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const navigation = [...document.querySelectorAll('.settings-nav-item')];
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'privacy']);
+        assert.deepEqual(settings(), ['general', 'skills', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
         await act(async () => navigation.at(-1).click());
-        assert.equal(settings().length, 8);
+        assert.equal(settings().length, 11);
         const scroller = document.querySelector('.settings-scroll');
         Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } });
         document.querySelectorAll('.settings-category > h2').forEach((heading, index) => {
@@ -9441,13 +9441,13 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           scroller.dispatchEvent(new Event('wheel'));
           scroller.dispatchEvent(new Event('scroll'));
         });
-        assert.equal(settings().at(-1), 'notifications');
+        assert.equal(settings().at(-1), 'skills');
         const beforeDisabled = sent.length;
         consent(false);
         await act(async () => navigation[2].click());
         assert.equal(sent.length, beforeDisabled);
         consent(true);
-        await act(async () => navigation[3].click());
+        await act(async () => navigation[5].click());
         assert.equal(settings().at(-1), 'voice');
         for (const path of ['/settings', '/settings/notifications', '/settings/models', '/settings/voice', '/settings/memory', '/settings/computer-use', '/settings/privacy']) {
           window.history.replaceState(null, '', path);
