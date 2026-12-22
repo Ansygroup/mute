@@ -126,6 +126,9 @@ jobs:
       # Neither. This file is uploaded with the rest of the evidence.
       - name: Record the WSL state of this runner
         if: always()
+        # A probe is evidence, never a gate: run 51101418187 failed this step and skipped the check
+        # It exists to run, so a step that only writes a file must not be able to stop the job.
+        continue-on-error: true
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'evidence'
@@ -150,6 +153,9 @@ jobs:
           }
           $lines | Write-Host
           $lines | Set-Content -Path (Join-Path $out 'wsl.txt')
+          # wsl.exe exits 1 when no distribution is installed, and GitHub's pwsh wrapper turns a
+          # Non-zero $LASTEXITCODE into a failed step. The probe's result is the file, not the code.
+          $global:LASTEXITCODE = 0
 
       - name: Drive the app's own window and read its first reply
         shell: pwsh
