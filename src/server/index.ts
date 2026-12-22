@@ -1,3 +1,4 @@
+import './env-namespace.mjs';
 import { pool } from './db.ts';
 import {
   authToken,

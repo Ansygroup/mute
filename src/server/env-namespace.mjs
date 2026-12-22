@@ -1,38 +1,48 @@
-// Mute's settings are MUTE_*. Upstream, and in every .env written before this change, they are NOD_*.
-// Both are read: the supported name wins when both are set, an old name is published under the supported one, and a run that uses an old name says so once and names both.
+/**
+ * Publishes each environment name under the other spelling, so a setting set
+ * either way is read either way.
+ *
+ * Mute renamed its settings from the old `NOD_` prefix to `MUTE_`. A `.env`, a
+ * unit file or a shell profile still holding the old name keeps working: every
+ * old name is published under its new one before anything reads it, the new
+ * name wins when both are set, and each old name prints one warning naming both
+ * spellings. The reverse copy keeps a script that still reads the old name
+ * working for this release.
+ *
+ * Delete this file, its import in src/server/index.ts, the copy in
+ * desktop/main/main.mjs and the paragraphs that describe it one release after
+ * the rename ships.
+ */
+const OLD_PREFIX = 'NOD_';
+const NEW_PREFIX = 'MUTE_';
 
-export const ENV_PREFIX = 'MUTE_';
-export const DEPRECATED_ENV_PREFIX = 'NOD_';
-
+/** @type {Set<string>} */
 const announced = new Set();
 
 /**
- * Make both names of every setting visible on `env`, in both directions, so a reader of either
- * name gets the value the owner set. Returns the deprecated names the environment carried.
- *
- * @param {Record<string, string | undefined>} [env]
+ * @param {Record<string, string | undefined>} env
  * @param {(line: string) => void} [warn]
- * @returns {string[]}
+ * @returns {string[]} the deprecated names found
  */
 export function applyEnvNamespace(env = process.env, warn = (line) => console.warn(line)) {
   const deprecated = [];
-  for (const [name, value] of Object.entries(env)) {
-    if (value === undefined) continue;
-    if (name.startsWith(DEPRECATED_ENV_PREFIX)) {
-      const supported = ENV_PREFIX + name.slice(DEPRECATED_ENV_PREFIX.length);
-      if (env[supported] === undefined) env[supported] = value;
-      else if (env[supported] !== value) env[name] = env[supported];
+  for (const name of Object.keys(env)) {
+    if (name.startsWith(OLD_PREFIX)) {
+      const current = NEW_PREFIX + name.slice(OLD_PREFIX.length);
+      if (env[name] === undefined) continue;
       deprecated.push(name);
-      if (!announced.has(name)) {
-        announced.add(name);
-        warn(
-          `${name} is deprecated; use ${supported}. The old name still works and will be removed in a later release.`,
-        );
-      }
-    } else if (name.startsWith(ENV_PREFIX)) {
-      const legacy = DEPRECATED_ENV_PREFIX + name.slice(ENV_PREFIX.length);
-      if (env[legacy] === undefined) env[legacy] = value;
+      if (env[current] === undefined) env[current] = env[name];
+      if (announced.has(name)) continue;
+      announced.add(name);
+      warn(`${name} is deprecated; use ${current}. The old name will be removed in a later release.`);
+      continue;
     }
+    if (!name.startsWith(NEW_PREFIX)) continue;
+    const old = OLD_PREFIX + name.slice(NEW_PREFIX.length);
+    // The supported name wins, so anything still reading the old name sees it.
+    if (env[name] !== undefined) env[old] = env[name];
   }
   return deprecated;
 }
+
+applyEnvNamespace();

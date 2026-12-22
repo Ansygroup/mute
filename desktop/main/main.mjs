@@ -48,6 +48,28 @@ import {
   setupResource,
 } from './settings.mjs';
 import { createDesktopAnalytics } from './analytics.mjs';
+
+// Same rule as src/server/env-namespace.mjs: the old NOD_ names are published
+// under their MUTE_ spelling before anything reads the environment. The copy is
+// inline because the engine is staged under Resources/engine, out of reach of a
+// relative import from here.
+{
+  const oldPrefix = 'NOD_';
+  const newPrefix = 'MUTE_';
+  const adopted = [];
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith(oldPrefix)) {
+      const current = newPrefix + name.slice(oldPrefix.length);
+      adopted.push(`${name} (now ${current})`);
+      if (process.env[current] === undefined) process.env[current] = process.env[name];
+    } else if (name.startsWith(newPrefix)) {
+      const old = oldPrefix + name.slice(newPrefix.length);
+      if (process.env[old] === undefined) process.env[old] = process.env[name];
+    }
+  }
+  if (adopted.length > 0)
+    console.warn(`Mute read ${adopted.join(', ')}. Rename them: the old names stop working in the next release.`);
+}
 import {
   assistantNotificationPreview,
   createReadinessNotice,
