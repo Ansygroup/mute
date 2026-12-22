@@ -196,7 +196,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
             {run.link === 'server' && (
               <a
                 className="schedule-run-hint"
-                href="https://nod.n8n.io/docs/deploy/self-host/"
+                href="https://github.com/Ansygroup/mute/blob/main/docs/src/content/docs/deploy/self-host.mdx"
                 target="_blank"
                 rel="noreferrer"
               >

@@ -331,7 +331,7 @@ export const features: {
   {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
-    description: 'Reports how far Mute is behind Nod and lists missing upstream commits.',
+    description: 'Reports how far Mute is behind upstream and lists missing upstream commits.',
   },
 ];
 
@@ -360,7 +360,7 @@ export function Features() {
     <div style={{ padding: '32px 40px', overflowY: 'auto', height: '100%' }}>
       <h1 style={{ fontSize: 24, marginBottom: 4 }}>New in Mute</h1>
       <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
-        Features added on top of Nod. All free and local-friendly.
+        Features added on top of the upstream project. All free and local-friendly.
       </p>
       <h2 style={{ fontSize: 16, margin: '20px 0 4px' }}>Live right now</h2>
       <div

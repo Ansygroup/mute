@@ -59,7 +59,7 @@ export function DesktopUpdateToast() {
           <p>
             Mute will update when you quit. You can also restart now.{' '}
             <a
-              href={`https://github.com/n8n-io/nod/releases/tag/nod-v${encodeURIComponent(version)}`}
+              href={`https://github.com/Ansygroup/mute/releases/tag/mute-v${encodeURIComponent(version)}`}
               target="_blank"
               rel="noreferrer"
             >
@@ -92,7 +92,7 @@ export function DesktopUpdateToast() {
           {failure && (
             <Button asChild variant="outline" size="sm">
               <a
-                href="https://nod.n8n.io/docs/get-started/install-desktop/"
+                href="https://github.com/Ansygroup/mute/blob/main/docs/src/content/docs/get-started/install-desktop.mdx"
                 target="_blank"
                 rel="noreferrer"
                 onClick={(event) => {
