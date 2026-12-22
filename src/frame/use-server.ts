@@ -69,7 +69,7 @@ export function useServer(): Seam {
 
   const read = () => {
     // 'refresh' can arrive several times in a second. One read at a time, and
-    // the newest request wins: the stream never queues reads.
+    // The newest request wins: the stream never queues reads.
     if (reading.current) return reading.current;
     reading.current = fetch('/api/state')
       .then((r) => r.json())

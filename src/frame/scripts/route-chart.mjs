@@ -18,10 +18,10 @@ const routes = [
   ...source.matchAll(/\{\s*path:\s*'([^']+)',\s*label:\s*(label|literal)\('([^']*)'\)([^}]*)\}/g),
 ].map(([, path, kind, written, rest]) => ({
   path,
-  // a label() route's argument is the path; its words come from the table.
+  // A label() route's argument is the path; its words come from the table.
   label: kind === 'label' ? table[path] : written,
   fromTable: kind === 'label',
-  group: (rest.match(/group:\s*'([^']+)'/) ?? [, ''])[1],
+  group: (rest.match(/group:\s*'([^']+)'/) ?? [undefined, ''])[1],
   live: /live:\s*true/.test(rest),
   guard: /guard:\s*'unsaved'/.test(rest),
   built: !/built:\s*false/.test(rest),

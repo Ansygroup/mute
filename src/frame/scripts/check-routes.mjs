@@ -42,7 +42,7 @@ if (!setBody) {
   process.exit(2);
 }
 // The spread's own filter names '/settings' and '/settings/' as patterns, not as pages: drop that
-// segment before reading the quoted paths out of the set, or those two arrive as phantom entries.
+// Segment before reading the quoted paths out of the set, or those two arrive as phantom entries.
 const written = setBody[1].replace(/\.\.\.Object\.keys\(appPages\)[^\n]*/g, '');
 const literalPaths = [...written.matchAll(/'([^']+)'/g)].map(([, path]) => path);
 // When the set spreads the table in, those keys are pages too, and they are not written out above.

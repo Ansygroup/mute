@@ -64,8 +64,8 @@ export function Shell({ children }: { children: (route: Route) => ReactNode }) {
   const go = useCallback(
     (next: string) => {
       // The exit guard: a page with unsaved changes holds the route change until
-      // the person decides. The old shell's behaviour, kept, and answered by
-      // voice or by Escape rather than by a pair of buttons.
+      // The person decides. The old shell's behaviour, kept, and answered by
+      // Voice or by Escape rather than by a pair of buttons.
       if (guard?.blocked) {
         setHeldPath(next);
         return;
