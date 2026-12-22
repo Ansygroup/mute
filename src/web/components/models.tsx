@@ -598,22 +598,35 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
       {available && <ModelSentences />}
       <div className="model-section-heading">
         <h3>{connections.length ? 'Connections' : 'Connect a model'}</h3>
-        {!!connections.length && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={(event) => {
-              trigger.current = event.currentTarget;
-              setProviderSearch('');
-              setPanel({ type: 'providers' });
-              models.setError('');
-            }}
-          >
-            <Plus size={16} />
-            Add
-          </Button>
-        )}
+        <div className="model-section-heading-actions">
+          {/* The picker sits in the section, not only in the connection panel: saving a key closes
+              That panel, and run 50956926157 found no picker on the screen afterwards while the
+              Section showed "it uses no model yet". A person who has just connected a provider sees
+              The choice here, labelled with what it does. */}
+          {!!connections.length && (
+            <ModelPicker
+              appearance="quiet"
+              label={data.selection ? 'Change model' : 'Choose a model'}
+              manageConnections={false}
+            />
+          )}
+          {!!connections.length && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                setProviderSearch('');
+                setPanel({ type: 'providers' });
+                models.setError('');
+              }}
+            >
+              <Plus size={16} />
+              Add
+            </Button>
+          )}
+        </div>
       </div>
       {freeTier && (
         <div className="model-service model-free-tier">

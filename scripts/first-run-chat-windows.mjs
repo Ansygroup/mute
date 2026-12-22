@@ -234,8 +234,25 @@ try {
       'no key was given to this check, so a fresh install cannot answer: set MUTE_VERIFY_KEY, which release-verify takes from secrets.GOOGLE_AI_STUDIO_API_KEY',
     );
   const origin = await browser.evaluate('location.origin');
-  const onScreen = async () =>
-    (await browser.visibleText()).replace(/\s+/g, ' ').trim().slice(0, 300) || 'nothing';
+  // The first 300 characters of the settings page are its sidebar and General, so a failure on
+  // Another section printed everything except the section it was on: run 50956926157 reported the
+  // Sidebar and General for a step that was on Models. The models section is named when there is one.
+  const onScreen = async () => {
+    const shape = await browser
+      .evaluate(
+        `(() => {
+        const section = document.querySelector('section[aria-labelledby$="-models"]');
+        const text = document.body ? document.body.innerText.replace(/\\s+/g, ' ').trim() : '';
+        return {
+          page: text.slice(0, 300),
+          models: section ? section.innerText.replace(/\\s+/g, ' ').slice(0, 500) : '',
+        };
+      })()`,
+      )
+      .catch(() => ({ page: '', models: '' }));
+    const page = shape.page || 'nothing';
+    return shape.models ? `${page} | Models section: ${shape.models}` : page;
+  };
   const step = async (name, run) => {
     try {
       return await run();
@@ -305,13 +322,27 @@ try {
     // A Google key is never selected for the person: Google's free tier trains on what it receives,
     // So the app asks them to choose, with the warning on the choice (tests/accounts.test.ts asserts
     // That a Google key leaves the selection empty). What the app owes them is the step: the picker
-    // In the section, labelled "Choose a model". Run 50936367051 showed the section without it.
-    await browser.waitForText('Choose a model', 'the saved key offered a model to choose');
+    // In the section itself, labelled "Choose a model", which src/web/components/models.tsx renders
+    // Beside the section heading so it is on screen after the panel closes.
+    // Waiting for the words was wrong once: run 50956926157 waited for "Choose a model" and passed
+    // On the chat page's "Choose a model to start chatting" behind the settings dialog, then found
+    // No picker at all. This waits for the element and then says what the element is labelled.
+    let trigger = '';
+    for (let attempt = 0; attempt < 60 && !trigger; attempt++) {
+      trigger = await browser.evaluate(`(() => {
+        const node = document.querySelector('.model-picker-trigger');
+        return node ? (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80) : '';
+      })()`);
+      if (!trigger) await wait(500);
+    }
+    if (!trigger) throw new Error('the models section offered no model picker after the key');
+    if (!/Choose a model/.test(trigger))
+      throw new Error(`the models section's picker says "${trigger}" instead of "Choose a model"`);
     const opened = await browser.evaluate(`(() => {
-      const trigger = document.querySelector('.model-picker-trigger');
-      if (!trigger) return '';
-      trigger.click();
-      return (trigger.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
+      const node = document.querySelector('.model-picker-trigger');
+      if (!node) return '';
+      node.click();
+      return (node.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 80);
     })()`);
     if (!opened) throw new Error('the models section offered no model picker after the key');
     let offered = 0;
