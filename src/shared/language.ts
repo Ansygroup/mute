@@ -8,6 +8,13 @@
  */
 export type ReplyLanguage = 'Arabic' | 'English';
 
+/**
+ * A reply language the owner can pin in Settings. Only English is offered; the stored column is
+ * nullable and a null means Automatic, which decides per message. Adding a value here is the whole
+ * change: the column, the null-versus-provided save path and the read path already carry it.
+ */
+export type PinnedReplyLanguage = 'English';
+
 const arabicScript = /\p{Script=Arabic}/gu;
 const latinScript = /\p{Script=Latin}/gu;
 const letter = /\p{L}/u;

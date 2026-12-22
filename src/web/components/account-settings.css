@@ -1042,3 +1042,28 @@
 .rules-settings > .field-hint {
   margin: 0;
 }
+
+.about-shortcuts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-control);
+}
+.about-shortcuts li {
+  display: contents;
+}
+.about-shortcuts kbd {
+  justify-self: end;
+  min-width: 28px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 12px;
+  text-align: center;
+}
