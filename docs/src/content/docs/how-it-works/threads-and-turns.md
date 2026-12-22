@@ -19,12 +19,12 @@ The code lives in [`src/server/thread.ts`](https://github.com/Ansygroup/mute/blo
 
 A turn is one run of the agent. Each turn is a row in the `turns` table with a `source` and a `session_id`, and it records its reply channel, so a Telegram message gets its answer on Telegram.
 
-| `source`   | Created by                                                                                                                  | Session                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `user`     | A message from you, or a reaction that starts ordinary chat work                                                            | The chat, or the session selected by a reply |
-| `task`     | Chat dispatch or an addressed owner update                                                                                  | The saved task session                       |
-| `schedule` | A schedule firing                                                                                                           | A new session                                |
-| `event`    | A source batch or observer task                                                                                             | The observer or the task                     |
+| `source`   | Created by                                                                                                                   | Session                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `user`     | A message from you, or a reaction that starts ordinary chat work                                                             | The chat, or the session selected by a reply |
+| `task`     | Chat dispatch or an addressed owner update                                                                                   | The saved task session                       |
+| `schedule` | A schedule firing                                                                                                            | A new session                                |
+| `event`    | A source batch or observer task                                                                                              | The observer or the task                     |
 | `resume`   | A payment approval, **Return to Mute** from the live browser, an app connection, or your reply or reaction to a confirmation | The session that asked                       |
 
 A recurring schedule skips a firing while an earlier run is queued, running or still needs your answer. An earlier waiting turn no longer holds a firing after a later turn starts in that run's session. A schedule run can't create schedules.
