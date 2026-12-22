@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyEnvNamespace } from '../src/shared/env-namespace.mjs';
+import { applyEnvNamespace } from '../src/server/env-namespace.mjs';
 
 test('a deprecated name is published under the supported one and announced once', () => {
   const lines: string[] = [];
