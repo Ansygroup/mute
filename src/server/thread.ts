@@ -303,18 +303,21 @@ export function markFirstToken(turnId: string) {
     .catch(() => undefined);
 }
 
-const burstCoalesceMs = (() => {
+/**
+ * How long a new owner message holds its turn before the drain may claim it, and how wide the burst
+ * is that the turn then folds into its first request.
+ *
+ * The 900 ms this replaces was 32% of a 2,776 ms first reply (docs/measure.md, 40 real turns) and
+ * was paid on every message to merge a rare second one, so it starts at 0. At 0 the burst is the
+ * turn's own moment: nothing sent after it is folded here, and a second thought reaches the running
+ * turn as a steer instead, which is still one reply. NOD_BURST_COALESCE_MS sets it for an owner
+ * whose messages do arrive in pairs.
+ */
+const burstHoldMs = (() => {
   const raw = process.env.NOD_BURST_COALESCE_MS;
-  if (raw !== undefined) {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed >= 0) return Math.min(parsed, 5000);
-  }
-  return process.env.NODE_ENV === 'test' ||
-    process.env.NODE_TEST_CONTEXT !== undefined ||
-    process.execArgv.includes('--test') ||
-    process.argv.some((arg) => /(?:^|\/)tests\//.test(arg) || arg.endsWith('.test.ts'))
-    ? 0
-    : 900;
+  if (raw === undefined) return 0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.min(parsed, 5_000) : 0;
 })();
 
 const delayedDrains = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1223,15 +1226,15 @@ export async function submitUserMessage(
         ).rows[0]
       : undefined;
     const sessionId = question?.session_id ?? thread.id;
-    const coalesce =
+    const hold =
       live &&
-      burstCoalesceMs > 0 &&
+      burstHoldMs > 0 &&
       !question &&
       !options.questionAnswer &&
       !options.approvalAnswer &&
       sessionId === thread.id &&
       !String(options.sourceId ?? '').startsWith('reaction-reply:');
-    const startAfter = coalesce ? new Date(Date.now() + burstCoalesceMs) : null;
+    const startAfter = hold ? new Date(Date.now() + burstHoldMs) : null;
     await client.query(
       `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
        VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',
@@ -2248,14 +2251,31 @@ export async function sweepTurns({
   return { drained };
 }
 
-async function takeQueuedMessages(turnId: string, sessionId: string, channel: string) {
+/**
+ * The queued messages this turn takes as part of its own request.
+ *
+ * `until` bounds it to the burst the turn belongs to. A message created after that moment is a
+ * message sent after this turn existed, so it belongs to its own turn: without the bound a queued
+ * turn sees a message sent after it, and a turn waiting out a retry swallows a message that arrived
+ * during the wait. Both are pinned in tests/thread.test.ts ("a queued chat turn sees no message sent
+ * after it", "a message that arrives while another waits to retry still answers in order, once
+ * each"). The steer path calls this without a bound on purpose: a message sent while the turn works
+ * is meant to reach it.
+ */
+async function takeQueuedMessages(
+  turnId: string,
+  sessionId: string,
+  channel: string,
+  until?: Date,
+) {
   return transaction(async (client) => {
     const thread = await lockThread(client);
     const { rows } = await client.query(
       `SELECT u.id,u.status,u.source,u.channel,u.message_id,u.prompt,to_jsonb(u)->>'task_id' AS task_id,(to_jsonb(u)->>'task_revision')::integer AS task_revision FROM turns u
        WHERE u.thread_id=$1 AND u.owner_id=$2 AND u.session_id=$4 AND (u.status='queued' OR u.id=$3)
+         AND ($5::timestamptz IS NULL OR u.created_at <= $5)
        ORDER BY u.created_at,u.id FOR UPDATE OF u`,
-      [thread.id, ownerId, turnId, sessionId],
+      [thread.id, ownerId, turnId, sessionId, until ?? null],
     );
     if (!rows.some((row) => row.id === turnId && row.status === 'running')) throw turnStopped();
     const queued = rows.filter((row) => row.status === 'queued');
@@ -2948,13 +2968,12 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       burst.push(sourceMessageId);
     }
     let initialPrompt = String(turn.prompt ?? '');
-    if (
-      burstCoalesceMs > 0 &&
-      turn.source === 'user' &&
-      !turn.background &&
-      turn.session_id === threadId
-    ) {
-      const extra = await takeQueuedMessages(turnId, turn.session_id, turn.channel);
+    if (turn.source === 'user' && !turn.background && turn.session_id === threadId) {
+      // The burst ends one hold after the turn was created. With the hold at 0 that is the turn's
+      // Own moment, so nothing sent afterwards is folded here and the steer path below is what
+      // Merges a second thought into the reply.
+      const burstEnd = new Date(new Date(turn.created_at).getTime() + burstHoldMs);
+      const extra = await takeQueuedMessages(turnId, turn.session_id, turn.channel, burstEnd);
       if (extra.length) {
         sourceMessageId = extra.at(-1)!.id;
         ownerMessageIds.push(...extra.map((message) => message.id));
