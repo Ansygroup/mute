@@ -135,6 +135,29 @@ export function createDesktopLifecycle({
         });
         runtime = prepared;
         checkOpen(controller.signal);
+        // What a person is told while the two big images are still coming down. It names what
+        // is not ready and what still works, so the answer is a sentence rather than a silence.
+        const arriving =
+          'Your private computer is still arriving. Chat works now; files, the workspace and the browser open as soon as it lands.';
+        if (prepared.computerReady) {
+          report({ phase: 'ready', stage: 'ready', message: 'Mute is ready.' });
+          onRuntime?.({ environment: prepared.environment, pending: { message: arriving } });
+          prepared.computerReady.then(
+            () => {
+              if (closed) return;
+              report({
+                phase: 'ready',
+                stage: 'ready',
+                message: 'Your private computer is ready.',
+              });
+              onRuntime?.({ environment: prepared.environment });
+            },
+            (error) => {
+              if (!closed) runtimeFailure(error);
+            },
+          );
+          return prepared;
+        }
         report({ phase: 'ready', stage: 'ready', message: 'Your private computer is ready.' });
         onRuntime?.({ environment: prepared.environment });
         return prepared;

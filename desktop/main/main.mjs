@@ -545,7 +545,9 @@ const lifecycle = createDesktopLifecycle({
             message: bounded(value.error.message),
           },
         }
-      : { environment: value.environment };
+      : value.pending
+        ? { pending: { message: bounded(value.pending.message) }, environment: value.environment }
+        : { environment: value.environment };
     sendComputerState();
     preloadPendingUpdate();
     if (engineReady && computerState.error?.code === 'MUTE_WSL_REQUIRED') void installWslOnce();
