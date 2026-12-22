@@ -35,7 +35,7 @@
 
 - Headlines are a claim or a pain in the viewer's words, not feature names. Keep them to 2 lines of about 3 words, with one pink accent word that carries the point.
 - Prompts read like real messages the owner would send. Where possible, reuse the release highlights' or the docs' prompt wording.
-- Nod's replies are short and specific (counts, names, dates). Live-line steps describe real actions ("Reading 6 invoices", "Listing Documents/Vault").
+- Mute's replies are short and specific (counts, names, dates). Live-line steps describe real actions ("Reading 6 invoices", "Listing Documents/Vault").
 - Eyebrows and pills use the mono font in uppercase and stay short.
 - Use dates around today's date and fictional companies.
 - When a limit matters (preview, requirements, manual updates, "only in work you start"), say it plainly in a trust or needs scene.

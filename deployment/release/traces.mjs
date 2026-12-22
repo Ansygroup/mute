@@ -1,5 +1,5 @@
 export const tracesWorkflow = {
-  name: 'Nod Traces',
+  name: 'Mute Traces',
   projectId: 'ja9rNGROYKEG8wUl',
   path: 'nod/traces',
   langsmithUrl: 'https://eu.api.smith.langchain.com/runs',

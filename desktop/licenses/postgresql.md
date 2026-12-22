@@ -1,6 +1,6 @@
 # PostgreSQL
 
-Nod runs PostgreSQL 17 on your computer to store your data. The binaries come from
+Mute runs PostgreSQL 17 on your computer to store your data. The binaries come from
 [embedded-postgres-binaries](https://github.com/zonkyio/embedded-postgres-binaries), published
 under the Apache License 2.0. The macOS and Windows builds repackage the PostgreSQL binaries
 published by EnterpriseDB.
@@ -38,5 +38,5 @@ dynamically linked).
 The LGPL 2.1 text is at https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html. You may replace
 the libiconv and gettext libraries in the `lib` folder with your own builds. Their source is at
 https://ftp.gnu.org/gnu/libiconv/ and https://ftp.gnu.org/gnu/gettext/. To get the exact source of
-the versions Nod ships, open an issue at https://github.com/n8n-io/nod/issues for at least three
-years after Nod stops shipping them.
+the versions Mute ships, open an issue at https://github.com/Ansygroup/mute/issues for at least three
+years after Mute stops shipping them.

@@ -4,7 +4,7 @@ const request = trigger({
   type: 'n8n-nodes-base.webhook',
   version: 2.2,
   config: {
-    name: 'Nod onboarding email submitted',
+    name: 'Mute onboarding email submitted',
     parameters: {
       httpMethod: 'POST',
       path: 'nod/onboarding-updates',
@@ -132,7 +132,7 @@ const unavailable = node({
   output: [{ ok: false, error: 'unavailable' }],
 });
 
-export default workflow('nod-onboarding-updates', 'Nod onboarding updates')
+export default workflow('nod-onboarding-updates', 'Mute onboarding updates')
   .add(request)
   .to(validate)
   .to(accepted.onTrue(upsert.to(ok)).onFalse(bad))

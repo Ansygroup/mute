@@ -1,17 +1,17 @@
 ---
 name: feature-video
-description: Make a short square video of a Nod feature or release with real frontend captures, made-up data, and synthesized music. Use for a requested feature demo or when preparing a desktop release, including one that contains only fixes. Try for every release, but continue with text notes if the video fails quality checks or cannot be made. Skip individual fix, refactor, and docs PRs.
+description: Make a short square video of a Mute feature or release with real frontend captures, made-up data, and synthesized music. Use for a requested feature demo or when preparing a desktop release, including one that contains only fixes. Try for every release, but continue with text notes if the video fails quality checks or cannot be made. Skip individual fix, refactor, and docs PRs.
 ---
 
 # Feature video
 
-Produces a 1080×1080, 60 fps, 20–30 s MP4 (H.264 High + AAC, −14 LUFS). Each video is an HTML page whose `render(t)` draws any moment deterministically. Headless Chrome captures every frame, a Node synth writes the music, and ffmpeg muxes them. The app scenes are captures of the real Nod frontend running on made-up data. The cursor, camera and cuts are composed over them, so every frame is exact and repeatable.
+Produces a 1080×1080, 60 fps, 20–30 s MP4 (H.264 High + AAC, −14 LUFS). Each video is an HTML page whose `render(t)` draws any moment deterministically. Headless Chrome captures every frame, a Mutee synth writes the music, and ffmpeg muxes them. The app scenes are captures of the real Mute frontend running on made-up data. The cursor, camera and cuts are composed over them, so every frame is exact and repeatable.
 
-Make one for a requested user-facing feature. Try to make one for each desktop release, including one that contains only fixes: show how those fixes improve Nod. An individual fix PR needs no video. A video failure must not block a release.
+Make one for a requested user-facing feature. Try to make one for each desktop release, including one that contains only fixes: show how those fixes improve Mute. An individual fix PR needs no video. A video failure must not block a release.
 
 Paths below are relative to this skill's directory (`<skill>`). Work in a temporary folder outside the repository, and never commit captures, pages or videos.
 
-You need Node 22 or later, ffmpeg, Chrome or Chromium (set `CHROME` to its binary if it isn't found), zsh, and the repository's dependencies installed. Rendering loads the n8n brand fonts from `n8n.io`, so it needs a network connection.
+You need Mutee 22 or later, ffmpeg, Chrome or Chromium (set `CHROME` to its binary if it isn't found), zsh, and the repository's dependencies installed. Rendering loads the n8n brand fonts from `n8n.io`, so it needs a network connection.
 
 ## 1. Get the facts right first
 
@@ -19,14 +19,14 @@ The video may be shared in public, so every claim must be true of the code it sh
 
 - **Behaviour and limits:** read the feature's docs page in `docs/src/content/docs/` and the code for exact UI strings.
 - **Release content:** during release preparation, use `version`, `source`, and `highlights` from `desktop/release.json`. The release need not exist yet. For a published release, use `gh release view nod-vX.Y.Z`. Keep the highlights' wording and check every claim against that source.
-- **Jobs:** show a job finishing only when you have seen Nod finish it, or the docs show it. Otherwise show it as a prompt the viewer could type.
+- **Jobs:** show a job finishing only when you have seen Mute finish it, or the docs show it. Otherwise show it as a prompt the viewer could type.
 - **Names and data:** only made-up companies and people (Brightline Studio, Sara Kim, Fernway Hosting, Northwind Office, Metro Taxi). No real accounts, keys, emails or private content.
 - **Logos:** no third-party logos. Product names in text are fine.
 - **Limits:** if a limit matters to the viewer (preview status, requirements, manual updates), put it in the video.
 
 ## 2. Capture the shipped UI
 
-A viewer should see the feature the way they will meet it in Nod. So the app scenes are screenshots of the real frontend, never a rebuilt look-alike. `scripts/capture.mjs` runs the frontend of a Nod checkout with Vite, answers every `/api` request from a fixtures file, drives headless Chrome through a plan, and saves 2× screenshots plus the positions of the controls you name. It starts no server, database or container, and reads no real account.
+A viewer should see the feature the way they will meet it in Mute. So the app scenes are screenshots of the real frontend, never a rebuilt look-alike. `scripts/capture.mjs` runs the frontend of a Mute checkout with Vite, answers every `/api` request from a fixtures file, drives headless Chrome through a plan, and saves 2× screenshots plus the positions of the controls you name. It starts no server, database or container, and reads no real account.
 
 1. **Pick the checkout.** For a pull request, use the branch you are on. During release preparation, add a detached worktree at `desktop/release.json.source` outside the repository. For a published release, use its tag. Install that checkout's dependencies with `pnpm install --frozen-lockfile --ignore-scripts`.
 2. **Write fixtures:** one JSON object keyed by request (`"/api/trust"`, `"POST /api/schedules/s1/run"`; a key without a query matches any query). Start from `references/example-capture/release/fixtures.json`, which boots the app shell (`linux/` has the welcome screen and a chat). Take the response shapes from `src/shared/contracts.ts` and the other files in `src/shared`. Requests with no fixture are listed at the end of a run; add the ones the screen needs. A response can also change later responses: `{ "$respond": …, "$then": { other fixtures } }` answers with `$respond` and then puts the `$then` fixtures in place, so a click that starts a run is followed by the running state.
@@ -52,7 +52,7 @@ Read `references/storyboard.md` before you change structure. It has the timing g
 
 ### Releases that contain only fixes
 
-Keep the same visual quality, motion, music, and 20–30 second length. Make the first frame say that this version improves Nod. Use the version in `hook.eyebrow` and a large `hook.title`, such as “A little polish.” / “A better Nod.” Pick copy that fits the actual fixes.
+Keep the same visual quality, motion, music, and 20–30 second length. Make the first frame say that this version improves Mute. Use the version in `hook.eyebrow` and a large `hook.title`, such as “A little polish.” / “A better Mute.” Pick copy that fits the actual fixes.
 
 Show two or three specific improvements from the highlights. Use real captures when the corrected behavior is visible. For fixes without a useful screen, use one `list` beat per improvement. Three beats with `len: 6` last 25.5 seconds with the hook and end card. Two beats with `len: 8` last 23.5 seconds. Give each beat its own large benefit headline and short rows that say what now works. Do not invent a screen, a feature, a completed job, or a before-and-after demonstration. Do not claim faster, safer, or more reliable behavior without evidence. The end card should invite the viewer to update for those fixes.
 

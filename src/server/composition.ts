@@ -479,7 +479,7 @@ export function createDefaultAdapters(
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
-  // The GPL local-speech provider was removed in this fork; local voice is
+  // The GPL local-speech provider was removed in Mute; local voice is
   // Served by whisper.cpp (transcription) and piper (synthesis) when configured.
   let piperVoices: Record<string, { model: string; name: string; language: string }> | undefined;
   try {

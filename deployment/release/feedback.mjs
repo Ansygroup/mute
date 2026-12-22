@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 export const feedbackWorkflow = {
-  name: 'Nod Feedback',
+  name: 'Mute Feedback',
   projectId: 'ja9rNGROYKEG8wUl',
   path: 'nod/feedback',
   linearProjectId: 'ca4308ad-7d3d-4765-816c-a85fcd967cd9',
