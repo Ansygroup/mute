@@ -49,7 +49,7 @@ A failed tool request keeps the server's status and reason. Mute does not retry 
 
 Ask Mute to connect a service it can't find in the app catalog. Mute proposes a way in, called an access path, and sends you a link to a private setup page. There, you paste a token or sign in. The model never sees the token.
 
-| Access path | What Mute calls                                                 | How it signs in                                    |
+| Access path | What Mute calls                                                | How it signs in                                    |
 | ----------- | -------------------------------------------------------------- | -------------------------------------------------- |
 | MCP server  | Tools on a public HTTPS MCP server, or a private one you enter | A token in a header, or OAuth sign-in              |
 | HTTP API    | A method and path on the API                                   | A token in a header, or OAuth sign-in              |
