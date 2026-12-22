@@ -33,4 +33,6 @@ jobs:
         with:
           node-version: '24.22.3'
       - name: Run the installer's own cases
-        run: node --test deployment/release/install.test.mjs
+        # Only the Windows cases: the rest of the file drives install.sh through /bin/sh, which
+        # does not exist here, so they fail on this runner for a reason that is not the installer's.
+        run: node --test --test-name-pattern="the Windows script" deployment/release/install.test.mjs
