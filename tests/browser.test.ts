@@ -1646,12 +1646,12 @@ test('many task tabs stay open together and each keeps its own page, while low-m
   assert.equal(containerBrowserOptions('/data', 'arm64', 0, {}).perProject, true);
   for (const off of ['0', 'false', 'off', 'no', ' OFF '])
     assert.equal(
-      containerBrowserOptions('/data', 'arm64', 0, { NOD_BROWSER_PER_PROJECT: off }).perProject,
+      containerBrowserOptions('/data', 'arm64', 0, { MUTE_BROWSER_PER_PROJECT: off }).perProject,
       false,
     );
   for (const on of ['1', 'true', 'yes', ''])
     assert.equal(
-      containerBrowserOptions('/data', 'arm64', 0, { NOD_BROWSER_PER_PROJECT: on }).perProject,
+      containerBrowserOptions('/data', 'arm64', 0, { MUTE_BROWSER_PER_PROJECT: on }).perProject,
       true,
     );
   const directory = await mkdtemp(join(tmpdir(), 'nod-browser-tabs-'));
