@@ -10027,6 +10027,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       }
     `,
     });
+    if (result.exitCode !== 0) console.error('DIAG_CHILD_OUTPUT\n' + result.stdout + result.stderr);
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   });
 
