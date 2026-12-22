@@ -28,6 +28,7 @@ import {
   configuration,
   dataRoot,
   desktopAccess,
+  developmentMode,
   ownerId,
   port,
 } from './config.ts';
@@ -457,11 +458,12 @@ export async function createApp(dependencies: AppDependencies = {}) {
     app,
     port,
     desktopAccess
-      ? { key: desktopAccess.token, desktop: true }
+      ? { key: desktopAccess.token, desktop: true, csp: !developmentMode }
       : {
           key: accessKeyValue,
           origin: accessOrigin,
           bearer: authToken !== undefined,
+          csp: !developmentMode,
         },
   );
   app.addHook('preValidation', async (request) => {
