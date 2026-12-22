@@ -60,9 +60,8 @@ const pages = new Set([...literalPaths, ...tablePaths]);
  * in the file needs to move.
  */
 const knownOpen = new Set([
-  // /templates is a page the owner has not decided to keep or delete, so it is neither served nor
-  // removed. It leaves this list with that decision.
-  '/templates',
+  // Nothing is exempt today. A route that is decided to be unserved for a while goes here with the
+  // reason, so the exception is written down where the next person reads it.
 ]);
 
 const missing = routes.filter((route) => !pages.has(route.path));

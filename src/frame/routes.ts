@@ -47,7 +47,6 @@ export const ROUTES: Route[] = [
   { path: '/tasks', label: label('/tasks'), group: 'work', live: false, reads: 'own' },
   { path: '/apps', label: label('/apps'), group: 'work', live: false, reads: 'own' },
   { path: '/channels', label: label('/channels'), group: 'work', live: false, reads: 'own' },
-  { path: '/templates', label: literal('Templates'), group: 'work', live: false, reads: 'own' },
   { path: '/browser', label: literal('Browser'), group: 'work', live: true, reads: 'own' },
 
   { path: '/usage', label: label('/usage'), group: 'system', live: false, reads: 'own' },
