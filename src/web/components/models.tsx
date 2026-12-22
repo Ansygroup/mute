@@ -1600,6 +1600,11 @@ export function ModelPicker({
                             Lower cost · Limited free access
                           </span>
                         )}
+                        {freeTierTrainsOnPrompts(source.provider) && (
+                          <span className="model-option-detail">
+                            The free tier trains on what it receives
+                          </span>
+                        )}
                         {item.audio && (
                           <span className="model-option-detail">
                             {item.textModelName

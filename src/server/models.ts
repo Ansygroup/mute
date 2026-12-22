@@ -52,8 +52,9 @@ import {
   defaultEffort,
   defaultModel,
   memoryModels,
+  strongestModel,
 } from '../shared/model-defaults.ts';
-import { rankingFor } from '../shared/model-ranking.ts';
+import { freeTierTrainsOnPrompts } from '../shared/free-tier.ts';
 import { createDatabaseModelStore, type ModelRecord, type ModelState } from './model-store.ts';
 import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import type { SettingActor } from './analytics-settings.ts';
@@ -1163,25 +1164,18 @@ export function createModelService(options: {
       provider,
       choices.map((model) => model.id),
     );
-    // Google and Vertex publish no default model, so a key pasted for them used to leave the person
-    // With "it uses no model yet" and nothing to press (measured on the 0.10.22 installer, run
-    // 50936367051: the models section listed the saved Google connection and said exactly that).
-    // A key pasted by hand now picks the strongest model the connection offers: the published
-    // Intelligence index where a row matches, and the widest context window where none does.
-    const strongest = () => {
-      const ranked = choices
-        .map((choice) => ({ choice, row: rankingFor(provider, choice.id) }))
-        .filter(({ row }) => row.status === 'matched' && typeof row.intelligence === 'number');
-      if (ranked.length)
-        return ranked.sort((a, b) => (b.row.intelligence ?? 0) - (a.row.intelligence ?? 0))[0]
-          .choice;
-      return [...choices].sort((a, b) => b.contextWindow - a.contextWindow)[0];
-    };
+    // A provider that trains on what its free tier receives is never chosen for the person: Google
+    // And Vertex are picked explicitly, with the warning on the choice, and the accounts test
+    // Asserts it. Every other provider that publishes no default - Bedrock with more than one model,
+    // For one - lands on the strongest model its connection offers, so a pasted key never leaves the
+    // Person on "it uses no model yet" (measured on the 0.10.22 installer, run 50936367051).
     const preferred = configuredModel
       ? choices.find((model) => model.id === configuredModel)
       : (choices.find((model) => model.id === freeDefault) ??
         defaultModel(provider, choices, method) ??
-        (chosenByHand ? strongest() : undefined));
+        (chosenByHand && !freeTierTrainsOnPrompts(provider)
+          ? strongestModel(provider, choices)
+          : undefined));
     if (
       preferred &&
       status === 'connected' &&

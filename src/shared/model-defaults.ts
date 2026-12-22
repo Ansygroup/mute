@@ -1,4 +1,5 @@
 import type { ModelChoice, ModelEffort, ModelMethod, ModelProvider } from './models.ts';
+import { rankingFor } from './model-ranking.ts';
 
 export const agentModels: Partial<Record<ModelProvider, string>> = {
   'ant-ling': 'Ling-3.1-flash',
@@ -63,6 +64,24 @@ export function defaultModel(provider: ModelProvider, models: ModelChoice[], met
     models.find((model) => model.id === agentModels[provider]);
   if (preferred || provider === 'google') return preferred;
   return models[0];
+}
+
+/**
+ * The model a person's own key should land on when the provider publishes no default.
+ *
+ * Bedrock returns no default when it lists more than one model, so a key pasted for it used to
+ * Leave the person on "it uses no model yet" with nothing to press (measured on the 0.10.22
+ * Installer, run 50936367051, for a Google key; the same rule applies to every provider that does
+ * Not train on what it receives). The strongest model the connection offers is the answer: the
+ * Published intelligence index where a row matches, and the widest context window where none does.
+ */
+export function strongestModel(provider: ModelProvider, models: ModelChoice[]) {
+  const ranked = models
+    .map((choice) => ({ choice, row: rankingFor(provider, choice.id) }))
+    .filter(({ row }) => row.status === 'matched' && typeof row.intelligence === 'number');
+  if (ranked.length)
+    return ranked.sort((a, b) => (b.row.intelligence ?? 0) - (a.row.intelligence ?? 0))[0].choice;
+  return [...models].sort((a, b) => b.contextWindow - a.contextWindow)[0];
 }
 
 export function defaultEffort(model: ModelChoice): ModelEffort {
