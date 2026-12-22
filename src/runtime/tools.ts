@@ -2529,7 +2529,7 @@ export function nodTools(
     // Nothing at all unless MUTE_DESKTOP_HAND=1: see src/runtime/desktop-tools.ts.
     ...desktopTools(context.desktopHand, {
       // A tool that acts on the owner's screen is his to answer, whatever kind of turn asked:
-      // decideToolCall lets an owner-class tool through on a task turn, so the ask lives here.
+      // DecideToolCall lets an owner-class tool through on a task turn, so the ask lives here.
       ...(approvals
         ? {
             ask: (ask: DesktopAsk) =>
