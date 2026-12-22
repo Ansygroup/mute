@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300" role="img" aria-labelledby="title desc">
+  <title id="title">First reply before and after the coalesce change</title>
+  <desc id="desc">The 900 ms hold removed from every turn takes the measured first reply from 2,776 ms to 1,876 ms, 32 percent of the wait.</desc>
+  <rect width="720" height="300" fill="#ffffff"/>
+  <text x="32" y="40" font-family="system-ui, sans-serif" font-size="20" font-weight="600" fill="#111111">First reply, 40 real turns</text>
+  <text x="32" y="66" font-family="system-ui, sans-serif" font-size="14" fill="#555555">The 900 ms hold was paid on every message to merge a rare second one.</text>
+  <g font-family="system-ui, sans-serif">
+    <text x="32" y="122" font-size="14" fill="#333333">before</text>
+    <rect x="110" y="104" width="520" height="34" rx="4" fill="#c2410c"/>
+    <text x="642" y="126" font-size="16" font-weight="600" fill="#111111">2,776 ms</text>
+    <text x="32" y="196" font-size="14" fill="#333333">after</text>
+    <rect x="110" y="178" width="351" height="34" rx="4" fill="#0f766e"/>
+    <text x="473" y="200" font-size="16" font-weight="600" fill="#111111">1,876 ms</text>
+    <text x="110" y="248" font-size="13" fill="#555555">the 900 ms that is gone</text>
+    <rect x="110" y="258" width="169" height="10" rx="2" fill="#0f766e" opacity="0.35"/>
+    <text x="290" y="268" font-size="13" fill="#555555">900 ms, 32% of the first reply</text>
+  </g>
+</svg>
