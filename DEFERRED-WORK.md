@@ -31,26 +31,18 @@ Desktop builds are published on this repository's releases page, Windows x64 onl
 `release-win32-x64.json` and `SHA256SUMS`. They are unsigned - `signing.mode` is `unsigned` and
 `deployment/release/signing.txt` is empty.
 
-Both scripted installers refuse a build they cannot verify, so they stop with a plain message until
-a signing identity of this project's own exists and its certificate hash is pinned in
-`signing.txt`. There is no macOS build yet, so `install.sh` has nothing to fetch.
+`install.ps1` installs a published build after checking every file against the SHA-256 hashes in the
+release manifest, and says plainly that the build is unsigned and that Windows will warn. Its
+certificate checks run only for a release whose manifest names `artifact-signing`, which none does
+yet; a signing identity of this project's own, with its certificate hash pinned in `signing.txt`, is
+still to come. There is no macOS build, so `install.sh` stops at its lookup with a plain message.
+
+The in-app Windows updater is stricter than the installer: `stageWindowsUpdate` refuses a build that
+is not signed by the publisher, so a published unsigned release cannot replace an installed copy.
+Until a signing identity exists, an update means downloading the new installer and running it.
 
 The release guide `docs/src/content/docs/contribute/desktop-releases.mdx`, linked from `AGENTS.md`
 and `desktop/README.md`, is not in the repository.
-
-## The Windows in-app updater still expects the old asset names
-
-`desktop/main/updates.mjs` reads `release-win32-x64.json` from this repository's releases and hands
-the candidate to `stageWindowsUpdate` in `desktop/runtime/windows.mjs`, which refuses it unless
-`installer.file` is `nod-Setup-x64.exe` and `runtime.file` is `nod-Runtime-win32-x64.tar.gz`. Every
-published release names those files `mute-Setup-x64.exe` and `mute-Runtime-win32-x64.tar.gz`, so the
-staged update throws `The Mute update is invalid.`
-
-The rename has to happen in one change with the packer and the Windows acceptance scripts:
-`desktop/scripts/runtime-pack.mjs`, `desktop/scripts/release-tools.mjs`,
-`desktop/scripts/check-windows.mjs`, `desktop/scripts/check-windows-startup.mjs`,
-`desktop/scripts/check-windows-updates.mjs` and the fixtures in `desktop/test/settings.test.mjs` and
-`desktop/test/runtime-assets.test.mjs` all still use the old names.
 
 ## The initiative layer's separate queue (design D2) - done
 

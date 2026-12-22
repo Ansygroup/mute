@@ -7,7 +7,7 @@ sidebar:
 
 import { Steps } from '@astrojs/starlight/components';
 
-Mute publishes a Windows desktop build on its [releases page](https://github.com/Ansygroup/mute/releases): a `mute-Setup-x64.exe` installer, the runtime pack it needs beside it, a `release-win32-x64.json` manifest and `SHA256SUMS`. The builds are unsigned today, so Windows warns before it runs one, and the scripted installers in `deployment/release/` refuse a build they cannot verify. There is no macOS build and no Flatpak bundle yet.
+Mute publishes a Windows desktop build on its [releases page](https://github.com/Ansygroup/mute/releases): a `mute-Setup-x64.exe` installer, the runtime pack it needs beside it, a `release-win32-x64.json` manifest and `SHA256SUMS`. The builds are unsigned today, so Windows shows "Windows protected your PC" before the installer runs: choose **More info**, then **Run anyway**. There is no macOS build and no Flatpak bundle yet.
 
 Two paths work today.
 
@@ -39,6 +39,14 @@ Either way you need Node.js 24.21.0 or newer, pnpm 10.34.5 through Corepack, Git
 
 `pnpm start` starts four containers, PostgreSQL, the workspace, the workspace's firewall and the browser, then serves the web app on your computer's loopback interface. Requirements, the Vault key setup and the day-to-day commands are on [Install from source](/get-started/install-from-source/).
 
+## Windows
+
+Download `mute-Setup-x64.exe` and both parts of the runtime pack, `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`, into one folder and run the installer. It joins the parts itself and installs for your user. `SHA256SUMS` carries the checksums if you want to check the files first.
+
+The build is unsigned, so Windows shows "Windows protected your PC" the first time: choose **More info**, then **Run anyway**. That warning is expected, not a sign that the download is wrong.
+
+The same install runs from PowerShell with `deployment/release/install.ps1` in a clone of this repository. It fetches the latest release, checks every file against the SHA-256 hashes in the release manifest, installs it, and prints the same warning about the unsigned build before it starts. A release that names a signing identity in its manifest is checked against that certificate as well.
+
 ## Linux
 
 No Flatpak bundle is published for this repository yet. On Linux, use [Install from source](/get-started/install-from-source/), which runs the same way on any distribution that has Docker. A local model, if you use one, needs hardware virtualization and access to `/dev/kvm` for the workspace container.
@@ -62,7 +70,7 @@ git pull
 pnpm start
 ```
 
-A Windows desktop build updates itself from this repository's releases, once a release it can verify is published.
+On Windows, a new build arrives as a new installer on the [releases page](https://github.com/Ansygroup/mute/releases): download it and run it over the installed copy. Mute's own updater installs a build only when it is signed by the publisher, and the published builds are unsigned today, so it will not replace itself yet.
 
 ## Where your data lives
 
