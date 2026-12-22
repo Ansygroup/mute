@@ -40,7 +40,7 @@ export const requestPublicPreview: PreviewRequest = ({
           else callback(null, address, isIP(address));
         },
         headers: {
-          'User-Agent': purpose === 'download' ? 'nod-FileDownload/1.0' : 'nod-LinkPreview/1.0',
+          'User-Agent': purpose === 'download' ? 'mute-FileDownload/1.0' : 'mute-LinkPreview/1.0',
           Accept:
             purpose === 'download'
               ? '*/*'

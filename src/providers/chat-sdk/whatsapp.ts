@@ -474,7 +474,7 @@ export function createWhatsAppLinkedTransport(options: {
     const current = await createSocket({
       auth,
       logger: silent,
-      browser: ['nod', 'Chrome', '1.0'],
+      browser: ['mute', 'Chrome', '1.0'],
       syncFullHistory: false,
       shouldSyncHistoryMessage: () => false,
       markOnlineOnConnect: false,

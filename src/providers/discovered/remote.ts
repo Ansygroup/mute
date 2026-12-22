@@ -84,7 +84,7 @@ export async function safeRemoteFetch(
   redirects = 5,
 ): Promise<Response> {
   const prepared = new Request(input, init);
-  if (!prepared.headers.has('user-agent')) prepared.headers.set('user-agent', 'nod/0.1.0');
+  if (!prepared.headers.has('user-agent')) prepared.headers.set('user-agent', 'mute/0.1.0');
   let deadline = Date.now() + 3_600_000;
   const idle = new AbortController();
   let response: IncomingMessage | undefined;

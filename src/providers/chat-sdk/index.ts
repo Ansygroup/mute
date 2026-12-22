@@ -484,7 +484,7 @@ export function createChatSdkTransport(
   const whatsapp = configured('whatsapp')
     ? new WhatsApp(
         {
-          userName: 'nod',
+          userName: 'mute',
           accessToken: env.WHATSAPP_ACCESS_TOKEN!,
           appSecret: env.WHATSAPP_APP_SECRET!,
           phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID!,
@@ -497,7 +497,7 @@ export function createChatSdkTransport(
     : undefined;
   const state = createPostgresState({ client: pool, keyPrefix: 'nod-channels', logger });
   const bot = new Chat({
-    userName: 'nod',
+    userName: 'mute',
     adapters: { ...(telegram ? { telegram } : {}), ...(whatsapp ? { whatsapp } : {}) },
     state,
     logger,

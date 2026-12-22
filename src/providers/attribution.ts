@@ -1,6 +1,8 @@
 import { getIdentityHeaders, type ClientIdentity } from '@earendil-works/pi-ai';
 
-const app = { name: 'nod', url: 'https://nod.n8n.io' };
+// Mute's own name and address, as providers see them: the name is the User-Agent, the
+// OpenCode client header and the OpenRouter title; the address is the referer.
+const app = { name: 'mute', url: 'https://github.com/Ansygroup/mute' };
 
 export const nodIdentity: ClientIdentity = {
   userAgent: { custom: app.name },
