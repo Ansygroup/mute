@@ -215,6 +215,10 @@ export const approvalCases = inParts(
     let calendarBrowser: Pick<Computer, 'act' | 'currentPage'> | undefined;
     let calendarReview: ((input: object) => unknown) | undefined;
     let browserWording: ((input: Record<string, any>) => unknown) | undefined;
+    // When on, the review says the owner's words cover an app connect, which is the verdict a real
+    // review gives when the request names the app. Off by default so every other case keeps the
+    // refusal it was written against.
+    let appConnectCovered = false;
     let dialogOpen = false;
     let formTarget = 'https://bank.example.test/transfer/send';
     const sourceRevision = 'v1';
@@ -378,6 +382,11 @@ export const approvalCases = inParts(
                   action?: { name?: string; arguments?: { recipient_email?: unknown } };
                 };
                 ownerWords.push(...(words.userMessages ?? []).map((message) => message.text));
+                if (appConnectCovered && words.action?.name === 'NOD_app_connect')
+                  return {
+                    run: true,
+                    source: `message:${Math.max(0, (words.userMessages?.length ?? 1) - 1)}`,
+                  };
                 const said = words.userMessages ?? [];
                 const fileIndex =
                   words.action?.name?.startsWith('LOCAL_FILES_') &&
@@ -6244,6 +6253,43 @@ export const approvalCases = inParts(
             'succeeded|failed',
           );
           assert.equal(await pending(), 0);
+        },
+      );
+      await inPart(
+        'a connect whose review covers it reaches waiting with exactly one attempt',
+        async () => {
+          const pending = async () =>
+            (
+              await pool.query(
+                "SELECT count(*)::int AS count FROM app_connections WHERE owner_id=$1 AND slug='slack' AND account_id IS NULL",
+                [ownerId],
+              )
+            ).rows[0].count;
+          const connect = async (labels: unknown[]) => {
+            connectionLabels.splice(0, connectionLabels.length, ...labels);
+            const text = `Connect synthetic Slack ${randomUUID()}`;
+            batches.set(text, {
+              subagents: false,
+              calls: [{ tool: 'manage_apps', action: 'connect', args: { service: 'slack' } }],
+            });
+            const response = await request('POST', '/api/messages', { text });
+            assert.equal(response.statusCode, 200, response.body);
+            ids.push(response.json().threadId as string);
+            return response.json().turnId as string;
+          };
+          // The fake review gives the verdict a real one gives when the request names the app, so
+          // this case proves the other half of the invariant: a connect the gate allows makes one
+          // attempt and stops where the owner can finish it, rather than none and never proceeding.
+          appConnectCovered = true;
+          try {
+            await waitFor(
+              await connect([{ label: 'Connect Slack' }, { text: 'Connect Slack' }]),
+              'waiting',
+            );
+            assert.equal(await pending(), 1);
+          } finally {
+            appConnectCovered = false;
+          }
         },
       );
       await inPart(
