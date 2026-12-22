@@ -49,7 +49,7 @@ const valid=()=>{if(Date.now()>=expected.expiresAt)throw new Error();};
 const open=()=>new Promise((resolve,reject)=>{const request=indexedDB.open(slot,1);request.onupgradeneeded=()=>request.result.createObjectStore('keys');request.onsuccess=()=>resolve(request.result);request.onerror=request.onblocked=()=>reject(new Error());});
 const stored=(action,value)=>new Promise((resolve,reject)=>{const transaction=database.transaction('keys','readwrite',{durability:'strict'});const store=transaction.objectStore('keys');let result;const request=store.get('current');request.onsuccess=()=>{result=request.result;if(action==='put')store.put(value,'current');else store.delete('current');};transaction.oncomplete=()=>resolve(result);transaction.onerror=transaction.onabort=()=>reject(new Error());});
 const encoded=(bytes)=>btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
-const request=async(body)=>{const response=await fetch('/start',{method:'POST',credentials:'same-origin',headers:{'X-Nod-Bridge':bridgeKey,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok){const reply=await response.json().catch(()=>({}));throw Object.assign(new Error(),{reply:typeof reply?.error==='string'?reply.error.slice(0,300):''});}return response.json();};
+const request=async(body)=>{const response=await fetch('/start',{method:'POST',credentials:'same-origin',headers:{'X-Mute-Bridge':bridgeKey,'Content-Type':'application/json'},body:JSON.stringify(body)});if(!response.ok){const reply=await response.json().catch(()=>({}));throw Object.assign(new Error(),{reply:typeof reply?.error==='string'?reply.error.slice(0,300):''});}return response.json();};
 (async()=>{try{
 if(!expected.id){
 await new Promise(resolve=>document.getElementById('connect').addEventListener('click',resolve,{once:true}));
@@ -199,7 +199,7 @@ export function createIntegrationBrowser(options?: {
             request.headers['sec-fetch-site'] === 'cross-site' ||
             // The header name is a wire name the page script above and this check share, so both
             // Spellings have to stay the same. Renaming one side alone refuses every sign-in.
-            request.headers['x-nod-bridge'] !== bridgeKey
+            request.headers['x-mute-bridge'] !== bridgeKey
           )
             return send(403, { error: 'This app connection is unavailable.' });
           starting = true;

@@ -3,5 +3,5 @@
  * Off unless the deployment turns it on.
  */
 export function orchestratorEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.NOD_ORCHESTRATOR === 'on';
+  return env.MUTE_ORCHESTRATOR === 'on';
 }

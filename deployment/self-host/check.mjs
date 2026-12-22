@@ -23,7 +23,7 @@ const environment = Object.fromEntries(
     process.env[name] ? [[name, process.env[name]]] : [],
   ),
 );
-if (!bundle) environment.NOD_ENV_FILE = envFile;
+if (!bundle) environment.MUTE_ENV_FILE = envFile;
 const command = (args, input, executable = 'docker') =>
   new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
@@ -71,13 +71,13 @@ const writeEnvironment = (token) =>
     [
       example,
       `COMPOSE_PROJECT_NAME=${project}`,
-      `NOD_AUTH_TOKEN=${token}`,
-      `NOD_POSTGRES_PASSWORD=${password}`,
-      `NOD_VAULT_KEY=${vault}`,
-      `NOD_IMAGE_TAG=${process.env.NOD_IMAGE_TAG || 'local'}`,
-      'NOD_ANALYTICS_ENABLED=false',
-      'NOD_FEEDBACK_ENABLED=false',
-      'NOD_COMPOSIO_PROXY_URL=',
+      `MUTE_AUTH_TOKEN=${token}`,
+      `MUTE_POSTGRES_PASSWORD=${password}`,
+      `MUTE_VAULT_KEY=${vault}`,
+      `MUTE_IMAGE_TAG=${process.env.MUTE_IMAGE_TAG || 'local'}`,
+      'MUTE_ANALYTICS_ENABLED=false',
+      'MUTE_FEEDBACK_ENABLED=false',
+      'MUTE_COMPOSIO_PROXY_URL=',
       '',
     ].join('\n'),
     { mode: 0o600 },
@@ -133,16 +133,16 @@ try {
     );
     installations[0].project = project;
     const installed = await shell('install.sh');
-    originalToken = generated.match(/^NOD_AUTH_TOKEN=(.+)$/m)?.[1];
-    password = generated.match(/^NOD_POSTGRES_PASSWORD=(.+)$/m)?.[1];
-    vault = generated.match(/^NOD_VAULT_KEY=(.+)$/m)?.[1];
+    originalToken = generated.match(/^MUTE_AUTH_TOKEN=(.+)$/m)?.[1];
+    password = generated.match(/^MUTE_POSTGRES_PASSWORD=(.+)$/m)?.[1];
+    vault = generated.match(/^MUTE_VAULT_KEY=(.+)$/m)?.[1];
     assert.match(originalToken, /^[a-f0-9]{64}$/);
     assert.match(password, /^[a-f0-9]{64}$/);
     assert.equal(Buffer.from(vault, 'base64').length, 32);
     for (const secret of [originalToken, password, vault]) assert.ok(!installed.includes(secret));
     assert.ok(installed.includes(origin));
     assert.equal(
-      (await compose('exec', '-T', 'server', 'node', '-p', 'process.env.NOD_APP_VERSION')).trim(),
+      (await compose('exec', '-T', 'server', 'node', '-p', 'process.env.MUTE_APP_VERSION')).trim(),
       (await readFile(join(directory, 'source-revision'), 'utf8')).trim(),
     );
     await writeEnvironment(originalToken);
@@ -257,7 +257,7 @@ try {
     import { createContainerBrowserComputer } from './src/providers/container-browser/index.ts';
     import { pool } from './src/server/db.ts';
     const id=${JSON.stringify(id)};
-    const root=process.env.NOD_DATA_ROOT;
+    const root=process.env.MUTE_DATA_ROOT;
     const path=root+'/workspaces/'+id;
     await mkdir(path,{recursive:true});
     const workspace=createDockerWorkspace({container:process.env.WORKSPACE_CONTAINER,workspaceRoot:root+'/workspaces'});
@@ -265,7 +265,7 @@ try {
     try {
       const chunks=[];
       const session=workspace.open({threadId:id,workspacePath:path,signal:new AbortController().signal});
-      const result=await session.exec('printf synthetic-persistence > probe.txt && test ! -S /var/run/docker.sock && test -z "$NOD_AUTH_TOKEN" && test -z "$NOD_VAULT_KEY" && test ! -e /app/.env && printf synthetic-output',{onData:chunk=>chunks.push(chunk)});
+      const result=await session.exec('printf synthetic-persistence > probe.txt && test ! -S /var/run/docker.sock && test -z "$MUTE_AUTH_TOKEN" && test -z "$MUTE_VAULT_KEY" && test ! -e /app/.env && printf synthetic-output',{onData:chunk=>chunks.push(chunk)});
       assert.equal(result.exitCode,0);
       assert.equal(Buffer.concat(chunks).toString(),'synthetic-output');
       assert.equal(await readFile(path+'/probe.txt','utf8'),'synthetic-persistence');
@@ -275,7 +275,7 @@ try {
       await assert.rejects(browser.act(id,{action:'snapshot'}),error=>error.code==='browser_not_open');
       const opened=await browser.act(id,{action:'open',url:'https://example.com/'});
       assert.equal(new URL(opened.url).hostname,'example.com');
-      const marker='nod-browser-'+id;
+      const marker='mute-browser-'+id;
       await browser.act(id,{action:'evaluate',script:'(() => { const heading=document.createElement("h1"); heading.textContent='+JSON.stringify(marker)+'; const button=document.createElement("button"); button.textContent="Complete synthetic check"; button.onclick=()=>{heading.textContent+=" complete";}; document.body.replaceChildren(heading,button); })()'});
       assert.ok((await browser.act(id,{action:'snapshot'})).text.includes(marker));
       await browser.act(id,{action:'click',selector:'button'});
@@ -306,7 +306,7 @@ try {
   const firstPostgres = (await compose('ps', '--quiet', 'postgres')).trim();
   const firstDirectory = directory;
   const firstEnvFile = envFile;
-  const firstEnvOverride = environment.NOD_ENV_FILE;
+  const firstEnvOverride = environment.MUTE_ENV_FILE;
   const secondDirectory = join(scratch, 'another installation with spaces');
   await mkdir(secondDirectory);
   for (const file of ['setup.sh', '.env.example', 'compose.yaml'])
@@ -314,7 +314,7 @@ try {
   try {
     directory = secondDirectory;
     envFile = join(directory, '.env');
-    delete environment.NOD_ENV_FILE;
+    delete environment.MUTE_ENV_FILE;
     environment.COMPOSE_PROJECT_NAME = project;
     await assert.rejects(shell('setup.sh'), /Compose project already has resources/);
     await assert.rejects(readFile(envFile), { code: 'ENOENT' });
@@ -349,7 +349,7 @@ try {
     directory = firstDirectory;
     envFile = firstEnvFile;
     delete environment.COMPOSE_PROJECT_NAME;
-    if (firstEnvOverride) environment.NOD_ENV_FILE = firstEnvOverride;
+    if (firstEnvOverride) environment.MUTE_ENV_FILE = firstEnvOverride;
   }
   assert.equal((await compose('ps', '--quiet', 'postgres')).trim(), firstPostgres);
   assert.equal(
@@ -398,8 +398,8 @@ try {
   await command(
     ['exec', '-i', `${project}-server-1`, 'node', '--import', 'tsx', '--input-type=module'],
     `import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {pool} from './src/server/db.ts';
-     assert.equal(await readFile(process.env.NOD_DATA_ROOT+'/hosting-probe','utf8'),'synthetic-persistence');
-     assert.equal(await readFile(process.env.NOD_DATA_ROOT+'/workspaces/${id}/probe.txt','utf8'),'synthetic-persistence');
+     assert.equal(await readFile(process.env.MUTE_DATA_ROOT+'/hosting-probe','utf8'),'synthetic-persistence');
+     assert.equal(await readFile(process.env.MUTE_DATA_ROOT+'/workspaces/${id}/probe.txt','utf8'),'synthetic-persistence');
      assert.equal((await pool.query('SELECT value FROM nod_hosting_probe')).rows[0].value,'synthetic-persistence');
      await pool.end();`,
   );
@@ -445,8 +445,8 @@ try {
         '--input-type=module',
       ],
       `import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {pool} from './src/server/db.ts';
-      assert.equal(await readFile(process.env.NOD_DATA_ROOT+'/hosting-probe','utf8'),'synthetic-persistence');
-      assert.equal(await readFile(process.env.NOD_DATA_ROOT+'/workspaces/${id}/probe.txt','utf8'),'synthetic-persistence');
+      assert.equal(await readFile(process.env.MUTE_DATA_ROOT+'/hosting-probe','utf8'),'synthetic-persistence');
+      assert.equal(await readFile(process.env.MUTE_DATA_ROOT+'/workspaces/${id}/probe.txt','utf8'),'synthetic-persistence');
       assert.equal((await pool.query('SELECT value FROM nod_hosting_probe')).rows[0].value,'synthetic-persistence');
       await pool.end();`,
     );

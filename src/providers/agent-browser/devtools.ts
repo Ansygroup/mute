@@ -522,12 +522,12 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
           {
             contextId: hit.context,
             expression: 'globalThis.__nodFocused',
-            objectGroup: 'nod-control',
+            objectGroup: 'mute-control',
           },
           session,
         )) as { result?: { objectId?: string } };
         if (result?.objectId) backendNodeId = await describe({ objectId: result.objectId });
-        await send('Runtime.releaseObjectGroup', { objectGroup: 'nod-control' }, session);
+        await send('Runtime.releaseObjectGroup', { objectGroup: 'mute-control' }, session);
       }
       const [main] = backendNodeId ? [] : await tree(page);
       if (main) {
@@ -538,12 +538,12 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
             contextId: await world(page, main.id),
             expression:
               '(() => { let node = document.activeElement; while (node?.shadowRoot?.activeElement) node = node.shadowRoot.activeElement; return node === document.body && !node.isContentEditable ? null : node; })()',
-            objectGroup: 'nod-control',
+            objectGroup: 'mute-control',
           },
           page,
         )) as { result?: { objectId?: string } };
         if (result?.objectId) backendNodeId = await describe({ objectId: result.objectId });
-        await send('Runtime.releaseObjectGroup', { objectGroup: 'nod-control' }, page);
+        await send('Runtime.releaseObjectGroup', { objectGroup: 'mute-control' }, page);
       }
     }
     return backendNodeId ? { backendNodeId, session } : undefined;
@@ -557,7 +557,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
       {
         backendNodeId: found.backendNodeId,
         executionContextId: await world(found.session, frame.id),
-        objectGroup: 'nod-control',
+        objectGroup: 'mute-control',
       },
       found.session,
     )) as { object: { objectId: string } };
@@ -581,7 +581,7 @@ export async function openDevtools(url: string, targetId: string, signal?: Abort
         ? { method: value.method, to: value.to }
         : null;
     } finally {
-      await send('Runtime.releaseObjectGroup', { objectGroup: 'nod-control' }, found.session);
+      await send('Runtime.releaseObjectGroup', { objectGroup: 'mute-control' }, found.session);
     }
   };
 

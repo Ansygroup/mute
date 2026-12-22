@@ -12,7 +12,7 @@ import { runtimeInputs, runtimePlatform } from './runtime-inputs.mjs';
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = resolve(
-  process.env.NOD_RUNTIME_ASSETS || join(repository, '.local/desktop-runtime-assets'),
+  process.env.MUTE_RUNTIME_ASSETS || join(repository, '.local/desktop-runtime-assets'),
 );
 const imagesOnly = process.argv.includes('--images-only');
 const hostOnly = process.argv.includes('--host-only');
@@ -40,7 +40,7 @@ if (hostOnly && prebuiltImages)
   throw new Error('Prebuilt image export cannot be combined with host-only preparation.');
 const input = await runtimeInputs();
 const cache = resolve(
-  process.env.NOD_RUNTIME_DOWNLOADS || join(repository, '.local/desktop-runtime-downloads'),
+  process.env.MUTE_RUNTIME_DOWNLOADS || join(repository, '.local/desktop-runtime-downloads'),
 );
 const buildLock = JSON.parse(
   await readFile(join(repository, 'desktop/scripts/runtime-build-lock.json'), 'utf8'),

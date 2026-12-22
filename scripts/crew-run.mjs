@@ -7,7 +7,7 @@
 //   Plan: crew-run.mjs plan "topic" [--crew NAME] [--dir PATH] [--json]
 //   Step: crew-run.mjs step --crew NAME --role ROLE --input "text" [--dir PATH] [--json]
 // Crews live in <dir>/*.json: { "name": "...", "roles": [{ "role", "goal", "instruction" }] }
-// The folder is told, never inferred: --dir, then NOD_CREWS_DIR, then the image default.
+// The folder is told, never inferred: --dir, then MUTE_CREWS_DIR, then the image default.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -21,7 +21,7 @@ for (let i = 0; i < argv.length; i++) {
 }
 const cmd = args[0];
 const json = '--json' in opts || argv.includes('--json') ? true : Boolean(opts['--json']);
-const dir = opts['--dir'] || process.env.NOD_CREWS_DIR || DEFAULT_DIR;
+const dir = opts['--dir'] || process.env.MUTE_CREWS_DIR || DEFAULT_DIR;
 const crewName = opts['--crew'] || 'content';
 
 function folderMissing() {
@@ -29,7 +29,7 @@ function folderMissing() {
     `crews folder not found: ${dir}\n` +
       `Create one with: mkdir -p ${dir} && cat > ${join(dir, `${crewName}.json`)} <<'JSON'\n` +
       `{"name":"${crewName}","roles":[{"role":"Researcher","goal":"...","instruction":"..."}]}\nJSON\n` +
-      `Or point at an existing folder with --dir PATH or NOD_CREWS_DIR.`,
+      `Or point at an existing folder with --dir PATH or MUTE_CREWS_DIR.`,
   );
   process.exit(1);
 }

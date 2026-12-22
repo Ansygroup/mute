@@ -163,12 +163,12 @@ export function supervise(options) {
 }
 
 export function healthFromEnvironment(environment) {
-  if (!environment.NOD_AUTH_TOKEN) return undefined;
+  if (!environment.MUTE_AUTH_TOKEN) return undefined;
   const port = Number(environment.PORT ?? 4310);
-  const origin = new URL(environment.NOD_PUBLIC_URL ?? `http://localhost:${port}`);
+  const origin = new URL(environment.MUTE_PUBLIC_URL ?? `http://localhost:${port}`);
   return {
     port,
-    headers: { host: origin.host, authorization: `Bearer ${environment.NOD_AUTH_TOKEN}` },
+    headers: { host: origin.host, authorization: `Bearer ${environment.MUTE_AUTH_TOKEN}` },
   };
 }
 

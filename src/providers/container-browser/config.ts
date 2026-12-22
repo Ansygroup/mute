@@ -20,10 +20,10 @@ export function containerBrowserOptions(
     // The image builds both into /app. A deployment that runs from a checkout names its own
     // Driver and its own Chromium, so the two paths are the deployment's to set.
     executable:
-      env.NOD_BROWSER_DRIVER?.trim() ||
-      `/app/node_modules/agent-browser/bin/agent-browser-linux-${architecture}`,
+      env.MUTE_BROWSER_DRIVER?.trim() ||
+      `/app/mutee_modules/agent-browser/bin/agent-browser-linux-${architecture}`,
     browserExecutable:
-      env.NOD_BROWSER_CHROMIUM?.trim() || '/app/src/providers/container-browser/chromium.sh',
+      env.MUTE_BROWSER_CHROMIUM?.trim() || '/app/src/providers/container-browser/chromium.sh',
     platform: 'linux',
     headless: false,
     sandbox: false,

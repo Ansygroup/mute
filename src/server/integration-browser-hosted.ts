@@ -71,7 +71,7 @@ button.addEventListener('click',async()=>{
 if(started)return;
 try{valid();popup=window.open('about:blank','_blank','popup,width=520,height=720');if(!popup){status.textContent='Allow popups for Mute, then try again.';return;}started=true;button.disabled=true;
 const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);valid();key=pair.privateKey;
-const response=await fetch(location.pathname,{method:'POST',credentials:'same-origin',headers:{'X-Nod-Bridge':bridgeKey,'Content-Type':'application/json'},body:JSON.stringify({browserKey:await crypto.subtle.exportKey('jwk',pair.publicKey)})});if(!response.ok){const reply=await response.json().catch(()=>({}));throw Object.assign(new Error(),{reply:typeof reply?.error==='string'?reply.error.slice(0,300):''});}
+const response=await fetch(location.pathname,{method:'POST',credentials:'same-origin',headers:{'X-Mute-Bridge':bridgeKey,'Content-Type':'application/json'},body:JSON.stringify({browserKey:await crypto.subtle.exportKey('jwk',pair.publicKey)})});if(!response.ok){const reply=await response.json().catch(()=>({}));throw Object.assign(new Error(),{reply:typeof reply?.error==='string'?reply.error.slice(0,300):''});}
 const attempt=await response.json();const target=new URL(attempt.url);if(attempt.id!==id||!Number.isSafeInteger(attempt.expiresAt)||target.origin!==brokerOrigin||target.pathname!=='/v2/connect/pair'||target.searchParams.size!==1||!target.searchParams.get('ticket')||target.username||target.password||target.hash)throw new Error();deadline=Math.min(deadline,attempt.expiresAt);valid();if(popup.closed)throw new Error();popup.location.replace(target.href);status.textContent='Finish signing in in the other window.';
 }catch(error){key=undefined;fail(error?.reply);}
 });
@@ -187,7 +187,7 @@ export function createHostedIntegrationBrowser(origin: string): IntegrationConne
             request.headers['sec-fetch-site'] === 'cross-site' ||
             // The header name is a wire name the page script above and this check share, so both
             // Spellings have to stay the same. Renaming one side alone refuses every sign-in.
-            request.headers['x-nod-bridge'] !== attempt.bridgeKey
+            request.headers['x-mute-bridge'] !== attempt.bridgeKey
           )
             return unavailable();
           attempt.starting = true;

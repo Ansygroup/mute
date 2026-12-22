@@ -22,12 +22,12 @@ if (process.platform !== 'linux' || !['arm64', 'x64'].includes(process.arch))
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const desktop = join(root, 'desktop');
-const output = resolve(process.env.NOD_DESKTOP_OUTPUT || join(root, 'dist', 'desktop'));
-const stage = resolve(process.env.NOD_DESKTOP_STAGE || join(root, 'dist', 'desktop-staging'));
+const output = resolve(process.env.MUTE_DESKTOP_OUTPUT || join(root, 'dist', 'desktop'));
+const stage = resolve(process.env.MUTE_DESKTOP_STAGE || join(root, 'dist', 'desktop-staging'));
 const engine = join(stage, 'engine');
 const appSource = join(stage, 'app');
 const runtimeAssets = resolve(
-  process.env.NOD_RUNTIME_ASSETS || join(root, '.local', 'desktop-runtime-assets'),
+  process.env.MUTE_RUNTIME_ASSETS || join(root, '.local', 'desktop-runtime-assets'),
 );
 const runtimeRelease = resolveRuntimeDescriptor(root, process.argv);
 const full = process.argv.includes('--full');
@@ -46,7 +46,7 @@ if (full) {
     throw new Error(`The runtime release is for ${release.platform}, not ${platform}.`);
 }
 const configuration = JSON.parse(await readFile(join(desktop, 'package.json'), 'utf8'));
-const version = process.env.NOD_DESKTOP_VERSION || configuration.version;
+const version = process.env.MUTE_DESKTOP_VERSION || configuration.version;
 if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))
   throw new Error('The desktop version is invalid.');
 configuration.version = version;
@@ -77,7 +77,7 @@ else {
   if (!(await readRuntimeRelease(engine)))
     throw new Error('The packaged runtime release is missing.');
 }
-configuration.nodBuild = {
+configuration.muteBuild = {
   source: await sourceRevision(),
   builtAt: new Date().toISOString(),
   modified: Boolean(await run('/usr/bin/git', ['-C', root, 'status', '--porcelain'])),
@@ -92,7 +92,7 @@ const [packaged] = await packager({
   dir: appSource,
   out: output,
   name: configuration.productName,
-  executableName: 'nod',
+  executableName: 'mute',
   appVersion: version,
   appCopyright: 'Copyright © 2026 n8n GmbH',
   electronVersion,

@@ -2,9 +2,9 @@
 Type=Application
 Name=Mute
 Comment=The open source personal agent from n8n
-Exec=nod %U
+Exec=mute %U
 Icon=io.mute.mute
 Terminal=false
 Categories=Office;Utility;
-MimeType=x-scheme-handler/nod;
+MimeType=x-scheme-handler/mute;
 StartupWMClass=Mute

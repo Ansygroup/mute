@@ -17,7 +17,7 @@ const root = resolve(directory, '../..');
 const output = resolve(process.argv[2] || '.local/server-bundles');
 const revision = (await run('git', ['rev-parse', 'HEAD'], { cwd: root })).stdout.trim();
 if (!/^[a-f0-9]{40}$/.test(revision)) throw new Error('A full source revision is required.');
-const tag = process.env.NOD_IMAGE_TAG || 'local';
+const tag = process.env.MUTE_IMAGE_TAG || 'local';
 const services = ['server', 'browser', 'workspace'];
 const images = await Promise.all(
   services.map(async (service) => {
@@ -40,12 +40,12 @@ const images = await Promise.all(
 const architecture = images[0].architecture;
 if (images.some((image) => image.architecture !== architecture))
   throw new Error('All images must have the same native architecture.');
-const name = `nod-server-linux-${architecture}`;
+const name = `mute-server-linux-${architecture}`;
 const bundle = join(output, name);
 await mkdir(output, { recursive: true, mode: 0o700 });
 await mkdir(bundle, { mode: 0o700 });
 const compose = parse(await readFile(join(directory, 'compose.yaml'), 'utf8'));
-compose.services.server.environment.NOD_APP_VERSION = revision;
+compose.services.server.environment.MUTE_APP_VERSION = revision;
 for (const image of images) {
   delete compose.services[image.service].build;
   compose.services[image.service].image = image.reference;

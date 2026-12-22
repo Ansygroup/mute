@@ -77,7 +77,7 @@ export function createTriage(options: {
     app.patch('/api/preferences', async (request) =>
       updatePreferences(
         request.body,
-        request.headers['x-nod-settings-source'] === 'automatic' ? 'system' : 'owner',
+        request.headers['x-mute-settings-source'] === 'automatic' ? 'system' : 'owner',
       ),
     );
   }

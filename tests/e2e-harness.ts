@@ -14,18 +14,18 @@ type Part = { type: string; text?: string; name?: string; arguments?: Record<str
 type Entry = { role: string; content: string | Part[]; stopReason?: string };
 type OwnerRequest = { id: string; text: string };
 
-export type NodMessage = {
+export type MuteMessage = {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   turnId: string | null;
   reactions?: Array<{ actor: string; reaction: string }>;
 };
-export type NodTask = { id: string; status: string; title: string };
-export type NodState = {
+export type MuteTask = { id: string; status: string; title: string };
+export type MuteState = {
   threadId: string;
-  messages: NodMessage[];
-  tasks: NodTask[];
+  messages: MuteMessage[];
+  tasks: MuteTask[];
   turns: Array<{ id: string; status: string; error: string | null }>;
 };
 
@@ -223,11 +223,11 @@ async function waitForGate(path: string, signal?: AbortSignal) {
 }
 
 async function serve() {
-  const directory = process.env.NOD_E2E_DIRECTORY!;
+  const directory = process.env.MUTE_E2E_DIRECTORY!;
   const port = Number(process.env.PORT);
-  process.env.NOD_DATA_ROOT = join(directory, '.local');
-  process.env.NOD_PUBLIC_URL = `http://localhost:${port}`;
-  process.env.NOD_ANALYTICS_ENABLED = 'false';
+  process.env.MUTE_DATA_ROOT = join(directory, '.local');
+  process.env.MUTE_PUBLIC_URL = `http://localhost:${port}`;
+  process.env.MUTE_ANALYTICS_ENABLED = 'false';
   const [
     { createApplication },
     { createPiAgent },
@@ -358,21 +358,21 @@ async function serve() {
       speech: { id: 'disabled', configured: false, synthesize: unavailable },
       keyStore: { id: 'scripted', configured: true, getKey: async () => key },
       model: { provider: 'openai', name: 'scripted', configured: true },
-      ...(process.env.NOD_E2E_CHECKER === '1' ? { onboardingCurator: checker } : {}),
-      ...(process.env.NOD_E2E_MEMORY === '1'
+      ...(process.env.MUTE_E2E_CHECKER === '1' ? { onboardingCurator: checker } : {}),
+      ...(process.env.MUTE_E2E_MEMORY === '1'
         ? { memoryCurator: remembering, recallCurator: recalling }
         : {}),
       // The real curator needs the app's model service, and this scenario is the only one that
       // Asks for it: the service is built by the same factory the server uses, on this app's
       // Connection, so its store lands in this app's schema.
-      ...(process.env.NOD_E2E_REAL_CURATOR === '1'
+      ...(process.env.MUTE_E2E_REAL_CURATOR === '1'
         ? { models: createModels(process.env, { changed: () => {} }).models }
         : {}),
     },
     { heartbeat: false },
   );
   await application.app.listen({ host: '127.0.0.1', port });
-  console.log(JSON.stringify({ ready: true, key: await accessKey(process.env.NOD_DATA_ROOT) }));
+  console.log(JSON.stringify({ ready: true, key: await accessKey(process.env.MUTE_DATA_ROOT) }));
 }
 
 async function freePort() {
@@ -430,16 +430,16 @@ export async function startNod(
         PATH: process.env.PATH,
         HOME: directory,
         TMPDIR: tmpdir(),
-        NOD_E2E_SERVE: '1',
-        NOD_E2E_DIRECTORY: directory,
+        MUTE_E2E_SERVE: '1',
+        MUTE_E2E_DIRECTORY: directory,
         DATABASE_URL: database.href,
         PGBOSS_SCHEMA: bossSchema,
         PORT: String(port),
         NODE_ENV: options.nodeEnv ?? 'test',
-        ...(options.checker ? { NOD_E2E_CHECKER: '1' } : {}),
-        ...(options.memory === true ? { NOD_E2E_MEMORY: '1' } : {}),
+        ...(options.checker ? { MUTE_E2E_CHECKER: '1' } : {}),
+        ...(options.memory === true ? { MUTE_E2E_MEMORY: '1' } : {}),
         ...(options.memory === 'real'
-          ? { NOD_E2E_REAL_CURATOR: '1', ...curatorEnvironment() }
+          ? { MUTE_E2E_REAL_CURATOR: '1', ...curatorEnvironment() }
           : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -475,7 +475,7 @@ export async function startNod(
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  const state = () => call<NodState>('GET', '/api/state');
+  const state = () => call<MuteState>('GET', '/api/state');
   const query = async <T extends pg.QueryResultRow>(sql: string, values: unknown[] = []) =>
     (await pool.query<T>(sql, values)).rows;
 
@@ -489,7 +489,7 @@ export async function startNod(
     await admin.query(`DROP SCHEMA IF EXISTS ${bossSchema} CASCADE`);
     await admin.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
     await admin.end();
-    if (!process.env.NOD_E2E_KEEP) await rm(directory, { recursive: true, force: true });
+    if (!process.env.MUTE_E2E_KEEP) await rm(directory, { recursive: true, force: true });
   }
 
   try {
@@ -600,4 +600,4 @@ export async function startNod(
   return nod;
 }
 
-if (process.env.NOD_E2E_SERVE === '1' && import.meta.main) await serve();
+if (process.env.MUTE_E2E_SERVE === '1' && import.meta.main) await serve();

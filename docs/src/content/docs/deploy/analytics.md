@@ -11,14 +11,14 @@ This page describes the switch, the recipient, and exactly what an event may con
 
 ## Turning analytics on
 
-Server and source installs send no analytics unless the deployment sets `NOD_ANALYTICS_ENABLED=true`. Unset, empty, or any other value sends nothing.
+Server and source installs send no analytics unless the deployment sets `MUTE_ANALYTICS_ENABLED=true`. Unset, empty, or any other value sends nothing.
 
-| Variable                    | Effect                                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `NOD_ANALYTICS_ENABLED`     | `true` allows analytics events. Unset or any other value sends none from server and source installs. |
-| `NOD_ANALYTICS_ENVIRONMENT` | Labels events `production` or `development`; it doesn't enable collection.                           |
-| `NOD_ANALYTICS_ID`          | Supplies a fixed installation ID instead of the generated one. Must be a UUID.                       |
-| `NOD_FEEDBACK_ENABLED`      | Controls the separate feedback collector. `false` turns it off independently of analytics.           |
+| Variable                     | Effect                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `MUTE_ANALYTICS_ENABLED`     | `true` allows analytics events. Unset or any other value sends none from server and source installs. |
+| `MUTE_ANALYTICS_ENVIRONMENT` | Labels events `production` or `development`; it doesn't enable collection.                           |
+| `MUTE_ANALYTICS_ID`          | Supplies a fixed installation ID instead of the generated one. Must be a UUID.                       |
+| `MUTE_FEEDBACK_ENABLED`      | Controls the separate feedback collector. `false` turns it off independently of analytics.           |
 
 Restart Mute after changing any of them.
 
@@ -28,12 +28,12 @@ The owner's **Share usage data** setting in **Settings → Privacy & data** appl
 
 The recipient is compiled into the build: `src/shared/posthog-host.json` holds a host and an ingestion key. There is no runtime setting for a different project.
 
-This build ships with an **empty key**, so it has no analytics project at all. Earlier builds carried the n8n project key inherited from the project Mute grew out of; it is no longer in this file, and the empty key is what replaced it. The empty key is a switch, not a warning: with no key Mute never creates the analytics provider, `NOD_ANALYTICS_ENABLED=true` on its own changes nothing, and no event is built, queued or sent.
+This build ships with an **empty key**, so it has no analytics project at all. Earlier builds carried the n8n project key inherited from the project Mute grew out of; it is no longer in this file, and the empty key is what replaced it. The empty key is a switch, not a warning: with no key Mute never creates the analytics provider, `MUTE_ANALYTICS_ENABLED=true` on its own changes nothing, and no event is built, queued or sent.
 
 Whoever builds or deploys this repository is responsible for that file:
 
 - A deployment that wants its own analytics fills in the key for its own PostHog project (or another compatible endpoint) and owns what that project stores.
-- A deployment that wants nothing to leave leaves the key empty and `NOD_ANALYTICS_ENABLED` unset. That is the default in `.env.example`.
+- A deployment that wants nothing to leave leaves the key empty and `MUTE_ANALYTICS_ENABLED` unset. That is the default in `.env.example`.
 
 ## What an event may contain
 
@@ -53,15 +53,15 @@ Mute disables IP geolocation on its own events and does not create person profil
 
 ## Identity
 
-Analytics group events by a pseudonymous ID (`local:<UUID>`) stored beside the server data root at `<NOD_DATA_ROOT>/analytics-id`. A local desktop keeps its own ID; clients connected to one server share that server's ID. The ID survives updates while its data root exists, and removing that data creates a new one.
+Analytics group events by a pseudonymous ID (`local:<UUID>`) stored beside the server data root at `<MUTE_DATA_ROOT>/analytics-id`. A local desktop keeps its own ID; clients connected to one server share that server's ID. The ID survives updates while its data root exists, and removing that data creates a new one.
 
 ## Email addresses
 
-This repository collects no email address. The onboarding step that asks for one appears only when the deployment sets `NOD_ONBOARDING_EMAIL_URL` and configures an analytics provider; neither is set in `.env.example`. A deployment that turns it on must write its own consent text, name its own service, and handle deletion requests itself.
+This repository collects no email address. The onboarding step that asks for one appears only when the deployment sets `MUTE_ONBOARDING_EMAIL_URL` and configures an analytics provider; neither is set in `.env.example`. A deployment that turns it on must write its own consent text, name its own service, and handle deletion requests itself.
 
 ## Turning it off
 
-Turning **Share usage data** off, or unsetting `NOD_ANALYTICS_ENABLED`, stops new events. It does not recall events already sent, and it does not delete them from the project that received them: ask whoever operates that project. Opting out drops unsent events, and turning sharing back on does not revive them.
+Turning **Share usage data** off, or unsetting `MUTE_ANALYTICS_ENABLED`, stops new events. It does not recall events already sent, and it does not delete them from the project that received them: ask whoever operates that project. Opting out drops unsent events, and turning sharing back on does not revive them.
 
 ## Related pages
 

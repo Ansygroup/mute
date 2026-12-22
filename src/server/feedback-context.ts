@@ -32,14 +32,14 @@ export async function feedbackContext(options: {
   const execute = promisify(childProcess.execFile);
   const { environment } = options;
   const development = environment.NODE_ENV !== 'production';
-  let appRelease: string | null = environment.NOD_APP_RELEASE?.trim() || null;
+  let appRelease: string | null = environment.MUTE_APP_RELEASE?.trim() || null;
   let appModified: boolean | null =
-    environment.NOD_APP_MODIFIED === 'true'
+    environment.MUTE_APP_MODIFIED === 'true'
       ? true
-      : environment.NOD_APP_MODIFIED === 'false'
+      : environment.MUTE_APP_MODIFIED === 'false'
         ? false
         : null;
-  if (!appRelease && environment.NOD_DESKTOP !== 'true') {
+  if (!appRelease && environment.MUTE_DESKTOP !== 'true') {
     try {
       const { stdout } = await execute(
         'git',
@@ -55,10 +55,10 @@ export async function feedbackContext(options: {
     } catch {}
   }
   return feedbackTechnicalContext({
-    appVersion: environment.NOD_APP_VERSION?.trim() || null,
+    appVersion: environment.MUTE_APP_VERSION?.trim() || null,
     appRelease,
     development,
-    source: environment.NOD_DESKTOP === 'true' ? 'desktop' : 'local-web',
+    source: environment.MUTE_DESKTOP === 'true' ? 'desktop' : 'local-web',
     appModified,
     platform: `${process.platform}-${process.arch}`,
   });

@@ -353,7 +353,7 @@ export function AccountSettings({
     requestExit(() => {
       setMemoryView({ ownerId: account.user.id, view });
       if (onOpenSource) onOpenSource(messageId);
-      else window.dispatchEvent(new CustomEvent('nod:focus-message', { detail: { messageId } }));
+      else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
     });
   return (
     <SettingsDraftContext.Provider value={register}>

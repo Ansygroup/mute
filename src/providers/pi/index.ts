@@ -289,7 +289,7 @@ function webParameters<T>(schema: T): T {
  * schema: errors: ['/presentation': expected object, but got null]".
  */
 export const openSchema = { type: ['object', 'null'], additionalProperties: true };
-const asideCard = 'nodCard';
+const asideCard = 'muteCard';
 
 function setCardAside(args: unknown) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return args as never;

@@ -77,7 +77,7 @@ export function publicReleaseNotes(release, details, downloads = '') {
 
 export function releaseVersion(value) {
   if (typeof value !== 'string' || value.length > 64 || !versionPattern.test(value))
-    throw new Error('NOD_RELEASE_VERSION must be a stable semantic version, such as 0.1.0.');
+    throw new Error('MUTE_RELEASE_VERSION must be a stable semantic version, such as 0.1.0.');
   return value;
 }
 
@@ -363,9 +363,9 @@ export async function checkReleasePlan(root, input, path, digest) {
 }
 
 export async function configuredRelease(root) {
-  const path = process.env.NOD_RELEASE_PLAN || releaseFiles[1];
+  const path = process.env.MUTE_RELEASE_PLAN || releaseFiles[1];
   const manifest = await readJson(root, path);
-  return checkRelease(root, process.env.NOD_RELEASE_VERSION || manifest.version);
+  return checkRelease(root, process.env.MUTE_RELEASE_VERSION || manifest.version);
 }
 
 export async function prepareRelease(root, input, highlights) {
@@ -436,14 +436,14 @@ export async function prepareRelease(root, input, highlights) {
 
 export async function checkRelease(root, input) {
   const version = releaseVersion(input);
-  if (process.env.NOD_RELEASE_PLAN) {
+  if (process.env.MUTE_RELEASE_PLAN) {
     if (process.env.GITHUB_ACTIONS !== 'true')
       throw new Error('Generated release plans are only accepted in GitHub Actions.');
     return checkReleasePlan(
       root,
       version,
-      process.env.NOD_RELEASE_PLAN,
-      process.env.NOD_RELEASE_PLAN_SHA256,
+      process.env.MUTE_RELEASE_PLAN,
+      process.env.MUTE_RELEASE_PLAN_SHA256,
     );
   }
   const head = repository(root);
@@ -514,13 +514,13 @@ async function main() {
   if (!args.length) {
     const manifest = await prepareRelease(
       root,
-      process.env.NOD_RELEASE_VERSION,
-      releaseHighlights(process.env.NOD_RELEASE_HIGHLIGHTS),
+      process.env.MUTE_RELEASE_VERSION,
+      releaseHighlights(process.env.MUTE_RELEASE_HIGHLIGHTS),
     );
     version = manifest.version;
-    if (process.env.NOD_RELEASE_NOTES_FILE)
+    if (process.env.MUTE_RELEASE_NOTES_FILE)
       await writeFile(
-        process.env.NOD_RELEASE_NOTES_FILE,
+        process.env.MUTE_RELEASE_NOTES_FILE,
         publicReleaseNotes(
           manifest,
           currentNotes(await readFile(resolve(root, releaseFiles[2]), 'utf8'), version),
@@ -533,7 +533,7 @@ async function main() {
     process.stdout.write(`Recorded the video for mute-v${version}.\n`);
   } else {
     version = releaseVersion(
-      process.env.NOD_RELEASE_VERSION || (await configuredRelease(root)).version,
+      process.env.MUTE_RELEASE_VERSION || (await configuredRelease(root)).version,
     );
     const release = await checkRelease(root, version);
     if (args[0] === '--notes') {

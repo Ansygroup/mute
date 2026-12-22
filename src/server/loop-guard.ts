@@ -48,10 +48,10 @@ function whole(raw: string | undefined, fallback: number, min: number, max: numb
 
 export function loopLimits(env: Record<string, string | undefined> = process.env): LoopLimits {
   return {
-    maxTurnsPerDay: whole(env.NOD_LOOP_MAX_TURNS_PER_DAY, 24, 1, 1000),
-    maxFailures: whole(env.NOD_LOOP_MAX_FAILURES, 3, 1, 20),
-    haltMs: whole(env.NOD_LOOP_HALT_HOURS, 6, 1, 72) * hourMs,
-    digestHour: whole(env.NOD_LOOP_DIGEST_HOUR, 20, 0, 23),
+    maxTurnsPerDay: whole(env.MUTE_LOOP_MAX_TURNS_PER_DAY, 24, 1, 1000),
+    maxFailures: whole(env.MUTE_LOOP_MAX_FAILURES, 3, 1, 20),
+    haltMs: whole(env.MUTE_LOOP_HALT_HOURS, 6, 1, 72) * hourMs,
+    digestHour: whole(env.MUTE_LOOP_DIGEST_HOUR, 20, 0, 23),
   };
 }
 

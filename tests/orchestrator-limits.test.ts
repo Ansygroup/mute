@@ -46,9 +46,9 @@ test('a released slot is handed to the next worker, and releasing twice does not
 });
 
 test('the ceiling comes from the deployment, and a bad value falls back to the default', () => {
-  assert.equal(tokenCeiling({ NOD_ORCHESTRATOR_TOKENS: '5000' }), 5000);
-  assert.equal(tokenCeiling({ NOD_ORCHESTRATOR_TOKENS: '0' }), defaultTokenCeiling);
-  assert.equal(tokenCeiling({ NOD_ORCHESTRATOR_TOKENS: 'lots' }), defaultTokenCeiling);
+  assert.equal(tokenCeiling({ MUTE_ORCHESTRATOR_TOKENS: '5000' }), 5000);
+  assert.equal(tokenCeiling({ MUTE_ORCHESTRATOR_TOKENS: '0' }), defaultTokenCeiling);
+  assert.equal(tokenCeiling({ MUTE_ORCHESTRATOR_TOKENS: 'lots' }), defaultTokenCeiling);
   assert.equal(tokenCeiling({}), defaultTokenCeiling);
 });
 

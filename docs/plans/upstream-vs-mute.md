@@ -81,15 +81,15 @@ reading this plan.
    2,435,974 B / 707,048 B. There is no budget for it in `perf-budgets.json` (it holds only
    `depCount` 60, `depSizeMB` 1800, `serverLoadMs` 15000, `webDistMB` 15).
 4. Code behind switches that are off by default. Mute-only source files under `src/` add 7,788 lines
-   (46 files). Large parts run only with a switch on: code graph (`NOD_CODE_GRAPH`, about 1,480 lines in
+   (46 files). Large parts run only with a switch on: code graph (`MUTE_CODE_GRAPH`, about 1,480 lines in
    `code-graph*.ts`, `code-graph-parser.ts`, `ports/code-graph.ts`), voice calls and receptionist demo
-   (`NOD_VOICE_CALLS`, about 1,040 lines), project resume and memory (`NOD_PROJECT_RESUME`, about 1,040
+   (`MUTE_VOICE_CALLS`, about 1,040 lines), project resume and memory (`MUTE_PROJECT_RESUME`, about 1,040
    lines). No Mute-only source file is unused: each is imported by at least one other file (checked by
    searching imports of every file name). So this is weight to maintain, not dead code.
 5. `composition.ts` has grown to 3,957 lines (Nod 3,121). Every new feature is wired there, which makes
    merges with Nod harder.
 6. Repository weight, not app weight: `docs/src/assets` is 44,997,980 B, mostly demo videos (the largest
-   `nod-demo.mp4` is 9,651,736 B). Same in Nod; listed so nobody counts it as app size.
+   `mute-demo.mp4` is 9,651,736 B). Same in Nod; listed so nobody counts it as app size.
 
 Not measured (would need an install or build, which the code-safety rule forbids here): `depSizeMB`,
 `webDistMB`, `serverLoadMs`, build time. CI prints them in the `perf-report` step.

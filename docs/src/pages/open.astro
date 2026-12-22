@@ -21,7 +21,7 @@
       const path = appPagePath(window.location.hash.slice(1));
       if (path) {
         const link = document.getElementById('open') as HTMLAnchorElement;
-        link.href = `nod://open${path}`;
+        link.href = `mute://open${path}`;
         link.hidden = false;
         document.getElementById('location')!.textContent = `Mute > ${appPages[path as keyof typeof appPages] ?? 'Prepared work'}`;
       } else {

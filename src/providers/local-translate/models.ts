@@ -60,7 +60,7 @@ export class LocalTranslationModelError extends Error {
 export const megabytes = (bytes: number): number => Math.round(bytes / 1_000_000);
 
 export function modelDirectory(): string {
-  const configured = process.env.NOD_LOCAL_TRANSLATE_DIR?.trim();
+  const configured = process.env.MUTE_LOCAL_TRANSLATE_DIR?.trim();
   if (configured) return configured;
   return join(homedir(), '.nod', 'models', 'local-translate');
 }

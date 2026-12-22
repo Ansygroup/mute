@@ -52,7 +52,7 @@ On a synthetic graph of 5,000 files and 50,000 links on a local database, a full
 
 ## The code graph tool
 
-With `NOD_CODE_GRAPH=on`, a task that project memory started also gets a `code_graph` tool. The switch is off by default and is read once at startup. The tool also needs `NOD_PROJECT_RESUME=on`, because only those tasks have a project. A task with a tool list gets it only when the list names it. Like `project_memory`, it is not eager: its description and parameters, about 1.5 KB, are sent only when the task loads the tool.
+With `MUTE_CODE_GRAPH=on`, a task that project memory started also gets a `code_graph` tool. The switch is off by default and is read once at startup. The tool also needs `MUTE_PROJECT_RESUME=on`, because only those tasks have a project. A task with a tool list gets it only when the list names it. Like `project_memory`, it is not eager: its description and parameters, about 1.5 KB, are sent only when the task loads the tool.
 
 Mute looks up the task's project on the server from the running turn. The model never names the owner or the project, and input with extra fields is refused. Every action takes a `root`: a folder inside the task's own folder, such as `repo`.
 

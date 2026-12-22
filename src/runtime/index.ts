@@ -91,7 +91,7 @@ import { currentUserTime, localResultTimes } from './time-context.ts';
 import {
   connectedTools,
   mcpNamespaces,
-  nodTools,
+  muteTools,
   normalizePresentationInput,
   taskToolAllowed,
 } from './tools.ts';
@@ -150,7 +150,7 @@ function toolProgress() {
 function withoutCard(error: { path: string; schema: unknown }, params: unknown) {
   if (
     error.path !== '/presentation' ||
-    (error.schema as Record<symbol, unknown>)[Kind] !== 'NodPresentation'
+    (error.schema as Record<symbol, unknown>)[Kind] !== 'MutePresentation'
   )
     return;
   if (!params || typeof params !== 'object' || Array.isArray(params)) return;
@@ -1364,7 +1364,7 @@ export function createAgentRuntime(dependencies: {
         : taskTools && ((name: string) => taskToolAllowed(taskTools, name));
       const bind = (turn: Turn, take: () => Promise<unknown>): AgentTool[] =>
         [
-          ...nodTools(
+          ...muteTools(
             turn,
             skills,
             dependencies.documentation,
@@ -1439,13 +1439,13 @@ export function createAgentRuntime(dependencies: {
                         const schema =
                           error &&
                           {
-                            NodPresentation: presentationInputSchema,
-                            NodSourceRead: sourceReadSchema,
-                            NodProactiveIssue: proactiveUpdateSchema,
+                            MutePresentation: presentationInputSchema,
+                            MuteSourceRead: sourceReadSchema,
+                            MuteProactiveIssue: proactiveUpdateSchema,
                           }[error.schema[Kind]];
                         if (schema) {
                           const parsed = schema.safeParse(
-                            error.schema[Kind] === 'NodPresentation'
+                            error.schema[Kind] === 'MutePresentation'
                               ? normalizePresentationInput(error.value)
                               : error.value,
                           );
@@ -1467,8 +1467,8 @@ export function createAgentRuntime(dependencies: {
                                 `The message was delivered with the card's content as plain text, because the card was still invalid at ${problem}. Do not send it again. Read visual-replies before the next card.`,
                               );
                             throw rejected(
-                              error.schema[Kind] === 'NodPresentation',
-                              `Invalid ${name} arguments at ${problem}${error.schema[Kind] === 'NodPresentation' ? `. Correct the presentation and call ${name} again; read visual-replies for its current schema.` : ''}`,
+                              error.schema[Kind] === 'MutePresentation',
+                              `Invalid ${name} arguments at ${problem}${error.schema[Kind] === 'MutePresentation' ? `. Correct the presentation and call ${name} again; read visual-replies for its current schema.` : ''}`,
                             );
                           }
                         }

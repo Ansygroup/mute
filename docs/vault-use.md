@@ -10,7 +10,7 @@ and no cost is measured because no code exists to measure.
 - Values are sealed with AES-256-GCM, a random 12-byte nonce per value, a 16-byte
   authentication tag, and associated data binding the value to its owner, origin
   and row id (`src/server/vault-crypto.ts:3-15`, `src/server/vault.ts:371-376`).
-- The 32-byte key comes from `NOD_VAULT_KEY`, else the macOS Keychain entry
+- The 32-byte key comes from `MUTE_VAULT_KEY`, else the macOS Keychain entry
   `master-key-v1`, else a `master-key` file under the data root whose directory
   must be mode 0700 (`src/server/composition.ts:390-394`,
   `src/providers/keychain/key-store.ts:23`, `src/providers/filesystem/key-store.ts:15-30`).

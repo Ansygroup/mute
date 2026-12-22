@@ -51,8 +51,8 @@ test(
     process.env.DATABASE_URL = url.href;
     process.env.PGBOSS_SCHEMA = bossSchema;
     const dataDirectory = await mkdtemp(join(tmpdir(), 'nod-analytics-application-'));
-    process.env.NOD_DATA_ROOT = dataDirectory;
-    process.env.NOD_ANALYTICS_ID = randomUUID();
+    process.env.MUTE_DATA_ROOT = dataDirectory;
+    process.env.MUTE_ANALYTICS_ID = randomUUID();
     t.after(() => rm(dataDirectory, { recursive: true, force: true }));
     const { createApplication } = await import('../src/server/composition.ts');
     const { pool } = await import('../src/server/db.ts');

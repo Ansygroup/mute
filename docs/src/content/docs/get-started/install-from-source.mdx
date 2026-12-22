@@ -61,19 +61,19 @@ Mute encrypts your saved keys, logins and cards with a Vault key.
 <Tabs syncKey="platform">
 <TabItem label="macOS" icon="apple">
 
-Nothing to do. Mute creates a key and keeps it in the macOS Keychain item `dev.nod.vault`.
+Nothing to do. Mute creates a key and keeps it in the macOS Keychain item `dev.mute.vault`.
 
 </TabItem>
 <TabItem label="Linux" icon="linux">
 
-Nothing to do for a fresh install. Mute creates a private key at `NOD_DATA_ROOT/vault/master-key` (`.local/vault/master-key` by default). Keep it with your backup; saved credentials can't be read without it.
+Nothing to do for a fresh install. Mute creates a private key at `MUTE_DATA_ROOT/vault/master-key` (`.local/vault/master-key` by default). Keep it with your backup; saved credentials can't be read without it.
 
-You can instead set `NOD_VAULT_KEY` yourself. If encrypted data already exists, restore its original key rather than generating a new one. See [Vault configuration](/deploy/configuration/#vault).
+You can instead set `MUTE_VAULT_KEY` yourself. If encrypted data already exists, restore its original key rather than generating a new one. See [Vault configuration](/deploy/configuration/#vault).
 
 </TabItem>
 <TabItem label="Windows" icon="seti:windows">
 
-Create a key and add it as `NOD_VAULT_KEY=<key>` to `.env` in the `nod` folder. Create the file if it doesn't exist.
+Create a key and add it as `MUTE_VAULT_KEY=<key>` to `.env` in the `nod` folder. Create the file if it doesn't exist.
 
 ```powershell title="PowerShell"
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
@@ -91,7 +91,7 @@ Linking Gmail, Outlook, Calendar, Slack or another app goes through a connection
 To turn app connections on, set the service's address in `.env` in the `nod` folder and restart Mute:
 
 ```sh title=".env"
-NOD_COMPOSIO_PROXY_URL=https://your-connection-service.example
+MUTE_COMPOSIO_PROXY_URL=https://your-connection-service.example
 ```
 
 Use an HTTPS origin with no path, query or fragment; plain HTTP is only for `localhost`, `127.0.0.1` or `[::1]` while you develop. The service operator configures the Composio project and the app permissions, and those credentials never enter Mute's configuration. See [Apps and Composio](/deploy/configuration/#apps-and-composio) and [Apps](/connect/apps/).
@@ -119,13 +119,13 @@ This source setup listens on your computer's loopback interface. For network acc
 
 ## Run Mute day to day
 
-| To             | Do this                                                                                                                                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Stop Mute      | Press Ctrl-C, then run `docker compose stop` to stop the containers.                                                                                                                                    |
-| Update Mute    | Stop it, run `git pull`, then `pnpm start`.                                                                                                                                                             |
-| Get a new link | Delete `access-key` in your data folder (`.local/` by default) and restart. Otherwise the key stays the same across restarts.                                                                           |
-| Find your data | `.local/` (or `NOD_DATA_ROOT`) and the Docker volumes. The Vault key is in `vault/master-key` on Linux, the macOS Keychain item `dev.nod.vault`, or your explicit `NOD_VAULT_KEY`, which Windows needs. |
-| Back up        | Stop Mute, then copy your data folder (`.local/` or `NOD_DATA_ROOT`), the Docker volumes and the Vault key.                                                                                             |
+| To             | Do this                                                                                                                                                                                                    |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stop Mute      | Press Ctrl-C, then run `docker compose stop` to stop the containers.                                                                                                                                       |
+| Update Mute    | Stop it, run `git pull`, then `pnpm start`.                                                                                                                                                                |
+| Get a new link | Delete `access-key` in your data folder (`.local/` by default) and restart. Otherwise the key stays the same across restarts.                                                                              |
+| Find your data | `.local/` (or `MUTE_DATA_ROOT`) and the Docker volumes. The Vault key is in `vault/master-key` on Linux, the macOS Keychain item `dev.mute.vault`, or your explicit `MUTE_VAULT_KEY`, which Windows needs. |
+| Back up        | Stop Mute, then copy your data folder (`.local/` or `MUTE_DATA_ROOT`), the Docker volumes and the Vault key.                                                                                               |
 
 :::caution
 There's no tested restore procedure yet. Keep your Vault key with your backup, or your saved credentials can't be read.
@@ -145,7 +145,7 @@ Settings live in `.env`, and you need to restart after you change them. See [Con
 
 ## Related resources
 
-- [What is Mute](/get-started/what-is-nod/)
+- [What is Mute](/get-started/what-is-mute/)
 - [Install Mute](/get-started/install-desktop/)
 - [Your first conversation](/get-started/first-conversation/)
 - [Configuration](/deploy/configuration/)

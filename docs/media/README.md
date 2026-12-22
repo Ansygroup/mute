@@ -10,7 +10,7 @@ node docs/media/capture.mjs
 node docs/media/compose.mjs
 ```
 
-Capture needs Google Chrome. Set `NOD_MEDIA_CHROME` if its path differs from the macOS default. The command writes temporary files to `.local/nod-media`. It refuses a page error, an unknown API request or an old product name.
+Capture needs Google Chrome. Set `MUTE_MEDIA_CHROME` if its path differs from the macOS default. The command writes temporary files to `.local/nod-media`. It refuses a page error, an unknown API request or an old product name.
 
 Composition needs macOS `say` with the Daniel voice, plus `ffmpeg`. It records each sentence with one voice, adds matching captions, and joins complete scenes with a short fade. It does not paint labels over an earlier video.
 

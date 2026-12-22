@@ -12,12 +12,12 @@ import { writeRpmManifest } from '../scripts/rpm-release.mjs';
 test('desktop release metadata keeps the trace token and release flag together', () => {
   const tracesToken = 'a'.repeat(64);
   assert.deepEqual(desktopBuildOptions({}), {});
-  assert.deepEqual(desktopBuildOptions({ NOD_TRACES_TOKEN: tracesToken }), { tracesToken });
+  assert.deepEqual(desktopBuildOptions({ MUTE_TRACES_TOKEN: tracesToken }), { tracesToken });
   assert.deepEqual(
-    desktopBuildOptions({ NOD_TRACES_TOKEN: tracesToken, NOD_RELEASE_BUILD: 'true' }),
+    desktopBuildOptions({ MUTE_TRACES_TOKEN: tracesToken, MUTE_RELEASE_BUILD: 'true' }),
     { tracesToken, release: true },
   );
-  assert.throws(() => desktopBuildOptions({ NOD_TRACES_TOKEN: 'invalid token' }), /URL-safe/);
+  assert.throws(() => desktopBuildOptions({ MUTE_TRACES_TOKEN: 'invalid token' }), /URL-safe/);
 });
 
 test('Linux release bundle is checked and rejects changed or unrelated files', async (t) => {

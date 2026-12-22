@@ -157,14 +157,14 @@ app.whenReady().then(async () => {
   const remoteAfter = readFileSync(fixture.remoteSettings);
   const reopened = await createSettingsStore(fixture.settings, encryption).environment();
   const reopenedConnection = await createSettingsStore(fixture.remoteSettings, encryption).connection();
-  if (reopened.NOD_VAULT_KEY !== environment.NOD_VAULT_KEY || reopenedConnection.token !== connection.token ||
+  if (reopened.MUTE_VAULT_KEY !== environment.MUTE_VAULT_KEY || reopenedConnection.token !== connection.token ||
       !settingsAfter.equals(readFileSync(fixture.settings)) || !remoteAfter.equals(readFileSync(fixture.remoteSettings)))
     throw new Error('Saved keys changed after migration.');
   const owner = JSON.parse(readFileSync(fixture.ownerFile)).ownerId;
   const { loadIntegrationIdentity } = await import('./identity.mjs');
   const identity = await loadIntegrationIdentity({
     dataRoot: fixture.integrationRoot, ownerId: owner,
-    keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.from(environment.NOD_VAULT_KEY, 'base64') },
+    keyStore: { id: 'fixture', configured: true, getKey: async () => Buffer.from(environment.MUTE_VAULT_KEY, 'base64') },
     checkpoint: {
       read: async () => {
         try { return readFileSync(fixture.checkpointFile, 'utf8'); }
@@ -183,7 +183,7 @@ app.whenReady().then(async () => {
     encryptedHash: createHash('sha256').update(encrypted).digest('hex'),
     decryptedHash: createHash('sha256').update(decrypted).digest('hex'),
     appName: app.getName(),
-    asyncDecryptedHash: createHash('sha256').update(environment.NOD_VAULT_KEY).digest('hex'),
+    asyncDecryptedHash: createHash('sha256').update(environment.MUTE_VAULT_KEY).digest('hex'),
     settingsBeforeHash: createHash('sha256').update(settingsBefore).digest('hex'),
     settingsHash: createHash('sha256').update(readFileSync(fixture.settings)).digest('hex'),
     remoteSettingsBeforeHash: createHash('sha256').update(remoteSettingsBefore).digest('hex'),
@@ -348,7 +348,7 @@ async function certificate(root, name) {
     APPLE_CERTIFICATE_SHA256: new X509Certificate(await readFile(`${base}.pem`)).fingerprint256
       .replaceAll(':', '')
       .toLowerCase(),
-    NOD_SIGNING_MODE: 'self-signed',
+    MUTE_SIGNING_MODE: 'self-signed',
   };
 }
 
@@ -425,7 +425,7 @@ async function main() {
       const integrationRoot = join(root, `${kind}-profile`, 'profiles', 'local');
       const identityDirectory = join(integrationRoot, 'integration-identity');
       const fixture = {
-        name: `NodFixture-${kind}`,
+        name: `MuteFixture-${kind}`,
         identifier: `dev.nod.updatefixture.${randomUUID()}.${kind}`,
         profile: join(root, `${kind}-profile`),
         temporary: join(root, `${kind}-temporary`),
@@ -438,7 +438,7 @@ async function main() {
         settings: join(integrationRoot, 'settings.json'),
         remoteSettings: join(root, `${kind}-profile`, 'server-connection.json'),
         sentinel: randomBytes(32).toString('base64'),
-        serverUrl: 'https://nod-server.example',
+        serverUrl: 'https://mute-server.example',
         serverToken: randomBytes(32).toString('base64url'),
         integrationRoot,
         ownerFile: join(integrationRoot, 'profile.json'),
@@ -446,7 +446,7 @@ async function main() {
         markerFile: join(identityDirectory, `${sha256(owner)}.public`),
         checkpointFile: join(integrationRoot, 'identity-checkpoint'),
         challenge: randomBytes(32).toString('base64url'),
-        application: join(root, `NodFixture-${kind}.app`),
+        application: join(root, `MuteFixture-${kind}.app`),
         archive: join(root, `${kind}.zip`),
         feed: `${origin}/${kind}/feed`,
         ...(kind === 'install'

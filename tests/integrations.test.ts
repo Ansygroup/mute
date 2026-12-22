@@ -2929,7 +2929,7 @@ test('a refused broker request keeps the broker status and only known codes', as
     t: TestContext,
     respond: (path: string, body: Record<string, unknown>, signal: AbortSignal) => Response,
   ) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-connect-refusal-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-connect-refusal-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const proxy = createComposioProxy({
       dataRoot: root,
@@ -4158,14 +4158,14 @@ test('native connection waits for the owner and refuses a cancelled or expired s
 test(
   'native browser completes the local app sign-in bridge through a signed proof and synthetic callback',
   {
-    skip: process.env.NOD_TEST_BROWSER_EXECUTABLE
+    skip: process.env.MUTE_TEST_BROWSER_EXECUTABLE
       ? false
       : 'No native browser executable is configured.',
     timeout: 60_000,
   },
   async (t) => {
-    const executable = process.env.NOD_TEST_BROWSER_EXECUTABLE;
-    assert.ok(executable, 'Set NOD_TEST_BROWSER_EXECUTABLE to Microsoft Edge on Windows.');
+    const executable = process.env.MUTE_TEST_BROWSER_EXECUTABLE;
+    assert.ok(executable, 'Set MUTE_TEST_BROWSER_EXECUTABLE to Microsoft Edge on Windows.');
     const profile = await mkdtemp(join(tmpdir(), 'nod-native-connection-'));
     const browser = createIntegrationBrowser();
     const state = randomBytes(32).toString('base64url');
@@ -4629,18 +4629,18 @@ for (const desktop of [false, true]) {
               NODE_ENV: 'test',
               CI: 'true',
               DOTENV_CONFIG_PATH: '/dev/null',
-              NOD_DATA_ROOT: root,
+              MUTE_DATA_ROOT: root,
               PI_CODING_AGENT_DIR: join(root, 'pi'),
-              NOD_VAULT_KEY: Buffer.alloc(32, 11).toString('base64'),
-              NOD_ANALYTICS_ENABLED: 'false',
+              MUTE_VAULT_KEY: Buffer.alloc(32, 11).toString('base64'),
+              MUTE_ANALYTICS_ENABLED: 'false',
               DATABASE_URL: databaseUrl.href,
               PORT: '4310',
-              NOD_PUBLIC_URL: desktop ? 'http://127.0.0.1:4310' : 'http://localhost:4310',
+              MUTE_PUBLIC_URL: desktop ? 'http://127.0.0.1:4310' : 'http://localhost:4310',
               ...(desktop
                 ? {
-                    NOD_DESKTOP: 'true',
-                    NOD_DESKTOP_OWNER_ID: '11111111-1111-4111-8111-111111111111',
-                    NOD_DESKTOP_AUTH_TOKEN: Buffer.alloc(32, 12).toString('base64url'),
+                    MUTE_DESKTOP: 'true',
+                    MUTE_DESKTOP_OWNER_ID: '11111111-1111-4111-8111-111111111111',
+                    MUTE_DESKTOP_AUTH_TOKEN: Buffer.alloc(32, 12).toString('base64url'),
                   }
                 : {}),
             },
@@ -6967,7 +6967,7 @@ test(
           const openerFailure = new Error('Synthetic desktop opener failure.');
           let opened = 0;
           if (outcome === 'opener-failed')
-            Object.defineProperty(dom.window, 'nodDesktop', {
+            Object.defineProperty(dom.window, 'muteDesktop', {
               configurable: true,
               value: {
                 async openExternal() {
@@ -7094,7 +7094,7 @@ test(
               await restarting;
               root.unmount();
             });
-            Reflect.deleteProperty(dom.window, 'nodDesktop');
+            Reflect.deleteProperty(dom.window, 'muteDesktop');
           }
         });
     } finally {

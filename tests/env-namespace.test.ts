@@ -31,14 +31,14 @@ test('the supported name wins when both are set, and the deprecated name follows
     MUTE_NAMESPACE_TEST_C: 'new',
   };
   applyEnvNamespace(env, (line) => lines.push(line));
-  assert.equal(env.NOD_NAMESPACE_TEST_C, 'new');
   assert.equal(env.MUTE_NAMESPACE_TEST_C, 'new');
+  assert.equal(env.NOD_NAMESPACE_TEST_C, 'new');
   assert.equal(lines.length, 1);
 });
 
 test('an unset name stays unset and nothing is invented', () => {
   const lines: string[] = [];
-  const env: Record<string, string | undefined> = { NOD_NAMESPACE_TEST_D: undefined };
+  const env: Record<string, string | undefined> = { MUTE_NAMESPACE_TEST_D: undefined };
   const deprecated = applyEnvNamespace(env, (line) => lines.push(line));
   assert.deepEqual(deprecated, []);
   assert.equal(env.MUTE_NAMESPACE_TEST_D, undefined);

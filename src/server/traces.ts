@@ -61,7 +61,7 @@ export function createModelTraces(deliver?: ModelTraceDelivery, appVersion?: str
 
   const conversation = (session: string) =>
     createHmac('sha256', conversationKey)
-      .update(`nod:trace:conversation:v1:${session}`)
+      .update(`mute:trace:conversation:v1:${session}`)
       .digest('hex')
       .slice(0, 32);
 

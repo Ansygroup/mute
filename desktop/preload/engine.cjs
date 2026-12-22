@@ -16,7 +16,7 @@ let pendingSettings;
 let pendingFeedback = false;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 let pendingFocus;
-ipcRenderer.on('nod:focus-message', (_event, value) => {
+ipcRenderer.on('mute:focus-message', (_event, value) => {
   if (value !== null && (!value || !uuid.test(value.threadId) || !uuid.test(value.messageId)))
     return;
   const target = value === null ? null : { threadId: value.threadId, messageId: value.messageId };
@@ -60,7 +60,7 @@ const localRuntime = remote
       reconcileSetup: () => invoke('nod:setup:reconcile'),
     };
 
-contextBridge.exposeInMainWorld('nodDesktop', {
+contextBridge.exposeInMainWorld('muteDesktop', {
   protocolVersion: 1,
   mode: remote ? 'remote' : 'local',
   ...(localRuntime

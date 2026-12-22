@@ -25,7 +25,7 @@ async function readPassword(name) {
           ? 'Mute could not find its previous saved key.'
           : 'Allow Mute to read its Mac Keychain, then try again.',
       ),
-      { code: error.code === 44 ? 'NOD_PREVIOUS_KEY_MISSING' : 'NOD_KEY_STORE_UNAVAILABLE' },
+      { code: error.code === 44 ? 'MUTE_PREVIOUS_KEY_MISSING' : 'MUTE_KEY_STORE_UNAVAILABLE' },
     );
   }
 }

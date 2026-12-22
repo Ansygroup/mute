@@ -3,9 +3,9 @@ set -eu
 cd "$(dirname "$0")"
 umask 077
 case "${1:-}" in '') [ "$#" -eq 0 ] ;; --https) [ "$#" -eq 1 ] ;; *) echo 'Usage: sh install.sh [--https]' >&2; exit 1 ;; esac
-[ "${NOD_ENV_FILE:-.env}" = .env ] || { echo 'Keep configuration in this installation .env; unset NOD_ENV_FILE.' >&2; exit 1; }
-if [ -f .env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?NOD_ENV_FILE[[:space:]]*=' .env; then
-  echo 'Remove NOD_ENV_FILE from .env before installing.' >&2
+[ "${MUTE_ENV_FILE:-.env}" = .env ] || { echo 'Keep configuration in this installation .env; unset MUTE_ENV_FILE.' >&2; exit 1; }
+if [ -f .env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?MUTE_ENV_FILE[[:space:]]*=' .env; then
+  echo 'Remove MUTE_ENV_FILE from .env before installing.' >&2
   exit 1
 fi
 if command -v sha256sum >/dev/null 2>&1; then
@@ -31,7 +31,7 @@ case "$platform" in linux/x86_64|linux/amd64) native=amd64 ;; linux/aarch64|linu
 sh setup.sh >/dev/null
 docker image load --input images.tar.gz >/dev/null
 while read -r reference config target; do
-  case "$reference" in nod-server:bundle-*|nod-browser:bundle-*|nod-workspace:bundle-*) ;; *) echo 'Invalid bundled image reference.' >&2; exit 1 ;; esac
+  case "$reference" in mute-server:bundle-*|mute-browser:bundle-*|mute-workspace:bundle-*) ;; *) echo 'Invalid bundled image reference.' >&2; exit 1 ;; esac
   actual=$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$reference")
   [ "$actual" = "$config linux/$architecture $revision" ] || [ "$actual" = "$target linux/$architecture $revision" ] || { echo 'Loaded image does not match the bundle.' >&2; exit 1; }
 done < images.txt
@@ -40,6 +40,6 @@ if [ "${1:-}" = --https ]; then
 else
   docker compose --file compose.yaml --env-file .env up -d --no-build --wait --wait-timeout 180
 fi
-address=$(docker compose --file compose.yaml --env-file .env exec -T server node -p 'process.env.NOD_PUBLIC_URL')
+address=$(docker compose --file compose.yaml --env-file .env exec -T server node -p 'process.env.MUTE_PUBLIC_URL')
 printf 'Mute is ready at %s\n' "$address"
-printf '%s\n' 'Enter NOD_AUTH_TOKEN from the private .env file. For a remote loopback address, open an SSH tunnel first.' "Installed source revision: $revision"
+printf '%s\n' 'Enter MUTE_AUTH_TOKEN from the private .env file. For a remote loopback address, open an SSH tunnel first.' "Installed source revision: $revision"

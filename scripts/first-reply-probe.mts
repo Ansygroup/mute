@@ -10,7 +10,7 @@
 //
 // Usage:
 // Example: tsx scripts/first-reply-probe.mts --base-url http://127.0.0.1:3000 \
-//     --token "$NOD_SERVER_TOKEN" --class A --runs 3
+//     --token "$MUTE_SERVER_TOKEN" --class A --runs 3
 //
 // Nothing here invents a number: a mark that never arrives is reported as null.
 import { setTimeout as sleep } from 'node:timers/promises';

@@ -11,7 +11,7 @@ The demo is off by default. It doesn't call anyone, publish anything or use a ph
 
 ## Turn it on
 
-Start Mute with `NOD_RECEPTIONIST_DEMO=on` in its environment, then open **Settings → Voice** and choose **Try sample** next to **Receptionist demo**. The demo opens in a small panel and loads only when you open it.
+Start Mute with `MUTE_RECEPTIONIST_DEMO=on` in its environment, then open **Settings → Voice** and choose **Try sample** next to **Receptionist demo**. The demo opens in a small panel and loads only when you open it.
 
 You can type a question or tap a suggestion. **Talk** records a question with your microphone when voice input is set up. **Speak replies aloud** plays each answer when a voice is set up. Free voices in **Settings → Voice** run on your computer: whisper.cpp turns speech into text and Piper speaks the answer.
 

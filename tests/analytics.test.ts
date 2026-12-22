@@ -191,7 +191,7 @@ test('server sends nothing to n8n services unless the deployment names each addr
 globalThis.fetch = (async () => { requests++; throw new Error('Synthetic network block.'); }) as typeof fetch;
 const { createDefaultAdapters } = await import(${JSON.stringify(new URL('../src/server/composition.ts', import.meta.url).href)});
 const adapters = createDefaultAdapters(process.env);
-if (!process.env.NOD_COMPOSIO_PROXY_URL)
+if (!process.env.MUTE_COMPOSIO_PROXY_URL)
   await adapters.integrations.inspectAccount('ca_synthetic', 'synthetic-owner').catch(() => {});
 process.stdout.write(JSON.stringify({
   analytics: 'analytics' in adapters,
@@ -216,10 +216,10 @@ process.exit(0);
           PATH: process.env.PATH,
           NODE_ENV: 'production',
           DOTENV_CONFIG_PATH: '/dev/null',
-          NOD_DATA_ROOT: join(root, `data-${randomUUID()}`),
-          NOD_VAULT_KEY: Buffer.alloc(32, 7).toString('base64'),
+          MUTE_DATA_ROOT: join(root, `data-${randomUUID()}`),
+          MUTE_VAULT_KEY: Buffer.alloc(32, 7).toString('base64'),
           DATABASE_URL: 'postgresql://synthetic@127.0.0.1:1/synthetic',
-          NOD_TRACES_TOKEN: 'synthetic-trace-token',
+          MUTE_TRACES_TOKEN: 'synthetic-trace-token',
           ...extra,
         },
       },
@@ -235,7 +235,7 @@ process.exit(0);
     traces: false,
     requests: 0,
   });
-  assert.deepEqual(await run({ NOD_ANALYTICS_ENABLED: 'false' }), {
+  assert.deepEqual(await run({ MUTE_ANALYTICS_ENABLED: 'false' }), {
     analytics: false,
     integrations: false,
     onboardingEmail: false,
@@ -245,12 +245,12 @@ process.exit(0);
     requests: 0,
   });
   const chosen = await run({
-    NOD_ANALYTICS_ENABLED: 'true',
-    NOD_COMPOSIO_PROXY_URL: 'https://proxy.example.test',
-    NOD_ONBOARDING_EMAIL_URL: 'https://signup.example.test/updates',
-    NOD_FEEDBACK_URL: 'https://feedback.example.test/intake',
-    NOD_FEEDBACK_RECEIPT_URL_PREFIX: 'https://issues.example.test/nod/',
-    NOD_TRACES_URL: 'https://traces.example.test/intake',
+    MUTE_ANALYTICS_ENABLED: 'true',
+    MUTE_COMPOSIO_PROXY_URL: 'https://proxy.example.test',
+    MUTE_ONBOARDING_EMAIL_URL: 'https://signup.example.test/updates',
+    MUTE_FEEDBACK_URL: 'https://feedback.example.test/intake',
+    MUTE_FEEDBACK_RECEIPT_URL_PREFIX: 'https://issues.example.test/nod/',
+    MUTE_TRACES_URL: 'https://traces.example.test/intake',
   });
   assert.deepEqual(
     {
@@ -273,13 +273,13 @@ process.exit(0);
       traces: true,
     },
   );
-  const optedIn = await run({ NOD_ANALYTICS_ENABLED: 'true' });
+  const optedIn = await run({ MUTE_ANALYTICS_ENABLED: 'true' });
   assert.equal(optedIn.analytics, false);
   assert.equal(optedIn.requests, 0);
   const addressed = await run({
-    NOD_FEEDBACK_URL: 'https://feedback.example.test/intake',
-    NOD_FEEDBACK_ENABLED: 'true',
-    NOD_FEEDBACK_TOKEN: 'synthetic-token',
+    MUTE_FEEDBACK_URL: 'https://feedback.example.test/intake',
+    MUTE_FEEDBACK_ENABLED: 'true',
+    MUTE_FEEDBACK_TOKEN: 'synthetic-token',
   });
   assert.equal(addressed.feedback, false);
   assert.equal(addressed.feedbackRecipient, null);
@@ -429,7 +429,7 @@ const dom=new JSDOM('<!doctype html>',{url:'https://app.example/onboarding'});
 Object.assign(globalThis,{window:dom.window,document:dom.window.document});
 const calls=[];const captured=[];let resolveFirst;let accepted=0;let nativeFallback=false;let nativeMarker=false;
 const first=new Promise(resolve=>{resolveFirst=resolve});
-window.nodDesktop={
+window.muteDesktop={
  getSettings:async()=>({}),
  takeAppOpening(consented,distinctId){
   calls.push({consented,distinctId});

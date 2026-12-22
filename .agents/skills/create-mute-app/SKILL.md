@@ -1,5 +1,5 @@
 ---
-name: create-nod-app
+name: create-mute-app
 description: Create or update a Mute app folder, its required synthetic contract fixture, and its public docs listing. Use for community or partner app contributions in the Mute repository.
 ---
 

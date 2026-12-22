@@ -21,5 +21,5 @@ $compiler = Join-Path $destination 'makensis.exe'
 if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) { throw 'The NSIS compiler was not installed.' }
 $version = & $compiler /VERSION
 if ($LASTEXITCODE -ne 0 -or $version.Trim() -ne 'v3.13') { throw "The NSIS version check failed with code $LASTEXITCODE and version $version." }
-"NOD_NSIS=$compiler" | Out-File -LiteralPath $env:GITHUB_ENV -Append -Encoding utf8
+"MUTE_NSIS=$compiler" | Out-File -LiteralPath $env:GITHUB_ENV -Append -Encoding utf8
 Write-Output 'NSIS 3.13 is ready. Its installer passed the SHA-256 check.'

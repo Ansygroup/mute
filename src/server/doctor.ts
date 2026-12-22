@@ -63,9 +63,9 @@ export function doctorReport(facts: DoctorFacts): { checks: DoctorCheck[]; ok: b
   if (!stop()) {
     const dataNext: Record<string, string> = {
       missing: `Create it, then run: mute doctor`,
-      'not-a-directory': `Point NOD_DATA_ROOT at a directory`,
+      'not-a-directory': `Point MUTE_DATA_ROOT at a directory`,
       'not-writable': `Give this user write access to ${facts.dataRoot}`,
-      symlink: `Point NOD_DATA_ROOT at a real directory, not a link`,
+      symlink: `Point MUTE_DATA_ROOT at a real directory, not a link`,
     };
     checks.push(
       facts.dataRootState === 'ok'
@@ -106,8 +106,7 @@ export function doctorReport(facts: DoctorFacts): { checks: DoctorCheck[]; ok: b
         detail: 'reachable, but the tables this build needs are missing',
         next: 'Start the app once so it applies its migrations, then run: mute doctor',
       });
-    else
-      checks.push({ id: 'database', title: 'Database', state: 'ok', detail: 'reachable' });
+    else checks.push({ id: 'database', title: 'Database', state: 'ok', detail: 'reachable' });
   }
 
   if (!stop()) {
@@ -209,5 +208,7 @@ export function doctorReport(facts: DoctorFacts): { checks: DoctorCheck[]; ok: b
 export function doctorSummary(facts: DoctorFacts, checks: DoctorCheck[]): string {
   const first = checks.find((check) => check.state === 'fail');
   const head = `mute ${facts.version} · ${facts.platform} · node ${facts.node}`;
-  return first ? `${head} · first failure: ${first.title} — ${first.detail}` : `${head} · all checks passed`;
+  return first
+    ? `${head} · first failure: ${first.title} — ${first.detail}`
+    : `${head} · all checks passed`;
 }

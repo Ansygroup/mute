@@ -14,7 +14,7 @@ const option = (name: string, fallback: string) => {
   const index = options.indexOf(name);
   return index === -1 ? fallback : options[index + 1];
 };
-const image = option('--image', 'nod-eval-workspace:latest');
+const image = option('--image', 'mute-eval-workspace:latest');
 const phase = option('--phase', 'candidate');
 const output = resolve(option('--output', join(root, '.local', 'rtk-eval', phase)));
 const baseline = option('--baseline', '437687bb17a3944ce9aa01ac37239e5163515365');
@@ -286,7 +286,7 @@ await writeFile(join(output, 'cases.json'), `${JSON.stringify(manifest, null, 2)
 const startedAt = new Date().toISOString();
 const hostRoot = await mkdtemp(join(tmpdir(), 'nod-rtk-workspaces-'));
 await chmod(hostRoot, 0o755);
-const container = `nod-workspace-rtk-eval-${randomUUID().slice(0, 8)}`;
+const container = `mute-workspace-rtk-eval-${randomUUID().slice(0, 8)}`;
 const temporaryModule = await mkdtemp(join(root, 'scripts', '.rtk-eval-'));
 const sourcePath = 'src/providers/pi/sandbox.ts';
 const source = sourceRef

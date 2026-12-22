@@ -213,7 +213,7 @@ export async function findRuntimeAssets({ resourcesPath, signal, cacheRoot, rele
   const release = supplied ? validateRuntimeRelease(supplied) : await runtimeRelease(resourcesPath);
   if (release) return verifiedCache(release, signal, cacheRoot);
   for (const root of [
-    process.env.NOD_RUNTIME_ASSETS,
+    process.env.MUTE_RUNTIME_ASSETS,
     join(resourcesPath, 'runtime-assets'),
     join(resourcesPath, 'desktop/runtime/assets'),
     join(resourcesPath, '.local/desktop-runtime-assets'),

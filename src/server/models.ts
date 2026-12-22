@@ -1057,7 +1057,7 @@ export function createModelService(options: {
   async function checkStorage() {
     if (!options.keyStore.configured)
       throw new ConnectionError(
-        'Configure NOD_VAULT_KEY in server settings before saving a connection.',
+        'Configure MUTE_VAULT_KEY in server settings before saving a connection.',
       );
     try {
       await options.keyStore.getKey();
@@ -1089,7 +1089,7 @@ export function createModelService(options: {
     remember(value);
     if (!managed && !options.keyStore.configured)
       throw new ConnectionError(
-        'Configure NOD_VAULT_KEY in server settings before saving a connection.',
+        'Configure MUTE_VAULT_KEY in server settings before saving a connection.',
       );
     if (status === 'connected' && !definitions.length && !modelProviderInfo[provider].speechOnly)
       throw new ConnectionError('This connection has no supported models.');

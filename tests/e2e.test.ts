@@ -437,7 +437,7 @@ test(
  * missing model connection in the harness, not the curator's answer.
  */
 const realCuratorEnabled =
-  Boolean(process.env.TEST_DATABASE_URL) && process.env.NOD_E2E_REAL_CURATOR === '1';
+  Boolean(process.env.TEST_DATABASE_URL) && process.env.MUTE_E2E_REAL_CURATOR === '1';
 
 // Registered only when it is asked for: a test that is skipped everywhere it is not asked for still
 // Spends one of the twenty skips CI allows, and the nightly workflow is where this one runs.

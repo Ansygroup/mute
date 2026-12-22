@@ -54,7 +54,7 @@ test('a connected-CLI install runs outside the task directory, in both deploymen
     )(),
   );
   assert.throws(() =>
-    containerWorkspaceProcess(launcher(), { container: 'nod-workspace' }).launch(
+    containerWorkspaceProcess(launcher(), { container: 'mute-workspace' }).launch(
       target({ install: true }),
     )(),
   );
@@ -69,7 +69,7 @@ test('a connected-CLI install runs outside the task directory, in both deploymen
 
 test('the container launcher still goes through docker exec', () => {
   captured.length = 0;
-  const processes = containerWorkspaceProcess(launcher(), { container: 'nod-workspace' });
+  const processes = containerWorkspaceProcess(launcher(), { container: 'mute-workspace' });
   assert.throws(() => processes.launch(target())(), /stops before a process starts/);
   const [call] = captured;
   assert.equal(call?.command, 'docker', JSON.stringify(captured));
@@ -78,12 +78,12 @@ test('the container launcher still goes through docker exec', () => {
     ['exec', '-i', '--user', 'node'],
     JSON.stringify(captured),
   );
-  assert.equal(call?.args.includes('nod-workspace'), true, JSON.stringify(captured));
+  assert.equal(call?.args.includes('mute-workspace'), true, JSON.stringify(captured));
   assert.equal(call?.args[captured[0].args.indexOf('--workdir') + 1], '/workspace/thread-identity');
 });
 
 test('only the container deployment sweeps processes by user id', () => {
-  assert.equal(containerWorkspaceProcess(launcher(), { container: 'nod-workspace' }).sweep, true);
+  assert.equal(containerWorkspaceProcess(launcher(), { container: 'mute-workspace' }).sweep, true);
   // The app runs under the user id that sweep matches, so a local sweep would stop Mute itself.
   assert.equal(
     localWorkspaceProcess(launcher(), { workspaceRoot: '/srv/workspaces' }).sweep,

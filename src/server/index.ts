@@ -1,3 +1,4 @@
+import './env-namespace.mjs';
 import { pool } from './db.ts';
 import {
   authToken,
@@ -21,7 +22,7 @@ import { enforceRequestBudget } from '../shared/request-budget.ts';
 // A fixed character budget. Sizes and failures are measured and logged in every mode; this
 // Switch only turns on the full per-request breakdown, which is for reading one request.
 instrumentFetch(
-  (process.env.NOD_REQUEST_LOG ?? (process.env.NODE_ENV === 'production' ? 'off' : 'on')) === 'on',
+  (process.env.MUTE_REQUEST_LOG ?? (process.env.NODE_ENV === 'production' ? 'off' : 'on')) === 'on',
 );
 // The character budget sits in the request path, not behind a provider's refusal.
 // An oversized turn is trimmed here, deliberately and with a record, before it is sent.
@@ -41,7 +42,7 @@ const computerEnvironment = [
   'DOCKER_HOST',
   'DOCKER_CONFIG',
   'DOCKER_CONTEXT',
-  'NOD_WSL_DISTRIBUTION',
+  'MUTE_WSL_DISTRIBUTION',
   'TEMP',
   'TMP',
 ];
@@ -159,7 +160,7 @@ if (desktopMode)
   (
     process as NodeJS.Process & { parentPort?: { postMessage(message: unknown): void } }
   ).parentPort?.postMessage({
-    type: 'nod-ready',
+    type: 'mute-ready',
     port: listeningPort,
   });
 else if (authToken) console.log(`Mute is ready at ${publicOrigin}`);

@@ -7,11 +7,11 @@ note held anywhere else.
 ## Finished and merged
 
 - `limits.ts`: `countingSlots(3)` holds the parallel cap, `withTokenCeiling` refuses to start a
-  worker once the run has spent `NOD_ORCHESTRATOR_TOKENS` (120,000 by default), and a worker that
+  worker once the run has spent `MUTE_ORCHESTRATOR_TOKENS` (120,000 by default), and a worker that
   reports no tokens stops the run instead of counting zero.
 - `wire.ts`: `runOrchestrated` takes `enqueue` and `awaitTurn` as functions, gives each worker a
   source id (`orchestrator:<runId>:<taskId>:<attempt>`), and applies the bounds before a turn is
-  written. `NOD_ORCHESTRATOR` stays off unless a deployment sets it.
+  written. `MUTE_ORCHESTRATOR` stays off unless a deployment sets it.
 
 ## Not finished
 

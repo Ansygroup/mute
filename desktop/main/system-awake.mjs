@@ -5,7 +5,7 @@ const script = `$ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-public static class NodAwake {
+public static class MuteAwake {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   public struct Reason { public uint Version; public uint Flags; public string Text; }
   [DllImport("kernel32.dll", SetLastError = true)] public static extern IntPtr PowerCreateRequest(ref Reason reason);
@@ -13,14 +13,14 @@ public static class NodAwake {
   [DllImport("kernel32.dll", SetLastError = true)] public static extern bool PowerClearRequest(IntPtr request, int type);
 }
 '@
-$reason = New-Object NodAwake+Reason
+$reason = New-Object MuteAwake+Reason
 $reason.Version = 0
 $reason.Flags = 1
 $reason.Text = 'Mute is keeping this computer awake for its work and schedules'
-$request = [NodAwake]::PowerCreateRequest([ref]$reason)
+$request = [MuteAwake]::PowerCreateRequest([ref]$reason)
 if ($request -eq [IntPtr]::new(-1)) { throw "Windows refused a power request (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))." }
 while ($null -ne ($line = [Console]::In.ReadLine())) {
-  $done = if ($line -eq 'hold') { [NodAwake]::PowerSetRequest($request, 1) } else { [NodAwake]::PowerClearRequest($request, 1) }
+  $done = if ($line -eq 'hold') { [MuteAwake]::PowerSetRequest($request, 1) } else { [MuteAwake]::PowerClearRequest($request, 1) }
   if (-not $done) { throw "Windows refused to $line the power request (error $([Runtime.InteropServices.Marshal]::GetLastWin32Error()))." }
 }
 `;

@@ -11,5 +11,5 @@ Persistent memory notes for facts the user states (preferences, decisions, conte
 
 - `node /opt/mute/scripts/memory-note.mjs add "black coffee" [--tags coffee,prefs]`
 - `node /opt/mute/scripts/memory-note.mjs search "coffee" [--json]` | `list [--json]` | `forget ID`
-- Data lives in $NOD_DATA_ROOT/memory-notes.json (or `--file`).
+- Data lives in $MUTE_DATA_ROOT/memory-notes.json (or `--file`).
 - Store only durable facts the user stated, never secrets or credentials. Search before answering preference questions; forget on request.
