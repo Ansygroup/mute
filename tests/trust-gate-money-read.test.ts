@@ -58,10 +58,13 @@ test('a card-like number typed into a field is a payment step', () => {
     },
   };
   assert.equal(gated('NOD_browser', words.action.arguments), true);
-  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'read' }, words, { gatedAsRead: true }), {
-    basis: undefined,
-    reason: 'read_disallowed',
-  });
+  assert.deepEqual(
+    evaluateTrustBasis({ run: true, source: 'read' }, words, { gatedAsRead: true }),
+    {
+      basis: undefined,
+      reason: 'read_disallowed',
+    },
+  );
 });
 
 test('reading the page is still a read', () => {
@@ -70,8 +73,11 @@ test('reading the page is still a read', () => {
     action: { name: 'NOD_browser', arguments: { action: 'snapshot' } },
   };
   assert.equal(gated('NOD_browser', words.action.arguments), false);
-  assert.deepEqual(evaluateTrustBasis({ run: true, source: 'read' }, words, { gatedAsRead: false }), {
-    basis: { kind: 'read' },
-  });
+  assert.deepEqual(
+    evaluateTrustBasis({ run: true, source: 'read' }, words, { gatedAsRead: false }),
+    {
+      basis: { kind: 'read' },
+    },
+  );
   assert.ok(validTrustSources(words, { gatedAsRead: false }).includes('read'));
 });
