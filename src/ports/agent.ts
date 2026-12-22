@@ -193,7 +193,7 @@ export interface RuntimeContext {
     owner?: { at: string; text: string };
     nod?: { at: string; text: string };
   };
-  /** The language of the owner's own message, detected from its letters, never inferred. */
+  /** The language the reply is written in. One value, decided by the server, not inferred. */
   replyLanguage?: ReplyLanguage;
   memory?: string;
   memoryBrief?: MemoryBrief;

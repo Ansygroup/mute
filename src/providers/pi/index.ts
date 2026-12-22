@@ -24,8 +24,6 @@ import { workspaceFailure } from '../docker/command.ts';
 import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
 import { mayRetryAfterFailure, retrySettingsFor } from '../../shared/provider-wait.ts';
 import { withoutToolChoiceNone } from '../../shared/tool-choice.ts';
-import { languageStep } from './language-guard.ts';
-import { detectReplyLanguage } from '../../shared/language.ts';
 import { Agent as Connections, Dispatcher1Wrapper, buildConnector } from 'undici';
 import { Compile } from 'typebox/compile';
 import {
@@ -1752,13 +1750,6 @@ export function createPiAgent(options: {
         early.set(call.id, started);
       };
       let textBlock: number | undefined;
-      // The first sentence is held until its language is checked, so a wrong one is never shown.
-      let held = '';
-      let holding = false;
-      let heldSince = 0;
-      let regenerated = false;
-      let discarded = false;
-      let pendingRegeneration: string | undefined;
       let thinking = { index: -1, text: '', scanned: 0 };
       let contextExhausted = false;
       let compaction:
@@ -1848,9 +1839,6 @@ export function createPiAgent(options: {
         }
         if (event.type === 'message_start' && event.message.role === 'assistant') {
           textBlock = undefined;
-          held = '';
-          holding = Boolean(input.replyLanguage);
-          heldSince = 0;
           thinking = { index: -1, text: '', scanned: 0 };
           input.onEvent({ type: 'message_start' });
         }
@@ -1881,28 +1869,8 @@ export function createPiAgent(options: {
             input.onEvent({ type: 'message_start' });
             textBlock = undefined;
           }
-          if (update.type === 'text_delta') {
-            if (!holding) input.onEvent({ type: 'text_delta', text: update.delta });
-            else if (discarded) held += update.delta;
-            else {
-              if (!held) heldSince = performance.now();
-              held += update.delta;
-              const step = languageStep(held, input.replyLanguage, regenerated);
-              if (step !== 'wait') {
-                const detected = detectReplyLanguage(held);
-                console.log(
-                  `[language] turn=${input.turnId} detected=${detected ?? 'none'} required=${input.replyLanguage ?? 'none'} buffered_chars=${held.length} regenerated=${regenerated ? 'yes' : 'no'} hold_ms=${Math.round(performance.now() - heldSince)}${step === 'mismatch' ? ' mismatch=yes' : ''}`,
-                );
-                if (step === 'regenerate') {
-                  discarded = true;
-                  regenerated = true;
-                } else {
-                  input.onEvent({ type: 'text_delta', text: held });
-                  holding = false;
-                }
-              }
-            }
-          }
+          if (update.type === 'text_delta')
+            input.onEvent({ type: 'text_delta', text: update.delta });
           if (update.type === 'thinking_delta' || update.type === 'thinking_end') {
             if (thinking.index !== update.contentIndex)
               thinking = { index: update.contentIndex, text: '', scanned: 0 };
@@ -1970,12 +1938,7 @@ export function createPiAgent(options: {
               ...(overflow ? { contextExhausted: true } : {}),
               failure: modelFailure(event.message.errorMessage ?? '', overflow),
             });
-          if (event.message.stopReason === 'stop' && discarded) {
-            const wrong = detectReplyLanguage(held) ?? 'another language';
-            discarded = false;
-            held = '';
-            pendingRegeneration = `Your last reply was in ${wrong}. The owner wrote in ${input.replyLanguage}. Answer the same request again in ${input.replyLanguage}, and do not mention this instruction or the earlier attempt.`;
-          } else if (event.message.stopReason === 'stop') {
+          if (event.message.stopReason === 'stop') {
             const blocks = event.message.content.filter((item) => item.type === 'text');
             const finalBlocks = blocks.filter((item) => isFinalAnswer(item.textSignature));
             input.onEvent({
@@ -2036,11 +1999,6 @@ export function createPiAgent(options: {
         async prompt(text, images, audio, stablePrefixes) {
           modelCalls = 0;
           calledTools.length = 0;
-          regenerated = false;
-          discarded = false;
-          holding = false;
-          held = '';
-          pendingRegeneration = undefined;
           cached.stable = stablePrefixes;
           const owner = input.ownerContext;
           const copy = manager.buildSessionContext().messages.findLast(isOwnerContext);
@@ -2055,11 +2013,6 @@ export function createPiAgent(options: {
                 triggerTurn: true,
               });
             else await session.prompt(text, { images, expandPromptTemplates: false });
-            if (pendingRegeneration) {
-              const again = pendingRegeneration;
-              pendingRegeneration = undefined;
-              await session.prompt(again, { expandPromptTemplates: false });
-            }
           } finally {
             settings.applyOverrides({ compaction: budget.compaction, retry });
             if (dropFailedInput(manager)) session.refreshContext();

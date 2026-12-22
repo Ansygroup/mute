@@ -14,7 +14,6 @@ import {
 import { replyLanguageLine } from '../shared/language.ts';
 import { alwaysTaskTools, mcpToolNames } from './tools.ts';
 import { userFormat } from './time-context.ts';
-import { detectReplyLanguage } from '../shared/language.ts';
 
 export const coreSkills = ['connected-apps', 'schedules-and-watches', 'artifacts', 'video-links'];
 
@@ -148,17 +147,6 @@ export function memoryBlockForRequest(
   return untrustedBlock(memoryEvidenceSource, JSON.stringify(payload));
 }
 
-/**
- * The language the owner is writing in, as a tag instead of the samples it was detected from.
- * Measured 2026-12-09 on live turns: the samples cost 171 to 431 characters of every request, and
- * the model needs the answer, not the evidence. The line that carries the rule is the reply-language
- * line at the end of the request; this tag names the language in under 40 characters.
- */
-export function languageTag(hint: { owner?: { text?: string } }): string {
-  const text = hint.owner?.text?.trim() ?? '';
-  const language = text ? detectReplyLanguage(text) : undefined;
-  return language ? `owner writes ${language}` : 'owner language changed';
-}
 /**
  * The first request of a turn carries a short window of earlier messages. Measured 2026-12-09:
  * ten messages of 400 characters were 2,000 of the 2,481 character memory block, while the one
@@ -549,15 +537,11 @@ function requestParts(
       : {}),
     workspaceAttachments: workspaceAttachments(context.attachments, omittedImages),
     ...(context.pages?.length ? { pages: context.pages } : {}),
-    ...(context.conversationLanguage
-      ? { conversationLanguage: languageTag(context.conversationLanguage) }
-      : {}),
     currentInstruction: context.prompt,
     ...(imageAnalysis ? { imageAnalysis } : {}),
   };
   const later = context.proactivity
     ? [
-        'conversationLanguage',
         'recentConversation',
         'proactiveIssues',
         'quietHours',
@@ -580,7 +564,6 @@ function requestParts(
           'confirmedActions',
           'connectedApps',
           'memoryForThisRequest',
-          'conversationLanguage',
           'recentConversation',
           'relatedConversation',
           'workspaceAttachments',
