@@ -45,6 +45,51 @@ jobs:
         run: pnpm run desktop:windows:prepare
       - name: Show what was built
         run: ls -l .local/windows-runtime-assets && cat .local/windows-runtime-assets/manifest.json
+      # The pack is also published one file at a time, so a first run can fetch the ~0.25 GB it
+      # needs and leave the two big images to arrive behind the window. A release asset name
+      # cannot contain a slash, so `images/workspace.tar.zst` ships as
+      # `images-workspace.tar.zst`, and a file over the 2 GiB cap is split, which is why the
+      # workspace image is `.part1` and `.part2`. The descriptor's own addresses name these
+      # files, so the client never builds one.
+      # Written but unrun: only a release proves this step.
+      - name: Stage the runtime files as separate assets
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=dist/windows/runtime-assets
+          assets=dist/windows/assets
+          rm -rf "$assets"; mkdir -p "$assets"
+          if [ ! -f dist/windows/runtime-release.json ]; then
+            # The archive fields stay in the descriptor, so a release without these files is
+            # still a working release: clients fall back to the tarball. Skip rather than fail.
+            echo 'No runtime-release.json: publishing the pack as one archive only.' >&2
+            exit 0
+          fi
+          node -e '
+            const release = require("./dist/windows/runtime-release.json").runtime ?? {};
+            for (const file of release.files ?? []) {
+              const name = file.path.replaceAll("/", "-");
+              const parts = file.parts?.length ? file.parts.map((part) => part.bytes) : [];
+              console.log(JSON.stringify({ path: file.path, name, parts }));
+            }
+          ' | while read -r line; do
+            path=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).path)' "$line")
+            name=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).name)' "$line")
+            parts=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).parts.join(" "))' "$line")
+            if [ -z "$parts" ]; then
+              cp "$out/$path" "$assets/$name"
+            else
+              index=1
+              offset=0
+              for bytes in $parts; do
+                tail -c +$((offset + 1)) "$out/$path" | head -c "$bytes" > "$assets/$name.part$index"
+                offset=$((offset + bytes))
+                index=$((index + 1))
+              done
+            fi
+          done
+          ls -l "$assets"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-runtime-assets
@@ -185,6 +230,8 @@ jobs:
             dist/windows/mute-Runtime-win32-x64.tar.gz.part2
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
+            dist/windows/assets/*
+            dist/windows/runtime-release.json
           retention-days: 14
       - name: Write the release body from what changed since the last tag
         if: github.ref_type == 'tag'
@@ -212,4 +259,6 @@ jobs:
             dist/windows/mute-Runtime-win32-x64.tar.gz.part2
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
+            dist/windows/runtime-release.json
+            dist/windows/assets/*
           fail_on_unmatched_files: true
