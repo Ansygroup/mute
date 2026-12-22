@@ -6,6 +6,8 @@ Please do not open a public issue, pull request or discussion for a security pro
 
 Report it privately through this repository's Security tab, "Report a vulnerability". That opens a private advisory only the maintainers can see.
 
+Mute is a modified version of Nod (Apache-2.0, Copyright n8n GmbH). A problem in what this repository ships belongs here: Nod's maintainers do not maintain this product, so their disclosure programme is not the place for it and they cannot fix it.
+
 A useful report says:
 
 - the version or commit you tested
@@ -34,7 +36,7 @@ If you want credit, say so and we will name you when we publish the fix. If you 
 - vulnerabilities in the model providers and other third-party services
 - problems that need the attacker to already hold the owner's machine, account or keys
 - reports from automated scanners with no demonstrated impact
-- forks and modified builds
+- builds that someone else modified and republished; a problem in this repository's own code is in scope
 
 ## Supported versions
 
