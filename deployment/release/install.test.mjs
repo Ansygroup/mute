@@ -433,11 +433,18 @@ async function windowsInstall(options = {}) {
     : options.badTag
       ? `${githubReleases}/download/other-v0.2.0/release-win32-x64.json`
       : url('release-win32-x64.json');
+  const signerBytes = [...Buffer.from('synthetic publisher certificate')];
+  const signerSha256 = sha256(Buffer.from('synthetic publisher certificate'));
   const manifest = {
     version: options.wrongManifestVersion ? '0.3.0' : '0.2.0',
     platform: 'win32-x64',
     source,
-    signing: { mode: 'artifact-signing' },
+    // Every published release is unsigned, so the default fixture is one. A case that exercises the
+    // signed path asks for it, and then carries the pin the mock certificate's bytes hash to.
+    signing:
+      options.badSignature || options.signed
+        ? { mode: 'artifact-signing', certificateSha256: signerSha256 }
+        : { mode: 'unsigned' },
     ...(options.legacyUpdateSource || options.badUpdateSource
       ? {
           updateSourceUrl: options.badUpdateSource ? 'https://attacker.invalid' : anyUpdateSource,
@@ -464,6 +471,7 @@ async function windowsInstall(options = {}) {
       wrongTarget: Boolean(options.wrongTarget),
       launchFailure: Boolean(options.launchFailure),
       badSignature: Boolean(options.badSignature),
+      signerBytes,
       lookupFailure: Boolean(options.lookupFailure),
       ps7Redirect: Boolean(options.ps7Redirect && options.powershell !== 'powershell.exe'),
       arrayRedirect: Boolean(options.arrayRedirect),
@@ -510,7 +518,7 @@ function Invoke-WebRequest { [CmdletBinding()] param($Uri, $OutFile, [switch]$Us
   if ($OutFile) { [IO.File]::WriteAllBytes($OutFile, $value) } else { [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new($value) } } }
 function Get-AuthenticodeSignature { param($LiteralPath)
   Add-Content $env:NOD_LOG "signature $LiteralPath"
-  $certificate = [pscustomobject]@{ EnhancedKeyUsageList = @([pscustomobject]@{ ObjectId = '1.3.6.1.4.1.311.97.516399124.569093350.771684794.174905458' }) }
+  $certificate = [pscustomobject]@{ RawData = [byte[]]$fixture.signerBytes; EnhancedKeyUsageList = @([pscustomobject]@{ ObjectId = '1.3.6.1.4.1.311.97.516399124.569093350.771684794.174905458' }) }
   $certificate | Add-Member -MemberType ScriptMethod -Name GetNameInfo -Value { param($kind, $issuer) 'n8n GmbH' }
   [pscustomobject]@{ Status = $(if ($fixture.badSignature) { 'NotSigned' } else { 'Valid' }); SignerCertificate = $certificate; TimeStamperCertificate = [pscustomobject]@{} } }
 function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [switch]$Wait, [switch]$PassThru)
@@ -578,6 +586,7 @@ test(
       { ps7Redirect: true },
       { arrayRedirect: true },
       { manifest: { signing: { mode: 'unsigned' } } },
+      { signed: true },
     ].flatMap((options) => powershellCommands.map((powershell) => ({ ...options, powershell })))) {
       const installed = await windowsInstall(options);
       assert.equal(installed.result.status, 0, installed.output);
