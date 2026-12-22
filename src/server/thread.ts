@@ -23,7 +23,7 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
-import { detectReplyLanguage } from '../shared/language.ts';
+import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
@@ -2431,7 +2431,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, turn.session_id, turn.id],
     ),
     pool.query(
-      'SELECT time_zone,locale,hour_cycle,notification_rule,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use FROM preferences WHERE owner_id=$1',
+      'SELECT time_zone,locale,hour_cycle,notification_rule,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use,reply_language FROM preferences WHERE owner_id=$1',
       [ownerId],
     ),
     dependencies.accountProfile?.().catch(() => undefined),
@@ -2471,8 +2471,12 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
           .catch(() => [])
       : [];
   const timeZone: string | undefined = preference?.time_zone || undefined;
+  const pinned =
+    preference?.reply_language === 'Arabic' || preference?.reply_language === 'English'
+      ? (preference.reply_language as ReplyLanguage)
+      : undefined;
   const replyLanguage =
-    turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined;
+    pinned ?? (turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined);
   return {
     sourceMessageId,
     ...source,

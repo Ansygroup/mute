@@ -139,11 +139,13 @@ function MemoryMark({ stage }: { stage: Stage }) {
 }
 
 function Stages({
+  entries,
   counts,
   selected,
   onSelect,
   disabled,
 }: {
+  entries: ReadonlyArray<{ id: Stage; label: string; hint: string }>;
   counts: Record<Stage, number>;
   selected: Stage | null;
   onSelect(stage: Stage | null): void;
@@ -151,19 +153,21 @@ function Stages({
 }) {
   return (
     <div className="memory-stages" role="group" aria-label="Filter by status">
-      <button
-        type="button"
-        className="memory-stage"
-        disabled={disabled}
-        aria-pressed={!selected}
-        onClick={() => onSelect(null)}
-      >
-        All
-        <span className="memory-stage-count">
-          {counts.tentative + counts.observed + counts.stated}
-        </span>
-      </button>
-      {stages.map((stage) => (
+      {entries.length > 1 && (
+        <button
+          type="button"
+          className="memory-stage"
+          disabled={disabled}
+          aria-pressed={!selected}
+          onClick={() => onSelect(null)}
+        >
+          All
+          <span className="memory-stage-count">
+            {counts.tentative + counts.observed + counts.stated}
+          </span>
+        </button>
+      )}
+      {entries.map((stage) => (
         <Tooltip key={stage.id} content={stage.hint}>
           <button
             type="button"
@@ -1218,17 +1222,25 @@ export function Memory({
   onDirtyChange,
   onOpenSource,
   initialView,
+  stages: allowedStages,
 }: {
   onDone(): void;
   onDirtyChange?(dirty: boolean): void;
   onOpenSource?(messageId: string, view: MemoryNavigationState): void;
   initialView?: MemoryNavigationState;
+  /** Limits the stages this instance offers. Settings shows notes and Skills on separate pages. */
+  stages?: Stage[];
 }) {
   const { data: view, error: loadError, loading, update } = usePageData<MemoryView>('/api/memory');
   const format = useDateFormat();
   const [compact, panelRef, panel] = useCompact();
+  const entries = allowedStages
+    ? stages.filter((entry) => allowedStages.includes(entry.id))
+    : stages;
   const [restoredView] = useState(initialView);
-  const [stage, setStage] = useState<Stage | null>(initialView?.stage ?? null);
+  const [stage, setStage] = useState<Stage | null>(
+    initialView?.stage ?? (entries.length === 1 ? entries[0]!.id : null),
+  );
   const [query, setQuery] = useState(initialView?.query ?? '');
   const [chosen, setChosen] = useState<Selection | undefined>(initialView?.selection);
   const [adding, setAdding] = useState(false);
@@ -1618,7 +1630,13 @@ export function Memory({
               Add note
             </Button>
           </div>
-          <Stages counts={counts} selected={stage} onSelect={filter} disabled={locked} />
+          <Stages
+            entries={entries}
+            counts={counts}
+            selected={stage}
+            onSelect={filter}
+            disabled={locked}
+          />
           {stage && <p className="memory-hint">{stages.find((item) => item.id === stage)?.hint}</p>}
           <div className={cn('memory-layout', detail && !compact && 'has-detail')}>
             <div className="memory-list">{list}</div>

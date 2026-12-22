@@ -1,6 +1,8 @@
 import type { AccountTheme, AccountUser } from '../../shared/account';
 
 export type AccountTab =
+  | 'Agents'
+  | 'Skills'
   | 'General'
   | 'Notifications'
   | 'Models'
@@ -8,7 +10,9 @@ export type AccountTab =
   | 'Memory'
   | 'Rules'
   | 'Computer use'
-  | 'Privacy & data';
+  | 'Connections'
+  | 'Privacy & data'
+  | 'About';
 export interface AccountControls {
   user: AccountUser;
   theme: AccountTheme;
