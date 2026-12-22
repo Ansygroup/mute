@@ -633,7 +633,7 @@ test(
     ].flatMap((options) => powershellCommands.map((powershell) => ({ ...options, powershell })))) {
       const rejected = await windowsInstall(options);
       if (options.lookupFailure)
-        assert.match(rejected.output, /The latest Nod release is unavailable/);
+        assert.match(rejected.output, /The latest Mute release is unavailable/);
       assert(!rejected.calls.some((call) => /^(install|launch)/.test(call)));
       assert.deepEqual(rejected.staged, []);
     }

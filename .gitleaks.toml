@@ -1,4 +1,4 @@
-title = "Nod secret scanning"
+title = "Mute secret scanning"
 
 [extend]
 useDefault = true
