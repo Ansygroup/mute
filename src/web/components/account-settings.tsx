@@ -115,7 +115,15 @@ export function AccountSettings({
   const title = useRef<HTMLHeadingElement>(null);
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const exitAction = useRef<(() => void) | null>(null);
-  const memorySourceView = useRef<{ ownerId: string; view: MemoryNavigationState } | null>(null);
+  /*
+   * The Memory view belongs to the page, not to the panel: the search, the stage and the selection
+   * outlive a close, and the panel is handed them again when it mounts. It is stored with the owner
+   * it belongs to, so the one comparison below is the whole rule for a different account.
+   */
+  const [memoryView, setMemoryView] = useState<{
+    ownerId: string;
+    view: MemoryNavigationState;
+  } | null>(null);
   const allowExit = useRef(false);
   const active = useRef(true);
   const current = useRef({ drafts, busy: false });
@@ -250,7 +258,6 @@ export function AccountSettings({
       return;
     }
     setError('');
-    memorySourceView.current = null;
     const frame = requestAnimationFrame(() => jump(selected.id));
     return () => cancelAnimationFrame(frame);
   }, [open, selected.id, openRequest]);
@@ -344,7 +351,7 @@ export function AccountSettings({
   }
   const source = (messageId: string, view: MemoryNavigationState) =>
     requestExit(() => {
-      memorySourceView.current = { ownerId: account.user.id, view };
+      setMemoryView({ ownerId: account.user.id, view });
       if (onOpenSource) onOpenSource(messageId);
       else window.dispatchEvent(new CustomEvent('nod:focus-message', { detail: { messageId } }));
     });
@@ -513,11 +520,10 @@ export function AccountSettings({
                     <Memory
                       onDone={() => requestExit(() => onOpenChange(false))}
                       onOpenSource={source}
+                      onViewChange={(view) => setMemoryView({ ownerId: account.user.id, view })}
                       stages={['tentative', 'observed', 'stated', 'archive']}
                       initialView={
-                        memorySourceView.current?.ownerId === account.user.id
-                          ? memorySourceView.current.view
-                          : undefined
+                        memoryView?.ownerId === account.user.id ? memoryView.view : undefined
                       }
                     />
                   </section>

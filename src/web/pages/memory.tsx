@@ -1221,12 +1221,21 @@ export function Memory({
   onDone,
   onDirtyChange,
   onOpenSource,
+  onViewChange,
   initialView,
   stages: allowedStages,
 }: {
   onDone(): void;
   onDirtyChange?(dirty: boolean): void;
   onOpenSource?(messageId: string, view: MemoryNavigationState): void;
+  /**
+   * Says which view is on screen whenever it changes.
+   *
+   * The page that hosts this panel owns the view and passes it back as `initialView`, so closing
+   * and reopening restores it. The panel is a window onto that view, not its keeper: a close used
+   * to be able to spend it.
+   */
+  onViewChange?(view: MemoryNavigationState): void;
   initialView?: MemoryNavigationState;
   /** Limits the stages this instance offers. Settings shows notes and Skills on separate pages. */
   stages?: Stage[];
@@ -1378,6 +1387,22 @@ export function Memory({
   const back = compact ? () => setChosen(null) : undefined;
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
+  const reportedView = useRef('');
+  useEffect(() => {
+    if (!onViewChange) return;
+    const view: MemoryNavigationState = {
+      stage,
+      query,
+      selection: selection ?? null,
+      detailsOpen: panel?.querySelector<HTMLDetailsElement>('.memory-provenance')?.open ?? false,
+    };
+    // Only a real change is reported: the page stores it, and a stored view that matches would
+    // re-render this panel on every report.
+    const key = JSON.stringify(view);
+    if (key === reportedView.current) return;
+    reportedView.current = key;
+    onViewChange(view);
+  }, [onViewChange, stage, query, selection, panel]);
   const detailDirty = useCallback((next: boolean) => {
     if (next && selectionRef.current) setChosen(selectionRef.current);
     setDirty(next);
