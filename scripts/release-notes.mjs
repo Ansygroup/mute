@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Print one desktop release's changelog entry: the merged pull requests and commits between the
-// previous mute-v* tag and this source, grouped the way desktop/CHANGELOG.md groups them.
+// Previous mute-v* tag and this source, grouped the way desktop/CHANGELOG.md groups them.
 // The release workflow runs it on a tag push, so the notes come from history and not from a
-// hand-written body. Run it by hand to write the same entry into the changelog.
-//   node scripts/release-notes.mjs --version 0.10.25 [--source <sha>] [--previous <tag>]
-//     [--date YYYY-MM-DD] [--write] [--allow-empty]
+// Hand-written body. Run it by hand to write the same entry into the changelog.
+// Usage: node scripts/release-notes.mjs --version 0.10.25 [--source <sha>] [--previous <tag>]
+// With --date YYYY-MM-DD, --write and --allow-empty as options.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
