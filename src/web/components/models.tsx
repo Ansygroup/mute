@@ -1269,7 +1269,11 @@ export function ModelPicker({
     );
     if (!saved) return;
     setTrainingPrompt(null);
-    await choose(key);
+    // The answer is stored now, but `models.data` in this render still predates it, so asking the
+    // Gate again would read "not acknowledged" and show the question a second time. Run 50977195737
+    // Pressed the answer once and the section still said "no model yet": the person was asked the
+    // Same question twice and the first answer saved nothing. The save is taken directly instead.
+    await saveSelection(key);
   }
 
   function trainingAccepted(choice: { source: { id: string }; item: { id: string } }) {
@@ -1303,6 +1307,11 @@ export function ModelPicker({
       setTrainingPrompt(key);
       return;
     }
+    await saveSelection(key);
+  }
+  async function saveSelection(key: string) {
+    const choice = current.current.find((value) => value.key === key);
+    if (!choice) return;
     const capture = analyticsForCurrentSession();
     if (
       await models.change(

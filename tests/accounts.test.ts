@@ -10168,9 +10168,46 @@ test('the free-tier question says what happens and what saying no does', async (
     await act(async () => {});
   };
   const calls: string[] = [];
+  const acknowledged: string[] = [];
+  let selected: Record<string, string> | null = null;
+  const view = () => ({
+    connections: [
+      {
+        id: 'google-1',
+        provider: 'google',
+        method: 'api-key',
+        label: 'Google Gemini key',
+        status: 'connected',
+        managed: false,
+        models: [
+          {
+            id: 'gemini-3-pro',
+            name: 'Gemini 3 Pro',
+            efforts: [],
+            images: false,
+            contextWindow: 1_000_000,
+          },
+        ],
+      },
+    ],
+    selection: selected,
+    routes: {},
+    backups: [],
+    light: null,
+    freeTier: false,
+    trainingAck: acknowledged,
+  });
   t.mock.method(globalThis, 'fetch', async (path: RequestInfo | URL, options?: RequestInit) => {
     const url = String(path);
     calls.push(`${options?.method ?? 'GET'} ${url}`);
+    if (url.endsWith('/api/models/training-ack')) {
+      acknowledged.push('google-1:gemini-3-pro');
+      return Response.json(view());
+    }
+    if (url.endsWith('/api/models/selection')) {
+      selected = { connectionId: 'google-1', modelId: 'gemini-3-pro', effort: '' };
+      return Response.json(view());
+    }
     if (url.endsWith('/api/models'))
       return Response.json({
         connections: [
@@ -10228,5 +10265,18 @@ test('the free-tier question says what happens and what saying no does', async (
     calls.filter((call) => call.includes('/api/models/selection')),
     [],
     'a model was saved before the person answered the question',
+  );
+  // Answering the question has to save the choice. Run 50977195737 pressed it once and the section
+  // Still said "no model yet" 30 seconds later, because the retry read the acknowledgement from the
+  // Render it was created in, before the answer was stored.
+  const enable = [...consent.querySelectorAll('button')].find(
+    (button) => (button.textContent ?? '').trim() === 'Enable anyway',
+  );
+  assert.ok(enable, 'the question offered no way to say yes');
+  await act(async () => enable.click());
+  await flush();
+  assert.ok(
+    calls.some((call) => call === 'PUT /api/models/selection'),
+    'answering the question saved no model',
   );
 });
