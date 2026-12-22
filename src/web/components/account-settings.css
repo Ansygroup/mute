@@ -1031,3 +1031,14 @@
   gap: 12px;
   max-width: 480px;
 }
+
+/* The rules page is two paragraphs and a list with no spacing of their own; without this the empty
+   state sits on top of the paragraph above it. */
+.rules-settings {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.rules-settings > .field-hint {
+  margin: 0;
+}
