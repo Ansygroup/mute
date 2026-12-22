@@ -98,7 +98,7 @@
       "test": "budget-alerts, task-budget, cost-baseline",
       "measurement": "3 test files green",
       "spec": null,
-      "testCount": 18
+      "testCount": 20
     },
     {
       "name": "Reports",
