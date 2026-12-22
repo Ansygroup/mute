@@ -1,34 +1,27 @@
 import { useEffect, type CSSProperties } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
-import { LockKeyhole, MousePointerClick, ShieldCheck, Sparkles } from '../../../components/icons';
+import { Clock, MousePointerClick, ShieldCheck } from '../../../components/icons';
 import { NodGlyph } from '../../../components/motion';
 import { Button } from '../../../components/ui';
-import { appPages } from '../../../../shared/app-links';
 import { desktopRuntimeAvailable } from '../../../lib/desktop';
-import { legalLinks } from '../../../../shared/onboarding';
 import type { StepProps } from '..';
 
 function differentiators(local: boolean) {
   return [
     {
       icon: MousePointerClick,
-      title: 'Gets tasks done',
-      text: 'Mute uses your apps and its own browser to complete tasks.',
-    },
-    {
-      icon: Sparkles,
-      title: 'Works proactively',
-      text: `Turn on automatic preparation in ${appPages['/settings/notifications']} to get useful work from app changes, within a monthly allowance.`,
-    },
-    {
-      icon: LockKeyhole,
-      title: `Runs on your ${local ? 'computer' : 'server'}`,
-      text: 'Mute works in a private workspace. Sign in with your AI provider or use your own key.',
+      title: 'Takes work off your plate',
+      text: `Ask in your own words. Mute plans the work, does it in its own workspace on your ${local ? 'computer' : 'server'}, and reports back.`,
     },
     {
       icon: ShieldCheck,
-      title: 'Keeps you in control',
-      text: 'Mute asks you before taking potentially dangerous actions.',
+      title: 'Asks before it acts',
+      text: 'Anything that can send, spend or change something waits for your yes.',
+    },
+    {
+      icon: Clock,
+      title: 'Keeps working while you’re away',
+      text: 'Long tasks and schedules keep running, and Mute tells you when something is ready.',
     },
   ];
 }
@@ -40,8 +33,7 @@ export function Welcome({
   actionLabel = 'Get started',
   local = desktopRuntimeAvailable() ||
     ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
-  note = true,
-}: Omit<StepProps, 'ownerId'> & { actionLabel?: string; local?: boolean; note?: boolean }) {
+}: Omit<StepProps, 'ownerId'> & { actionLabel?: string; local?: boolean }) {
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const surface =
@@ -60,7 +52,7 @@ export function Welcome({
           <NodGlyph size={48} mode="bounce" className="ob-welcome-mark" />
           <span aria-hidden="true">Mute</span>
         </h1>
-        <p className="ob-welcome-copy">An assistant that takes work off your plate.</p>
+        <p className="ob-welcome-copy">An assistant that finishes what you hand it.</p>
         <ul className="ob-welcome-points">
           {differentiators(local).map(({ icon: Icon, title, text }, index) => (
             <li
@@ -80,37 +72,13 @@ export function Welcome({
         </ul>
         {usageShared && (
           <p className="ob-welcome-usage">
-            Please keep usage data on so the operator of this deployment can see where it gets
-            stuck.
+            Please keep usage data on so the operator of this copy can see where Mute gets stuck.
             <br />
             <DataSharing className="ob-link" usage traces={traces?.enabled} />
           </p>
         )}
         <Button onClick={onNext}>{actionLabel}</Button>
       </div>
-      {note && <WelcomeNote />}
     </section>
-  );
-}
-
-export function WelcomeNote() {
-  return (
-    <p className="ob-welcome-note">
-      This is a preview version of Mute, based on Mute by n8n
-      <br />
-      {legalLinks.terms ? (
-        <>
-          <a className="ob-link" href={legalLinks.terms} target="_blank" rel="noreferrer">
-            Terms of Use
-          </a>
-          {legalLinks.privacy ? ' · ' : null}
-        </>
-      ) : null}
-      {legalLinks.privacy ? (
-        <a className="ob-link" href={legalLinks.privacy} target="_blank" rel="noreferrer">
-          Privacy policy
-        </a>
-      ) : null}
-    </p>
   );
 }

@@ -159,43 +159,49 @@ try {
   // Rather than a fixed label, and a renamed control does not fail it.
   await browser.navigate('about:blank');
   await browser.navigate(`${origin}/#access=${key}`);
-  const walk = await browser.walkSteps({ until: (step) => step === 'email' });
+  // The first decision a new person meets is how Mute answers, unless a connection already does.
+  const walk = await browser.walkSteps({
+    until: (step) => step === 'brain' || step === 'task',
+  });
   if (!walk.reached) {
-    await browser.shot('02-no-email-step.png');
-    record('screen-2-no-email-step', {
+    await browser.shot('02-no-decision-step.png');
+    record('screen-2-no-decision-step', {
       reached: false,
       steps: walk.steps,
       ...(await browser.diagnostics()),
     });
     throw new Error(
-      `screen 2: onboarding never reached the email step. Steps seen: ${walk.steps.join(' -> ') || 'none'}`,
+      `screen 2: onboarding never reached its first decision step. Steps seen: ${walk.steps.join(' -> ') || 'none'}`,
     );
   }
+  const decision = walk.steps.at(-1);
   await new Promise((resolve) => setTimeout(resolve, 1200));
   const onboarding = await browser.visibleText();
-  await browser.shot('02-onboarding-email.png');
-  record('screen-2-email', {
+  await browser.shot('02-onboarding-model.png');
+  record('screen-2-model', {
     reached: true,
+    screen: decision,
     steps: walk.steps,
-    connectionsUnavailable: /aren.t available/i.test(onboarding),
+    // The keyless endpoint cannot carry a turn, so the step has to say so rather than offer it.
+    keylessLimitStated: /very short messages only/i.test(onboarding),
+    keyOffered: /key/i.test(onboarding),
     text: redact(onboarding.slice(0, 400)),
   });
 
-  // Screen 3: the flow has to move on by itself, not stall. The control renders before it accepts
-  // A press, so the walk keeps pressing until the page leaves the email step.
-  const onward = await browser.walkSteps({ until: (step) => step !== 'email' });
-  await browser.shot('03-after-email-step.png');
+  // Screen 3: the flow has to move on by itself, not stall on that step. The control renders before
+  // It accepts a press, so the walk keeps pressing until the page leaves it.
+  const onward = await browser.walkSteps({ until: (step) => step !== decision });
+  await browser.shot('03-after-model-step.png');
   const afterSkip = await browser.visibleText();
   record('screen-3-progress', {
     advanced: onward.reached,
     steps: onward.steps,
-    freeTierOffered: afterSkip.includes('Free, no key needed'),
     text: redact(afterSkip.slice(0, 400)),
   });
 
   if (!onward.reached)
     throw new Error(
-      `onboarding did not move past the email step, which is the stall in the report. Steps: ${onward.steps.join(' -> ') || 'none'}`,
+      `onboarding did not move past ${decision}, which is the stall in the report. Steps: ${onward.steps.join(' -> ') || 'none'}`,
     );
   if (!explains)
     console.error(
@@ -218,9 +224,8 @@ try {
     });
     throw new Error(`the chat never opened. Steps seen: ${chat.steps.join(' -> ') || 'none'}`);
   }
-  // The free endpoint is an explicit choice, not a silent default: what the owner writes leaves the
-  // Machine. A person presses the button, so this run presses it too, and a run that finds no such
-  // Button records why instead of failing.
+  // The flow no longer offers the keyless endpoint, because it cannot carry a turn. A run that finds
+  // No such button still exercises the gateway through the account, and records which road it took.
   const offered = await browser
     .clickText('Use the free endpoint')
     .then(() => true)

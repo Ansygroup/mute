@@ -47,6 +47,8 @@ import type { StepProps } from '..';
 import { Rise } from '../../../components/motion';
 import { Bubble, Footer, Messages, useReveal, type RevealStep } from '../motion';
 import {
+  freeEndpointStepNote,
+  keyChoice,
   modelStepContinue,
   pickProviderHint,
   skipProviderNote,
@@ -195,7 +197,8 @@ function useConnect() {
       models.setError('');
       setAnother(true);
     },
-    existing: (provider: ModelProvider) => usable.find((item) => item.provider === provider),
+    existing: (provider: ModelProvider) =>
+      usable.find((item) => item.provider === provider && item.id !== 'free-tier'),
     open: (id: string) => {
       models.setError('');
       setAnother(false);
@@ -658,6 +661,7 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
     setPicked(undefined);
   }
 
+  const step = modelStepContinue({ connected: c.ready });
   const keepCurrent = view === 'list' ? c.keepCurrent : undefined;
   const visible = (expanded ? providers : common).filter((item) =>
     `${item.name} ${item.provider === 'compatible' ? 'Ollama LM Studio vLLM local server' : item.provider}`
@@ -748,6 +752,7 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
           </li>
         )}
       </ul>
+      <p className="ob-brain-note ob-brain-keyless">{freeEndpointStepNote}</p>
     </>
   );
 
@@ -757,11 +762,7 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
         revealed={revealed}
         typing={typing}
         className="ob-brain-messages"
-        items={[
-          <Bubble>
-            I work with most AI providers. Which one do you want me to use? You can change it later.
-          </Bubble>,
-        ]}
+        items={[<Bubble>I need a key to answer. {keyChoice.hint}</Bubble>]}
       />
       <Rise show={revealed >= 2} className="ob-brain-content">
         {!c.data && c.models.error ? (
@@ -836,10 +837,8 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
           </>
         )}
       </Rise>
-      {modelStepContinue({ connected: c.ready }).hint && (
-        <p className="ob-brain-note ob-brain-pick">{pickProviderHint}</p>
-      )}
-      {modelStepContinue({ connected: c.ready }).disabled && (
+      {step.hint && <p className="ob-brain-note ob-brain-pick">{step.hint}</p>}
+      {step.disabled && (
         <p role="status" className="ob-brain-note ob-brain-pick">
           {skipProviderNote}
         </p>
@@ -851,20 +850,15 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
         busy={c.locked}
         onNext={onNext}
         onSkip={
-          modelStepContinue({ connected: c.ready }).disabled
+          step.disabled
             ? () => {
                 onSkip?.();
                 onNext();
               }
             : undefined
         }
-        skipLabel="Continue without a provider"
-        nextDisabled={
-          modelStepContinue({ connected: c.ready }).disabled ||
-          c.models.busy ||
-          c.checking ||
-          c.signingIn
-        }
+        skipLabel="Continue without a model"
+        nextDisabled={step.disabled || c.models.busy || c.checking || c.signingIn}
       />
     </section>
   );

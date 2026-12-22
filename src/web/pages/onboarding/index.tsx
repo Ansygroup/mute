@@ -6,7 +6,7 @@ import {
   onboardingVersion,
   type OnboardingStep,
 } from '../../../shared/onboarding';
-import { Button, Notice } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { SetupProgress } from '../../components/setup-progress';
 import {
   desktopRuntimeAvailable,
@@ -26,10 +26,8 @@ import { browserNotificationStatus } from '../../lib/browser-notifications';
 import { clearStored, readStep, writeStep } from './storage';
 import { Welcome } from './steps/welcome';
 import { Brain } from './steps/brain';
-import { Email } from './steps/email';
+import { Task } from './steps/task';
 import { Privacy } from './steps/privacy';
-import { About } from './steps/about';
-import { Join } from './steps/join';
 import { Notifications } from './steps/notifications';
 import { OnboardingFrame } from './frame';
 
@@ -42,18 +40,15 @@ export type StepProps = {
   onSkip?(): void;
   nextLabel?: string;
   usageShared?: boolean;
-  updatesEmail?: boolean;
   traces?: { enabled: boolean; onChange(enabled: boolean): Promise<void> };
 };
 
 const screens: Record<OnboardingStep, ComponentType<StepProps>> = {
   welcome: Welcome,
-  about: About,
-  email: Email,
   brain: Brain,
+  task: Task,
   notifications: Notifications,
   privacy: Privacy,
-  join: Join,
 };
 
 function notificationsOff(ownerId: string) {
@@ -62,7 +57,8 @@ function notificationsOff(ownerId: string) {
   return status.available && status.permission !== 'denied' && !status.enabled;
 }
 
-function mineEmail() {
+// The first message is written before the chat opens, so its idea cards are ready when it does.
+function primeSuggestions() {
   void api('/api/onboarding/suggestions', { method: 'POST', body: '{}' }).catch(() => {});
 }
 
@@ -71,17 +67,13 @@ type SetupStep = OnboardingStep | 'preferences';
 export function Onboarding({
   user,
   onComplete,
-  onFeedback,
   usageShared = false,
-  updatesEmail = false,
   traces,
   onTraces,
 }: {
   user: AccountUser;
   onComplete(): Promise<void>;
-  onFeedback?(): void;
   usageShared?: boolean;
-  updatesEmail?: boolean;
   traces?: boolean;
   onTraces?(enabled: boolean): Promise<void>;
 }) {
@@ -118,30 +110,21 @@ export function Onboarding({
           savedStep !== 'welcome'
         ? (savedStep as SetupStep)
         : welcomed
-          ? 'email'
+          ? 'brain'
           : 'welcome';
     if (step === 'welcome') clearStored();
     return {
       step,
       arrived: 'forward',
-      quiet: welcomed && step === 'email',
+      quiet: welcomed && step === 'brain',
     };
   });
   const { arrived } = position;
   const [askNotifications, setAskNotifications] = useState(() => notificationsOff(user.id));
-  const step =
-    position.step === 'notifications' && !askNotifications
-      ? privacy
-        ? 'privacy'
-        : 'join'
-      : position.step === 'privacy' && !privacy
-        ? 'join'
-        : position.step;
-  const index = step === 'preferences' ? onboardingSteps.length : onboardingSteps.indexOf(step);
   const [finishing, setFinishing] = useState(0);
   const [completionFailed, setCompletionFailed] = useState(false);
   const [error, setError] = useState('');
-  const [missing, setMissing] = useState<'brain' | 'email' | null>(null);
+  const [missing, setMissing] = useState<'brain' | null>(null);
   const [skipModelStep, setSkipModelStep] = useState<boolean | null>(null);
   const steps = onboardingSteps.filter(
     (item) =>
@@ -149,8 +132,15 @@ export function Onboarding({
       (item !== 'notifications' || askNotifications) &&
       (item !== 'privacy' || privacy),
   );
-  const [mining, setMining] = useState(false);
-  const emailSkipped = useRef(false);
+  // A saved step can be one this copy no longer asks, or the last one it does: continue from the
+  // Next step it asks, and finish when there is none.
+  const at = position.step === 'preferences' ? -1 : onboardingSteps.indexOf(position.step);
+  const step: SetupStep | null =
+    position.step === 'preferences'
+      ? 'preferences'
+      : (steps.find((item) => onboardingSteps.indexOf(item) >= at) ?? null);
+  const index = step === 'preferences' ? steps.length : step ? steps.indexOf(step) : steps.length;
+  const last = step !== null && step !== 'preferences' && index === steps.length - 1;
   const active = useRef(false);
   const initialModelsChecked = useRef(false);
   const main = useRef<HTMLElement>(null);
@@ -177,10 +167,6 @@ export function Onboarding({
     };
   }, [user.id]);
 
-  useEffect(() => {
-    if (step !== position.step) setPosition({ step, arrived });
-  }, [step]);
-
   useEffect(
     () =>
       subscribeAppEvents(user.id, {
@@ -195,12 +181,12 @@ export function Onboarding({
   );
 
   useEffect(() => {
+    if (!step || step === 'preferences') return;
     writeStep({ owner: user.id, step, version: onboardingVersion });
     if (
-      step !== 'preferences' &&
-      (viewed.current?.owner !== user.id ||
-        viewed.current.step !== step ||
-        viewed.current.direction !== arrived)
+      viewed.current?.owner !== user.id ||
+      viewed.current.step !== step ||
+      viewed.current.direction !== arrived
     ) {
       viewed.current = { owner: user.id, step, direction: arrived };
       captureAnalytics('onboarding_step_viewed', {
@@ -210,11 +196,6 @@ export function Onboarding({
     }
   }, [step, user.id]);
 
-  useEffect(() => {
-    if (step !== 'privacy') return;
-    void api('/api/account/model-setup', { method: 'POST', body: '{}' }).catch(() => {});
-  }, [step, user.id, usageShared]);
-
   useLayoutEffect(() => {
     if (main.current) {
       main.current.scrollTop = 0;
@@ -222,26 +203,34 @@ export function Onboarding({
     }
   }, [step, user.id]);
 
+  // The model step is skipped when a connection can answer already, including a model the server was configured with.
+  // A model list already in the page cache answers the first render.
+  // A fresh read still follows it, and only that fresh read may move the flow back to the model step.
+  // A cached failure can be a state the person has since fixed.
   useEffect(() => {
     let current = true;
+    const apply = (data: ModelsResponse | null | undefined, fresh: boolean) => {
+      if (!current) return;
+      const ready = modelCanAnswer(data);
+      initialModelsChecked.current = true;
+      setSkipModelStep(ready);
+      if (fresh && !ready && index > steps.indexOf('brain'))
+        setPosition({ step: 'brain', arrived: 'forward' });
+      if (ready)
+        setPosition((position) =>
+          position.step === 'brain' ? { step: 'task', arrived: 'forward' } : position,
+        );
+    };
+    const cached = pageDataCache.getSnapshot<ModelsResponse>('/api/models');
+    if (cached.data && !cached.error) apply(cached.data, false);
     void pageDataCache
       .refresh('/api/models')
       .then(() => {
-        if (!current) return;
         const latest = pageDataCache.getSnapshot<ModelsResponse>('/api/models');
-        const ready = !latest.error && modelReady(latest.data) && !latest.data?.selectionIssue;
-        initialModelsChecked.current = true;
-        setSkipModelStep(ready);
-        if (!ready && index > onboardingSteps.indexOf('brain'))
-          setPosition({ step: 'brain', arrived: 'forward' });
-        if (ready)
-          setPosition((position) =>
-            position.step === 'brain' ? { step: 'notifications', arrived: 'forward' } : position,
-          );
+        if (latest.error) apply(undefined, true);
+        else apply(latest.data, true);
       })
-      .catch(() => {
-        if (current) setSkipModelStep(false);
-      });
+      .catch(() => apply(undefined, true));
     return () => {
       current = false;
     };
@@ -249,8 +238,7 @@ export function Onboarding({
 
   useEffect(() => {
     if (!initialModelsChecked.current || !models.data) return;
-    const ready = modelReady(models.data) && !models.data.selectionIssue;
-    setSkipModelStep((previous) => previous !== false && ready);
+    setSkipModelStep((previous) => previous !== false && modelCanAnswer(models.data));
   }, [models.data]);
 
   useEffect(() => {
@@ -259,6 +247,11 @@ export function Onboarding({
       active.current = false;
     };
   }, [user.id]);
+
+  useEffect(() => {
+    if (step !== null || finishing) return;
+    setFinishing(1);
+  }, [step, finishing]);
 
   useEffect(() => {
     if (!finishing) return;
@@ -272,11 +265,7 @@ export function Onboarding({
         if (active.current) {
           setCompletionFailed(true);
           setError(errorMessage(cause));
-          setMissing(
-            cause instanceof ApiError && (cause.step === 'brain' || cause.step === 'email')
-              ? cause.step
-              : null,
-          );
+          setMissing(cause instanceof ApiError && cause.step === 'brain' ? 'brain' : null);
         }
       });
   }, [finishing]);
@@ -288,9 +277,7 @@ export function Onboarding({
   }
 
   function go(offset: 1 | -1) {
-    let at = index + offset;
-    while (onboardingSteps[at] && !steps.includes(onboardingSteps[at])) at += offset;
-    const next = onboardingSteps[at];
+    const next = steps[index + offset];
     if (next) {
       setError('');
       setCompletionFailed(false);
@@ -299,25 +286,21 @@ export function Onboarding({
   }
 
   function skipped() {
-    if (step === 'email') emailSkipped.current = true;
-    if (step === 'email' || step === 'notifications')
+    if (step === 'task' || step === 'notifications')
       captureAnalytics('onboarding_step_skipped', { step });
   }
 
   function next() {
-    if (step === 'email') {
-      setMining(!emailSkipped.current);
-      emailSkipped.current = false;
-    }
-    if (step === 'about' && mining) mineEmail();
-    if (step === 'brain' && mining) mineEmail();
-    if (step !== 'join' && step !== 'preferences') return void go(1);
-    if (desktop && step === 'join') return setPosition({ step: 'preferences', arrived: 'forward' });
+    if (step === 'task') primeSuggestions();
+    if (step !== 'preferences' && !last) return void go(1);
+    if (desktop && step !== 'preferences')
+      return setPosition({ step: 'preferences', arrived: 'forward' });
     if (finishing) return;
     retry();
   }
 
-  if (finishing && !completionFailed) return <SetupProgress title="Getting ready…" />;
+  if (step === null || (finishing && !completionFailed))
+    return <SetupProgress title="Getting ready…" />;
 
   if (finishing) {
     return (
@@ -334,10 +317,10 @@ export function Onboarding({
               setCompletionFailed(false);
               setError('');
               setMissing(null);
-              setPosition({ step: missing, arrived: 'back' });
+              setPosition({ step: 'brain', arrived: 'back' });
             }}
           >
-            {missing === 'brain' ? 'Connect an AI provider' : 'Connect Gmail'}
+            Set up a model
           </Button>
         ) : (
           <Button variant="outline" onClick={retry}>
@@ -352,7 +335,7 @@ export function Onboarding({
 
   const Screen = screens[step];
   return (
-    <OnboardingFrame step={step} steps={steps} onFeedback={onFeedback} mainRef={main}>
+    <OnboardingFrame step={step} steps={steps} mainRef={main}>
       <div className="ob-screen" inert={Boolean(finishing)} aria-busy={Boolean(finishing)}>
         <Screen
           key={step}
@@ -362,9 +345,8 @@ export function Onboarding({
           onNext={next}
           onBack={() => void go(-1)}
           onSkip={skipped}
-          nextLabel={!desktop && step === 'join' ? 'Start chatting' : undefined}
+          nextLabel={!desktop && last ? 'Start chatting' : undefined}
           usageShared={usageShared}
-          updatesEmail={updatesEmail}
           traces={
             (step === 'privacy' || step === 'welcome') && traces !== undefined && onTraces
               ? { enabled: traces, onChange: onTraces }
@@ -374,4 +356,8 @@ export function Onboarding({
       </div>
     </OnboardingFrame>
   );
+}
+
+function modelCanAnswer(data: ModelsResponse | null | undefined) {
+  return modelReady(data) && !data?.selectionIssue;
 }

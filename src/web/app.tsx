@@ -663,9 +663,7 @@ function AuthenticatedApp({
       ) : onboarding ? (
         <Onboarding
           user={session.user!}
-          onFeedback={openFeedback}
           usageShared={Boolean(session.analytics?.enabled)}
-          updatesEmail={session.capabilities.updatesEmail}
           traces={account.traces}
           onTraces={account.onTraces}
           onComplete={async () => {
