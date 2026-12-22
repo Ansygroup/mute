@@ -9429,9 +9429,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const navigation = [...document.querySelectorAll('.settings-nav-item')];
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'skills', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
+        assert.deepEqual(settings(), ['general', 'skills', 'general', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
         await act(async () => navigation.at(-1).click());
-        assert.equal(settings().length, 11);
+        assert.equal(settings().length, 12);
         const scroller = document.querySelector('.settings-scroll');
         Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } });
         document.querySelectorAll('.settings-category > h2').forEach((heading, index) => {
