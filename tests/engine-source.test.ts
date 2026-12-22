@@ -3,13 +3,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-
-// The driver of the packaged engine is a script rather than a typed module, so its shape is named here.
-const { engineSourcePathsFor, engineSourceBuiltPaths } =
-  (await import('../desktop/scripts/engine-source.mjs')) as unknown as {
-    engineSourcePathsFor: (platform?: string) => string[];
-    engineSourceBuiltPaths: string[];
-  };
+import { engineSourcePathsFor, engineSourceBuiltPaths } from '../desktop/scripts/engine-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
