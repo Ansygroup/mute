@@ -7,7 +7,7 @@ sidebar:
 
 Status: **audit only**. Nothing on this page changes behaviour, and nothing was run to write it. Every file reference is to `main` at the time of writing.
 
-This is the first half of item R1 in [Design: development queue](/how-it-works/development-queue-design/). The second half is the fix, in its own change.
+This is the first half of item R1 in the design for the development queue, which is not published here. The second half is the fix, in its own change.
 
 ## 1. What already stops a hung tool
 
