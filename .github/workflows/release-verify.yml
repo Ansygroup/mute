@@ -27,6 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Resolve the release tag
+        id: tag
         shell: pwsh
         run: |
           $event = '${{ github.event_name }}'
@@ -34,6 +35,9 @@ jobs:
           if (-not $tag) { throw 'No tag to verify.' }
           Write-Host "verifying release $tag from a $event"
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # The artifact name comes from this step's output, not from `inputs`, which is empty on
+          # The tag push that actually starts this workflow.
+          "artifact=release-verify-$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Download the published installer and its manifest
         shell: pwsh
@@ -116,6 +120,37 @@ jobs:
             Select-String -Pattern 'the saved key put a model in use','Regions:' -SimpleMatch -List -ErrorAction SilentlyContinue
           if (-not $hits) { Write-Host 'no copy of the check inside the installed app' }
           foreach ($hit in $hits) { Write-Host "match $($hit.Pattern) in $($hit.Path)" }
+      # The chat path does not need WSL, and this check never installs it. Whether the runner has it
+      # Decides what a later run could prove, so its state is recorded here as a fact instead of being
+      # Inferred from the app: the install path asks for elevation and a reboot, and a job can do
+      # Neither. This file is uploaded with the rest of the evidence.
+      - name: Record the WSL state of this runner
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'evidence'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $lines = @()
+          foreach ($probe in @(@{ name = 'wsl --status'; args = @('--status') }, @{ name = 'wsl --list --verbose'; args = @('--list', '--verbose') })) {
+            $lines += "== $($probe.name)"
+            try {
+              $result = & wsl.exe @($probe.args) 2>&1 | Out-String
+              $lines += $result.Trim()
+            } catch {
+              $lines += "probe failed: $($_.Exception.Message)"
+            }
+          }
+          foreach ($feature in @('Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform')) {
+            try {
+              $state = (Get-WindowsOptionalFeature -Online -FeatureName $feature -ErrorAction Stop).State
+              $lines += "$feature $state"
+            } catch {
+              $lines += "$feature not readable: $($_.Exception.Message)"
+            }
+          }
+          $lines | Write-Host
+          $lines | Set-Content -Path (Join-Path $out 'wsl.txt')
+
       - name: Drive the app's own window and read its first reply
         shell: pwsh
         env:
@@ -169,13 +204,44 @@ jobs:
           Write-Host "app data holds $total bytes in total; the published runtime pack is $expected bytes"
           if ($total -lt 100MB) { throw "The first run fetched $total bytes, which is not a runtime." }
 
+      # One folder the artifact can take, holding what the run actually wrote. The old upload named
+      # Three paths a failed run never writes - mute.log, mute.log.err and reply.txt at the runner's
+      # Temp root - so it reported "No files were found" on every failure and the job left no
+      # Evidence at all. The app logs live under the profile, and the check's own folder holds the
+      # Reply or the failure line and the screenshots.
+      - name: Collect the evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'evidence'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          foreach ($root in @((Join-Path $env:APPDATA 'Mute'), (Join-Path $env:LOCALAPPDATA 'Mute'))) {
+            if (-not (Test-Path $root)) { continue }
+            foreach ($log in Get-ChildItem -Path $root -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue) {
+              $relative = $log.FullName.Substring($root.Length).TrimStart('\')
+              $target = Join-Path (Join-Path $out 'app') $relative
+              New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+              Copy-Item -Path $log.FullName -Destination $target -Force
+            }
+          }
+          $shots = Join-Path $env:RUNNER_TEMP 'first-run-chat'
+          if (Test-Path $shots) {
+            Copy-Item -Path (Join-Path $shots '*') -Destination $out -Recurse -Force -ErrorAction SilentlyContinue
+          } else {
+            Write-Host "the check left no folder at $shots"
+          }
+          @(
+            "tag=$env:TAG",
+            "application=$env:MUTE_APPLICATION",
+            "runtime bytes published=$env:RUNTIME_BYTES",
+            "first-run folder=$shots"
+          ) | Set-Content -Path (Join-Path $out 'summary.txt')
+          Get-ChildItem -Path $out -Recurse -File | ForEach-Object { Write-Host ("  {0,12} {1}" -f $_.Length, $_.FullName) }
+
       - name: Keep the evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-verify-${{ inputs.tag }}
-          path: |
-            ${{ runner.temp }}/mute.log
-            ${{ runner.temp }}/mute.log.err
-            ${{ runner.temp }}/first-run-chat/reply.txt
+          name: ${{ steps.tag.outputs.artifact }}
+          path: ${{ runner.temp }}/evidence
           if-no-files-found: warn
