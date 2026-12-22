@@ -40,12 +40,13 @@ export function turnFromHeader(value: string | string[] | undefined): string | u
 }
 
 /** The same init with the turn added to its headers, and nothing else touched. */
-export function withTurnHeader<T extends { headers?: unknown } | undefined>(
+export function withTurnHeader<T extends object | undefined>(
   init: T,
   turnId: string | undefined,
 ): T {
   if (!turnId || !init) return init;
-  const headers = new Headers(init.headers as Record<string, string> | undefined);
+  const source = (init as { headers?: unknown }).headers;
+  const headers = new Headers(source as Record<string, string> | undefined);
   headers.set(turnHeader, turnId);
   return { ...init, headers } as T;
 }
