@@ -1,3 +1,5 @@
+import type { Pool } from 'pg';
+
 /**
  * Retries work that lost its database connection to an administrator command.
  *
@@ -36,4 +38,22 @@ export async function retryOnRestart<T>(
     }
   }
   throw last;
+}
+
+/**
+ * Records a connection the server cuts while it sits idle in a pool, instead of letting it end the
+ * process.
+ *
+ * A `pg` Pool with no 'error' listener turns an idle client's termination into an uncaught
+ * exception. That exception fails whichever test is running, names no query and says nothing about
+ * the work under test: measured 2026-12-22 in shard 1/3 of job 157269200243, where a connection cut
+ * from outside the file failed tests/artifact-versions-restart with `uncaughtException` while every
+ * query in it had passed. A pool that outlives its queries records the cut here, and the queries
+ * around it already retry through `retryOnRestart`.
+ */
+export function watchPool(pool: Pool, label: string, cuts: string[] = []): string[] {
+  pool.on('error', (error: unknown) => {
+    cuts.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
+  });
+  return cuts;
 }
