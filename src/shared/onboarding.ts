@@ -1,12 +1,6 @@
 import type { Connection } from './contracts.ts';
 
-export const onboardingSteps = [
-  'welcome',
-  'brain',
-  'task',
-  'notifications',
-  'privacy',
-] as const;
+export const onboardingSteps = ['welcome', 'brain', 'task', 'notifications', 'privacy'] as const;
 export const onboardingVersion = 6;
 export type OnboardingStep = (typeof onboardingSteps)[number];
 

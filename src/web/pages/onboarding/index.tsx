@@ -133,7 +133,7 @@ export function Onboarding({
       (item !== 'privacy' || privacy),
   );
   // A saved step can be one this copy no longer asks, or the last one it does: continue from the
-  // next step it asks, and finish when there is none.
+  // Next step it asks, and finish when there is none.
   const at = position.step === 'preferences' ? -1 : onboardingSteps.indexOf(position.step);
   const step: SetupStep | null =
     position.step === 'preferences'
@@ -204,8 +204,8 @@ export function Onboarding({
   }, [step, user.id]);
 
   // The model step is skipped when a connection can answer already, including a model the server
-  // was configured with. A model list already in the page cache answers the first render, and a
-  // fresh read still follows it: only that fresh read may move the flow back to the model step,
+  // Was configured with. A model list already in the page cache answers the first render.
+  // A fresh read still follows it: only that fresh read may move the flow back to the model step,
   // because a cached failure can be a state the person has since fixed.
   useEffect(() => {
     let current = true;

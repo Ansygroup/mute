@@ -762,11 +762,7 @@ export function Brain({ arrived, onNext, onBack, onSkip }: StepProps) {
         revealed={revealed}
         typing={typing}
         className="ob-brain-messages"
-        items={[
-          <Bubble>
-            I need a key to answer. {keyChoice.hint}
-          </Bubble>,
-        ]}
+        items={[<Bubble>I need a key to answer. {keyChoice.hint}</Bubble>]}
       />
       <Rise show={revealed >= 2} className="ob-brain-content">
         {!c.data && c.models.error ? (

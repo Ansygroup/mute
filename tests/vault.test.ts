@@ -2434,7 +2434,7 @@ const beforeFinish=completions;
 await act(async()=>button('Not now').click());
 await waitFor(()=>document.querySelector('.setup-progress [role="alert"]'));
 // Skipping notifications is the last question in this run, so the same press finishes setup and the
-// desktop preferences step saves its own setting. The notification preference itself stays unset.
+// Desktop preferences step saves its own setting. The notification preference itself stays unset.
 assert.equal((await store.get()).notifications,false,'Not now saves no notification preference');
 assert.ok(document.querySelector('.setup-progress [role="alert"]').textContent.includes('Synthetic account save failed.'));
 assert.equal((await store.get()).onboardingPreferenceStep,'complete');

@@ -830,7 +830,7 @@ export function Chat({
   ).length;
   const working = live.some((item) => !item.background);
   // A conversation with nothing in it is a new person's first screen. The resting circle hides the
-  // only way to type, so the bar opens itself there and takes the focus.
+  // Only way to type, so the bar opens itself there and takes the focus.
   useEffect(() => {
     if (!firstArrival.current || allMessages.length || working) return;
     if (!state.configuration.llmReady) return;

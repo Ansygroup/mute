@@ -27,7 +27,7 @@ test('the step names a free key and where it stays', () => {
 });
 
 // The keyless endpoint answers 27 characters and Mute's own prompt is thousands, so a turn that
-// reached it was skipped for size and ended in "no provider can serve" on the 2026-12-22 walk.
+// Reached it was skipped for size and ended in "no provider can serve" on the 2026-12-22 walk.
 // The step keeps one honest sentence about it and no button that cannot finish.
 test('the keyless endpoint is described as a limit, not offered as a way past', () => {
   assert.match(freeEndpointStepNote, /very short messages only/);
