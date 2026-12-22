@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import {
+  WINDOWS_INSTALLER_FILE,
+  WINDOWS_RUNTIME_FILE,
+} from '../../src/shared/windows-release.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import {
@@ -38,21 +42,21 @@ try {
   console.log('Checking that installation preserves other files.');
   await writeFile(join(foreign, 'keep.txt'), 'synthetic user file');
   await assert.rejects(
-    run(join(output, 'nod-Setup-x64.exe'), ['/S', `/D=${foreign}`], { timeout: 60_000 }),
-    { message: /^nod-Setup-x64\.exe failed \([12]\)\.$/ },
+    run(join(output, WINDOWS_INSTALLER_FILE), ['/S', `/D=${foreign}`], { timeout: 60_000 }),
+    { message: new RegExp(`^${WINDOWS_INSTALLER_FILE.replaceAll('.', '\\.')} failed \\([12]\\)\\.$`) },
   );
   assert.deepEqual(await readdir(foreign), ['keep.txt']);
   assert.equal(await readFile(join(foreign, 'keep.txt'), 'utf8'), 'synthetic user file');
   console.log('Installing the Windows app without its runtime file.');
-  await copyFile(join(output, 'nod-Setup-x64.exe'), join(alone, 'nod-Setup-x64.exe'));
-  await run(join(alone, 'nod-Setup-x64.exe'), ['/S', `/D=${installation}`], { timeout: 600_000 });
+  await copyFile(join(output, WINDOWS_INSTALLER_FILE), join(alone, WINDOWS_INSTALLER_FILE));
+  await run(join(alone, WINDOWS_INSTALLER_FILE), ['/S', `/D=${installation}`], { timeout: 600_000 });
   const application = join(installation, 'nod.exe');
   const engine = join(installation, 'resources/engine');
   const archive = join(engine, 'windows-runtime/guest.tar.gz');
   await assert.rejects(stat(archive), { code: 'ENOENT' });
   if (process.env.NOD_RELEASE_BUILD === 'true') {
     console.log('Checking the n8n GmbH signatures.');
-    const files = [join(output, 'nod-Setup-x64.exe'), ...(await windowsCodeFiles(installation))];
+    const files = [join(output, WINDOWS_INSTALLER_FILE), ...(await windowsCodeFiles(installation))];
     assert.ok(files.includes(application) && files.includes(join(installation, 'Uninstall.exe')));
     assert.ok(files.includes(join(engine, 'windows-runtime/bin/docker.exe')));
     assert.deepEqual(await unsignedWindowsFiles(files, { release: true }), []);
@@ -282,10 +286,10 @@ if (process.env.WORKSPACE_CONTAINER) {
           computerDirectory: elsewhere,
           onStatus: (value) => value.phase === 'downloading' || console.log(value.message),
           resolveDownloadUrl: async () =>
-            'https://runtime.example.invalid/nod-Runtime-win32-x64.tar.gz',
+            `https://runtime.example.invalid/${WINDOWS_RUNTIME_FILE}`,
           fetch: async () =>
             new Response(
-              Readable.toWeb(createReadStream(join(output, 'nod-Runtime-win32-x64.tar.gz'))),
+              Readable.toWeb(createReadStream(join(output, WINDOWS_RUNTIME_FILE))),
             ),
         },
         () => {},
@@ -544,7 +548,7 @@ if (process.env.WORKSPACE_CONTAINER) {
     `PostgreSQL is still running from the installation:\n${leftover}`,
   );
   console.log('Checking that an update installs its runtime file.');
-  await run(join(output, 'nod-Setup-x64.exe'), ['/S', `/D=${installation}`], { timeout: 600_000 });
+  await run(join(output, WINDOWS_INSTALLER_FILE), ['/S', `/D=${installation}`], { timeout: 600_000 });
   const { guest } = JSON.parse(
     await readFile(join(engine, 'windows-runtime/manifest.json'), 'utf8'),
   );

@@ -116,10 +116,10 @@ function tagExists(root, tag) {
 }
 
 function latestTag(root, source) {
-  const tags = git(root, ['tag', '--merged', source, '--list', 'nod-v*'])
+  const tags = git(root, ['tag', '--merged', source, '--list', 'mute-v*'])
     .trim()
     .split('\n')
-    .filter((tag) => versionPattern.test(tag.slice('nod-v'.length)));
+    .filter((tag) => versionPattern.test(tag.slice('mute-v'.length)));
   return tags.sort((a, b) => compareVersions(b.slice(5), a.slice(5)))[0] ?? null;
 }
 
@@ -275,7 +275,7 @@ export function automaticRelease(root, releases, sourceRepository, highlights, v
   if (!Array.isArray(releases)) throw new Error('Desktop release history is unavailable.');
   const desktop = releases
     .filter((release) =>
-      /^nod-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(release.tag_name),
+      /^mute-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(release.tag_name),
     )
     .sort((a, b) => compareVersions(b.tag_name.slice(5), a.tag_name.slice(5)));
   const previous = desktop.find((release) => release.draft === false);
@@ -302,10 +302,10 @@ export function automaticRelease(root, releases, sourceRepository, highlights, v
     const [major, minor, patch] = previousTag.slice(5).split('.');
     const reserved = new Set([
       ...desktop.map((release) => release.tag_name),
-      ...git(root, ['tag', '--list', 'nod-v*']).trim().split('\n'),
+      ...git(root, ['tag', '--list', 'mute-v*']).trim().split('\n'),
     ]);
     let next = BigInt(patch) + 1n;
-    while (reserved.has(`nod-v${major}.${minor}.${next}`)) next++;
+    while (reserved.has(`mute-v${major}.${minor}.${next}`)) next++;
     version = releaseVersion(`${major}.${minor}.${next}`);
   }
   const date = new Date().toISOString().slice(0, 10);
@@ -343,7 +343,7 @@ export async function checkReleasePlan(root, input, path, digest) {
     !/^\d{4}-\d{2}-\d{2}$/.test(plan.date) ||
     !Number.isFinite(Date.parse(plan.date)) ||
     new Date(plan.date).toISOString().slice(0, 10) !== plan.date ||
-    !/^nod-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(plan.previousTag) ||
+    !/^mute-v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(plan.previousTag) ||
     compareVersions(plan.version, plan.previousTag.slice(5)) <= 0 ||
     !tagExists(root, plan.previousTag) ||
     git(root, ['merge-base', '--is-ancestor', plan.previousTag, source], true) === null ||
@@ -355,8 +355,8 @@ export async function checkReleasePlan(root, input, path, digest) {
   if (plan.notes !== releaseNotes(root, plan.version, plan.previousTag, source, plan.date, true))
     throw new Error('The release plan notes do not match the source changes.');
   if (
-    tagExists(root, `nod-v${plan.version}`) &&
-    git(root, ['rev-parse', `refs/tags/nod-v${plan.version}^{commit}`]).trim() !== source
+    tagExists(root, `mute-v${plan.version}`) &&
+    git(root, ['rev-parse', `refs/tags/mute-v${plan.version}^{commit}`]).trim() !== source
   )
     throw new Error('The desktop release tag already points to another commit.');
   return plan;
@@ -381,7 +381,7 @@ export async function prepareRelease(root, input, highlights) {
     throw new Error(
       'Commit or restore changes to the desktop release files before preparing a release.',
     );
-  if (tagExists(root, `nod-v${version}`)) throw new Error(`Tag nod-v${version} already exists.`);
+  if (tagExists(root, `mute-v${version}`)) throw new Error(`Tag mute-v${version} already exists.`);
   const [pkg, changelog] = await Promise.all([
     readJson(root, releaseFiles[0]),
     readFile(resolve(root, releaseFiles[2]), 'utf8'),
@@ -483,8 +483,8 @@ export async function checkRelease(root, input) {
   if (manifest.previousTag && compareVersions(version, manifest.previousTag.slice(5)) <= 0)
     throw new Error('The release version must exceed the previous desktop tag.');
   if (
-    tagExists(root, `nod-v${version}`) &&
-    git(root, ['rev-parse', `refs/tags/nod-v${version}^{commit}`]).trim() !== head
+    tagExists(root, `mute-v${version}`) &&
+    git(root, ['rev-parse', `refs/tags/mute-v${version}^{commit}`]).trim() !== head
   )
     throw new Error('The desktop release tag already points to another commit.');
   const notes = currentNotes(changelog, version);
@@ -526,11 +526,11 @@ async function main() {
           currentNotes(await readFile(resolve(root, releaseFiles[2]), 'utf8'), version),
         ),
       );
-    process.stdout.write(`Prepared nod-v${version} from ${manifest.source}.\n`);
+    process.stdout.write(`Prepared mute-v${version} from ${manifest.source}.\n`);
   } else if (args[0] === '--video') {
     const release = await attachReleaseVideo(root, args[1], args[2]);
     version = release.version;
-    process.stdout.write(`Recorded the video for nod-v${version}.\n`);
+    process.stdout.write(`Recorded the video for mute-v${version}.\n`);
   } else {
     version = releaseVersion(
       process.env.NOD_RELEASE_VERSION || (await configuredRelease(root)).version,
@@ -540,7 +540,7 @@ async function main() {
       const notes = publicReleaseNotes(release, release.notes);
       if (args[1]) await writeFile(resolve(root, args[1]), notes);
       else process.stdout.write(notes);
-    } else process.stdout.write(`Validated nod-v${version}.\n`);
+    } else process.stdout.write(`Validated mute-v${version}.\n`);
   }
   if (process.env.GITHUB_OUTPUT)
     await appendFile(process.env.GITHUB_OUTPUT, `version=${version}\n`);

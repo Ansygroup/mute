@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import {
+  WINDOWS_INSTALLER_FILE,
+  WINDOWS_RUNTIME_FILE,
+} from '../../src/shared/windows-release.mjs';
 import { spawn } from 'node:child_process';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -10,7 +14,7 @@ assert.equal(process.platform, 'win32', 'Use a disposable Windows runner.');
 assert.equal(process.env.GITHUB_ACTIONS, 'true', 'Use a disposable GitHub runner.');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const output = join(root, 'dist/windows');
-const installer = join(output, 'nod-Setup-x64.exe');
+const installer = join(output, WINDOWS_INSTALLER_FILE);
 const application = join(process.env.LOCALAPPDATA, 'Programs/nod/nod.exe');
 const profile = join(process.env.APPDATA, 'nod/profiles/local');
 const log = join(profile, 'logs/startup.log');
@@ -137,15 +141,15 @@ try {
         '--repo',
         process.env.GITHUB_REPOSITORY,
         '--pattern',
-        'nod-Setup-x64.exe',
+        WINDOWS_INSTALLER_FILE,
         '--pattern',
-        'nod-Runtime-win32-x64.tar.gz',
+        WINDOWS_RUNTIME_FILE,
         '--dir',
         folder,
       ],
       { timeout: 900_000 },
     );
-    await install(join(folder, 'nod-Setup-x64.exe'));
+    await install(join(folder, WINDOWS_INSTALLER_FILE));
     await launch(`first setup on ${previous}`, { reported: false, attempts: 3, limit: 480_000 });
     await quit();
     await returning();

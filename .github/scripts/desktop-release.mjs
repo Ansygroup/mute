@@ -41,7 +41,7 @@ const signingMode = process.env.NOD_SIGNING_MODE || 'self-signed';
 const shaPattern = /^[a-f0-9]{40}$/;
 const hashPattern = /^[a-f0-9]{64}$/;
 const maximumAssetBytes = 2 * 1024 ** 3;
-const windowsRuntimeArchive = 'nod-Runtime-win32-x64.tar.gz';
+const windowsRuntimeArchive = 'mute-Runtime-win32-x64.tar.gz';
 
 function run(command, args, options = {}) {
   return execFileSync(command, args, {
@@ -178,7 +178,7 @@ function descriptor(value, fingerprint, baseUrl, isPublic) {
     value.fingerprint !== fingerprint ||
     !hashPattern.test(value.id) ||
     !hashPattern.test(value.archive?.sha256) ||
-    !new RegExp(`^nod-Runtime-${platform}-[a-f0-9]{12}\\.tar\\.gz$`).test(value.archive?.file) ||
+    !new RegExp(`^mute-Runtime-${platform}-[a-f0-9]{12}\\.tar\\.gz$`).test(value.archive?.file) ||
     !Number.isSafeInteger(value.archive.bytes) ||
     value.archive.bytes <= 0 ||
     value.archive.bytes >= maximumAssetBytes ||
@@ -241,7 +241,7 @@ function publishedWindowsRuntime({ latest = false } = {}) {
     .filter(
       (release) =>
         !release.draft &&
-        /^nod-v/.test(release.tag_name) &&
+        /^mute-v/.test(release.tag_name) &&
         release.assets?.some((asset) => asset.name === windowsRuntimeArchive),
     );
   const published = (release) =>
@@ -381,7 +381,7 @@ async function plan() {
     throw new Error('The configured distribution repositories are unavailable.');
   if (signingMode === 'self-signed' && (!appRepo.private || !runtimeRepo.private))
     throw new Error('Self-signed builds are restricted to private distribution repositories.');
-  const tag = `nod-v${release.version}`;
+  const tag = `mute-v${release.version}`;
   const existing = releaseByTag(releaseRepository, tag);
   if (existing && !existing.draft) {
     if (process.env.GITHUB_EVENT_NAME === 'push') {
@@ -413,10 +413,10 @@ async function plan() {
   const runtime = releases.find(
     (release) =>
       !release.draft &&
-      /^nod-v/.test(release.tag_name) &&
+      /^mute-v/.test(release.tag_name) &&
       release.assets?.some((asset) => asset.name === alias) &&
       release.assets?.some((asset) =>
-        new RegExp(`^nod-Runtime-${platform}-[a-f0-9]{12}\\.tar\\.gz$`).test(asset.name),
+        new RegExp(`^mute-Runtime-${platform}-[a-f0-9]{12}\\.tar\\.gz$`).test(asset.name),
       ),
   );
   const runtimeTag = runtime?.tag_name || tag;
@@ -644,7 +644,7 @@ async function verifyDelivery(tag, version) {
       for (let attempt = 0; update?.version !== version; attempt++) {
         if (attempt && Date.now() > deadline)
           throw new Error(
-            `it still lists ${update ? `Nod ${update.version}` : 'no valid release'} instead of Nod ${version} after 5 minutes`,
+            `it still lists ${update ? `Mute ${update.version}` : 'no valid release'} instead of Mute ${version} after 5 minutes`,
           );
         if (attempt) await new Promise((resolve) => setTimeout(resolve, 10_000));
         try {
@@ -702,7 +702,7 @@ async function verifyDelivery(tag, version) {
       releaseRepository,
     );
     throw new Error(
-      `Nod ${version} is a draft again because ${sourceUrl || 'GitHub releases'} cannot deliver ${target || 'the release'}: ${error.message}`,
+      `Mute ${version} is a draft again because ${sourceUrl || 'GitHub releases'} cannot deliver ${target || 'the release'}: ${error.message}`,
     );
   }
 }
@@ -714,7 +714,7 @@ async function draftApp({ stageOnly = false } = {}) {
   const publish = process.env.NOD_PUBLISH_RELEASE === 'true';
   const prepared = await configuredRelease(root);
   const version = prepared.version;
-  const tag = `nod-v${version}`;
+  const tag = `mute-v${version}`;
   const source = sourceRevision;
   if (!shaPattern.test(source) || run('git', ['rev-parse', 'HEAD']) !== source)
     throw new Error('Invalid source revision.');
@@ -777,8 +777,8 @@ async function draftApp({ stageOnly = false } = {}) {
   const marker = `Source: https://github.com/${sourceRepository}/commit/${source}`;
   const runtime = JSON.parse(await readFile(join(output, 'runtime-release.json'), 'utf8'));
   const runtimeTag = runtime.releaseTag || tag;
-  if (!/^nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtimeTag))
-    throw new Error('The runtime must belong to a Nod version release.');
+  if (!/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtimeTag))
+    throw new Error('The runtime must belong to a Mute version release.');
   const baseUrl = `https://github.com/${runtimeRepository}/releases/download/${runtimeTag}`;
   descriptor(runtime, process.env.NOD_EXPECTED_RUNTIME_FINGERPRINT, baseUrl, !runtimeRepo.private);
   const runtimeFiles = [];
@@ -842,7 +842,7 @@ async function draftApp({ stageOnly = false } = {}) {
       throw new Error('Packaged application assets do not match the release metadata.');
   }
   if (
-    disk !== `nod-${arch}.dmg` ||
+    disk !== `mute-${arch}.dmg` ||
     zip !== disk.replace(/\.dmg$/, '.zip') ||
     (await readFile(join(output, 'SHA256SUMS'), 'utf8')).trim() !==
       `${metadata.disk.sha256}  ${disk}\n${metadata.update.sha256}  ${zip}`
@@ -851,7 +851,7 @@ async function draftApp({ stageOnly = false } = {}) {
   const feed = JSON.parse(await readFile(join(output, 'update.json'), 'utf8'));
   if (
     feed.url !== `https://github.com/${releaseRepository}/releases/download/${tag}/${zip}` ||
-    feed.name !== `Nod ${version}` ||
+    feed.name !== `Mute ${version}` ||
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(feed.pub_date) ||
     !Number.isFinite(Date.parse(feed.pub_date)) ||
     new Date(feed.pub_date).toISOString().replace(/\.\d{3}Z$/, 'Z') !== feed.pub_date ||
@@ -886,7 +886,7 @@ async function draftApp({ stageOnly = false } = {}) {
   let release = await uploadDraft({
     repository: releaseRepository,
     tag,
-    title: `Nod v${version}`,
+    title: `Mute v${version}`,
     marker,
     notes: releaseNotes(),
     files: verifiedFiles,
@@ -896,7 +896,7 @@ async function draftApp({ stageOnly = false } = {}) {
     await uploadDraft({
       repository: releaseRepository,
       tag,
-      title: `Nod v${version}`,
+      title: `Mute v${version}`,
       marker,
       notes: releaseNotes(),
       files: [],
@@ -937,7 +937,7 @@ async function reuseWindowsRuntime() {
   const fingerprint = process.env.NOD_WINDOWS_RUNTIME_FINGERPRINT;
   const assets = join(root, '.local/windows-runtime-assets');
   const name = `runtime-win32-x64-${fingerprint}.json`;
-  const release = /^nod-v/.test(tag || '') && releaseByTag(releaseRepository, tag);
+  const release = /^mute-v/.test(tag || '') && releaseByTag(releaseRepository, tag);
   if (!release || release.draft) throw new Error('The reused Windows runtime is unavailable.');
   await mkdir(assets, { recursive: true });
   gh(
@@ -975,7 +975,7 @@ async function draftAll({ stageOnly = false } = {}) {
   const source = sourceRevision;
   if (!shaPattern.test(source) || run('git', ['rev-parse', 'HEAD']) !== source)
     throw new Error('Invalid source revision.');
-  const tag = `nod-v${version}`;
+  const tag = `mute-v${version}`;
   const windows = join(root, 'dist/desktop/win32-x64');
   const linuxFiles = await linuxReleaseFiles(root, { version, source });
   const linux = JSON.parse(await readFile(linuxFiles[0], 'utf8'));
@@ -997,7 +997,7 @@ async function draftAll({ stageOnly = false } = {}) {
     linuxRuntime?.platform !== 'linux-x64' ||
     !hashPattern.test(linuxInputs.fingerprint) ||
     linuxRuntime.fingerprint !== linuxInputs.fingerprint ||
-    !/^nod-Runtime-linux-x64-[a-f0-9]{12}\.tar\.gz$/.test(linuxRuntime.archive.file || '') ||
+    !/^mute-Runtime-linux-x64-[a-f0-9]{12}\.tar\.gz$/.test(linuxRuntime.archive.file || '') ||
     linuxRuntime.archive.bytes >= maximumAssetBytes ||
     linuxRuntime.url !== `${linuxBaseUrl}/${linuxRuntime.archive.file}`
   )
@@ -1034,8 +1034,8 @@ async function draftAll({ stageOnly = false } = {}) {
   )
     throw new Error('The Windows release does not match its source or native checks.');
   for (const [entry, name] of [
-    [metadata.installer, 'nod-Setup-x64.exe'],
-    [metadata.runtime, 'nod-Runtime-win32-x64.tar.gz'],
+    [metadata.installer, 'mute-Setup-x64.exe'],
+    [metadata.runtime, 'mute-Runtime-win32-x64.tar.gz'],
   ]) {
     if (
       entry?.file !== name ||
@@ -1097,19 +1097,19 @@ async function draftAll({ stageOnly = false } = {}) {
   await copyFile(join(windows, 'SHA256SUMS'), sum);
   const installers = join(root, '.local/desktop-release-installers');
   await mkdir(installers, { recursive: true });
-  await copyFile(join(root, 'deployment/release/install.sh'), join(installers, 'nod-install.sh'));
-  await copyFile(join(root, 'deployment/release/install.ps1'), join(installers, 'nod-install.ps1'));
+  await copyFile(join(root, 'deployment/release/install.sh'), join(installers, 'mute-install.sh'));
+  await copyFile(join(root, 'deployment/release/install.ps1'), join(installers, 'mute-install.ps1'));
   const files = [
     ...appFiles.values(),
     ...linuxFiles,
     linuxRuntimeArchive,
-    ...['nod-Setup-x64.exe', 'nod-Runtime-win32-x64.tar.gz', 'release-win32-x64.json'].map((name) =>
+    ...['mute-Setup-x64.exe', 'mute-Runtime-win32-x64.tar.gz', 'release-win32-x64.json'].map((name) =>
       join(windows, name),
     ),
     sum,
     windowsManifest,
-    join(installers, 'nod-install.sh'),
-    join(installers, 'nod-install.ps1'),
+    join(installers, 'mute-install.sh'),
+    join(installers, 'mute-install.ps1'),
   ];
   if (stageOnly) {
     await writeFile(
@@ -1125,16 +1125,16 @@ async function draftAll({ stageOnly = false } = {}) {
     `https://github.com/${releaseRepository}/releases/download/${tag}/${file}`;
   if (verifiedFiles.length > 30)
     throw new Error('A desktop release must keep at most 30 assets for installed app updates.');
-  const details = `### Downloads\n\n- [Mac Intel](${download('nod-x64.dmg')})\n- [Mac ARM](${download('nod-arm64.dmg')})\n- [Windows](${download('nod-Setup-x64.exe')})\n- [Linux x64 Flatpak (preview)](https://nod.n8n.io/docs/get-started/install-desktop/#linux)\n\nMac requires macOS 14 or later. Windows requires Windows 11 with WSL 2. Linux needs Flatpak and a desktop secret store. A local Linux assistant also needs KVM. To install, follow the [install guide](https://nod.n8n.io/docs/get-started/install-desktop/). Mac, Windows and Linux apps download their runtime on first launch. Mac and Windows apps update themselves; Linux updates by installing the next bundle. Check nod-linux-x64.flatpak against SHA256SUMS-linux-x64 before installation.\n\nMac builds use ${signingMode === 'self-signed' ? 'the internal signing certificate' : 'Developer ID signing and Apple notarization'}. Windows builds are signed by n8n GmbH. The Linux bundle has a checksum. Public releases include build provenance.\n\n${prepared.notes.trimEnd()}\n\n${marker}\n`;
+  const details = `### Downloads\n\n- [Mac Intel](${download('mute-x64.dmg')})\n- [Mac ARM](${download('mute-arm64.dmg')})\n- [Windows](${download('mute-Setup-x64.exe')})\n- [Linux x64 Flatpak (preview)](https://nod.n8n.io/docs/get-started/install-desktop/#linux)\n\nMac requires macOS 14 or later. Windows requires Windows 11 with WSL 2. Linux needs Flatpak and a desktop secret store. A local Linux assistant also needs KVM. To install, follow the [install guide](https://nod.n8n.io/docs/get-started/install-desktop/). Mac, Windows and Linux apps download their runtime on first launch. Mac and Windows apps update themselves; Linux updates by installing the next bundle. Check nod-linux-x64.flatpak against SHA256SUMS-linux-x64 before installation.\n\nMac builds use ${signingMode === 'self-signed' ? 'the internal signing certificate' : 'Developer ID signing and Apple notarization'}. Windows builds are signed by n8n GmbH. The Linux bundle has a checksum. Public releases include build provenance.\n\n${prepared.notes.trimEnd()}\n\n${marker}\n`;
   const notes = publicReleaseNotes(
     prepared,
     details,
-    `## Get ${version}\n\n[Mac · Apple silicon](${download('nod-arm64.dmg')}) · [Mac · Intel](${download('nod-x64.dmg')}) · [Windows](${download('nod-Setup-x64.exe')}) · [Linux preview](https://nod.n8n.io/docs/get-started/install-desktop/#linux)`,
+    `## Get ${version}\n\n[Mac · Apple silicon](${download('mute-arm64.dmg')}) · [Mac · Intel](${download('mute-x64.dmg')}) · [Windows](${download('mute-Setup-x64.exe')}) · [Linux preview](https://nod.n8n.io/docs/get-started/install-desktop/#linux)`,
   );
   let release = await uploadDraft({
     repository: releaseRepository,
     tag,
-    title: `Nod v${version}`,
+    title: `Mute v${version}`,
     notes,
     marker,
     files: verifiedFiles,
@@ -1142,11 +1142,11 @@ async function draftAll({ stageOnly = false } = {}) {
   const expected = [
     ...linuxFiles.map((file) => basename(file)),
     linuxRuntime.archive.file,
-    'nod-arm64.dmg',
-    'nod-x64.dmg',
-    'nod-Setup-x64.exe',
-    'nod-arm64.zip',
-    'nod-x64.zip',
+    'mute-arm64.dmg',
+    'mute-x64.dmg',
+    'mute-Setup-x64.exe',
+    'mute-arm64.zip',
+    'mute-x64.zip',
     'release.json',
     'release-darwin-x64.json',
     'runtime-release.json',
@@ -1154,10 +1154,10 @@ async function draftAll({ stageOnly = false } = {}) {
     'update.json',
     'update-darwin-x64.json',
     'release-win32-x64.json',
-    'nod-Runtime-win32-x64.tar.gz',
+    'mute-Runtime-win32-x64.tar.gz',
     basename(windowsManifest),
-    'nod-install.sh',
-    'nod-install.ps1',
+    'mute-install.sh',
+    'mute-install.ps1',
   ];
   if (expected.some((name) => release.assets.filter((asset) => asset.name === name).length !== 1))
     throw new Error('All four platform bundles are required before publication.');

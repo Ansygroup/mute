@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import {
+  WINDOWS_INSTALLER_FILE,
+  WINDOWS_RUNTIME_FILE,
+} from '../../src/shared/windows-release.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
 import {
@@ -293,7 +297,7 @@ app.whenReady().then(async () => {
     await writeFile(join(application, 'resources/engine/windows-runtime/manifest.json'), '{}');
     const stage = join(root, `stage-${version}`);
     await mkdir(stage);
-    installers[version] = join(stage, 'nod-Setup-x64.exe');
+    installers[version] = join(stage, WINDOWS_INSTALLER_FILE);
     await run(
       nsis,
       [
@@ -333,13 +337,13 @@ app.whenReady().then(async () => {
       {
         version: '1.0.1',
         installer: {
-          file: 'nod-Setup-x64.exe',
-          url: 'https://updates.example.invalid/nod-Setup-x64.exe',
+          file: WINDOWS_INSTALLER_FILE,
+          url: `https://updates.example.invalid/${WINDOWS_INSTALLER_FILE}`,
           bytes: bytes.length,
           sha256: createHash('sha256').update(bytes).digest('hex'),
         },
         runtime: {
-          file: 'nod-Runtime-win32-x64.tar.gz',
+          file: WINDOWS_RUNTIME_FILE,
           bytes: 1,
           sha256: 'a'.repeat(64),
         },
@@ -435,7 +439,7 @@ app.whenReady().then(async () => {
   const rejectedSource = join(rejected, 'failed.nsi');
   await writeFile(
     rejectedSource,
-    `Unicode true\nName "Mute rejected update fixture"\nOutFile "${join(rejected, 'nod-Setup-x64.exe')}"\nRequestExecutionLevel user\nSilentInstall silent\nSection\nSetErrorLevel 5\nSectionEnd\n`,
+    `Unicode true\nName "Mute rejected update fixture"\nOutFile "${join(rejected, WINDOWS_INSTALLER_FILE)}"\nRequestExecutionLevel user\nSilentInstall silent\nSection\nSetErrorLevel 5\nSectionEnd\n`,
   );
   await run(nsis, [rejectedSource]);
   receipt.stage = 'rejecting failed update';

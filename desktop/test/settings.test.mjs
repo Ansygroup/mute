@@ -7412,13 +7412,13 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
   const platform = `darwin-${arch}`;
   const name = (kind) => (arch === 'arm64' ? `${kind}.json` : `${kind}-darwin-x64.json`);
   const archive = {
-    file: `nod-Runtime-${platform}-${'b'.repeat(12)}.tar.gz`,
+    file: `mute-Runtime-${platform}-${'b'.repeat(12)}.tar.gz`,
     bytes: 180,
     sha256: 'c'.repeat(64),
   };
   const runtime = {
     platform,
-    releaseTag: 'nod-v0.1.9',
+    releaseTag: 'mute-v0.1.9',
     id: 'b'.repeat(64),
     fingerprint: 'd'.repeat(64),
     archive,
@@ -7432,7 +7432,7 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
   });
   const release = {
     id: 12,
-    tag_name: 'nod-v0.2.0',
+    tag_name: 'mute-v0.2.0',
     draft: false,
     prerelease: Boolean(sourceUrl),
     assets: [
@@ -7469,8 +7469,8 @@ function updateReleaseFixture(sourceUrl, arch = 'arm64', redirectAssets = false)
         [
           `${base}/releases`,
           [
-            { ...release, id: 11, tag_name: 'nod-v0.1.0' },
-            { ...release, id: 13, tag_name: 'nod-v9.0.0', draft: true },
+            { ...release, id: 11, tag_name: 'mute-v0.1.0' },
+            { ...release, id: 13, tag_name: 'mute-v9.0.0', draft: true },
             { ...release, id: 14, tag_name: 'runtime-darwin-arm64-irrelevant' },
             release,
           ],
@@ -7534,13 +7534,13 @@ test('desktop updates bind newer published releases and both source adapters to 
       candidate.downloadUrl,
       sourceUrl
         ? `${sourceUrl}/releases/18/assets/201/${f.runtime.archive.file}`
-        : `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
+        : `https://github.com/Ansygroup/mute/releases/download/mute-v0.1.9/${f.runtime.archive.file}`,
     );
     assert.equal(
       candidate.feedUrl,
       sourceUrl
         ? `${sourceUrl}/releases/12/feed/103?version=0.1.0&platform=darwin-arm64`
-        : 'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/update.json',
+        : 'https://github.com/Ansygroup/mute/releases/download/mute-v0.2.0/update.json',
     );
     assert.equal(await f.source.latest('0.2.0'), undefined);
     f.manifest.runtime = { ...f.runtime, id: 'f'.repeat(64) };
@@ -7567,7 +7567,7 @@ test('desktop updates bind newer published releases and both source adapters to 
 
 test('an incomplete newest release falls back to the next newer complete release', async () => {
   const f = updateReleaseFixture('https://updates.example.invalid/nod-desktop');
-  const broken = { ...f.release, id: 15, tag_name: 'nod-v0.3.0', assets: [] };
+  const broken = { ...f.release, id: 15, tag_name: 'mute-v0.3.0', assets: [] };
   f.values.get(`${f.base}/releases`).push(broken);
   f.values.set(`${f.base}/releases/15`, broken);
   assert.equal((await f.source.latest('0.1.0')).version, '0.2.0');
@@ -7585,7 +7585,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   assert(mac.calls.includes(mac.alias));
   assert(
     mac.calls.includes(
-      'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/release.json',
+      'https://github.com/Ansygroup/mute/releases/download/mute-v0.2.0/release.json',
     ),
   );
   assert(
@@ -7595,7 +7595,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   );
   assert.equal(
     macUpdate.downloadUrl,
-    `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${mac.runtime.archive.file}`,
+    `https://github.com/Ansygroup/mute/releases/download/mute-v0.1.9/${mac.runtime.archive.file}`,
   );
   assert.equal(macUpdate.runtime.archive.bytes, mac.runtime.archive.bytes);
   assert.equal(macUpdate.runtime.archive.sha256, mac.runtime.archive.sha256);
@@ -7615,10 +7615,10 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   mac.feed.name = 'nod 0.2.0';
   assert.equal((await mac.source.latest('0.1.0')).version, '0.2.0');
   for (const redirect of [
-    'https://attacker.invalid/Ansygroup/mute/releases/download/nod-v0.2.0/release.json',
-    'https://github.com/other/nod/releases/download/nod-v0.2.0/release.json',
+    'https://attacker.invalid/Ansygroup/mute/releases/download/mute-v0.2.0/release.json',
+    'https://github.com/other/nod/releases/download/mute-v0.2.0/release.json',
     'https://github.com/Ansygroup/mute/releases/download/other-v0.2.0/release.json',
-    'https://github.com/Ansygroup/mute/releases/download/nod-v0.2.0/update.json',
+    'https://github.com/Ansygroup/mute/releases/download/mute-v0.2.0/update.json',
   ]) {
     mac.redirects.set(mac.alias, redirect);
     await assert.rejects(mac.source.latest('0.1.0'), /latest desktop release is invalid/);
@@ -7629,7 +7629,7 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   assert(intel.alias.endsWith('/release-darwin-x64.json'));
 
   const base = 'https://github.com/Ansygroup/mute/releases';
-  const tag = 'nod-v0.5.2';
+  const tag = 'mute-v0.5.2';
   const sha = 'e'.repeat(64);
   const alias = `${base}/latest/download/release-win32-x64.json`;
   const manifestUrl = `${base}/download/${tag}/release-win32-x64.json`;
@@ -7638,8 +7638,8 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
     version: '0.5.2',
     platform: 'win32-x64',
     source: 'a'.repeat(40),
-    installer: { file: 'nod-Setup-x64.exe', bytes: 600, sha256: sha },
-    runtime: { file: 'nod-Runtime-win32-x64.tar.gz', bytes: 700, sha256: sha },
+    installer: { file: 'mute-Setup-x64.exe', bytes: 600, sha256: sha },
+    runtime: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: 700, sha256: sha },
   };
   const calls = [];
   let redirect = manifestUrl;
@@ -7665,8 +7665,8 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
     calls.some(([url, accept]) => url === manifestUrl && accept === 'application/octet-stream'),
   );
   assert(calls.some(([url]) => url === cdn));
-  assert.equal(update.installer.url, `${base}/download/${tag}/nod-Setup-x64.exe`);
-  assert.equal(update.runtime.url, `${base}/download/${tag}/nod-Runtime-win32-x64.tar.gz`);
+  assert.equal(update.installer.url, `${base}/download/${tag}/mute-Setup-x64.exe`);
+  assert.equal(update.runtime.url, `${base}/download/${tag}/mute-Runtime-win32-x64.tar.gz`);
   assert.equal(update.installer.sha256, sha);
   assert.equal(update.installer.bytes, 600);
   assert.equal(update.runtime.sha256, sha);
@@ -7681,13 +7681,13 @@ test('public GitHub metadata redirects resolve to verified Mac runtime and Windo
   manifest.runtime.bytes = 0;
   await assert.rejects(windows.latest('0.5.0'), /files do not match/);
   manifest.runtime.bytes = 700;
-  redirect = 'https://github.com/n8n-io/other/releases/download/nod-v0.5.2/release-win32-x64.json';
+  redirect = 'https://github.com/n8n-io/other/releases/download/mute-v0.5.2/release-win32-x64.json';
   await assert.rejects(windows.latest('0.5.0'), /latest desktop release is invalid/);
 });
 
 test('Linux updates read the public release manifest and carry its Flatpak commit', async () => {
   const base = 'https://github.com/Ansygroup/mute/releases';
-  const manifestUrl = `${base}/download/nod-v0.5.2/release-linux-x64.json`;
+  const manifestUrl = `${base}/download/mute-v0.5.2/release-linux-x64.json`;
   const manifest = {
     version: '0.5.2',
     platform: 'linux-x64',
@@ -7821,7 +7821,7 @@ test('a Flatpak install that waits on an unanswered desktop prompt stops after i
 
 test('RPM updates read their own release manifest and carry no commit', async () => {
   const base = 'https://github.com/Ansygroup/mute/releases';
-  const manifestUrl = `${base}/download/nod-v0.5.2/release-linux-x64-rpm.json`;
+  const manifestUrl = `${base}/download/mute-v0.5.2/release-linux-x64-rpm.json`;
   const manifest = {
     version: '0.5.2',
     platform: 'linux-x64-rpm',
@@ -8944,13 +8944,13 @@ test('first installation resolves its exact published runtime without a newer ap
       await f.source.runtimeDownloadUrl(f.runtime),
       sourceUrl
         ? `${sourceUrl}/releases/18/assets/201/${f.runtime.archive.file}`
-        : `https://github.com/Ansygroup/mute/releases/download/nod-v0.1.9/${f.runtime.archive.file}`,
+        : `https://github.com/Ansygroup/mute/releases/download/mute-v0.1.9/${f.runtime.archive.file}`,
     );
     for (const change of [
       (runtime) => (runtime.fingerprint = '../other'),
       (runtime) => (runtime.id = 'invalid'),
       (runtime) => (runtime.archive.file = '../runtime.tar.gz'),
-      (runtime) => (runtime.archive.file = `nod-Runtime-darwin-arm64-${'f'.repeat(12)}.tar.gz`),
+      (runtime) => (runtime.archive.file = `mute-Runtime-darwin-arm64-${'f'.repeat(12)}.tar.gz`),
       (runtime) => (runtime.archive.bytes = 0),
       (runtime) => (runtime.archive.bytes = 1.5),
       (runtime) => (runtime.archive.sha256 = 'invalid'),
@@ -9377,8 +9377,8 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
   const base = 'https://updates.example.invalid/nod-desktop';
   const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
   const bytes = {
-    'nod-Setup-x64.exe': Buffer.from('synthetic Windows installer'),
-    'nod-Runtime-win32-x64.tar.gz': Buffer.from('synthetic Windows runtime pack'),
+    'mute-Setup-x64.exe': Buffer.from('synthetic Windows installer'),
+    'mute-Runtime-win32-x64.tar.gz': Buffer.from('synthetic Windows runtime pack'),
   };
   const entry = (file) => ({ file, bytes: bytes[file].length, sha256: digest(bytes[file]) });
   const manifest = {
@@ -9386,8 +9386,8 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
     platform: 'win32-x64',
     source: 'a'.repeat(40),
     signing: { mode: 'artifact-signing' },
-    installer: entry('nod-Setup-x64.exe'),
-    runtime: entry('nod-Runtime-win32-x64.tar.gz'),
+    installer: entry('mute-Setup-x64.exe'),
+    runtime: entry('mute-Runtime-win32-x64.tar.gz'),
   };
   const item = (id, name, size, sha256) => ({
     id,
@@ -9398,20 +9398,20 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
   });
   const release = {
     id: 12,
-    tag_name: 'nod-v0.2.0',
+    tag_name: 'mute-v0.2.0',
     draft: false,
     assets: [
       item(301, 'release-win32-x64.json', 400, 'f'.repeat(64)),
-      item(302, 'nod-Setup-x64.exe', manifest.installer.bytes, manifest.installer.sha256),
-      item(303, 'nod-Runtime-win32-x64.tar.gz', manifest.runtime.bytes, manifest.runtime.sha256),
+      item(302, 'mute-Setup-x64.exe', manifest.installer.bytes, manifest.installer.sha256),
+      item(303, 'mute-Runtime-win32-x64.tar.gz', manifest.runtime.bytes, manifest.runtime.sha256),
     ],
   };
   const served = { ...bytes };
   const downloads = [];
   const request = async (url) => {
     if (url === `${base}/releases`)
-      return Response.json([{ ...release, id: 11, tag_name: 'nod-v0.1.0' }, release]);
-    if (url === `${base}/releases/12` || url === `${base}/tags/nod-v0.2.0`)
+      return Response.json([{ ...release, id: 11, tag_name: 'mute-v0.1.0' }, release]);
+    if (url === `${base}/releases/12` || url === `${base}/tags/mute-v0.2.0`)
       return Response.json(release);
     if (url === `${base}/releases/12/assets/301/release-win32-x64.json`)
       return Response.json(manifest);
@@ -9438,7 +9438,7 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
         JSON.stringify({ guest: { file: 'guest.tar.gz', sha256: digest(pack) } }),
       ),
     ]);
-  await installRuntime(bytes['nod-Runtime-win32-x64.tar.gz']);
+  await installRuntime(bytes['mute-Runtime-win32-x64.tar.gz']);
   const directory = join(root, 'updates');
   const updater = createDesktopUpdater({
     source: createUpdateSource({ sourceUrl: base, os: 'win32', fetch: request }),
@@ -9455,11 +9455,11 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
   });
   const ready = await updater.check();
   assert.equal(ready.version, '0.2.0');
-  assert.deepEqual(downloads, ['nod-Setup-x64.exe']);
-  assert.deepEqual(await readdir(join(directory, '0.2.0')), ['nod-Setup-x64.exe']);
+  assert.deepEqual(downloads, ['mute-Setup-x64.exe']);
+  assert.deepEqual(await readdir(join(directory, '0.2.0')), ['mute-Setup-x64.exe']);
   assert.deepEqual(
-    await readFile(join(directory, '0.2.0', 'nod-Setup-x64.exe')),
-    bytes['nod-Setup-x64.exe'],
+    await readFile(join(directory, '0.2.0', 'mute-Setup-x64.exe')),
+    bytes['mute-Setup-x64.exe'],
   );
   await updater.dispose();
 
@@ -9478,7 +9478,7 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
     onProgress: (value) => progress.push(value),
     unsigned: signed,
   });
-  assert.deepEqual(downloads, ['nod-Runtime-win32-x64.tar.gz']);
+  assert.deepEqual(downloads, ['mute-Runtime-win32-x64.tar.gz']);
   assert.ok(progress.length >= 2);
   assert.ok(progress.every((value, index) => value > 0 && value >= (progress[index - 1] ?? 0)));
   assert.ok(progress.some((value) => value < 1));
@@ -9518,24 +9518,24 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
     assert.deepEqual(
       downloads,
       mode === 'local'
-        ? ['nod-Runtime-win32-x64.tar.gz', 'nod-Setup-x64.exe']
-        : ['nod-Setup-x64.exe'],
+        ? ['mute-Runtime-win32-x64.tar.gz', 'mute-Setup-x64.exe']
+        : ['mute-Setup-x64.exe'],
     );
     assert.deepEqual((await readdir(join(directory, '0.2.0'))).sort(), [...downloads].sort());
     assert.deepEqual(
-      await readFile(join(directory, '0.2.0', 'nod-Setup-x64.exe')),
-      bytes['nod-Setup-x64.exe'],
+      await readFile(join(directory, '0.2.0', 'mute-Setup-x64.exe')),
+      bytes['mute-Setup-x64.exe'],
     );
   }
 
   const source = createUpdateSource({ sourceUrl: base, os: 'win32', fetch: request });
   const runtime = {
-    releaseTag: 'nod-v0.2.0',
+    releaseTag: 'mute-v0.2.0',
     guest: { bytes: manifest.runtime.bytes, sha256: manifest.runtime.sha256 },
   };
   assert.equal(
     await source.runtimeDownloadUrl(runtime),
-    `${base}/releases/12/assets/303/nod-Runtime-win32-x64.tar.gz`,
+    `${base}/releases/12/assets/303/mute-Runtime-win32-x64.tar.gz`,
   );
   await assert.rejects(
     source.runtimeDownloadUrl({ ...runtime, guest: { ...runtime.guest, sha256: 'e'.repeat(64) } }),
@@ -9551,12 +9551,12 @@ test('Windows downloads stage the verified installer and fetch the runtime pack 
     }),
     { message: 'The Mute update is not signed by n8n GmbH.' },
   );
-  assert.deepEqual(checked, [join(directory, '0.2.0', 'nod-Setup-x64.exe')]);
+  assert.deepEqual(checked, [join(directory, '0.2.0', 'mute-Setup-x64.exe')]);
   await assert.rejects(stat(join(directory, candidate.version, candidate.installer.file)), {
     code: 'ENOENT',
   });
 
-  served['nod-Setup-x64.exe'] = Buffer.alloc(bytes['nod-Setup-x64.exe'].length, 'x');
+  served['mute-Setup-x64.exe'] = Buffer.alloc(bytes['mute-Setup-x64.exe'].length, 'x');
   for (const includeRuntime of [true, false]) {
     await assert.rejects(
       stageWindowsUpdate(candidate, {
@@ -9584,7 +9584,7 @@ test('Intel updates use their own app assets and an official Mute runtime releas
   assert.equal(candidate.runtime.platform, 'darwin-x64');
   assert(candidate.feedUrl.endsWith('platform=darwin-x64'));
   assert(f.calls.some((url) => url.endsWith('/release-darwin-x64.json')));
-  assert(f.calls.some((url) => url.endsWith('/tags/nod-v0.1.9')));
+  assert(f.calls.some((url) => url.endsWith('/tags/mute-v0.1.9')));
   f.manifest.platform = 'darwin-arm64';
   await assert.rejects(f.source.latest('0.1.0'));
   f.manifest.platform = 'darwin-x64';
@@ -12001,8 +12001,8 @@ async function updateDownloadFixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'nod-update-download-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bytes = {
-    'nod-Setup-x64.exe': Buffer.from('Synthetic Windows installer bytes'),
-    'nod-Runtime-win32-x64.tar.gz': Buffer.from('Synthetic Windows runtime bytes'),
+    'mute-Setup-x64.exe': Buffer.from('Synthetic Windows installer bytes'),
+    'mute-Runtime-win32-x64.tar.gz': Buffer.from('Synthetic Windows runtime bytes'),
   };
   const entry = (file) => ({
     file,
@@ -12012,8 +12012,8 @@ async function updateDownloadFixture(t) {
   });
   const candidate = {
     version: '0.10.0',
-    installer: entry('nod-Setup-x64.exe'),
-    runtime: entry('nod-Runtime-win32-x64.tar.gz'),
+    installer: entry('mute-Setup-x64.exe'),
+    runtime: entry('mute-Runtime-win32-x64.tar.gz'),
   };
   const options = {
     directory: join(root, 'updates'),

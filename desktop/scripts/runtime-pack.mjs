@@ -138,7 +138,7 @@ for (const path of (await entries(assets)).sort()) {
   });
 }
 const id = createHash('sha256').update(JSON.stringify(files)).digest('hex');
-const file = `nod-Runtime-${inputs.platform}-${id.slice(0, 12)}.tar.gz`;
+const file = `mute-Runtime-${inputs.platform}-${id.slice(0, 12)}.tar.gz`;
 const path = join(output, file);
 let archive;
 try {

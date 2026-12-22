@@ -20,6 +20,7 @@ import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
 import { execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
+import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
 
 const holders = new Map();
 const distributionName = (root) =>
@@ -196,8 +197,8 @@ export async function stageWindowsUpdate(
 ) {
   if (
     !/^\d+\.\d+\.\d+$/.test(candidate?.version) ||
-    candidate.installer?.file !== 'nod-Setup-x64.exe' ||
-    candidate.runtime?.file !== 'nod-Runtime-win32-x64.tar.gz' ||
+    candidate.installer?.file !== WINDOWS_INSTALLER_FILE ||
+    candidate.runtime?.file !== WINDOWS_RUNTIME_FILE ||
     [candidate.installer, candidate.runtime].some(
       (file) =>
         !Number.isSafeInteger(file.bytes) ||
@@ -407,7 +408,7 @@ async function prepareWindows(options, onComputerStart, progress) {
       if (!present) {
         if (!options.resolveDownloadUrl)
           throw new Error(
-            'Put nod-Runtime-win32-x64.tar.gz next to nod-Setup-x64.exe, then run the installer again.',
+            `Put ${WINDOWS_RUNTIME_FILE} next to ${WINDOWS_INSTALLER_FILE}, then run the installer again.`,
           );
         const message = 'Downloading your private computer…';
         progress.step = 'download';
