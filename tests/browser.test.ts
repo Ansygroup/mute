@@ -9913,12 +9913,18 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => element.click());
         await settle();
       };
+      // Typing in this harness has to look like typing to React. The value is set through the
+      // prototype's own setter so React's value tracker keeps the old value and sees a change when
+      // the input event arrives, and the event is dispatched on the element itself. Both an input
+      // and a change event are sent because a controlled component listens to whichever its type
+      // uses, and a search field is not the same case as a textarea.
       const input = async (element, value) => {
         assert.ok(element);
         await act(async () => {
           const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
           Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, value);
           element.dispatchEvent(new Event('input', { bubbles: true }));
+          element.dispatchEvent(new Event('change', { bubbles: true }));
         });
         await settle();
       };
