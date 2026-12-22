@@ -572,7 +572,7 @@ failed, not from the sentence the model used to describe it.
 - `docs/src/content/docs/contribute/desktop-releases.mdx` is linked from `AGENTS.md:21`, `DEFERRED-WORK.md:13` and `desktop/README.md:7` but is not in the repository. All three links sit outside the Astro content tree, so the docs site build (which fails on a broken link) probably does not catch them; `unverified` whether any check does.
 - No migrations: the schema is inline `CREATE TABLE IF NOT EXISTS` plus `ALTER TABLE ... IF NOT EXISTS` across about 30 modules, so a table's history lives only in git.
 - `composition.ts` (3654 lines) and `thread.ts` (3626 lines) carry ordering and failure knowledge that no test names.
-- The `docs/` site describes Mute. `docs/upstream.md` and `NOTICE` still name the upstream project, which is the attribution the licence requires.
+- The `docs/` site describes Mute. `docs/upstream.md` and `THIRD-PARTY-NOTICES.md` still name the upstream project, which is the attribution the licence requires.
 - `tests/` is flat, 245 files, with no mapping from subsystem to test file.
 
 **Not verified in this pass** (do not treat as true): proactivity thresholds and how often `proactivity.ts` interrupts; `deployment/neko/` versus `browser-neko.ts`; which providers are desktop only; the curator's per-turn cost; anything in `src/server/integrations.ts` beyond its routes and tables; the full body of `channels.ts`; every weight figure in §16 that is listed there as not measured.

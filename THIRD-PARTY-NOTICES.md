@@ -1,3 +1,22 @@
+# Third-party notices
+
+Mute includes code derived from Nod, copyright n8n GmbH, under the Apache License 2.0.
+The licence text is in [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
+
+The attribution below is reproduced verbatim from the NOTICE file this project carried at its
+root, together with the upstream copyright lines. Nothing in it has been shortened, reworded or
+summarised. It is fenced so that formatting tools cannot reflow it.
+
+## Upstream copyright
+
+```text
+Nod
+Copyright 2026 n8n GmbH
+```
+
+## NOTICE, verbatim
+
+```text
 Nod
 Copyright 2026 n8n GmbH
 
@@ -16,3 +35,4 @@ MODIFIED VERSION: modified fork of n8n-io/nod (Apache-2.0, Copyright n8n GmbH). 
 
 Reach app: src/apps/reach installs api-anything (https://github.com/goodnight000/api-anything),
 MIT License, Copyright (c) 2026 Tianjun Zheng. See src/apps/reach/THIRD_PARTY.md.
+```
