@@ -3,26 +3,37 @@ import { dirname, join, relative } from 'node:path';
 import { copyBundleSource } from './engine-dependencies.mjs';
 import { run } from './release-tools.mjs';
 
+// The paths the packaged engine carries. Exported so a test can assert each one exists: #1070
+// Renamed LICENSE and NOTICE, this list still named them, and nothing failed until a release tag
+// Tried to build.
+export const engineSourcePaths = [
+  'src',
+  'docs/src/content/docs',
+  'dist/web',
+  'LICENSES',
+  'THIRD-PARTY-NOTICES.md',
+  'desktop/main/engine.mjs',
+  'desktop/main/feedback.mjs',
+  'desktop/main/system-certificates.mjs',
+  'desktop/runtime/index.mjs',
+  'desktop/runtime/assets.mjs',
+  'desktop/runtime/database.mjs',
+  'desktop/runtime/guest-config.mjs',
+];
+
+// A build writes these, so a fresh checkout does not have them.
+export const engineSourceBuiltPaths = ['dist/web'];
+
+const windowsSourcePaths = ['desktop/runtime/windows.mjs', 'desktop/runtime/protect-profile.ps1'];
+
+export function engineSourcePathsFor(platform = 'darwin') {
+  return platform === 'win32'
+    ? [...engineSourcePaths, ...windowsSourcePaths]
+    : [...engineSourcePaths];
+}
+
 export async function copyEngineSource({ root, target, platform = 'darwin' }) {
-  for (const path of [
-    'src',
-    'docs/src/content/docs',
-    'dist/web',
-    // #1070 moved the Apache text to LICENSES/Apache-2.0.txt and NOTICE to
-    // THIRD-PARTY-NOTICES.md, and the Windows build stopped with ENOENT on LICENSE.
-    'LICENSES',
-    'THIRD-PARTY-NOTICES.md',
-    'desktop/main/engine.mjs',
-    'desktop/main/feedback.mjs',
-    'desktop/main/system-certificates.mjs',
-    'desktop/runtime/index.mjs',
-    'desktop/runtime/assets.mjs',
-    'desktop/runtime/database.mjs',
-    'desktop/runtime/guest-config.mjs',
-    ...(platform === 'win32'
-      ? ['desktop/runtime/windows.mjs', 'desktop/runtime/protect-profile.ps1']
-      : []),
-  ]) {
+  for (const path of engineSourcePathsFor(platform)) {
     await mkdir(dirname(join(target, path)), { recursive: true });
     await copyBundleSource(join(root, path), join(target, path), (file) => {
       const path = relative(root, file).replaceAll('\\', '/');
