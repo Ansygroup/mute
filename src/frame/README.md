@@ -1,10 +1,13 @@
 # The frame
 
 The shell every page sits in, the seven primitives, the tokens, and the seam to the server.
+
+Files: `tokens.css`, `routes.ts`, `use-server.ts`, `shell.tsx`, `primitives.tsx`, and
+`scripts/check-routes.mjs` with `scripts/route-chart.mjs`. The check is the one to wire into CI.
 Published before any page is built, because two other agents build on it and the frame is the
 contract between them.
 
-## The seven rules
+## The eight rules
 
 1. **A page renders inside the shell and owns nothing else.** No page draws a header, a sidebar, a
    footer, a toast, a dialog or a composer. The shell has four regions and they are always there:
@@ -24,12 +27,21 @@ contract between them.
    own. Two composers is how a product starts feeling like two products.
 5. **One seam.** One read (`GET /api/state`), one stream (`GET /api/events`), and the five writes
    listed below. A page never opens its own EventSource, never polls, and never invents an endpoint.
-6. **Every route in the table renders something.** A route in the table is a promise that the
+6. **The route table and the server's page set are one list, and access.ts decides.** Every route in
+   `src/frame/routes.ts` must be in the `pages` set in `src/server/access.ts`, which is what makes the
+   server treat a GET as a page navigation. A route missing from it loses its deep link and its chat
+   link. When the two lists disagree, access.ts is authoritative and the frame is wrong; the fix is to
+   add the route to that set, never to drop it from the table. `node src/frame/scripts/check-routes.mjs`
+   prints both sides, names every route the server does not recognise, and exits 1 until they match.
+   The same script lists the labels that are still literals, and the entries in access.ts that have no
+   frame route, which are pages the server serves as files (`/trust`, `/connected.html`) or stale
+   (`/settings/apps`, and a trailing-slash duplicate of `/privacy`).
+7. **Every route in the table renders something.** A route in the table is a promise that the
    address resolves. A page that is listed and not built yet renders the not-built state: what it
    will be, and the way back. An empty page, a blank screen or a 404 breaks the promise; "not built
    yet" keeps it. This is the difference between a frame that can grow and a frame that lies while
    it grows.
-7. **No buttons.** Where a button used to be, the replacement is named in the table below. A page
+8. **No buttons.** Where a button used to be, the replacement is named in the table below. A page
    that finds itself needing a button has found a gap in the frame: it reports it, and the frame
    grows the replacement, rather than drawing a button privately.
 
@@ -50,6 +62,12 @@ The table lives in `src/frame/routes.ts` and its labels are read from `src/share
 which is what a chat message links with. A route that is not in that file cannot be pointed at from a
 message, so the frame throws rather than rendering an unlabelled page. Adding a page is one line in
 `app-pages.json` and one line in `routes.ts`.
+
+Labels the table does not carry yet go through `literal()`, which exists so the gap is countable
+rather than described: `grep -c "label: literal(" src/frame/routes.ts`. Today that is ten labels, and
+each becomes a `label()` call the day its key lands in `app-pages.json`. The route chart is generated,
+not drawn: `node src/frame/scripts/route-chart.mjs` reads `routes.ts` and `app-pages.json` and writes
+the table, so the picture cannot drift from the code.
 
 Every settings route must also be in the `pages` set in `src/server/access.ts`, or a deep link to it
 is not treated as a page navigation and both the deep link and the chat link break.

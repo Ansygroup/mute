@@ -1,18 +1,23 @@
 /* The route table. There is exactly one, and it is built on the label table the
    rest of the product already uses: src/shared/app-pages.json, which is what a
    chat message links with ("Settings > Models"). A route that is not in that
-   file cannot be pointed at from a message, so the frame refuses to render it.
+   file cannot be pointed at from a message, so label() throws rather than
+   rendering a page with no name.
 
-   Adding a route is two lines here and one line in app-pages.json. Nothing else
-   in the frame may hold a path or a label. */
-import appPages from '../../../shared/app-pages.json';
+   The other list that has to agree with this one is the `pages` set in
+   src/server/access.ts: it decides which GET requests the server treats as a
+   page navigation, and a route missing from it loses both its deep link and its
+   chat link. access.ts is authoritative, the frame is the side that is wrong
+   when the two disagree, and scripts/check-routes.mjs fails the build until
+   they match. The frame may never drop a route to make the check pass. */
+import appPages from '../../shared/app-pages.json';
 
-export type RouteGroup = 'talk' | 'work' | 'settings' | 'system';
+export type RouteGroup = 'talk' | 'work' | 'system' | 'settings';
 
 export type Route = {
   /** The path the browser shows and the server treats as a page navigation. */
   path: string;
-  /** Always from app-pages.json. Never typed in a component. */
+  /** From app-pages.json, or a literal() when that file has no key yet. */
   label: string;
   group: RouteGroup;
   /** May this page claim the live region? Only one page at a time may. */
@@ -31,43 +36,29 @@ const label = (path: string): string => {
   return found;
 };
 
-/* Eight settings labels are still literals below, because app-pages.json at
-   ada5b42 does not carry them yet. The Settings agent's patch adds them; when it
-   lands, each literal becomes label(path) and the throw starts covering them too.
-   Until then they are the only labels in the frame that are not read from the
-   table, and they are marked here so nobody copies the pattern. */
+/* A label app-pages.json does not carry yet. Marked so it is countable rather
+   than described: grep -c "literal(" routes.ts. Each one becomes a label() call
+   the day its key lands in that file, and scripts/check-routes.mjs lists them. */
+const literal = (value: string): string => value;
+
 export const ROUTES: Route[] = [
   { path: '/', label: label('/'), group: 'talk', live: true, reads: 'state' },
+
   { path: '/tasks', label: label('/tasks'), group: 'work', live: false, reads: 'own' },
   { path: '/apps', label: label('/apps'), group: 'work', live: false, reads: 'own' },
   { path: '/channels', label: label('/channels'), group: 'work', live: false, reads: 'own' },
-  { path: '/templates', label: 'Templates', group: 'work', live: false, reads: 'own' },
-  { path: '/browser', label: 'Browser', group: 'work', live: true, reads: 'own' },
+  { path: '/templates', label: literal('Templates'), group: 'work', live: false, reads: 'own' },
+  { path: '/browser', label: literal('Browser'), group: 'work', live: true, reads: 'own' },
+
   { path: '/usage', label: label('/usage'), group: 'system', live: false, reads: 'own' },
   { path: '/vault', label: label('/vault'), group: 'system', live: false, reads: 'own' },
-  { path: '/memory', label: 'Memory', group: 'system', live: false, reads: 'own' },
-  { path: '/privacy', label: 'Privacy', group: 'system', live: false, reads: 'own' },
+  { path: '/memory', label: literal('Memory'), group: 'system', live: false, reads: 'own' },
+  { path: '/privacy', label: literal('Privacy'), group: 'system', live: false, reads: 'own' },
+  { path: '/onboarding', label: literal('Onboarding'), group: 'system', live: false, reads: 'own' },
+
   {
     path: '/settings',
     label: label('/settings'),
-    group: 'settings',
-    live: false,
-    reads: 'own',
-    guard: 'unsaved',
-  },
-  {
-    path: '/settings/agents',
-    built: false,
-    label: 'Settings > Agents',
-    group: 'settings',
-    live: false,
-    reads: 'own',
-    guard: 'unsaved',
-  },
-  {
-    path: '/settings/skills',
-    built: false,
-    label: 'Settings > Skills',
     group: 'settings',
     live: false,
     reads: 'own',
@@ -107,8 +98,7 @@ export const ROUTES: Route[] = [
   },
   {
     path: '/settings/rules',
-    built: false,
-    label: 'Settings > Rules',
+    label: literal('Settings > Rules'),
     group: 'settings',
     live: false,
     reads: 'own',
@@ -123,15 +113,6 @@ export const ROUTES: Route[] = [
     guard: 'unsaved',
   },
   {
-    path: '/settings/connections',
-    built: false,
-    label: 'Settings > Connections',
-    group: 'settings',
-    live: false,
-    reads: 'own',
-    guard: 'unsaved',
-  },
-  {
     path: '/settings/privacy',
     label: label('/settings/privacy'),
     group: 'settings',
@@ -140,13 +121,40 @@ export const ROUTES: Route[] = [
     guard: 'unsaved',
   },
   {
-    path: '/settings/about',
-    built: false,
-    label: 'Settings > About',
+    path: '/settings/agents',
+    label: literal('Settings > Agents'),
     group: 'settings',
     live: false,
     reads: 'own',
     guard: 'unsaved',
+    built: false,
+  },
+  {
+    path: '/settings/skills',
+    label: literal('Settings > Skills'),
+    group: 'settings',
+    live: false,
+    reads: 'own',
+    guard: 'unsaved',
+    built: false,
+  },
+  {
+    path: '/settings/connections',
+    label: literal('Settings > Connections'),
+    group: 'settings',
+    live: false,
+    reads: 'own',
+    guard: 'unsaved',
+    built: false,
+  },
+  {
+    path: '/settings/about',
+    label: literal('Settings > About'),
+    group: 'settings',
+    live: false,
+    reads: 'own',
+    guard: 'unsaved',
+    built: false,
   },
 ];
 

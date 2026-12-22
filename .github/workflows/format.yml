@@ -26,6 +26,9 @@ jobs:
         with:
           # check-format.mjs diffs against the base commit, so it needs the history.
           fetch-depth: 0
+      # The frame's route table and the server's page set are two lists of the same thing, and this
+      # is the only gate that compares them. It needs nothing installed: plain node and two files.
+      - run: node src/frame/scripts/check-routes.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
