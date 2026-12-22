@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="250" viewBox="0 0 720 250" role="img" aria-labelledby="title desc">
+  <title id="title">The three guards this patch locks in</title>
+  <desc id="desc">A file written by a container cannot be opened or executed, an artifact outside the workspace is refused, and a guard deletion fails the test suite.</desc>
+  <rect width="720" height="250" fill="#ffffff"/>
+  <g font-family="system-ui, sans-serif" font-size="13" fill="#111111">
+    <text x="24" y="32" font-size="15" font-weight="600">What the new test file pins</text>
+    <rect x="24" y="48" width="210" height="72" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+    <text x="40" y="72">a container writes a file</text>
+    <text x="40" y="90" fill="#b91c1c">it is not opened</text>
+    <text x="40" y="108" fill="#b91c1c">and not executed on open</text>
+    <rect x="252" y="48" width="210" height="72" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+    <text x="268" y="72">a path outside the</text>
+    <text x="268" y="90">workspace is offered</text>
+    <text x="268" y="108" fill="#b91c1c">canOpenArtifact refuses it</text>
+    <rect x="480" y="48" width="216" height="72" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+    <text x="496" y="72">someone deletes</text>
+    <text x="496" y="90">the guard itself</text>
+    <text x="496" y="108" fill="#b91c1c">the suite fails</text>
+    <text x="24" y="158" font-size="12" fill="#52525b">Three guards already existed; nothing here changes behaviour. The file asserts them, so a later change</text>
+    <text x="24" y="176" font-size="12" fill="#52525b">that removes one fails on the pull request instead of on a machine that opened a container's file.</text>
+    <text x="24" y="212" font-size="12" fill="#52525b">node --test desktop/test/artifact-open-guard.test.mjs: 6 pass, 0 fail.</text>
+  </g>
+</svg>
