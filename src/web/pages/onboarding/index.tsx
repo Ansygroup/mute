@@ -203,10 +203,10 @@ export function Onboarding({
     }
   }, [step, user.id]);
 
-  // The model step is skipped when a connection can answer already, including a model the server
-  // Was configured with. A model list already in the page cache answers the first render.
-  // A fresh read still follows it: only that fresh read may move the flow back to the model step,
-  // because a cached failure can be a state the person has since fixed.
+  // The model step is skipped when a connection can answer already, including a model the server was configured with.
+  // A model list already in the page cache answers the first render.
+  // A fresh read still follows it, and only that fresh read may move the flow back to the model step.
+  // A cached failure can be a state the person has since fixed.
   useEffect(() => {
     let current = true;
     const apply = (data: ModelsResponse | null | undefined, fresh: boolean) => {
