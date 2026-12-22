@@ -9,7 +9,7 @@ export function prefersReducedMotion() {
 }
 
 // The sweep keeps the bearing the mark's old dot started from, so work still begins where the eye
-// expects it; the radius is set so a thin stroke clears the ring instead of hugging it.
+// Expects it. The radius keeps a thin stroke clear of the ring rather than hugging it.
 const orbitRadius = 15;
 const orbitStart = (Math.atan2(-10, 9) * 180) / Math.PI;
 const orbitLength = 2 * Math.PI * orbitRadius;
