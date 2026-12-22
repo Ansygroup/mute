@@ -19,12 +19,12 @@ The code lives in [`src/server/thread.ts`](https://github.com/Ansygroup/mute/blo
 
 A turn is one run of the agent. Each turn is a row in the `turns` table with a `source` and a `session_id`, and it records its reply channel, so a Telegram message gets its answer on Telegram.
 
-| `source`   | Created by                                                                                                                  | Session                                      |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `user`     | A message from you, or a reaction that starts ordinary chat work                                                            | The chat, or the session selected by a reply |
-| `task`     | Chat dispatch or an addressed owner update                                                                                  | The saved task session                       |
-| `schedule` | A schedule firing                                                                                                           | A new session                                |
-| `event`    | A source batch or observer task                                                                                             | The observer or the task                     |
+| `source`   | Created by                                                                                                                   | Session                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `user`     | A message from you, or a reaction that starts ordinary chat work                                                             | The chat, or the session selected by a reply |
+| `task`     | Chat dispatch or an addressed owner update                                                                                   | The saved task session                       |
+| `schedule` | A schedule firing                                                                                                            | A new session                                |
+| `event`    | A source batch or observer task                                                                                              | The observer or the task                     |
 | `resume`   | A payment approval, **Return to Mute** from the live browser, an app connection, or your reply or reaction to a confirmation | The session that asked                       |
 
 A recurring schedule skips a firing while an earlier run is queued, running or still needs your answer. An earlier waiting turn no longer holds a firing after a later turn starts in that run's session. A schedule run can't create schedules.
@@ -134,9 +134,9 @@ See [Task sessions](/how-it-works/task-sessions/) for the ledger, shared context
 - **Files.** Each subagent starts in `.nod/runs/<run ID>` inside the shared workspace. It returns complete file paths to its parent.
 - **Outcomes.** Model failures and incomplete responses return as errors. They do not count as successful empty answers.
 
-## One browser, a tab per session
+## A browser per project, a tab per session
 
-A session opens its tab on its first browser call, so a session that never browses never opens one. Every tab lives in the owner's one browser and profile, so sessions share sign-ins and carts, including sessions that run at the same time. See [One browser, a tab per session](/how-it-works/sandbox-and-browser/#one-browser-a-tab-per-session).
+A session opens its tab on its first browser call, so a session that never browses never opens one. Each project has a browser and profile of its own, so its sessions share sign-ins and carts with each other and never with another project. A chat, or any session with no project, uses the owner's browser and profile. See [A browser per project, a tab per session](/how-it-works/sandbox-and-browser/#a-browser-per-project-a-tab-per-session).
 
 - A chat or background session can hand its tab to you. The handoff identifies the exact turn and tab. It closes when that session continues. The developer browser page shows the chat's tab.
 - A background session's tab closes when the session ends without waiting, or when **Stop** or reset cancels it. The profile stays, so if you later continue that task, its new tab is still signed in. A reset conversation's tab never comes back.

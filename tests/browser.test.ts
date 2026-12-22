@@ -1641,12 +1641,19 @@ test('many task tabs stay open together and each keeps its own page, while low-m
   for (const limit of [2 * 1024 ** 3, 0, 2 ** 64])
     assert.equal(containerBrowserOptions('/data', 'arm64', limit).maxLiveSessions, undefined);
   // The per-project switch is read where the computer is built, so the mode does not depend
-  // On the worker inheriting the variable, and it is off unless the environment asks for it.
-  assert.equal(containerBrowserOptions('/data', 'arm64', 0, {}).perProject, false);
-  assert.equal(
-    containerBrowserOptions('/data', 'arm64', 0, { NOD_BROWSER_PER_PROJECT: '1' }).perProject,
-    true,
-  );
+  // On the worker inheriting the variable. Isolation is on unless the environment turns it off,
+  // So an empty value or a typo cannot put two projects back in one profile.
+  assert.equal(containerBrowserOptions('/data', 'arm64', 0, {}).perProject, true);
+  for (const off of ['0', 'false', 'off', 'no', ' OFF '])
+    assert.equal(
+      containerBrowserOptions('/data', 'arm64', 0, { NOD_BROWSER_PER_PROJECT: off }).perProject,
+      false,
+    );
+  for (const on of ['1', 'true', 'yes', ''])
+    assert.equal(
+      containerBrowserOptions('/data', 'arm64', 0, { NOD_BROWSER_PER_PROJECT: on }).perProject,
+      true,
+    );
   const directory = await mkdtemp(join(tmpdir(), 'nod-browser-tabs-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
@@ -10483,7 +10490,7 @@ test('a project keeps its profile across a restart, and the flag off still reaps
       'a second launch keeps the same project profile',
     );
     await again.dispose();
-    const off = createBrowserFixture({ dataRoot: directory, run: fixture.run });
+    const off = createBrowserFixture({ dataRoot: directory, run: fixture.run, perProject: false });
     await off.act('thread-a', { action: 'open', url: 'https://1.1.1.1/login' });
     assert.deepEqual(
       await readdir(join(runtime, 'profiles')),

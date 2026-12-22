@@ -1,4 +1,4 @@
-import type { createAgentBrowserComputer } from '../agent-browser/index.ts';
+import { perProjectSetting, type createAgentBrowserComputer } from '../agent-browser/index.ts';
 import { browserSessionBudget } from '../../shared/browser-budget.ts';
 
 export function containerBrowserOptions(
@@ -13,7 +13,7 @@ export function containerBrowserOptions(
   // One switch, read where the computer is built. The flag used to be read only inside the
   // Browser provider, so the mode was on when the worker happened to inherit the variable
   // And nothing here said so. Passing it makes the mode an option of the computer.
-  const perProject = /^(1|true|on|yes)$/i.test(env.NOD_BROWSER_PER_PROJECT ?? '');
+  const perProject = perProjectSetting(env);
   return {
     dataRoot,
     perProject,

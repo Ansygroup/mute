@@ -324,6 +324,8 @@ It is a queue rule rather than a call-site rule on purpose: a fourth internal ca
 
 **One browser profile per project (new this pass, #707).** The container browser now takes `projectOf?(threadId)` through `src/providers/container-browser/index.ts`, `client.ts`, `protocol.ts` and `worker.ts`, so two projects never share a cookie jar even inside one thread. `tests/browser-project-profile.test.ts` proves the isolation by what each browser can see, and `tests/browser-parallel.acceptance.test.ts` measures the parallel case.
 
+**Per-project browsers are the default (2026-12-22).** `perProjectSetting` in `src/providers/agent-browser/index.ts` reads `NOD_BROWSER_PER_PROJECT` once and treats only `0`, `false`, `off` or `no` as off; `containerBrowserOptions` passes the answer to the computer. `scopeOf` keys a project's profile by the project and leaves a thread with no project on the owner's profile, so a chat keeps the owner's sign-ins. `seedProfile` copies the owner's profile into a project's profile the first time that project opens a browser, staging it under `<scope>.seeding` and leaving out Chromium's `Singleton*`, `DevToolsActivePort` and `lockfile`, so an existing install keeps its sign-ins and a failed copy is retried. The owner launch closes its own daemon session instead of `close --all`, which used to end every project's browser in the namespace. `tests/browser-project-profile.test.ts` covers the default, the copy and the owner launch; six of its nine tests fail on the previous default.
+
 **Per-project mode reaches the computer (2026-12-14).** The per-project browser mode is passed to the computer as an option (#744) on top of the per-project profile (#707), so a project's browser is chosen by the project rather than by the thread.
 
 ---
