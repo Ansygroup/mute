@@ -1219,13 +1219,13 @@ async function initializeApplication(
      * still recorded, so a missing thread never turns into a wrong-thread card.
      */
     approvals: {
-      grant: async ({ action, target }) => {
-        const granted = await grantToolApproval({ pool, ownerId, action, target });
+      grant: async ({ action, target, args }) => {
+        const granted = await grantToolApproval({ pool, ownerId, action, target, args });
         if (!granted) return null;
         // The statement above already spent it; this flag only stops a second use in the same turn.
-        return { action, target, expiresAt: granted.expiresAt, used: false };
+        return { id: granted.id, action, target, expiresAt: granted.expiresAt, used: false };
       },
-      raise: async ({ action, target, reason, turnId }) => {
+      raise: async ({ action, target, args, reason, turnId }) => {
         const thread = await pool.query<{ id: string }>(
           'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
           [ownerId],
@@ -1245,6 +1245,7 @@ async function initializeApplication(
           initiativeId: null,
           action,
           target,
+          args,
           timeZone: 'UTC',
           ttlMinutes: 30,
           reason,

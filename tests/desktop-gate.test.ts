@@ -52,7 +52,13 @@ test('an observation older than the fresh window is shown as old, not as current
 });
 
 test('the card is raised once and the call is refused until the owner answers', async () => {
-  const raised: Array<{ action: string; target: string; reason: string; turnId?: string }> = [];
+  const raised: Array<{
+    action: string;
+    target: string;
+    args: Record<string, unknown>;
+    reason: string;
+    turnId?: string;
+  }> = [];
   const decision = await askBeforeDesktopAct(
     {
       raise: async (request) => {
@@ -74,6 +80,8 @@ test('the card is raised once and the call is refused until the owner answers', 
   assert.equal(raised[0]?.action, 'desktop_act');
   assert.match(raised[0]?.target ?? '', /type on your screen, in Notes, Untitled/);
   assert.equal(raised[0]?.turnId, 'turn-1');
+  // The card carries the payload the call will run with, not only the act it describes.
+  assert.deepEqual(raised[0]?.args, { action: { type: { text: 'hello' } } });
 });
 
 test('reading the screen is not gated, so a task can still look before it asks', () => {

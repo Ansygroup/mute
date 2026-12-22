@@ -23,6 +23,7 @@ function port(overrides: Partial<ApprovalPort> = {}): ApprovalPort & { raised: s
 test('a granted approval is handed to the decision and spent', async () => {
   const store = port({
     grant: async () => ({
+      id: 'approval-fixture',
       action: 'send_message',
       target: 'to=telegram:owner',
       expiresAt: now + 60_000,
@@ -33,9 +34,11 @@ test('a granted approval is handed to the decision and spent', async () => {
     tool: 'send_message',
     turnKind: 'initiative',
     target: 'to=telegram:owner',
+    args: { to: 'telegram:owner', text: 'the report is ready' },
     now,
   });
   assert.ok(result.approval);
+  assert.equal(result.approval.id, 'approval-fixture');
   assert.deepEqual(store.raised, []);
 });
 
@@ -45,6 +48,7 @@ test('without a grant the call raises a card naming the tool and the target', as
     tool: 'share_file',
     turnKind: 'initiative',
     target: 'path=/workspace/report.pdf',
+    args: { path: '/workspace/report.pdf' },
     now,
   });
   assert.equal(result.approval, undefined);
@@ -63,6 +67,7 @@ test('an interactive turn never asks the store', async () => {
     tool: 'send_message',
     turnKind: 'interactive',
     target: 'to=telegram:owner',
+    args: { to: 'telegram:owner', text: 'hello' },
     now,
   });
   assert.equal(result.approval, undefined);
@@ -82,6 +87,7 @@ test('an unattended tool never asks the store', async () => {
     tool: 'workspace_read',
     turnKind: 'initiative',
     target: 'a.txt',
+    args: { path: 'a.txt' },
     now,
   });
   assert.equal(asked, 0);
@@ -89,6 +95,34 @@ test('an unattended tool never asks the store', async () => {
 
 test('a never tool raises nothing: no approval can buy it', async () => {
   const store = port();
-  await approvalFor(store, { tool: 'pay', turnKind: 'initiative', target: 'shop:1', now });
+  await approvalFor(store, {
+    tool: 'pay',
+    turnKind: 'initiative',
+    target: 'shop:1',
+    args: { total: '42.00', currency: 'USD' },
+    now,
+  });
   assert.deepEqual(store.raised, []);
+});
+
+test('the store is asked for the exact payload, not only the target', async () => {
+  const seen: { action: string; target: string; args: Record<string, unknown> }[] = [];
+  const store = port({
+    grant: async (request) => {
+      seen.push(request);
+      return null;
+    },
+    raise: async (request) => {
+      seen.push(request);
+    },
+  });
+  await approvalFor(store, {
+    tool: 'send_message',
+    turnKind: 'initiative',
+    target: 'to=telegram:owner',
+    args: { to: 'telegram:owner', text: 'the report is ready' },
+    now,
+  });
+  assert.deepEqual(seen[0].args, { to: 'telegram:owner', text: 'the report is ready' });
+  assert.deepEqual(seen[1].args, { to: 'telegram:owner', text: 'the report is ready' });
 });

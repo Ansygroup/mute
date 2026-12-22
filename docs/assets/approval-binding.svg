@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" role="img" aria-labelledby="title desc">
+  <title id="title">The approval path before and after this change</title>
+  <desc id="desc">Before, an approval named the tool and the target, so the approved action could be executed with a different body. After, the approval also carries a digest of the exact arguments and an idempotency key, and execution refuses a mismatch.</desc>
+  <rect width="760" height="330" fill="#ffffff"/>
+  <g font-family="system-ui, sans-serif" font-size="13" fill="#111111">
+    <text x="28" y="34" font-size="15" font-weight="600">before</text>
+    <rect x="28" y="46" width="150" height="48" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+    <text x="44" y="68">owner approves</text>
+    <text x="44" y="84" fill="#52525b">tool + target</text>
+    <path d="M182 70 H 250" stroke="#a1a1aa" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="254" y="46" width="180" height="48" rx="6" fill="#fef2f2" stroke="#fca5a5"/>
+    <text x="270" y="68">runs with any body</text>
+    <text x="270" y="84" fill="#b91c1c">the gap</text>
+    <path d="M438 70 H 506" stroke="#a1a1aa" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="510" y="46" width="222" height="48" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+    <text x="526" y="68">a retry is a second send</text>
+    <text x="526" y="84" fill="#52525b">no idempotency key</text>
+
+    <text x="28" y="150" font-size="15" font-weight="600">after</text>
+    <rect x="28" y="162" width="150" height="62" rx="6" fill="#f4f4f5" stroke="#d4d4d8"/>
+    <text x="44" y="184">owner approves</text>
+    <text x="44" y="200" fill="#52525b">tool + target</text>
+    <text x="44" y="216" fill="#0f766e">+ digest of the args</text>
+    <path d="M182 193 H 250" stroke="#a1a1aa" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="254" y="162" width="180" height="62" rx="6" fill="#ecfdf5" stroke="#6ee7b7"/>
+    <text x="270" y="184">digest is re-checked</text>
+    <text x="270" y="200" fill="#065f46">a different body is refused</text>
+    <text x="270" y="216" fill="#065f46">before anything runs</text>
+    <path d="M438 193 H 506" stroke="#a1a1aa" stroke-width="2" marker-end="url(#arrow)"/>
+    <rect x="510" y="162" width="222" height="62" rx="6" fill="#ecfdf5" stroke="#6ee7b7"/>
+    <text x="526" y="184">one idempotency key</text>
+    <text x="526" y="200" fill="#065f46">a retry after a crash</text>
+    <text x="526" y="216" fill="#065f46">is the same call</text>
+
+    <text x="28" y="266" font-size="12" fill="#52525b">Approvals raised before this change carry no digest, so an in-flight one is refused at execution</text>
+    <text x="28" y="284" font-size="12" fill="#52525b">rather than run unbound. Cards expire in minutes; refusing is the safe direction.</text>
+    <text x="28" y="312" font-size="12" fill="#52525b">Known follow-up: there is no per-action map of which actions re-read external state; the revision check still covers those that carry a revision.</text>
+  </g>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#a1a1aa"/>
+    </marker>
+  </defs>
+</svg>

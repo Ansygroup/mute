@@ -89,6 +89,8 @@ export interface DesktopPort {
   raise(request: {
     action: string;
     target: string;
+    /* The exact arguments the call will run with, so the yes covers them and not just the act. */
+    args: Record<string, unknown>;
     reason: string;
     turnId?: string;
   }): Promise<boolean>;
@@ -118,6 +120,7 @@ export async function askBeforeDesktopAct(
   const raised = await port.raise({
     action: ask.tool,
     target,
+    args: ask.params,
     reason,
     ...(ask.turnId ? { turnId: ask.turnId } : {}),
   });
