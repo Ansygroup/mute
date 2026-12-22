@@ -4,7 +4,7 @@ import { classificationOf } from '../src/shared/autonomy.ts';
 import { parallelTools, toolClassifications } from '../src/shared/tool-classification.ts';
 
 // The set is pinned, not derived: a tool becomes parallel by being named here, so a tool that
-// gains an action later cannot inherit parallelism from a flag somebody set for a read.
+// Gains an action later cannot inherit parallelism from a flag somebody set for a read.
 const readOnlyParallel = [
   'apps',
   'create_audio',
@@ -31,6 +31,6 @@ test('a parallel tool is a tool the registry classifies, so a typo cannot disabl
 
 test('the gate still decides each parallel call, so none of them is refused outright', () => {
   // Parallel changes when a call runs, not whether it is checked: `never` tools may not be
-  // raised on an initiative path at all, and nothing parallel may be one of those.
+  // Raised on an initiative path at all, and nothing parallel may be one of those.
   for (const name of parallelTools) assert.notEqual(classificationOf(name), 'never');
 });
