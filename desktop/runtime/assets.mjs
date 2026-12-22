@@ -112,6 +112,24 @@ export function validateRuntimeRelease(release) {
     if (url.protocol !== 'https:' || url.username || url.password)
       throw new Error('The Mute runtime download address is invalid.');
   }
+  for (const file of release.files) {
+    if (file.url === undefined && !file.parts) continue;
+    const addresses = file.parts ? file.parts.map((part) => part.url) : [file.url];
+    for (const address of addresses) {
+      const url = new URL(String(address));
+      if (url.protocol !== 'https:' || url.username || url.password)
+        throw new Error('The Mute runtime file address is invalid.');
+    }
+    if (file.parts) {
+      if (
+        !Array.isArray(file.parts) ||
+        file.parts.some((part) => !Number.isSafeInteger(part.bytes))
+      )
+        throw new Error('The Mute runtime file parts are invalid.');
+      if (file.parts.reduce((total, part) => total + part.bytes, 0) !== file.bytes)
+        throw new Error('The Mute runtime file parts do not add up to the file.');
+    }
+  }
   return release;
 }
 
@@ -972,6 +990,156 @@ export function downloadRuntime(release, options) {
   return assets;
 }
 
+/**
+ * Whether the release can be fetched one file at a time. A pack published this way lets a first
+ * run ask for what it needs (the host files and the database image, about 0.25 GB) and leave the
+ * workspace and browser images to arrive behind the window, without giving up the resume that
+ * keeps a dropped connection from starting again.
+ */
+export function directRuntimeFiles(release) {
+  return Boolean(
+    release?.files?.length && release.files.every((file) => file.url || file.parts?.length),
+  );
+}
+
+/**
+ * Fetch a release's files one at a time, in the order the caller asks for them, and keep the
+ * per-part resume: each file lands in the same place a pack member would, is verified on its own
+ * hash, and is never fetched twice.
+ */
+export function downloadFiles(release, options) {
+  const {
+    onStatus = () => {},
+    signal,
+    cacheRoot,
+    fetch: request = fetch,
+    inspectDisk = statfs,
+  } = options;
+  const root = runtimeCacheRoot(release, cacheRoot);
+  if (pending.has(root)) return pending.get(root);
+  const entries = new Map();
+  const queue = [];
+  let running = false;
+  const start = (file, entry) => {
+    const target = join(root, file.path);
+    const partBytesTotal = file.bytes;
+    entry.started = true;
+    // The promise the caller holds is the one created with the entry, and the work settles it.
+    // Replacing it here left `done` waiting on the placeholder for every file, which is a hang
+    // with no error in it: the two files arrived and the whole release never finished.
+    const work = (async () => {
+      await mkdir(dirname(target), { recursive: true, mode: 0o700 });
+      const existing = await lstat(target).catch(() => undefined);
+      if (
+        existing?.isFile() &&
+        existing.size === file.bytes &&
+        (await assetHash(target, signal)) === file.sha256
+      )
+        return target;
+      const save =
+        (await freeSpace(dirname(root), inspectDisk)) >= BigInt(file.bytes) + 64n * 1024n ** 2n;
+      const { stream } = file.parts?.length
+        ? {
+            stream: await downloadParts(
+              file.parts.map((part) => part.url),
+              target,
+              {
+                bytes: partBytesTotal,
+                fetch: request,
+                signal,
+                save,
+                onData: () => {},
+                onStatus,
+              },
+            ),
+          }
+        : await resumableDownload(file.url, target, {
+            bytes: partBytesTotal,
+            fetch: request,
+            signal,
+            save,
+          });
+      stream.on?.('error', () => {});
+      for await (const chunk of stream) void chunk;
+      if ((await assetHash(target, signal)) !== file.sha256)
+        throw new Error(`The Mute runtime file failed its SHA-256 check: ${file.path}.`);
+      await chmod(target, file.mode);
+      return target;
+    })();
+    work.then(
+      () => {
+        running = false;
+        void drain();
+      },
+      () => {
+        running = false;
+        void drain();
+      },
+    );
+    work.then(entry.resolve, entry.reject);
+    return entry.promise;
+  };
+  const drain = async () => {
+    if (running) return;
+    running = true;
+    while (queue.length) {
+      const file = queue.shift();
+      const entry = entries.get(file.path);
+      if (entry.started) continue;
+      onStatus({
+        phase: 'downloading',
+        message: `Downloading ${file.path.split('/').pop()}…`,
+        progress: undefined,
+      });
+      try {
+        await start(file, entry);
+      } catch (error) {
+        entry.reject(error);
+        for (const rest of queue.splice(0)) entries.get(rest.path).reject(error);
+        running = false;
+        return;
+      }
+    }
+    running = false;
+  };
+  for (const file of release.files) {
+    let resolve;
+    let reject;
+    const promise = new Promise((accept, deny) => {
+      resolve = accept;
+      reject = deny;
+    });
+    promise.catch(() => {});
+    entries.set(file.path, { promise, resolve, reject, started: false });
+  }
+  // The order a first run needs: the host files and the database image first, the workspace and
+  // browser images behind them. A file the caller asks for jumps the queue.
+  const images = ['images/postgres.tar.zst', 'images/workspace.tar.zst', 'images/browser.tar.zst'];
+  queue.push(
+    ...release.files.slice().sort((a, b) => images.indexOf(a.path) - images.indexOf(b.path) || 0),
+  );
+  const ready = (path) => {
+    const entry = entries.get(path);
+    if (!entry) throw new Error(`The Mute runtime has no file at ${path}.`);
+    if (!entry.started) {
+      const file = release.files.find((item) => item.path === path);
+      const index = queue.indexOf(file);
+      // A file the queue has already taken is not in it any more, and splicing at -1 would
+      // remove the last file instead and leave that one waiting for a promise nothing settles.
+      if (index > -1) queue.splice(index, 1);
+      start(file, entry);
+    }
+    return entry.promise;
+  };
+  const done = Promise.all([...entries.values()].map((entry) => entry.promise)).then(() => root);
+  done.catch(() => {});
+  const assets = { root, paths: [...entries.keys()], ready, done };
+  pending.set(root, assets);
+  done.finally(() => pending.delete(root)).catch(() => {});
+  void drain();
+  return assets;
+}
+
 export async function openRuntimeAssets(options) {
   const found = await findRuntimeAssets(options);
   if (found) return { root: found, paths: [], ready: async () => {}, done: Promise.resolve(found) };
@@ -1018,6 +1186,8 @@ export async function openRuntimeAssets(options) {
     }
   }
   let downloadUrl = options.downloadUrl || release?.url;
+  if (release && !downloadUrl && directRuntimeFiles(release))
+    return downloadFiles(release, options);
   if (release && !downloadUrl && options.resolveDownloadUrl) {
     options.signal?.throwIfAborted();
     options.onStatus?.({ phase: 'downloading', message: setupMessage });
