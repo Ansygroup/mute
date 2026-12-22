@@ -216,8 +216,8 @@ export const approvalCases = inParts(
     let calendarReview: ((input: object) => unknown) | undefined;
     let browserWording: ((input: Record<string, any>) => unknown) | undefined;
     // When on, the review says the owner's words cover an app connect, which is the verdict a real
-    // review gives when the request names the app. Off by default so every other case keeps the
-    // refusal it was written against.
+    // Review gives when the request names the app. Off by default so every other case keeps the
+    // Refusal it was written against.
     let appConnectCovered = false;
     let dialogOpen = false;
     let formTarget = 'https://bank.example.test/transfer/send';
@@ -6238,16 +6238,16 @@ export const approvalCases = inParts(
             'succeeded',
           );
           // The gate refuses a personal-data action it cannot review, and it refuses before any
-          // attempt exists. Zero is the stronger statement of the invariant this test is for: a
-          // refused connect leaves no half-made attempt behind, not even one that has to be cleaned
-          // up, and nothing for the owner to approve by mistake.
+          // Attempt exists. Zero is the stronger statement of the invariant this test is for: a
+          // Refused connect leaves no half-made attempt behind, not even one that has to be cleaned
+          // Up, and nothing for the owner to approve by mistake.
           assert.match(
             batchErrors.slice(errors).join('\n'),
             /This personal-data action is not available for review\./,
           );
           assert.equal(await pending(), 0);
           // The same connect with a message to show: the gate is the same gate, so it strands
-          // nothing here either.
+          // Nothing here either.
           await waitFor(
             await connect([{ label: 'Connect Slack' }, { text: 'Connect Slack' }]),
             'succeeded|failed',
@@ -6278,8 +6278,8 @@ export const approvalCases = inParts(
             return response.json().turnId as string;
           };
           // The fake review gives the verdict a real one gives when the request names the app, so
-          // this case proves the other half of the invariant: a connect the gate allows makes one
-          // attempt and stops where the owner can finish it, rather than none and never proceeding.
+          // This case proves the other half of the invariant: a connect the gate allows makes one
+          // Attempt and stops where the owner can finish it, rather than none and never proceeding.
           appConnectCovered = true;
           try {
             await waitFor(
