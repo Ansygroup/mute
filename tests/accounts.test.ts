@@ -10204,11 +10204,13 @@ test('the free-tier question says what happens and what saying no does', async (
   const { ModelSettings } = await import('../src/web/components/models.tsx');
   await act(async () => root.render(createElement(ModelSettings, {})));
   await flush();
-  const trigger = dom.window.document.querySelector('.model-section-heading .model-picker-trigger');
+  const trigger = dom.window.document.querySelector<HTMLElement>(
+    '.model-section-heading .model-picker-trigger',
+  );
   assert.ok(trigger);
   await act(async () => trigger.click());
   await flush();
-  const option = dom.window.document.querySelector('button.model-option');
+  const option = dom.window.document.querySelector<HTMLElement>('button.model-option');
   assert.ok(option);
   await act(async () => option.click());
   await flush();
