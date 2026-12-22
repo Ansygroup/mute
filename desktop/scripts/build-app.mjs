@@ -1,3 +1,4 @@
+import { buildEngine } from './build-engine.mjs';
 import { copyEngineSource, verifyApplicationRuntime } from './engine-source.mjs';
 import { constants } from 'node:fs';
 import {
@@ -125,6 +126,7 @@ await rm(stage, { recursive: true, force: true });
 await mkdir(engine, { recursive: true });
 await mkdir(appSource, { recursive: true });
 await mkdir(output, { recursive: true });
+await buildEngine();
 await copyEngineSource({ root, target: engine });
 await copyEngineDependencies({ root, target: engine, arch: process.arch });
 await copyPostgres({ target: engine });

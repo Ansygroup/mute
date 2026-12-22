@@ -20,3 +20,7 @@ coverage/
 /versions/
 /current
 /current.next
+
+# Built by desktop/scripts/build-engine.mjs at packaging time.
+src/server/index.bundle.mjs
+src/server/index.bundle.mjs.map

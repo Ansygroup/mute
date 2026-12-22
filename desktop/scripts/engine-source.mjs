@@ -37,6 +37,9 @@ export async function copyEngineSource({ root, target, platform = 'darwin' }) {
     await mkdir(dirname(join(target, path)), { recursive: true });
     await copyBundleSource(join(root, path), join(target, path), (file) => {
       const path = relative(root, file).replaceAll('\\', '/');
+      // The engine's own source map ships: a failure in a packaged app is read from a log,
+      // and a stack trace into a bundle without it names no source line.
+      if (path === 'src/server/index.bundle.mjs.map') return true;
       return !/^src\/web(?:\/|$)|\.(?:map|tsbuildinfo)$|\.d\.(?:ts|mts|cts)$/.test(path);
     });
   }
