@@ -183,7 +183,11 @@ if (configured) runtimeUrl(configured, file);
 const assetBase = process.env.NOD_RUNTIME_ASSET_BASE || baseUrl;
 const published = assetBase
   ? files.map((entry) => {
-      const address = `${assetBase.replace(/\/$/, '')}/${encodeURIComponent(entry.path).replaceAll('%2F', '/')}`;
+      // A release asset name cannot contain a slash, so `images/workspace.tar.zst` is published
+      // as `images-workspace.tar.zst`. The descriptor carries the address, so the client never
+      // builds one and the two cannot drift.
+      const name = entry.path.replaceAll('/', '-');
+      const address = `${assetBase.replace(/\/$/, '')}/${name}`;
       if (entry.bytes <= RUNTIME_ASSET_BYTES) return { ...entry, url: address };
       const parts = [];
       for (let offset = 0, index = 1; offset < entry.bytes; index += 1) {
