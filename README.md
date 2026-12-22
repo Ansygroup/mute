@@ -9,7 +9,7 @@ Mute is a personal agent that runs on your own machine and works through a real 
 workspace of its own. It takes a task in plain language, plans it, and asks for your approval
 before it sends, books, buys or changes anything on your behalf.
 
-It is a fork of [Nod](https://github.com/n8n-io/nod) and it is a research preview.
+Mute started from [Nod](https://github.com/n8n-io/nod) and it is a research preview.
 
 ## Current state
 
@@ -95,7 +95,7 @@ The short version: `src/server/` is the HTTP server, the runtime loop and the fr
 
 ## Licence and contributions
 
-Apache 2.0, in `LICENSES/Apache-2.0.txt`. Mute is a modified fork of Nod (Apache 2.0, Copyright n8n GmbH).
+Apache 2.0, in `LICENSES/Apache-2.0.txt`. Mute is a modified version of Nod (Apache 2.0, Copyright n8n GmbH).
 Third-party attributions, including the upstream notice and the notices for the libraries and skills this tree depends on, are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 Issues and pull requests are welcome. A change is ready when
 `pnpm check` passes and CI is green; pull requests that change behaviour need a test that fails

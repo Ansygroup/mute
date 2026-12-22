@@ -28,7 +28,7 @@ The owner's **Share usage data** setting in **Settings → Privacy & data** appl
 
 The recipient is compiled into the build: `src/shared/posthog-host.json` holds a host and an ingestion key. There is no runtime setting for a different project.
 
-This build ships with an **empty key**, so it has no analytics project at all. Earlier builds carried the n8n project key this fork inherited from the project it grew out of; it is no longer in this file, and the empty key is what replaced it. The empty key is a switch, not a warning: with no key Mute never creates the analytics provider, `NOD_ANALYTICS_ENABLED=true` on its own changes nothing, and no event is built, queued or sent.
+This build ships with an **empty key**, so it has no analytics project at all. Earlier builds carried the n8n project key inherited from the project Mute grew out of; it is no longer in this file, and the empty key is what replaced it. The empty key is a switch, not a warning: with no key Mute never creates the analytics provider, `NOD_ANALYTICS_ENABLED=true` on its own changes nothing, and no event is built, queued or sent.
 
 Whoever builds or deploys this repository is responsible for that file:
 

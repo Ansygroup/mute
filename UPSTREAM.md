@@ -1,26 +1,26 @@
 # Upstream
 
-Mute is a modified fork of **n8n-io/nod** (https://github.com/n8n-io/nod), licensed
+Mute is a modified version of **n8n-io/nod** (https://github.com/n8n-io/nod), licensed
 Apache-2.0, Copyright 2026 n8n GmbH.
 
-|                               |                                                                         |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| Upstream repository           | https://github.com/n8n-io/nod                                           |
-| Commit this fork started from | `4178ac0f7e712dd3c1e392e0161aec81af8beb64`                              |
-| That commit's date            | 2026-11-27 19:38:26 +0100                                               |
-| That commit's subject         | fix(chat): drop the New messages line when every message is new (#1611) |
-| Fork tag in this repository   | `upstream-fork-point`                                                   |
-| First commit of this fork     | `754e39a3ed670f0547bae97e95a69b6c78420c1c`, 2026-11-29                  |
+|                                |                                                                         |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| Upstream repository            | https://github.com/n8n-io/nod                                           |
+| Commit Mute started from       | `4178ac0f7e712dd3c1e392e0161aec81af8beb64`                              |
+| That commit's date             | 2026-11-27 19:38:26 +0100                                               |
+| That commit's subject          | fix(chat): drop the New messages line when every message is new (#1611) |
+| Tag marking that commit        | `upstream-fork-point`                                                   |
+| First commit of Mute's history | `754e39a3ed670f0547bae97e95a69b6c78420c1c`, 2026-11-29                  |
 
-The tag `upstream-fork-point` marks the last upstream commit before this fork's own
-history begins, so `git log upstream-fork-point..HEAD` is exactly what this fork changed.
+The tag `upstream-fork-point` marks the last upstream commit before Mute's own
+history begins, so `git log upstream-fork-point..HEAD` is exactly what Mute changed.
 
 ## What changed
 
 The license and the copyright lines are kept as they were: `LICENSES/Apache-2.0.txt` is the upstream
 Apache-2.0 text and `THIRD-PARTY-NOTICES.md` carries the upstream notice plus one line recording that
 this is a modified version and what was removed (the GPL-3.0 local-speech folder).
-Every file this fork edits keeps its upstream header.
+Every file Mute edits keeps its upstream header.
 
 The visible product is Mute. The upstream product's name and marks are not used in the
 interface, the documentation or the product name, which is the part of the licence that
@@ -31,7 +31,7 @@ being renamed with a migration, and `THIRD-PARTY-NOTICES.md` records the modific
 
 ## Keeping a copy
 
-Apache-2.0 does not require a copy, but a fork that depends on upstream staying online
+Apache-2.0 does not require a copy, but a project that depends on upstream staying online
 should not depend on it. A complete bundle of this repository, history included, can be
 made and verified with:
 
