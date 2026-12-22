@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 // The driver is a script rather than a typed module, so its shape is named here.
-const { attachedSocketPath, redactor } = (await import('../scripts/lib/browser-driver.mjs')) as unknown as {
-  attachedSocketPath: (port: number) => Promise<string>;
-  redactor: (key: string) => {
-    redact: (text: string) => string;
-    carries: (text: string) => boolean;
+const { attachedSocketPath, redactor } =
+  (await import('../scripts/lib/browser-driver.mjs')) as unknown as {
+    attachedSocketPath: (port: number) => Promise<string>;
+    redactor: (key: string) => {
+      redact: (text: string) => string;
+      carries: (text: string) => boolean;
+    };
   };
-};
 
 // A check that holds no key still has to report its own failure. `redactor('')` split on every
 // Character, so the Windows first-run check printed fREDACTEDRREDACTED... where the line saying what
