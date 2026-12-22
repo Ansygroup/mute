@@ -472,6 +472,7 @@ export function Chat({
   // The composer's resting state is the circle; the bar is the expanded state. The owner talks to
   // The circle and asks for the bar by voice or by a tap, and it collapses back when he is done.
   const [composerOpen, setComposerOpen] = useState(false);
+  const firstArrival = useRef(true);
   useEffect(() => {
     if (!composerOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -828,6 +829,15 @@ export function Chat({
     (task) => task.status === 'needs_you' || task.status === 'working',
   ).length;
   const working = live.some((item) => !item.background);
+  // A conversation with nothing in it is a new person's first screen. The resting circle hides the
+  // only way to type, so the bar opens itself there and takes the focus.
+  useEffect(() => {
+    if (!firstArrival.current || allMessages.length || working) return;
+    if (!state.configuration.llmReady) return;
+    firstArrival.current = false;
+    setComposerOpen(true);
+    window.setTimeout(() => composer.current?.focus(), 0);
+  }, [allMessages.length, working, state.configuration.llmReady]);
   const lastMessage = allMessages.at(-1);
   const beforeLast = allMessages.at(-2);
   const failureKind = lastMessage?.streamId?.split(':')[0];

@@ -2,16 +2,12 @@ import type { Connection } from './contracts.ts';
 
 export const onboardingSteps = [
   'welcome',
-  'email',
-  'about',
   'brain',
+  'task',
   'notifications',
   'privacy',
-  'join',
 ] as const;
-export const onboardingEmailProviders = ['gmail', 'outlook'] as const;
-export const onboardingCalendarProviders = ['googlecalendar', 'outlook'] as const;
-export const onboardingVersion = 5;
+export const onboardingVersion = 6;
 export type OnboardingStep = (typeof onboardingSteps)[number];
 
 export const profileScopes = [
@@ -115,12 +111,3 @@ export type TaskSuggestions = {
   tasks: SuggestedTask[];
   apps?: string[];
 };
-
-/**
- * What the email or calendar step says when the connection service is not set up. The step stays
- * Skippable, so the sentence has to say so instead of reading like an error.
- */
-export function connectionsUnavailable(kind: 'email' | 'calendar'): string {
-  const label = kind === 'email' ? 'Email' : 'Calendar';
-  return `${label} connections aren’t set up on this server yet. You can continue without it and connect later in Settings.`;
-}

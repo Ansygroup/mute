@@ -1,30 +1,24 @@
 import type { ReactNode, Ref } from 'react';
-import { Bug } from '../../components/icons';
 import { onboardingSteps, type OnboardingStep } from '../../../shared/onboarding';
 import { NodGlyph } from '../../components/motion';
-import { Button } from '../../components/ui';
 
 const stepNames: Record<OnboardingStep, string> = {
   welcome: 'Welcome to Mute',
-  about: 'About you',
-  email: 'Connect your email',
-  brain: 'Connect an AI provider',
+  brain: 'How Mute answers',
+  task: 'Your first task',
   notifications: 'Notifications',
   privacy: 'Help improve Mute',
-  join: 'Stay up to date',
 };
 
 export function OnboardingFrame({
   step,
   steps = onboardingSteps,
-  onFeedback,
   mainRef,
   footer,
   children,
 }: {
   step: OnboardingStep;
   steps?: readonly OnboardingStep[];
-  onFeedback?(): void;
   mainRef?: Ref<HTMLElement>;
   footer?: ReactNode;
   children: ReactNode;
@@ -51,21 +45,6 @@ export function OnboardingFrame({
                 data-state={at < index ? 'done' : at === index ? 'current' : 'next'}
               />
             ))}
-          </div>
-          <div className="ob-header-end">
-            {onFeedback && (
-              <Button
-                id="feedback-launcher"
-                variant="ghost"
-                size="sm"
-                className="ob-feedback"
-                onClick={onFeedback}
-                aria-label="Report bug"
-              >
-                <Bug size={16} aria-hidden="true" />
-                <span className="ob-header-label">Report bug</span>
-              </Button>
-            )}
           </div>
         </header>
       )}

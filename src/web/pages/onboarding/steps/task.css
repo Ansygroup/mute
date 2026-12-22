@@ -1,6 +1,8 @@
-.ob-about {
-  gap: 16px;
+/* The first task is the one question first run asks about the person. */
+.ob-task {
+  margin-bottom: auto;
 }
+
 .ob-chips {
   display: flex;
   flex-wrap: wrap;
@@ -93,59 +95,11 @@
 .ob-chip-action:hover {
   background: var(--hover);
 }
-.ob-chip-action:focus-visible,
-.ob-reply-edit:focus-visible {
+.ob-chip-action:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
-.ob-reply {
-  display: flex;
-  align-self: flex-end;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  max-width: min(82%, 640px);
-}
-.ob-user-bubble {
-  background: var(--chat-sent);
-  color: var(--chat-sent-foreground);
-}
-.ob-reply-edit {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-.ob-reply-edit:hover {
-  background: var(--hover);
-  color: var(--foreground);
-}
-.ob-reply:hover .ob-reply-edit,
-.ob-reply-edit:focus-visible {
-  opacity: 1;
-}
-.ob-about-error {
-  margin-left: 44px;
-}
-@media (max-width: 640px) {
-  .ob-about-error {
-    margin-left: 0;
-  }
-}
-@media (hover: none) {
-  .ob-reply-edit {
-    opacity: 1;
-  }
-}
+
 @media (max-width: 640px) {
   .ob-chips {
     padding-left: 0;

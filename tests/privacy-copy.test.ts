@@ -13,7 +13,7 @@ const userCopy = [
   'src/web/components/bug-report-card.tsx',
   'src/web/components/data-sharing.tsx',
   'src/web/components/survey-card.tsx',
-  'src/web/pages/onboarding/steps/about.tsx',
+  'src/web/pages/onboarding/steps/task.tsx',
   'src/web/pages/onboarding/steps/privacy.tsx',
 ];
 

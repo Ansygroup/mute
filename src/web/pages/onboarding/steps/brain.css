@@ -140,6 +140,9 @@
     transform: translateX(-12px);
   }
 }
+.ob-brain-keyless {
+  margin: 4px 12px 12px;
+}
 .ob-brain-catalog {
   display: grid;
   gap: 8px;
