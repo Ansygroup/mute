@@ -168,8 +168,8 @@ test('the tool that reopens a toolset is not offered, so the allowlist cannot be
 });
 
 test('a tool the allowlist leaves out is refused at call time, not only hidden', async () => {
-  // The advertised list hides the tool, but CONNECTED_MCP_CALL took whatever name it was given,
-  // so a model that named a tool it was never offered still had it run on the bridge.
+  // The advertised list hides the tool, but CONNECTED_MCP_CALL took whatever name it was given.
+  // So a model that named a tool it was never offered still had it run on the bridge.
   const connectionId = randomUUID();
   const pathId = randomUUID();
   const row = {
