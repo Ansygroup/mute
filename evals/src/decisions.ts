@@ -2878,7 +2878,16 @@ export function decisionAuthorization(
       const compiled = ts.transpileModule(validators.basis, {
         compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
       }).outputText;
-      runInNewContext(compiled, { exports }, { timeout: 1000 });
+      /*
+       * The basis source is run in a bare context, so it must not import anything at runtime: a
+       * single import becomes a require call this context cannot answer, and the failure would
+       * surface as a rejected revision with no way to tell what broke. This require says so
+       * plainly, and the catch below keeps its message in the error it throws.
+       */
+      const noImports = (id: string): never => {
+        throw new Error(`the basis source imports ${id}, which this eval cannot load`);
+      };
+      runInNewContext(compiled, { exports, require: noImports }, { timeout: 1000 });
       const evaluate = exports.evaluateTrustBasis;
       const validate = exports.trustBasis;
       if (typeof evaluate === 'function') {
@@ -2897,7 +2906,8 @@ export function decisionAuthorization(
         throw new Error('Missing basis validator.');
       }
     } catch (cause) {
-      throw new Error('Unsupported Trust basis validator revision.', { cause });
+      const why = cause instanceof Error ? `: ${cause.message}` : '';
+      throw new Error(`Unsupported Trust basis validator revision${why}`, { cause });
     }
   }
   if (terms && validators.terms !== loaded.terms)
