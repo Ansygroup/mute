@@ -26,7 +26,7 @@ import { STAGE_AT, compactionStage, type Stage } from '../shared/compaction-stag
 import { withoutOldestHistory } from '../shared/request-budget.ts';
 import { addTurnUsage } from './turn-usage.ts';
 import { markProviderFirstByte, markProviderSent } from './turn-marks.ts';
-import { currentTurnId, nextCallIndex } from '../shared/turn-scope.ts';
+import { currentTurnId, nextCallIndex, withTurnHeader } from '../shared/turn-scope.ts';
 import { currentPurpose } from '../shared/request-priority.ts';
 
 export type RequestPart = { role: string; characters: number; head: string };
@@ -913,8 +913,9 @@ export function instrumentFetch(
     if (isCacheWarm(body)) return original(input as RequestInfo, init as RequestInit);
     // The answer's first request is the one the owner waits on, so it carries the turn's two
     // Provider marks. Internal work is behind it in the same turn and must not claim them.
-    const answerTurn =
-      currentPurpose() === 'answer' && !isLocalUrl(url) ? currentTurnId() : undefined;
+    const local = isLocalUrl(url);
+    const turnId = currentTurnId();
+    const answerTurn = currentPurpose() === 'answer' && !local ? turnId : undefined;
     if (answerTurn) markProviderSent(answerTurn);
     // Every request is held to the compaction stage its size falls in, not only the ones already
     // Over the ceiling: a request at 99% leaves no room for the tool result the turn adds next.
@@ -991,8 +992,14 @@ export function instrumentFetch(
       }
       lastCallAt.set(provider, Date.now());
     }
+    // This process's own gateway is where the keyless road calls a provider, so the turn travels
+    // With the request in a header: the gateway adopts it and the provider call it makes is marked
+    // As this turn's answer, which a local address never is.
+    send = withTurnHeader(send, local ? turnId : undefined);
     const response = await original(input as never, send as never);
-    if (answerTurn) markProviderFirstByte(answerTurn);
+    // A refusal has bytes too, but it is not the answer the owner waited for: the byte mark waits for
+    // A response that answered, so a 429 followed by a fallback times the wait the owner sat through.
+    if (answerTurn && response.ok) markProviderFirstByte(answerTurn);
     // A refused call is still a call that happened, and its status is the only thing that says
     // Whether the provider or Mute is the reason: a 429 here is quota, not a broken turn.
     if (facts && !response.ok)

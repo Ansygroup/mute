@@ -32,6 +32,8 @@ import { createMemoryStore, type FreeTierStore } from './state-store.ts';
 import { noteProviderLimit } from '../../shared/provider-limit.ts';
 import { REQUEST_OVER_BUDGET, fitRequestBody } from '../../shared/request-budget.ts';
 import { finalProviderBody } from '../../shared/provider-request.ts';
+import { enterTurn, turnFromHeader, turnHeader } from '../../shared/turn-scope.ts';
+import { enterAnswer } from '../../shared/request-priority.ts';
 
 /**
  * One message for every provider-side failure. The model layer is internal:
@@ -939,6 +941,14 @@ export function registerFreeTierGateway(
   // Run a turn inside a turn (which refuses at the 16,000-character turn budget) instead of
   // Reaching a provider.
   app.post('/v1/free-tier/chat/completions', async (request, reply) => {
+    // The runtime's own call carries the turn it answers, so the provider request this handler makes
+    // Is marked on that turn. Adopted before anything else, because the marks are written from the
+    // First provider call the handler makes, not from the reply it eventually streams.
+    const adopted = turnFromHeader(request.headers[turnHeader]);
+    if (adopted) {
+      enterTurn(adopted);
+      enterAnswer();
+    }
     let body = (request.body ?? {}) as Record<string, unknown>;
     // A body over the lowest provider ceiling is fitted here, and a body that still does not
     // Fit is refused with the runtime's own plain sentence instead of a provider's refusal.

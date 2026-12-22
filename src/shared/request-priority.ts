@@ -22,3 +22,8 @@ export function currentPurpose(): 'answer' | 'internal' {
 export function asAnswer<T>(work: () => T): T {
   return requestPurpose.run('answer', work);
 }
+
+/** The answer's lane for the rest of this async context, for a request that arrived as one. */
+export function enterAnswer(): void {
+  requestPurpose.enterWith('answer');
+}
