@@ -1620,6 +1620,14 @@ export async function createDiscoveredConnections(
     if (action !== 'CONNECTED_MCP_CALL' || path.kind !== 'mcp')
       throw error('Choose an MCP access path.');
     const tool = z.string().min(1).max(150).parse(args.tool);
+    // The allowlist gates the call, not only the advertised list: a tool the model was never
+    // offered must not run because it named it. Without this, a tool the bridge exposes but the
+    // allowlist leaves out (one that runs code or writes to disk) stayed reachable by name.
+    if (isCraftBridgeEndpoint(path.endpoint) && !craftToolAllowed(tool))
+      throw error(
+        `The tool “${tool}” is not available on this connection. Use one of: ${craftBridgeTools.join(', ')}.`,
+        403,
+      );
     const input = z.record(z.string(), z.unknown()).parse(args.input ?? {});
     return { row, call: { kind: 'mcp' as const, path, tool, input } };
   }
