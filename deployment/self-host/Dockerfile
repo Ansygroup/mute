@@ -17,7 +17,7 @@ RUN apt-get update -o Acquire::Retries=3 && apt-get install -o Acquire::Retries=
 WORKDIR /app
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=build --chown=node:node /app/package.json ./
-COPY --from=build --chown=node:node /app/mutee_modules ./node_modules
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/src ./src
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node docs/src/content/docs ./docs/src/content/docs
