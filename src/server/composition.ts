@@ -290,6 +290,7 @@ import { freeTierChain } from './free-tier/providers.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
 import { registerPermissionRuleRoutes } from './permission-rules.ts';
 import { createTasks } from './tasks.ts';
+import { originSentence } from './owner-started.ts';
 import { createActivity, createActivityLine } from './activity.ts';
 import {
   checkedKeyStore,
@@ -1208,13 +1209,18 @@ async function initializeApplication(
         // The statement above already spent it; this flag only stops a second use in the same turn.
         return { action, target, expiresAt: granted.expiresAt, used: false };
       },
-      raise: async ({ action, target, reason }) => {
+      raise: async ({ action, target, reason, turnId }) => {
         const thread = await pool.query<{ id: string }>(
           'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
           [ownerId],
         );
         const threadId = thread.rows[0]?.id;
-        if (!threadId) return;
+        if (!threadId) return false;
+        // The sentence that started the work, quoted on the card, so the owner can answer without
+        // leaving it to go and read the message he already wrote.
+        const quote = turnId
+          ? await originSentence(pool, ownerId, turnId).catch(() => undefined)
+          : undefined;
         await raiseToolApproval({
           pool,
           ownerId,
@@ -1226,7 +1232,9 @@ async function initializeApplication(
           timeZone: 'UTC',
           ttlMinutes: 30,
           reason,
+          ...(quote ? { quote } : {}),
         });
+        return true;
       },
     },
     toolUsage,
@@ -2965,6 +2973,26 @@ async function initializeApplication(
         await tasks.inherit(turn);
       },
       connections: async (...args) => {
+        /*
+         * Connecting or proposing an app decides which accounts Mute may reach, so it is the
+         * owner's to answer whatever kind of turn asked. decideToolCall lets an owner-class tool
+         * through on a task turn, so without this a background task could widen its own access.
+         */
+        const [action, service, askedOn, , newAccount, , connectionId] = args;
+        if (askedOn && (action === 'connect' || action === 'propose')) {
+          const input = {
+            action,
+            service: service ?? '',
+            ...(connectionId ? { connectionId } : {}),
+            newAccount: newAccount === true,
+          };
+          const verdict = await trust.check(askedOn, 'NOD_app_connect', input);
+          if (verdict.confirm)
+            return approvals.request(askedOn, 'NOD_app_connect', input, {
+              details: { reason: verdict.reason },
+              run: () => integrations.manageConnections(...args),
+            });
+        }
         const result = await integrations.manageConnections(...args);
         if (!('url' in result) || !('name' in result) || typeof result.name !== 'string')
           return result;
