@@ -30,7 +30,6 @@ const classifications: Readonly<Record<string, Autonomy>> = {
   read_source: 'unattended',
   apps: 'unattended',
   workspace_read: 'unattended',
-  browser: 'unattended',
   // Mute's own record and the work it does inside the execution workspace.
   memory: 'unattended',
   task: 'unattended',
@@ -51,6 +50,9 @@ const classifications: Readonly<Record<string, Autonomy>> = {
   manage_apps: 'owner',
   mute: 'owner',
   computer: 'owner',
+  // The private browser holds the owner's signed-in sessions, so a turn with nobody in it may read
+  // a page but may not touch one. browserReadSteps names the steps that only read.
+  browser: 'owner',
   browser_run: 'owner',
   // The desktop hand. Seeing the screen is reading.
   // Anything that moves the pointer, types, draws on the overlay or ends a session is not.
@@ -64,6 +66,36 @@ const classifications: Readonly<Record<string, Autonomy>> = {
   pay: 'never',
   sign_in: 'never',
 };
+
+/*
+ * What a browser step may do with nobody watching: open a page and look at it. Every step that
+ * acts on a control, types, runs a script, downloads or hands the browser to the owner is the
+ * owner's, because the browser carries the owner's signed-in sessions and a page decides what a
+ * click does. browser_run has no such mode: a script's effect is not in its arguments.
+ */
+const browserReadSteps = new Set([
+  'open',
+  'snapshot',
+  'screenshot',
+  'tab_list',
+  'tab_switch',
+  'wait',
+  'scroll',
+  'back',
+  'forward',
+  'reload',
+  'hover',
+]);
+
+/** The tools that may run unattended when the call itself only reads. */
+const unattendedReads = new Set(['browser']);
+
+/** Whether this call only reads, read from the arguments the call names. */
+export function readsOnly(tool: string, params: unknown): boolean {
+  if (!unattendedReads.has(tool)) return false;
+  const action = (params as { action?: unknown } | undefined)?.action;
+  return typeof action === 'string' && browserReadSteps.has(action);
+}
 
 /** Whether the map names this tool itself, rather than falling back to the default. */
 export function isClassified(tool: string): boolean {
@@ -105,6 +137,8 @@ export interface ToolCallRequest {
   target: string;
   /** The approval this turn carries, when one was given. */
   approval?: Approval | undefined;
+  /** Whether this call only reads, for a tool that reads unattended but acts only for the owner. */
+  read?: boolean;
   /** Clock for the expiry check, so a test can move time without waiting. */
   now?: number;
 }
@@ -121,6 +155,7 @@ const no = (reason: string): ToolCallDecision => ({ allow: false, reason });
 export function decideToolCall(request: ToolCallRequest): ToolCallDecision {
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return { allow: true };
+  if (request.read === true && unattendedReads.has(request.tool)) return { allow: true };
   // The owner is behind an interactive or an owner-scheduled turn; nothing else runs there freely.
   if (request.turnKind === 'interactive' || request.turnKind === 'owner-scheduled')
     return { allow: true };
