@@ -1,4 +1,5 @@
 import type { TrustBecause } from '../shared/trust.ts';
+import { moneyGate } from './gates.ts';
 import type { DecisionQuestion } from '../ports/decisions.ts';
 import type { OwnerInput } from './owner-instructions.ts';
 
@@ -133,6 +134,16 @@ function rulesAllowed(name: string, args: Record<string, unknown>) {
   );
 }
 
+/**
+ * A gate that no "read" answer may satisfy. The money gate names an action that spends or commits
+ * money, or a step that types card-like digits, so it is a commitment however the judge labels it.
+ * A read basis is what an action gets when nothing in the owner's words asked for it, so letting a
+ * gated action keep one would let a step that pays run with nobody having asked.
+ */
+function readGate(action: string, args: Record<string, unknown>) {
+  return moneyGate(action, args);
+}
+
 export function validTrustSources(
   words: TrustWords & { action?: { name: string; arguments?: Record<string, unknown> } },
   options?: { replacesInstruction?: boolean },
@@ -143,7 +154,7 @@ export function validTrustSources(
   const settings = ownSettings.has(name);
   const replaces = Boolean(options?.replacesInstruction);
   const sources: string[] = [];
-  if (!replaces && !opens && !settings) sources.push('read');
+  if (!replaces && !opens && !settings && !readGate(name, args)) sources.push('read');
   words.userMessages?.forEach((entry, index) => {
     if (entry.id && entry.canAuthorize !== false && entry.text.trim())
       sources.push(`message:${index}`);
@@ -201,6 +212,7 @@ export function evaluateTrustBasis(
   const quote = (text: string) => text.slice(0, 300);
   if (cited === 'read') {
     if (replaces) return { basis: undefined, reason: 'replacement_requires_message' };
+    if (readGate(name, args)) return { basis: undefined, reason: 'read_disallowed' };
     return opens || settings
       ? { basis: undefined, reason: 'read_disallowed' }
       : { basis: { kind: 'read' } };
