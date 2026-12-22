@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -10,6 +11,7 @@ import {
   createCraftBridge,
   isCraftBridgeEndpoint,
 } from '../src/server/craft-bridge.ts';
+import { createDiscoveredConnections } from '../src/server/discovered-connections.ts';
 import { mcpToolNames } from '../src/runtime/tools.ts';
 
 function fakeChild() {
@@ -163,6 +165,59 @@ test('the tool that reopens a toolset is not offered, so the allowlist cannot be
   };
   const offered = mcpToolNames([server as never])[0]?.tools.map((entry) => entry.tool.name);
   assert.deepEqual(offered, ['list_toolsets']);
+});
+
+test('a tool the allowlist leaves out is refused at call time, not only hidden', async () => {
+  // The advertised list hides the tool, but CONNECTED_MCP_CALL took whatever name it was given.
+  // So a model that named a tool it was never offered still had it run on the bridge.
+  const connectionId = randomUUID();
+  const pathId = randomUUID();
+  const row = {
+    id: connectionId,
+    owner_id: 'synthetic-owner',
+    service: 'mcp-0123456789abcdef01234567',
+    name: 'Craft Anything',
+    display_name: null,
+    account_name: 'this machine',
+    account_id: randomUUID(),
+    paths: [{ id: pathId, kind: 'mcp', endpoint: craftBridgeEndpoint, auth: 'none' }],
+    reconnect_required: false,
+  };
+  const answer = async (sql: string) =>
+    String(sql).includes('FROM discovered_connections')
+      ? { rows: [row], rowCount: 1 }
+      : { rows: [], rowCount: 0 };
+  const database = {
+    query: answer,
+    connect: async () => ({ query: answer, release: () => {} }),
+  } as never;
+  const called: string[] = [];
+  const discovered = await createDiscoveredConnections(database, {
+    ownerId: row.owner_id,
+    baseUrl: 'http://localhost:4310',
+    grantVault: {
+      read: async () => ({ value: 'synthetic-token', version: 1 }),
+    } as never,
+    transport: {
+      callTool: async (_endpoint: string, _headers: Record<string, string>, name: string) => {
+        called.push(name);
+        return { content: [] };
+      },
+    } as never,
+    oauth: {} as never,
+  });
+  const call = (tool: string) =>
+    discovered.execute('CONNECTED_MCP_CALL', { connectionId, pathId, tool, input: {} });
+
+  await assert.rejects(call('web_site_sign_in'), (error: Error) => {
+    assert.match(error.message, /not available on this connection/);
+    assert.match(error.message, /web_site_open/);
+    return true;
+  });
+  assert.deepEqual(called, [], 'a tool outside the allowlist never reaches the bridge');
+
+  await call('web_site_open');
+  assert.deepEqual(called, ['web_site_open'], 'an allowed tool still runs');
 });
 
 test('the address check runs the app’s own command, not a second copy of it', async () => {
