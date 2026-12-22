@@ -182,7 +182,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     submit: () => {},
     upload: (_files: File[], _method: 'paste') => {},
   });
-  const placeholder = busy ? 'Send another message to Mute…' : 'Message Mute…';
+  const placeholder = busy ? 'Send another message to Mute…' : 'Message Mute…'; // rtl-exempt: the editor placeholder carries its direction in chat.css
   const currentPlaceholder = useRef(placeholder);
   currentPlaceholder.current = placeholder;
   const extensions = useMemo(
@@ -914,7 +914,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         <div className="reply-context composer-reply">
           <CornerUpLeft size={16} />
           {replyPreviewPending ? (
-            <span role="status">Checking reply availability…</span>
+            <span role="status">
+              <bdi dir="ltr">Checking reply availability…</bdi>
+            </span>
           ) : retryReplyPreview ? (
             <>
               <span role="status">Couldn’t check this reply.</span>
@@ -1003,11 +1005,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               const uploading = item.state === 'uploading' || item.state === 'queued';
               const status =
                 item.state === 'checking'
-                  ? 'Checking…'
+                  ? 'Checking…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
                   : item.state === 'uploading'
-                    ? 'Uploading…'
+                    ? 'Uploading…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
                     : item.state === 'queued'
-                      ? 'Waiting…'
+                      ? 'Waiting…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
                       : item.state === 'failed'
                         ? item.artifact
                           ? 'Check failed'
@@ -1044,7 +1046,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                           id={`attachment-status-${item.id}`}
                           role="status"
                         >
-                          {status}
+                          <bdi dir="ltr">{status}</bdi>
                           {item.error && <span className="sr-only">: {item.error}</span>}
                         </span>
                       </Tooltip>

@@ -1,6 +1,6 @@
 .chat-page .message-content {
   position: relative;
-  text-align: left;
+  text-align: start;
 }
 .chat-page .message-user .message-row {
   align-items: flex-end;
@@ -20,8 +20,7 @@
   content: '';
   position: absolute;
   top: 100%;
-  right: 0;
-  left: 0;
+  inset-inline: 0;
   height: 10px;
 }
 .message-link-tooltip-below::before {
@@ -66,12 +65,13 @@
   min-width: 0;
   max-width: 100%;
   margin: 2px 0 8px;
-  padding: 6px 12px 7px 10px;
+  padding-block: 6px 7px;
+    padding-inline: 10px 12px;
   border: 0;
   border-radius: 14px;
   background: color-mix(in srgb, var(--background) 65%, transparent);
   color: var(--muted-foreground);
-  text-align: left;
+  text-align: start;
   font-family: inherit;
   font-size: var(--text-control);
   line-height: 1.5;
@@ -155,13 +155,17 @@
 .composer-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   color: var(--muted-foreground);
-  float: left;
+  float: inline-start;
   height: 0;
   pointer-events: none;
+  /* The copy is English with a trailing ellipsis. Without its own direction the ellipsis is a
+     neutral character and lands at the leading edge of a right-to-left line ("…Message Mute"). */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .composer-editor ul[data-type='taskList'] {
   list-style: none;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 .composer-editor li[data-type='taskItem'] {
   display: flex;
@@ -251,14 +255,14 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-  text-align: left;
+  text-align: start;
 }
 .voice-recorder-actions {
   display: grid;
   grid-template-columns: 36px;
   align-items: center;
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .composer.has-recording .composer-left {
   flex: 1;
@@ -524,7 +528,7 @@
   font: inherit;
   font-size: 13px;
   line-height: 1.4;
-  text-align: left;
+  text-align: start;
 }
 button.message-work {
   cursor: pointer;
@@ -647,8 +651,8 @@ button.message-work:is(:hover, :focus-visible) {
   .chat-report-action,
   .chat-page .conversation-scroll > .conversation-column,
   .chat-page > .chat-bottom.conversation-column {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-inline-start: 16px;
+    padding-inline-end: 16px;
   }
   .chat-page > .chat-bottom.conversation-column {
     padding-inline-end: calc(16px + var(--chat-scrollbar-width, 0px));
@@ -765,11 +769,11 @@ button.message-work:is(:hover, :focus-visible) {
 .chat-page .message .message-text ul,
 .chat-page .message .message-text ol {
   margin: 6px 0 10px;
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 .chat-page .message .message-text li {
   margin: 0;
-  padding-left: 0;
+  padding-inline-start: 0;
 }
 .chat-page .message .message-text li + li {
   margin-top: 4px;
@@ -797,8 +801,8 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .chat-page .message .message-text blockquote {
   margin: 8px 0;
-  padding-left: 8px;
-  border-left-color: color-mix(in srgb, currentColor 30%, transparent);
+  padding-inline-start: 8px;
+  border-inline-start-color: color-mix(in srgb, currentColor 30%, transparent);
   color: var(--text-secondary);
 }
 .chat-page .message .message-text pre {
@@ -822,7 +826,7 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .chat-page .message-user .message-text blockquote,
 .chat-page .message-user .message-reply-quote {
-  border-left-color: color-mix(in srgb, currentColor 40%, transparent);
+  border-inline-start-color: color-mix(in srgb, currentColor 40%, transparent);
   color: color-mix(in srgb, currentColor 78%, transparent);
 }
 .chat-page .message-reply-quote {
@@ -940,7 +944,7 @@ button.message-work:is(:hover, :focus-visible) {
   line-height: 1.35;
   color: var(--foreground);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition:
     background-color 140ms,
@@ -1062,7 +1066,8 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .chat-search-dialog h2 {
   flex: none;
-  margin: 0 32px 20px 0;
+  margin-block: 0 20px;
+    margin-inline: 0 32px;
   font-size: 20px;
 }
 .chat-search-dialog > .search-field {
@@ -1084,7 +1089,7 @@ button.message-work:is(:hover, :focus-visible) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  text-align: left;
+  text-align: start;
   padding: 12px;
   border: 0;
   border-radius: var(--control-radius);
@@ -1112,7 +1117,7 @@ button.message-work:is(:hover, :focus-visible) {
   font-size: 13px;
 }
 .chat-search-meta time {
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--muted-foreground);
 }
 .chat-search-meta > svg {
@@ -1185,7 +1190,7 @@ button.message-work:is(:hover, :focus-visible) {
   display: flex;
   flex: none;
   gap: 12px;
-  margin-left: auto;
+  margin-inline-start: auto;
   white-space: nowrap;
 }
 .artifact-retained {
@@ -1203,7 +1208,7 @@ button.message-work:is(:hover, :focus-visible) {
 .inline-name {
   font: inherit;
   color: inherit;
-  text-align: left;
+  text-align: start;
   background: transparent;
   border: 0;
   padding: 0;
@@ -1257,7 +1262,7 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .messages:has(> .task-line) > .thinking .working-details:not(:has(.live-line[open] > ol)),
 .messages:has(> .task-line) > .thinking .live-line[open] > ol > li:last-child {
-  padding-right: calc(var(--task-line-width, 0px) + 16px);
+  padding-inline-end: calc(var(--task-line-width, 0px) + 16px);
 }
 .task-line-summary {
   display: inline-flex;
@@ -1300,7 +1305,7 @@ button.message-work:is(:hover, :focus-visible) {
 }
 .task-line-pop {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
   bottom: calc(100% + 6px);
   z-index: 30;
   border-radius: 16px;
@@ -1331,7 +1336,7 @@ button.message-work:is(:hover, :focus-visible) {
   color: var(--foreground);
   font: inherit;
   font-size: var(--text-control);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 .task-line-row:is(:hover, :focus-visible) {
@@ -1378,7 +1383,8 @@ button.message-work:is(:hover, :focus-visible) {
   display: grid;
   gap: 12px;
   width: min(400px, calc(100cqw - 32px));
-  padding: 14px 12px 10px 16px;
+  padding-block: 14px 10px;
+    padding-inline: 16px 12px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
@@ -1404,7 +1410,8 @@ button.message-work:is(:hover, :focus-visible) {
   place-items: center;
   width: 26px;
   height: 26px;
-  margin: -3px -2px 0 0;
+  margin-block: -3px 0;
+    margin-inline: 0 -2px;
   border: 0;
   border-radius: 8px;
   background: none;
@@ -1412,7 +1419,8 @@ button.message-work:is(:hover, :focus-visible) {
   cursor: pointer;
 }
 .task-stack-back {
-  margin: -3px 0 0 -8px;
+  margin-block: -3px 0;
+    margin-inline: -8px 0;
 }
 .task-stack-close:is(:hover, :focus-visible) {
   background: var(--hover);
@@ -1497,7 +1505,7 @@ button.message-work:is(:hover, :focus-visible) {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-right: -6px;
+  margin-inline-end: -6px;
 }
 .task-todo-count {
   flex: 1;
@@ -1508,7 +1516,7 @@ button.message-work:is(:hover, :focus-visible) {
 .task-stack-actions {
   display: flex;
   gap: 2px;
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .task-stack-actions button {
   height: 28px;
@@ -1600,8 +1608,8 @@ button.task-chip:is(:hover, :focus-visible) {
   flex: none;
   align-items: center;
   gap: 3px;
-  padding-left: 10px;
-  border-left: 1px solid var(--border);
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--border);
   font-weight: 500;
 }
 @container (max-width: 520px) {

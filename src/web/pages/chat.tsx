@@ -245,7 +245,7 @@ function TaskCards({
     const connection = connections.find((entry) => entry.slug === task.source);
     const label =
       state === 'working'
-        ? 'On it…'
+        ? 'On it…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
         : state === 'needs_you'
           ? 'Waiting for you'
           : state === 'waiting'
@@ -312,7 +312,7 @@ function TaskCards({
                     ) : state === 'done' || state === 'sent' ? (
                       <Check size={12} aria-hidden="true" />
                     ) : null}
-                    {label}
+                    <bdi dir="ltr">{label}</bdi>
                   </span>
                 </>
               )}
@@ -2901,7 +2901,7 @@ export function Chat({
                     }
                   }}
                 >
-                  {recovering ? 'Restarting…' : 'Restart chat'}
+                  {recovering ? <bdi dir="ltr">Restarting…</bdi> : 'Restart chat'}
                 </Button>
               </div>
             </Notice>
@@ -2917,7 +2917,7 @@ export function Chat({
             !state.configuration.modelIssue && (
               <div className="chat-model-check" role="status">
                 <LoaderCircle size={14} className="spin" aria-hidden="true" />
-                Checking your model connection…
+                <bdi dir="ltr">Checking your model connection…</bdi>
               </div>
             )}
           {state.configuration.llmReady &&

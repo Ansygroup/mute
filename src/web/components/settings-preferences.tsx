@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import type { AccountPreferences, AccountTheme } from '../../shared/account';
 import type { ModelsResponse } from '../../shared/models';
 import type { HourCycle } from '../../shared/contracts';
@@ -19,6 +19,12 @@ import {
   setDesktopZoomFactor,
 } from '../lib/desktop';
 import { savePreferences } from '../lib/preferences';
+import {
+  currentDirection,
+  setDirection,
+  subscribeDirection,
+  type Direction,
+} from '../lib/direction';
 import { localeRegion } from '../../shared/date-locale';
 import { communityLinks, legalLinks } from '../../shared/onboarding';
 import {
@@ -68,6 +74,41 @@ function ThemePreview({ theme }: { theme: AccountTheme }) {
         </span>
       ))}
     </span>
+  );
+}
+
+const directions: Array<{ value: Direction; label: string }> = [
+  { value: 'ltr', label: 'Left to right' },
+  { value: 'rtl', label: 'Right to left' },
+];
+
+function DirectionControls() {
+  const direction = useSyncExternalStore(subscribeDirection, currentDirection, () => 'ltr');
+  return (
+    <div className="account-direction">
+      <span className="account-direction-label" id="account-direction-label">
+        Layout direction
+      </span>
+      <div
+        className="account-direction-choices"
+        role="group"
+        aria-labelledby="account-direction-label"
+      >
+        {directions.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={direction === value}
+            onClick={() => setDirection(value)}
+          >
+            {label}
+            <span className="account-theme-check">
+              {direction === value && <Check size={14} aria-hidden="true" />}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -290,6 +331,7 @@ export function GeneralPreferences({
           })}
         </div>
         {desktop && desktopZoomAvailable() && <FontSizeControls />}
+        <DirectionControls />
       </section>
       <section className="account-region" aria-labelledby={`${id}-date`}>
         <header className="settings-subheading">

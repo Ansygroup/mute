@@ -8,7 +8,7 @@
 .sidebar .chat-unread-badge {
   position: absolute;
   top: -5px;
-  right: -6px;
+  inset-inline-end: -6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -25,7 +25,7 @@
 }
 .sidebar .chat-status-dot {
   position: absolute;
-  right: -3px;
+  inset-inline-end: -3px;
   bottom: -2px;
   width: 8px;
   height: 8px;

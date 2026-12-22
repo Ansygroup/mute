@@ -58,7 +58,7 @@ export function Sidebar({
           : unreadPending
             ? unreadCount
               ? `${unreadCount}+`
-              : '…'
+              : '…' /* rtl-exempt: a lone ellipsis has no direction */
             : unreadCount}
       </span>
     ) : null;

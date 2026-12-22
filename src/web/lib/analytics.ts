@@ -61,6 +61,7 @@ type AnalyticsEvents = {
   onboarding_updates_email_submitted: undefined;
   local_setting_changed:
     | { setting: 'theme'; value: 'light' | 'dark' | 'system' }
+    | { setting: 'direction'; value: 'ltr' | 'rtl' }
     | {
         setting: 'launch_at_login' | 'keep_awake' | 'desktop_notifications' | 'notification_sound';
         value: 'enabled' | 'disabled';
@@ -235,8 +236,9 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
       'desktop_notifications',
       'notification_sound',
       'browser_notifications',
+      'direction',
     ],
-    value: ['light', 'dark', 'system', 'enabled', 'disabled', 'dismissed'],
+    value: ['light', 'dark', 'system', 'enabled', 'disabled', 'dismissed', 'ltr', 'rtl'],
   },
   notification_opened: { kind: ['reply'] },
   app_connection_completed: { entry: ['apps', 'chat', 'onboarding', 'manage'] },

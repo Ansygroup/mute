@@ -17,7 +17,7 @@
   flex: 0 0 232px;
   min-width: 0;
   padding: 30px 18px 20px;
-  border-right: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+  border-inline-end: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -54,7 +54,7 @@
   border-radius: var(--radius-full);
   color: var(--muted-foreground);
   background: transparent;
-  text-align: left;
+  text-align: start;
   font: inherit;
   font-size: 14px;
   font-weight: 450;
@@ -83,7 +83,7 @@
   width: 5px;
   height: 5px;
   flex: none;
-  margin-left: auto;
+  margin-inline-start: auto;
   border-radius: 50%;
   background: var(--accent);
 }
@@ -324,7 +324,7 @@
   background: transparent;
   color: var(--foreground);
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 .account-theme-previews > button:hover:not(:disabled) {
   background: var(--hover);
@@ -347,12 +347,49 @@
   flex: none;
   width: 18px;
   height: 18px;
-  margin-left: auto;
+  margin-inline-start: auto;
   border-radius: var(--radius-full);
 }
 .account-theme-check:has(svg) {
   background: var(--primary);
   color: var(--primary-foreground);
+}
+.account-direction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+.account-direction-label {
+  color: var(--muted-foreground);
+  font-size: var(--text-control);
+}
+.account-direction-choices {
+  display: inline-flex;
+  gap: 8px;
+}
+.account-direction-choices > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: var(--text-control);
+  text-align: start;
+  cursor: pointer;
+}
+.account-direction-choices > button:hover {
+  background: var(--hover);
+}
+.account-direction-choices > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .account-theme-sample {
   display: block;
@@ -409,7 +446,8 @@
 .account-theme-scene b:first-child {
   height: 12px;
   width: 52%;
-  margin: 0 0 4px auto;
+  margin-block: 0 4px;
+    margin-inline: auto 0;
   background: #ffd0de;
 }
 .account-theme-scene b:nth-child(3) {
@@ -469,7 +507,7 @@
   width: min(560px, calc(100vw - 32px));
 }
 .settings-review-dialog > h2 {
-  padding-right: 28px;
+  padding-inline-end: 28px;
   outline: none;
 }
 .settings-review-dialog > p {
@@ -544,13 +582,13 @@
     flex: none;
     padding: 12px 16px 8px;
     overflow: visible;
-    border-right: 0;
+    border-inline-end: 0;
     border-bottom: 1px solid var(--border);
   }
   .settings-sidebar > header {
     padding: 0;
     margin-bottom: 10px;
-    padding-left: 78px;
+    padding-inline-start: 78px;
     min-height: 36px;
   }
   .settings-sidebar h1 {
@@ -578,12 +616,12 @@
   .settings-sidebar > .tooltip-trigger:has(.settings-back) {
     position: absolute;
     top: 12px;
-    left: 12px;
+    inset-inline-start: 12px;
   }
   .settings-back.button {
     position: absolute;
     top: 12px;
-    left: 12px;
+    inset-inline-start: 12px;
     min-height: 36px;
     margin: 0;
     padding-inline: 6px;
@@ -715,7 +753,7 @@
   display: grid;
   gap: 2px;
   min-width: 0;
-  text-align: left;
+  text-align: start;
 }
 .voice-picker-label > span,
 .voice-picker-label > small {
@@ -771,7 +809,7 @@
   display: grid;
   flex: none;
   gap: 4px;
-  padding-right: 24px;
+  padding-inline-end: 24px;
 }
 .voice-picker-heading h2 {
   margin: 0;
@@ -785,7 +823,7 @@
 .voice-picker-options {
   flex: 1;
   min-height: 0;
-  padding-right: 2px;
+  padding-inline-end: 2px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -929,7 +967,8 @@
 }
 .voice-provider-connection {
   width: min(340px, 62%);
-  margin: -4px 0 8px auto;
+  margin-block: -4px 8px;
+    margin-inline: auto 0;
 }
 @container account-settings (max-width: 400px) {
   .voice-settings-choice,
@@ -973,7 +1012,7 @@
 }
 .voice-provider-name {
   flex: 1;
-  text-align: left;
+  text-align: start;
 }
 .voice-picker-saving {
   flex: none;

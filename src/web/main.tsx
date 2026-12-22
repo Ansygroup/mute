@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { AppRoot } from './components/app-boundary';
 import { initializeTheme } from './lib/theme';
+import { initializeDirection } from './lib/direction';
 import { initializeFocusVisibility } from './lib/focus';
 import { claimAccess, sessionStore } from './lib/session';
 import { recordFeedbackError } from './lib/feedback-errors';
@@ -67,6 +68,7 @@ import './components/action-menu.css';
 import './components/tooltip.css';
 
 initializeTheme();
+initializeDirection();
 initializeFocusVisibility();
 window.addEventListener('error', (event) =>
   recordFeedbackError('error', event.error ?? event.message),
