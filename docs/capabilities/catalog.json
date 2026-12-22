@@ -296,7 +296,7 @@
       "test": "approvals, accounts",
       "measurement": "87 trust references in approvals.test.ts (33 tests) and 65 tests in accounts.test.ts",
       "spec": null,
-      "testCount": 154
+      "testCount": 155
     },
     {
       "name": "Learned skills",

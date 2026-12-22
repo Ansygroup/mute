@@ -1389,6 +1389,12 @@ export function ModelPicker({
   const triggerTitle = model
     ? `${model.name} · ${sourceDescription}${model.audio ? ` · ${model.textModelName ? `Text support: ${model.textModelName}` : 'Text model unavailable'}` : ''}`
     : undefined;
+  const consentChoice = trainingPrompt
+    ? current.current.find((value) => value.key === trainingPrompt)
+    : undefined;
+  const consentProvider = consentChoice
+    ? (modelProviderNames[consentChoice.source.provider] ?? 'This provider')
+    : 'This provider';
   const Wrapper = appearance === 'statement' ? 'span' : 'div';
   return (
     <Wrapper
@@ -1547,9 +1553,12 @@ export function ModelPicker({
             )}
             {trainingPrompt && (
               <div className="model-consent" role="alert">
+                {/* A person meets this question before anything is saved, so the sentence names the
+                    Provider, says what happens to their messages, and says what saying no does. */}
                 <p>
-                  This provider&rsquo;s free tier uses your messages to train its models, and human
-                  reviewers may read them. Enabling it is your call.
+                  {consentProvider}&rsquo;s free tier trains its models on your messages, and human
+                  reviewers may read them. Enabling it is your call: if you say no, no model is
+                  chosen and your messages stay out of it.
                 </p>
                 <Button type="button" size="sm" onClick={() => void acceptTraining(trainingPrompt)}>
                   Enable anyway
