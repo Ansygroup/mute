@@ -1927,7 +1927,7 @@ test(
             assert.equal(path, '/api/preferences');
             assert.equal(options?.method, 'PATCH');
             const headers = new Headers(options?.headers);
-            assert.equal(headers.get('x-nod-account'), ownerId);
+            assert.equal(headers.get('x-mute-account'), ownerId);
             await beforeDelivery?.();
             options?.signal?.throwIfAborted();
             const response = await routed.inject({
