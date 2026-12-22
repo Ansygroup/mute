@@ -26,11 +26,11 @@ test('a pasted key lands on the strongest model the connection offers', () => {
   });
   // Where the published index has a row, the index decides - not the order of the list.
   assert.equal(
-    strongestModel('gemini', [
-      choice('gemini-3.8-flash', 2_000_000),
-      choice('gemini-flash-lite-latest', 1_000_000),
+    strongestModel('nvidia', [
+      choice('nvidia/nemotron-3.5-lightning-30b-a3b', 128_000),
+      choice('nvidia/nemotron-4-340b', 4_000_000),
     ]).id,
-    'gemini-flash-lite-latest',
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
   );
   // Where no row matches, the widest context window is the best evidence of capacity.
   assert.equal(
