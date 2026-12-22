@@ -86,7 +86,7 @@ if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(configuration.version))
 assertReleaseTag({ tag: process.env.GITHUB_REF_NAME, version: configuration.version });
 manifest.releaseTag = `mute-v${configuration.version}`;
 const electronVersion = configuration.devDependencies.electron;
-configuration.nodBuild = {
+configuration.muteBuild = {
   source: await run('git', ['-C', root, 'rev-parse', 'HEAD'], { output: 'stdout' }),
   builtAt: new Date().toISOString(),
   platform: 'win32-x64',
@@ -194,7 +194,7 @@ await writeFile(
   JSON.stringify(
     {
       version: configuration.version,
-      source: configuration.nodBuild.source,
+      source: configuration.muteBuild.source,
       platform: 'win32-x64',
       ...(updateSourceUrl ? { updateSourceUrl } : {}),
       signing: { mode: signed ? 'artifact-signing' : 'unsigned' },

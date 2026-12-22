@@ -243,7 +243,7 @@ export async function registerFeedback(
       throw fail('Attachments must total no more than 4 MB.', 413);
     const report: FeedbackFile | undefined = snapshot
       ? {
-          name: 'nod-diagnostic-report.json',
+          name: 'mute-diagnostic-report.json',
           mimeType: 'application/json',
           data: Buffer.from(snapshot.content).toString('base64'),
           sha256: hash(snapshot.content),

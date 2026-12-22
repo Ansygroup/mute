@@ -62,15 +62,15 @@ export function taskContainerName(threadId: string, taskId: string): string {
   return `${taskContainerPrefix}${slug}-${digest}`;
 }
 
-export const sharedContainerName = 'nod-workspace';
-export const taskContainerPrefix = 'nod-task-';
+export const sharedContainerName = 'mute-workspace';
+export const taskContainerPrefix = 'mute-task-';
 
 export function isWorkspaceContainerName(name: string): boolean {
   return (
     name === sharedContainerName ||
     (name.startsWith(`${sharedContainerName}-`) &&
       /^[a-zA-Z0-9_-]+$/.test(name.slice(sharedContainerName.length + 1))) ||
-    /^nod-task-[a-z0-9][a-z0-9_-]*$/.test(name)
+    /^mute-task-[a-z0-9][a-z0-9_-]*$/.test(name)
   );
 }
 
@@ -173,7 +173,7 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     NPM_CONFIG_PREFIX: `${taskHome}/.local`,
     PIPX_HOME: `${taskHome}/.local/pipx`,
     PIPX_BIN_DIR: `${taskHome}/.local/bin`,
-    PATH: `${taskHome}/.local/bin:${toolsHome}/.local/bin:/opt/nod-artifacts/bin:${taskPath}`,
+    PATH: `${taskHome}/.local/bin:${toolsHome}/.local/bin:/opt/mute-artifacts/bin:${taskPath}`,
   };
   if (listed) environment.MUTE_SANDBOX_PATHS = listed.join(':');
   if (input.limits.seconds !== undefined)

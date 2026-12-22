@@ -801,7 +801,7 @@ async function runningDesktop(
         ? Promise.resolve(JSON.stringify(updateResume))
         : buildMetadata && file === fileURLToPath(new URL('../package.json', import.meta.url))
           ? Promise.resolve(nativeMetadataRead()).then(() =>
-              JSON.stringify({ nodBuild: buildMetadata }),
+              JSON.stringify({ muteBuild: buildMetadata }),
             )
           : readFile(file, ...args),
     open: openFile,
@@ -948,7 +948,7 @@ async function runningDesktop(
         };
         if (reportReady)
           setImmediate(() =>
-            child.emit('message', { type: 'nod-ready', port: Number(options.env.PORT) }),
+            child.emit('message', { type: 'mute-ready', port: Number(options.env.PORT) }),
           );
         children.push(child);
         return child;
@@ -2082,7 +2082,7 @@ test('local selection shows startup progress and hands off to app onboarding bef
       let warmups = 0;
       let publish;
       let saved = { usageData: true, continued: false };
-      page.window.nodDesktop = {
+      page.window.muteDesktop = {
         onStatus(listener) {
           publish = listener;
         },
@@ -2230,7 +2230,7 @@ test('native startup recovery keeps current status and serializes retry, prerequ
       let publish;
       const calls = [];
       let imports = 0;
-      page.window.nodDesktop = {
+      page.window.muteDesktop = {
         onStatus(listener) {
           publish = listener;
         },
@@ -2355,7 +2355,7 @@ test('native startup preserves saved metadata failures until retry without repla
         getSettings: { welcome: { usageData: false, continued: true, acknowledged: true } },
         getPreferences: { theme: 'light' },
       };
-      page.window.nodDesktop = {
+      page.window.muteDesktop = {
         onStatus(listener) {
           publish = listener;
         },
@@ -2563,7 +2563,7 @@ test('native onboarding starts one normal backend once the database opens and ke
       f.windows.some((window) => window.url),
       false,
     );
-    engine.emit('message', { type: 'nod-ready', port: Number(engine.port) });
+    engine.emit('message', { type: 'mute-ready', port: Number(engine.port) });
     await opening;
     assert.equal(f.status().engineReady, true);
     assert.equal(f.status().phase, 'ready');
@@ -4848,7 +4848,7 @@ test('a background service that keeps reporting startup steps gets time for each
       }
       if (scenario === 'progressing') {
         await report('listening', 110_000);
-        child.emit('message', { type: 'nod-ready', port: Number(child.port) });
+        child.emit('message', { type: 'mute-ready', port: Number(child.port) });
       }
       const status = await prepared;
       const log = await readFile(join(f.profileRoot, 'logs/startup.log'), 'utf8');
@@ -4934,7 +4934,7 @@ test('a failed backend launch preserves saved setup and one retry starts one rep
     for (let attempt = 0; f.children.length < 2 && attempt < 100; attempt++)
       await new Promise((accept) => setTimeout(accept, 10));
     assert.equal(f.children.length, 2);
-    f.children[1].emit('message', { type: 'nod-ready', port: Number(f.children[1].port) });
+    f.children[1].emit('message', { type: 'mute-ready', port: Number(f.children[1].port) });
     await retried;
     assert.equal(f.children.length, 2);
     assert.equal(f.status().phase, 'ready');
@@ -5037,17 +5037,17 @@ test('the computer stays awake only while the local engine reports running work'
   f.crash();
   assert.equal((await f.prepare()).phase, 'ready');
   const [engine] = f.children;
-  engine.emit('message', { type: 'nod-working', working: 'yes' });
+  engine.emit('message', { type: 'mute-working', working: 'yes' });
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), ['prevent-app-suspension']);
-  engine.emit('message', { type: 'nod-working', working: false });
+  engine.emit('message', { type: 'mute-working', working: false });
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   engine.emit('exit', 1);
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), []);
 });
 
@@ -5056,9 +5056,9 @@ test('a malformed working message does not release the computer', async (t) => {
   f.crash();
   assert.equal((await f.prepare()).phase, 'ready');
   const [engine] = f.children;
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   for (const working of ['yes', 0, null, undefined])
-    engine.emit('message', { type: 'nod-working', working });
+    engine.emit('message', { type: 'mute-working', working });
   assert.deepEqual(f.awake(), ['prevent-app-suspension']);
 });
 
@@ -5067,11 +5067,11 @@ test('quitting releases the computer at once and a late working message cannot t
   f.crash();
   assert.equal((await f.prepare()).phase, 'ready');
   const [engine] = f.children;
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), ['prevent-app-suspension']);
   const quitting = f.quit(async () => {});
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), []);
   f.crash();
   await quitting;
@@ -5116,9 +5116,9 @@ test('the computer stays awake for an upcoming run or phone channel only on powe
       await f.handlers.get('nod:preferences:save')(event, { keepAwake: false });
       assert.equal((await f.storage.reopen().get()).keepAwake, false);
       awake(false);
-      f.children[0].emit('message', { type: 'nod-working', working: true });
+      f.children[0].emit('message', { type: 'mute-working', working: true });
       awake(true);
-      f.children[0].emit('message', { type: 'nod-working', working: false });
+      f.children[0].emit('message', { type: 'mute-working', working: false });
       await f.handlers.get('nod:preferences:save')(event, { keepAwake: true });
       awake(true);
       const quitting = f.quit(async () => {});
@@ -5656,7 +5656,7 @@ test('the remote desktop starts without a local runtime and fences tokens to its
     assert.equal(f.status().phase, 'ready');
     const window = f.windows.at(-1);
     assert.equal(window.url, url);
-    assert.match(window.options.webPreferences.partition, /^persist:nod-server-/);
+    assert.match(window.options.webPreferences.partition, /^persist:mute-server-/);
     assert.equal(requests[0].options.headers.Authorization, `Bearer ${token}`);
     assert.equal(requests[0].options.redirect, 'manual');
     const frame = window.webContents.mainFrame;
@@ -5803,7 +5803,7 @@ test('the remote desktop starts without a local runtime and fences tokens to its
 });
 
 test('server connections trust private CAs without accepting invalid certificates', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-server-tls-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-server-tls-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const defaults = getCACertificates('default');
   t.after(() => setDefaultCACertificates(defaults));
@@ -6147,7 +6147,7 @@ test('remote setup remains visible and navigable while the encrypted server toke
       if (channel === 'nod:status') statusListener?.(value);
       if (channel === 'nod:preferences') preferencesListener?.(value);
     };
-    page.window.nodDesktop = {
+    page.window.muteDesktop = {
       ready: () => invoke('nod:renderer-ready'),
       status: () => invoke('nod:status'),
       getSettings: () => invoke('nod:settings:get'),
@@ -6777,7 +6777,7 @@ test('native onboarding replay keeps server recovery reachable without restartin
         t.after(() => page.window.close());
         page.window.matchMedia = () => ({ matches: false });
         const invoke = async (name) => f.handlers.get(name)(eventFor(window));
-        page.window.nodDesktop = {
+        page.window.muteDesktop = {
           ready: () => invoke('nod:renderer-ready'),
           getPreferences: () => invoke('nod:preferences:get'),
           getConnection: () => invoke('nod:connection:get'),
@@ -7269,7 +7269,7 @@ test('engine preload exposes no credential reveal and withholds privileged IPC e
 });
 
 async function chatReadFixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-chat-read-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-chat-read-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, 'positions.json');
   const identity = { ownerId: randomUUID() };
@@ -10268,7 +10268,7 @@ test('the update notice shows failure recovery and keeps newer status after a la
   const dismissals = [];
   let downloads = 0;
   let listener;
-  page.window.nodDesktop = {
+  page.window.muteDesktop = {
     updateStatus: () => initial.promise,
     onUpdateStatus: (receive) => {
       listener = receive;
@@ -10498,7 +10498,7 @@ async function onboardingClient(bridge) {
     globalName: 'onboardingClient',
     write: false,
   });
-  const context = { window: { nodDesktop: bridge } };
+  const context = { window: { muteDesktop: bridge } };
   runInNewContext((await onboardingClientBuild).outputFiles[0].text, context);
   return context.onboardingClient;
 }
@@ -12379,7 +12379,7 @@ test('the built startup report form requires exact review and keeps uncertain se
   const reportId = randomUUID();
   let statusValue = { submissionId: reportId, status: 'submitted' };
   const opening = deferred();
-  page.window.nodDesktop = {
+  page.window.muteDesktop = {
     ready: async () => {},
     onStatus() {},
     onPreferences() {},

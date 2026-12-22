@@ -13,7 +13,7 @@ function subscribe(channel, listener) {
   return () => ipcRenderer.removeListener(channel, receive);
 }
 
-contextBridge.exposeInMainWorld('nodDesktop', {
+contextBridge.exposeInMainWorld('muteDesktop', {
   ready: () => invoke('nod:renderer-ready'),
   status: () => invoke('nod:status'),
   getSettings: () => invoke('nod:settings:get'),

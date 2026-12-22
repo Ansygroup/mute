@@ -14242,7 +14242,7 @@ test(
     const report = JSON.parse(encoded);
     assert.doesNotMatch(encoded.replace(report.generatedAt, ''), /\d{4}-\d{2}-\d{2}T/);
     assert.ok(Math.abs(Date.parse(report.generatedAt) - Date.now()) < 60_000);
-    assert.equal(report.format, 'nod-feedback-report-v3');
+    assert.equal(report.format, 'mute-feedback-report-v3');
     assert.equal(report.coverage.contentIncluded, true);
     assert.equal(report.coverage.redaction, 'best-effort');
     const shortMessage = report.messages.find((row: any) => row.characters === privateText.length);

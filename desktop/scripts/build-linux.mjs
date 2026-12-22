@@ -77,7 +77,7 @@ else {
   if (!(await readRuntimeRelease(engine)))
     throw new Error('The packaged runtime release is missing.');
 }
-configuration.nodBuild = {
+configuration.muteBuild = {
   source: await sourceRevision(),
   builtAt: new Date().toISOString(),
   modified: Boolean(await run('/usr/bin/git', ['-C', root, 'status', '--porcelain'])),

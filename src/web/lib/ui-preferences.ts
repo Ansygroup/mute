@@ -1,11 +1,11 @@
 type UiPreference =
-  | 'nod.sidebar'
-  | 'nod.chat-layout'
-  | 'nod.artifact-width'
-  | 'nod.trace-open'
-  | 'nod.trace-width'
-  | `nod.feedback.discovery.${string}`
-  | `nod.feedback.report.${string}`;
+  | 'mute.sidebar'
+  | 'mute.chat-layout'
+  | 'mute.artifact-width'
+  | 'mute.trace-open'
+  | 'mute.trace-width'
+  | `mute.feedback.discovery.${string}`
+  | `mute.feedback.report.${string}`;
 
 export function readUiPreference(key: UiPreference) {
   try {

@@ -48,7 +48,7 @@ test(
     const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
     const schema = `test_browser_delivery_${suffix}`;
     const bossSchema = `test_browser_delivery_boss_${suffix}`;
-    const dataRoot = await mkdtemp(join(tmpdir(), 'nod-browser-delivery-'));
+    const dataRoot = await mkdtemp(join(tmpdir(), 'mute-browser-delivery-'));
     cleanup.push(() => rm(dataRoot, { recursive: true, force: true }));
     const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
     cleanup.push(() => admin.end());

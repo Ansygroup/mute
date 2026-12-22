@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Quick-note capture: append timestamped one-liners to a markdown notes file, list and search them.
 // Usage: quick-note.mjs add "text" | list [N] | search TERM [--file FILE] [--json]
-// Notes file: --file, or MUTE_NOTES_FILE, or ~/.nod-notes.md
+// Notes file: --file, or MUTE_NOTES_FILE, or ~/.mute-notes.md
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const args = process.argv.slice(2);
-let file = process.env.MUTE_NOTES_FILE || join(homedir(), ".nod-notes.md");
+let file = process.env.MUTE_NOTES_FILE || join(homedir(), ".mute-notes.md");
 let json = false;
 const rest = [];
 for (let i = 0; i < args.length; i++) {

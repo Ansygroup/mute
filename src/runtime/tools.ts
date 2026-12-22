@@ -73,7 +73,7 @@ export const memoryActions = [
   'notification_preferences_update',
 ] as const;
 
-export const nodActions = [
+export const muteActions = [
   'docs_search',
   'docs_read',
   'tool',
@@ -945,7 +945,7 @@ export const toolDefinitions = {
     'mute',
     'Mute own settings, docs, schedules, models, usage, chat apps, limits, prepared work and bug reports. Read current values before a change, and change only the requested fields. Actions: docs_search, docs_read, prepared_list, prepared_update, models_get, model_select, schedule_create, schedule_list, schedule_update, schedule_pause, usage_get, channels_get, limits_update, bug_report_draft, bug_report_send; tool {name} returns the full guidance of one tool.',
     Type.Object({
-      action: literals(nodActions),
+      action: literals(muteActions),
       args: Type.Record(Type.String(), Type.Unknown()),
     }),
   ),
@@ -1260,7 +1260,7 @@ function workspaceExcerpt(
   };
 }
 
-export interface NodTool<P extends TSchema = TSchema> {
+export interface MuteTool<P extends TSchema = TSchema> {
   name: string;
   description: string;
   detail?: string;
@@ -1373,7 +1373,7 @@ function bind<P extends TSchema>(
     companions?: readonly string[];
   },
   execute: (params: Static<P>) => Promise<unknown>,
-): NodTool {
+): MuteTool {
   const { strict, classification: _classification, ...tool } = definition;
   const forms = validForms(strict);
   return {
@@ -1401,7 +1401,7 @@ function bind<P extends TSchema>(
           return execute(params);
         }
       : execute,
-  } as NodTool;
+  } as MuteTool;
 }
 
 function pageKey(url: string) {
@@ -1484,7 +1484,7 @@ export function mcpToolNames(servers: NonNullable<RuntimeContext['mcpServers']>)
 
 export function connectedTools(
   turn: Turn,
-): Array<NodTool & { deferred: NonNullable<AgentToolMetadata['deferred']> }> {
+): Array<MuteTool & { deferred: NonNullable<AgentToolMetadata['deferred']> }> {
   const { context, confirm } = turn;
   return mcpToolNames(context.mcpServers ?? []).flatMap(({ server, namespace, tools }) => {
     const deferred = {
@@ -1519,14 +1519,14 @@ export function connectedTools(
   });
 }
 
-export function nodTools(
+export function muteTools(
   turn: Turn,
   skills?: SkillLibrary,
   documentation?: Documentation,
   flights?: FlightSearch,
   siteReads?: SiteReads,
   approvals?: ApprovalPort,
-): NodTool[] {
+): MuteTool[] {
   const { context, computer, pause, confirm } = turn;
   const found = new Map<
     string,

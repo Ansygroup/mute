@@ -425,7 +425,7 @@ async function main() {
       const integrationRoot = join(root, `${kind}-profile`, 'profiles', 'local');
       const identityDirectory = join(integrationRoot, 'integration-identity');
       const fixture = {
-        name: `NodFixture-${kind}`,
+        name: `MuteFixture-${kind}`,
         identifier: `dev.nod.updatefixture.${randomUUID()}.${kind}`,
         profile: join(root, `${kind}-profile`),
         temporary: join(root, `${kind}-temporary`),
@@ -438,7 +438,7 @@ async function main() {
         settings: join(integrationRoot, 'settings.json'),
         remoteSettings: join(root, `${kind}-profile`, 'server-connection.json'),
         sentinel: randomBytes(32).toString('base64'),
-        serverUrl: 'https://nod-server.example',
+        serverUrl: 'https://mute-server.example',
         serverToken: randomBytes(32).toString('base64url'),
         integrationRoot,
         ownerFile: join(integrationRoot, 'profile.json'),
@@ -446,7 +446,7 @@ async function main() {
         markerFile: join(identityDirectory, `${sha256(owner)}.public`),
         checkpointFile: join(integrationRoot, 'identity-checkpoint'),
         challenge: randomBytes(32).toString('base64url'),
-        application: join(root, `NodFixture-${kind}.app`),
+        application: join(root, `MuteFixture-${kind}.app`),
         archive: join(root, `${kind}.zip`),
         feed: `${origin}/${kind}/feed`,
         ...(kind === 'install'

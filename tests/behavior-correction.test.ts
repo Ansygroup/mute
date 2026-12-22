@@ -4,7 +4,7 @@ import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
 import type { Claim } from '../src/shared/corrections.ts';
 import type { OutputEvidence } from '../src/shared/output-rules.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 /*
  * Behaviour 5: it corrects itself. When a later result supersedes the evidence behind a claim the
@@ -36,7 +36,7 @@ function turnWith(claims: Claim[], evidence: OutputEvidence[], sent: string[]): 
 }
 
 async function send(turn: Turn, text: string) {
-  const tool = nodTools(turn).find((candidate) => candidate.name === 'send_message');
+  const tool = muteTools(turn).find((candidate) => candidate.name === 'send_message');
   assert.ok(tool, 'send_message is offered');
   return tool.execute({ text });
 }

@@ -449,7 +449,7 @@ async function prepare(options, onComputerStart, progress = {}) {
     }
     if (
       config.mounts?.length !== 1 ||
-      config.mounts[0].mountPoint !== '/opt/nod-assets' ||
+      config.mounts[0].mountPoint !== '/opt/mute-assets' ||
       config.mounts[0].writable !== false
     )
       throw new Error('The Mute computer has unexpected folder access.');
@@ -565,7 +565,7 @@ async function prepare(options, onComputerStart, progress = {}) {
         '/usr/local/bin/docker',
         'load',
         '--input',
-        `/opt/nod-assets/${item.file}`,
+        `/opt/mute-assets/${item.file}`,
       ],
       { timeout: 600_000 },
     );
@@ -766,8 +766,8 @@ export function computerNames(dataRoot) {
     .digest('hex')
     .slice(0, 12);
   return {
-    workspace: `nod-workspace-${identity}`,
-    browser: `nod-browser-${identity}`,
+    workspace: `mute-workspace-${identity}`,
+    browser: `mute-browser-${identity}`,
     postgres: `nod-postgres-${identity}`,
   };
 }
@@ -794,7 +794,7 @@ async function moveComputerDatabase({
     image('postgres'),
     [
       '--network',
-      `nod-control-${identity}`,
+      `mute-control-${identity}`,
       '--publish',
       `127.0.0.1:${process.platform === 'win32' ? port : 54329}:5432`,
       '--memory',
@@ -917,17 +917,17 @@ export async function finishRuntime({
   if (moving) loadImage('postgres');
   const names = computerNames(dataRoot);
   for (const [role, subnet, bridge] of [
-    ['control', '172.31.80.0/24', 'nod-control'],
-    ['workspace', '172.31.81.0/24', 'nod-workspace'],
-    ['browser', '172.31.82.0/24', 'nod-browser'],
+    ['control', '172.31.80.0/24', 'mute-control'],
+    ['workspace', '172.31.81.0/24', 'mute-workspace'],
+    ['browser', '172.31.82.0/24', 'mute-browser'],
   ]) {
     const name = `nod-${role}-${identity}`;
     await ensureNetwork(runDocker, { name, subnet, bridge });
   }
   await runGuest(protectNetworks);
   const volumes = {
-    browser: `nod-browser-${identity}`,
-    workspace: `nod-workspace-${identity}`,
+    browser: `mute-browser-${identity}`,
+    workspace: `mute-workspace-${identity}`,
     tools: `nod-tools-${identity}`,
   };
   for (const volume of Object.values(volumes)) await runDocker(['volume', 'create', volume]);
@@ -1014,7 +1014,7 @@ exec "$docker" "$@"
         '--restart',
         'unless-stopped',
         '--network',
-        `nod-workspace-${identity}`,
+        `mute-workspace-${identity}`,
         '--init',
         '--cap-drop',
         'ALL',
@@ -1042,7 +1042,7 @@ exec "$docker" "$@"
       '--restart',
       'unless-stopped',
       '--network',
-      `nod-browser-${identity}`,
+      `mute-browser-${identity}`,
       '--init',
       '--cap-drop',
       'ALL',

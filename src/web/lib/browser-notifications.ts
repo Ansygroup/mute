@@ -2,10 +2,10 @@ import type { Message, Preferences } from '../../shared/contracts';
 import { desktopSettingsAvailable } from './desktop';
 import { captureAnalytics } from './analytics';
 
-const changed = 'nod:browser-notifications';
+const changed = 'mute:browser-notifications';
 const invalidatedChoices = new Set<string>();
-const preferenceKey = (ownerId: string) => `nod.browser-notifications.${ownerId}`;
-const foregroundKey = (ownerId: string) => `nod.browser-notifications.foreground.${ownerId}`;
+const preferenceKey = (ownerId: string) => `mute.browser-notifications.${ownerId}`;
+const foregroundKey = (ownerId: string) => `mute.browser-notifications.foreground.${ownerId}`;
 
 export function browserNotificationStatus(ownerId: string) {
   const available =
@@ -182,7 +182,7 @@ export async function deliverBrowserNotification(
   isCurrent: () => boolean,
   canDeliver: () => boolean = () => true,
 ) {
-  const key = `nod.browser-notifications.last.${JSON.stringify([ownerId, threadId])}`;
+  const key = `mute.browser-notifications.last.${JSON.stringify([ownerId, threadId])}`;
   const eligible = () =>
     isCurrent() &&
     canDeliver() &&
@@ -217,7 +217,7 @@ export async function deliverBrowserNotification(
       window.focus();
       captureAnalytics('notification_opened', { kind: 'reply' });
       window.dispatchEvent(
-        new CustomEvent('nod:focus-message', { detail: { messageId: message.id } }),
+        new CustomEvent('mute:focus-message', { detail: { messageId: message.id } }),
       );
     };
     return notification;

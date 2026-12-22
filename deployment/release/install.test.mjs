@@ -50,7 +50,7 @@ async function fixture(options = {}) {
   });
   await write(join(app, 'Contents/Resources/app/package.json'), {
     version,
-    nodBuild: {
+    muteBuild: {
       source: options.wrongSource ? 'b'.repeat(40) : source,
       modified: false,
       ...(options.legacyUpdateSource || options.badUpdateSource
@@ -125,7 +125,7 @@ else if(command==='curl'){const url=args.at(-1),tag='mute-v'+(options.releaseVer
 else if(command==='codesign'){if(options.badSignature&&args.at(-1).includes('mount/'))stop();if(options.missingCertificate&&args.some(value=>value.startsWith('--extract-certificates=')))stop();const extract=args.find(value=>value.startsWith('--extract-certificates='));if(extract)copyFileSync(join(root,options.earlierCertificate&&args.at(-1).endsWith('/Applications/mute.app')?'earlier-certificate':'certificate'),extract.split('=')[1]+'0')}
 else if(command==='hdiutil'){if(args[0]==='attach')cpSync(join(root,'fixture.app'),join(args[args.indexOf('-mountpoint')+1],'Mute.app'),{recursive:true})}
 else if(command==='ditto'){if(options.copyFailure){mkdirSync(args[1],{recursive:true});writeFileSync(join(args[1],'partial'),'partial copy');stop()}cpSync(args[0],args[1],{recursive:true})}
-else if(command==='open'){if(existsSync(join(root,'shipit-job'))||existsSync(join(process.env.HOME,'Library/Caches/dev.nod.desktop.ShipIt')))stop();const installed=JSON.parse(readFileSync(join(args[0],'Contents/Resources/app/package.json'),'utf8'));const log=join(root,'launches.json');writeFileSync(log,JSON.stringify([...JSON.parse(readFileSync(log,'utf8')),{args,source:installed.nodBuild.source}]));if(options.launchFailure)stop()}
+else if(command==='open'){if(existsSync(join(root,'shipit-job'))||existsSync(join(process.env.HOME,'Library/Caches/dev.nod.desktop.ShipIt')))stop();const installed=JSON.parse(readFileSync(join(args[0],'Contents/Resources/app/package.json'),'utf8'));const log=join(root,'launches.json');writeFileSync(log,JSON.stringify([...JSON.parse(readFileSync(log,'utf8')),{args,source:installed.muteBuild.source}]));if(options.launchFailure)stop()}
 else if(command==='mv'){if(existsSync(join(root,'shipit-job')))stop();if(options.swapFailure&&args[0].endsWith('/nod.app')&&args[0].includes('/.nod-install.'))stop();renameSync(args[0],args[1])}
 else stop();
 `;
@@ -198,7 +198,7 @@ test('CLI-INSTALL: GitHub script installs verified bytes and preserves the exist
       assert.equal(
         JSON.parse(
           await readFile(join(state.target, 'Contents/Resources/app/package.json'), 'utf8'),
-        ).nodBuild.source,
+        ).muteBuild.source,
         source,
       );
       assert.equal(await readFile(state.profile, 'utf8'), 'keep synthetic keys and conversations');
@@ -252,7 +252,7 @@ test('CLI-INSTALL: a Mute app signed with an earlier certificate is replaced by 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(
       JSON.parse(await readFile(join(state.target, 'Contents/Resources/app/package.json'), 'utf8'))
-        .nodBuild.source,
+        .muteBuild.source,
       source,
     );
     assert.equal(await readFile(state.profile, 'utf8'), 'keep synthetic keys and conversations');
@@ -538,7 +538,7 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
     New-Item -ItemType Directory -Path $package -Force | Out-Null
     $build = @{ source = $fixture.source }
     if ($fixture.legacyUpdateSource) { $build.updateSourceUrl = $fixture.legacyUpdateSource }
-    @{ name = 'nod-desktop'; version = $(if ($fixture.wrongVersion) { '0.1.0' } else { '0.2.0' }); nodBuild = $build } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $package 'package.json')
+    @{ name = 'nod-desktop'; version = $(if ($fixture.wrongVersion) { '0.1.0' } else { '0.2.0' }); muteBuild = $build } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $package 'package.json')
     if (-not $fixture.missingApp) { Set-Content (Join-Path $fixture.target 'nod.exe') 'synthetic installed app' }
   }
   [pscustomobject]@{ ExitCode = $fixture.exitCode } }

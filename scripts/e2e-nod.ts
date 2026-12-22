@@ -116,8 +116,8 @@ const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
 const operatorToken = randomBytes(32).toString('base64url');
 const schema = `e2e_${suffix}`;
 const bossSchema = `e2e_boss_${suffix}`;
-const container = `nod-workspace-e2e-${suffix}`;
-const browserContainer = `nod-browser-e2e-${suffix}`;
+const container = `mute-workspace-e2e-${suffix}`;
+const browserContainer = `mute-browser-e2e-${suffix}`;
 const directory = await realpath(await mkdtemp(join(tmpdir(), 'nod-e2e-')));
 const workspaceRoot = join(directory, '.local', 'workspaces');
 const toolsRoot = join(directory, 'workspace-tools');
@@ -198,12 +198,12 @@ try {
         '--format',
         '{{.Id}}',
       ])
-    : await runProcess('docker', ['inspect', 'nod-workspace', '--format', '{{.Image}}']);
+    : await runProcess('docker', ['inspect', 'mute-workspace', '--format', '{{.Image}}']);
   const network = environment.MUTE_E2E_NETWORK
     ? { exitCode: 0, stdout: '' }
     : await runProcess('docker', [
         'inspect',
-        'nod-workspace',
+        'mute-workspace',
         '--format',
         '{{json .NetworkSettings.Networks}}',
       ]);
@@ -244,13 +244,13 @@ try {
   const browserImage = await runProcess('docker', [
     'image',
     'inspect',
-    'nod-eval-browser',
+    'mute-eval-browser',
     '--format',
     '{{.Id}}',
   ]);
   if (browserImage.exitCode)
     throw new Error(
-      'Docker image nod-eval-browser is missing. Run pnpm run eval:capability doctor --fix.',
+      'Docker image mute-eval-browser is missing. Run pnpm run eval:capability doctor --fix.',
     );
   const fixtureScripts = join(directory, 'browser-fixtures');
   await mkdir(fixtureScripts);

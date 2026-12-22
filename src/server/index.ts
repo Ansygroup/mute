@@ -160,7 +160,7 @@ if (desktopMode)
   (
     process as NodeJS.Process & { parentPort?: { postMessage(message: unknown): void } }
   ).parentPort?.postMessage({
-    type: 'nod-ready',
+    type: 'mute-ready',
     port: listeningPort,
   });
 else if (authToken) console.log(`Mute is ready at ${publicOrigin}`);

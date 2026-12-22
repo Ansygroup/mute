@@ -427,7 +427,7 @@ export async function main(args: Args) {
       await writeFile(join(root, `${name}.report.html`), comparisonChart(runs));
       console.log(`Rendered ${files.length} images in ${directory}`);
       if (has(args, 'desktop')) {
-        const target = join(process.env.HOME ?? '.', 'Desktop', `nod-evals-${name}`);
+        const target = join(process.env.HOME ?? '.', 'Desktop', `mute-evals-${name}`);
         await mkdir(target, { recursive: true });
         for (const file of files) await copyFile(file, join(target, file.split('/').pop()!));
         console.log(`Copied to ${target}`);

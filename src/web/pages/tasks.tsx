@@ -53,7 +53,7 @@ const icons = {
 };
 const closed = (task: Task) => task.status === 'done' || task.status === 'cancelled';
 const showMessage = (messageId: string) =>
-  window.dispatchEvent(new window.CustomEvent('nod:focus-message', { detail: { messageId } }));
+  window.dispatchEvent(new window.CustomEvent('mute:focus-message', { detail: { messageId } }));
 
 function TaskActivity({ id }: { id: string }) {
   const data = usePageData<TaskDetail>(`/api/tasks/${id}`);

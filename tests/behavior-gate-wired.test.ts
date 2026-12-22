@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
 import { createReplyGate, ReplyNotVerified } from '../src/server/reply-gate.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 /*
  * The reply gate has to be reachable from the path a message actually leaves by. It is imported in
@@ -39,7 +39,7 @@ function turnWithGate(sent: string[]) {
 }
 
 async function send(turn: Turn, text: string) {
-  const tool = nodTools(turn).find((candidate) => candidate.name === 'send_message');
+  const tool = muteTools(turn).find((candidate) => candidate.name === 'send_message');
   assert.ok(tool, 'send_message is offered');
   return tool.execute({ text });
 }

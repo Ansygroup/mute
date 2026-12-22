@@ -65,9 +65,9 @@ const attachment = (request, index = 0) => ({
   id: 'example',
   url: 'https://uploads.linear.app/example/asset',
   metadata: {
-    nodSubmissionId: submissionId,
-    nodPayloadHash: request.payloadHash,
-    nodFileIndex: index,
+    muteSubmissionId: submissionId,
+    mutePayloadHash: request.payloadHash,
+    muteFileIndex: index,
     sha256: request.files[index].sha256,
   },
 });
@@ -134,7 +134,7 @@ test('rich v3 reports preserve exact bytes through webhook validation and privat
   );
   const require = createRequire(import.meta.url);
   const report = {
-    format: 'nod-feedback-report-v3',
+    format: 'mute-feedback-report-v3',
     purpose: 'support-debugging-and-product-improvement',
     coverage: { hours: 24, contentIncluded: true, redaction: 'best-effort' },
     messages: [{ id: 'm1', role: 'user', text: 'Synthetic request for [person].' }],
@@ -161,7 +161,7 @@ test('rich v3 reports preserve exact bytes through webhook validation and privat
     file('b'.repeat(2 * 1024 * 1024), 'text/plain', 'synthetic-second.txt'),
   ];
   for (const content of [base, boundary]) {
-    const original = file(content, 'application/json', 'nod-diagnostic-report.json');
+    const original = file(content, 'application/json', 'mute-diagnostic-report.json');
     const body = envelope({ computerName: null, report: original, attachments: manualFiles });
     const request = validate({ first: () => ({ json: { body } }) }, require)[0].json;
     assert.equal(request.action, 'submit');
@@ -175,8 +175,8 @@ test('rich v3 reports preserve exact bytes through webhook validation and privat
       assert.equal(prepared.binary.file.mimeType, expected.mimeType);
       assert.equal(prepared.binary.file.fileName, expected.name);
       assert.equal(prepared.json.attachment.metadata.sha256, hashFeedback(delivered));
-      assert.equal(prepared.json.attachment.metadata.nodPayloadHash, body.payloadHash);
-      assert.equal(prepared.json.attachment.metadata.nodFileIndex, index);
+      assert.equal(prepared.json.attachment.metadata.mutePayloadHash, body.payloadHash);
+      assert.equal(prepared.json.attachment.metadata.muteFileIndex, index);
     }
     assert.equal(JSON.parse(Buffer.from(request.files[0].data, 'base64')).format, report.format);
   }
@@ -450,7 +450,7 @@ test('receipts bind original issue, destination, payload and every attachment', 
     'partial',
   );
   const wrongPayload = attachment(request);
-  wrongPayload.metadata.nodPayloadHash = '0'.repeat(64);
+  wrongPayload.metadata.mutePayloadHash = '0'.repeat(64);
   assert.equal(
     feedbackReceipt(response(request, [wrongPayload]), request, 'final', feedbackWorkflow).receipt
       .status,
@@ -521,7 +521,7 @@ test('private upload preserves bytes and returned headers without forwarding API
   assert.equal(prepared.binary.file.data, request.files[0].data);
   assert.equal(prepared.json.headers['x-goog-meta-example'], 'synthetic');
   assert.equal(prepared.json.attachment.issueId, submissionId);
-  assert.equal(prepared.json.attachment.metadata.nodPayloadHash, request.payloadHash);
+  assert.equal(prepared.json.attachment.metadata.mutePayloadHash, request.payloadHash);
   assert.equal(
     prepareFeedbackUpload(upload, request.files[0], request, hashFeedback).json.attachment.id,
     prepared.json.attachment.id,

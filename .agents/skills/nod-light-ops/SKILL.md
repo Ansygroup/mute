@@ -5,7 +5,7 @@ description: Run and check Mute on a small machine (2 cores, 8GB). Use when star
 
 # Mute light ops
 
-- Start: scripts/start-light.sh (Mute + idle stop of the nod-browser container).
+- Start: scripts/start-light.sh (Mute + idle stop of the mute-browser container).
 - Check up: scripts/smoke.sh (waits for HTTP 200 on port 4310).
 - Tests: scripts/test-parallel.sh runs tests/*.test.sh in parallel.
 - Never print or share the Mute access link, API keys or tokens.

@@ -14,8 +14,8 @@ import {
 
 const enabled = process.env.MUTE_DOCKER_TESTS === '1';
 const skip = !enabled && 'set MUTE_DOCKER_TESTS=1 to run the docker cases';
-const image = process.env.MUTE_WORKSPACE_IMAGE ?? 'nod-local-workspace';
-const networkName = process.env.MUTE_WORKSPACE_NETWORK ?? 'nod-local_default';
+const image = process.env.MUTE_WORKSPACE_IMAGE ?? 'mute-local-workspace';
+const networkName = process.env.MUTE_WORKSPACE_NETWORK ?? 'mute-local_default';
 
 function docker(args: string[]) {
   const result = spawnSync('docker', args, { encoding: 'utf8' });
@@ -35,7 +35,7 @@ const containers = (workspaceRoot: string) =>
     run: async (args) => docker(args),
     image,
     workspaceRoot,
-    toolsVolume: process.env.MUTE_WORKSPACE_TOOLS_VOLUME ?? 'nod-local_workspace-tools',
+    toolsVolume: process.env.MUTE_WORKSPACE_TOOLS_VOLUME ?? 'mute-local_workspace-tools',
     networkName,
   });
 
@@ -158,7 +158,7 @@ test('container per task (docker): a cold start stays inside its budget', { skip
     limits: taskLimits([]),
     workspaceRoot,
     image,
-    toolsVolume: process.env.MUTE_WORKSPACE_TOOLS_VOLUME ?? 'nod-local_workspace-tools',
+    toolsVolume: process.env.MUTE_WORKSPACE_TOOLS_VOLUME ?? 'mute-local_workspace-tools',
     networkName,
     now: Date.now(),
   });

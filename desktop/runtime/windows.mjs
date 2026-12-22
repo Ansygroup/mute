@@ -458,7 +458,7 @@ async function prepareWindows(options, onComputerStart, progress) {
             '-',
             '-C',
             '/',
-            'opt/nod-assets',
+            'opt/mute-assets',
             'usr/local/lib/nod/windows-guest.py',
           ],
           { timeout: 900_000, input: createReadStream(image) },

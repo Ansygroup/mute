@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { CodingDelegation } from '../src/ports/coding-cli.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 const outcome = {
   implementer: 'claude' as const,
@@ -61,7 +61,7 @@ function turnWith(
 }
 
 function tools(turn: Turn) {
-  return nodTools(turn);
+  return muteTools(turn);
 }
 
 test('delegate_code runs in a worktree and never lands', async () => {

@@ -4,7 +4,7 @@ import type { RuntimeContext } from '../src/ports/agent.ts';
 import { classificationOf, decideToolCall, isClassified } from '../src/server/autonomy.ts';
 import { desktopCalls, desktopHandTools, desktopTools } from '../src/runtime/desktop-tools.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools, toolGuidance } from '../src/runtime/tools.ts';
+import { muteTools, toolGuidance } from '../src/runtime/tools.ts';
 
 // Stage one of the desktop hand, last piece: the six tools are declared only when the turn carries
 // The hand, and the hand exists only when the owner turned the flag on in server composition.
@@ -41,7 +41,7 @@ function turn(hand?: RuntimeContext['desktopHand']): Turn {
 const hand = () => ({ call: async () => ({ ok: true }) });
 
 test('with no hand on the turn the six are absent from the tool list, the catalog and the builder', () => {
-  const names = nodTools(turn()).map((tool) => tool.name);
+  const names = muteTools(turn()).map((tool) => tool.name);
   assert.deepEqual(
     names.filter((name) => six.includes(name as never)),
     [],
@@ -54,8 +54,8 @@ test('with no hand on the turn the six are absent from the tool list, the catalo
 });
 
 test('with a hand on the turn the six appear, and the rest of the tool list is unchanged', () => {
-  const off = nodTools(turn()).map((tool) => tool.name);
-  const on = nodTools(turn(hand())).map((tool) => tool.name);
+  const off = muteTools(turn()).map((tool) => tool.name);
+  const on = muteTools(turn(hand())).map((tool) => tool.name);
   assert.deepEqual(
     on.filter((name) => six.includes(name as never)).sort(),
     [...six].sort(),

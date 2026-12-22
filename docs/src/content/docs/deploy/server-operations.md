@@ -112,8 +112,8 @@ A restore returns data to the backup's point in time. It does not undo messages 
 4. From the parent of your installation directory, unpack the new bundle over the existing directory. The bundle doesn't contain `.env` or your data volumes.
 
    ```sh title="Parent of the installation directory"
-   tar -xzf nod-server-linux-<architecture>-<new-commit>.tar.gz
-   cd nod-server-linux-<architecture>
+   tar -xzf mute-server-linux-<architecture>-<new-commit>.tar.gz
+   cd mute-server-linux-<architecture>
    sh install.sh
    ```
 

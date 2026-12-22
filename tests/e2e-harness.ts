@@ -14,18 +14,18 @@ type Part = { type: string; text?: string; name?: string; arguments?: Record<str
 type Entry = { role: string; content: string | Part[]; stopReason?: string };
 type OwnerRequest = { id: string; text: string };
 
-export type NodMessage = {
+export type MuteMessage = {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   turnId: string | null;
   reactions?: Array<{ actor: string; reaction: string }>;
 };
-export type NodTask = { id: string; status: string; title: string };
-export type NodState = {
+export type MuteTask = { id: string; status: string; title: string };
+export type MuteState = {
   threadId: string;
-  messages: NodMessage[];
-  tasks: NodTask[];
+  messages: MuteMessage[];
+  tasks: MuteTask[];
   turns: Array<{ id: string; status: string; error: string | null }>;
 };
 
@@ -475,7 +475,7 @@ export async function startNod(
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  const state = () => call<NodState>('GET', '/api/state');
+  const state = () => call<MuteState>('GET', '/api/state');
   const query = async <T extends pg.QueryResultRow>(sql: string, values: unknown[] = []) =>
     (await pool.query<T>(sql, values)).rows;
 

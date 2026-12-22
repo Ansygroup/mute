@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 import { bareConfirmationAnswer } from '../src/server/owner-instructions.ts';
 
 const ownerMessage = '11111111-2222-3333-4444-555555555555';
@@ -50,7 +50,7 @@ function turnWith(
 }
 
 function reactTool(turn: Turn) {
-  const found = nodTools(turn).find((tool) => tool.name === 'react_to_message');
+  const found = muteTools(turn).find((tool) => tool.name === 'react_to_message');
   assert.ok(found, 'react_to_message is offered to the model');
   return found;
 }

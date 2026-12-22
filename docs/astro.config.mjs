@@ -43,7 +43,7 @@ const scrollTables = defineHastPlugin({
       ctx.wrapNode(node, {
         type: 'element',
         tagName: 'div',
-        properties: { className: ['nod-table'] },
+        properties: { className: ['mute-table'] },
         children: [],
       });
     },

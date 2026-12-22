@@ -2736,7 +2736,7 @@ test('Pi sessions use native tools on the sandbox workspace plus Mute tools', as
 // Local Pi sessions: rebase, dangling tool calls, restore.
 
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-local-pi-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-local-pi-'));
   return {
     directory,
     threadId: randomUUID(),
@@ -3560,7 +3560,7 @@ test('a task that ends without sending anything is asked once for its result', a
 });
 
 test("a task checks the owner's latest language once before its final message", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-task-language-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-task-language-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let refusals: string[] = [];
   const runtime = createAgentRuntime({
@@ -3757,7 +3757,7 @@ test('a reply quotes only the owner message it names, never a guessed one', asyn
 });
 
 test('task handoff shows only the start message unless a steered request needs an answer', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-task-handoff-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-task-handoff-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const acknowledgement =
     "On it! I'll review your synthetic inbox, flag anything urgent, and save reply drafts. Nothing gets sent without your OK.";

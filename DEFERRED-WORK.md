@@ -14,9 +14,9 @@ describe it.
 
 What still carries the upstream name:
 
-- the identifiers: the `dev.nod.vault` Keychain item, the `nod-local-workspace` and `nod-browser`
+- the identifiers: the `dev.nod.vault` Keychain item, the `mute-local-workspace` and `mute-browser`
   containers, the `nod://open` protocol, the `dev.nod.desktop` bundle id, the `nod` executable and
-  the `nodBuild.*` package keys. Each breaks an existing install, data folder or registered
+  the `muteBuild.*` package keys. Each breaks an existing install, data folder or registered
   protocol when it changes, so it needs its own change with a migration path.
 - the Linux packages: `desktop/rpm/nod.spec` and `nod-linux-x64.rpm`, which the update feed still
   names, and the `io.n8n.Nod.*` Flatpak manifests beside the `io.mute.mute.*` ones, which

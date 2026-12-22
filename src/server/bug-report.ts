@@ -784,7 +784,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     typeof value === 'string' && pattern.test(value) ? value : null;
   const megabytes = (value: number) => Math.round(value / 1_048_576);
   const report = {
-    format: 'nod-feedback-report-v3',
+    format: 'mute-feedback-report-v3',
     revision: 2,
     purpose: 'support-debugging-and-product-improvement',
     generatedAt: new Date(now).toISOString(),

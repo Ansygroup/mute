@@ -439,7 +439,7 @@ if (process.env.WORKSPACE_CONTAINER) {
           '--name',
           names.postgres,
           '--network',
-          `nod-control-${identity}`,
+          `mute-control-${identity}`,
           '--publish',
           `127.0.0.1:${legacyPort}:5432`,
           '--env',

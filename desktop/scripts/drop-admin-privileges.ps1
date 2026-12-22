@@ -4,7 +4,7 @@ Add-Type -TypeDefinition @'
 using System;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-public static class NodTokenPrivilege {
+public static class MuteTokenPrivilege {
   [StructLayout(LayoutKind.Sequential, Pack = 4)]
   struct Privileges { public int Count; public long Luid; public int Attributes; }
   [DllImport("advapi32.dll", SetLastError = true)]
@@ -25,5 +25,5 @@ public static class NodTokenPrivilege {
 '@
 $process = [Diagnostics.Process]::GetProcessById($ProcessId).Handle
 foreach ($name in 'SeSecurityPrivilege', 'SeRestorePrivilege', 'SeBackupPrivilege', 'SeTakeOwnershipPrivilege') {
-  [NodTokenPrivilege]::Remove($process, $name)
+  [MuteTokenPrivilege]::Remove($process, $name)
 }

@@ -25,8 +25,8 @@ export async function validateTestApplication(path) {
   if (
     configuration.name !== 'nod-setup-test' ||
     configuration.productName !== name ||
-    configuration.nodBuild?.testProfile !== true ||
-    configuration.nodBuild.release === true
+    configuration.muteBuild?.testProfile !== true ||
+    configuration.muteBuild.release === true
   )
     throw new Error('This is not an isolated Mute test application.');
   return configuration;
@@ -135,9 +135,9 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
   const configuration = JSON.parse(await readFile(join(sourceApp, 'package.json'), 'utf8'));
   configuration.name = 'nod-setup-test';
   configuration.productName = name;
-  configuration.nodBuild.testProfile = true;
-  configuration.nodBuild.runtime = release.id;
-  delete configuration.nodBuild.release;
+  configuration.muteBuild.testProfile = true;
+  configuration.muteBuild.runtime = release.id;
+  delete configuration.muteBuild.release;
   await writeFile(join(sourceApp, 'package.json'), JSON.stringify(configuration, null, 2));
   const iconset = join(stage, 'nod.iconset');
   await mkdir(iconset);
@@ -218,8 +218,8 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
     JSON.stringify(
       {
         application,
-        source: configuration.nodBuild.source,
-        modified: configuration.nodBuild.modified,
+        source: configuration.muteBuild.source,
+        modified: configuration.muteBuild.modified,
         runtime: release.id,
         installedAt: new Date().toISOString(),
       },

@@ -233,10 +233,10 @@ This version exports model spans only. It does not export metrics, logs, browser
 
 | Variable              | What it does                            | Default         |
 | --------------------- | --------------------------------------- | --------------- |
-| `WORKSPACE_CONTAINER` | The Docker container for the workspace. | `nod-workspace` |
-| `BROWSER_CONTAINER`   | The Docker container for the browser.   | `nod-browser`   |
+| `WORKSPACE_CONTAINER` | The Docker container for the workspace. | `mute-workspace` |
+| `BROWSER_CONTAINER`   | The Docker container for the browser.   | `mute-browser`   |
 
-The self-hosting stack sets these names to `nod-workspace-<project>` and `nod-browser-<project>`, using `COMPOSE_PROJECT_NAME` for `<project>`. It gives the server a restricted Docker connection; the workspace and browser receive no Docker socket or provider keys.
+The self-hosting stack sets these names to `mute-workspace-<project>` and `mute-browser-<project>`, using `COMPOSE_PROJECT_NAME` for `<project>`. It gives the server a restricted Docker connection; the workspace and browser receive no Docker socket or provider keys.
 
 ## Local speech
 

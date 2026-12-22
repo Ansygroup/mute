@@ -61,7 +61,7 @@ if (process.env.MUTE_TEST_WORKSPACE_IMAGE)
     { timeout: 120_000 },
     async (t) => {
       const image = process.env.MUTE_TEST_WORKSPACE_IMAGE!;
-      const root = await mkdtemp(join(tmpdir(), 'nod-workspace-network-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-workspace-network-'));
       const name = `nod-egress-${randomUUID()}`;
       const docker = async (...args: string[]) =>
         (await promisify(execFile)('docker', args, { timeout: 30_000 })).stdout.trim();
@@ -292,7 +292,7 @@ test('the browser container shares no network with the database or the workspace
 });
 
 test('local startup protects data through its private root and preserves workspace mount traversal', async () => {
-  const parent = await mkdtemp(join(tmpdir(), 'nod-local-directories-'));
+  const parent = await mkdtemp(join(tmpdir(), 'mute-local-directories-'));
   const root = join(parent, 'data');
   const workspace = join(root, 'workspaces');
   const unrelated = join(parent, 'unrelated');
@@ -440,7 +440,7 @@ async function local(programPrefix = '') {
     directory,
     run: (args: string[], options: Partial<Parameters<typeof runWorkspaceCommand>[0]> = {}) =>
       runWorkspaceCommand({
-        container: 'nod-workspace-fixture',
+        container: 'mute-workspace-fixture',
         threadId: 'fixture',
         args,
         spawn: launch,
@@ -459,7 +459,7 @@ async function exists(path: string) {
 }
 
 test('connected CLIs run only their sealed install with a clean environment', async () => {
-  const root = await mkdtemp('/tmp/nod-connected-');
+  const root = await mkdtemp('/tmp/mute-connected-');
   const home = join(root, 'home');
   const node = join(root, 'node');
   const stolen = join(root, 'stolen');
@@ -479,7 +479,7 @@ test('connected CLIs run only their sealed install with a clean environment', as
       `open(${JSON.stringify(stolen)},'w').write('python')`,
     );
     const cli = { id: randomUUID(), command: 'fixturecli', source: { npm: 'fixturecli' } };
-    const prefix = join(home, `nod-cli-${cli.id}`);
+    const prefix = join(home, `mute-cli-${cli.id}`);
     await mkdir(join(prefix, 'bin'), { recursive: true });
     await writeFile(join(prefix, 'bin', 'fixturecli'), '#!/bin/sh\nenv\necho "argv $*"\n', {
       mode: 0o755,
@@ -492,14 +492,14 @@ test('connected CLIs run only their sealed install with a clean environment', as
       fields: Record<string, string> = { FIXTURE_TOKEN: 'synthetic-connected-token' },
     ) =>
       runWorkspaceCommand({
-        container: 'nod-workspace-fixture',
+        container: 'mute-workspace-fixture',
         threadId: 'fixture',
         args,
         environment: fields,
         cli: selected,
         spawn: (_command, dockerArgs, options) => {
           launches.push(dockerArgs);
-          const argv = dockerArgs.slice(dockerArgs.indexOf('nod-workspace-fixture') + 1);
+          const argv = dockerArgs.slice(dockerArgs.indexOf('mute-workspace-fixture') + 1);
           return spawn(argv[0]!, argv.slice(1), {
             ...options,
             cwd: home,
@@ -570,7 +570,7 @@ test('connected CLIs run only their sealed install with a clean environment', as
       );
     }
     await assert.rejects(run(['fixturecli']), WorkspaceCommandError);
-    const other = join(home, `nod-cli-${randomUUID()}`);
+    const other = join(home, `mute-cli-${randomUUID()}`);
     await mkdir(other);
     const sharing = await run(['status'], cli);
     assert.equal(sharing.exitCode, 126);
@@ -652,7 +652,7 @@ function fakeDocker(
     child.emit('close', 0);
   };
   const workspace = createDockerWorkspace({
-    container: 'nod-workspace-fixture',
+    container: 'mute-workspace-fixture',
     workspaceRoot: '/synthetic',
     spawn: launch,
     ready,
@@ -800,7 +800,7 @@ if (process.env.MUTE_TEST_WORKSPACE_IMAGE)
     'recovery ends a fully detached process even after the command removed its folder',
     { timeout: 120_000 },
     async (t) => {
-      const container = `nod-workspace-recovery-${randomUUID().slice(0, 8)}`;
+      const container = `mute-workspace-recovery-${randomUUID().slice(0, 8)}`;
       const docker = async (...args: string[]) =>
         (await promisify(execFile)('docker', args, { timeout: 30_000 })).stdout.trim();
       t.after(() => docker('rm', '-f', container).catch(() => {}));
@@ -1091,8 +1091,8 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
   });
   const proxy = createRuntimeProxy({
     socketPath: socket,
-    workspace: 'nod-workspace-fixture',
-    browser: 'nod-browser-fixture',
+    workspace: 'mute-workspace-fixture',
+    browser: 'mute-browser-fixture',
   });
   await new Promise<void>((resolve) => engine.listen(socket, resolve));
   await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
@@ -1133,31 +1133,31 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
       { HostConfig: { Binds: ['/host:/host'] } },
     ])
       assert.equal(
-        (await call('/v1.41/containers/nod-workspace-fixture/exec', { ...command, ...change }))
+        (await call('/v1.41/containers/mute-workspace-fixture/exec', { ...command, ...change }))
           .status,
         403,
       );
     assert.equal((await call('/containers/unrelated/exec', command)).status, 403);
     assert.equal((await call(`/exec/${executionId}/json`)).status, 403);
     assert.equal(forwarded.length, 0);
-    assert.equal((await call('/v1.41/containers/nod-workspace-fixture/exec', command)).status, 201);
+    assert.equal((await call('/v1.41/containers/mute-workspace-fixture/exec', command)).status, 201);
     assert.equal(forwarded.length, 1);
     assert.deepEqual(forwarded[0], {
-      path: '/v1.41/containers/nod-workspace-fixture/exec',
+      path: '/v1.41/containers/mute-workspace-fixture/exec',
       body: command,
     });
-    const inspection = await call('/containers/nod-workspace-fixture/json');
+    const inspection = await call('/containers/mute-workspace-fixture/json');
     assert.equal(inspection.status, 200);
     assert.deepEqual(await inspection.json(), {
-      Id: 'nod-workspace-fixture',
-      Name: '/nod-workspace-fixture',
+      Id: 'mute-workspace-fixture',
+      Name: '/mute-workspace-fixture',
       Config: { Tty: false },
       State: { Running: true, Paused: false, Restarting: false },
     });
     assert.equal((await call('/containers/unrelated/json')).status, 403);
     assert.equal(
       (
-        await call('/containers/nod-workspace-fixture/exec', {
+        await call('/containers/mute-workspace-fixture/exec', {
           ...command,
           User: '24000:1002',
           WorkingDir: '/var/tmp',
@@ -1167,7 +1167,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
     );
     assert.equal(
       (
-        await call('/containers/nod-workspace-fixture/exec', {
+        await call('/containers/mute-workspace-fixture/exec', {
           ...command,
           WorkingDir: '/var/tmp',
         })
@@ -1176,7 +1176,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
     );
     assert.equal(
       (
-        await call('/containers/nod-browser-fixture/exec', {
+        await call('/containers/mute-browser-fixture/exec', {
           ...command,
           WorkingDir: '',
           Cmd: ['node', '/app/bridge.mjs'],
@@ -1185,7 +1185,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
       201,
     );
     assert.equal(
-      (await call('/containers/nod-browser-fixture/exec', { ...command, Cmd: ['sh'] })).status,
+      (await call('/containers/mute-browser-fixture/exec', { ...command, Cmd: ['sh'] })).status,
       403,
     );
     assert.equal(
@@ -1193,7 +1193,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
       403,
     );
     assert.equal(
-      (await call('/containers/nod-workspace-fixture/exec?unsafe=true', command)).status,
+      (await call('/containers/mute-workspace-fixture/exec?unsafe=true', command)).status,
       403,
     );
     const { connect } = await import('node:net');
@@ -1808,7 +1808,7 @@ test('local imports reject changed and oversized files before reading bytes', as
 });
 
 test('local files stay in home, skip secrets and kept-out folders, and never overwrite', async () => {
-  const base = await realpath(await mkdtemp(join(tmpdir(), 'nod-local-files-')));
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'mute-local-files-')));
   const home = join(base, 'home');
   const shared = join(home, 'Downloads');
   const outside = join(base, 'outside');
@@ -3204,7 +3204,7 @@ if (process.env.MUTE_TEST_WORKSPACE_IMAGE)
     'workspace egress through native helpers ignores user startup and PATH hooks',
     { timeout: 30_000 },
     async (t) => {
-      const container = `nod-workspace-helper-${randomUUID().slice(0, 8)}`;
+      const container = `mute-workspace-helper-${randomUUID().slice(0, 8)}`;
       const threadId = randomUUID();
       const docker = async (...args: string[]) =>
         (await promisify(execFile)('docker', args, { timeout: 15_000 })).stdout.trim();
@@ -3255,7 +3255,7 @@ server.serve_forever()`;
       const userSite = await docker(
         'exec',
         container,
-        '/opt/nod-artifacts/bin/python3',
+        '/opt/mute-artifacts/bin/python3',
         '-I',
         '-c',
         'import site;print(site.getusersitepackages())',
@@ -3345,7 +3345,7 @@ server.serve_forever()`;
             command: 'python3 -c "import sys; print(sys.prefix)" | /usr/bin/cat',
           })
         ).trim(),
-        '/opt/nod-artifacts',
+        '/opt/mute-artifacts',
       );
       assert.equal(await captured(), Buffer.byteLength(data));
     },

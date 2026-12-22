@@ -7,7 +7,7 @@ Unattended-Upgrade::Remove-Unused-Kernel-Packages "false";
 APT
 mv /etc/apt/apt.conf.d/99-nod-kernel.tmp /etc/apt/apt.conf.d/99-nod-kernel
 test "$(cat /sys/module/apparmor/parameters/enabled)" = Y
-cat > /etc/apparmor.d/nod-docker.tmp <<'PROFILE'
+cat > /etc/apparmor.d/mute-docker.tmp <<'PROFILE'
 abi <abi/3.0>,
 #include <tunables/global>
 profile docker-default flags=(attach_disconnected,mediate_deleted) {
@@ -40,8 +40,8 @@ profile docker-default flags=(attach_disconnected,mediate_deleted) {
   ptrace (trace,read,tracedby,readby) peer="docker-default//&unconfined",
 }
 PROFILE
-apparmor_parser -Kr /etc/apparmor.d/nod-docker.tmp
-mv /etc/apparmor.d/nod-docker.tmp /etc/apparmor.d/nod-docker
+apparmor_parser -Kr /etc/apparmor.d/mute-docker.tmp
+mv /etc/apparmor.d/mute-docker.tmp /etc/apparmor.d/mute-docker
 grep -Fxq 'docker-default (enforce)' /sys/kernel/security/apparmor/profiles
 `;
 
@@ -63,7 +63,7 @@ export function guestConfiguration({
     memory: typeof memory === 'string' ? memory : `${memory}GiB`,
     disk: '24GiB',
     mountType: platform === 'linux' ? '9p' : 'virtiofs',
-    mounts: [{ location: assets, mountPoint: '/opt/nod-assets', writable: false }],
+    mounts: [{ location: assets, mountPoint: '/opt/mute-assets', writable: false }],
     user: { name: 'nod', uid: 1000, home: '/home/nod', shell: '/bin/bash' },
     ssh: { loadDotSSHPubKeys: false, forwardAgent: false, forwardX11: false },
     containerd: { system: false, user: false },
@@ -80,7 +80,7 @@ export function guestConfiguration({
         script: `${protectGuest}
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v iptables >/dev/null; then
-  apt-get install -y --no-install-recommends /opt/nod-assets/guest-packages/*.deb || {
+  apt-get install -y --no-install-recommends /opt/mute-assets/guest-packages/*.deb || {
     apt-get -o Acquire::Retries=3 update
     apt-get -o Acquire::Retries=3 install -y --no-install-recommends iptables
   }
@@ -91,12 +91,12 @@ fi
         mode: 'system',
         script: `#!/bin/bash
 set -euo pipefail
-tar -xzf /opt/nod-assets/docker-guest.tar.gz --strip-components=1 -C /usr/local/bin
+tar -xzf /opt/mute-assets/docker-guest.tar.gz --strip-components=1 -C /usr/local/bin
 mkdir -p /etc/docker
 cat > /etc/docker/daemon.json <<'JSON'
 {"storage-driver":"overlay2","userland-proxy":false,"iptables":true,"ip6tables":false,"ipv6":false,"log-driver":"local","log-opts":{"max-size":"10m","max-file":"2"}}
 JSON
-cat > /etc/systemd/system/nod-docker.service <<'UNIT'
+cat > /etc/systemd/system/mute-docker.service <<'UNIT'
 [Unit]
 Description=nod private container runtime
 After=network-online.target
@@ -114,7 +114,7 @@ KillMode=process
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable --now nod-docker.service
+systemctl enable --now mute-docker.service
 `,
       },
     ],
@@ -151,9 +151,9 @@ for range in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.1
 done
 printf '%s\\n' '-A NOD-WORKLOADS -j RETURN' 'COMMIT'
 } | iptables-restore --wait 10 --noflush
-for interface in nod-workspace nod-browser; do
+for interface in mute-workspace mute-browser; do
   iptables -w 10 -C DOCKER-USER -i "$interface" -j NOD-WORKLOADS 2>/dev/null || iptables -w 10 -I DOCKER-USER 1 -i "$interface" -j NOD-WORKLOADS
   iptables -w 10 -C INPUT -i "$interface" -j DROP 2>/dev/null || iptables -w 10 -I INPUT 1 -i "$interface" -j DROP
 done
-iptables -w 10 -C DOCKER-USER -i nod-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || iptables -w 10 -I DOCKER-USER 1 -i nod-control -m conntrack --ctstate NEW -j REJECT
+iptables -w 10 -C DOCKER-USER -i mute-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || iptables -w 10 -I DOCKER-USER 1 -i mute-control -m conntrack --ctstate NEW -j REJECT
 `;

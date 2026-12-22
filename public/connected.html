@@ -200,7 +200,7 @@
         } catch {}
         try {
           if (attempt && /^[A-Za-z0-9_-]{43}$/.test(attempt)) {
-            const channel = new BroadcastChannel('nod.apps');
+            const channel = new BroadcastChannel('mute.apps');
             channel.postMessage({ connection, service, attempt });
             channel.close();
           }

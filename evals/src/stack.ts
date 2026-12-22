@@ -151,8 +151,8 @@ export async function startStack(options: {
   const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
   const schema = `eval_${suffix}`;
   const bossSchema = `eval_boss_${suffix}`;
-  const container = `nod-workspace-eval-${suffix}`;
-  const browserContainer = `nod-browser-eval-${suffix}`;
+  const container = `mute-workspace-eval-${suffix}`;
+  const browserContainer = `mute-browser-eval-${suffix}`;
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'nod-eval-')));
   const workspaceRoot = join(directory, '.local', 'workspaces');
   const toolsRoot = join(directory, 'workspace-tools');
@@ -229,8 +229,8 @@ export async function startStack(options: {
     await admin.end().catch(() => {});
   }
   try {
-    const workspaceImage = environment.MUTE_EVAL_WORKSPACE_IMAGE || 'nod-eval-workspace';
-    const browserImage = environment.MUTE_EVAL_BROWSER_IMAGE || 'nod-eval-browser';
+    const workspaceImage = environment.MUTE_EVAL_WORKSPACE_IMAGE || 'mute-eval-workspace';
+    const browserImage = environment.MUTE_EVAL_BROWSER_IMAGE || 'mute-eval-browser';
     for (const image of [workspaceImage, browserImage]) {
       const inspected = await runProcess('docker', [
         'image',

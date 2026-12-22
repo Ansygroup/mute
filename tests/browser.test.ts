@@ -1051,7 +1051,7 @@ for (const action of ['snapshot', 'click'] as const)
   });
 
 test('a card goes only into the approved fields on the approved sites and stays out of what the model sees', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-card-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-card-'));
   let url = 'about:blank';
   let maskedShot: boolean | undefined;
   let snapshots = 0;
@@ -1254,7 +1254,7 @@ test('a card goes only into the approved fields on the approved sites and stays 
 });
 
 test('discarding a task closes only its tab and throwaway data, and the owner profile stays', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-discard-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-discard-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
   const runtime = join(directory, 'runtime');
@@ -1298,7 +1298,7 @@ test('discarding a task closes only its tab and throwaway data, and the owner pr
 });
 
 test('a browser that will not close is killed with its process groups so the next open starts fresh', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-drain-failure-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-drain-failure-'));
   const fixture = stagedLoginBrowser();
   const commands: string[] = [];
   let failOpen = true;
@@ -1371,7 +1371,7 @@ test('a browser that will not close is killed with its process groups so the nex
 });
 
 test('a browser that stops answering is restarted once running steps finish, never while a session is held, and not twice in a row', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-restart-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-restart-'));
   const fixture = stagedLoginBrowser();
   const profile = join(directory, 'runtime', 'profiles', 'owner');
   const pids: number[] = [];
@@ -1551,7 +1551,7 @@ for (const [host, owner] of [
   ['a host named with this host as prefix', `${hostname()}-replaced-56`],
 ])
   test(`a profile locked by a replaced browser container on ${host} opens again`, async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'nod-browser-foreign-lock-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-browser-foreign-lock-'));
     const fixture = stagedLoginBrowser();
     const profile = join(directory, 'runtime', 'profiles', 'owner');
     const computer = createBrowserFixture({
@@ -1654,11 +1654,11 @@ test('many task tabs stay open together and each keeps its own page, while low-m
       containerBrowserOptions('/data', 'arm64', 0, { MUTE_BROWSER_PER_PROJECT: on }).perProject,
       true,
     );
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-tabs-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-tabs-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
   const ids = Array.from({ length: 10 }, (_, index) => `task-${index}`);
-  const cappedDirectory = await mkdtemp(join(tmpdir(), 'nod-browser-cap-'));
+  const cappedDirectory = await mkdtemp(join(tmpdir(), 'mute-browser-cap-'));
   const cappedFixture = stagedLoginBrowser();
   let down = false;
   const capped = createBrowserFixture({
@@ -2050,7 +2050,7 @@ test('a failed workspace browser action names only Mute-authored reasons', async
 });
 
 test('a browser that fails to start reports why through the workspace browser', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-start-failure-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-start-failure-'));
   let failure = (args: string[]) =>
     `Chrome exited early (exit code: 21) for ${args[args.indexOf('--profile') + 1]} and ${/--disk-cache-dir=([^,]+)/.exec(args.join(' '))?.[1]}`;
   let ownerStarts = false;
@@ -4223,7 +4223,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 });
 
 test('the owner time zone and region reach a new browser launch without injecting browser flags', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-locale-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-locale-'));
   const fixture = stagedLoginBrowser();
   const launches: Array<{ flags: string; zone?: string }> = [];
   const browser = () =>
@@ -6950,7 +6950,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         });
         return new Promise((resolve, reject) => {
           assert.ok(url === '/api/uploads' || url === '/api/uploads/renew');
-          assert.equal(options.headers.get('X-nod-Account'), 'synthetic-owner');
+          assert.equal(options.headers.get('X-Mute-Account'), 'synthetic-owner');
           const request = { url, options, resolve, reject };
           if (url === '/api/uploads/renew') {
             assert.equal(options.method, 'POST');
@@ -7545,13 +7545,13 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => requests[1].resolve(Response.json(artifact)));
         await settle(() => drafts[0]?.downloadUrl === artifact.url);
         const native = [];
-        window.nodDesktop = { fileAction: async (...args) => { native.push(args); } };
+        window.muteDesktop = { fileAction: async (...args) => { native.push(args); } };
         const { prepareFile, reuseFile } = await import('./src/web/components/file-actions.tsx');
         prepareFile(drafts[0]);
         assert.deepEqual(native, [[artifact.id, 'prepare']]);
         await act(async () => reuseFile(drafts[0]));
         assert.equal(drafts.length, 1);
-        delete window.nodDesktop;
+        delete window.muteDesktop;
         assert.equal(document.querySelector('[aria-label="Send message"]').disabled, false);
         await submit();
         await settle(
@@ -7675,7 +7675,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(recorded.track.stopped, false);
         assert.equal(currentText, 'Keep this synthetic draft');
         await act(async () =>
-          window.dispatchEvent(new CustomEvent('nod:attach-artifact', { detail: artifact })),
+          window.dispatchEvent(new CustomEvent('mute:attach-artifact', { detail: artifact })),
         );
         result = { sent: false, restoreText: true };
         delayStop = true;
@@ -7872,7 +7872,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => document.querySelector('[role="menu"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
         assert.ok(document.activeElement === document.querySelector('[aria-label="USB microphone"]'), 'Expected focus: ' + (document.querySelector('[aria-label="USB microphone"]'))?.getAttribute('aria-label'));
         await click('USB microphone');
-        assert.equal(localStorage.getItem('nod.microphone'), 'usb');
+        assert.equal(localStorage.getItem('mute.microphone'), 'usb');
         const enumerations = [];
         mediaDevices.enumerateDevices = () => new Promise(resolve => enumerations.push(resolve));
         await act(async () => {
@@ -7882,19 +7882,19 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(enumerations.length, 2);
         await act(async () => enumerations[1](microphones));
         await act(async () => enumerations[0](microphones.filter(device => device.deviceId !== 'usb')));
-        assert.equal(localStorage.getItem('nod.microphone'), 'usb');
+        assert.equal(localStorage.getItem('mute.microphone'), 'usb');
         mediaDevices.enumerateDevices = async () => microphones;
         await act(async () => {
-          localStorage.setItem('nod.microphone', 'built-in');
-          window.dispatchEvent(new CustomEvent('nod:microphone-change', { detail: 'built-in' }));
+          localStorage.setItem('mute.microphone', 'built-in');
+          window.dispatchEvent(new CustomEvent('mute:microphone-change', { detail: 'built-in' }));
         });
         await click('Record an audio message');
         assert.deepEqual(microphoneRequests.at(-1).constraints.audio.deviceId, { exact: 'built-in' });
         const chosenMicrophone = microphone();
         await act(async () => microphoneRequests.at(-1).resolve(chosenMicrophone));
         await act(async () => {
-          localStorage.setItem('nod.microphone', 'usb');
-          window.dispatchEvent(new window.StorageEvent('storage', { key: 'nod.microphone', newValue: 'usb' }));
+          localStorage.setItem('mute.microphone', 'usb');
+          window.dispatchEvent(new window.StorageEvent('storage', { key: 'mute.microphone', newValue: 'usb' }));
         });
         assert.equal(chosenMicrophone.track.stopped, false);
         await click('Stop and preview recording');
@@ -7947,7 +7947,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(cancelledChoice.track.stopped, true);
         microphones = microphones.filter(device => device.deviceId !== 'usb');
         await act(async () => mediaDevices.dispatchEvent(new Event('devicechange')));
-        assert.equal(localStorage.getItem('nod.microphone'), null);
+        assert.equal(localStorage.getItem('mute.microphone'), null);
         await click('Record an audio message');
         assert.equal(microphoneRequests.at(-1).constraints.audio.deviceId, undefined);
         await click('Cancel recording');
@@ -8237,7 +8237,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
             { id: '00000000-0000-4000-8000-000000000335', label: 'Personal' },
           ] },
         };
-        const chatDraftKey = 'nod.chat-draft.synthetic-owner.synthetic-thread';
+        const chatDraftKey = 'mute.chat-draft.synthetic-owner.synthetic-thread';
         const mountQuestion = async (pending, draft) => {
           await act(async () => root.unmount());
           pageDataCache.clear();
@@ -8373,7 +8373,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         attachments: [], turnId: 'synthetic-turn-' + index, createdAt: '2026-10-26T12:00:00Z',
       }));
       const draft = 'Synthetic cancellation draft';
-      const draftKey = 'nod.chat-draft.synthetic-owner.synthetic-thread';
+      const draftKey = 'mute.chat-draft.synthetic-owner.synthetic-thread';
       const saveDraft = reply => localStorage.setItem(draftKey, JSON.stringify({
         version: 1, text: draft, reply, attachments: [], missing: [],
       }));
@@ -8543,7 +8543,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const readCursor = { createdAt: latest[50].createdAt, messageIds: [latest[50].id] };
       const threadId = '00000000-0000-4000-8000-000000000811';
       const draft = 'Synthetic older reply';
-      const draftKey = 'nod.chat-draft.synthetic-owner.' + threadId;
+      const draftKey = 'mute.chat-draft.synthetic-owner.' + threadId;
       localStorage.setItem(draftKey,
         JSON.stringify({ version: 1, text: draft, reply: null, attachments: [], missing: [] }));
       let retired = false, oldHistory = null, validReload = null, freshPages = 0, aroundChecks = 0;
@@ -8619,7 +8619,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await render();
         await settle(hasDraft);
         assert.equal(firstUnread(), unreadTarget.id);
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: older.id },
         })));
         await settle(() => visible(older.id));
@@ -8776,7 +8776,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         '[data-message-id="' + olderReply.id + '"] .message-reply-quote');
       try {
         await render();
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: olderReply.id },
         })));
         for (let attempt = 0; attempt < 100 && !quote(); attempt++)
@@ -8842,7 +8842,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const threadId = '00000000-0000-4000-8000-000000000864';
       const draft = 'Synthetic reply draft';
-      const draftKey = 'nod.chat-draft.synthetic-owner.' + threadId;
+      const draftKey = 'mute.chat-draft.synthetic-owner.' + threadId;
       localStorage.setItem(draftKey, JSON.stringify({
         version: 1, text: draft, reply: null, attachments: [], missing: [],
       }));
@@ -8914,7 +8914,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await settle(hasDraft);
         visible = false;
         await render();
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: focusTarget.id },
         })));
         await settle(() => focusChecks === 1 && messageVisible(focusTarget.id));
@@ -8958,7 +8958,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           throw new Error('Unexpected request: ' + path);
         };
         await render();
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: pendingTarget.id },
         })));
         const returnButton = () => Array.from(document.querySelectorAll('.chat-jump-actions button'))
@@ -10256,7 +10256,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         });
         window.history.back();
         await until(() => proceed && window.location.pathname === '/settings');
-        assert.equal(window.history.state.nodNavigationIndex, 2);
+        assert.equal(window.history.state.muteNavigationIndex, 2);
         proceed();
         await until(() => window.location.pathname === '/apps');
         assert.equal(window.history.state.connection, 'synthetic');
@@ -10368,7 +10368,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { Templates } = await import('./src/web/pages/templates.tsx');
       const { taskTemplates } = await import('./src/web/lib/task-templates.ts');
       const { sidebarItems } = await import('./src/web/lib/navigation.ts');
-      const draftKey = 'nod.chat-draft.synthetic-owner.synthetic-thread';
+      const draftKey = 'mute.chat-draft.synthetic-owner.synthetic-thread';
       const earlier = 'Synthetic earlier draft';
       localStorage.setItem(draftKey, JSON.stringify({ version: 1, text: earlier, reply: null, attachments: [], missing: [] }));
       const state = {
@@ -10456,10 +10456,10 @@ test('a child process that writes more than its output limit rejects with an out
 
 test('disposing the browser service removes its namespaced disk cache', async () => {
   const { createAgentBrowserComputer } = await import('../src/providers/agent-browser/index.ts');
-  const dataRoot = await mkdtemp(join(tmpdir(), 'nod-browser-dispose-'));
+  const dataRoot = await mkdtemp(join(tmpdir(), 'mute-browser-dispose-'));
   const runtimeRoot = join(dataRoot, 'runtime');
   const namespace = `sk-${createHash('sha256').update(runtimeRoot).digest('hex').slice(0, 12)}`;
-  const cacheRoot = join('/tmp/nod-browser-cache', namespace);
+  const cacheRoot = join('/tmp/mute-browser-cache', namespace);
   await mkdir(cacheRoot, { recursive: true });
   await writeFile(join(cacheRoot, 'entry'), 'synthetic');
   const computer = createAgentBrowserComputer({ dataRoot });
@@ -10469,7 +10469,7 @@ test('disposing the browser service removes its namespaced disk cache', async ()
 });
 
 test('a project keeps its profile across a restart, and the flag off still reaps every other profile', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-project-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-project-'));
   const fixture = stagedLoginBrowser();
   const runtime = join(directory, 'runtime');
   try {

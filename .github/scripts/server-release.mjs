@@ -60,7 +60,7 @@ export async function draftServerRelease({
 
   const assets = [];
   for (const architecture of ['amd64', 'arm64']) {
-    const name = `nod-server-linux-${architecture}-${source}.tar.gz`;
+    const name = `mute-server-linux-${architecture}-${source}.tar.gz`;
     for (const filename of [name, `${name}.sha256`]) {
       const path = join(directory, filename);
       const info = await lstat(path);
@@ -82,7 +82,7 @@ export async function draftServerRelease({
     ]) {
       const value = execFileSync(
         'tar',
-        ['-xOzf', archive.path, `nod-server-linux-${architecture}/${file}`],
+        ['-xOzf', archive.path, `mute-server-linux-${architecture}/${file}`],
         {
           encoding: 'utf8',
           maxBuffer: 1024,

@@ -80,7 +80,7 @@ const syntheticVideoUrl =
   'https://github.com/user-attachments/assets/11111111-1111-4111-8111-111111111111';
 
 test('server release helpers load without desktop build dependencies', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-server-release-import-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-server-release-import-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const scripts = join(root, 'desktop', 'scripts');
   await mkdir(scripts, { recursive: true });
@@ -139,7 +139,7 @@ async function serverReleaseFixture(t) {
   const directory = join(f.root, 'bundles');
   await mkdir(directory);
   const pack = async (architecture, revision = source, contentsArchitecture = architecture) => {
-    const name = `nod-server-linux-${architecture}`;
+    const name = `mute-server-linux-${architecture}`;
     await mkdir(join(f.root, name), { recursive: true });
     await writeFile(join(f.root, name, 'source-revision'), `${revision}\n`);
     await writeFile(join(f.root, name, 'architecture'), `${contentsArchitecture}\n`);
@@ -3279,7 +3279,7 @@ from pathlib import Path
 root = Path(sys.argv[1])
 def run(*args):
     return subprocess.run(args, check=True, text=True, capture_output=True)
-for name, interface, network in [('workload', 'nod-workspace', '172.31.81'), ('target', 'nod-fixture', '10.70.0')]:
+for name, interface, network in [('workload', 'mute-workspace', '172.31.81'), ('target', 'nod-fixture', '10.70.0')]:
     run('ip', 'netns', 'add', name)
     run('ip', '-n', name, 'link', 'set', 'lo', 'up')
     run('ip', 'link', 'add', interface, 'type', 'veth', 'peer', 'name', name)
@@ -3566,7 +3566,7 @@ test('Linux first starts use verified stream copies, repair old empty disks and 
         await writeFile(
           configPath,
           JSON.stringify({
-            mounts: [{ location: assets, mountPoint: '/opt/nod-assets', writable: false }],
+            mounts: [{ location: assets, mountPoint: '/opt/mute-assets', writable: false }],
           }),
         );
       const disk = join(instance, 'disk');
@@ -3673,7 +3673,7 @@ test('Linux guests run under QEMU for the host architecture with only the read-o
     assert.deepEqual(config.mounts, [
       {
         location: '/app/nod/resources/engine/runtime-assets',
-        mountPoint: '/opt/nod-assets',
+        mountPoint: '/opt/mute-assets',
         writable: false,
       },
     ]);
@@ -3718,7 +3718,7 @@ test('Mac startup repairs existing guests before Docker, turns on low-memory swa
       await writeFile(
         join(limaHome, 'nod/lima.yaml'),
         JSON.stringify({
-          mounts: [{ location: assets, mountPoint: '/opt/nod-assets', writable: false }],
+          mounts: [{ location: assets, mountPoint: '/opt/mute-assets', writable: false }],
         }),
       );
       const signal = new AbortController();
@@ -3827,7 +3827,7 @@ test('first-start recovery survives failed starts, cancellation, interrupted cre
         await writeFile(
           configPath,
           JSON.stringify({
-            mounts: [{ location: assets, mountPoint: '/opt/nod-assets', writable: false }],
+            mounts: [{ location: assets, mountPoint: '/opt/mute-assets', writable: false }],
           }),
         );
         await writeFile(disk, 'Synthetic owner data');
@@ -3929,7 +3929,7 @@ test('Mac runtime updates stop the old guest before changing its assets mount or
         mounts: [
           {
             location: sameAssets ? assets : join(root, 'old'),
-            mountPoint: '/opt/nod-assets',
+            mountPoint: '/opt/mute-assets',
             writable: false,
           },
         ],
@@ -4019,7 +4019,7 @@ test('Mac image loading keeps verified files through late pack failure and expli
         const image = {
           name: 'workspace',
           file,
-          reference: 'nod-workspace:fixture',
+          reference: 'mute-workspace:fixture',
           id: `sha256:${'4'.repeat(64)}`,
           sha256: createHash('sha256').update('Synthetic image').digest('hex'),
         };
@@ -4393,7 +4393,7 @@ test('a failed runtime command names its cause from the end of its output, inclu
 
 test('runtime command results keep stderr diagnostics out of parsed stdout', async () => {
   const { execute } = await import('../runtime/index.mjs');
-  const networks = [{ Driver: 'bridge', Name: 'nod-control-fixture' }];
+  const networks = [{ Driver: 'bridge', Name: 'mute-control-fixture' }];
   const warning = [
     ...Buffer.from(
       'wsl: Конфигурация прокси-сервера localhost обнаружена, но не отражена в WSL.\r\n',
@@ -4481,7 +4481,7 @@ test('stopping a runtime command reports cancellation and timeouts', async () =>
 
 test('runtime networks parse docker output that arrives with WSL diagnostics', async (t) => {
   const { execute, ensureNetwork } = await import('../runtime/index.mjs');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-docker-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-docker-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const network = {
     Driver: 'bridge',
@@ -4490,7 +4490,7 @@ test('runtime networks parse docker output that arrives with WSL diagnostics', a
     Internal: false,
     IPAM: { Config: [{ Subnet: '172.30.1.0/24' }] },
     Options: {
-      'com.docker.network.bridge.name': 'nod-control',
+      'com.docker.network.bridge.name': 'mute-control',
       'com.docker.network.bridge.enable_icc': 'false',
     },
   };
@@ -4507,18 +4507,18 @@ test('runtime networks parse docker output that arrives with WSL diagnostics', a
   );
   const runDocker = (args, extra = {}) => execute(process.execPath, [docker, ...args], extra);
   await ensureNetwork(runDocker, {
-    name: 'nod-control-fixture',
+    name: 'mute-control-fixture',
     subnet: '172.30.1.0/24',
-    bridge: 'nod-control',
+    bridge: 'mute-control',
   });
 });
 
 test('runtime networks reject isolation drift before any workload can start', async () => {
   const { ensureNetwork } = await import('../runtime/index.mjs');
   const expected = {
-    name: 'nod-workspace-synthetic',
+    name: 'mute-workspace-synthetic',
     subnet: '172.31.81.0/24',
-    bridge: 'nod-workspace',
+    bridge: 'mute-workspace',
   };
   const network = {
     Driver: 'bridge',
@@ -4547,22 +4547,22 @@ test('runtime networks reject isolation drift before any workload can start', as
 
 test('runtime replaces owned containers even with unchanged images and retains their data volumes', async () => {
   const { replaceContainer } = await import('../runtime/index.mjs');
-  const name = 'nod-workspace-synthetic';
+  const name = 'mute-workspace-synthetic';
   const image = `sha256:${'a'.repeat(64)}`;
   const args = [
     '--network',
-    'nod-workspace-synthetic',
+    'mute-workspace-synthetic',
     '--cap-drop',
     'ALL',
     '--security-opt',
     'no-new-privileges:true',
     '--volume',
-    'nod-workspace-synthetic:/workspace',
+    'mute-workspace-synthetic:/workspace',
   ];
   const current = {
     Image: image,
     Config: { Labels: { 'dev.nod.desktop.experiment': 'true' } },
-    Mounts: [{ Type: 'volume', Name: 'nod-workspace-synthetic', Destination: '/workspace' }],
+    Mounts: [{ Type: 'volume', Name: 'mute-workspace-synthetic', Destination: '/workspace' }],
     HostConfig: { Privileged: true, NetworkMode: 'host' },
     State: { Running: true },
   };
@@ -4577,7 +4577,7 @@ test('runtime replaces owned containers even with unchanged images and retains t
     args,
   );
   assert.equal(calls.at(-1)[0], 'run');
-  assert.ok(calls.at(-1).includes('nod-workspace-synthetic:/workspace'));
+  assert.ok(calls.at(-1).includes('mute-workspace-synthetic:/workspace'));
   for (const changed of [
     { ...current, Config: { Labels: {} } },
     { ...current, Mounts: [{ Type: 'volume', Name: 'other-data', Destination: '/workspace' }] },
@@ -5130,7 +5130,7 @@ state = json.load(original_open(state_path))
 manifest = json.load(original_open(os.path.join(root, 'manifest.json')))
 def mapped(path):
     path = os.fspath(path)
-    for prefix in ['/opt/nod-assets/', '/var/lib/nod/', '/var/log/']:
+    for prefix in ['/opt/mute-assets/', '/var/lib/nod/', '/var/log/']:
         if path.startswith(prefix): return os.path.join(root, path[len(prefix):])
     if path == '/var/lib/nod': return root
     raise RuntimeError('Unexpected fixture path')
@@ -5222,7 +5222,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
       const root = await mkdtemp(join(tmpdir(), 'nod-computer-ready-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const names = computerNames(root);
-      const identity = names.workspace.slice('nod-workspace-'.length);
+      const identity = names.workspace.slice('mute-workspace-'.length);
       const signal = new AbortController();
       const windows = outcome.startsWith('windows-') ? await windowsImageFixture(t) : undefined;
       if (windows) {
@@ -6018,7 +6018,7 @@ test('local test installs refuse normal apps and cannot reuse or follow foreign 
     JSON.stringify({
       name: 'nod-setup-test',
       productName: 'nod Setup Test',
-      nodBuild: { testProfile: true },
+      muteBuild: { testProfile: true },
     }),
   );
   await validateTestApplication(application);

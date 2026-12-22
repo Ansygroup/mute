@@ -28,7 +28,7 @@ export function BugReportCard({
 }) {
   const ownerId = useSyncExternalStore(sessionStore.subscribe, sessionStore.getSnapshot).session
     ?.user?.id;
-  const reportKey = `nod.feedback.report.${ownerId ?? ''}` as const;
+  const reportKey = `mute.feedback.report.${ownerId ?? ''}` as const;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [receipt, setReceipt] = useState<FeedbackReceipt | null>(null);
   const [included, setIncluded] = useState(() => readUiPreference(reportKey) !== 'false');

@@ -180,7 +180,7 @@ function Workspace({
   useBrowserNotifications(session.user!.id, state);
   useSavedDateFormat();
   useBrowserTimeZone();
-  const [collapsed, setCollapsed] = useState(() => readUiPreference('nod.sidebar') !== 'expanded');
+  const [collapsed, setCollapsed] = useState(() => readUiPreference('mute.sidebar') !== 'expanded');
   const [toolbarActions, setToolbarActions] = useState<HTMLDivElement | null>(null);
   const [mobileActions, setMobileActions] = useState<HTMLDivElement | null>(null);
   const [mobileHeader, setMobileHeader] = useState(
@@ -218,7 +218,7 @@ function Workspace({
     navigate('/');
     if (notificationTarget)
       window.dispatchEvent(
-        new CustomEvent('nod:focus-message', {
+        new CustomEvent('mute:focus-message', {
           detail: { messageId: notificationTarget.messageId },
         }),
       );
@@ -231,13 +231,13 @@ function Workspace({
         navigate('/');
       }
     };
-    window.addEventListener('nod:focus-message', focusMessage);
-    return () => window.removeEventListener('nod:focus-message', focusMessage);
+    window.addEventListener('mute:focus-message', focusMessage);
+    return () => window.removeEventListener('mute:focus-message', focusMessage);
   }, [state]);
   const hasMessages = state ? state.messages.length > 0 : null;
   useEffect(() => {
     if (hasMessages !== null)
-      writeUiPreference('nod.chat-layout', hasMessages ? 'conversation' : 'welcome');
+      writeUiPreference('mute.chat-layout', hasMessages ? 'conversation' : 'welcome');
   }, [hasMessages]);
   const [entering, setEntering] = useState(true);
   useEffect(() => {
@@ -257,7 +257,7 @@ function Workspace({
     ]);
   }, []);
   useEffect(() => {
-    writeUiPreference('nod.sidebar', collapsed ? 'collapsed' : 'expanded');
+    writeUiPreference('mute.sidebar', collapsed ? 'collapsed' : 'expanded');
   }, [collapsed]);
   function toggleSidebar() {
     setCollapsed((value) => !value);
@@ -428,8 +428,8 @@ function BrowserNotificationWindow({
         navigate('/');
       }
     };
-    window.addEventListener('nod:focus-message', focusMessage);
-    return () => window.removeEventListener('nod:focus-message', focusMessage);
+    window.addEventListener('mute:focus-message', focusMessage);
+    return () => window.removeEventListener('mute:focus-message', focusMessage);
   }, [onFocusMessage]);
   return <BrowserWindow />;
 }
@@ -449,7 +449,7 @@ function AuthenticatedApp({
   feedbackRequest: number;
   onFeedbackHandled(): void;
 }) {
-  const feedbackDiscoveryKey = `nod.feedback.discovery.${session.user!.id}` as const;
+  const feedbackDiscoveryKey = `mute.feedback.discovery.${session.user!.id}` as const;
   const [feedbackDiscovery, setFeedbackDiscovery] = useState(
     () => readUiPreference(feedbackDiscoveryKey) === 'pending',
   );
@@ -505,8 +505,8 @@ function AuthenticatedApp({
       const detail = (event as CustomEvent<{ source?: unknown }>).detail;
       if (detail?.source !== 'memory') setMemorySource(false);
     };
-    window.addEventListener('nod:focus-message', focus);
-    return () => window.removeEventListener('nod:focus-message', focus);
+    window.addEventListener('mute:focus-message', focus);
+    return () => window.removeEventListener('mute:focus-message', focus);
   }, []);
   const [finishingOnboarding, setFinishingOnboarding] = useState(false);
   const onboarding =
@@ -695,7 +695,7 @@ function AuthenticatedApp({
                 onOpenSource={(messageId) => {
                   setMemorySource(true);
                   window.dispatchEvent(
-                    new CustomEvent('nod:focus-message', {
+                    new CustomEvent('mute:focus-message', {
                       detail: { messageId, source: 'memory' },
                     }),
                   );

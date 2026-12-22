@@ -1,11 +1,11 @@
-name: nod-server
+name: mute-server
 
 services:
   server:
     build:
       context: ../..
       dockerfile: deployment/self-host/Dockerfile
-    image: nod-server:${MUTE_IMAGE_TAG:-local}
+    image: mute-server:${MUTE_IMAGE_TAG:-local}
     restart: unless-stopped
     init: true
     env_file: ${MUTE_ENV_FILE:-.env}
@@ -20,8 +20,8 @@ services:
       MUTE_VAULT_KEY: ${MUTE_VAULT_KEY:?Run sh setup.sh first}
       DATABASE_URL: ${DATABASE_URL:-postgresql://nod:${MUTE_POSTGRES_PASSWORD:?Run sh setup.sh first}@postgres:5432/nod}
       DOCKER_HOST: tcp://runtime:2375
-      WORKSPACE_CONTAINER: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
-      BROWSER_CONTAINER: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
+      WORKSPACE_CONTAINER: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
+      BROWSER_CONTAINER: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
     ports:
       - '${MUTE_BIND_ADDRESS:-127.0.0.1}:${PORT:-4310}:${PORT:-4310}'
     volumes:
@@ -73,8 +73,8 @@ services:
     init: true
     command: ['node', '/app/docker-proxy.mjs']
     environment:
-      WORKSPACE_CONTAINER: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
-      BROWSER_CONTAINER: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
+      WORKSPACE_CONTAINER: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
+      BROWSER_CONTAINER: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./docker-proxy.mjs:/app/docker-proxy.mjs:ro
@@ -89,9 +89,9 @@ services:
     build:
       context: ../..
       dockerfile: Dockerfile.browser
-    image: nod-browser:${MUTE_IMAGE_TAG:-local}
-    container_name: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
-    hostname: nod-browser
+    image: mute-browser:${MUTE_IMAGE_TAG:-local}
+    container_name: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
+    hostname: mute-browser
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
@@ -122,8 +122,8 @@ services:
     build:
       context: ../..
       dockerfile: Dockerfile.workspace
-    image: nod-workspace:${MUTE_IMAGE_TAG:-local}
-    container_name: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
+    image: mute-workspace:${MUTE_IMAGE_TAG:-local}
+    container_name: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
@@ -141,13 +141,13 @@ services:
     command: ['sleep', 'infinity']
 
   workspace-network:
-    image: nod-workspace:${MUTE_IMAGE_TAG:-local}
+    image: mute-workspace:${MUTE_IMAGE_TAG:-local}
     pull_policy: never
     dns: [1.1.1.1, 8.8.8.8]
     user: root
     restart: unless-stopped
     init: true
-    entrypoint: /usr/local/bin/nod-workspace-network
+    entrypoint: /usr/local/bin/mute-workspace-network
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
     security_opt: [no-new-privileges:true]

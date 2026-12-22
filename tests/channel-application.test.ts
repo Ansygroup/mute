@@ -10,7 +10,7 @@ import pg from 'pg';
 import { createChannelSettings } from '../src/server/channel-settings.ts';
 import { createChannelSessionStore } from '../src/server/channel-session.ts';
 import { createChatSdkSetupVerifier } from '../src/providers/chat-sdk/settings.ts';
-import { createWhatsAppLinkedTransport, nodMessageId } from '../src/providers/chat-sdk/whatsapp.ts';
+import { createWhatsAppLinkedTransport, muteMessageId } from '../src/providers/chat-sdk/whatsapp.ts';
 import type { ApplicationAdapters } from '../src/server/composition.ts';
 import type { MessagingTransport } from '../src/ports/messaging.ts';
 import type { SpeechProvider } from '../src/ports/speech.ts';
@@ -1980,7 +1980,7 @@ test(
           [lid],
         );
         assert.ok(whatsappReplies.every((item) => item.jid === lid));
-        const sentBeforeRelink = nodMessageId();
+        const sentBeforeRelink = muteMessageId();
         await pool.query(
           `UPDATE channel_outbox SET provider_message_ids=provider_message_ids||$2::text
            WHERE $1=ANY(provider_message_ids)`,
@@ -1993,7 +1993,7 @@ test(
         whatsapp.emit('messages.upsert', {
           type: 'notify',
           messages: [
-            quoting('quotes-other-nod', nodMessageId()),
+            quoting('quotes-other-nod', muteMessageId()),
             quoting('quotes-earlier-reply', sentBeforeRelink),
             quoting('quotes-reply', replied[0].id),
           ],

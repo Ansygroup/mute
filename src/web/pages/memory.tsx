@@ -1275,7 +1275,7 @@ export function Memory({
         selection: selectionRef.current ?? null,
         detailsOpen: panel?.querySelector<HTMLDetailsElement>('.memory-provenance')?.open ?? false,
       });
-    else window.dispatchEvent(new CustomEvent('nod:focus-message', { detail: { messageId } }));
+    else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
   }
   useEffect(() => {
     onDirtyChange?.(dirty || saving > 0 || exporting);

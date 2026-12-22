@@ -19,7 +19,7 @@ import { pathToFileURL } from 'node:url';
 import { estimateTokens } from '@earendil-works/pi-coding-agent';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 const CHARS_PER_TOKEN = 4;
 const minimumReduction = 0.4;
@@ -130,7 +130,7 @@ export async function measureShape(source: Fixture, sectionChars: number): Promi
   const rows: Row[] = [];
 
   for (const request of source.requests) {
-    const tool = nodTools(turnFor(document, request.request)).find(
+    const tool = muteTools(turnFor(document, request.request)).find(
       (candidate) => candidate.name === 'workspace_read',
     );
     if (!tool) throw new Error('workspace_read is not a tool');

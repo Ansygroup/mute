@@ -429,7 +429,7 @@ const dom=new JSDOM('<!doctype html>',{url:'https://app.example/onboarding'});
 Object.assign(globalThis,{window:dom.window,document:dom.window.document});
 const calls=[];const captured=[];let resolveFirst;let accepted=0;let nativeFallback=false;let nativeMarker=false;
 const first=new Promise(resolve=>{resolveFirst=resolve});
-window.nodDesktop={
+window.muteDesktop={
  getSettings:async()=>({}),
  takeAppOpening(consented,distinctId){
   calls.push({consented,distinctId});

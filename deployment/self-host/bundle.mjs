@@ -40,7 +40,7 @@ const images = await Promise.all(
 const architecture = images[0].architecture;
 if (images.some((image) => image.architecture !== architecture))
   throw new Error('All images must have the same native architecture.');
-const name = `nod-server-linux-${architecture}`;
+const name = `mute-server-linux-${architecture}`;
 const bundle = join(output, name);
 await mkdir(output, { recursive: true, mode: 0o700 });
 await mkdir(bundle, { mode: 0o700 });

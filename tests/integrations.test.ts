@@ -2929,7 +2929,7 @@ test('a refused broker request keeps the broker status and only known codes', as
     t: TestContext,
     respond: (path: string, body: Record<string, unknown>, signal: AbortSignal) => Response,
   ) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-connect-refusal-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-connect-refusal-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const proxy = createComposioProxy({
       dataRoot: root,
@@ -6967,7 +6967,7 @@ test(
           const openerFailure = new Error('Synthetic desktop opener failure.');
           let opened = 0;
           if (outcome === 'opener-failed')
-            Object.defineProperty(dom.window, 'nodDesktop', {
+            Object.defineProperty(dom.window, 'muteDesktop', {
               configurable: true,
               value: {
                 async openExternal() {
@@ -7094,7 +7094,7 @@ test(
               await restarting;
               root.unmount();
             });
-            Reflect.deleteProperty(dom.window, 'nodDesktop');
+            Reflect.deleteProperty(dom.window, 'muteDesktop');
           }
         });
     } finally {

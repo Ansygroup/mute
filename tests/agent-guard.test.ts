@@ -35,7 +35,7 @@ import { createDocumentation } from '../src/server/documentation.ts';
 import { coreSkills, forgetSentMemory, unsentMemory } from '../src/runtime/prompt.ts';
 import type { MemoryBrief } from '../src/ports/memory-recall.ts';
 import { localResultTimes } from '../src/runtime/time-context.ts';
-import { memoryActions, nodActions, toolDefinitions } from '../src/runtime/tools.ts';
+import { memoryActions, muteActions, toolDefinitions } from '../src/runtime/tools.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
 import {
   inlineAppResult,
@@ -3236,7 +3236,7 @@ test('proactive work has no write routes and cannot send model text', async () =
             /unavailable in proactive/,
           );
         }
-        for (const action of [...memoryActions, ...nodActions]) {
+        for (const action of [...memoryActions, ...muteActions]) {
           if (reads.includes(action)) continue;
           await assert.rejects(
             options.runTool(

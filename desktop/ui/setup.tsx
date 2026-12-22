@@ -67,7 +67,7 @@ type Desktop = StartupFeedbackDesktop & {
   onPreferences(listener: (preferences: Preferences) => void): (() => void) | undefined;
 };
 
-const desktop = (window as Window & { nodDesktop?: Desktop }).nodDesktop;
+const desktop = (window as Window & { muteDesktop?: Desktop }).muteDesktop;
 const parameters = new URLSearchParams(location.search);
 const firstSetup = parameters.get('firstSetup') === 'true';
 document.documentElement.dataset.theme = window.matchMedia?.('(prefers-color-scheme: dark)').matches

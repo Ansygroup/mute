@@ -175,7 +175,7 @@ const rendererSecurity = {
 };
 const testInstall =
   app.isPackaged &&
-  JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8')).nodBuild?.testProfile ===
+  JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8')).muteBuild?.testProfile ===
     true;
 const appName = testInstall ? 'mute Setup Test' : 'Mute';
 app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'mute' : appName);
@@ -912,7 +912,7 @@ async function notifyAssistantMessage(message, threadId) {
     const focus = () => {
       if (quitting || window.isDestroyed() || status.phase !== 'ready') return;
       window.webContents.send(
-        'nod:focus-message',
+        'mute:focus-message',
         (remoteConnection || engine) === sourceEngine ? { threadId, messageId: message.id } : null,
       );
     };
@@ -1532,18 +1532,18 @@ function deliverFeedbackRequest(window) {
   window.webContents.send('nod:feedback:open');
 }
 
-function buildIdentity(nodBuild) {
+function buildIdentity(muteBuild) {
   return {
-    appRelease: typeof nodBuild?.source === 'string' ? nodBuild.source : null,
-    appModified: typeof nodBuild?.modified === 'boolean' ? nodBuild.modified : null,
+    appRelease: typeof muteBuild?.source === 'string' ? muteBuild.source : null,
+    appModified: typeof muteBuild?.modified === 'boolean' ? muteBuild.modified : null,
   };
 }
 
 async function feedbackContext() {
-  const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+  const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   return {
     appVersion: app.getVersion(),
-    ...buildIdentity(nodBuild),
+    ...buildIdentity(muteBuild),
     development: !app.isPackaged,
     source: 'desktop',
     platform: `${process.platform}-${process.arch}`,
@@ -1714,7 +1714,7 @@ async function captureNativeAnalytics({
 }) {
   try {
     const route = event === 'server_connection_verified' ? '/server' : '/onboarding';
-    const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+    const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
     const saved = await settings.get();
     if (saved.welcome?.usageData === false) deferAppOpening();
     if (appOpeningDeferred) return false;
@@ -1733,7 +1733,7 @@ async function captureNativeAnalytics({
         timestamp: new Date(openedAt).toISOString(),
         properties: {
           analytics_schema: posthogConfig.schemaVersion,
-          environment: analyticsEnvironment(nodBuild),
+          environment: analyticsEnvironment(muteBuild),
           surface: 'desktop',
           app_version: app.getVersion(),
           ...properties,
@@ -2053,7 +2053,7 @@ async function startRemote(connection) {
   welcomePassed = true;
   const id = createHash('sha256').update(`${connected.url}\0${connected.owner}`).digest('hex');
   const directory = join(app.getPath('userData'), 'profiles', 'servers', id);
-  clientPartition = `persist:nod-server-${id}`;
+  clientPartition = `persist:mute-server-${id}`;
   configureAppSession();
   appPreferences = createAppPreferencesStore(join(directory, 'preferences.json'), {
     request: (path, options) => engineRequest(path, options),
@@ -3253,12 +3253,12 @@ async function startEngine({ database, signal }) {
     pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
   );
   const containers = computerNames(profileRoot);
-  const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+  const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   const tracesToken =
-    typeof nodBuild?.tracesToken === 'string' ? nodBuild.tracesToken : process.env.MUTE_TRACES_TOKEN;
+    typeof muteBuild?.tracesToken === 'string' ? muteBuild.tracesToken : process.env.MUTE_TRACES_TOKEN;
   if (tracesToken) knownSecrets.add(tracesToken);
   const analytics = await analyticsConfiguration().catch(() => ({ enabled: false }));
-  const build = buildIdentity(nodBuild);
+  const build = buildIdentity(muteBuild);
   const started = Date.now();
   const environment = {
     ...baseEnvironment(),
@@ -3278,7 +3278,7 @@ async function startEngine({ database, signal }) {
     MUTE_DESKTOP_OWNER_ID: owner,
     MUTE_DESKTOP_AUTH_TOKEN: authToken,
     MUTE_ANALYTICS_ENABLED: String(!testInstall && analytics.enabled),
-    MUTE_ANALYTICS_ENVIRONMENT: analyticsEnvironment(nodBuild),
+    MUTE_ANALYTICS_ENVIRONMENT: analyticsEnvironment(muteBuild),
     MUTE_PUBLIC_URL: engineOrigin,
     MUTE_DATA_ROOT: profileRoot,
     MUTE_WEB_ROOT: join(engineRoot, 'dist', 'web'),
@@ -3303,7 +3303,7 @@ async function startEngine({ database, signal }) {
   });
   engine = child;
   child.on('message', (message) => {
-    if (engine === child && message?.type === 'nod-ready' && message.port === port) {
+    if (engine === child && message?.type === 'mute-ready' && message.port === port) {
       engineBound = true;
       deadline = Date.now() + 120_000;
     }
@@ -3323,7 +3323,7 @@ async function startEngine({ database, signal }) {
       engine === child &&
       !closingEngine &&
       !quitting &&
-      message?.type === 'nod-working' &&
+      message?.type === 'mute-working' &&
       typeof message.working === 'boolean'
     )
       stayAwake(message.working);
@@ -3673,14 +3673,14 @@ else {
         }
       }
       if (app.isPackaged && !testInstall && ['darwin', 'win32'].includes(process.platform)) {
-        const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+        const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
         const windows = process.platform === 'win32';
         if (windows)
           await clearInstalledWindowsUpdates(windowsUpdates, app.getVersion()).catch(() => {});
         updateSource = createUpdateSource({
           // Only an address on the host this build trusts. An installer can write this field into
           // The bundle, and upstream's installers wrote n8n's webhook into it.
-          sourceUrl: trustedUpdateSource(nodBuild?.updateSourceUrl),
+          sourceUrl: trustedUpdateSource(muteBuild?.updateSourceUrl),
           fetch: chromiumFetch,
         });
         updates = createDesktopUpdater({

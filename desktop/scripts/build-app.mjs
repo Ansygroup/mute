@@ -144,7 +144,7 @@ else {
   if (!(await readRuntimeRelease(engine)))
     throw new Error('The packaged runtime release is missing.');
 }
-configuration.nodBuild = {
+configuration.muteBuild = {
   source: await sourceRevision(),
   builtAt: new Date().toISOString(),
   modified: Boolean(await run('/usr/bin/git', ['-C', root, 'status', '--porcelain'])),
@@ -335,7 +335,7 @@ await writeFile(
     {
       url: `https://github.com/${repository}/releases/download/mute-v${version}/${update.file}`,
       name: `Mute ${version}`,
-      pub_date: configuration.nodBuild.builtAt.replace(/\.\d{3}Z$/, 'Z'),
+      pub_date: configuration.muteBuild.builtAt.replace(/\.\d{3}Z$/, 'Z'),
     },
     null,
     2,

@@ -6964,7 +6964,7 @@ async function notificationPage(t: import('node:test').TestContext) {
     focus: (value: boolean) => (focused = value),
     visible: (value: boolean) => (visible = value),
     focusCalls: () => focusCalls,
-    native: (bridge: unknown) => Reflect.set(dom.window, 'nodDesktop', bridge),
+    native: (bridge: unknown) => Reflect.set(dom.window, 'muteDesktop', bridge),
     async render(element: import('react').ReactNode) {
       await act(async () => root.render(element));
     },
@@ -7065,7 +7065,7 @@ test('browser notification delivery preserves owner consent, hides reply content
   assert.equal(JSON.stringify(f.notifications.at(-1)).includes(message.text), false);
   assert.equal(new URL(f.notifications.at(-1)!.options.icon!).origin, f.window.location.origin);
   const targets: unknown[] = [];
-  f.window.addEventListener('nod:focus-message', (event) =>
+  f.window.addEventListener('mute:focus-message', (event) =>
     targets.push((event as CustomEvent).detail),
   );
   f.notifications.at(-1)!.onclick?.();
@@ -7361,7 +7361,7 @@ test('browser notification support requires shared locking before asking for per
   const { browserNotificationStatus, deliverBrowserNotification, setBrowserNotifications } =
     await import('../src/web/lib/browser-notifications.ts');
   const locks = f.window.navigator.locks;
-  f.window.localStorage.setItem(`nod.browser-notifications.${f.owner()}`, 'enabled');
+  f.window.localStorage.setItem(`mute.browser-notifications.${f.owner()}`, 'enabled');
   Object.defineProperty(f.window.navigator, 'locks', { configurable: true, value: undefined });
   await f.render(f.createElement(BrowserNotificationSettings, { ownerId: f.owner() }));
   assert.equal(browserNotificationStatus(f.owner()).available, false);
@@ -7626,7 +7626,7 @@ test('browser notifications honor queued cross-tab revocations without cancellin
     f.act(async () =>
       f.window.dispatchEvent(
         new f.window.StorageEvent('storage', {
-          key: `nod.browser-notifications.${owner}`,
+          key: `mute.browser-notifications.${owner}`,
           oldValue: 'enabled',
           newValue: 'disabled',
           storageArea: f.window.localStorage,
@@ -7663,7 +7663,7 @@ test('browser notifications honor queued cross-tab revocations without cancellin
   await render();
   assert.equal(f.notifications.length, 4);
   const queuedReply = f.notifications[3]!;
-  assert.equal(f.window.localStorage.getItem(`nod.browser-notifications.${f.owner()}`), 'enabled');
+  assert.equal(f.window.localStorage.getItem(`mute.browser-notifications.${f.owner()}`), 'enabled');
   await revoke(f.owner());
   assert.equal(browserNotificationStatus(f.owner()).enabled, true);
   assert.equal(confirmation.visible, false);
@@ -7714,7 +7714,7 @@ test('browser notifications remain revoked when persisting permission reconcilia
   f.setPermission('granted');
   await setBrowserNotifications(f.owner(), true);
   f.setPermission('default');
-  const key = `nod.browser-notifications.${f.owner()}`;
+  const key = `mute.browser-notifications.${f.owner()}`;
   const prototype = Object.getPrototypeOf(f.window.localStorage) as Storage;
   const originalSetItem = prototype.setItem;
   const setItem = t.mock.method(
@@ -7774,7 +7774,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
     },
   };
   const window = {
-    nodDesktop: bridge as typeof bridge | undefined,
+    muteDesktop: bridge as typeof bridge | undefined,
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
@@ -7793,7 +7793,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
   const [first, simultaneous] = await Promise.all([capture.capture(), capture.capture()]);
   assert.equal(captures, 1);
   assert.equal(first?.type, 'image/jpeg');
-  assert.equal(first?.name, 'nod-screenshot.jpg');
+  assert.equal(first?.name, 'mute-screenshot.jpg');
   assert.deepEqual(
     new Uint8Array(await simultaneous!.arrayBuffer()),
     new Uint8Array([255, 216, 255, 217]),
@@ -7812,7 +7812,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
   const otherOwner = createFeedbackCapture('capture-owner-two');
   assert.ok(await otherOwner.capture());
   assert.equal(captures, 2);
-  writeFeedbackPending('nod.feedback.pending.capture-pending-owner', randomUUID());
+  writeFeedbackPending('mute.feedback.pending.capture-pending-owner', randomUUID());
   assert.equal(await createFeedbackCapture('capture-pending-owner').capture(), null);
   assert.equal(captures, 2);
   await saveFeedbackDraft('capture-owner-one', null);
@@ -7824,7 +7824,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
   assert.equal(await capture.capture(), null);
   assert.equal(await capture.capture(), null);
   assert.equal(captures, 4);
-  window.nodDesktop = undefined;
+  window.muteDesktop = undefined;
   Object.defineProperty(globalThis, 'indexedDB', {
     configurable: true,
     get() {

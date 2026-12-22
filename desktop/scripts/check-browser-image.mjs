@@ -11,8 +11,8 @@ import { createContainerBrowserComputer } from '../../src/providers/container-br
 const execute = promisify(execFile);
 const run = async (args) =>
   (await execute('docker', args, { timeout: 30_000, maxBuffer: 32 * 1024 })).stdout.trim();
-const name = `nod-browser-build-${randomUUID()}`;
-const dataRoot = await mkdtemp(join(tmpdir(), 'nod-browser-build-'));
+const name = `mute-browser-build-${randomUUID()}`;
+const dataRoot = await mkdtemp(join(tmpdir(), 'mute-browser-build-'));
 const computer = createContainerBrowserComputer({ dataRoot, container: name });
 try {
   await run([
@@ -67,7 +67,7 @@ try {
     name,
     'node',
     '-e',
-    'const fs=require("node:fs");for(const p of ["/Users","/opt/nod-assets","/var/run/docker.sock"])if(fs.existsSync(p))process.exit(1);if(Object.keys(process.env).some(k=>!["PATH","HOSTNAME","HOME","NODE_VERSION","YARN_VERSION"].includes(k)))process.exit(1)',
+    'const fs=require("node:fs");for(const p of ["/Users","/opt/mute-assets","/var/run/docker.sock"])if(fs.existsSync(p))process.exit(1);if(Object.keys(process.env).some(k=>!["PATH","HOSTNAME","HOME","NODE_VERSION","YARN_VERSION"].includes(k)))process.exit(1)',
   ]);
   const thread = randomUUID();
   const result = await computer.act(thread, { action: 'open', url: 'https://example.com' });

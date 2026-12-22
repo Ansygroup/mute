@@ -31,7 +31,7 @@ import {
   projectTaskContext,
 } from '../src/server/project-brief.ts';
 import { firstInstruction } from '../src/runtime/prompt.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 import type { Turn } from '../src/runtime/turn.ts';
 import { reviewCount, reviewFinish, reviewWork } from '../src/server/project-review.ts';
 import { useProjectMemory } from '../src/server/task-handoff.ts';
@@ -1029,7 +1029,7 @@ describe('project brief', () => {
         pause: async () => true,
         confirm: async (result: unknown) => result,
       }) as unknown as Turn;
-    const names = (project?: string) => nodTools(turn(project)).map((tool) => tool.name);
+    const names = (project?: string) => muteTools(turn(project)).map((tool) => tool.name);
     assert.ok(names('alpha').includes('project_memory'), 'reading and writing are both available');
     assert.ok(!names('alpha').includes('code_graph'), 'the code graph still follows the loop');
     assert.ok(!names().includes('project_memory'), 'a task outside a project gets no memory tool');

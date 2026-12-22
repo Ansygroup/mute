@@ -1,4 +1,4 @@
-name: nod-local
+name: mute-local
 # The defaults below fit a machine of 8 GB or less: the browser gets 1536m, which is the ceiling
 # that turns its two-session mode on, and the workspace gets 2 GB. Raise MUTE_BROWSER_MEMORY and
 # MUTE_WORKSPACE_MEMORY on a bigger machine. pnpm start works the ceilings out from the Docker
@@ -24,8 +24,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.browser
-    container_name: nod-browser
-    hostname: nod-browser
+    container_name: mute-browser
+    hostname: mute-browser
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
@@ -56,8 +56,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.workspace
-    image: nod-local-workspace
-    container_name: nod-workspace
+    image: mute-local-workspace
+    container_name: mute-workspace
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
@@ -75,13 +75,13 @@ services:
         restart: true
     command: ['sleep', 'infinity']
   workspace-network:
-    image: nod-local-workspace
+    image: mute-local-workspace
     restart: unless-stopped
     pull_policy: never
     dns: [1.1.1.1, 8.8.8.8]
     user: root
     init: true
-    entrypoint: /usr/local/bin/nod-workspace-network
+    entrypoint: /usr/local/bin/mute-workspace-network
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
     security_opt: [no-new-privileges:true]
@@ -104,7 +104,7 @@ services:
     # FREELLMAPI_BASE_URL, http://freellmapi:3001/v1 from inside this compose.
     image: ghcr.io/tashfeenahmed/freellmapi:latest
     profiles: [freellmapi]
-    container_name: nod-freellmapi
+    container_name: mute-freellmapi
     restart: unless-stopped
     environment:
       NODE_ENV: production

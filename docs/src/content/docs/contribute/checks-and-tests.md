@@ -176,7 +176,7 @@ CI runs it with the other tests whenever a change reaches the code it imports. C
 
 ## Manual acceptance harness
 
-[`scripts/e2e-nod.ts`](https://github.com/Ansygroup/mute/blob/main/scripts/e2e-nod.ts) runs manual scenarios with a configured model key, disposable local database schema, and isolated browser and workspace containers. The harness supplies memory and classification curators. Its onboarding and trust reviews use the selected model at `medium`, as production does, or the model's first advertised level if it doesn't support `medium`. You can check typed approval, decline, and expiry through the configured application path. Without a `nod-workspace` container, set `MUTE_E2E_NETWORK` to a Docker network you created for the harness and `MUTE_E2E_WORKSPACE_IMAGE` to a workspace image, such as `nod-eval-workspace:latest`. Automated tests use synthetic curators and actions. They never call a live model or connected account.
+[`scripts/e2e-nod.ts`](https://github.com/Ansygroup/mute/blob/main/scripts/e2e-nod.ts) runs manual scenarios with a configured model key, disposable local database schema, and isolated browser and workspace containers. The harness supplies memory and classification curators. Its onboarding and trust reviews use the selected model at `medium`, as production does, or the model's first advertised level if it doesn't support `medium`. You can check typed approval, decline, and expiry through the configured application path. Without a `mute-workspace` container, set `MUTE_E2E_NETWORK` to a Docker network you created for the harness and `MUTE_E2E_WORKSPACE_IMAGE` to a workspace image, such as `mute-eval-workspace:latest`. Automated tests use synthetic curators and actions. They never call a live model or connected account.
 
 ## Mac guest protection
 
@@ -215,7 +215,7 @@ Leave out tautological tests, mocks that return what they were told, and tests o
 The workspace image includes [RTK](https://github.com/rtk-ai/rtk), which shortens command output for the model. This check measures its savings and confirms that exports and file searches stay unfiltered. It runs 15 synthetic cases in disposable containers with networking off. It doesn't call a model or a connected account.
 
 ```sh title="Terminal"
-docker build -f Dockerfile.workspace -t nod-eval-workspace:latest .
+docker build -f Dockerfile.workspace -t mute-eval-workspace:latest .
 pnpm exec tsx scripts/eval-rtk.ts --smoke
 ```
 

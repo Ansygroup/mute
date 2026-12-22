@@ -37,7 +37,7 @@ test('the local launcher starts the bridge in this container, with no docker', (
 
 test('the container launcher still goes through docker exec', () => {
   captured.length = 0;
-  const processes = containerBridgeProcess(launcher(), 'nod-browser');
+  const processes = containerBridgeProcess(launcher(), 'mute-browser');
   assert.throws(() => processes.launch(), /stops before a process starts/);
   assert.throws(() => processes.launchPersistent(), /stops before a process starts/);
   assert.equal(captured.length > 0, true, 'the bridge is started');

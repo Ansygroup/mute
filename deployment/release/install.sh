@@ -115,11 +115,11 @@ check_app() {
   [ "$(field "$info" CFBundleShortVersionString string)" = "$version" ] || fail 'The Mute app version does not match the release.'
   [ "$(field "$info" LSMinimumSystemVersion string)" = "$minimum" ] || fail 'The Mute system requirement does not match the release.'
   [ "$(field "$package" version string)" = "$version" ] || fail 'The Mute package version does not match the release.'
-  [ "$(field "$package" nodBuild.source string)" = "$source" ] || fail 'The Mute app source does not match the release.'
-  [ "$(field "$package" nodBuild.modified bool)" = false ] || fail 'The Mute app was not built from a clean release.'
+  [ "$(field "$package" muteBuild.source string)" = "$source" ] || fail 'The Mute app source does not match the release.'
+  [ "$(field "$package" muteBuild.modified bool)" = false ] || fail 'The Mute app was not built from a clean release.'
   if [ -n "$update_source" ]; then
-    [ "$(field "$package" nodBuild.updateSourceUrl string)" = "$update_source" ] || fail 'The Mute update service does not match.'
-  elif plutil -extract nodBuild.updateSourceUrl raw -o - "$package" >/dev/null 2>&1; then
+    [ "$(field "$package" muteBuild.updateSourceUrl string)" = "$update_source" ] || fail 'The Mute update service does not match.'
+  elif plutil -extract muteBuild.updateSourceUrl raw -o - "$package" >/dev/null 2>&1; then
     fail 'The Mute update service does not match.'
   fi
   file -b "$candidate/Contents/MacOS/nod" | grep -q "Mach-O 64-bit executable $machine_arch" || fail 'The Mute app architecture does not match this Mac.'

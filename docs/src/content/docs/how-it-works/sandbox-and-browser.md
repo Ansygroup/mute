@@ -50,7 +50,7 @@ The tools use the thread's Linux workspace path on every host, including Windows
 - Commands run as the unprivileged `node` user, without sudo.
 - Bash gets no host environment. It sets the owner's `TZ` when known.
 - No workspace file is loaded as instructions.
-- `nod-ready` reports which tools and Python packages are installed, free disk space in the workspace and `/home/node`, the container's limits and whether the npm and PyPI registries are reachable, with next steps for anything missing. It changes nothing; `--offline` skips the internet check and `--json` prints JSON.
+- `mute-ready` reports which tools and Python packages are installed, free disk space in the workspace and `/home/node`, the container's limits and whether the npm and PyPI registries are reachable, with next steps for anything missing. It changes nothing; `--offline` skips the internet check and `--json` prints JSON.
 
 Both the workspace and browser containers drop all capabilities, set `no-new-privileges` and have these limits:
 
@@ -94,7 +94,7 @@ Pi writes truncated output, codemode files and images, and extracted web PDFs to
 
 ## Connected CLIs
 
-Each connected CLI runs as its own Linux user, derived from its path ID, in group `nod-connected`. Before each run, the supervisor installs the CLI's declared source into `/var/tmp/nod-cli-<path id>`, a folder only that user can open, if it's missing. It refuses an install folder or executable that another user can write, and refuses to run if another CLI's install belongs to the same user. So one CLI can't change another's install or read its token.
+Each connected CLI runs as its own Linux user, derived from its path ID, in group `mute-connected`. Before each run, the supervisor installs the CLI's declared source into `/var/tmp/mute-cli-<path id>`, a folder only that user can open, if it's missing. It refuses an install folder or executable that another user can write, and refuses to run if another CLI's install belongs to the same user. So one CLI can't change another's install or read its token.
 
 The CLI then runs with an environment built from scratch: a fixed `PATH`, a private temporary `HOME` and `XDG_CONFIG_HOME`, `LANG` and the connection's credential variables. Nothing comes from the sandbox user's files or environment, so a program the model plants never receives the token. See [MCP, APIs and CLIs](/connect/mcp-api-cli/).
 

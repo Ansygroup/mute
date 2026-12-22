@@ -1,6 +1,6 @@
 # A container per task
 
-Today the whole installation shares one workspace container, `nod-workspace`, started by
+Today the whole installation shares one workspace container, `mute-workspace`, started by
 `compose.yaml` with `command: ['sleep', 'infinity']`, and every thread and every task execs into it.
 A thread's tasks therefore share one network namespace and one writable root filesystem. The
 per-task limits added in #171 (`src/shared/task-limits.ts`) reached that container as environment
@@ -20,8 +20,8 @@ not the path the main agent runs on, and `MUTE_TASK_CONTAINERS=off` keeps the ol
 - `threadId` and `taskId`, both validated by `threadIdentity` (`src/ports/thread-identity.ts`).
 - The task's `TaskLimits` from `src/shared/task-limits.ts`: `network`, `paths` and an optional
   `seconds`, carried on `WorkspaceTask` in `src/ports/computer.ts`.
-- Configuration: the workspace image (`nod-local-workspace`), the tools volume
-  (`nod-local_workspace-tools`), the docker network a networked task joins (`nod-local_default`),
+- Configuration: the workspace image (`mute-local-workspace`), the tools volume
+  (`mute-local_workspace-tools`), the docker network a networked task joins (`mute-local_default`),
   and the host workspace root (`${MUTE_DATA_ROOT}/workspaces`). `WORKSPACE_IMAGE`,
   `WORKSPACE_TOOLS_VOLUME` and `WORKSPACE_NETWORK` override the first three.
 - The host clock, passed in, so the plan is deterministic and testable.
@@ -38,7 +38,7 @@ not the path the main agent runs on, and `MUTE_TASK_CONTAINERS=off` keeps the ol
 
 ## Rules
 
-1. One container per task, named `nod-task-<thread>-<task>-<hash8>`, where the hash is
+1. One container per task, named `mute-task-<thread>-<task>-<hash8>`, where the hash is
    `sha256(threadId, taskId)` cut to eight hex characters. Two tasks in one thread never share a
    container, and the same task always resolves to the same name.
 2. The network is decided at launch, not by environment. A task whose `TaskLimits.network` is false
@@ -121,7 +121,7 @@ nothing proves that `src/server/composition.ts` passes the adapters to the docke
 root, workdir, the `-e` flags, the read-only tools volume, the writable task home), the refusals,
 container reuse and replacement, the launch failure message, teardown order, forced teardown, the
 sweep and its failure log, the `MUTE_TASK_CONTAINERS=off` fallback, and the wiring itself: a task
-exec lands in `nod-task-…` with the task workdir, a container that is gone is created again and the
+exec lands in `mute-task-…` with the task workdir, a container that is gone is created again and the
 exec retried, and an ended task refuses more work. The 7 that need docker cover the effects a plan
 cannot prove: a quiet task cannot open a TCP connection or resolve a name, a browsing task can,
 `/etc` and the thread root refuse writes while the task folder, `shared` and `/home/task` accept

@@ -43,8 +43,8 @@ test('BROWSER_CONTAINER=local starts the bridge in this container, with no docke
 
 test('any other value keeps the container driver, and no value keeps the default', async () => {
   for (const env of [
-    { BROWSER_CONTAINER: 'nod-browser' },
-    { BROWSER_CONTAINER: 'nod-browser-second' },
+    { BROWSER_CONTAINER: 'mute-browser' },
+    { BROWSER_CONTAINER: 'mute-browser-second' },
     {},
   ]) {
     const outcome = await start(env);
