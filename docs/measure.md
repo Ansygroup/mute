@@ -48,37 +48,38 @@ The Verdict column carries one of seven words and nothing else: `pass`, `fail`, 
 
 Every row is one live-turn run against a real provider, measured from the send to the painted reply. A run with no real reply is recorded as one, so the count beside the time cannot be read as a pass.
 
-| When (UTC)        | main     | Provider | Model            | First reply | Settled | Replies that answered |
-| ----------------- | -------- | -------- | ---------------- | ----------- | ------- | --------------------- |
-| 2026-12-21T11:46Z | 2ffb8cc1 | google   | gemini-2.5-flash | 1936 ms     | 2138 ms | 3 of 3                |
-| 2026-12-21T12:03Z | 190c907f | google   | gemini-2.5-flash | 2274 ms     | 2477 ms | 3 of 3                |
-| 2026-12-21T12:13Z | 74925149 | google   | gemini-2.5-flash | 1837 ms     | 2040 ms | 3 of 3                |
-| 2026-12-21T12:40Z | 0527914c | google   | gemini-2.5-flash | 3459 ms     | 3661 ms | 3 of 3                |
-| 2026-12-21T13:09Z | 94a004a3 | google   | gemini-2.5-flash | 2061 ms     | 2264 ms | 3 of 3                |
-| 2026-12-21T13:46Z | 67d404cc | google   | gemini-2.5-flash | 2166 ms     | 2369 ms | 3 of 3                |
-| 2026-12-21T14:00Z | 805ad58c | google   | gemini-2.5-flash | 2383 ms     | 2585 ms | 3 of 3                |
-| 2026-12-21T15:27Z | d8a168a4 | google   | gemini-2.5-flash | 2776 ms     | 2978 ms | 3 of 3                |
-| 2026-12-21T15:40Z | cdd5c9df | google   | gemini-2.5-flash | 2754 ms     | 2957 ms | 3 of 3                |
-| 2026-12-21T16:05Z | 4218b9e1 | google   | gemini-2.5-flash | 2636 ms     | 2838 ms | 3 of 3                |
-| 2026-12-21T19:11Z | 1e730be5 | google   | gemini-2.5-flash | 6818 ms     | 7023 ms | 3 of 3                |
-| 2026-12-21T19:33Z | 67d453b9 | google   | gemini-2.5-flash | 2044 ms     | 2246 ms | 3 of 3                |
-| 2026-12-21T20:47Z | 561a5e9f | google   | gemini-2.5-flash | 3264 ms     | 3466 ms | 3 of 3                |
-| 2026-12-21T21:19Z | f71b5b26 | google   | gemini-2.5-flash | 4479 ms     | 4680 ms | 3 of 3                |
-| 2026-12-21T21:57Z | 8229241c | google   | gemini-2.5-flash | 5089 ms     | 5292 ms | 3 of 3                |
-| 2026-12-21T22:26Z | 05136034 | google   | gemini-2.5-flash | 3982 ms     | 4184 ms | 3 of 3                |
-| 2026-12-21T23:36Z | c0e0fb99 | google   | gemini-2.5-flash | 3951 ms     | 4155 ms | 3 of 3                |
-| 2026-12-21T23:57Z | 7d843096 | google   | gemini-2.5-flash | 5152 ms     | 5354 ms | 3 of 3                |
-| 2026-12-22T00:21Z | 21055868 | google   | gemini-2.5-flash | 2638 ms     | 2839 ms | 3 of 3                |
-| 2026-12-22T00:43Z | b97f8115 | google   | gemini-2.5-flash | 5441 ms     | 5644 ms | 3 of 3                |
-| 2026-12-22T01:22Z | cf3d6cce | google   | gemini-2.5-flash | 1947 ms     | 2149 ms | 3 of 3                |
-| 2026-12-22T01:52Z | 75ef27c8 | google   | gemini-2.5-flash | 3445 ms     | 3648 ms | 2 of 3                |
-| 2026-12-22T02:20Z | 88d2552b | google   | gemini-2.5-flash | 9170 ms     | 9372 ms | 3 of 3                |
-| 2026-12-22T03:26Z | 0e9fc084 | google   | gemini-2.5-flash | 9596 ms     | 9801 ms | 3 of 3                |
-| 2026-12-22T04:03Z | 8f680230 | google   | gemini-2.5-flash | 2145 ms     | 2354 ms | 3 of 3                |
-| 2026-12-22T04:58Z | e8eaa61a | google   | gemini-2.5-flash | 4776 ms     | 4979 ms | 3 of 3                |
-| 2026-12-22T05:22Z | 1c06b095 | google   | gemini-2.5-flash | 5592 ms     | 5873 ms | 3 of 3                |
-| 2026-12-22T05:46Z | f1d2f561 | google   | gemini-2.5-flash | 2568 ms     | 2771 ms | 3 of 3                |
-| 2026-12-22T11:30Z | c9774feb | google   | gemini-2.5-flash | 2273 ms     | 2476 ms | 3 of 3                |
+| When (UTC)        | main     | Provider | Model            | First reply | Settled  | Replies that answered |
+| ----------------- | -------- | -------- | ---------------- | ----------- | -------- | --------------------- |
+| 2026-12-21T11:46Z | 2ffb8cc1 | google   | gemini-2.5-flash | 1936 ms     | 2138 ms  | 3 of 3                |
+| 2026-12-21T12:03Z | 190c907f | google   | gemini-2.5-flash | 2274 ms     | 2477 ms  | 3 of 3                |
+| 2026-12-21T12:13Z | 74925149 | google   | gemini-2.5-flash | 1837 ms     | 2040 ms  | 3 of 3                |
+| 2026-12-21T12:40Z | 0527914c | google   | gemini-2.5-flash | 3459 ms     | 3661 ms  | 3 of 3                |
+| 2026-12-21T13:09Z | 94a004a3 | google   | gemini-2.5-flash | 2061 ms     | 2264 ms  | 3 of 3                |
+| 2026-12-21T13:46Z | 67d404cc | google   | gemini-2.5-flash | 2166 ms     | 2369 ms  | 3 of 3                |
+| 2026-12-21T14:00Z | 805ad58c | google   | gemini-2.5-flash | 2383 ms     | 2585 ms  | 3 of 3                |
+| 2026-12-21T15:27Z | d8a168a4 | google   | gemini-2.5-flash | 2776 ms     | 2978 ms  | 3 of 3                |
+| 2026-12-21T15:40Z | cdd5c9df | google   | gemini-2.5-flash | 2754 ms     | 2957 ms  | 3 of 3                |
+| 2026-12-21T16:05Z | 4218b9e1 | google   | gemini-2.5-flash | 2636 ms     | 2838 ms  | 3 of 3                |
+| 2026-12-21T19:11Z | 1e730be5 | google   | gemini-2.5-flash | 6818 ms     | 7023 ms  | 3 of 3                |
+| 2026-12-21T19:33Z | 67d453b9 | google   | gemini-2.5-flash | 2044 ms     | 2246 ms  | 3 of 3                |
+| 2026-12-21T20:47Z | 561a5e9f | google   | gemini-2.5-flash | 3264 ms     | 3466 ms  | 3 of 3                |
+| 2026-12-21T21:19Z | f71b5b26 | google   | gemini-2.5-flash | 4479 ms     | 4680 ms  | 3 of 3                |
+| 2026-12-21T21:57Z | 8229241c | google   | gemini-2.5-flash | 5089 ms     | 5292 ms  | 3 of 3                |
+| 2026-12-21T22:26Z | 05136034 | google   | gemini-2.5-flash | 3982 ms     | 4184 ms  | 3 of 3                |
+| 2026-12-21T23:36Z | c0e0fb99 | google   | gemini-2.5-flash | 3951 ms     | 4155 ms  | 3 of 3                |
+| 2026-12-21T23:57Z | 7d843096 | google   | gemini-2.5-flash | 5152 ms     | 5354 ms  | 3 of 3                |
+| 2026-12-22T00:21Z | 21055868 | google   | gemini-2.5-flash | 2638 ms     | 2839 ms  | 3 of 3                |
+| 2026-12-22T00:43Z | b97f8115 | google   | gemini-2.5-flash | 5441 ms     | 5644 ms  | 3 of 3                |
+| 2026-12-22T01:22Z | cf3d6cce | google   | gemini-2.5-flash | 1947 ms     | 2149 ms  | 3 of 3                |
+| 2026-12-22T01:52Z | 75ef27c8 | google   | gemini-2.5-flash | 3445 ms     | 3648 ms  | 2 of 3                |
+| 2026-12-22T02:20Z | 88d2552b | google   | gemini-2.5-flash | 9170 ms     | 9372 ms  | 3 of 3                |
+| 2026-12-22T03:26Z | 0e9fc084 | google   | gemini-2.5-flash | 9596 ms     | 9801 ms  | 3 of 3                |
+| 2026-12-22T04:03Z | 8f680230 | google   | gemini-2.5-flash | 2145 ms     | 2354 ms  | 3 of 3                |
+| 2026-12-22T04:58Z | e8eaa61a | google   | gemini-2.5-flash | 4776 ms     | 4979 ms  | 3 of 3                |
+| 2026-12-22T05:22Z | 1c06b095 | google   | gemini-2.5-flash | 5592 ms     | 5873 ms  | 3 of 3                |
+| 2026-12-22T05:46Z | f1d2f561 | google   | gemini-2.5-flash | 2568 ms     | 2771 ms  | 3 of 3                |
+| 2026-12-22T11:30Z | c9774feb | google   | gemini-2.5-flash | 2273 ms     | 2476 ms  | 3 of 3                |
+| 2026-12-22T11:48Z | 1c92e55b | google   | gemini-2.5-flash | 11999 ms    | 12408 ms | 3 of 3                |
 
 ## First-run gaps found by the harness
 
