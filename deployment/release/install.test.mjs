@@ -439,8 +439,8 @@ async function windowsInstall(options = {}) {
     version: options.wrongManifestVersion ? '0.3.0' : '0.2.0',
     platform: 'win32-x64',
     source,
-    // Every published release is unsigned, so the default fixture is one. A case that exercises the
-    // signed path asks for it, and then carries the pin the mock certificate's bytes hash to.
+    // Every published release is unsigned, so the default fixture is one.
+    // The signed path is asked for explicitly, and its pin is the hash of the mock certificate bytes.
     signing:
       options.badSignature || options.signed
         ? { mode: 'artifact-signing', certificateSha256: signerSha256 }
