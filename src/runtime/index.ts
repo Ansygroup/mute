@@ -107,7 +107,7 @@ import {
 import { createTaskBudget } from './task-budget.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
-import { browserTools, delimitedTools } from '../shared/tool-classification.ts';
+import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
 const invalidToolCall =
@@ -197,17 +197,6 @@ const parentTools = new Set([
   'create_audio',
   'manage_apps',
   'task',
-]);
-const parallelTools = new Set([
-  'mute',
-  'flights',
-  'delegate',
-  'share_file',
-  'create_audio',
-  'skills',
-  'apps',
-  'memory',
-  'react_to_message',
 ]);
 const orderedTools = new Set([
   'apps',
