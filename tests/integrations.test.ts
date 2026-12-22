@@ -15461,7 +15461,7 @@ test('discovered requests identify Mute, follow redirects only to checked public
     { url: 'https://files.fixture.example/data', authorization: undefined },
   ]);
   assert.equal(agents.length, 2);
-  for (const agent of agents) assert.match(agent ?? '', /^nod\/\S+$/);
+  for (const agent of agents) assert.match(agent ?? '', /^mute\/\S+$/);
   agents.length = 0;
   await safeRemoteFetch(
     'https://files.fixture.example/data',
