@@ -10108,3 +10108,125 @@ test('the models section carries the picker, labelled with what it does', async 
   await render();
   assert.equal(picker()?.textContent?.trim(), 'Change model');
 });
+
+// A person meets the free-tier question before anything is saved, so the sentence has to name the
+// Provider, say what happens to their messages, and say what saying no does. Nothing may be saved
+// Before they answer: run 50972210022 walked a real install and stopped with the section still on
+// "no model yet" because the check never pressed the answer.
+test('the free-tier question says what happens and what saying no does', async (t) => {
+  const { JSDOM } = await import('jsdom');
+  const { act, createElement } = await import('react');
+  const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+    url: 'https://nod.example.test/settings/models',
+  });
+  dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+  Object.defineProperty(dom.window, 'matchMedia', {
+    value: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+  });
+  Object.defineProperty(dom.window, 'ResizeObserver', {
+    value: class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  });
+  const globals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    Event: dom.window.Event,
+    CustomEvent: dom.window.CustomEvent,
+    NodeFilter: dom.window.NodeFilter,
+    DOMRect: dom.window.DOMRect,
+    MutationObserver: dom.window.MutationObserver,
+    PointerEvent: dom.window.PointerEvent,
+    KeyboardEvent: dom.window.KeyboardEvent,
+    requestAnimationFrame: (callback: (time: number) => void) =>
+      setTimeout(() => callback(Date.now()), 0) as unknown as number,
+    cancelAnimationFrame: (handle: number) => clearTimeout(handle),
+    getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const originals = new Map(
+    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+  );
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { createRoot } = await import('react-dom/client');
+  const root = createRoot(dom.window.document.getElementById('root')!);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    dom.window.close();
+    for (const [key, value] of originals)
+      if (value) Object.defineProperty(globalThis, key, value);
+      else Reflect.deleteProperty(globalThis, key);
+  });
+  const flush = async () => {
+    await act(async () => {});
+    await act(async () => {});
+  };
+  const calls: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (path: RequestInfo | URL, options?: RequestInit) => {
+    const url = String(path);
+    calls.push(`${options?.method ?? 'GET'} ${url}`);
+    if (url.endsWith('/api/models'))
+      return Response.json({
+        connections: [
+          {
+            id: 'google-1',
+            provider: 'google',
+            method: 'api-key',
+            label: 'Google Gemini key',
+            status: 'connected',
+            managed: false,
+            models: [
+              {
+                id: 'gemini-3-pro',
+                name: 'Gemini 3 Pro',
+                efforts: [],
+                images: false,
+                contextWindow: 1_000_000,
+              },
+            ],
+          },
+        ],
+        selection: null,
+        routes: {},
+        backups: [],
+        light: null,
+        freeTier: false,
+      });
+    if (url.endsWith('/api/schedules') || url.endsWith('/api/tasks')) return Response.json([]);
+    return Response.json(null);
+  });
+  const { ModelSettings } = await import('../src/web/components/models.tsx');
+  await act(async () => root.render(createElement(ModelSettings, {})));
+  await flush();
+  const trigger = dom.window.document.querySelector<HTMLElement>(
+    '.model-section-heading .model-picker-trigger',
+  );
+  assert.ok(trigger);
+  await act(async () => trigger.click());
+  await flush();
+  const option = dom.window.document.querySelector<HTMLElement>('button.model-option');
+  assert.ok(option);
+  await act(async () => option.click());
+  await flush();
+  const consent = dom.window.document.querySelector('.model-consent');
+  assert.ok(consent, 'the free-tier question never appeared for a Google model');
+  assert.match(
+    consent.textContent ?? '',
+    /Google Gemini’s free tier trains its models on your messages, and human reviewers may read them\./,
+  );
+  assert.match(
+    consent.textContent ?? '',
+    /if you say no, no model is chosen and your messages stay out of it\./,
+  );
+  assert.deepEqual(
+    calls.filter((call) => call.includes('/api/models/selection')),
+    [],
+    'a model was saved before the person answered the question',
+  );
+});
