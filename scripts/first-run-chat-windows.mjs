@@ -11,6 +11,7 @@
 // Proves nothing about a real provider's answer quality.
 
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openBrowser } from './lib/browser-driver.mjs';
@@ -47,11 +48,26 @@ mkdirSync(outDir, { recursive: true });
 const redact = (value) => String(value);
 const carries = () => false;
 const say = (line) => console.log(redact(line).slice(0, 400));
+// A failure is the one line the run exists to produce, so it is printed whole. `say` cuts at 400
+// Characters, and every failure this check reported was cut there: run 50929112368 lost the
+// "Regions:" and "Tail:" dump that was added to name the page, so the log looked like a check
+// That never asked the page what it was.
+const failLine = (line) => console.log(redact(line));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const app = spawn(application, [`--remote-debugging-port=${port}`], {
   stdio: ['ignore', 'pipe', 'pipe'],
 });
+// Which process is running, from where, and which driver bytes it loaded. Run 50929112368 printed
+// A driver commit that matched the tag while its failure carried none of that driver's words, and
+// The answer was the line printer, not the file: the failure is printed whole now, and this line
+// Says what the process is before it does anything.
+const driverUrl = new URL('./lib/browser-driver.mjs', import.meta.url);
+const driverSha = createHash('sha256').update(readFileSync(driverUrl)).digest('hex').slice(0, 16);
+say(`harness cwd ${process.cwd()}`);
+say(`harness argv ${process.argv.join(' ')}`);
+say(`harness file ${import.meta.url}`);
+say(`driver file ${driverUrl.pathname} sha256 ${driverSha}`);
 let exited;
 app.on('exit', (code, signal) => (exited = { code, signal }));
 const stderr = [];
@@ -60,7 +76,7 @@ app.stderr.on('data', (chunk) => {
 });
 
 function fail(reason) {
-  say(`failed: ${reason}`);
+  failLine(`failed: ${reason}`);
   clearTimeout(watchdog);
   if (stderr.length) say(`app stderr: ${stderr.join('').slice(0, 800)}`);
   try {

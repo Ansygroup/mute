@@ -104,6 +104,18 @@ jobs:
           Write-Host "runner commit: $(git rev-parse HEAD)"
           Write-Host "driver commit: $(git rev-parse HEAD:scripts/lib/browser-driver.mjs)"
           Write-Host "harness commit: $(git rev-parse HEAD:scripts/first-run-chat-windows.mjs)"
+      # The check's own words, looked for in the app that was installed. If the template is in the
+      # Installed files and the driver's newer sentence is not, the process that fails is reading a
+      # Built copy, and a check on a build nobody shipped proves nothing about the app.
+      - name: Look for the check's own words inside the installed app
+        shell: pwsh
+        run: |
+          $install = Split-Path $env:MUTE_APPLICATION
+          Write-Host "searching $install for the check's own words"
+          $hits = Get-ChildItem -Path $install -Recurse -File -ErrorAction SilentlyContinue |
+            Select-String -Pattern 'the saved key put a model in use','Regions:' -SimpleMatch -List -ErrorAction SilentlyContinue
+          if (-not $hits) { Write-Host 'no copy of the check inside the installed app' }
+          foreach ($hit in $hits) { Write-Host "match $($hit.Pattern) in $($hit.Path)" }
       - name: Drive the app's own window and read its first reply
         shell: pwsh
         env:
