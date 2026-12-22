@@ -53,6 +53,7 @@ import {
   defaultModel,
   memoryModels,
 } from '../shared/model-defaults.ts';
+import { rankingFor } from '../shared/model-ranking.ts';
 import { createDatabaseModelStore, type ModelRecord, type ModelState } from './model-store.ts';
 import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import type { SettingActor } from './analytics-settings.ts';
@@ -1162,10 +1163,25 @@ export function createModelService(options: {
       provider,
       choices.map((model) => model.id),
     );
+    // Google and Vertex publish no default model, so a key pasted for them used to leave the person
+    // With "it uses no model yet" and nothing to press (measured on the 0.10.22 installer, run
+    // 50936367051: the models section listed the saved Google connection and said exactly that).
+    // A key pasted by hand now picks the strongest model the connection offers: the published
+    // Intelligence index where a row matches, and the widest context window where none does.
+    const strongest = () => {
+      const ranked = choices
+        .map((choice) => ({ choice, row: rankingFor(provider, choice.id) }))
+        .filter(({ row }) => row.status === 'matched' && typeof row.intelligence === 'number');
+      if (ranked.length)
+        return ranked.sort((a, b) => (b.row.intelligence ?? 0) - (a.row.intelligence ?? 0))[0]
+          .choice;
+      return [...choices].sort((a, b) => b.contextWindow - a.contextWindow)[0];
+    };
     const preferred = configuredModel
       ? choices.find((model) => model.id === configuredModel)
       : (choices.find((model) => model.id === freeDefault) ??
-        defaultModel(provider, choices, method));
+        defaultModel(provider, choices, method) ??
+        (chosenByHand ? strongest() : undefined));
     if (
       preferred &&
       status === 'connected' &&
@@ -1180,6 +1196,12 @@ export function createModelService(options: {
         effort: defaultEffort(preferred),
       };
       state.selectionSet = true;
+      // The first run's log is the only place a person's build can say which model it landed on,
+      // And the check that walks the install reads the same log.
+      if (chosenByHand)
+        console.log(
+          `models: a key pasted for ${provider} chose ${preferred.id} (${preferred.name})`,
+        );
     }
   }
   async function updateCatalog(id: string, signal?: AbortSignal) {
