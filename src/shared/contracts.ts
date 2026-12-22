@@ -1,3 +1,4 @@
+import type { PinnedReplyLanguage } from './language';
 import type { Presentation } from './presentation';
 import type { TaskSuggestions } from './onboarding';
 import type { TrustBecause } from './trust';
@@ -393,6 +394,8 @@ export interface ScheduleHistory {
 export type HourCycle = 'auto' | 'h12' | 'h23';
 export type SpeechReplyMode = 'auto' | 'voice' | 'always' | 'never';
 export interface Preferences {
+  /** A pinned reply language; null or absent means it follows each message. */
+  replyLanguage?: PinnedReplyLanguage | null;
   speechVoice?: string | null;
   speechReply?: SpeechReplyMode;
   notificationRule: string;
