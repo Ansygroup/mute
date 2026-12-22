@@ -28,12 +28,30 @@ const routes = [
   live: /live:\s*true/.test(rest),
 }));
 
-const setBody = accessSource.match(/const pages = new Set\(\[([\s\S]*?)\]\)/);
+/*
+ * The server's page set, in either of the two shapes it has been written in: a literal `pages` set,
+ * or a set built from app-pages.json (which is what the settings pages moved to). Reading the second
+ * shape matters, because a check that can only read the first stops being able to run the day the
+ * table becomes the source, and a guard that cannot run is worse than no guard.
+ */
+const setBody =
+  accessSource.match(/const pages = new Set\(\[([\s\S]*?)\]\)/) ??
+  accessSource.match(/const pagePaths[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/);
 if (!setBody) {
   console.error('Could not find the `pages` set in src/server/access.ts. The check cannot run.');
   process.exit(2);
 }
-const pages = new Set([...setBody[1].matchAll(/'([^']+)'/g)].map(([, path]) => path));
+// The spread's own filter names '/settings' and '/settings/' as patterns, not as pages: drop that
+// segment before reading the quoted paths out of the set, or those two arrive as phantom entries.
+const written = setBody[1].replace(/\.\.\.Object\.keys\(appPages\)[^\n]*/g, '');
+const literalPaths = [...written.matchAll(/'([^']+)'/g)].map(([, path]) => path);
+// When the set spreads the table in, those keys are pages too, and they are not written out above.
+const tablePaths = setBody[1].includes('Object.keys(appPages)')
+  ? Object.keys(
+      JSON.parse(readFileSync(resolve(root, 'src/shared/app-pages.json'), 'utf8')),
+    ).filter((path) => path === '/settings' || path.startsWith('/settings/'))
+  : [];
+const pages = new Set([...literalPaths, ...tablePaths]);
 
 const missing = routes.filter((route) => !pages.has(route.path));
 const serverOnly = [...pages].filter((path) => !routes.some((route) => route.path === path));
