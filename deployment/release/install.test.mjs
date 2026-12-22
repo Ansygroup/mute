@@ -582,7 +582,6 @@ test(
     for (const options of [
       {},
       { existing: true },
-      { legacyUpdateSource: true },
       { ps7Redirect: true },
       { arrayRedirect: true },
       { manifest: { signing: { mode: 'unsigned' } } },
@@ -621,6 +620,24 @@ test(
         installed.output,
       );
       assert.deepEqual(installed.staged, []);
+    }
+  },
+);
+
+test(
+  'CLI-INSTALL: the Windows script rejects a release whose metadata carries an update source',
+  { skip: !powershell && 'pwsh is unavailable' },
+  async () => {
+    // This is a rejection case, not a gap. install.ps1 refuses a release manifest that carries a
+    // Top-level updateSourceUrl, because that field belongs to the old update feed and never to a
+    // Published release; the fixture used to seed one and expect an install, which the installer is
+    // Designed not to do. What is asserted here is the refusal.
+    for (const powershell of powershellCommands) {
+      const rejected = await windowsInstall({ legacyUpdateSource: true, powershell });
+      assert.notEqual(rejected.result.status, 0, rejected.output);
+      assert.match(rejected.output, /The Mute release files do not match their metadata\./);
+      assert(!rejected.calls.some((call) => /^(install|launch)/.test(call)));
+      assert.deepEqual(rejected.staged, []);
     }
   },
 );
