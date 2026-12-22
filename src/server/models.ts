@@ -52,7 +52,9 @@ import {
   defaultEffort,
   defaultModel,
   memoryModels,
+  strongestModel,
 } from '../shared/model-defaults.ts';
+import { freeTierTrainsOnPrompts } from '../shared/free-tier.ts';
 import { createDatabaseModelStore, type ModelRecord, type ModelState } from './model-store.ts';
 import { analyticsModel, snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
 import type { SettingActor } from './analytics-settings.ts';
@@ -1162,10 +1164,18 @@ export function createModelService(options: {
       provider,
       choices.map((model) => model.id),
     );
+    // A provider that trains on what its free tier receives is never chosen for the person: Google
+    // And Vertex are picked explicitly, with the warning on the choice, and the accounts test
+    // Asserts it. Every other provider that publishes no default - Bedrock with more than one model,
+    // For one - lands on the strongest model its connection offers, so a pasted key never leaves the
+    // Person on "it uses no model yet" (measured on the 0.10.22 installer, run 50936367051).
     const preferred = configuredModel
       ? choices.find((model) => model.id === configuredModel)
       : (choices.find((model) => model.id === freeDefault) ??
-        defaultModel(provider, choices, method));
+        defaultModel(provider, choices, method) ??
+        (chosenByHand && !freeTierTrainsOnPrompts(provider)
+          ? strongestModel(provider, choices)
+          : undefined));
     if (
       preferred &&
       status === 'connected' &&
@@ -1180,6 +1190,12 @@ export function createModelService(options: {
         effort: defaultEffort(preferred),
       };
       state.selectionSet = true;
+      // The first run's log is the only place a person's build can say which model it landed on,
+      // And the check that walks the install reads the same log.
+      if (chosenByHand)
+        console.log(
+          `models: a key pasted for ${provider} chose ${preferred.id} (${preferred.name})`,
+        );
     }
   }
   async function updateCatalog(id: string, signal?: AbortSignal) {
