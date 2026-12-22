@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { argsDigest, canonicalArgs, shortDigest } from '../src/shared/args-digest.ts';
 
 // Two payloads are the same payload only if they hash the same. These are the shapes that could
-// make them disagree without any argument actually changing.
+// Make them disagree without any argument actually changing.
 
 test('key order does not change the digest', () => {
   const a = { to: 'telegram:owner', text: 'ready', amount: '42.00' };
