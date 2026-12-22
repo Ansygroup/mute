@@ -2472,7 +2472,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       : [];
   const timeZone: string | undefined = preference?.time_zone || undefined;
   // A row that holds a language this build no longer offers is treated as Automatic: the column
-  // keeps its old value until the next save, and nothing in the prompt path assumes one is set.
+  // Keeps its old value until the next save, and nothing in the prompt path assumes one is set.
   const pinned: ReplyLanguage | undefined =
     preference?.reply_language === 'English' ? 'English' : undefined;
   const replyLanguage =
