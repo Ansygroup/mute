@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 const argv = process.argv.slice(2);
-let file = process.env.MUTE_DATA_ROOT ? `${process.env.MUTE_DATA_ROOT}/price-watch.json` : `${process.env.HOME}/.local/share/nod/price-watch.json`;
+let file = process.env.MUTE_DATA_ROOT ? `${process.env.MUTE_DATA_ROOT}/price-watch.json` : `${process.env.HOME}/.local/share/mute/price-watch.json`;
 let json = false;
 const opts = {};
 const args = [];

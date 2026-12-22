@@ -21,7 +21,7 @@ export function containerBrowserOptions(
     // Driver and its own Chromium, so the two paths are the deployment's to set.
     executable:
       env.MUTE_BROWSER_DRIVER?.trim() ||
-      `/app/node_modules/agent-browser/bin/agent-browser-linux-${architecture}`,
+      `/app/mutee_modules/agent-browser/bin/agent-browser-linux-${architecture}`,
     browserExecutable:
       env.MUTE_BROWSER_CHROMIUM?.trim() || '/app/src/providers/container-browser/chromium.sh',
     platform: 'linux',

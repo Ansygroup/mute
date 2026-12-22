@@ -24,6 +24,6 @@ CMD ["node", "/app/worker.mjs"]
 
 FROM browser AS eval
 COPY --from=build /app/package.json ./
-COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/mutee_modules ./node_modules
 
 FROM browser

@@ -14,7 +14,7 @@ services:
       MUTE_ENVIRONMENT: production
       MUTE_HOST: 0.0.0.0
       PORT: ${PORT:-4310}
-      MUTE_DATA_ROOT: /var/lib/nod
+      MUTE_DATA_ROOT: /var/lib/mute
       MUTE_PUBLIC_URL: ${MUTE_PUBLIC_URL:-http://localhost:${PORT:-4310}}
       MUTE_AUTH_TOKEN: ${MUTE_AUTH_TOKEN:?Run sh setup.sh first}
       MUTE_VAULT_KEY: ${MUTE_VAULT_KEY:?Run sh setup.sh first}
@@ -25,8 +25,8 @@ services:
     ports:
       - '${MUTE_BIND_ADDRESS:-127.0.0.1}:${PORT:-4310}:${PORT:-4310}'
     volumes:
-      - server-data:/var/lib/nod
-      - workspace-data:/var/lib/nod/workspaces
+      - server-data:/var/lib/mute
+      - workspace-data:/var/lib/mute/workspaces
     tmpfs:
       - /tmp:uid=1000,gid=1000,mode=1777,size=256m
     read_only: true

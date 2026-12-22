@@ -4,7 +4,7 @@ runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
 base: org.electronjs.Electron2.BaseApp
 base-version: '25.08'
-command: nod
+command: mute
 separate-locales: false
 finish-args:
   - --share=ipc
@@ -92,14 +92,14 @@ modules:
         url: https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-10.6p2.tar.gz
         sha256: 9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
 
-  - name: nod
+  - name: mute
     buildsystem: simple
     build-commands:
-      - cp -a application /app/nod
-      - install -Dm755 nod.sh /app/bin/nod
+      - cp -a application /app/mute
+      - install -Dm755 mute.sh /app/bin/mute
       - install -Dm644 io.mute.mute.desktop /app/share/applications/io.mute.mute.desktop
       - install -Dm644 io.mute.mute.metainfo.xml /app/share/metainfo/io.mute.mute.metainfo.xml
-      - install -Dm644 nod.svg /app/share/icons/hicolor/scalable/apps/io.mute.mute.svg
+      - install -Dm644 mute.svg /app/share/icons/hicolor/scalable/apps/io.mute.mute.svg
     sources:
       - type: dir
         path: ../../dist/desktop/Mute-linux-x64
@@ -112,11 +112,11 @@ modules:
         only-arches:
           - aarch64
       - type: file
-        path: nod.sh
+        path: mute.sh
       - type: file
         path: io.mute.mute.desktop
       - type: file
         path: io.mute.mute.metainfo.xml
       - type: file
-        path: ../assets/nod-macos.svg
-        dest-filename: nod.svg
+        path: ../assets/mute-macos.svg
+        dest-filename: mute.svg

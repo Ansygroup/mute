@@ -11,7 +11,7 @@ import { verifyApplicationRuntime } from './engine-source.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const name = 'nod Setup Test';
-const bundleId = 'dev.nod.desktop.setup-test';
+const bundleId = 'dev.mute.desktop.setup-test';
 const application = join(homedir(), 'Applications', `${name}.app`);
 const work = join(root, '.local', 'desktop-test-install');
 const profiles = join(homedir(), 'Library', 'Application Support', name, 'test-profiles');
@@ -158,7 +158,7 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
     dir: sourceApp,
     out: output,
     name,
-    executableName: 'nod',
+    executableName: 'mute',
     appBundleId: bundleId,
     appVersion: configuration.version,
     electronVersion: desktop.devDependencies.electron,

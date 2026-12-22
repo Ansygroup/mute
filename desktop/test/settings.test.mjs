@@ -70,44 +70,44 @@ import {
 } from '../../src/shared/startup-feedback-facts.mjs';
 
 test('setup resources cannot read other origins or local files', () => {
-  assert.equal(setupResource('nod-setup://app/index.html?firstSetup=true'), 'index.html');
-  assert.equal(setupResource('nod-setup://app/setup.js'), 'setup.js');
+  assert.equal(setupResource('mute-setup://app/index.html?firstSetup=true'), 'index.html');
+  assert.equal(setupResource('mute-setup://app/setup.js'), 'setup.js');
   for (const value of [
     undefined,
     'file:///etc/passwd',
     'https://app/index.html',
-    'nod-setup://other/index.html',
-    'nod-setup://app:123/index.html',
-    'nod-setup://user@app/index.html',
-    'nod-setup://app/../../etc/passwd',
-    'nod-setup://app/%2fetc%2fpasswd',
-    'nod-setup://app/index.html/extra',
-    'nod-setup://app/package.json',
+    'mute-setup://other/index.html',
+    'mute-setup://app:123/index.html',
+    'mute-setup://user@app/index.html',
+    'mute-setup://app/../../etc/passwd',
+    'mute-setup://app/%2fetc%2fpasswd',
+    'mute-setup://app/index.html/extra',
+    'mute-setup://app/package.json',
   ])
     assert.equal(setupResource(value), undefined);
 });
 
 test('external app links can only open named screens without action data', () => {
   for (const path of Object.keys(appPages))
-    assert.equal(appOpenPath(`nod://open${path}`, appPages), path);
+    assert.equal(appOpenPath(`mute://open${path}`, appPages), path);
   const prepared = `/prepared/${randomUUID()}`;
-  assert.equal(appOpenPath(`nod://open${prepared}`, appPages), prepared);
+  assert.equal(appOpenPath(`mute://open${prepared}`, appPages), prepared);
   for (const value of [
     undefined,
     'https://example.test/settings/models',
-    'nod://other/settings/models',
-    'nod://open/settings/models?key=synthetic',
-    'nod://open/settings/models#synthetic',
-    'nod://open/settings/unknown',
-    'nod://open/api/account',
-    'nod://open/trust?add=card',
-    'nod://open/settings/../apps',
-    'nod://open/credentials/request-id',
-    'nod://open@evil.test/apps',
-    'nod://open/prepared/not-an-id',
-    `nod://open${prepared}?action=send`,
-    `nod://open${prepared}#secret`,
-    `nod://open${prepared}/../apps`,
+    'mute://other/settings/models',
+    'mute://open/settings/models?key=synthetic',
+    'mute://open/settings/models#synthetic',
+    'mute://open/settings/unknown',
+    'mute://open/api/account',
+    'mute://open/trust?add=card',
+    'mute://open/settings/../apps',
+    'mute://open/credentials/request-id',
+    'mute://open@evil.test/apps',
+    'mute://open/prepared/not-an-id',
+    `mute://open${prepared}?action=send`,
+    `mute://open${prepared}#secret`,
+    `mute://open${prepared}/../apps`,
   ])
     assert.equal(appOpenPath(value, appPages), null);
 });
@@ -2733,7 +2733,7 @@ test('app links wait for the owned renderer and open only a named screen', async
     readyRenderers: false,
   });
   try {
-    f.openLink('nod://open/settings/models');
+    f.openLink('mute://open/settings/models');
     const window = f.windows.at(-1);
     await new Promise(setImmediate);
     assert.equal(
@@ -2745,10 +2745,10 @@ test('app links wait for the owned renderer and open only a named screen', async
       window.sent.filter(([name]) => name === 'nod:navigate'),
       [['nod:navigate', '/settings/models']],
     );
-    f.openLink('nod://open/trust?add=card');
+    f.openLink('mute://open/trust?add=card');
     f.showEngine();
     assert.equal(window.sent.filter(([name]) => name === 'nod:navigate').length, 1);
-    f.openLink('nod://open/channels');
+    f.openLink('mute://open/channels');
     assert.deepEqual(window.sent.at(-1), ['nod:navigate', '/channels']);
   } finally {
     f.crash();
@@ -3368,7 +3368,7 @@ test('partial onboarding restart keeps acknowledged consent and normal app progr
     assert.equal(new URL(window.url).pathname, '/onboarding');
     assert.equal(new URL(window.url).searchParams.get('welcome'), 'complete');
     assert.equal((await next.storage.store.get()).welcome.acknowledged, true);
-    next.openLink('nod://open/settings/models');
+    next.openLink('mute://open/settings/models');
     assert.equal(
       window.sent.some(([name]) => name === 'nod:navigate'),
       false,
@@ -5756,7 +5756,7 @@ test('the remote desktop starts without a local runtime and fences tokens to its
     };
     assert.equal((await f.headers(request)).requestHeaders.Authorization, `Bearer ${token}`);
     const prepared = `/prepared/${randomUUID()}`;
-    f.openLink(`nod://open${prepared}`);
+    f.openLink(`mute://open${prepared}`);
     assert.deepEqual(window.sent.at(-1), ['nod:navigate', prepared]);
     frame.url = `${url}${prepared}`;
     const preparedRequest = { ...request, url: `${url}/api${prepared}` };

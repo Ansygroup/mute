@@ -92,7 +92,7 @@ const [packaged] = await packager({
   dir: appSource,
   out: output,
   name: configuration.productName,
-  executableName: 'nod',
+  executableName: 'mute',
   appVersion: version,
   appCopyright: 'Copyright © 2026 n8n GmbH',
   electronVersion,

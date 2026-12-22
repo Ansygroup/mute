@@ -23,8 +23,8 @@ if sys.argv[1] not in ['start', 'image']:
 config = json.loads(sys.stdin.buffer.read(8193))
 if not re.fullmatch(r'[a-f0-9]{12}', config['identity']):
     sys.exit(64)
-identity = '/var/lib/nod/identity'
-os.makedirs('/var/lib/nod', mode=0o700, exist_ok=True)
+identity = '/var/lib/mute/identity'
+os.makedirs('/var/lib/mute', mode=0o700, exist_ok=True)
 if os.path.exists(identity):
     if open(identity).read() != config['identity']:
         sys.exit('The Mute computer identity changed.')

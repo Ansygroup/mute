@@ -33,7 +33,7 @@ const lazy = run([join(root, 'scripts/lazy-load-check.mjs'), '--root', root]);
 console.log(lazy.out);
 
 console.log('== server load');
-const probe = join(tmpdir(), `nod-perf-probe-${process.pid}.mts`);
+const probe = join(tmpdir(), `mute-perf-probe-${process.pid}.mts`);
 writeFileSync(probe, `await import(${JSON.stringify(join(root, 'src/server/composition.ts'))});\n`);
 const tsx = join(root, 'node_modules/tsx/dist/cli.mjs');
 let bench = { code: 0, out: 'skipped (tsx not installed)' };

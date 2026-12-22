@@ -49,7 +49,7 @@ import {
 } from './settings.mjs';
 import { createDesktopAnalytics } from './analytics.mjs';
 
-// Same rule as src/server/env-namespace.mjs: the old NOD_ names are published
+// Same rule as src/shared/env-namespace.mjs: the old NOD_ names are published
 // under their MUTE_ spelling before anything reads the environment. The copy is
 // inline because the engine is staged under Resources/engine, out of reach of a
 // relative import from here.
@@ -122,7 +122,7 @@ const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const engineRoot = app.isPackaged
   ? join(process.resourcesPath, 'engine')
   : resolve(desktopRoot, '..');
-const notificationIcon = join(engineRoot, app.isPackaged ? 'dist/web' : 'public', 'nod-logo.png');
+const notificationIcon = join(engineRoot, app.isPackaged ? 'dist/web' : 'public', 'mute-logo.png');
 const appPages = JSON.parse(readFileSync(join(engineRoot, 'src/shared/app-pages.json'), 'utf8'));
 const posthogConfig = JSON.parse(
   readFileSync(join(engineRoot, 'src/shared/posthog-host.json'), 'utf8'),
@@ -141,8 +141,11 @@ app.on('open-url', (event, value) => {
 const setupPath = app.isPackaged
   ? join(desktopRoot, 'ui', 'index.html')
   : join(engineRoot, 'dist', 'desktop-ui', 'index.html');
-const setupURL = 'nod-setup://app/index.html';
+const setupURL = 'mute-setup://app/index.html';
 protocol.registerSchemesAsPrivileged([
+  { scheme: 'mute-setup', privileges: { standard: true, secure: true } },
+  // The old scheme stays registered for one release, so a setup window opened
+  // by an older copy of the app still resolves.
   { scheme: 'nod-setup', privileges: { standard: true, secure: true } },
 ]);
 if (app.isPackaged)
@@ -1102,7 +1105,7 @@ function trustedAppURL(value) {
     const url = new URL(value);
     return (
       url.origin === engineOrigin &&
-      (appOpenPath(`nod://open${url.pathname}`, appPages) !== null ||
+      (appOpenPath(`mute://open${url.pathname}`, appPages) !== null ||
         ['/onboarding', '/you', '/memory', '/trust', '/browser', '/privacy', '/privacy/'].includes(
           url.pathname,
         ) ||
@@ -2664,7 +2667,7 @@ function waitForMacInstaller() {
   let waiting;
   waiting = (async () => {
     while (!quitting && macInstallerBusy) {
-      const running = await macInstallerRunning('dev.nod.desktop.ShipIt').catch(() => true);
+      const running = await macInstallerRunning('dev.mute.desktop.ShipIt').catch(() => true);
       if (!running) {
         macInstallerBusy = false;
         break;
@@ -2990,7 +2993,7 @@ async function rememberState(window, hidden = false) {
 
 async function openedDuringUpdateRestart() {
   if (process.platform !== 'darwin' || !app.isPackaged || testInstall) return false;
-  const running = await macInstallerRunning('dev.nod.desktop.ShipIt').catch(async (error) => {
+  const running = await macInstallerRunning('dev.mute.desktop.ShipIt').catch(async (error) => {
     await updateEvent('installer-check-failed', { code: error.code, signal: error.signal });
   });
   macInstallerBusy = running !== false;
@@ -3014,7 +3017,7 @@ async function resumeState() {
         applied: saved.version === app.getVersion(),
       });
     resumeHidden = saved.hidden === true;
-    pendingAppPath ||= appOpenPath(`nod://open${saved.path}`, appPages) || undefined;
+    pendingAppPath ||= appOpenPath(`mute://open${saved.path}`, appPages) || undefined;
     if (Number.isInteger(saved.port) && saved.port > 1023 && saved.port < 65536)
       resumePort = saved.port;
     const { x, y, width, height } = saved.bounds;
@@ -3635,7 +3638,7 @@ else {
       const setupSession = session.fromPartition('nod-settings');
       setupSession.setPermissionCheckHandler(() => false);
       setupSession.setPermissionRequestHandler((_sender, _permission, callback) => callback(false));
-      setupSession.protocol.handle('nod-setup', async (request) => {
+      const serveSetup = async (request) => {
         const file = setupResource(request.url);
         if (!file || !['GET', 'HEAD'].includes(request.method))
           return new Response('Not found', { status: 404 });
@@ -3647,9 +3650,15 @@ else {
         );
         headers.set('X-Content-Type-Options', 'nosniff');
         return new Response(request.method === 'HEAD' ? null : response.body, { headers });
-      });
+      };
+      setupSession.protocol.handle('mute-setup', serveSetup);
+      setupSession.protocol.handle('nod-setup', serveSetup);
       appLinksReady = true;
-      if (app.isPackaged && !testInstall) app.setAsDefaultProtocolClient('nod');
+      if (app.isPackaged && !testInstall) {
+        app.setAsDefaultProtocolClient('mute');
+        // The old scheme keeps working for one release, so a saved link still opens.
+        app.setAsDefaultProtocolClient('nod');
+      }
       if (
         app.isPackaged &&
         !testInstall &&

@@ -21,7 +21,7 @@ try {
     '--name',
     name,
     '--label',
-    'dev.nod.desktop.disposable=true',
+    'dev.mute.desktop.disposable=true',
     '--init',
     '--cap-drop',
     'ALL',

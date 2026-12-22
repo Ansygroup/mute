@@ -18,7 +18,7 @@ for (let i = 0; i < argv.length; i++) {
   else args.push(argv[i]);
 }
 const cmd = args[0];
-let file = process.env.MUTE_DATA_ROOT ? `${process.env.MUTE_DATA_ROOT}/skill-learn.json` : `${process.env.HOME}/.local/share/nod/skill-learn.json`;
+let file = process.env.MUTE_DATA_ROOT ? `${process.env.MUTE_DATA_ROOT}/skill-learn.json` : `${process.env.HOME}/.local/share/mute/skill-learn.json`;
 if (opts["--file"]) file = opts["--file"];
 
 let db = { entries: [] };

@@ -2223,7 +2223,7 @@ test('computer use refuses blocked apps, keeps browsers view-only and acts only 
     'com.apple.finder',
     'com.apple.systempreferences',
     'com.1password.1password',
-    'dev.nod.desktop',
+    'dev.mute.desktop',
   ])
     assert.equal(computerAppRule(bundle).kind, 'blocked', bundle);
   for (const bundle of ['com.google.Chrome', 'com.apple.Safari', 'com.microsoft.VSCode'])

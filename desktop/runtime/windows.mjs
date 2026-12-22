@@ -449,7 +449,7 @@ async function prepareWindows(options, onComputerStart, progress) {
         saved.initializing = false;
       } else {
         progress.step = 'update';
-        if ((await guest(['/bin/cat', '/var/lib/nod/identity'])) !== distribution.slice(4))
+        if ((await guest(['/bin/cat', '/var/lib/mute/identity'])) !== distribution.slice(4))
           throw new Error('The Mute computer identity changed.');
         await guest(
           [

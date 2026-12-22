@@ -14,12 +14,12 @@ describe it.
 
 What still carries the upstream name:
 
-- the identifiers: the `dev.nod.vault` Keychain item, the `mute-local-workspace` and `mute-browser`
-  containers, the `nod://open` protocol, the `dev.nod.desktop` bundle id, the `nod` executable and
+- the identifiers: the `dev.mute.vault` Keychain item, the `mute-local-workspace` and `mute-browser`
+  containers, the `mute://open` protocol, the `dev.mute.desktop` bundle id, the `nod` executable and
   the `muteBuild.*` package keys. Each breaks an existing install, data folder or registered
   protocol when it changes, so it needs its own change with a migration path.
-- the Linux packages: `desktop/rpm/nod.spec` and `nod-linux-x64.rpm`, which the update feed still
-  names, and the `io.n8n.Nod.*` Flatpak manifests beside the `io.mute.mute.*` ones, which
+- the Linux packages: `desktop/rpm/mute.spec` and `nod-linux-x64.rpm`, which the update feed still
+  names, and the `io.mute.mute.*` Flatpak manifests beside the `io.mute.mute.*` ones, which
   `desktop/scripts/linux-release.mjs` still builds into `nod-linux-x64.flatpak`. The macOS and
   Windows release assets are `mute-*` and their tags are `mute-v*`.
 

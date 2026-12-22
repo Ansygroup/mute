@@ -15,7 +15,7 @@ export function setupResource(value) {
   try {
     const url = new URL(value);
     if (
-      url.protocol === 'nod-setup:' &&
+      (url.protocol === 'mute-setup:' || url.protocol === 'nod-setup:') &&
       url.hostname === 'app' &&
       !url.username &&
       !url.password &&

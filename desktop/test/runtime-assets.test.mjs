@@ -67,7 +67,7 @@ import { imageIdentities } from '../../deployment/self-host/image-identities.mjs
 import { packageLinuxBundle } from '../scripts/linux-release.mjs';
 
 test('Linux keeps the runtime cache in the XDG data directory', () => {
-  const home = join(homedir(), '.local/share/nod/runtime');
+  const home = join(homedir(), '.local/share/mute/runtime');
   assert.equal(
     runtimeCacheDirectory('linux', { XDG_DATA_HOME: '/var/app/data' }),
     '/var/app/data/nod/runtime',
@@ -3659,7 +3659,7 @@ test('Linux guests run under QEMU for the host architecture with only the read-o
     ['arm64', 'aarch64'],
   ]) {
     const config = guestConfiguration({
-      assets: '/app/nod/resources/engine/runtime-assets',
+      assets: '/app/mute/resources/engine/runtime-assets',
       imageDigest: '1'.repeat(64),
       port: 54329,
       memory: 4,
@@ -3672,7 +3672,7 @@ test('Linux guests run under QEMU for the host architecture with only the read-o
     assert.equal(config.images[0].arch, guestArch);
     assert.deepEqual(config.mounts, [
       {
-        location: '/app/nod/resources/engine/runtime-assets',
+        location: '/app/mute/resources/engine/runtime-assets',
         mountPoint: '/opt/mute-assets',
         writable: false,
       },
@@ -4561,7 +4561,7 @@ test('runtime replaces owned containers even with unchanged images and retains t
   ];
   const current = {
     Image: image,
-    Config: { Labels: { 'dev.nod.desktop.experiment': 'true' } },
+    Config: { Labels: { 'dev.mute.desktop.experiment': 'true' } },
     Mounts: [{ Type: 'volume', Name: 'mute-workspace-synthetic', Destination: '/workspace' }],
     HostConfig: { Privileged: true, NetworkMode: 'host' },
     State: { Running: true },
@@ -5130,9 +5130,9 @@ state = json.load(original_open(state_path))
 manifest = json.load(original_open(os.path.join(root, 'manifest.json')))
 def mapped(path):
     path = os.fspath(path)
-    for prefix in ['/opt/mute-assets/', '/var/lib/nod/', '/var/log/']:
+    for prefix in ['/opt/mute-assets/', '/var/lib/mute/', '/var/log/']:
         if path.startswith(prefix): return os.path.join(root, path[len(prefix):])
-    if path == '/var/lib/nod': return root
+    if path == '/var/lib/mute': return root
     raise RuntimeError('Unexpected fixture path')
 def run(args, **kwargs):
     state['commands'].append(args[1:])
@@ -5282,7 +5282,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
             {
               Id: args[2],
               State: { Running: true },
-              Config: { Labels: { 'dev.nod.desktop.experiment': 'true' } },
+              Config: { Labels: { 'dev.mute.desktop.experiment': 'true' } },
               Mounts: [],
             },
           ]);

@@ -716,7 +716,7 @@ export async function replaceContainer(
   const inspected = await runDocker(['container', 'inspect', name]).catch(() => undefined);
   if (inspected) {
     const [current] = JSON.parse(inspected);
-    if (current?.Config?.Labels?.['dev.nod.desktop.experiment'] !== 'true')
+    if (current?.Config?.Labels?.['dev.mute.desktop.experiment'] !== 'true')
       throw new Error('The Mute container identity changed.');
     for (let index = 0; index < args.length; index++) {
       if (args[index] !== '--volume') continue;
@@ -746,7 +746,7 @@ export async function replaceContainer(
       '--name',
       name,
       '--label',
-      'dev.nod.desktop.experiment=true',
+      'dev.mute.desktop.experiment=true',
       ...args,
       imageId,
       ...command,
