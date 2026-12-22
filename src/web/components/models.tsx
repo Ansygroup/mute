@@ -807,16 +807,22 @@ export function ModelSettings({ onDirtyChange }: { onDirtyChange?(dirty: boolean
                               )?.name ?? data.selection.modelId}
                             </span>
                           )}
+                          {!data.selection && available && (
+                            <span className="model-connection-meta">
+                              No model in use yet: choose one
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="model-service-actions">
-                        {data.selection?.connectionId === connection.id && available && (
-                          <ModelPicker
-                            appearance="quiet"
-                            label="Change model"
-                            manageConnections={false}
-                          />
-                        )}
+                        {available &&
+                          (data.selection?.connectionId === connection.id || !data.selection) && (
+                            <ModelPicker
+                              appearance="quiet"
+                              label={data.selection ? 'Change model' : 'Choose a model'}
+                              manageConnections={false}
+                            />
+                          )}
                         {connection.status === 'reconnect' && !connection.managed && (
                           <Button
                             type="button"
