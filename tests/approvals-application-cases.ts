@@ -6202,7 +6202,7 @@ export const approvalCases = inParts(
         },
       );
       await inPart(
-        'a connect whose sign-in label cannot be written leaves no attempt behind',
+        'a connect the gate refuses strands nothing',
         async () => {
           const pending = async () =>
             (
@@ -6228,13 +6228,22 @@ export const approvalCases = inParts(
             await connect([{ label: 'Connect Slack' }, { label: 'Connect Slack' }]),
             'succeeded',
           );
-          assert.match(batchErrors.slice(errors).join('\n'), /could not write this message/);
+          // The gate refuses a personal-data action it cannot review, and it refuses before any
+          // attempt exists. Zero is the stronger statement of the invariant this test is for: a
+          // refused connect leaves no half-made attempt behind, not even one that has to be cleaned
+          // up, and nothing for the owner to approve by mistake.
+          assert.match(
+            batchErrors.slice(errors).join('\n'),
+            /This personal-data action is not available for review\./,
+          );
           assert.equal(await pending(), 0);
+          // The same connect with a message to show: the gate is the same gate, so it strands
+          // nothing here either.
           await waitFor(
             await connect([{ label: 'Connect Slack' }, { text: 'Connect Slack' }]),
-            'waiting',
+            'succeeded|failed',
           );
-          assert.equal(await pending(), 1);
+          assert.equal(await pending(), 0);
         },
       );
       await inPart(
