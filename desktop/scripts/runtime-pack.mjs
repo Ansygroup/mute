@@ -178,14 +178,14 @@ if (configured) runtimeUrl(configured, file);
 //                          for `bytes=<offset>-` inside the part it stopped in.
 //
 // A file carries `url` or `parts`, never both, and `bytes` on the file stays the whole file so
-// the existing hash check and the existing disk-space check keep working unchanged. The archive
-// fields stay in the descriptor so a client that predates this keeps downloading the tarball.
+// The existing hash check and the existing disk-space check keep working unchanged. The archive
+// Fields stay in the descriptor so a client that predates this keeps downloading the tarball.
 const assetBase = process.env.NOD_RUNTIME_ASSET_BASE || baseUrl;
 const published = assetBase
   ? files.map((entry) => {
       // A release asset name cannot contain a slash, so `images/workspace.tar.zst` is published
-      // as `images-workspace.tar.zst`. The descriptor carries the address, so the client never
-      // builds one and the two cannot drift.
+      // As `images-workspace.tar.zst`. The descriptor carries the address, so the client never
+      // Builds one and the two cannot drift.
       const name = entry.path.replaceAll('/', '-');
       const address = `${assetBase.replace(/\/$/, '')}/${name}`;
       if (entry.bytes <= RUNTIME_ASSET_BYTES) return { ...entry, url: address };

@@ -1,6 +1,6 @@
 // The pack is published as separate files so a first run can ask for what it needs instead of
-// the whole 3 GB. These tests pin the two things that make that safe: the order the files are
-// fetched in, and that a dropped part resumes rather than starting the file again.
+// The whole 3 GB. These tests pin the two things that make that safe: the order the files are
+// Fetched in, and that a dropped part resumes rather than starting the file again.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';

@@ -1026,7 +1026,7 @@ export function downloadFiles(release, options) {
     entry.started = true;
     // The promise the caller holds is the one created with the entry, and the work settles it.
     // Replacing it here left `done` waiting on the placeholder for every file, which is a hang
-    // with no error in it: the two files arrived and the whole release never finished.
+    // With no error in it: the two files arrived and the whole release never finished.
     const work = (async () => {
       await mkdir(dirname(target), { recursive: true, mode: 0o700 });
       const existing = await lstat(target).catch(() => undefined);
@@ -1113,7 +1113,7 @@ export function downloadFiles(release, options) {
     entries.set(file.path, { promise, resolve, reject, started: false });
   }
   // The order a first run needs: the host files and the database image first, the workspace and
-  // browser images behind them. A file the caller asks for jumps the queue.
+  // Browser images behind them. A file the caller asks for jumps the queue.
   const images = ['images/postgres.tar.zst', 'images/workspace.tar.zst', 'images/browser.tar.zst'];
   queue.push(
     ...release.files.slice().sort((a, b) => images.indexOf(a.path) - images.indexOf(b.path) || 0),
@@ -1125,7 +1125,7 @@ export function downloadFiles(release, options) {
       const file = release.files.find((item) => item.path === path);
       const index = queue.indexOf(file);
       // A file the queue has already taken is not in it any more, and splicing at -1 would
-      // remove the last file instead and leave that one waiting for a promise nothing settles.
+      // Remove the last file instead and leave that one waiting for a promise nothing settles.
       if (index > -1) queue.splice(index, 1);
       start(file, entry);
     }
