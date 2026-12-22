@@ -101,7 +101,11 @@ export function Shell({ children }: { children: (route: Route) => ReactNode }) {
     return (
       <div className="shell">
         <header className="mark" role="button" tabIndex={0} onClick={() => setIndexOpen(true)}>
-          <span className="glyph"><i /><i /></span><span className="word">Mute</span>
+          <span className="glyph">
+            <i />
+            <i />
+          </span>
+          <span className="word">Mute</span>
         </header>
         <main className="page" data-align="center">
           <div className="page-body">
@@ -130,7 +134,11 @@ export function Shell({ children }: { children: (route: Route) => ReactNode }) {
               onClick={() => setIndexOpen(true)}
               onKeyDown={(event) => event.key === 'Enter' && setIndexOpen(true)}
             >
-              <span className="glyph"><i /><i /></span><span className="word">Mute</span>
+              <span className="glyph">
+                <i />
+                <i />
+              </span>
+              <span className="word">Mute</span>
             </header>
 
             <main className="page" data-wide={route.group !== 'talk'}>
@@ -139,7 +147,9 @@ export function Shell({ children }: { children: (route: Route) => ReactNode }) {
               </div>
             </main>
 
-            <aside className="live" data-empty={!live}>{live}</aside>
+            <aside className="live" data-empty={!live}>
+              {live}
+            </aside>
 
             <Voice />
 
@@ -168,8 +178,8 @@ function NotYet({ route }: { route: Route }) {
     <section className="empty">
       <h1>Not built yet.</h1>
       <p className="lead">
-        {route.label.replace(' > ', ' in ')} is in the route table and has no page yet. Everything else
-        is where it was, and the mark still opens all of it.
+        {route.label.replace(' > ', ' in ')} is in the route table and has no page yet. Everything
+        else is where it was, and the mark still opens all of it.
       </p>
     </section>
   );
@@ -191,7 +201,9 @@ function Index({ onGo, onClose }: { onGo: (path: string) => void; onClose: () =>
             </li>
           ))}
         </ul>
-        <p className="note">Or say the name. The mark opens this anywhere, and ⌘K does the same from the keyboard.</p>
+        <p className="note">
+          Or say the name. The mark opens this anywhere, and ⌘K does the same from the keyboard.
+        </p>
       </div>
     </div>
   );

@@ -7,7 +7,14 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 export type ServerEvent =
   | { type: 'refresh' }
   | { type: 'activity'; items: unknown[] }
-  | { type: 'delta'; threadId: string; turnId: string; text: string; streamId: string; done: boolean }
+  | {
+      type: 'delta';
+      threadId: string;
+      turnId: string;
+      text: string;
+      streamId: string;
+      done: boolean;
+    }
   | { type: 'trace'; turnId: string }
   | { type: 'ack'; threadId: string; turnId: string }
   | { type: 'trimmed'; threadId: string; turnId: string };
@@ -82,7 +89,10 @@ export function useServer(): Seam {
       if (event.type === 'refresh') void read();
       if (event.type === 'delta') {
         setStreams((current) => {
-          const next = { ...current, [event.streamId]: (current[event.streamId] ?? '') + event.text };
+          const next = {
+            ...current,
+            [event.streamId]: (current[event.streamId] ?? '') + event.text,
+          };
           if (event.done) delete next[event.streamId];
           return next;
         });
@@ -106,7 +116,10 @@ export function useServer(): Seam {
       await post('/api/thread/stop');
     },
     answerApproval: async (approvalId, approved) => {
-      await post('/api/messages', { text: approved ? 'yes' : 'no', approvalAnswer: { approvalId, approved } });
+      await post('/api/messages', {
+        text: approved ? 'yes' : 'no',
+        approvalAnswer: { approvalId, approved },
+      });
     },
     choose: async (interactionId, optionIds) => {
       await post(`/api/interactions/${interactionId}/select`, { optionIds });

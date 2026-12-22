@@ -7,7 +7,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 /* 1. Say: a message, yours or Mute's. Yours is a quiet bubble; Mute's words are
    plain on the page with the two-bar mark, because a machine's words are not a
    chat bubble, they are the answer. */
-export function Say({ from, children, at }: { from: 'you' | 'mute'; children: ReactNode; at?: string }) {
+export function Say({
+  from,
+  children,
+  at,
+}: {
+  from: 'you' | 'mute';
+  children: ReactNode;
+  at?: string;
+}) {
   if (from === 'you') {
     return (
       <div className="say" data-from="you">
@@ -30,7 +38,10 @@ export function Say({ from, children, at }: { from: 'you' | 'mute'; children: Re
   }
   return (
     <div className="say" data-from="mute">
-      <span className="say-mark" aria-hidden><b /><b /></span>
+      <span className="say-mark" aria-hidden>
+        <b />
+        <b />
+      </span>
       <span className="say-text">{children}</span>
     </div>
   );
@@ -38,17 +49,28 @@ export function Say({ from, children, at }: { from: 'you' | 'mute'; children: Re
 
 /* 1b. Steps: the work, as plain lines that appear as they start. Never a plan
    listed in advance, and never a progress bar. */
-export function Steps({ title, count, steps }: {
+export function Steps({
+  title,
+  count,
+  steps,
+}: {
   title: string;
   count?: string;
   steps: Array<{ text: string; state: 'done' | 'now' | 'next'; at?: string }>;
 }) {
   return (
     <ul className="steps">
-      <li className="head"><b>{title}</b>{count && <span className="count">{count}</span>}</li>
+      <li className="head">
+        <b>{title}</b>
+        {count && <span className="count">{count}</span>}
+      </li>
       {steps.map((step) => (
         <li className="step" key={step.text} data-now={step.state === 'now'}>
-          {step.state === 'now' ? <span className="ring" /> : <span className="tick">{step.state === 'done' ? '✓' : ''}</span>}
+          {step.state === 'now' ? (
+            <span className="ring" />
+          ) : (
+            <span className="tick">{step.state === 'done' ? '✓' : ''}</span>
+          )}
           <span>{step.text}</span>
           <span className="t">{step.at ?? ''}</span>
         </li>
@@ -62,7 +84,12 @@ export function Lines({ children }: { children: ReactNode }) {
   return <ul className="lines">{children}</ul>;
 }
 
-export function Line({ label, detail, state, onSelect }: {
+export function Line({
+  label,
+  detail,
+  state,
+  onSelect,
+}: {
   label: string;
   detail?: string;
   state?: { word: string; kind?: 'now' | 'done' };
@@ -88,7 +115,12 @@ export function Line({ label, detail, state, onSelect }: {
 
 /* 3. Live: one machine. A screen, a pointer, and one line above it saying whose
    it is and what it is doing. Never a card with controls under it. */
-export function Live({ title, note, address, children }: {
+export function Live({
+  title,
+  note,
+  address,
+  children,
+}: {
   title: string;
   note: string;
   address?: string;
@@ -96,12 +128,22 @@ export function Live({ title, note, address, children }: {
 }) {
   return (
     <div className="live-pane">
-      <div className="live-status"><b>{title}</b><span className="owner"><i />{note}</span></div>
+      <div className="live-status">
+        <b>{title}</b>
+        <span className="owner">
+          <i />
+          {note}
+        </span>
+      </div>
       <div className="screen">
         <div className="win">
           {address && (
             <div className="win-bar">
-              <span className="dots" aria-hidden><i /><i /><i /></span>
+              <span className="dots" aria-hidden>
+                <i />
+                <i />
+                <i />
+              </span>
               <span className="addr">{address}</span>
             </div>
           )}
@@ -109,7 +151,12 @@ export function Live({ title, note, address, children }: {
         </div>
         <span className="cursor" style={{ left: '58%', top: '64%' }}>
           <svg width="16" height="20" viewBox="0 0 16 20" aria-hidden>
-            <path d="M1 1l12 9-5.5.8L11 18l-2.6 1-3.3-7L1 15z" fill="currentColor" stroke="#fff" strokeWidth="1" />
+            <path
+              d="M1 1l12 9-5.5.8L11 18l-2.6 1-3.3-7L1 15z"
+              fill="currentColor"
+              stroke="#fff"
+              strokeWidth="1"
+            />
           </svg>
           <span className="tag">Mute</span>
         </span>
@@ -120,7 +167,12 @@ export function Live({ title, note, address, children }: {
 
 /* 4. Ask: the gate. The question, what it touches, and the circle held to say
    yes. Letting go or saying nothing is no, and no is never a loss. */
-export function Ask({ label, question, touches, onAnswer }: {
+export function Ask({
+  label,
+  question,
+  touches,
+  onAnswer,
+}: {
   label: string;
   question: string;
   touches: string[];
@@ -154,21 +206,38 @@ export function Ask({ label, question, touches, onAnswer }: {
       <h1>{question}</h1>
       <ul className="touches">
         {touches.map((touch, index) => (
-          <li key={touch}><em>{index + 1}</em>{touch}</li>
+          <li key={touch}>
+            <em>{index + 1}</em>
+            {touch}
+          </li>
         ))}
       </ul>
       <div className="hold-wrap">
-        <div className="hold-stack" onPointerDown={start} onPointerUp={cancel} onPointerCancel={cancel}
-          role="button" aria-label="Hold to say yes">
+        <div
+          className="hold-stack"
+          onPointerDown={start}
+          onPointerUp={cancel}
+          onPointerCancel={cancel}
+          role="button"
+          aria-label="Hold to say yes"
+        >
           <span className="hold" style={{ ['--hold' as string]: `${progress * 128}deg` }} />
           <span className="hold-core">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} aria-hidden>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.9}
+              aria-hidden
+            >
               <rect x="9" y="3" width="6" height="11" rx="3" />
               <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
             </svg>
           </span>
         </div>
-        <span className="hold-label"><b>Hold the circle and say yes</b></span>
+        <span className="hold-label">
+          <b>Hold the circle and say yes</b>
+        </span>
         <span className="hold-safe">Let go, or say nothing, and nothing sends.</span>
       </div>
     </section>
@@ -182,17 +251,37 @@ export function Empty({ title, lead, says }: { title: string; lead: string; says
     <section className="empty">
       <h1>{title}</h1>
       <p className="lead">{lead}</p>
-      {says && <ul className="says">{says.map((say) => <li key={say}><q>{say}</q></li>)}</ul>}
+      {says && (
+        <ul className="says">
+          {says.map((say) => (
+            <li key={say}>
+              <q>{say}</q>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
 /* 6. Quiet: loading, reconnecting, failed. One line where the thing would be.
    No spinner, no dialog, no toast. */
-export function Quiet({ kind = 'loading', children }: { kind?: 'loading' | 'error'; children: ReactNode }) {
+export function Quiet({
+  kind = 'loading',
+  children,
+}: {
+  kind?: 'loading' | 'error';
+  children: ReactNode;
+}) {
   return (
     <div className="quiet" data-kind={kind}>
-      {kind === 'loading' && <span className="dots3" aria-hidden><i /><i /><i /></span>}
+      {kind === 'loading' && (
+        <span className="dots3" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+      )}
       <span>{children}</span>
     </div>
   );
