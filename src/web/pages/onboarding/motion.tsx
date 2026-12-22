@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from 'react';
-import { NodGlyph, prefersReducedMotion } from '../../components/motion';
+import { MuteGlyph, prefersReducedMotion } from '../../components/motion';
 import { Button } from '../../components/ui';
 import { cn } from '../../lib/utils';
 
@@ -109,7 +109,7 @@ function NodRow({
     <div className={cn('ob-row', className)}>
       {avatar ?? (
         <span className="ob-avatar">
-          <NodGlyph mode={thinking ? 'thinking' : 'idle'} />
+          <MuteGlyph mode={thinking ? 'thinking' : 'idle'} />
         </span>
       )}
       <div className="ob-stack">{children}</div>

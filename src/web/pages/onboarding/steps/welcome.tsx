@@ -1,7 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { DataSharing } from '../../../components/data-sharing';
 import { Clock, MousePointerClick, ShieldCheck } from '../../../components/icons';
-import { NodGlyph } from '../../../components/motion';
+import { MuteGlyph } from '../../../components/motion';
 import { Button } from '../../../components/ui';
 import { desktopRuntimeAvailable } from '../../../lib/desktop';
 import type { StepProps } from '..';
@@ -49,7 +49,7 @@ export function Welcome({
     <section className="ob-step ob-welcome">
       <div className="ob-welcome-content">
         <h1 className="ob-welcome-wordmark" aria-label="Mute">
-          <NodGlyph size={48} mode="bounce" className="ob-welcome-mark" />
+          <MuteGlyph size={48} mode="bounce" className="ob-welcome-mark" />
           <span aria-hidden="true">Mute</span>
         </h1>
         <p className="ob-welcome-copy">An assistant that finishes what you hand it.</p>

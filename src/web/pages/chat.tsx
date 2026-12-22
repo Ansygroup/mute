@@ -57,7 +57,7 @@ import {
   suggestedTaskStatus,
 } from '../lib/chat-messages';
 import { formatDayLabel, isSameDay, useDateFormat } from '../lib/date-format';
-import { NodGlyph, Rise, prefersReducedMotion } from '../components/motion';
+import { MuteGlyph, Rise, prefersReducedMotion } from '../components/motion';
 import { trimNotice } from '../../shared/trim-notice.ts';
 import { LiveLine } from '../components/live-line';
 import { TaskChip, TaskLine } from '../components/task-stack';
@@ -182,7 +182,7 @@ function Working({
   if (!thinking && !label && !receipt && routed)
     return (
       <div className="thinking">
-        <NodGlyph size={28} mode="thinking" />
+        <MuteGlyph size={28} mode="thinking" />
         <div className="working-details">
           <WorkLabel work={routed} mark={false} />
         </div>
@@ -191,7 +191,7 @@ function Working({
   if (!thinking && !label && !receipt && !found) return null;
   return (
     <div className="thinking" hidden={!thinking && !label && !receipt}>
-      <NodGlyph size={28} mode="thinking" />
+      <MuteGlyph size={28} mode="thinking" />
       <div className="working-details">
         <div className="working-text">
           <div hidden={!thinking}>
