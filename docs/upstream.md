@@ -1,19 +1,19 @@
 # Merging upstream
 
-Mute is a fork of [Nod](https://github.com/n8n-io/nod). This file is the policy for keeping the fork close enough to merge, and the numbers it is judged by.
+Mute is a modified version of [Nod](https://github.com/n8n-io/nod). This file is the policy for keeping Mute close enough to merge, and the numbers it is judged by.
 
 ## Where we stand (measured 2026-12-07)
 
 | Measure                                                                | Value                      |
 | ---------------------------------------------------------------------- | -------------------------- |
-| Commits ahead of the fork point (`4178ac0f`)                           | 574                        |
+| Commits ahead of the point Mute started from (`4178ac0f`)              | 574                        |
 | Upstream commits we do not have                                        | 166                        |
-| Files we changed since the fork point                                  | 1044                       |
+| Files we changed since that point                                      | 1044                       |
 | Upstream files changed in the last 11 releases                         | 1216                       |
 | Of those, files we also changed                                        | 815 (67%)                  |
 | Files that conflict when `nod-v0.10.9` is merged into main, unresolved | 90 (45 in `src/`, 9 tests) |
 
-That last row is the one that matters: the fork cannot be merged in an afternoon, and it gets worse every month it is left alone.
+That last row is the one that matters: upstream cannot be merged in an afternoon, and it gets worse every month it is left alone.
 
 ## Policy
 

@@ -225,7 +225,7 @@ To compare with an image built without RTK, run `--phase baseline --baseline <co
 
 ## What CI checks
 
-This fork runs two workflows: `check.yml` (`fast`, `check`, `compose`) and `capabilities.yml` (`catalog`). It has no check-selection step and no required **Checks, tests and build** result, so the selection rules and merge queue behaviour below describe upstream and are not configured here.
+Mute runs two workflows: `check.yml` (`fast`, `check`, `compose`) and `capabilities.yml` (`catalog`). It has no check-selection step and no required **Checks, tests and build** result, so the selection rules and merge queue behaviour below describe upstream and are not configured here.
 
 CI reads the changed files on pull requests, merge queue checks and pushes to `main`. Formatting, CI selection tests and secret scanning always run. Formatting checks changed files. A change to formatter settings or root dependencies checks all files. The run summary lists the selected checks and the number of integration test files.
 

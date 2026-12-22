@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Sparkles } from '../components/icons';
 import { api } from '../lib/api';
 
-
 type LiveData = { label: string; lines: string[] } | null;
 
 function useLive(fetcher: () => Promise<string[]>, label: string): LiveData {
@@ -24,7 +23,9 @@ function useLive(fetcher: () => Promise<string[]>, label: string): LiveData {
 }
 
 async function fetchPrayerTimes(): Promise<string[]> {
-  const res = await fetch('https://api.aladhan.com/v1/timingsByCity?city=Cairo&country=Egypt&method=5');
+  const res = await fetch(
+    'https://api.aladhan.com/v1/timingsByCity?city=Cairo&country=Egypt&method=5',
+  );
   const json = (await res.json()) as { data?: { timings?: Record<string, string> } };
   const t = json.data?.timings ?? {};
   return ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'].map((name) => `${name}: ${t[name] ?? '?'}`);
@@ -83,17 +84,20 @@ export const features: {
   {
     name: 'Daily briefing',
     command: 'node scripts/daily-briefing.mjs --city Cairo',
-    description: 'Morning summary: date, live weather (wttr.in, free) and open tasks from a notes file.',
+    description:
+      'Morning summary: date, live weather (wttr.in, free) and open tasks from a notes file.',
   },
   {
     name: 'Prayer times',
     command: 'node scripts/prayer-times.mjs',
-    description: 'Daily prayer times with the Hijri date, via the free aladhan.com API. Defaults to Cairo.',
+    description:
+      'Daily prayer times with the Hijri date, via the free aladhan.com API. Defaults to Cairo.',
   },
   {
     name: 'Quran verse of the day',
     command: 'node scripts/quran-verse.mjs',
-    description: 'A verse a day (Uthmani text + English translation) from the free alquran.cloud API.',
+    description:
+      'A verse a day (Uthmani text + English translation) from the free alquran.cloud API.',
   },
   {
     name: 'Hijri date',
@@ -118,12 +122,14 @@ export const features: {
   {
     name: 'Context7 app',
     command: 'src/apps/context7',
-    description: 'MCP app that pulls up-to-date library documentation into chats (free Context7 API).',
+    description:
+      'MCP app that pulls up-to-date library documentation into chats (free Context7 API).',
   },
   {
     name: 'Local voice',
     command: 'src/providers/local-voice',
-    description: 'Free offline speech: whisper.cpp for speech-to-text and piper for text-to-speech.',
+    description:
+      'Free offline speech: whisper.cpp for speech-to-text and piper for text-to-speech.',
   },
   {
     name: 'Pomodoro',
@@ -153,7 +159,8 @@ export const features: {
   {
     name: 'Quick translate',
     command: 'node scripts/translate.mjs "مرحبا"',
-    description: 'Arabic <-> English translation with auto-detected direction, via the free MyMemory API.',
+    description:
+      'Arabic <-> English translation with auto-detected direction, via the free MyMemory API.',
   },
   {
     name: 'HN top',
@@ -184,47 +191,56 @@ export const features: {
   {
     name: 'Price watch',
     command: 'node scripts/price-watch.mjs check "سماعة" --price 850',
-    description: 'Track product prices: record checks, see the trend and lowest price, get told when the target is hit.',
+    description:
+      'Track product prices: record checks, see the trend and lowest price, get told when the target is hit.',
   },
   {
     name: 'SEO check',
     command: 'node scripts/seo-check.mjs https://example.com/post',
-    description: 'Check a page’s title, description, canonical, Open Graph and Twitter tags; idea from MIT metascraper.',
+    description:
+      'Check a page’s title, description, canonical, Open Graph and Twitter tags; idea from MIT metascraper.',
   },
   {
     name: 'Agent crew',
     command: 'node scripts/crew-run.mjs plan "موضوع بحث"',
-    description: 'Run a small agent crew (researcher, writer, reviewer) with chained steps; idea from MIT crewAI.',
+    description:
+      'Run a small agent crew (researcher, writer, reviewer) with chained steps; idea from MIT crewAI.',
   },
   {
     name: 'Self-critique',
     command: 'node scripts/reflect.mjs check --file draft.txt',
-    description: 'Draft → mechanical critique → revise loop for better writing; idea from MIT Reflexion.',
+    description:
+      'Draft → mechanical critique → revise loop for better writing; idea from MIT Reflexion.',
   },
   {
     name: 'Prompt playbook',
     command: 'node scripts/prompt-check.mjs check --file prompt.md',
-    description: 'Prompt-engineering rules, template and checker; ideas from MIT dair-ai Prompt-Engineering-Guide.',
+    description:
+      'Prompt-engineering rules, template and checker; ideas from MIT dair-ai Prompt-Engineering-Guide.',
   },
   {
     name: 'Design standard',
     command: 'node scripts/design-check.mjs check --dir site/',
-    description: 'Premium website-design standard with an automated checker for budgets and accessibility basics.',
+    description:
+      'Premium website-design standard with an automated checker for budgets and accessibility basics.',
   },
   {
     name: 'Icon library',
     command: 'node scripts/icon-get.mjs get heart star --dir assets/icons',
-    description: 'Fetch lucide SVG icons (ISC license) for landing pages, with vendored-icon listing.',
+    description:
+      'Fetch lucide SVG icons (ISC license) for landing pages, with vendored-icon listing.',
   },
   {
     name: 'Agent memory',
     command: 'node scripts/memory-note.mjs add "يفضل القهوة سادة"',
-    description: 'Persistent memory notes: add, search, forget user facts; idea from Apache-2.0 mem0.',
+    description:
+      'Persistent memory notes: add, search, forget user facts; idea from Apache-2.0 mem0.',
   },
   {
     name: 'RAG chunker',
     command: 'node scripts/chunk-text.mjs --file doc.md',
-    description: 'Split long documents into overlapping chunks for retrieval; idea from MIT LangChain.',
+    description:
+      'Split long documents into overlapping chunks for retrieval; idea from MIT LangChain.',
     hidden: true,
   },
   {
@@ -235,19 +251,22 @@ export const features: {
   {
     name: 'Spec kit',
     command: 'node scripts/spec-init.mjs new "ميزة-جديدة"',
-    description: 'Spec-driven development scaffolds (spec, plan, tasks) with a checker; idea from MIT spec-kit.',
+    description:
+      'Spec-driven development scaffolds (spec, plan, tasks) with a checker; idea from MIT spec-kit.',
     hidden: true,
   },
   {
     name: 'Design review',
     command: 'node scripts/design-review.mjs check --dir site/',
-    description: 'Agent-style design review (hierarchy, spacing, focus styles); idea from Apache-2.0 elephant-goldfish.',
+    description:
+      'Agent-style design review (hierarchy, spacing, focus styles); idea from Apache-2.0 elephant-goldfish.',
     hidden: true,
   },
   {
     name: 'Lead score',
     command: 'node scripts/lead-score.mjs score --seo 1 --conversion 0.8',
-    description: 'Score prospect businesses 0-100 with classification; from the NEXORA scoring model.',
+    description:
+      'Score prospect businesses 0-100 with classification; from the NEXORA scoring model.',
     hidden: true,
   },
   {
@@ -259,42 +278,50 @@ export const features: {
   {
     name: 'Slide deck',
     command: 'node scripts/slides-build.mjs --file deck.md --out deck.html --rtl',
-    description: 'Markdown deck to a static HTML slideshow with keyboard nav; idea from MIT Slidev.',
+    description:
+      'Markdown deck to a static HTML slideshow with keyboard nav; idea from MIT Slidev.',
   },
   {
     name: 'Changelog',
     command: 'node scripts/changelog-gen.mjs --since HEAD~10',
-    description: 'Group git history into a changelog by change type; idea from ISC conventional-changelog.',
+    description:
+      'Group git history into a changelog by change type; idea from ISC conventional-changelog.',
   },
   {
     name: 'Web design studio',
     command: 'skills read studio-orchestrator',
-    description: 'Thirteen-skill web design and engineering studio with an orchestrator flow and acceptance criteria, from the owner-provided skill pack.',
+    description:
+      'Thirteen-skill web design and engineering studio with an orchestrator flow and acceptance criteria, from the owner-provided skill pack.',
   },
   {
     name: 'Meeting notes',
     command: 'node scripts/meeting-notes.mjs --file notes.txt',
-    description: 'Turn a meeting transcript into a summary with decisions and action items; idea from MIT omi.',
+    description:
+      'Turn a meeting transcript into a summary with decisions and action items; idea from MIT omi.',
   },
   {
     name: 'Cron explain',
     command: 'node scripts/cron-explain.mjs "*/15 9-17 * * 1-5" --next 3',
-    description: 'Explain a cron expression in plain language and list upcoming run times; idea from MIT node-cron.',
+    description:
+      'Explain a cron expression in plain language and list upcoming run times; idea from MIT node-cron.',
   },
   {
     name: 'Cheatsheet',
     command: 'node scripts/cheatsheet.mjs git',
-    description: 'Concise cheatsheets for common commands, bundled and offline; idea from CC-BY tldr-pages.',
+    description:
+      'Concise cheatsheets for common commands, bundled and offline; idea from CC-BY tldr-pages.',
   },
   {
     name: 'Code stats',
     command: 'node scripts/code-stats.mjs .',
-    description: 'Count lines of code by language with a summary report; idea from MIT/Apache tokei.',
+    description:
+      'Count lines of code by language with a summary report; idea from MIT/Apache tokei.',
   },
   {
     name: 'JSON fix',
     command: 'node scripts/json-fix.mjs --file broken.json',
-    description: 'Repair malformed JSON from model output instead of retrying; idea from ISC jsonrepair.',
+    description:
+      'Repair malformed JSON from model output instead of retrying; idea from ISC jsonrepair.',
   },
   {
     name: 'Self-improve',
@@ -304,7 +331,7 @@ export const features: {
   {
     name: 'Upstream sync',
     command: 'node scripts/upstream-sync.sh',
-    description: 'Reports how far this fork is behind n8n-io/nod and lists missing upstream commits.',
+    description: 'Reports how far Mute is behind Nod and lists missing upstream commits.',
   },
 ];
 
@@ -331,9 +358,9 @@ export function Features() {
   }, []);
   return (
     <div style={{ padding: '32px 40px', overflowY: 'auto', height: '100%' }}>
-      <h1 style={{ fontSize: 24, marginBottom: 4 }}>New in this fork</h1>
+      <h1 style={{ fontSize: 24, marginBottom: 4 }}>New in Mute</h1>
       <p style={{ color: 'var(--text-secondary)', marginTop: 0 }}>
-        Features added on top of upstream n8n-io/nod. All free and local-friendly.
+        Features added on top of Nod. All free and local-friendly.
       </p>
       <h2 style={{ fontSize: 16, margin: '20px 0 4px' }}>Live right now</h2>
       <div
