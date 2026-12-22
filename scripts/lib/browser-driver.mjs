@@ -603,11 +603,13 @@ export async function openBrowser({
         const classes = [...document.querySelectorAll('[class*="settings"]')]
           .map((node) => String(node.className))
           .slice(0, 24);
+        const section = document.querySelector('section[aria-labelledby$="-models"]');
+        const models = section ? section.innerText.replace(/\\s+/g, ' ').slice(0, 500) : '';
         const text = document.body ? document.body.innerText.replace(/\\s+/g, ' ') : '';
-        return { classes, tail: text.slice(Math.max(0, text.length - 700)) };
-      })()`).catch((error) => ({ classes: [], tail: `dump failed: ${error.message}` }));
+        return { classes, models, tail: text.slice(Math.max(0, text.length - 700)) };
+      })()`).catch((error) => ({ classes: [], models: '', tail: `dump failed: ${error.message}` }));
       throw new Error(
-        `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))} Regions: ${redact(shape.classes.join(' | '))} Tail: ${redact(shape.tail)}`,
+        `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))} Models: ${redact(shape.models)} Regions: ${redact(shape.classes.join(' | '))} Tail: ${redact(shape.tail)}`,
       );
     },
     async clickText(label) {
