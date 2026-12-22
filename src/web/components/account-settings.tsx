@@ -124,6 +124,7 @@ export function AccountSettings({
     ownerId: string;
     view: MemoryNavigationState;
   } | null>(null);
+  console.log('DIAG_PAGE_RENDER', JSON.stringify(memoryView));
   const allowExit = useRef(false);
   const active = useRef(true);
   const current = useRef({ drafts, busy: false });
