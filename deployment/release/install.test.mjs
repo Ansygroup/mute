@@ -577,6 +577,7 @@ test(
       { legacyUpdateSource: true },
       { ps7Redirect: true },
       { arrayRedirect: true },
+      { manifest: { signing: { mode: 'unsigned' } } },
     ].flatMap((options) => powershellCommands.map((powershell) => ({ ...options, powershell })))) {
       const installed = await windowsInstall(options);
       assert.equal(installed.result.status, 0, installed.output);
@@ -587,6 +588,28 @@ test(
       assert.deepEqual(
         installed.calls.filter((call) => call.startsWith('launch')),
         [`launch ${join(installed.target, 'nod.exe')} working=${installed.target}`],
+      );
+      assert.deepEqual(installed.staged, []);
+    }
+  },
+);
+
+test(
+  'CLI-INSTALL: an unsigned Windows release installs after saying Windows will warn',
+  { skip: !powershell && 'pwsh is unavailable' },
+  async () => {
+    for (const powershell of powershellCommands) {
+      const installed = await windowsInstall({
+        manifest: { signing: { mode: 'unsigned' } },
+        powershell,
+      });
+      assert.equal(installed.result.status, 0, installed.output);
+      assert.match(installed.output, /This Mute build is unsigned/);
+      assert.match(installed.output, /Windows protected your PC/);
+      assert.equal(
+        installed.calls.filter((call) => call.startsWith('install')).length,
+        1,
+        installed.output,
       );
       assert.deepEqual(installed.staged, []);
     }
@@ -619,6 +642,8 @@ test(
       { offRepoRedirect: true, ps7Redirect: true },
       { badUpdateSource: true },
       { badSignature: true },
+      { manifest: { signing: { mode: 'self-signed' } } },
+      { manifest: { signing: { mode: 'artifact-signing' }, installer: undefined } },
       { currentVersion: '0.3.0' },
       { existing: true, currentVersion: '0.3.0' },
       { manifest: { version: '0.3.0' } },

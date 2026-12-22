@@ -4,9 +4,11 @@
   # This installer serves this repository and nothing else. The lookup below fails closed with a
   # plain message instead of reaching for an upstream build.
   #
-  # FIRST-RELEASE TASK: the signer check below compares the installer's certificate hash with the
-  # Hash the release manifest names, so it carries no vendor name. The package-name check still
-  # Carries the app's current id and moves with the app.
+  # Published builds are unsigned: `signing.mode` is `unsigned`, and the only proof this script can
+  # Offer is the SHA-256 hash of each file against the release manifest it fetched over HTTPS. So an
+  # Unsigned release installs, after saying plainly that Windows will warn, and the certificate
+  # Checks below run only for a release that names `artifact-signing`. A mode this script does not
+  # Know is refused. The package-name check still carries the app's current id and moves with it.
   $releases = 'https://github.com/Ansygroup/mute/releases'
   $files = [ordered]@{ installer = 'mute-Setup-x64.exe'; runtime = 'mute-Runtime-win32-x64.tar.gz' }
 
@@ -44,7 +46,8 @@
   $response = Invoke-WebRequest -Uri "$releases/download/$tag/release-win32-x64.json" -UseBasicParsing
   if ($response.RawContentStream.Length -gt 2097152) { throw 'The Mute release metadata is too large.' }
   $manifest = [Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) | ConvertFrom-Json
-  if ($manifest.version -ne $version -or $manifest.platform -ne 'win32-x64' -or "$($manifest.source)" -cnotmatch '^[a-f0-9]{40}$' -or $manifest.signing.mode -ne 'artifact-signing' -or ($null -ne $manifest.updateSourceUrl)) {
+  $signingMode = "$($manifest.signing.mode)"
+  if ($manifest.version -ne $version -or $manifest.platform -ne 'win32-x64' -or "$($manifest.source)" -cnotmatch '^[a-f0-9]{40}$' -or @('artifact-signing', 'unsigned') -cnotcontains $signingMode -or ($null -ne $manifest.updateSourceUrl)) {
     throw 'The Mute release files do not match their metadata.'
   }
   foreach ($key in $files.Keys) {
@@ -113,15 +116,22 @@
         throw "$($files[$key]) failed its integrity check. Run this command again."
       }
     }
-    $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $directory $files.installer)
-    $certificate = $signature.SignerCertificate
-    $expectedSigner = "$($manifest.signing.certificateSha256)".ToLowerInvariant()
-    if (-not $certificate -or $signature.Status -ne 'Valid' -or -not $signature.TimeStamperCertificate -or $expectedSigner -cnotmatch '^[a-f0-9]{64}$') {
-      throw 'The Mute installer signature is invalid.'
-    }
-    $signerHash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($certificate.RawData) | ForEach-Object { $_.ToString('x2') })
-    if ($signerHash -ne $expectedSigner) {
-      throw 'The Mute installer signature is invalid.'
+    if ($signingMode -eq 'artifact-signing') {
+      $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $directory $files.installer)
+      $certificate = $signature.SignerCertificate
+      $expectedSigner = "$($manifest.signing.certificateSha256)".ToLowerInvariant()
+      if (-not $certificate -or $signature.Status -ne 'Valid' -or -not $signature.TimeStamperCertificate -or $expectedSigner -cnotmatch '^[a-f0-9]{64}$') {
+        throw 'The Mute installer signature is invalid.'
+      }
+      $signerHash = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($certificate.RawData) | ForEach-Object { $_.ToString('x2') })
+      if ($signerHash -ne $expectedSigner) {
+        throw 'The Mute installer signature is invalid.'
+      }
+    } else {
+      # The build is published unsigned, so Windows will warn the first time it runs. Say so before
+      # Launching it, with the one thing that was checked instead.
+      Write-Host 'This Mute build is unsigned. Both files matched the SHA-256 hashes in the release manifest.'
+      Write-Host 'Windows may show "Windows protected your PC" when the installer starts: choose More info, then Run anyway.'
     }
     Write-Host "Installing Mute $version..."
     $process = Start-Process -FilePath (Join-Path $directory $files.installer) -ArgumentList $arguments -Wait -PassThru
