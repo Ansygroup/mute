@@ -523,6 +523,7 @@ export function createAgentRuntime(dependencies: {
     let checkInStrikes = 0;
     let checkInStopped = false;
     let announcedBudgetAlerts: BudgetAlert[] = [];
+    let announcedTokenAlerts: BudgetAlert[] = [];
     let sessionCalls = 0;
     let ceilingStopped = false;
     const overBudget = () =>
@@ -537,6 +538,9 @@ export function createAgentRuntime(dependencies: {
       if (usage) {
         checkInSpent += usage.costUsd ?? usage.estimateUsd ?? 0;
         if (usage.costUsd == null) checkInPlan += usage.estimateUsd ?? 0;
+        // Every call is counted against the task's own ceiling here, which is the one place a
+        // model call's usage is seen. Cache reads count too: they are cheaper, not free.
+        taskBudget?.spendTokens((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0));
       }
     };
     const checkInUsed = () => {
@@ -1117,6 +1121,25 @@ export function createAgentRuntime(dependencies: {
                   {
                     type: 'text',
                     text: `This work has used ${checkInUsed()} of its ${dollars(context.checkIn.budgetUsd)} ceiling. Tell the owner where it stands and what is left when you next report.`,
+                  },
+                  ...result.content,
+                ],
+              };
+            }
+          }
+          // The task's own token ceiling, said out loud as a number while there is still room to
+          // change course, rather than only at the point where it stops the work.
+          if (taskBudget && !reportingTools.has(name)) {
+            const tokens = taskBudget.tokensUsed();
+            const alert = nextBudgetAlert(tokens, taskBudget.tokensLimit(), announcedTokenAlerts);
+            if (alert) {
+              announcedTokenAlerts = announce(announcedTokenAlerts, alert);
+              result = {
+                ...result,
+                content: [
+                  {
+                    type: 'text',
+                    text: `This task has used ${tokens.toLocaleString('en-US')} of its ${taskBudget.tokensLimit().toLocaleString('en-US')} tokens. Tell the owner where it stands and what is left when you next report.`,
                   },
                   ...result.content,
                 ],
