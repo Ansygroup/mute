@@ -216,8 +216,8 @@ export const approvalCases = inParts(
     let calendarReview: ((input: object) => unknown) | undefined;
     let browserWording: ((input: Record<string, any>) => unknown) | undefined;
     // When on, the review says the owner's words cover an app connect, which is the verdict a real
-    // review gives when the request names the app. Off by default so every other case keeps the
-    // refusal it was written against.
+    // Review gives when the request names the app. Off by default so every other case keeps the
+    // Refusal it was written against.
     let appConnectCovered = false;
     let dialogOpen = false;
     let formTarget = 'https://bank.example.test/transfer/send';
@@ -6210,51 +6210,48 @@ export const approvalCases = inParts(
           }
         },
       );
-      await inPart(
-        'a connect the gate refuses strands nothing',
-        async () => {
-          const pending = async () =>
-            (
-              await pool.query(
-                "SELECT count(*)::int AS count FROM app_connections WHERE owner_id=$1 AND slug='slack' AND account_id IS NULL",
-                [ownerId],
-              )
-            ).rows[0].count;
-          const connect = async (labels: unknown[]) => {
-            connectionLabels.splice(0, connectionLabels.length, ...labels);
-            const text = `Connect synthetic Slack ${randomUUID()}`;
-            batches.set(text, {
-              subagents: false,
-              calls: [{ tool: 'manage_apps', action: 'connect', args: { service: 'slack' } }],
-            });
-            const response = await request('POST', '/api/messages', { text });
-            assert.equal(response.statusCode, 200, response.body);
-            ids.push(response.json().threadId as string);
-            return response.json().turnId as string;
-          };
-          const errors = batchErrors.length;
-          await waitFor(
-            await connect([{ label: 'Connect Slack' }, { label: 'Connect Slack' }]),
-            'succeeded',
-          );
-          // The gate refuses a personal-data action it cannot review, and it refuses before any
-          // attempt exists. Zero is the stronger statement of the invariant this test is for: a
-          // refused connect leaves no half-made attempt behind, not even one that has to be cleaned
-          // up, and nothing for the owner to approve by mistake.
-          assert.match(
-            batchErrors.slice(errors).join('\n'),
-            /This personal-data action is not available for review\./,
-          );
-          assert.equal(await pending(), 0);
-          // The same connect with a message to show: the gate is the same gate, so it strands
-          // nothing here either.
-          await waitFor(
-            await connect([{ label: 'Connect Slack' }, { text: 'Connect Slack' }]),
-            'succeeded|failed',
-          );
-          assert.equal(await pending(), 0);
-        },
-      );
+      await inPart('a connect the gate refuses strands nothing', async () => {
+        const pending = async () =>
+          (
+            await pool.query(
+              "SELECT count(*)::int AS count FROM app_connections WHERE owner_id=$1 AND slug='slack' AND account_id IS NULL",
+              [ownerId],
+            )
+          ).rows[0].count;
+        const connect = async (labels: unknown[]) => {
+          connectionLabels.splice(0, connectionLabels.length, ...labels);
+          const text = `Connect synthetic Slack ${randomUUID()}`;
+          batches.set(text, {
+            subagents: false,
+            calls: [{ tool: 'manage_apps', action: 'connect', args: { service: 'slack' } }],
+          });
+          const response = await request('POST', '/api/messages', { text });
+          assert.equal(response.statusCode, 200, response.body);
+          ids.push(response.json().threadId as string);
+          return response.json().turnId as string;
+        };
+        const errors = batchErrors.length;
+        await waitFor(
+          await connect([{ label: 'Connect Slack' }, { label: 'Connect Slack' }]),
+          'succeeded',
+        );
+        // The gate refuses a personal-data action it cannot review, and it refuses before any
+        // Attempt exists. Zero is the stronger statement of the invariant this test is for: a
+        // Refused connect leaves no half-made attempt behind, not even one that has to be cleaned
+        // Up, and nothing for the owner to approve by mistake.
+        assert.match(
+          batchErrors.slice(errors).join('\n'),
+          /This personal-data action is not available for review\./,
+        );
+        assert.equal(await pending(), 0);
+        // The same connect with a message to show: the gate is the same gate, so it strands
+        // Nothing here either.
+        await waitFor(
+          await connect([{ label: 'Connect Slack' }, { text: 'Connect Slack' }]),
+          'succeeded|failed',
+        );
+        assert.equal(await pending(), 0);
+      });
       await inPart(
         'a connect whose review covers it reaches waiting with exactly one attempt',
         async () => {
@@ -6278,8 +6275,8 @@ export const approvalCases = inParts(
             return response.json().turnId as string;
           };
           // The fake review gives the verdict a real one gives when the request names the app, so
-          // this case proves the other half of the invariant: a connect the gate allows makes one
-          // attempt and stops where the owner can finish it, rather than none and never proceeding.
+          // This case proves the other half of the invariant: a connect the gate allows makes one
+          // Attempt and stops where the owner can finish it, rather than none and never proceeding.
           appConnectCovered = true;
           try {
             await waitFor(
