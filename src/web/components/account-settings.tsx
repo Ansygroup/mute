@@ -520,11 +520,15 @@ export function AccountSettings({
                     <Memory
                       onDone={() => requestExit(() => onOpenChange(false))}
                       onOpenSource={source}
-                      onViewChange={(view) => setMemoryView({ ownerId: account.user.id, view })}
+                      onViewChange={(view) => {
+                        console.log('DIAG_PAGE_SET', Boolean(view), view?.query, view?.selection);
+                        setMemoryView({ ownerId: account.user.id, view });
+                      }}
                       stages={['tentative', 'observed', 'stated', 'archive']}
                       initialView={
                         memoryView?.ownerId === account.user.id ? memoryView.view : undefined
                       }
+                      data-memory-view={String(Boolean(memoryView)) + ':' + String(memoryView?.view.query ?? '')}
                     />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-rules`}>

@@ -9991,7 +9991,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.deepEqual(opened, []);
         await click(button('Keep editing', document.querySelector('[role="dialog"]')));
         assert.equal(open, true);
-        assert.equal(document.querySelector('.memory-search input').value, 'Source');
+                console.log('DIAG_AT_167', document.querySelector('.settings-memory [data-memory-view]')?.getAttribute('data-memory-view'), document.querySelectorAll('.memory-search input').length, JSON.stringify(document.querySelector('.memory-search input')?.outerHTML ?? null));
+assert.equal(document.querySelector('.memory-search input').value, 'Source');
         await click(button('View message'));
         failPreferences = true;
         await click(button('Save and continue', document.querySelector('[role="dialog"]')));
