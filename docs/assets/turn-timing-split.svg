@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="260" viewBox="0 0 760 260" role="img" aria-labelledby="title desc">
+  <title id="title">One wait, split into its parts</title>
+  <desc id="desc">Before this change a turn reported one number from received to first token. After, the wait is split into the time before the request left, the provider's own queue and prefill, and the time back to the first token.</desc>
+  <rect width="760" height="260" fill="#ffffff"/>
+  <g font-family="system-ui, sans-serif" font-size="13" fill="#111111">
+    <text x="24" y="32" font-size="15" font-weight="600">the wait before the first token</text>
+    <text x="24" y="70" font-size="12" fill="#52525b">before</text>
+    <rect x="24" y="80" width="712" height="34" rx="4" fill="#e4e4e7"/>
+    <text x="330" y="102" fill="#3f3f46">received_at to first_token_at, one number</text>
+
+    <text x="24" y="156" font-size="12" fill="#52525b">after</text>
+    <rect x="24" y="166" width="210" height="34" rx="4" fill="#c2410c"/>
+    <text x="40" y="188" fill="#ffffff">before the request left</text>
+    <rect x="238" y="166" width="330" height="34" rx="4" fill="#0f766e"/>
+    <text x="256" y="188" fill="#ffffff">provider queue and prefill</text>
+    <rect x="572" y="166" width="164" height="34" rx="4" fill="#1d4ed8"/>
+    <text x="588" y="188" fill="#ffffff">back to first token</text>
+
+    <text x="24" y="226" font-size="12" fill="#52525b">received_at, provider_sent_at, provider_first_byte_at, first_token_at: each one is written once per turn</text>
+    <text x="24" y="244" font-size="12" fill="#52525b">and /api/timings reports p50, p95 and max for each.</text>
+  </g>
+</svg>
