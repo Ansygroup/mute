@@ -1,8 +1,8 @@
 {
   "$schema": "../../src/server/agent-plugins/plugin.schema.json",
-  "name": "nod-light",
+  "name": "mute-light",
   "version": "0.1.0",
-  "description": "Light-ops helpers for running Nod on small machines.",
+  "description": "Light-ops helpers for running Mute on small machines.",
   "license": "Apache-2.0",
   "keywords": ["light", "ops"]
 }
