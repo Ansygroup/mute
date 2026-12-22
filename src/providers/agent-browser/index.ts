@@ -181,7 +181,7 @@ export function browserSessionId(id: string): string {
  * project, so an empty value or a typo cannot silently put two projects back in one profile.
  */
 export function perProjectSetting(env: NodeJS.ProcessEnv = process.env): boolean {
-  return !/^(0|false|off|no)$/i.test(env.NOD_BROWSER_PER_PROJECT?.trim() ?? '');
+  return !/^(0|false|off|no)$/i.test(env.MUTE_BROWSER_PER_PROJECT?.trim() ?? '');
 }
 
 export function redactBrowserText(text: string, secrets: Iterable<string>): string {
