@@ -165,6 +165,8 @@ export interface ApprovalCard {
   target: string;
   expiresAt: number;
   timeZone?: string;
+  /** The owner's own sentence that started this work, quoted rather than summarised. */
+  quote?: string;
 }
 
 /*
@@ -178,7 +180,21 @@ export function approvalCardText(card: ApprovalCard): string {
     minute: '2-digit',
     hour12: false,
   }).format(new Date(card.expiresAt));
-  return `Mute wants to use ${card.tool} on ${card.target}. It can do that until ${until}. If you refuse, nothing runs.`;
+  const asked = card.quote ? ` You asked: "${clip(card.quote)}" Is this inside that?` : '';
+  return `Mute wants to use ${card.tool} on ${card.target}.${asked} It can do that until ${until}. If you refuse, nothing runs.`;
+}
+
+/*
+ * A quoted sentence, cut at a word and marked where it was cut. A card that shows the whole of a long
+ * message makes the owner read it to find the part that matters, and one that paraphrases is a
+ * summary he has to check against the original.
+ */
+function clip(text: string, limit = 180): string {
+  const sentence = text.trim().replace(/\s+/g, ' ');
+  if (sentence.length <= limit) return sentence;
+  const cut = sentence.slice(0, limit);
+  const space = cut.lastIndexOf(' ');
+  return `${space > 40 ? cut.slice(0, space) : cut}...`;
 }
 
 /*
@@ -192,7 +208,13 @@ export interface ApprovalPort {
     expiresAt: number;
     used: boolean;
   } | null>;
-  raise(request: { action: string; target: string; reason: string }): Promise<void>;
+  raise(request: {
+    action: string;
+    target: string;
+    reason: string;
+    /** The turn that asked, so the card can quote the sentence that started this work. */
+    turnId?: string;
+  }): Promise<boolean>;
 }
 
 /*
@@ -202,7 +224,7 @@ export interface ApprovalPort {
  */
 export async function approvalFor(
   port: ApprovalPort,
-  request: { tool: string; turnKind: TurnKind; target: string; now?: number },
+  request: { tool: string; turnKind: TurnKind; target: string; now?: number; turnId?: string },
 ): Promise<{ approval?: Approval }> {
   if (request.turnKind !== 'initiative') return {};
   const classification = classificationOf(request.tool);
@@ -222,6 +244,7 @@ export async function approvalFor(
     action: request.tool,
     target: request.target,
     reason: `"${request.tool}" reaches outside the turn and nothing of the owner's started it.`,
+    ...(request.turnId ? { turnId: request.turnId } : {}),
   });
   return {};
 }

@@ -1347,6 +1347,7 @@ export function createAgentRuntime(dependencies: {
             dependencies.documentation,
             dependencies.flights,
             dependencies.siteReads,
+            dependencies.approvals,
           ),
           ...(context.proactivity ? [] : connectedTools(turn)),
         ]
@@ -1964,7 +1965,12 @@ export function createAgentRuntime(dependencies: {
                 ? 'owner-scheduled'
                 : 'initiative');
           const { approval } = dependencies.approvals
-            ? await approvalFor(dependencies.approvals, { tool: name, turnKind, target })
+            ? await approvalFor(dependencies.approvals, {
+                tool: name,
+                turnKind,
+                target,
+                turnId: context.turnId,
+              })
             : { approval: undefined };
           const gate = decideToolCall({ tool: name, turnKind, target, approval });
           if (!gate.allow) {

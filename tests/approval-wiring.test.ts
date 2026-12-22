@@ -14,6 +14,7 @@ function port(overrides: Partial<ApprovalPort> = {}): ApprovalPort & { raised: s
     grant: async () => null,
     raise: async (request) => {
       raised.push(`${request.action} ${request.target}`);
+      return true;
     },
     ...overrides,
   };

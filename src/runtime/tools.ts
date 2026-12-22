@@ -1,4 +1,6 @@
 import { isEnterKey } from '../shared/browser-keys.ts';
+import type { ApprovalPort } from '../shared/autonomy.ts';
+import { askBeforeDesktopAct, type DesktopAsk } from './desktop-gate.ts';
 import { toolClassifications, type ToolClassification } from '../shared/tool-classification.ts';
 import {
   Kind,
@@ -1523,6 +1525,7 @@ export function nodTools(
   documentation?: Documentation,
   flights?: FlightSearch,
   siteReads?: SiteReads,
+  approvals?: ApprovalPort,
 ): NodTool[] {
   const { context, computer, pause, confirm } = turn;
   const found = new Map<
@@ -2524,6 +2527,15 @@ export function nodTools(
         ]
       : []),
     // Nothing at all unless MUTE_DESKTOP_HAND=1: see src/runtime/desktop-tools.ts.
-    ...desktopTools(context.desktopHand),
+    ...desktopTools(context.desktopHand, {
+      // A tool that acts on the owner's screen is his to answer, whatever kind of turn asked:
+      // decideToolCall lets an owner-class tool through on a task turn, so the ask lives here.
+      ...(approvals
+        ? {
+            ask: (ask: DesktopAsk) =>
+              askBeforeDesktopAct(approvals, { ...ask, turnId: context.turnId }),
+          }
+        : {}),
+    }),
   ];
 }

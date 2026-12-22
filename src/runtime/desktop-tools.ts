@@ -1,6 +1,8 @@
 import { Type } from '@sinclair/typebox';
 import type { RuntimeContext } from '../ports/agent.ts';
+import type { ToolCallDecision } from '../shared/autonomy.ts';
 import type { NodTool } from './tools.ts';
+import { describeDesktopAct, type DesktopAsk, type DesktopSeen } from './desktop-gate.ts';
 
 /*
  * The desktop hand's six tools, declared only when the turn carries the hand.
@@ -664,15 +666,57 @@ export const desktopCalls = { started: 0 };
  * Declaring them starts nothing: the child is spawned inside a call, so a turn that declares these
  * tools and never calls one pays nothing.
  */
-export function desktopTools(hand: RuntimeContext['desktopHand']): NodTool[] {
+/* The four tools that change the owner's screen. Reading it and asking about a session do not. */
+const actingTools = new Set(['desktop_act', 'overlay_annotate', 'session_resume', 'session_stop']);
+
+/**
+ * What the observation named, when it named anything.
+ *
+ * The hand's result is typed `unknown` and its input schema carries an observation id rather than a
+ * description, so the application and window are read from the result when they are there and the
+ * card says plainly when they are not.
+ */
+function readObservation(result: unknown, at: number): DesktopSeen {
+  const record = result && typeof result === 'object' ? (result as Record<string, unknown>) : {};
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  const app = text(record.app) ?? text(record.application);
+  const window = text(record.window) ?? text(record.title);
+  return { at, ...(app ? { app } : {}), ...(window ? { window } : {}) };
+}
+
+export function desktopTools(
+  hand: RuntimeContext['desktopHand'],
+  options: {
+    /** Asks the owner before a tool touches his screen, and refuses this call until he answers. */
+    ask?: (ask: DesktopAsk) => Promise<ToolCallDecision>;
+    now?: () => number;
+  } = {},
+): NodTool[] {
   if (!hand) return [];
+  const now = options.now ?? Date.now;
+  // The last screen this turn looked at, which is the only place the act's target can come from.
+  let seen: DesktopSeen | undefined;
   return desktopHandTools.map((name) => ({
     name,
     description: descriptions[name],
     parameters: Type.Unsafe<Record<string, unknown>>(schemas[name]),
     execute: async (params: unknown) => {
       desktopCalls.started += 1;
-      return hand.call(name, (params ?? {}) as Record<string, unknown>);
+      const input = (params ?? {}) as Record<string, unknown>;
+      if (actingTools.has(name)) {
+        const ask = options.ask;
+        const decision: ToolCallDecision = ask
+          ? await ask({ tool: name, params: input, seen, now: now() })
+          : {
+              allow: false,
+              reason: `Not run: ${describeDesktopAct(name, input)}. No approvals port was supplied, so nobody can be asked.`,
+            };
+        if (!decision.allow) throw new Error(decision.reason);
+      }
+      const result = await hand.call(name, input);
+      if (name === 'desktop_observe') seen = readObservation(result, now());
+      return result;
     },
   }));
 }
