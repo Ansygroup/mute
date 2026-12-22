@@ -1,5 +1,5 @@
 import type { TrustBecause } from '../shared/trust.ts';
-import { moneyGate } from './gates.ts';
+import { hardGates } from './gates.ts';
 import type { DecisionQuestion } from '../ports/decisions.ts';
 import type { OwnerInput } from './owner-instructions.ts';
 
@@ -152,12 +152,13 @@ function submitsData(args: Record<string, unknown>) {
 
 /**
  * A gate that no "read" answer may satisfy. The money gate names an action that spends or commits
- * money, or a step that types card-like digits, so it is a commitment however the judge labels it.
+ * money, or a step that types card-like digits; the privacy gate names one that moves data out of
+ * this machine or uploads it, such as a workspace command that posts a file or a browser upload.
  * A read basis is what an action gets when nothing in the owner's words asked for it, so letting a
- * gated action keep one would let a step that pays run with nobody having asked.
+ * gated action keep one would let it run with nobody having asked.
  */
 function readGate(action: string, args: Record<string, unknown>) {
-  return moneyGate(action, args);
+  return hardGates(action, args)[0];
 }
 
 export function validTrustSources(
