@@ -75,4 +75,4 @@ A maintainer reviews every change. See [Pull requests](docs/src/content/docs/con
 
 ## License
 
-Mute is licensed under the [Apache License 2.0](LICENSE). Contributions you submit are licensed under the same terms, as section 5 of the license describes.
+Mute is licensed under the [Apache License 2.0](LICENSES/Apache-2.0.txt). Contributions you submit are licensed under the same terms, as section 5 of the license describes.

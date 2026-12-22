@@ -95,8 +95,8 @@ The short version: `src/server/` is the HTTP server, the runtime loop and the fr
 
 ## Licence and contributions
 
-Apache 2.0, in `LICENSE`. Mute is a modified fork of Nod (Apache 2.0, Copyright n8n GmbH), and
-`NOTICE` carries that attribution together with the third-party notices the tree depends on.
+Apache 2.0, in `LICENSES/Apache-2.0.txt`. Mute is a modified fork of Nod (Apache 2.0, Copyright n8n GmbH).
+Third-party attributions, including the upstream notice and the notices for the libraries and skills this tree depends on, are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 Issues and pull requests are welcome. A change is ready when
 `pnpm check` passes and CI is green; pull requests that change behaviour need a test that fails
 before the change.

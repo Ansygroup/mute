@@ -17,8 +17,8 @@ history begins, so `git log upstream-fork-point..HEAD` is exactly what this fork
 
 ## What changed
 
-The license and the copyright lines are kept as they were: `LICENSE` is the upstream
-Apache-2.0 text and `NOTICE` carries the upstream notice plus one line recording that
+The license and the copyright lines are kept as they were: `LICENSES/Apache-2.0.txt` is the upstream
+Apache-2.0 text and `THIRD-PARTY-NOTICES.md` carries the upstream notice plus one line recording that
 this is a modified version and what was removed (the GPL-3.0 local-speech folder).
 Every file this fork edits keeps its upstream header.
 
@@ -27,7 +27,7 @@ interface, the documentation or the product name, which is the part of the licen
 is not ours to use. Internal file names, environment variable prefixes inside the code
 and the data directory keep the upstream spelling where renaming them would collide with
 every future upstream change; where a name is part of the installation surface it is
-being renamed with a migration, and `NOTICE` records the modification either way.
+being renamed with a migration, and `THIRD-PARTY-NOTICES.md` records the modification either way.
 
 ## Keeping a copy
 

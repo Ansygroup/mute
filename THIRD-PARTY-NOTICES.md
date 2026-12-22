@@ -1,3 +1,19 @@
+# Third-party notices
+
+Mute includes code derived from Nod, copyright n8n GmbH, under the Apache License 2.0.
+The licence text is in [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
+
+The attribution below is reproduced verbatim from the NOTICE file this project carried at
+its root, together with the upstream copyright lines. Nothing in it has been shortened,
+reworded or summarised.
+
+## Upstream copyright
+
+Nod
+Copyright 2026 n8n GmbH
+
+## NOTICE, verbatim
+
 Nod
 Copyright 2026 n8n GmbH
 
