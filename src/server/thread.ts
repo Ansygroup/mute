@@ -303,18 +303,21 @@ export function markFirstToken(turnId: string) {
     .catch(() => undefined);
 }
 
-const burstCoalesceMs = (() => {
+/**
+ * How long a new owner message holds its turn before the drain may claim it, so a second message
+ * typed in the same breath lands in the same request.
+ *
+ * It is a hold on the turn, not a switch on the fold: the fold runs whatever this is, and a message
+ * that arrives after the turn started is still folded in as a steer. The 900 ms this replaces was
+ * 32% of a 2,776 ms first reply (docs/measure.md, 40 real turns) and was paid on every message to
+ * merge a rare second one, so it starts at 0 and stays settable for an owner whose messages do
+ * arrive in pairs.
+ */
+const burstHoldMs = (() => {
   const raw = process.env.NOD_BURST_COALESCE_MS;
-  if (raw !== undefined) {
-    const parsed = Number(raw);
-    if (Number.isFinite(parsed) && parsed >= 0) return Math.min(parsed, 5000);
-  }
-  return process.env.NODE_ENV === 'test' ||
-    process.env.NODE_TEST_CONTEXT !== undefined ||
-    process.execArgv.includes('--test') ||
-    process.argv.some((arg) => /(?:^|\/)tests\//.test(arg) || arg.endsWith('.test.ts'))
-    ? 0
-    : 900;
+  if (raw === undefined) return 0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.min(parsed, 5_000) : 0;
 })();
 
 const delayedDrains = new Map<string, ReturnType<typeof setTimeout>>();
@@ -1223,15 +1226,15 @@ export async function submitUserMessage(
         ).rows[0]
       : undefined;
     const sessionId = question?.session_id ?? thread.id;
-    const coalesce =
+    const hold =
       live &&
-      burstCoalesceMs > 0 &&
+      burstHoldMs > 0 &&
       !question &&
       !options.questionAnswer &&
       !options.approvalAnswer &&
       sessionId === thread.id &&
       !String(options.sourceId ?? '').startsWith('reaction-reply:');
-    const startAfter = coalesce ? new Date(Date.now() + burstCoalesceMs) : null;
+    const startAfter = hold ? new Date(Date.now() + burstHoldMs) : null;
     await client.query(
       `INSERT INTO turns(id,owner_id,thread_id,source,source_id,message_id,prompt,channel,session_id,background,parent_turn_id,status,finished_at,withdrawn,start_after,received_at)
        VALUES($1,$2,$3,'user',$4,$5,$6,$7,$8,$9,$10,$11,CASE WHEN $11='cancelled' THEN now() END,$11='cancelled',
@@ -2948,12 +2951,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       burst.push(sourceMessageId);
     }
     let initialPrompt = String(turn.prompt ?? '');
-    if (
-      burstCoalesceMs > 0 &&
-      turn.source === 'user' &&
-      !turn.background &&
-      turn.session_id === threadId
-    ) {
+    if (turn.source === 'user' && !turn.background && turn.session_id === threadId) {
       const extra = await takeQueuedMessages(turnId, turn.session_id, turn.channel);
       if (extra.length) {
         sourceMessageId = extra.at(-1)!.id;
