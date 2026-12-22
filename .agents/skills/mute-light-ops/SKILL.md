@@ -1,5 +1,5 @@
 ---
-name: nod-light-ops
+name: mute-light-ops
 description: Run and check Mute on a small machine (2 cores, 8GB). Use when starting Mute, checking it is up, saving RAM or running the repo scripts tests.
 ---
 

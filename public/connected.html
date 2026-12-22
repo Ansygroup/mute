@@ -179,7 +179,7 @@
                 : 'Try again in Mute.';
         const desktop = query.get('desktop') === '1';
         const returnLink = document.getElementById('return');
-        returnLink.href = desktop ? 'nod://open/apps' : '/apps';
+        returnLink.href = desktop ? 'mute://open/apps' : '/apps';
         returnLink.addEventListener('click', (event) => {
           if (
             desktop ||

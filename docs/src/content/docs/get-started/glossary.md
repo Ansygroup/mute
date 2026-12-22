@@ -60,7 +60,7 @@ This page explains the words you'll meet in these docs. Select a term to read th
 
 ## Related resources
 
-- [What is Mute](/get-started/what-is-nod/)
+- [What is Mute](/get-started/what-is-mute/)
 - [Your first conversation](/get-started/first-conversation/)
 - [Trust and Vault](/trust/)
 - [How Mute works](/how-it-works/architecture/)

@@ -1,5 +1,5 @@
 ---
-name: nod-perf
+name: mute-perf
 description: Measure and protect Mute's speed and small footprint. Use when benchmarking startup, checking dependency weight, or before merging anything that adds a dependency or slows startup.
 ---
 
@@ -10,4 +10,4 @@ description: Measure and protect Mute's speed and small footprint. Use when benc
 - Rule of thumb: new runtime deps must be lazy-loaded (dynamic import) or justified in the commit message; keep cold start under the budget on a small machine (2 cores, 8GB).
 - One check: `node scripts/perf-report.mjs` runs dep-audit, lazy-load check and a startup baseline in one go.
 - Tests: tests/bench-startup.test.sh, tests/dep-audit.test.sh, tests/lazy-load-check.test.sh and tests/perf-report.test.sh run offline, no services needed.
-- Plugin manifest: plugins/nod-perf/plugin.json.
+- Plugin manifest: plugins/mute-perf/plugin.json.

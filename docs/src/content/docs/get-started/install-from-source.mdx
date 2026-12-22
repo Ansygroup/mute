@@ -61,7 +61,7 @@ Mute encrypts your saved keys, logins and cards with a Vault key.
 <Tabs syncKey="platform">
 <TabItem label="macOS" icon="apple">
 
-Nothing to do. Mute creates a key and keeps it in the macOS Keychain item `dev.nod.vault`.
+Nothing to do. Mute creates a key and keeps it in the macOS Keychain item `dev.mute.vault`.
 
 </TabItem>
 <TabItem label="Linux" icon="linux">
@@ -124,7 +124,7 @@ This source setup listens on your computer's loopback interface. For network acc
 | Stop Mute      | Press Ctrl-C, then run `docker compose stop` to stop the containers.                                                                                                                                    |
 | Update Mute    | Stop it, run `git pull`, then `pnpm start`.                                                                                                                                                             |
 | Get a new link | Delete `access-key` in your data folder (`.local/` by default) and restart. Otherwise the key stays the same across restarts.                                                                           |
-| Find your data | `.local/` (or `MUTE_DATA_ROOT`) and the Docker volumes. The Vault key is in `vault/master-key` on Linux, the macOS Keychain item `dev.nod.vault`, or your explicit `MUTE_VAULT_KEY`, which Windows needs. |
+| Find your data | `.local/` (or `MUTE_DATA_ROOT`) and the Docker volumes. The Vault key is in `vault/master-key` on Linux, the macOS Keychain item `dev.mute.vault`, or your explicit `MUTE_VAULT_KEY`, which Windows needs. |
 | Back up        | Stop Mute, then copy your data folder (`.local/` or `MUTE_DATA_ROOT`), the Docker volumes and the Vault key.                                                                                             |
 
 :::caution
@@ -145,7 +145,7 @@ Settings live in `.env`, and you need to restart after you change them. See [Con
 
 ## Related resources
 
-- [What is Mute](/get-started/what-is-nod/)
+- [What is Mute](/get-started/what-is-mute/)
 - [Install Mute](/get-started/install-desktop/)
 - [Your first conversation](/get-started/first-conversation/)
 - [Configuration](/deploy/configuration/)

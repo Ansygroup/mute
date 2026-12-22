@@ -402,7 +402,7 @@ It is a queue rule rather than a call-site rule on purpose: a fourth internal ca
 
 **Wiring** (verified). `src/server/index.ts` reads `MUTE_DESKTOP` through `config.ts`, which validates the loopback host, an absolute data root and a 43+ character `MUTE_DESKTOP_AUTH_TOKEN`. The server receives its environment from the parent over `parentPort` (`nod-runtime`) and posts `mute-ready` with the listening port. `src/server/computer-readiness.ts` reports readiness, and `/api/desktop/status` exposes it.
 
-**Gaps.** There is no signing identity of this project's own: desktop builds are published for Windows x64 and unsigned, and both scripted installers refuse a build they cannot verify (`DEFERRED-WORK.md`). The release guide they name, `docs/src/content/docs/contribute/desktop-releases.mdx`, is not in the repository, and `AGENTS.md:21` and `desktop/README.md:7` link to the same missing file (checked with `git ls-files`); the release tooling that does exist is `deployment/n8n/desktop-releases.mjs` and `.github/scripts/desktop-release*.mjs`. Product strings say Mute (`productName: "Mute"`); the identifiers still say nod (`nod://open`, `dev.nod.vault`).
+**Gaps.** There is no signing identity of this project's own: desktop builds are published for Windows x64 and unsigned, and both scripted installers refuse a build they cannot verify (`DEFERRED-WORK.md`). The release guide they name, `docs/src/content/docs/contribute/desktop-releases.mdx`, is not in the repository, and `AGENTS.md:21` and `desktop/README.md:7` link to the same missing file (checked with `git ls-files`); the release tooling that does exist is `deployment/n8n/desktop-releases.mjs` and `.github/scripts/desktop-release*.mjs`. Product strings say Mute (`productName: "Mute"`); the identifiers still say nod (`mute://open`, `dev.mute.vault`).
 
 ---
 
@@ -533,7 +533,7 @@ Every table is created by `CREATE TABLE IF NOT EXISTS` in the module that owns i
 **Decided but not done** (`DEFERRED-WORK.md`, verified):
 
 1. Finish the rename of the `NOD_*` env names. The application reads `MUTE_*` and still accepts `NOD_*` as a deprecated alias, one warning per old name (`src/shared/env-namespace.mjs`); the deployment layer (`compose.yaml`, the Dockerfiles, `deployment/self-host/`, `scripts/start.mjs`) still interpolates the old names.
-2. The identifiers keep the old name and need their own migration: the `dev.nod.vault` Keychain item, the `mute-local-workspace` and `mute-browser` containers, `nod://open`, `dev.nod.desktop`, the `muteBuild.*` keys and the Linux RPM (`nod-linux-x64.rpm`).
+2. The identifiers keep the old name and need their own migration: the `dev.mute.vault` Keychain item, the `mute-local-workspace` and `mute-browser` containers, `mute://open`, `dev.mute.desktop`, the `muteBuild.*` keys and the Linux RPM (`nod-linux-x64.rpm`).
 3. Desktop releases: Windows x64 builds are published and unsigned, so both scripted installers refuse them until a signing identity exists and its certificate hash is pinned in `deployment/release/signing.txt`. There is no macOS build yet.
 4. The Windows in-app updater still expects `nod-Setup-x64.exe` and `nod-Runtime-win32-x64.tar.gz` while every release names those files `mute-*`, so staging an update throws.
 
@@ -862,7 +862,7 @@ Twenty commits since `09eb2440`. The finding that matters most is that yesterday
 
 - **Visible names are Mute; the identity is still nod.** Every message the two installers print says
   Mute (`deployment/release/install.sh`, `deployment/release/install.ps1`), while the internal
-  identity keeps its value until a migration happens on its own: `pgrep -x nod`, `dev.nod.desktop`,
+  identity keeps its value until a migration happens on its own: `pgrep -x nod`, `dev.mute.desktop`,
   the `muteBuild.*` keys and `Contents/MacOS/nod`. A name the owner reads is text; a name the system
   resolves is a definition, and the two move separately.
 

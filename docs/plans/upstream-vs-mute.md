@@ -89,7 +89,7 @@ reading this plan.
 5. `composition.ts` has grown to 3,957 lines (Nod 3,121). Every new feature is wired there, which makes
    merges with Nod harder.
 6. Repository weight, not app weight: `docs/src/assets` is 44,997,980 B, mostly demo videos (the largest
-   `nod-demo.mp4` is 9,651,736 B). Same in Nod; listed so nobody counts it as app size.
+   `mute-demo.mp4` is 9,651,736 B). Same in Nod; listed so nobody counts it as app size.
 
 Not measured (would need an install or build, which the code-safety rule forbids here): `depSizeMB`,
 `webDistMB`, `serverLoadMs`, build time. CI prints them in the `perf-report` step.

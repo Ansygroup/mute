@@ -74,7 +74,7 @@ On Windows, a new build arrives as a new installer on the [releases page](https:
 
 ## Where your data lives
 
-Your data folder is `.local/` in the repository, or `MUTE_DATA_ROOT` if you set it. The database and the containers' data also live in Docker volumes. Saved keys are encrypted with the Vault key: the macOS Keychain item `dev.nod.vault`, the file `MUTE_DATA_ROOT/vault/master-key` on Linux, or the `MUTE_VAULT_KEY` value you set in `.env` on Windows.
+Your data folder is `.local/` in the repository, or `MUTE_DATA_ROOT` if you set it. The database and the containers' data also live in Docker volumes. Saved keys are encrypted with the Vault key: the macOS Keychain item `dev.mute.vault`, the file `MUTE_DATA_ROOT/vault/master-key` on Linux, or the `MUTE_VAULT_KEY` value you set in `.env` on Windows.
 
 Keep the Vault key with your backup. Saved credentials cannot be read without it. See [Configuration](/deploy/configuration/#vault).
 
@@ -98,7 +98,7 @@ Stop Mute, then delete the data folder, the Docker volumes and the Vault key. Re
 
 ## Related resources
 
-- [What is Mute](/get-started/what-is-nod/)
+- [What is Mute](/get-started/what-is-mute/)
 - [Your first conversation](/get-started/first-conversation/)
 - [Install from source](/get-started/install-from-source/)
 - [Host your own server](/deploy/self-host/)

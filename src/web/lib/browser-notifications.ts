@@ -137,7 +137,7 @@ export async function setBrowserNotifications(
     notification = new window.Notification('Mute', {
       silent: true,
       body: 'Notifications are on.',
-      icon: new URL('/nod-logo.png', window.location.origin).href,
+      icon: new URL('/mute-logo.png', window.location.origin).href,
       tag: key,
     });
   } catch {
@@ -205,7 +205,7 @@ export async function deliverBrowserNotification(
     const notification = new window.Notification('Mute', {
       silent: true,
       body: 'Mute has a new reply for you.',
-      icon: new URL('/nod-logo.png', window.location.origin).href,
+      icon: new URL('/mute-logo.png', window.location.origin).href,
       tag: key,
     });
     notification.onshow = () => {
