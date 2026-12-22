@@ -245,7 +245,7 @@ function ConnectionSetup() {
             aria-describedby="server-token-help"
           />
           <p id="server-token-help" className="server-help">
-            Enter your server’s NOD_AUTH_TOKEN. Mute saves it in your computer’s secure storage.
+            Enter your server’s MUTE_AUTH_TOKEN. Mute saves it in your computer’s secure storage.
           </p>
           {error && (
             <p className="server-error" role="alert">

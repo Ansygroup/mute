@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import { createServer as createViteServer } from 'vite';
 
-const port = Number(process.env.NOD_ANALYTICS_FIXTURE_PORT ?? '0');
+const port = Number(process.env.MUTE_ANALYTICS_FIXTURE_PORT ?? '0');
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid fixture port.');
 let origin = 'http://127.0.0.1';
 const output = resolve(
-  process.env.NOD_ANALYTICS_FIXTURE_OUTPUT ?? join(tmpdir(), `nod-analytics-${randomUUID()}.json`),
+  process.env.MUTE_ANALYTICS_FIXTURE_OUTPUT ?? join(tmpdir(), `nod-analytics-${randomUUID()}.json`),
 );
 const events: unknown[] = [];
 let captureRequests = 0;

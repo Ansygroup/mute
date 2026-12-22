@@ -3,7 +3,7 @@
 //
 // The Linux check drives a browser against the dev server, where the access value is printed in the
 // Url. A packaged app never writes that value anywhere: desktop/main/main.mjs:3202 keeps it in
-// Memory and hands it to the engine as NOD_DESKTOP_AUTH_TOKEN. So the only honest way to prove the
+// Memory and hands it to the engine as MUTE_DESKTOP_AUTH_TOKEN. So the only honest way to prove the
 // Installed app can answer is to drive its own window, which is what this does: it attaches to the
 // Debugging port the app was started with and types into the composer the person would use.
 //

@@ -490,7 +490,7 @@ async function windowsInstall(options = {}) {
   const mocks = String.raw`
 $ErrorActionPreference = 'Stop'
 $PSDefaultParameterValues['Add-Content:Encoding'] = 'utf8'
-$fixture = Get-Content -Encoding utf8 -Raw $env:NOD_FIXTURE | ConvertFrom-Json
+$fixture = Get-Content -Encoding utf8 -Raw $env:MUTE_FIXTURE | ConvertFrom-Json
 function Get-CimInstance { param($ClassName, $Property)
   if ($ClassName -eq 'Win32_Processor' -and $Property -eq 'Architecture') { [pscustomobject]@{ Architecture = $fixture.architecture } } }
 function Get-ItemProperty { param($Path, $ErrorAction)
@@ -498,7 +498,7 @@ function Get-ItemProperty { param($Path, $ErrorAction)
   elseif ($fixture.existing -or $script:installed) { [pscustomobject]@{ InstallDir = $(if ($script:installed -and $fixture.wrongTarget) { Join-Path $fixture.target 'other' } else { $fixture.target }) } } }
 function Get-Process { param($Name, $ErrorAction) if ($fixture.running) { [pscustomobject]@{ Name = $Name } } }
 function Invoke-WebRequest { [CmdletBinding()] param($Uri, $OutFile, [switch]$UseBasicParsing, $MaximumRedirection)
-  Add-Content $env:NOD_LOG "download $Uri"
+  Add-Content $env:MUTE_LOG "download $Uri"
   if ($MaximumRedirection -eq 0) {
     if ($fixture.lookupFailure) {
       $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new([System.Net.WebException]::new('Synthetic connection failure.'), 'WebCmdletWebResponseException', [System.Management.Automation.ErrorCategory]::InvalidOperation, $null))
@@ -517,7 +517,7 @@ function Invoke-WebRequest { [CmdletBinding()] param($Uri, $OutFile, [switch]$Us
   $value = [Convert]::FromBase64String($fixture.files.$Uri)
   if ($OutFile) { [IO.File]::WriteAllBytes($OutFile, $value) } else { [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new($value) } } }
 function Get-AuthenticodeSignature { param($LiteralPath)
-  Add-Content $env:NOD_LOG "signature $LiteralPath"
+  Add-Content $env:MUTE_LOG "signature $LiteralPath"
   $certificate = [pscustomobject]@{ RawData = [byte[]]$fixture.signerBytes; EnhancedKeyUsageList = @([pscustomobject]@{ ObjectId = '1.3.6.1.4.1.311.97.516399124.569093350.771684794.174905458' }) }
   $certificate | Add-Member -MemberType ScriptMethod -Name GetNameInfo -Value { param($kind, $issuer) 'n8n GmbH' }
   [pscustomobject]@{ Status = $(if ($fixture.badSignature) { 'NotSigned' } else { 'Valid' }); SignerCertificate = $certificate; TimeStamperCertificate = [pscustomobject]@{} } }
@@ -525,13 +525,13 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
   if ((Split-Path -Leaf $FilePath) -eq 'nod.exe') {
     if (-not $script:installed -or $Wait -or $PassThru) { throw 'Invalid launch ordering or arguments' }
     if ([IO.Directory]::GetDirectories($env:TEMP).Count -ne 0) { throw 'Staged files remain at launch' }
-    Add-Content $env:NOD_LOG "launch $FilePath working=$WorkingDirectory"
+    Add-Content $env:MUTE_LOG "launch $FilePath working=$WorkingDirectory"
     if ($fixture.launchFailure) { throw 'Synthetic launch failure' }
     return
   }
   if (-not $Wait -or -not $PassThru) { throw 'Installer must finish before launch' }
   $runtime = Join-Path (Split-Path $FilePath) 'mute-Runtime-win32-x64.tar.gz'
-  Add-Content $env:NOD_LOG "install $ArgumentList runtime=$([IO.File]::Exists($runtime))"
+  Add-Content $env:MUTE_LOG "install $ArgumentList runtime=$([IO.File]::Exists($runtime))"
   if ($fixture.exitCode -eq 0) {
     $script:installed = $true
     $package = Join-Path $fixture.target 'resources/app'
@@ -550,7 +550,7 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
   const scriptSource = new Function(installNodes()[4].parameters.jsCode)()[0].json.body;
   assert.equal(scriptSource.split(elevated).length, 2);
   await writeFile(script, scriptSource.replace(elevated, '$fixture.elevated'));
-  await writeFile(runner, `${mocks}\nInvoke-Expression (Get-Content -Raw $env:NOD_SCRIPT)\n`);
+  await writeFile(runner, `${mocks}\nInvoke-Expression (Get-Content -Raw $env:MUTE_SCRIPT)\n`);
   const command = options.powershell || 'pwsh';
   const result = spawnSync(command, ['-NoProfile', '-NonInteractive', '-File', runner], {
     encoding: 'utf8',
@@ -558,9 +558,9 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
       ...Object.fromEntries(
         Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'),
       ),
-      NOD_FIXTURE: fixture,
-      NOD_LOG: log,
-      NOD_SCRIPT: script,
+      MUTE_FIXTURE: fixture,
+      MUTE_LOG: log,
+      MUTE_SCRIPT: script,
       LOCALAPPDATA: localAppData,
       TMPDIR: temporary,
       TMP: temporary,

@@ -25,8 +25,8 @@ if (!from || !to) {
 let payload;
 if (fixture) {
   payload = JSON.parse(readFileSync(fixture, "utf8"));
-} else if (process.env.NOD_TRANSLATE_ONLINE !== "true") {
-  console.error("online translation is off; set NOD_TRANSLATE_ONLINE=true to send text to MyMemory");
+} else if (process.env.MUTE_TRANSLATE_ONLINE !== "true") {
+  console.error("online translation is off; set MUTE_TRANSLATE_ONLINE=true to send text to MyMemory");
   process.exit(1);
 } else {
   const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(from)}|${encodeURIComponent(to)}`);

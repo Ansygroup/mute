@@ -9,7 +9,7 @@ import (
 )
 
 func main() {
-	distribution := os.Getenv("NOD_WSL_DISTRIBUTION")
+	distribution := os.Getenv("MUTE_WSL_DISTRIBUTION")
 	if !regexp.MustCompile(`^nod-[a-f0-9]{12}$`).MatchString(distribution) {
 		os.Exit(64)
 	}

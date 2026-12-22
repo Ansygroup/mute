@@ -63,7 +63,7 @@ test('container per task: a task that declares no tools launches with the networ
   assert.equal(planned.network, 'none');
   assert.equal(planned.networkName, undefined);
   assert.equal(planned.labels['mute.network'], 'none');
-  assert.equal(planned.environment.NOD_SANDBOX_NETWORK, '0');
+  assert.equal(planned.environment.MUTE_SANDBOX_NETWORK, '0');
   const network = planned.argv.indexOf('--network');
   assert.ok(network > 0);
   assert.equal(planned.argv[network + 1], 'none');
@@ -74,7 +74,7 @@ test('container per task: a task that declares a network tool joins the workspac
   const planned = build('thread-1', 'task-1', taskLimits(['browser', 'files']));
   assert.equal(planned.network, 'attached');
   assert.equal(planned.networkName, base.networkName);
-  assert.equal(planned.environment.NOD_SANDBOX_NETWORK, '1');
+  assert.equal(planned.environment.MUTE_SANDBOX_NETWORK, '1');
   const network = planned.argv.indexOf('--network');
   assert.equal(planned.argv[network + 1], base.networkName);
 });
@@ -129,8 +129,8 @@ test('container per task: a paths limit leaves the task folder read-only and bin
     mountFor(planned.mounts, '/workspace/thread-1/tasks/task-1/outputs')?.readOnly,
     false,
   );
-  assert.equal(planned.environment.NOD_SANDBOX_PATHS, 'drafts:outputs');
-  assert.equal(planned.environment.NOD_SANDBOX_SECONDS, '30');
+  assert.equal(planned.environment.MUTE_SANDBOX_PATHS, 'drafts:outputs');
+  assert.equal(planned.environment.MUTE_SANDBOX_SECONDS, '30');
 });
 
 test('container per task: a sandbox path that leaves the task folder is refused', () => {
@@ -291,18 +291,18 @@ test('container per task: the limits reach the container as environment flags', 
     return found;
   };
   const quiet = build('thread-1', 'task-1', taskLimits([]));
-  assert.deepEqual(flags(quiet.argv, 'NOD_SANDBOX_NETWORK'), ['NOD_SANDBOX_NETWORK=0']);
-  assert.deepEqual(flags(quiet.argv, 'NOD_SANDBOX_PATHS'), []);
-  assert.deepEqual(flags(quiet.argv, 'NOD_SANDBOX_SECONDS'), []);
+  assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_NETWORK'), ['MUTE_SANDBOX_NETWORK=0']);
+  assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_PATHS'), []);
+  assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_SECONDS'), []);
 
   const browsing = build(
     'thread-1',
     'task-1',
     taskLimits(['browser'], { paths: ['drafts', 'outputs'], seconds: 30 }),
   );
-  assert.deepEqual(flags(browsing.argv, 'NOD_SANDBOX_NETWORK'), ['NOD_SANDBOX_NETWORK=1']);
-  assert.deepEqual(flags(browsing.argv, 'NOD_SANDBOX_PATHS'), ['NOD_SANDBOX_PATHS=drafts:outputs']);
-  assert.deepEqual(flags(browsing.argv, 'NOD_SANDBOX_SECONDS'), ['NOD_SANDBOX_SECONDS=30']);
+  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_NETWORK'), ['MUTE_SANDBOX_NETWORK=1']);
+  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_PATHS'), ['MUTE_SANDBOX_PATHS=drafts:outputs']);
+  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_SECONDS'), ['MUTE_SANDBOX_SECONDS=30']);
 });
 
 test('container per task: the task home is writable and the tools volume is not', () => {

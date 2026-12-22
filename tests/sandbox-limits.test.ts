@@ -30,7 +30,7 @@ test('sandbox limits: only the listed folders stay writable', { skip }, () => {
       '-c',
       'echo in > /workspace/out/ok.txt; echo out > /workspace/note.txt 2>&1 || echo OUT-BLOCKED',
     ],
-    { NOD_SANDBOX_PATHS: 'out' },
+    { MUTE_SANDBOX_PATHS: 'out' },
   );
   assert.match(result.stdout, /OUT-BLOCKED/);
   assert.equal(readFileSync(join(workspace, 'out', 'ok.txt'), 'utf8').trim(), 'in');
@@ -38,7 +38,7 @@ test('sandbox limits: only the listed folders stay writable', { skip }, () => {
 
 test('sandbox limits: a path that leaves the workspace is refused', { skip }, () => {
   const workspace = mkdtempSync(join(tmpdir(), 'sandbox-limits-'));
-  const result = run(workspace, ['sh', '-c', 'echo hi'], { NOD_SANDBOX_PATHS: '../escape' });
+  const result = run(workspace, ['sh', '-c', 'echo hi'], { MUTE_SANDBOX_PATHS: '../escape' });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /must stay inside the workspace/);
 });
@@ -52,7 +52,7 @@ test('sandbox limits: the network stays off unless the task declares it', { skip
   try {
     const off = run(workspace, ['sh', '-c', connect]);
     assert.match(off.stdout, /NET-BLOCKED/);
-    const on = run(workspace, ['sh', '-c', connect], { NOD_SANDBOX_NETWORK: '1' });
+    const on = run(workspace, ['sh', '-c', connect], { MUTE_SANDBOX_NETWORK: '1' });
     assert.match(on.stdout, /NET-OK/);
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -63,7 +63,7 @@ test('sandbox limits: a command is killed at its second limit', { skip }, () => 
   const workspace = mkdtempSync(join(tmpdir(), 'sandbox-limits-'));
   const started = Date.now();
   const result = run(workspace, ['sh', '-c', 'sleep 20; echo FINISHED'], {
-    NOD_SANDBOX_SECONDS: '1',
+    MUTE_SANDBOX_SECONDS: '1',
   });
   const elapsed = Date.now() - started;
   assert.equal(result.status, 124);
@@ -73,27 +73,27 @@ test('sandbox limits: a command is killed at its second limit', { skip }, () => 
 
 test('sandbox limits: a bad second limit is refused before anything runs', { skip }, () => {
   const workspace = mkdtempSync(join(tmpdir(), 'sandbox-limits-'));
-  const result = run(workspace, ['sh', '-c', 'echo hi'], { NOD_SANDBOX_SECONDS: 'soon' });
+  const result = run(workspace, ['sh', '-c', 'echo hi'], { MUTE_SANDBOX_SECONDS: 'soon' });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /whole number of seconds/);
 });
 
 test('sandbox limits: a task session carries the limits its tools allow', () => {
   const quiet = taskSandbox(['read_source', 'files']);
-  assert.equal(quiet.environment.NOD_SANDBOX_NETWORK, '0');
-  assert.equal(quiet.environment.NOD_SANDBOX_PATHS, undefined);
+  assert.equal(quiet.environment.MUTE_SANDBOX_NETWORK, '0');
+  assert.equal(quiet.environment.MUTE_SANDBOX_PATHS, undefined);
   assert.equal(quiet.timeoutMs, undefined);
 
   const browsing = taskSandbox(['browser', 'files'], {
     paths: ['tasks/t1/drafts', 'tasks/t1/outputs'],
     seconds: 30,
   });
-  assert.equal(browsing.environment.NOD_SANDBOX_NETWORK, '1');
-  assert.equal(browsing.environment.NOD_SANDBOX_PATHS, 'tasks/t1/drafts:tasks/t1/outputs');
-  assert.equal(browsing.environment.NOD_SANDBOX_SECONDS, '30');
+  assert.equal(browsing.environment.MUTE_SANDBOX_NETWORK, '1');
+  assert.equal(browsing.environment.MUTE_SANDBOX_PATHS, 'tasks/t1/drafts:tasks/t1/outputs');
+  assert.equal(browsing.environment.MUTE_SANDBOX_SECONDS, '30');
   assert.equal(browsing.timeoutMs, 30_000);
 
-  assert.equal(taskSandbox(undefined).environment.NOD_SANDBOX_NETWORK, '1');
+  assert.equal(taskSandbox(undefined).environment.MUTE_SANDBOX_NETWORK, '1');
   assert.equal(cappedTimeout(600_000, 30_000), 30_000);
   assert.equal(cappedTimeout(1_000, 30_000), 1_000);
   assert.equal(cappedTimeout(undefined, 30_000), 30_000);

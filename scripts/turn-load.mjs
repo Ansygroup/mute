@@ -11,7 +11,7 @@
 // The honest number to compare before and after a change to the model gate.
 //
 // Usage:
-//   NOD_AUTH_TOKEN=... DATABASE_URL=... node scripts/turn-load.mjs [--base URL]
+//   MUTE_AUTH_TOKEN=... DATABASE_URL=... node scripts/turn-load.mjs [--base URL]
 //     [--tasks 4] [--chat "قل تمام"] [--timeout 120]
 
 import pg from 'pg';
@@ -25,9 +25,9 @@ const base = option('base', 'http://127.0.0.1:4747');
 const tasks = Number(option('tasks', '4'));
 const chat = option('chat', 'قل تمام');
 const timeoutMs = Number(option('timeout', '120')) * 1000;
-const token = process.env.NOD_AUTH_TOKEN;
+const token = process.env.MUTE_AUTH_TOKEN;
 if (!token) {
-  console.error('NOD_AUTH_TOKEN is required.');
+  console.error('MUTE_AUTH_TOKEN is required.');
   process.exit(1);
 }
 if (!process.env.DATABASE_URL) {

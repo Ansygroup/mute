@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Expense tracker: log spending with category and note, see totals. Stored as JSONL, offline.
 // Usage: expenses.mjs add AMOUNT [CATEGORY] [NOTE...] | list [N] | total [--month YYYY-MM] [--json]
-// Currency: --currency EGP (default), or NOD_CURRENCY. Data file: --file PATH or NOD_EXPENSES_FILE.
+// Currency: --currency EGP (default), or MUTE_CURRENCY. Data file: --file PATH or MUTE_EXPENSES_FILE.
 import { readFileSync, appendFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const args = process.argv.slice(2);
-let file = process.env.NOD_EXPENSES_FILE || join(homedir(), ".nod-expenses.jsonl");
-let currency = process.env.NOD_CURRENCY || "EGP", json = false;
+let file = process.env.MUTE_EXPENSES_FILE || join(homedir(), ".nod-expenses.jsonl");
+let currency = process.env.MUTE_CURRENCY || "EGP", json = false;
 const rest = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--file") file = args[++i];

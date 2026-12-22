@@ -8,7 +8,7 @@ export function createDesktopAnalytics(path, { env = process.env } = {}) {
   let configuration;
   return () => {
     configuration ??= (async () => {
-      let id = env.NOD_ANALYTICS_ID;
+      let id = env.MUTE_ANALYTICS_ID;
       if (id && !uuid.test(id)) throw new Error('The analytics installation ID is invalid.');
       if (!id) {
         await mkdir(dirname(path), { recursive: true, mode: 0o700 });
@@ -25,7 +25,7 @@ export function createDesktopAnalytics(path, { env = process.env } = {}) {
         if (!uuid.test(id)) throw new Error('The analytics installation ID is invalid.');
       }
       return {
-        enabled: env.NOD_ANALYTICS_ENABLED === 'true',
+        enabled: env.MUTE_ANALYTICS_ENABLED === 'true',
         distinctId: `local:${id.toLowerCase()}`,
       };
     })();

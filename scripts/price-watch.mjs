@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Watch product prices: record price checks, see the trend, get told when a target is hit.
-// Fully offline, stores to $NOD_DATA_ROOT/price-watch.json (or --file).
+// Fully offline, stores to $MUTE_DATA_ROOT/price-watch.json (or --file).
 // Usage:
 //   Add:    price-watch.mjs add "product" --target 900 [--url URL]
 //   Check:  price-watch.mjs check "product" --price 850
@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 const argv = process.argv.slice(2);
-let file = process.env.NOD_DATA_ROOT ? `${process.env.NOD_DATA_ROOT}/price-watch.json` : `${process.env.HOME}/.local/share/nod/price-watch.json`;
+let file = process.env.MUTE_DATA_ROOT ? `${process.env.MUTE_DATA_ROOT}/price-watch.json` : `${process.env.HOME}/.local/share/nod/price-watch.json`;
 let json = false;
 const opts = {};
 const args = [];

@@ -93,7 +93,7 @@ test(
     process.env.PGBOSS_SCHEMA = `${schema.slice(0, 40)}_boss`;
     const runtimeRoot = await mkdtemp(join(tmpdir(), 'nod-test-runtime-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
-    process.env.NOD_DATA_ROOT = runtimeRoot;
+    process.env.MUTE_DATA_ROOT = runtimeRoot;
     const db = await import('../src/server/db.ts');
     const { createApp } = await import('../src/server/app.ts');
     const { activeThread, initializeThreads, stopThreadWorkers } =
@@ -2507,7 +2507,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'a private sign-in works in a session whose window is behind another session window',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 60_000,
     },
     async () => {
@@ -2560,7 +2560,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'the browser bridge reports invalid wait conditions and keeps the page usable',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 30_000,
     },
     async () => {
@@ -2610,7 +2610,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'a rejected snapshot scope preserves the page and reports its reason across the bridge',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 30_000,
     },
     async () => {
@@ -2670,7 +2670,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'native container browser stays responsive, streams live frames and refuses passkeys after heavy stderr output',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 30_000,
     },
     async () => {
@@ -2767,7 +2767,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native handoff clicks stay aligned and copy preserves clipboard contents',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const { createCanvas, loadImage } = await import('@napi-rs/canvas');
       const context = createCanvas(1, 1).getContext('2d');
@@ -2788,7 +2788,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       let socketPath = '';
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
         daemonCommand: async (path, command, signal, timeoutMs) => {
@@ -3079,7 +3079,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native sessions share one signed-in browser and keep their own tabs through popups, closes and restarts',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 180_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 180_000 },
     async () => {
       const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
       const directory = await mkdtemp(join(tmpdir(), 'nod-one-browser-native-'));
@@ -3123,7 +3123,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
             ? containerBrowserOptions(directory)
             : {
                 dataRoot: directory,
-                browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+                browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
                 headless: true,
               }),
           privateNetwork: true,
@@ -3260,7 +3260,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native sessions recover from killed drivers, a closed tab, a crashed service and a crashed browser',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 240_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 240_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-chaos-native-'));
       const server = createHttpServer((request, response) => {
@@ -3299,7 +3299,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
             ? containerBrowserOptions(directory)
             : {
                 dataRoot: directory,
-                browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+                browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
                 headless: true,
               }),
           privateNetwork: true,
@@ -3399,7 +3399,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native visual browser actions solve a canvas interaction inside nested cross-origin frames',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-visual-native-'));
       let frameOrigin = '';
@@ -3454,7 +3454,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const pageOrigin = await origin(server);
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -3517,7 +3517,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native browser targets keep their own name before named ancestor context',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-target-name-native-'));
       const server = createHttpServer((_request, response) => {
@@ -3536,7 +3536,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const origin = `http://127.0.0.1:${address.port}`;
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -3610,7 +3610,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native coordinate targets follow normal pointer hit testing',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-pointer-target-native-'));
       const requests: string[] = [];
@@ -3632,7 +3632,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       assert.ok(address && typeof address !== 'string');
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -3671,7 +3671,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native secure entry completes single and split OTP controls without maxlength hints',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-code-native-'));
       const code = '072846';
@@ -3725,7 +3725,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const origin = `http://127.0.0.1:${address.port}`;
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -4083,7 +4083,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-submits-'));
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -10506,13 +10506,13 @@ test('a project keeps its profile across a restart, and the flag off still reaps
 test('the live-session budget reads one name and refuses a value that would grant nothing', async () => {
   const { browserSessionBudget } = await import('../src/shared/browser-budget.ts');
   assert.equal(browserSessionBudget({}), 2);
-  assert.equal(browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '5' }), 5);
-  assert.equal(browserSessionBudget({ NOD_LANE_BROWSER_SLOTS: '3' }), 3);
+  assert.equal(browserSessionBudget({ MUTE_BROWSER_MAX_LIVE_SESSIONS: '5' }), 5);
+  assert.equal(browserSessionBudget({ MUTE_LANE_BROWSER_SLOTS: '3' }), 3);
   assert.equal(
-    browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '4', NOD_LANE_BROWSER_SLOTS: '3' }),
+    browserSessionBudget({ MUTE_BROWSER_MAX_LIVE_SESSIONS: '4', MUTE_LANE_BROWSER_SLOTS: '3' }),
     4,
   );
-  assert.throws(() => browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '0' }));
+  assert.throws(() => browserSessionBudget({ MUTE_BROWSER_MAX_LIVE_SESSIONS: '0' }));
 });
 
 // A daemon that has just started can answer with nothing at all.

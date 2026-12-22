@@ -19,7 +19,7 @@ export async function publishLinuxRepo({
   run = defaultRun,
 }) {
   if (!key)
-    throw new Error('Set NOD_FLATPAK_REPO_KEY to the GPG key that signs the Linux repository.');
+    throw new Error('Set MUTE_FLATPAK_REPO_KEY to the GPG key that signs the Linux repository.');
   const [manifestPath, , bundle] = await linuxReleaseFiles(root, { version, source });
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   const signing = [`--gpg-sign=${key}`, ...(gpgHome ? [`--gpg-homedir=${gpgHome}`] : [])];
@@ -56,9 +56,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   await publishLinuxRepo({
     root: process.cwd(),
     repo: resolve(process.argv[2] ?? '.local/flatpak-publish'),
-    key: process.env.NOD_FLATPAK_REPO_KEY,
-    gpgHome: process.env.NOD_FLATPAK_GPG_HOME,
-    version: process.env.NOD_DESKTOP_VERSION,
-    source: process.env.NOD_RELEASE_SOURCE,
+    key: process.env.MUTE_FLATPAK_REPO_KEY,
+    gpgHome: process.env.MUTE_FLATPAK_GPG_HOME,
+    version: process.env.MUTE_DESKTOP_VERSION,
+    source: process.env.MUTE_RELEASE_SOURCE,
   });
 }

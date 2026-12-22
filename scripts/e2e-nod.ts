@@ -67,13 +67,13 @@ const environment = {
   ...parse(await readFile(join(repository, '.env'), 'utf8').catch(() => '')),
   ...process.env,
 };
-const configuredPort = environment.NOD_E2E_PORT ?? '4320';
+const configuredPort = environment.MUTE_E2E_PORT ?? '4320';
 const port = Number(configuredPort);
 if (!/^\d{1,5}$/.test(configuredPort) || port < 1 || port > 65_535)
-  throw new Error('NOD_E2E_PORT must be an integer between 1 and 65535.');
+  throw new Error('MUTE_E2E_PORT must be an integer between 1 and 65535.');
 const baseUrl = `http://localhost:${port}`;
-const scenario = environment.NOD_E2E_SCENARIO;
-const eventMode = environment.NOD_E2E_EVENT === 'true';
+const scenario = environment.MUTE_E2E_SCENARIO;
+const eventMode = environment.MUTE_E2E_EVENT === 'true';
 if (eventMode && !scenario) throw new Error('An inbox event needs a synthetic scenario.');
 if (
   scenario &&
@@ -135,9 +135,9 @@ database.searchParams.set('options', `-c search_path=${schema}`);
 process.env.DATABASE_URL = database.href;
 process.env.PGBOSS_SCHEMA = bossSchema;
 process.env.PORT = String(port);
-process.env.NOD_DATA_ROOT = join(directory, '.local');
-const access = await accessKey(process.env.NOD_DATA_ROOT);
-process.env.NOD_PUBLIC_URL = baseUrl;
+process.env.MUTE_DATA_ROOT = join(directory, '.local');
+const access = await accessKey(process.env.MUTE_DATA_ROOT);
+process.env.MUTE_PUBLIC_URL = baseUrl;
 process.env.NODE_ENV = 'production';
 if (provider === 'anthropic') process.env.ANTHROPIC_API_KEY = apiKey;
 else process.env.OPENAI_API_KEY = apiKey;
@@ -190,16 +190,16 @@ async function shutdown(exitCode = 0) {
 process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());
 try {
-  const image = environment.NOD_E2E_WORKSPACE_IMAGE
+  const image = environment.MUTE_E2E_WORKSPACE_IMAGE
     ? await runProcess('docker', [
         'image',
         'inspect',
-        environment.NOD_E2E_WORKSPACE_IMAGE,
+        environment.MUTE_E2E_WORKSPACE_IMAGE,
         '--format',
         '{{.Id}}',
       ])
     : await runProcess('docker', ['inspect', 'nod-workspace', '--format', '{{.Image}}']);
-  const network = environment.NOD_E2E_NETWORK
+  const network = environment.MUTE_E2E_NETWORK
     ? { exitCode: 0, stdout: '' }
     : await runProcess('docker', [
         'inspect',
@@ -208,7 +208,7 @@ try {
         '{{json .NetworkSettings.Networks}}',
       ]);
   if (image.exitCode || network.exitCode) throw new Error('Start the Mute Docker workspace first.');
-  const networkName = environment.NOD_E2E_NETWORK || workspaceNetwork(network.stdout);
+  const networkName = environment.MUTE_E2E_NETWORK || workspaceNetwork(network.stdout);
   const started = await runProcess('docker', [
     'run',
     '-d',

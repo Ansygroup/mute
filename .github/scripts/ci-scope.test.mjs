@@ -215,7 +215,7 @@ const timer = setInterval(() => {
         CI_FAIL_LINT: String(fail),
         ...Object.fromEntries(
           ['LINT', 'TYPES', 'BUILD', 'INTEGRATION', 'DESKTOP', 'EVALS', 'N8N', 'NETWORK'].map(
-            (name) => [`NOD_CHECK_${name}`, 'true'],
+            (name) => [`MUTE_CHECK_${name}`, 'true'],
           ),
         ),
       },
@@ -253,8 +253,8 @@ test('runtime isolation contract', () => writeFileSync(${JSON.stringify(marker)}
       stdio: 'pipe',
       env: {
         ...environment,
-        NOD_DESKTOP_TEST_FILES: JSON.stringify([file]),
-        NOD_DESKTOP_RELEASE_ACCEPTANCE: String(release),
+        MUTE_DESKTOP_TEST_FILES: JSON.stringify([file]),
+        MUTE_DESKTOP_RELEASE_ACCEPTANCE: String(release),
       },
     });
   execute(false);

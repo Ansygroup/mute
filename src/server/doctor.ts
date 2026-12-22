@@ -63,9 +63,9 @@ export function doctorReport(facts: DoctorFacts): { checks: DoctorCheck[]; ok: b
   if (!stop()) {
     const dataNext: Record<string, string> = {
       missing: `Create it, then run: mute doctor`,
-      'not-a-directory': `Point NOD_DATA_ROOT at a directory`,
+      'not-a-directory': `Point MUTE_DATA_ROOT at a directory`,
       'not-writable': `Give this user write access to ${facts.dataRoot}`,
-      symlink: `Point NOD_DATA_ROOT at a real directory, not a link`,
+      symlink: `Point MUTE_DATA_ROOT at a real directory, not a link`,
     };
     checks.push(
       facts.dataRootState === 'ok'

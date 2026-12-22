@@ -23,7 +23,7 @@ import {
 import { createLoopbackTelephony } from '../src/providers/telephony/loopback.ts';
 import { createVoiceCalls, voiceCallDigest } from '../src/server/voice-call.ts';
 
-const on = unrestrictedSettings({ NOD_UNRESTRICTED: '1' });
+const on = unrestrictedSettings({ MUTE_UNRESTRICTED: '1' });
 const off = unrestrictedSettings({});
 const owner = {
   userMessages: [{ id: randomUUID(), at: '2026-12-01T06:00:00Z', text: 'Go ahead.' }],
@@ -48,16 +48,16 @@ const exportCommand = {
   timeoutMs: 1000,
 };
 
-test('NOD_UNRESTRICTED is off unless it is exactly 1, and loop settings fall back to safe bounds', () => {
+test('MUTE_UNRESTRICTED is off unless it is exactly 1, and loop settings fall back to safe bounds', () => {
   assert.equal(off.enabled, false);
-  assert.equal(unrestrictedSettings({ NOD_UNRESTRICTED: 'true' }).enabled, false);
+  assert.equal(unrestrictedSettings({ MUTE_UNRESTRICTED: 'true' }).enabled, false);
   assert.equal(on.enabled, true);
   assert.equal(on.selfReviewIntervalMinutes, 240);
   assert.equal(on.selfReviewMaxTurnsPerDay, 6);
   const clamped = unrestrictedSettings({
-    NOD_UNRESTRICTED: '1',
-    NOD_SELF_REVIEW_INTERVAL_MINUTES: '1',
-    NOD_SELF_REVIEW_MAX_TURNS_PER_DAY: '500',
+    MUTE_UNRESTRICTED: '1',
+    MUTE_SELF_REVIEW_INTERVAL_MINUTES: '1',
+    MUTE_SELF_REVIEW_MAX_TURNS_PER_DAY: '500',
   });
   assert.equal(clamped.selfReviewIntervalMinutes, 30);
   assert.equal(clamped.selfReviewMaxTurnsPerDay, 48);
@@ -315,9 +315,9 @@ test('(e) flag on: the self-review turn is scheduled with its guide and stays wi
     ['90', '5'],
   ]) {
     const settings = unrestrictedSettings({
-      NOD_UNRESTRICTED: '1',
-      NOD_SELF_REVIEW_INTERVAL_MINUTES: interval,
-      NOD_SELF_REVIEW_MAX_TURNS_PER_DAY: cap,
+      MUTE_UNRESTRICTED: '1',
+      MUTE_SELF_REVIEW_INTERVAL_MINUTES: interval,
+      MUTE_SELF_REVIEW_MAX_TURNS_PER_DAY: cap,
     });
     assert.ok(selfReviewRunsPerDay(selfReviewCron(settings)) <= Number(cap), `${interval}/${cap}`);
   }

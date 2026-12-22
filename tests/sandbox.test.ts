@@ -55,12 +55,12 @@ import { computerAppRule, createComputerUse, systemShortcut } from '../src/serve
 import { fileBytes } from '../src/shared/files.ts';
 import type { Pool } from 'pg';
 
-if (process.env.NOD_TEST_WORKSPACE_IMAGE)
+if (process.env.MUTE_TEST_WORKSPACE_IMAGE)
   test(
     'workspace egress blocks private and metadata sockets in both Compose deployments',
     { timeout: 120_000 },
     async (t) => {
-      const image = process.env.NOD_TEST_WORKSPACE_IMAGE!;
+      const image = process.env.MUTE_TEST_WORKSPACE_IMAGE!;
       const root = await mkdtemp(join(tmpdir(), 'nod-workspace-network-'));
       const name = `nod-egress-${randomUUID()}`;
       const docker = async (...args: string[]) =>
@@ -682,11 +682,11 @@ test('workspace commands wait for the private computer and fail with its reason'
     starting.update({ ready: true });
     assert.equal(await command, '');
     assert.equal(waiting.launches.length, 1);
-    failed.update({ error: { code: 'NOD_WSL_REQUIRED', message: 'WSL 2 is not installed.' } });
+    failed.update({ error: { code: 'MUTE_WSL_REQUIRED', message: 'WSL 2 is not installed.' } });
     await assert.rejects(
       execute(refused.session, 'ok'),
       (error: Error & { code?: string }) =>
-        error.code === 'NOD_WSL_REQUIRED' && error.message.includes('WSL 2 is not installed.'),
+        error.code === 'MUTE_WSL_REQUIRED' && error.message.includes('WSL 2 is not installed.'),
     );
     assert.equal(refused.launches.length, 0);
   } finally {
@@ -795,7 +795,7 @@ test('the workspace stays fenced when a live process cannot be read', async () =
   }
 });
 
-if (process.env.NOD_TEST_WORKSPACE_IMAGE)
+if (process.env.MUTE_TEST_WORKSPACE_IMAGE)
   test(
     'recovery ends a fully detached process even after the command removed its folder',
     { timeout: 120_000 },
@@ -814,7 +814,7 @@ if (process.env.NOD_TEST_WORKSPACE_IMAGE)
         container,
         '--entrypoint',
         '/usr/bin/sleep',
-        process.env.NOD_TEST_WORKSPACE_IMAGE!,
+        process.env.MUTE_TEST_WORKSPACE_IMAGE!,
         'infinity',
       );
       const threadId = randomUUID();
@@ -3199,7 +3199,7 @@ test('computer use lists apps when one opened app cannot list its windows', asyn
   await assert.rejects(computer.prepare(turn, 'COMPUTER_SNAPSHOT', { pid: 62 }), /TIMEOUT/);
 });
 
-if (process.env.NOD_TEST_WORKSPACE_IMAGE)
+if (process.env.MUTE_TEST_WORKSPACE_IMAGE)
   test(
     'workspace egress through native helpers ignores user startup and PATH hooks',
     { timeout: 30_000 },
@@ -3234,7 +3234,7 @@ server.serve_forever()`;
         'node',
         '--entrypoint',
         '/usr/bin/python3',
-        process.env.NOD_TEST_WORKSPACE_IMAGE!,
+        process.env.MUTE_TEST_WORKSPACE_IMAGE!,
         '-I',
         '-u',
         '-c',

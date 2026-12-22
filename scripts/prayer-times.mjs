@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 
 const args = process.argv.slice(2);
-let city = process.env.NOD_CITY || "Cairo", country = process.env.NOD_COUNTRY || "Egypt", method = "5", fixture = null, json = false;
+let city = process.env.MUTE_CITY || "Cairo", country = process.env.MUTE_COUNTRY || "Egypt", method = "5", fixture = null, json = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--city") city = args[++i];
   if (args[i] === "--country") country = args[++i];

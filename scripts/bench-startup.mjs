@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Cold-start benchmark: time a command over N runs. Usage:
 //   Usage: bench-startup.mjs [--runs N] [--budget-ms M] -- cmd [args...]
-// Exits 1 if the median exceeds the budget (default env NOD_START_BUDGET_MS).
+// Exits 1 if the median exceeds the budget (default env MUTE_START_BUDGET_MS).
 import { spawnSync } from "node:child_process";
 
 const args = process.argv.slice(2);
 let runs = 5;
-let budget = process.env.NOD_START_BUDGET_MS ? Number(process.env.NOD_START_BUDGET_MS) : null;
+let budget = process.env.MUTE_START_BUDGET_MS ? Number(process.env.MUTE_START_BUDGET_MS) : null;
 const sep = args.indexOf("--");
 if (sep === -1) {
   console.error("usage: bench-startup.mjs [--runs N] [--budget-ms M] -- cmd [args...]");

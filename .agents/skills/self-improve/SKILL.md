@@ -11,4 +11,4 @@ Record which prompts and approaches scored well on a task (1-5) and recall the b
 - `node scripts/skill-learn.mjs save --task "كتابة عنوان" --prompt "..." --score 4 [--tags أخبار]`
 - `node scripts/skill-learn.mjs best --task "كتابة عنوان" [--json]` — recall the top-rated approach before doing the task again.
 - `node scripts/skill-learn.mjs list [--json]`
-- Data in $NOD_DATA_ROOT/skill-learn.json. Rate honestly: 5 = publish as-is, 1 = unusable.
+- Data in $MUTE_DATA_ROOT/skill-learn.json. Rate honestly: 5 = publish as-is, 1 = unusable.

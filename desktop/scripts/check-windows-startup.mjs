@@ -17,7 +17,7 @@ const profile = join(process.env.APPDATA, 'nod/profiles/local');
 const log = join(profile, 'logs/startup.log');
 const wsl = join(process.env.SYSTEMROOT, 'System32/wsl.exe');
 const powershell = join(process.env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe');
-const previous = process.env.NOD_PREVIOUS_RELEASE || '';
+const previous = process.env.MUTE_PREVIOUS_RELEASE || '';
 const receipt = { previous, launches: [] };
 const present = (path) =>
   stat(path).then(

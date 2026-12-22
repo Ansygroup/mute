@@ -104,17 +104,17 @@ describe('loop guard', () => {
       digestHour: 20,
     });
     const bad = loopLimits({
-      NOD_LOOP_MAX_TURNS_PER_DAY: '0',
-      NOD_LOOP_MAX_FAILURES: '2.5',
-      NOD_LOOP_HALT_HOURS: 'x',
-      NOD_LOOP_DIGEST_HOUR: '24',
+      MUTE_LOOP_MAX_TURNS_PER_DAY: '0',
+      MUTE_LOOP_MAX_FAILURES: '2.5',
+      MUTE_LOOP_HALT_HOURS: 'x',
+      MUTE_LOOP_DIGEST_HOUR: '24',
     });
     assert.equal(bad.maxTurnsPerDay, 24);
     assert.equal(bad.maxFailures, 3);
     assert.equal(bad.haltMs, 6 * hour);
     assert.equal(bad.digestHour, 20);
-    assert.equal(loopLimits({ NOD_LOOP_MAX_FAILURES: '5' }).maxFailures, 5);
-    assert.equal(loopLimits({ NOD_LOOP_HALT_HOURS: '1' }).haltMs, hour);
+    assert.equal(loopLimits({ MUTE_LOOP_MAX_FAILURES: '5' }).maxFailures, 5);
+    assert.equal(loopLimits({ MUTE_LOOP_HALT_HOURS: '1' }).haltMs, hour);
   });
 
   test('three failures in a row stop starts until the halt time passes', () => {

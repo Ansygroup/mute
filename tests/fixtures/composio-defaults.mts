@@ -6,7 +6,7 @@ import { join } from 'node:path';
 let source = '';
 for await (const chunk of process.stdin) source += chunk;
 const { phase } = JSON.parse(source) as { phase: 'initial' | 'restart' };
-const root = process.env.NOD_DATA_ROOT!;
+const root = process.env.MUTE_DATA_ROOT!;
 const origin = 'https://composio.n8n.cloud';
 const statePath = join(root, 'fixture-state.json');
 const saved = phase === 'restart' ? JSON.parse(await readFile(statePath, 'utf8')) : undefined;
@@ -123,8 +123,8 @@ globalThis.fetch = async (input, init) => {
     throw error;
   }
 };
-process.env.NOD_COMPOSIO_PROXY_URL = origin;
-if (process.env.NOD_DESKTOP === 'true') process.env.NOD_DESKTOP_USER_DATA = root;
+process.env.MUTE_COMPOSIO_PROXY_URL = origin;
+if (process.env.MUTE_DESKTOP === 'true') process.env.MUTE_DESKTOP_USER_DATA = root;
 const { createDefaultAdapters } = await import('../../src/server/composition.ts');
 const { createComposioProxy } = await import('../../src/providers/composio/proxy.ts');
 const { createComposioProvider } = await import('../../src/providers/composio/integrations.ts');

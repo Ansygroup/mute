@@ -8736,7 +8736,7 @@ test('the startup feedback factory ignores unrelated engine configuration and do
   const script = join(root, 'check.mjs');
   await writeFile(
     script,
-    `const { createFeedbackDelivery } = await import(${JSON.stringify(source)}); const delivery = createFeedbackDelivery({NOD_FEEDBACK_ENABLED:'false'}); process.stdout.write(JSON.stringify({modelKeyLoaded:Object.hasOwn(process.env,'OPENAI_API_KEY'),dotenvPortLoaded:Object.hasOwn(process.env,'PORT'),configured:delivery.configured}));`,
+    `const { createFeedbackDelivery } = await import(${JSON.stringify(source)}); const delivery = createFeedbackDelivery({MUTE_FEEDBACK_ENABLED:'false'}); process.stdout.write(JSON.stringify({modelKeyLoaded:Object.hasOwn(process.env,'OPENAI_API_KEY'),dotenvPortLoaded:Object.hasOwn(process.env,'PORT'),configured:delivery.configured}));`,
   );
   const result = await promisify(execFile)(process.execPath, [script], {
     cwd: root,
@@ -8974,12 +8974,12 @@ test('environment secret collection covers every model key and token segment bef
   const environment = {
     ...modelEnvironment,
     ...legacyEnvironment,
-    NOD_FEEDBACK_TOKEN: 'synthetic-feedback-key',
-    NOD_TRACES_TOKEN: 'synthetic-traces-key',
+    MUTE_FEEDBACK_TOKEN: 'synthetic-feedback-key',
+    MUTE_TRACES_TOKEN: 'synthetic-traces-key',
     SYNTHETIC_TOKEN_SUFFIX: 'synthetic-token-with-suffix',
     SYNTHETIC_SECRET: 'synthetic-secret-value',
     SYNTHETIC_PASSWORD: 'synthetic-password-value',
-    NOD_VAULT_KEY: 'synthetic-vault-key',
+    MUTE_VAULT_KEY: 'synthetic-vault-key',
     DATABASE_URL: 'postgresql://synthetic:synthetic%2Bdatabase%2Fpassword@127.0.0.1/nod_synthetic',
     PORT: '1234',
   };
@@ -9616,7 +9616,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
   });
   assert.deepEqual(
     startupErrorFacts({
-      code: 'NOD_WSL_REQUIRED',
+      code: 'MUTE_WSL_REQUIRED',
       step: 'import',
       exitCode: 4294967295,
       wslCode: 'ERROR_FILE_EXISTS',
@@ -9624,7 +9624,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
     {
       detailsOmitted: true,
       exitCode: 4294967295,
-      code: 'NOD_WSL_REQUIRED',
+      code: 'MUTE_WSL_REQUIRED',
       step: 'import',
       wslCode: 'ERROR_FILE_EXISTS',
     },
@@ -9632,7 +9632,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
   assert.deepEqual(
     startupErrorFacts({
       name: 'HypotheticalVendorError',
-      code: 'NOD_HYPOTHETICAL_FAILURE',
+      code: 'MUTE_HYPOTHETICAL_FAILURE',
       errno: 'EAGAIN',
       step: 'create',
       wslCode: 'HCS_E_CONNECTION_TIMEOUT',
@@ -9641,7 +9641,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
       detailsOmitted: true,
       class: 'HypotheticalVendorError',
       errno: 'EAGAIN',
-      code: 'NOD_HYPOTHETICAL_FAILURE',
+      code: 'MUTE_HYPOTHETICAL_FAILURE',
       step: 'create',
       wslCode: 'HCS_E_CONNECTION_TIMEOUT',
     },
@@ -9668,10 +9668,10 @@ test('startup facts keep only structured bounded codes and do not call getters o
     { detailsOmitted: true, class: 'Error', errno: 'UND_ERR_CONNECT_TIMEOUT' },
   );
   const cleanup = Object.assign(new Error('synthetic-private stop'), {
-    code: 'NOD_RUNTIME_STOP_FAILED',
+    code: 'MUTE_RUNTIME_STOP_FAILED',
   });
   const primary = Object.assign(new Error('synthetic-private start'), {
-    code: 'NOD_COMPUTER_PROTECTION_FAILED',
+    code: 'MUTE_COMPUTER_PROTECTION_FAILED',
   });
   assert.deepEqual(
     startupErrorFacts(
@@ -9682,7 +9682,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
     {
       detailsOmitted: true,
       class: 'Error',
-      code: 'NOD_COMPUTER_PROTECTION_FAILED',
+      code: 'MUTE_COMPUTER_PROTECTION_FAILED',
       step: 'start',
     },
   );

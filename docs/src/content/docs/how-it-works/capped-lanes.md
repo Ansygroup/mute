@@ -13,9 +13,9 @@ The short version: each limited resource is a lane with a fixed number of slots.
 
 | Lane        | Default | Setting                      |
 | ----------- | ------- | ---------------------------- |
-| `browser`   | 2       | `NOD_LANE_BROWSER_SLOTS`     |
-| `live_call` | 1       | `NOD_LANE_LIVE_CALLS`        |
-| `model`     | 4       | `NOD_LANE_MODEL_CONCURRENCY` |
+| `browser`   | 2       | `MUTE_LANE_BROWSER_SLOTS`     |
+| `live_call` | 1       | `MUTE_LANE_LIVE_CALLS`        |
+| `model`     | 4       | `MUTE_LANE_MODEL_CONCURRENCY` |
 
 Each setting must be a positive whole number. Mute refuses to start a lane with any other value.
 

@@ -136,14 +136,14 @@ const turnMaxWallClockMs = 30 * 60_000;
 // A transient model failure is retried a few times, with a growing delay between attempts.
 const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
 
-// The delays between attempts, read from NOD_RETRY_DELAYS_MS when the operator set one.
+// The delays between attempts, read from MUTE_RETRY_DELAYS_MS when the operator set one.
 // A test sets it to zero to run the retry path without waiting the real delays out.
 function retryDelaysMs() {
-  const raw = process.env.NOD_RETRY_DELAYS_MS;
+  const raw = process.env.MUTE_RETRY_DELAYS_MS;
   if (raw === undefined || raw.trim() === '') return defaultRetryDelaysMs;
   const parsed = raw.split(',').map((part) => Number(part.trim()));
   if (parsed.some((ms) => !Number.isFinite(ms) || ms < 0))
-    throw new Error('NOD_RETRY_DELAYS_MS must list non-negative milliseconds, comma separated.');
+    throw new Error('MUTE_RETRY_DELAYS_MS must list non-negative milliseconds, comma separated.');
   return parsed;
 }
 
@@ -304,7 +304,7 @@ export function markFirstToken(turnId: string) {
 }
 
 const burstCoalesceMs = (() => {
-  const raw = process.env.NOD_BURST_COALESCE_MS;
+  const raw = process.env.MUTE_BURST_COALESCE_MS;
   if (raw !== undefined) {
     const parsed = Number(raw);
     if (Number.isFinite(parsed) && parsed >= 0) return Math.min(parsed, 5000);

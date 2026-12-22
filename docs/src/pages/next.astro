@@ -608,8 +608,8 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
           <p>
             Mute <a href={`${base}trust/privacy/`} target="_blank" rel="noopener">stores your database, files, memory, and saved logins</a> on the computer or server that runs it.
             Model services, apps, and websites receive the data they need for your tasks. App connections stay off unless a server or
-            source install sets <code>NOD_COMPOSIO_PROXY_URL</code> to a connection service you trust; there is no built-in default. Usage
-            analytics are off unless <code>NOD_ANALYTICS_ENABLED=true</code> is set; then usage data goes to the Mute team's PostHog project
+            source install sets <code>MUTE_COMPOSIO_PROXY_URL</code> to a connection service you trust; there is no built-in default. Usage
+            analytics are off unless <code>MUTE_ANALYTICS_ENABLED=true</code> is set; then usage data goes to the Mute team's PostHog project
             at n8n, and each owner can still turn it off in Settings. Traces, onboarding email and bug reports send nothing until their
             service URLs are configured. The desktop app checks GitHub releases for updates.
           </p>

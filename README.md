@@ -50,7 +50,7 @@ pnpm start
 
 `pnpm start` brings up Postgres and the browser container with `compose.yaml`, applies the
 database schema, builds the web UI and starts the server. It reads the Docker daemon's memory to
-set container ceilings; `NOD_BROWSER_MEMORY` and `NOD_WORKSPACE_MEMORY` override them.
+set container ceilings; `MUTE_BROWSER_MEMORY` and `MUTE_WORKSPACE_MEMORY` override them.
 
 For development, `pnpm dev` runs the same startup without the production build, and
 `pnpm dev:server` runs only the server with a file watcher.
@@ -64,14 +64,14 @@ The variables that matter, all optional:
 | Variable                                     | What it does                                                                                     |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `DATABASE_URL`                               | Postgres connection string. Set by `pnpm start`; set it yourself if you bring your own database. |
-| `NOD_DATA_ROOT`                              | Where local state lives. Default `.local`. Must be absolute if you set it.                       |
+| `MUTE_DATA_ROOT`                              | Where local state lives. Default `.local`. Must be absolute if you set it.                       |
 | `PORT`                                       | Port the server listens on.                                                                      |
-| `NOD_AUTH_TOKEN`                             | Bearer token the HTTP API requires when it is set.                                               |
-| `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY` | Container ceilings in Docker.                                                                    |
+| `MUTE_AUTH_TOKEN`                             | Bearer token the HTTP API requires when it is set.                                               |
+| `MUTE_BROWSER_MEMORY`, `MUTE_WORKSPACE_MEMORY` | Container ceilings in Docker.                                                                    |
 
-Every setting also answers to its `MUTE_` name, so `MUTE_VAULT_KEY` sets what `NOD_VAULT_KEY` used to. The `NOD_` names still work and print one warning each. The Compose files still interpolate the `NOD_` names, so keep `NOD_DATA_ROOT`, `NOD_POSTGRES_PASSWORD`, `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY`, `NOD_BROWSER_CPUS` and `NOD_WORKSPACE_CPUS` in `.env` until the breaking change lands.
+Every setting is named `MUTE_*`. A `.env` that still uses the old `NOD_*` names keeps working: `src/server/env-namespace.mjs` publishes each old name under its new one before anything reads it, and prints one warning naming both. Compose reads the file itself, so an older `.env` needs its keys renamed once with `sed -i 's/^NOD_/MUTE_/' .env`.
 
-The full env contract is `src/server/config.ts`; the two names are mapped in `src/shared/env-namespace.mjs`.
+The full env contract is `src/server/config.ts`; the two names are mapped in `src/server/env-namespace.mjs`.
 
 ## Tests and checks
 

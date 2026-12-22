@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Reminders: add "text" --at HH:MM or --in Nm/Nh, list what's due or upcoming. Stored as JSON, offline.
 // Usage: remind.mjs add "text" (--at HH:MM | --in 30m|2h) | list [--all] [--json]
-// Data file: --file PATH or NOD_REMINDERS_FILE or ~/.nod-reminders.json
+// Data file: --file PATH or MUTE_REMINDERS_FILE or ~/.nod-reminders.json
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const args = process.argv.slice(2);
-let file = process.env.NOD_REMINDERS_FILE || join(homedir(), ".nod-reminders.json");
+let file = process.env.MUTE_REMINDERS_FILE || join(homedir(), ".nod-reminders.json");
 let json = false, at = null, inMin = null, all = false;
 const rest = [];
 for (let i = 0; i < args.length; i++) {

@@ -11,10 +11,10 @@ const candidates = [
   '/usr/bin/chromium-browser',
 ];
 
-if (process.platform === 'linux' && !process.env.NOD_TEST_BROWSER_EXECUTABLE) {
+if (process.platform === 'linux' && !process.env.MUTE_TEST_BROWSER_EXECUTABLE) {
   const found = candidates.find((path) => existsSync(path));
   if (found) {
-    process.env.NOD_TEST_BROWSER_EXECUTABLE = found;
-    process.env.NOD_TEST_NATIVE_DOWNLOAD ??= 'true';
+    process.env.MUTE_TEST_BROWSER_EXECUTABLE = found;
+    process.env.MUTE_TEST_NATIVE_DOWNLOAD ??= 'true';
   }
 }

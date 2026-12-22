@@ -181,7 +181,7 @@ const appName = testInstall ? 'mute Setup Test' : 'Mute';
 app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'mute' : appName);
 if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
 const developmentDataRoot =
-  !app.isPackaged || testInstall ? process.env.NOD_DESKTOP_USER_DATA : undefined;
+  !app.isPackaged || testInstall ? process.env.MUTE_DESKTOP_USER_DATA : undefined;
 if (developmentDataRoot && !isAbsolute(developmentDataRoot))
   throw new Error('The development profile path must be absolute.');
 app.setPath(
@@ -380,7 +380,7 @@ const startupFeedback = createStartupFeedbackClient({
   file: join(engineRoot, 'desktop', 'main', 'feedback.mjs'),
   environment: Object.fromEntries(
     Object.entries(baseEnvironment()).filter(
-      ([key]) => !key.startsWith('NOD_') || key.startsWith('NOD_FEEDBACK_'),
+      ([key]) => !key.startsWith('NOD_') || key.startsWith('MUTE_FEEDBACK_'),
     ),
   ),
   input: async () => {
@@ -543,7 +543,7 @@ const lifecycle = createDesktopLifecycle({
       : { environment: value.environment };
     sendComputerState();
     preloadPendingUpdate();
-    if (engineReady && computerState.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+    if (engineReady && computerState.error?.code === 'MUTE_WSL_REQUIRED') void installWslOnce();
   },
 });
 
@@ -1614,14 +1614,14 @@ function baseEnvironment() {
       'LOCALAPPDATA',
       'TEMP',
       'TMP',
-      ...(developmentDataRoot ? ['NOD_DESKTOP_USER_DATA', 'NOD_COMPOSIO_PROXY_URL'] : []),
-      'NOD_FEEDBACK_ENABLED',
-      'NOD_FEEDBACK_URL',
-      'NOD_FEEDBACK_TOKEN',
-      'NOD_FEEDBACK_RECEIPT_URL_PREFIX',
-      'NOD_TRACES_URL',
-      'NOD_TRACES_TOKEN',
-      'NOD_ONBOARDING_EMAIL_URL',
+      ...(developmentDataRoot ? ['MUTE_DESKTOP_USER_DATA', 'MUTE_COMPOSIO_PROXY_URL'] : []),
+      'MUTE_FEEDBACK_ENABLED',
+      'MUTE_FEEDBACK_URL',
+      'MUTE_FEEDBACK_TOKEN',
+      'MUTE_FEEDBACK_RECEIPT_URL_PREFIX',
+      'MUTE_TRACES_URL',
+      'MUTE_TRACES_TOKEN',
+      'MUTE_ONBOARDING_EMAIL_URL',
       'OTEL_EXPORTER_OTLP_ENDPOINT',
       'AWS_BEDROCK_FORCE_HTTP1',
     ]
@@ -1769,8 +1769,8 @@ function captureFreshAppOpen() {
     !freshLocalProfile ||
     !app.isPackaged ||
     testInstall ||
-    process.env.NOD_ANALYTICS_ENABLED !== 'true' ||
-    process.env.NOD_ANALYTICS_ID ||
+    process.env.MUTE_ANALYTICS_ENABLED !== 'true' ||
+    process.env.MUTE_ANALYTICS_ID ||
     freshAppOpenCapture
   )
     return;
@@ -2369,7 +2369,7 @@ async function transferWelcome() {
     welcomeNavigation = true;
     welcomePassed = true;
     welcomeTransferError = undefined;
-    if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+    if (computerState?.error?.code === 'MUTE_WSL_REQUIRED') void installWslOnce();
     update({
       phase: engineReady ? 'ready' : 'preparing',
       message: engineReady ? 'Mute is running on your computer.' : status.runtime.message,
@@ -2494,7 +2494,7 @@ async function finishEnginePreparation() {
   if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
   engineReady = true;
   sendComputerState();
-  if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+  if (computerState?.error?.code === 'MUTE_WSL_REQUIRED') void installWslOnce();
   update({
     phase: 'ready',
     stage: 'ready',
@@ -2592,8 +2592,8 @@ function updateFailureDetails(error) {
         'UND_ERR_HEADERS_TIMEOUT',
         'UND_ERR_BODY_TIMEOUT',
         'UND_ERR_SOCKET',
-        'NOD_RUNTIME_STOP_FAILED',
-        'NOD_WSL_REQUIRED',
+        'MUTE_RUNTIME_STOP_FAILED',
+        'MUTE_WSL_REQUIRED',
         'RUNTIME_ARCHIVE_REQUIRED',
       ].includes(value)
         ? `${value}: `
@@ -3221,7 +3221,7 @@ async function startEngine({ database, signal }) {
   if (engine) {
     if (!(await confirmRestart()))
       throw Object.assign(new Error('Restart Mute when it finishes its current work.'), {
-        code: 'NOD_RESTART_DEFERRED',
+        code: 'MUTE_RESTART_DEFERRED',
       });
     await stopEngine();
   }
@@ -3247,7 +3247,7 @@ async function startEngine({ database, signal }) {
   if (quitting || signal.aborted) throw new Error('Mute is closing.');
   const providerEnvironment = await settings.environment();
   const owner = await profileOwner();
-  if (providerEnvironment.NOD_VAULT_KEY) knownSecrets.add(providerEnvironment.NOD_VAULT_KEY);
+  if (providerEnvironment.MUTE_VAULT_KEY) knownSecrets.add(providerEnvironment.MUTE_VAULT_KEY);
   knownSecrets.add(database.url);
   const { computerNames } = await import(
     pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
@@ -3255,7 +3255,7 @@ async function startEngine({ database, signal }) {
   const containers = computerNames(profileRoot);
   const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   const tracesToken =
-    typeof nodBuild?.tracesToken === 'string' ? nodBuild.tracesToken : process.env.NOD_TRACES_TOKEN;
+    typeof nodBuild?.tracesToken === 'string' ? nodBuild.tracesToken : process.env.MUTE_TRACES_TOKEN;
   if (tracesToken) knownSecrets.add(tracesToken);
   const analytics = await analyticsConfiguration().catch(() => ({ enabled: false }));
   const build = buildIdentity(nodBuild);
@@ -3268,22 +3268,22 @@ async function startEngine({ database, signal }) {
     ...providerEnvironment,
     NODE_ENV: 'production',
     PORT: String(port),
-    NOD_DESKTOP: 'true',
-    NOD_HOST: '127.0.0.1',
-    NOD_APP_VERSION: app.getVersion(),
-    ...(build.appRelease ? { NOD_APP_RELEASE: build.appRelease } : {}),
-    ...(build.appModified === null ? {} : { NOD_APP_MODIFIED: String(build.appModified) }),
-    NOD_ELECTRON_VERSION: process.versions.electron,
-    NOD_OS_VERSION: process.getSystemVersion(),
-    NOD_DESKTOP_OWNER_ID: owner,
-    NOD_DESKTOP_AUTH_TOKEN: authToken,
-    NOD_ANALYTICS_ENABLED: String(!testInstall && analytics.enabled),
-    NOD_ANALYTICS_ENVIRONMENT: analyticsEnvironment(nodBuild),
-    NOD_PUBLIC_URL: engineOrigin,
-    NOD_DATA_ROOT: profileRoot,
-    NOD_WEB_ROOT: join(engineRoot, 'dist', 'web'),
-    ...(process.env.NOD_FEEDBACK_URL === '' ? { NOD_FEEDBACK_ENABLED: 'false' } : {}),
-    ...(tracesToken ? { NOD_TRACES_TOKEN: tracesToken } : {}),
+    MUTE_DESKTOP: 'true',
+    MUTE_HOST: '127.0.0.1',
+    MUTE_APP_VERSION: app.getVersion(),
+    ...(build.appRelease ? { MUTE_APP_RELEASE: build.appRelease } : {}),
+    ...(build.appModified === null ? {} : { MUTE_APP_MODIFIED: String(build.appModified) }),
+    MUTE_ELECTRON_VERSION: process.versions.electron,
+    MUTE_OS_VERSION: process.getSystemVersion(),
+    MUTE_DESKTOP_OWNER_ID: owner,
+    MUTE_DESKTOP_AUTH_TOKEN: authToken,
+    MUTE_ANALYTICS_ENABLED: String(!testInstall && analytics.enabled),
+    MUTE_ANALYTICS_ENVIRONMENT: analyticsEnvironment(nodBuild),
+    MUTE_PUBLIC_URL: engineOrigin,
+    MUTE_DATA_ROOT: profileRoot,
+    MUTE_WEB_ROOT: join(engineRoot, 'dist', 'web'),
+    ...(process.env.MUTE_FEEDBACK_URL === '' ? { MUTE_FEEDBACK_ENABLED: 'false' } : {}),
+    ...(tracesToken ? { MUTE_TRACES_TOKEN: tracesToken } : {}),
     PI_CODING_AGENT_DIR: join(profileRoot, 'pi'),
   };
   if (quitting || signal.aborted) throw new Error('Mute is closing.');
@@ -3510,7 +3510,7 @@ async function prepare(options = {}) {
         },
       ).catch(() => {});
       const deferred =
-        error.code === 'NOD_RESTART_DEFERRED' &&
+        error.code === 'MUTE_RESTART_DEFERRED' &&
         engine &&
         enginePreferencesReady &&
         !closingEngine &&
@@ -3522,9 +3522,9 @@ async function prepare(options = {}) {
         failure: startupErrorFacts(error),
         details: startupErrorDetails(error),
         needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
-        needsWsl: error.code === 'NOD_WSL_REQUIRED',
-        needsStorage: error.code === 'NOD_COMPUTER_STORAGE_FULL',
-        needsServerConnection: error.code === 'NOD_SERVER_TOKEN_UNAVAILABLE',
+        needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+        needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
+        needsServerConnection: error.code === 'MUTE_SERVER_TOKEN_UNAVAILABLE',
       });
       return status;
     })
@@ -3794,7 +3794,7 @@ else {
         app.isPackaged &&
         !testInstall &&
         process.platform === 'linux' &&
-        process.env.NOD_PACKAGE === 'rpm'
+        process.env.MUTE_PACKAGE === 'rpm'
       ) {
         updates = createNoticeUpdater({
           source: createUpdateSource({ os: 'linux', packaging: 'rpm', fetch: chromiumFetch }),

@@ -18,7 +18,7 @@ import { browserDownloadPdf, createBrowserDownloadFixture } from './browser-down
 import { fakeComputer, fakeWorkspace } from './runtime-fixtures.ts';
 import { accessCookie, accessKey } from '../src/server/access.ts';
 
-const native = process.env.NOD_TEST_NATIVE_DOWNLOAD === 'true';
+const native = process.env.MUTE_TEST_NATIVE_DOWNLOAD === 'true';
 const pdfHash = createHash('sha256').update(browserDownloadPdf).digest('hex');
 const telegram = {
   TELEGRAM_ENABLED: 'true',
@@ -32,7 +32,7 @@ test(
   { skip: !process.env.TEST_DATABASE_URL, timeout: 150_000 },
   async (t) => {
     assert.ok(process.env.TEST_DATABASE_URL, 'A disposable test database is required.');
-    if (native) assert.ok(process.env.NOD_TEST_BROWSER_EXECUTABLE, 'A native browser is required.');
+    if (native) assert.ok(process.env.MUTE_TEST_BROWSER_EXECUTABLE, 'A native browser is required.');
     const cleanup: Array<() => Promise<unknown>> = [];
     t.after(async () => {
       const failures: unknown[] = [];
@@ -61,7 +61,7 @@ test(
     process.env.DATABASE_URL = database.href;
     process.env.DATABASE_POOL_MAX = '4';
     process.env.PGBOSS_SCHEMA = bossSchema;
-    process.env.NOD_DATA_ROOT = dataRoot;
+    process.env.MUTE_DATA_ROOT = dataRoot;
     const db = await import('../src/server/db.ts');
     cleanup.push(() => db.pool.end());
     const threads = await import('../src/server/thread.ts');
@@ -447,7 +447,7 @@ test(
         );
         const computer = createAgentBrowserComputer({
           dataRoot: join(dataRoot, 'browser'),
-          browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+          browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
           privateNetwork: true,
           headless: true,
         });

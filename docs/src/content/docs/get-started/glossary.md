@@ -56,7 +56,7 @@ This page explains the words you'll meet in these docs. Select a term to read th
 | Term                                                  | What it means                                                                                                                    |
 | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | [Owner access key](/get-started/install-from-source/) | The secret that opens a local source install of Mute. The access link Mute prints when it starts saves it in your browser.         |
-| [Server access token](/deploy/self-host/)             | The `NOD_AUTH_TOKEN` configured on a self-hosted server. Enter it in the web or desktop client to reach that server's assistant. |
+| [Server access token](/deploy/self-host/)             | The `MUTE_AUTH_TOKEN` configured on a self-hosted server. Enter it in the web or desktop client to reach that server's assistant. |
 
 ## Related resources
 

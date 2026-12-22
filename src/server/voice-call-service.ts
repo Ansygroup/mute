@@ -11,7 +11,7 @@ import {
 } from './voice-call.ts';
 
 export function voiceCallsEnabled(env: Record<string, string | undefined> = process.env) {
-  return env.NOD_VOICE_CALLS === 'on';
+  return env.MUTE_VOICE_CALLS === 'on';
 }
 
 const claimSql = `UPDATE approvals SET details=COALESCE(details,'{}'::jsonb)||jsonb_build_object('voiceCallClaim',$3::text)

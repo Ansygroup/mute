@@ -18,7 +18,7 @@ for (let i = 0; i < argv.length; i++) {
   else args.push(argv[i]);
 }
 const cmd = args[0];
-let file = process.env.NOD_DATA_ROOT ? `${process.env.NOD_DATA_ROOT}/memory-notes.json` : `${process.env.HOME}/.local/share/nod/memory-notes.json`;
+let file = process.env.MUTE_DATA_ROOT ? `${process.env.MUTE_DATA_ROOT}/memory-notes.json` : `${process.env.HOME}/.local/share/nod/memory-notes.json`;
 if (opts["--file"]) file = opts["--file"];
 
 let db = { notes: [] };

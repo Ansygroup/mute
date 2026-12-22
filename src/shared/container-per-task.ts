@@ -166,7 +166,7 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     'mute.created': String(input.now),
   };
   const environment: Record<string, string> = {
-    NOD_SANDBOX_NETWORK: input.limits.network ? '1' : '0',
+    MUTE_SANDBOX_NETWORK: input.limits.network ? '1' : '0',
     HOME: taskHome,
     XDG_CONFIG_HOME: `${taskHome}/.config`,
     XDG_CACHE_HOME: `${taskHome}/.cache`,
@@ -175,9 +175,9 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     PIPX_BIN_DIR: `${taskHome}/.local/bin`,
     PATH: `${taskHome}/.local/bin:${toolsHome}/.local/bin:/opt/nod-artifacts/bin:${taskPath}`,
   };
-  if (listed) environment.NOD_SANDBOX_PATHS = listed.join(':');
+  if (listed) environment.MUTE_SANDBOX_PATHS = listed.join(':');
   if (input.limits.seconds !== undefined)
-    environment.NOD_SANDBOX_SECONDS = String(input.limits.seconds);
+    environment.MUTE_SANDBOX_SECONDS = String(input.limits.seconds);
 
   const argv = [
     'run',

@@ -213,7 +213,7 @@ async function serverReleaseFixture(t) {
     GITHUB_REF: 'refs/heads/main',
     GITHUB_RUN_ID: '123',
     GITHUB_RUN_ATTEMPT: '1',
-    NOD_DRAFT_RELEASE: 'true',
+    MUTE_DRAFT_RELEASE: 'true',
   };
   return {
     ...f,
@@ -318,7 +318,7 @@ test('server bundle rejects image substitution and corrupt archive identity meta
 test('server release refuses unapproved, public, branch and source-mismatched uploads', async (t) => {
   const f = await serverReleaseFixture(t);
   for (const [key, value] of [
-    ['NOD_DRAFT_RELEASE', 'false'],
+    ['MUTE_DRAFT_RELEASE', 'false'],
     ['GITHUB_EVENT_NAME', 'pull_request'],
     ['GITHUB_REF', 'refs/heads/feature'],
     ['GITHUB_SHA', 'a'.repeat(40)],
@@ -669,20 +669,20 @@ test('release recovery binds normal and automatic builds to their original run a
               GITHUB_REPOSITORY: 'synthetic/nod',
               GITHUB_RUN_ID: '456',
               GITHUB_RUN_ATTEMPT: '2',
-              NOD_CONTEXT_SOURCE: source,
-              NOD_CONTEXT_VERSION: version,
-              NOD_CONTEXT_RUNTIME_REFRESH: '2026-11-02',
-              NOD_CONTEXT_MAC_MATRIX: JSON.stringify({
+              MUTE_CONTEXT_SOURCE: source,
+              MUTE_CONTEXT_VERSION: version,
+              MUTE_CONTEXT_RUNTIME_REFRESH: '2026-11-02',
+              MUTE_CONTEXT_MAC_MATRIX: JSON.stringify({
                 include: ['arm64', 'x64'].map((arch) => ({
                   arch,
                   runtime_reused: String(runtimeReused[arch]),
                 })),
               }),
-              NOD_CONTEXT_PLAN_SHA256: planBytes
+              MUTE_CONTEXT_PLAN_SHA256: planBytes
                 ? createHash('sha256').update(planBytes).digest('hex')
                 : '',
-              NOD_CONTEXT_UPDATE_SOURCE_URL: updateSourceUrl,
-              NOD_CONTEXT_PRIVATE: String(automatic),
+              MUTE_CONTEXT_UPDATE_SOURCE_URL: updateSourceUrl,
+              MUTE_CONTEXT_PRIVATE: String(automatic),
             },
           },
         );
@@ -754,19 +754,19 @@ test('release recovery binds normal and automatic builds to their original run a
           bindRecovery({ root: f.root, artifacts, expected: selected, getAttemptJobs: getJobs });
         scope.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-16T12:00:00Z') });
         const environment = await recover();
-        assert.equal(environment.NOD_RELEASE_SOURCE, source);
-        assert.equal(environment.NOD_RELEASE_VERSION, version);
-        assert.equal(environment.NOD_DESKTOP_UPDATE_SOURCE_URL, updateSourceUrl);
-        assert.equal(environment.NOD_RUNTIME_REFRESH, '2026-11-02');
-        assert.equal(environment.NOD_RELEASE_PLAN_SHA256, context.metadataSha256 || undefined);
+        assert.equal(environment.MUTE_RELEASE_SOURCE, source);
+        assert.equal(environment.MUTE_RELEASE_VERSION, version);
+        assert.equal(environment.MUTE_DESKTOP_UPDATE_SOURCE_URL, updateSourceUrl);
+        assert.equal(environment.MUTE_RUNTIME_REFRESH, '2026-11-02');
+        assert.equal(environment.MUTE_RELEASE_PLAN_SHA256, context.metadataSha256 || undefined);
         assert.equal(
-          environment.NOD_RELEASE_PLAN,
+          environment.MUTE_RELEASE_PLAN,
           automatic ? '.local/desktop-release-plan.json' : undefined,
         );
         if (automatic)
-          assert.deepEqual(await readFile(join(f.root, environment.NOD_RELEASE_PLAN)), planBytes);
+          assert.deepEqual(await readFile(join(f.root, environment.MUTE_RELEASE_PLAN)), planBytes);
         const rerun = await recover({ ...expected, runAttempt: '3' });
-        assert.equal(rerun.NOD_RUNTIME_REFRESH, '2026-11-02');
+        assert.equal(rerun.MUTE_RUNTIME_REFRESH, '2026-11-02');
         await assert.rejects(recover({ ...expected, runAttempt: '1' }), /selected build run/);
         await assert.rejects(recover({ ...expected, runId: '457' }), /selected build run/);
         if (!automatic)
@@ -1000,10 +1000,10 @@ async function releaseFixture(
   const archive = Buffer.from('Synthetic runtime archive');
   const certificate = Buffer.from('Synthetic public certificate');
   const signingEnv = {
-    NOD_DESKTOP_TARGET: 'darwin-arm64',
-    NOD_SIGNING_MODE: developerId ? 'developer-id' : 'self-signed',
-    NOD_SIGNING_IDENTITY: 'Synthetic Mute Signing',
-    NOD_SIGNING_CERTIFICATE_SHA256: digest(certificate),
+    MUTE_DESKTOP_TARGET: 'darwin-arm64',
+    MUTE_SIGNING_MODE: developerId ? 'developer-id' : 'self-signed',
+    MUTE_SIGNING_IDENTITY: 'Synthetic Mute Signing',
+    MUTE_SIGNING_CERTIFICATE_SHA256: digest(certificate),
   };
   const fingerprint = plan
     ? JSON.parse(
@@ -1231,7 +1231,7 @@ globalThis.fetch = async (url, options = {}) => {
   const state = JSON.parse(readFileSync(file, 'utf8'));
   state.calls.push(['fetch', options.method || 'GET', String(url), new Headers(options.headers).has('authorization')]);
   writeFileSync(file, JSON.stringify(state));
-  const source = process.env.NOD_DESKTOP_UPDATE_SOURCE_URL;
+  const source = process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL;
   if (source && String(url).startsWith(source + '/')) return broker(state, new URL(url), source);
   const address = new URL(url);
   if (address.origin === 'https://github.com' && address.pathname.startsWith('/synthetic/nod/releases/latest/download/')) {
@@ -1262,21 +1262,21 @@ globalThis.fetch = async (url, options = {}) => {
         NODE_OPTIONS: `--import=${network}`,
         GH_TOKEN: 'synthetic-fixture-token',
         RELEASE_TOKEN: 'synthetic-fixture-token',
-        NOD_RUNTIME_REPO: runtimeRepository,
+        MUTE_RUNTIME_REPO: runtimeRepository,
         GITHUB_REPOSITORY: 'synthetic/nod',
         GITHUB_SHA: source,
         GITHUB_REF: 'refs/heads/main',
         GITHUB_ACTIONS: 'true',
         GITHUB_WORKFLOW_REF: 'synthetic/nod/.github/workflows/desktop-release.yml@refs/heads/main',
-        ...(isPublic ? { NOD_RELEASE_ATTESTATION: provenance } : {}),
+        ...(isPublic ? { MUTE_RELEASE_ATTESTATION: provenance } : {}),
         APPLE_CONFIGURED: 'true',
         ...signingEnv,
-        NOD_RUNTIME_FINGERPRINT: fingerprint,
-        NOD_EXPECTED_RUNTIME_FINGERPRINT: fingerprint,
-        NOD_PUBLISH_RELEASE: String(requestPublish),
-        NOD_AUTOMATIC_RELEASE: String(automatic),
-        NOD_RELEASE_HIGHLIGHTS: highlights ?? '## Synthetic update\n\nTry the updated installer.',
-        NOD_RELEASE_VIDEO: JSON.stringify({
+        MUTE_RUNTIME_FINGERPRINT: fingerprint,
+        MUTE_EXPECTED_RUNTIME_FINGERPRINT: fingerprint,
+        MUTE_PUBLISH_RELEASE: String(requestPublish),
+        MUTE_AUTOMATIC_RELEASE: String(automatic),
+        MUTE_RELEASE_HIGHLIGHTS: highlights ?? '## Synthetic update\n\nTry the updated installer.',
+        MUTE_RELEASE_VIDEO: JSON.stringify({
           url: syntheticVideoUrl,
           releaseSha256: releaseVideoDigest({
             version: automatic ? '0.1.1' : '0.1.0',
@@ -1284,7 +1284,7 @@ globalThis.fetch = async (url, options = {}) => {
             highlights,
           }),
         }),
-        ...(updateSourceUrl ? { NOD_DESKTOP_UPDATE_SOURCE_URL: updateSourceUrl } : {}),
+        ...(updateSourceUrl ? { MUTE_DESKTOP_UPDATE_SOURCE_URL: updateSourceUrl } : {}),
         ...environment,
       },
       timeout: 30_000,
@@ -1310,7 +1310,7 @@ globalThis.fetch = async (url, options = {}) => {
 test('public releases refuse missing or rejected provenance before uploading assets', async (t) => {
   const f = await releaseFixture(t, { isPublic: true });
   await assert.rejects(
-    f.invoke('draft', false, { NOD_RELEASE_ATTESTATION: '' }),
+    f.invoke('draft', false, { MUTE_RELEASE_ATTESTATION: '' }),
     /require build provenance/,
   );
   await assert.rejects(
@@ -1324,7 +1324,7 @@ test('public releases refuse missing or rejected provenance before uploading ass
   assert.equal((await f.readState()).created, 0);
   await f.writeState({ ...(await f.readState()), rejectAttestation: false });
   await f.invoke('draft', false, {
-    NOD_RELEASE_SOURCE: f.source,
+    MUTE_RELEASE_SOURCE: f.source,
     GITHUB_SHA: 'b'.repeat(40),
     GITHUB_WORKFLOW_REF:
       'synthetic/nod/.github/workflows/recover-desktop-release.yml@refs/heads/main',
@@ -1348,7 +1348,7 @@ test('release publication uses the reviewed highlights instead of an environment
   const highlights =
     '## A synthetic feature\n\nTry it with example files.\n\n![Example](https://example.invalid/demo.png)';
   const f = await releaseFixture(t, { publish: true, highlights });
-  await f.invoke('draft', true, { NOD_RELEASE_HIGHLIGHTS: 'Unreviewed replacement' });
+  await f.invoke('draft', true, { MUTE_RELEASE_HIGHLIGHTS: 'Unreviewed replacement' });
   const published = (await f.readState()).releases[f.appTag];
   assert.equal(published.draft, false);
   assert(published.body.startsWith(`${syntheticVideoUrl}\n\n${highlights}\n\n`));
@@ -1378,9 +1378,9 @@ test('private releases require provenance when attestations are enabled', async 
   for (const workflow of ['desktop-release', 'recover-desktop-release']) {
     await assert.rejects(
       f.invoke('draft', false, {
-        NOD_PRIVATE_ATTESTATIONS: 'true',
-        NOD_RELEASE_ATTESTATION: '',
-        NOD_RELEASE_SOURCE: f.source,
+        MUTE_PRIVATE_ATTESTATIONS: 'true',
+        MUTE_RELEASE_ATTESTATION: '',
+        MUTE_RELEASE_SOURCE: f.source,
         GITHUB_SHA: 'b'.repeat(40),
         GITHUB_WORKFLOW_REF: `synthetic/nod/.github/workflows/${workflow}.yml@refs/heads/main`,
       }),
@@ -1388,18 +1388,18 @@ test('private releases require provenance when attestations are enabled', async 
     );
     assert.equal((await f.readState()).created, 0);
   }
-  await f.invoke('draft', false, { NOD_PRIVATE_ATTESTATIONS: 'false' });
+  await f.invoke('draft', false, { MUTE_PRIVATE_ATTESTATIONS: 'false' });
   assert.equal((await f.readState()).created, 1);
 });
 
 test('releases publish text notes when the release video is unavailable', async (t) => {
   for (const automatic of [false, true]) {
     const f = await releaseFixture(t, { automatic, plan: true, publish: true, video: false });
-    const plan = JSON.parse((await f.invoke('plan', true, { NOD_RELEASE_VIDEO: '' })).stdout);
+    const plan = JSON.parse((await f.invoke('plan', true, { MUTE_RELEASE_VIDEO: '' })).stdout);
     const environment = plan.metadata_sha256
       ? {
-          NOD_RELEASE_PLAN: join(f.root, '.local/desktop-release-plan.json'),
-          NOD_RELEASE_PLAN_SHA256: plan.metadata_sha256,
+          MUTE_RELEASE_PLAN: join(f.root, '.local/desktop-release-plan.json'),
+          MUTE_RELEASE_PLAN_SHA256: plan.metadata_sha256,
         }
       : {};
     await f.invoke('draft', true, environment);
@@ -1425,11 +1425,11 @@ test('a GitHub server error while creating the draft still publishes exactly one
 test('automatic delivery requires current exact-main CI and publishes only its checked metadata', async (t) => {
   const f = await releaseFixture(t, { automatic: true, plan: true, publish: true });
   await assert.rejects(
-    f.invoke('plan', true, { NOD_RELEASE_HIGHLIGHTS: '' }),
+    f.invoke('plan', true, { MUTE_RELEASE_HIGHLIGHTS: '' }),
     /release highlights/,
   );
   await assert.rejects(
-    f.invoke('plan', true, { NOD_RELEASE_HIGHLIGHTS: 'Changed highlights' }),
+    f.invoke('plan', true, { MUTE_RELEASE_HIGHLIGHTS: 'Changed highlights' }),
     /release video does not match/,
   );
   const initial = await f.readState();
@@ -1455,11 +1455,11 @@ test('automatic delivery requires current exact-main CI and publishes only its c
   assert.equal(JSON.parse(await readFile(join(f.root, 'desktop/package.json'))).version, '0.1.0');
   assert.equal(f.git('status', '--porcelain', '--untracked-files=no'), '');
   const environment = {
-    NOD_RELEASE_PLAN: join(f.root, '.local/desktop-release-plan.json'),
-    NOD_RELEASE_PLAN_SHA256: plan.metadata_sha256,
+    MUTE_RELEASE_PLAN: join(f.root, '.local/desktop-release-plan.json'),
+    MUTE_RELEASE_PLAN_SHA256: plan.metadata_sha256,
   };
   await assert.rejects(
-    f.invoke('draft', true, { ...environment, NOD_RELEASE_PLAN_SHA256: '0'.repeat(64) }),
+    f.invoke('draft', true, { ...environment, MUTE_RELEASE_PLAN_SHA256: '0'.repeat(64) }),
   );
   await assert.rejects(f.invoke('draft', true, { ...environment, GITHUB_ACTIONS: 'false' }));
   assert.equal((await f.readState()).releases[f.appTag], undefined);
@@ -1477,7 +1477,7 @@ test('automatic delivery requires current exact-main CI and publishes only its c
   const repeated = JSON.parse(
     (
       await f.invoke('plan', true, {
-        NOD_RELEASE_VIDEO: JSON.stringify({
+        MUTE_RELEASE_VIDEO: JSON.stringify({
           url: syntheticVideoUrl,
           releaseSha256: releaseVideoDigest({
             version: '0.1.2',
@@ -1500,7 +1500,7 @@ test('a release manifest push publishes only a merged release PR and keeps the t
   const environment = {
     GITHUB_EVENT_NAME: 'push',
     GITHUB_SHA: 'b'.repeat(40),
-    NOD_RELEASE_SOURCE: f.source,
+    MUTE_RELEASE_SOURCE: f.source,
   };
   assert.equal(
     JSON.parse((await f.invoke('plan', true, environment)).stdout).release_needed,
@@ -1532,7 +1532,7 @@ test('a release manifest push publishes only a merged release PR and keeps the t
   assert.equal((await f.readState()).created, state.created);
   assert.equal(
     JSON.parse(
-      (await f.invoke('plan', true, { ...environment, NOD_RELEASE_TARGETS: 'all' })).stdout,
+      (await f.invoke('plan', true, { ...environment, MUTE_RELEASE_TARGETS: 'all' })).stdout,
     ).release_needed,
     'false',
   );
@@ -1645,8 +1645,8 @@ test('pending public runtime packaging defers only reachability for the checked 
   const descriptorPath = join(f.assets, 'runtime-release.json');
   const env = {
     GITHUB_ACTIONS: 'true',
-    NOD_DESKTOP_TARGET: 'darwin-arm64',
-    NOD_PENDING_RUNTIME_DESCRIPTOR_SHA256: await assetHash(descriptorPath),
+    MUTE_DESKTOP_TARGET: 'darwin-arm64',
+    MUTE_PENDING_RUNTIME_DESCRIPTOR_SHA256: await assetHash(descriptorPath),
   };
   const request = t.mock.method(
     globalThis,
@@ -1673,7 +1673,7 @@ test('pending public runtime packaging defers only reachability for the checked 
   );
   await assert.rejects(
     verifyRuntimeRelease(f.release, f.release.fingerprint, configuration, {
-      env: { NOD_DESKTOP_TARGET: 'darwin-arm64' },
+      env: { MUTE_DESKTOP_TARGET: 'darwin-arm64' },
     }),
   );
 });
@@ -1749,7 +1749,7 @@ test('all four checked bundles publish together as one regular Mute release', as
       (
         await promisify(execFile)(process.execPath, ['desktop/scripts/runtime-inputs.mjs'], {
           cwd: f.root,
-          env: { NOD_DESKTOP_TARGET: 'linux-x64' },
+          env: { MUTE_DESKTOP_TARGET: 'linux-x64' },
         })
       ).stdout,
     ).fingerprint;
@@ -1798,10 +1798,10 @@ test('all four checked bundles publish together as one regular Mute release', as
         await promisify(execFile)(process.execPath, ['desktop/scripts/runtime-inputs.mjs'], {
           cwd: f.root,
           env: {
-            NOD_DESKTOP_TARGET: 'darwin-x64',
-            NOD_SIGNING_MODE: f.release.signing.mode,
-            NOD_SIGNING_IDENTITY: 'Synthetic Mute Signing',
-            NOD_SIGNING_CERTIFICATE_SHA256: f.metadata.signing.certificateSha256,
+            MUTE_DESKTOP_TARGET: 'darwin-x64',
+            MUTE_SIGNING_MODE: f.release.signing.mode,
+            MUTE_SIGNING_IDENTITY: 'Synthetic Mute Signing',
+            MUTE_SIGNING_CERTIFICATE_SHA256: f.metadata.signing.certificateSha256,
           },
         })
       ).stdout,
@@ -1896,7 +1896,7 @@ test('all four checked bundles publish together as one regular Mute release', as
       (
         await promisify(execFile)(process.execPath, ['desktop/scripts/runtime-inputs.mjs'], {
           cwd: f.root,
-          env: { NOD_DESKTOP_TARGET: 'win32-x64' },
+          env: { MUTE_DESKTOP_TARGET: 'win32-x64' },
         })
       ).stdout,
     ).fingerprint;
@@ -2163,8 +2163,8 @@ test('a reused Windows runtime must match its published manifest and asset diges
   };
   const reuse = () =>
     f.invoke('reuse-windows-runtime', false, {
-      NOD_WINDOWS_RUNTIME_TAG: 'mute-v0.0.9',
-      NOD_WINDOWS_RUNTIME_FINGERPRINT: fingerprint,
+      MUTE_WINDOWS_RUNTIME_TAG: 'mute-v0.0.9',
+      MUTE_WINDOWS_RUNTIME_FINGERPRINT: fingerprint,
     });
   const assets = join(f.root, '.local/windows-runtime-assets');
   await publish(Buffer.from('Tampered Windows runtime!'));
@@ -2672,7 +2672,7 @@ import { createHash } from 'node:crypto';
 import { chromiumFetch } from ${JSON.stringify(new URL('../main/chromium-fetch.mjs', import.meta.url).href)};
 app.setPath('userData', ${JSON.stringify(join(directory, 'user-data'))});
 app.dock?.hide();
-const origin = process.env.NOD_FETCH_ORIGIN;
+const origin = process.env.MUTE_FETCH_ORIGIN;
 const result = {};
 app.whenReady().then(async () => {
   const redirect = await chromiumFetch(origin + '/start', { redirect: 'manual' });
@@ -2689,7 +2689,7 @@ app.whenReady().then(async () => {
   controller.abort(new Error('synthetic stop'));
   result.aborted = await reader.read().then(() => 'kept reading', (error) => error.message);
   result.refused = await chromiumFetch('http://127.0.0.1:${refused}/', { redirect: 'manual' }).then(() => 'answered', (error) => error.code);
-  process.stdout.write('NOD_FETCH_RESULT=' + JSON.stringify(result) + '\\n');
+  process.stdout.write('MUTE_FETCH_RESULT=' + JSON.stringify(result) + '\\n');
   app.exit(0);
 }).catch((error) => {
   process.stderr.write(error.stack + '\\n');
@@ -2699,7 +2699,7 @@ app.whenReady().then(async () => {
     );
     const environment = {
       ...process.env,
-      NOD_FETCH_ORIGIN: `http://127.0.0.1:${server.address().port}`,
+      MUTE_FETCH_ORIGIN: `http://127.0.0.1:${server.address().port}`,
     };
     delete environment.ELECTRON_RUN_AS_NODE;
     const { default: electron } = await import('../node_modules/electron/index.js');
@@ -2711,10 +2711,10 @@ app.whenReady().then(async () => {
         (error, stdout) => (error ? reject(error) : resolve(stdout)),
       ),
     );
-    const result = JSON.parse(/NOD_FETCH_RESULT=([^\r\n]+)/.exec(output)[1]);
+    const result = JSON.parse(/MUTE_FETCH_RESULT=([^\r\n]+)/.exec(output)[1]);
     assert.deepEqual(result.redirect, {
       status: 302,
-      location: `${environment.NOD_FETCH_ORIGIN}/file`,
+      location: `${environment.MUTE_FETCH_ORIGIN}/file`,
     });
     assert.deepEqual(result.ranged, {
       status: 206,
@@ -3261,7 +3261,7 @@ test(
   'workload firewall refresh blocks private TCP traffic without interrupting public connections',
   {
     skip:
-      process.env.NOD_TEST_RUNTIME_NETWORK !== '1' ||
+      process.env.MUTE_TEST_RUNTIME_NETWORK !== '1' ||
       process.platform !== 'linux' ||
       process.getuid?.() !== 0,
   },
@@ -3344,11 +3344,11 @@ try:
     for name in ['iptables', 'iptables-restore']:
         executable = run('which', name).stdout.strip()
         (wrapper/name).write_text('#!/bin/bash\n'+(
-            'cat > "$NOD_PROBE/transaction"\ntouch "$NOD_PROBE/paused"\nwhile [ ! -f "$NOD_PROBE/released" ]; do sleep 0.01; done\nexec '+executable+' "$@" < "$NOD_PROBE/transaction"\n'
+            'cat > "$MUTE_PROBE/transaction"\ntouch "$MUTE_PROBE/paused"\nwhile [ ! -f "$MUTE_PROBE/released" ]; do sleep 0.01; done\nexec '+executable+' "$@" < "$MUTE_PROBE/transaction"\n'
             if name == 'iptables-restore' else
-            executable+' "$@"\nresult=$?\nif [ "$1" = -F ] && [ "$2" = NOD-WORKLOADS ]; then\ntouch "$NOD_PROBE/paused"\nwhile [ ! -f "$NOD_PROBE/released" ]; do sleep 0.01; done\nfi\nexit "$result"\n'))
+            executable+' "$@"\nresult=$?\nif [ "$1" = -F ] && [ "$2" = NOD-WORKLOADS ]; then\ntouch "$MUTE_PROBE/paused"\nwhile [ ! -f "$MUTE_PROBE/released" ]; do sleep 0.01; done\nfi\nexit "$result"\n'))
         (wrapper/name).chmod(0o755)
-    refresh = subprocess.Popen(['bash', str(root/'firewall')], env={**os.environ, 'PATH':str(wrapper)+':'+os.environ['PATH'], 'NOD_PROBE':str(root)})
+    refresh = subprocess.Popen(['bash', str(root/'firewall')], env={**os.environ, 'PATH':str(wrapper)+':'+os.environ['PATH'], 'MUTE_PROBE':str(root)})
     deadline = time.monotonic()+5
     while not (root/'paused').exists() and time.monotonic() < deadline:
         time.sleep(0.01)
@@ -3632,7 +3632,7 @@ test('Linux first starts use verified stream copies, repair old empty disks and 
         return;
       }
       if (scenario.protectionFails) {
-        await assert.rejects(attempt(), { code: 'NOD_COMPUTER_PROTECTION_FAILED' });
+        await assert.rejects(attempt(), { code: 'MUTE_COMPUTER_PROTECTION_FAILED' });
         assert.equal(JSON.parse(await readFile(statePath, 'utf8')).initializing, true);
       }
       assert.equal(await attempt(), 'ready');
@@ -3772,8 +3772,8 @@ test('Mac startup repairs existing guests before Docker, turns on low-memory swa
             : {
                 code:
                   outcome === 'swap-failed'
-                    ? 'NOD_COMPUTER_SWAP_FAILED'
-                    : 'NOD_COMPUTER_PROTECTION_FAILED',
+                    ? 'MUTE_COMPUTER_SWAP_FAILED'
+                    : 'MUTE_COMPUTER_PROTECTION_FAILED',
                 details: 'Synthetic parser error',
               },
         );
@@ -4151,11 +4151,11 @@ test('Mac image loading keeps verified files through late pack failure and expli
 
 test(
   'guest repair restores stacked process signals, keeps confinement and preserves PostgreSQL across a restart',
-  { skip: process.platform !== 'darwin' || !process.env.NOD_TEST_GUEST_ASSETS },
+  { skip: process.platform !== 'darwin' || !process.env.MUTE_TEST_GUEST_ASSETS },
   async (t) => {
     const { execute } = await import('../runtime/index.mjs');
     const { protectGuest } = await import('../runtime/guest-config.mjs');
-    const assets = resolve(process.env.NOD_TEST_GUEST_ASSETS);
+    const assets = resolve(process.env.MUTE_TEST_GUEST_ASSETS);
     const manifest = JSON.parse(await readFile(join(assets, 'manifest.json'), 'utf8'));
     const root = await realpath(await mkdtemp('/tmp/nod-guest-'));
     const dataRoot = join(root, 'profile');
@@ -4654,7 +4654,7 @@ test('native runtime can stop after the streaming runtime pack is removed', asyn
   assert.equal(lookups, 0);
   await writeFile(join(controlRoot, 'limactl-stop'), 'changed binary');
   await assert.rejects(stop({ dataRoot, resourcesPath: root }), (error) => {
-    assert.equal(error.code, 'NOD_RUNTIME_STOP_FAILED');
+    assert.equal(error.code, 'MUTE_RUNTIME_STOP_FAILED');
     assert.match(error.cause.message, /could not find/);
     return true;
   });
@@ -4664,7 +4664,7 @@ test('native runtime can stop after the streaming runtime pack is removed', asyn
     JSON.stringify({ version: 1, limaHome: root, stopExecutableSha256: hash }),
   );
   await assert.rejects(stop({ dataRoot, resourcesPath: root }), (error) => {
-    assert.equal(error.code, 'NOD_RUNTIME_STOP_FAILED');
+    assert.equal(error.code, 'MUTE_RUNTIME_STOP_FAILED');
     assert.match(error.cause.message, /identity changed/);
     return true;
   });
@@ -4683,12 +4683,12 @@ test('a failed computer start stops a computer that may be running, and quit ret
     let engineStops = 0;
     let databaseCloses = 0;
     const startupError = Object.assign(new Error('Synthetic startup failure'), {
-      code: 'NOD_COMPUTER_PROTECTION_FAILED',
+      code: 'MUTE_COMPUTER_PROTECTION_FAILED',
       details: 'Synthetic startup command details',
     });
     const stopError = new Error('Synthetic stop command failure');
     const cleanupError = Object.assign(new Error('Synthetic stop failure', { cause: stopError }), {
-      code: 'NOD_RUNTIME_STOP_FAILED',
+      code: 'MUTE_RUNTIME_STOP_FAILED',
       details: 'Synthetic stop command details',
     });
     const runtime = runInNewContext(`${wrapper}; ({ prepareRuntime, stopRuntime })`, {
@@ -4891,7 +4891,7 @@ process.exit(code);
     );
     await wsl({ ready: [], registered: [distribution], broken: true });
     await assert.rejects(prepare(), (error) => {
-      assert.equal(error.code, 'NOD_WSL_REQUIRED');
+      assert.equal(error.code, 'MUTE_WSL_REQUIRED');
       assert.equal(error.step, 'import');
       assert.equal(error.exitCode, 1);
       assert.equal(error.wslCode, 'HCS_E_SERVICE_NOT_AVAILABLE');
@@ -4923,7 +4923,7 @@ process.exit(code);
     const space = 2 * 1024 ** 3 + expanded.length + 4;
     await assert.rejects(
       prepare(elsewhere, async () => ({ bavail: space, bsize: 1, dev: 1 })),
-      { code: 'NOD_COMPUTER_STORAGE_FULL', step: 'assets' },
+      { code: 'MUTE_COMPUTER_STORAGE_FULL', step: 'assets' },
     );
     assert.equal(downloads, 1);
     assert.ok(!(await wsl()).some((call) => call.startsWith('--import')));
@@ -5060,7 +5060,7 @@ process.exit(code);
     await writeFile(join(elsewhere, 'keep.txt'), 'synthetic owner file');
     await wsl({ offline: true });
     await assert.rejects(stopWindowsRuntime({ dataRoot: profile }), (error) => {
-      assert.equal(error.code, 'NOD_RUNTIME_STOP_FAILED');
+      assert.equal(error.code, 'MUTE_RUNTIME_STOP_FAILED');
       assert.equal(error.cause.exitCode, 1);
       assert.match(error.cause.details, /Synthetic WSL service failure/);
       return true;
@@ -5388,7 +5388,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         return run?.includes('--memory-swap') ? run[run.indexOf('--memory-swap') + 1] : undefined;
       };
       if (outcome === 'move-failed') {
-        assert.equal(error.code, 'NOD_DATABASE_MOVE_FAILED');
+        assert.equal(error.code, 'MUTE_DATABASE_MOVE_FAILED');
         assert.match(error.details, /Synthetic dump failure/);
         assert.doesNotMatch(
           startupErrorDetails(error),
@@ -5444,7 +5444,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
       const prepared = (name) =>
         calls.filter((command) => command[0] === 'prepare-image' && command[1] === name).length;
       if (outcome === 'stopped') {
-        assert.equal(error?.code, 'NOD_CONTAINER_STOPPED');
+        assert.equal(error?.code, 'MUTE_CONTAINER_STOPPED');
         assert.match(error.message, /workspace/);
         assert.equal(runs(names.workspace), 2);
         assert.equal(prepared('workspace'), 2);
@@ -5617,7 +5617,7 @@ test('runtime fingerprints cover the locked packages and every source the images
       if (stage.includes('apt-get install'))
         assert.match(
           stage.slice(0, stage.indexOf('apt-get install')),
-          /^ARG NOD_RUNTIME_REFRESH$/m,
+          /^ARG MUTE_RUNTIME_REFRESH$/m,
           path,
         );
   const dockerfiles = `${browserDockerfile}\n${await readFile(join(repository, 'Dockerfile.workspace'), 'utf8')}`;
@@ -5701,21 +5701,21 @@ test('runtime fingerprints cover the locked packages and every source the images
   assert.equal(JSON.parse((await run()).stdout).fingerprint, before);
   const windowsRun = (env = {}) =>
     promisify(execFile)(process.execPath, [join(root, 'desktop/scripts/runtime-inputs.mjs')], {
-      env: { PATH: process.env.PATH, NOD_DESKTOP_TARGET: 'win32-x64', ...env },
+      env: { PATH: process.env.PATH, MUTE_DESKTOP_TARGET: 'win32-x64', ...env },
     }).then(({ stdout }) => JSON.parse(stdout).fingerprint);
   const windowsBefore = await windowsRun();
   const refreshed = await promisify(execFile)(
     process.execPath,
     [join(root, 'desktop/scripts/runtime-inputs.mjs')],
-    { env: { PATH: process.env.PATH, NOD_RUNTIME_REFRESH: '2026-10-19' } },
+    { env: { PATH: process.env.PATH, MUTE_RUNTIME_REFRESH: '2026-10-19' } },
   );
   assert.notEqual(JSON.parse(refreshed.stdout).fingerprint, before);
-  assert.notEqual(await windowsRun({ NOD_RUNTIME_REFRESH: '2026-10-19' }), windowsBefore);
+  assert.notEqual(await windowsRun({ MUTE_RUNTIME_REFRESH: '2026-10-19' }), windowsBefore);
   assert.equal(
     await windowsRun({
-      NOD_SIGNING_MODE: 'self-signed',
-      NOD_SIGNING_IDENTITY: 'Synthetic Mute Signing',
-      NOD_SIGNING_CERTIFICATE_SHA256: 'a'.repeat(64),
+      MUTE_SIGNING_MODE: 'self-signed',
+      MUTE_SIGNING_IDENTITY: 'Synthetic Mute Signing',
+      MUTE_SIGNING_CERTIFICATE_SHA256: 'a'.repeat(64),
     }),
     windowsBefore,
   );

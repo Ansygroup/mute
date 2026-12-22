@@ -41,7 +41,7 @@ export function taskContainerAdapters(
     throw new Error(
       'Task containers need the environment the process started with; an empty env would use the default image, volume and network names instead of this deployment\u2019s.',
     );
-  if (env.NOD_TASK_CONTAINERS === 'off') return {};
+  if (env.MUTE_TASK_CONTAINERS === 'off') return {};
   const image = env.WORKSPACE_IMAGE || 'nod-local-workspace';
   const toolsVolume = env.WORKSPACE_TOOLS_VOLUME || 'nod-local_workspace-tools';
   const networkName = env.WORKSPACE_NETWORK || 'nod-local_default';

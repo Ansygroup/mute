@@ -4,7 +4,7 @@
 import { readFileSync, existsSync } from "node:fs";
 
 const args = process.argv.slice(2);
-let city = process.env.NOD_CITY || "Cairo";
+let city = process.env.MUTE_CITY || "Cairo";
 let tasksFile = null, notesFile = null, fixture = null, json = false;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--city") city = args[++i];

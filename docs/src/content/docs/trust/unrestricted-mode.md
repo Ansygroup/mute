@@ -1,15 +1,15 @@
 ---
 title: Unrestricted mode
-description: What NOD_UNRESTRICTED=1 relaxes, the money, privacy and honesty gates that stay on, and the self-review loop.
+description: What MUTE_UNRESTRICTED=1 relaxes, the money, privacy and honesty gates that stay on, and the self-review loop.
 sidebar:
   order: 6
 ---
 
-Unrestricted mode lets Mute act on your requests without asking first, except for money, data that leaves Mute and messages sent in your name. It is off unless the server starts with `NOD_UNRESTRICTED=1`. Mute reads the setting once at startup. With the setting off, Mute behaves exactly as described in [Approvals and the trust check](/trust/approvals/).
+Unrestricted mode lets Mute act on your requests without asking first, except for money, data that leaves Mute and messages sent in your name. It is off unless the server starts with `MUTE_UNRESTRICTED=1`. Mute reads the setting once at startup. With the setting off, Mute behaves exactly as described in [Approvals and the trust check](/trust/approvals/).
 
 ## What it relaxes
 
-| Check                                                                                                              | Where                            | With `NOD_UNRESTRICTED=1`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Check                                                                                                              | Where                            | With `MUTE_UNRESTRICTED=1`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Trust check for app actions, browser steps, workspace commands and Mute's own settings, schedules, rules and limits | `check` in `src/server/trust.ts` | The checker model is not asked. The action runs on your latest message, the schedule instruction, a schedule approval, the notification rule or your rules, in that order. With no owner words at all, only known reads run (`isKnownRead` in `src/server/gates.ts`): `NOD_read_source`, and connected-app actions named as a read, such as get, list, search or fetch, that do not also name a send or a change and carry no destination field such as a URL, webhook or recipient. Everything else waits for your yes, including workspace commands, browser steps, schedule changes and Mute's other actions. |
 | Tasks Mute starts on its own                                                                                        | `act` in `src/server/tasks.ts`   | A build or development task from the self-review turn starts only with a stored market brief. Other tasks from that turn start without one (`isBuildTask` in `src/server/self-improvement.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -47,8 +47,8 @@ With the mode on, Mute saves one recurring schedule named "Mute self-review (unr
 
 | Setting                             | Default | Range        |
 | ----------------------------------- | ------- | ------------ |
-| `NOD_SELF_REVIEW_INTERVAL_MINUTES`  | 240     | 30 to 10,080 |
-| `NOD_SELF_REVIEW_MAX_TURNS_PER_DAY` | 6       | 1 to 48      |
+| `MUTE_SELF_REVIEW_INTERVAL_MINUTES`  | 240     | 30 to 10,080 |
+| `MUTE_SELF_REVIEW_MAX_TURNS_PER_DAY` | 6       | 1 to 48      |
 
 Mute picks the schedule's cron so it never fires more often than either setting allows. The defaults give one run every 4 hours.
 

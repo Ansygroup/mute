@@ -128,12 +128,12 @@ export async function evalImages(environment: Record<string, string | undefined>
   };
   return {
     workspace: await build(
-      environment.NOD_EVAL_WORKSPACE_IMAGE,
+      environment.MUTE_EVAL_WORKSPACE_IMAGE,
       'nod-eval-workspace',
       'Dockerfile.workspace',
     ),
     browser: await build(
-      environment.NOD_EVAL_BROWSER_IMAGE,
+      environment.MUTE_EVAL_BROWSER_IMAGE,
       'nod-eval-browser',
       'Dockerfile.browser',
       ['--target', 'eval'],

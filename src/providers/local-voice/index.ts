@@ -151,7 +151,7 @@ export function createLocalVoiceProvider(options: {
     ): Promise<GeneratedAudio> {
       if (!piperReady())
         throw new SpeechProviderError(
-          'Local speech is not set up. Set NOD_PIPER_BIN and NOD_PIPER_VOICE to a piper binary and voice model.',
+          'Local speech is not set up. Set MUTE_PIPER_BIN and MUTE_PIPER_VOICE to a piper binary and voice model.',
         );
       const wanted = _options?.voice?.startsWith('local:') ? _options.voice.slice(6) : undefined;
       const voice = (wanted && voiceMap[wanted]) || Object.values(voiceMap)[0];
@@ -182,7 +182,7 @@ export function createLocalVoiceProvider(options: {
     ): Promise<string> {
       if (!whisperReady())
         throw new SpeechProviderError(
-          'Local transcription is not set up. Set NOD_WHISPER_CPP_BIN and NOD_WHISPER_MODEL to a whisper.cpp binary and model.',
+          'Local transcription is not set up. Set MUTE_WHISPER_CPP_BIN and MUTE_WHISPER_MODEL to a whisper.cpp binary and model.',
         );
       const samples = await decodeLocalAudio(audio.bytes, audio.mimeType);
       const trimmed = trimSilence(samples, sampleRate);

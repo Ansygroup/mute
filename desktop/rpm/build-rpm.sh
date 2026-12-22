@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-version="${NOD_DESKTOP_VERSION:?NOD_DESKTOP_VERSION is required}"
+version="${MUTE_DESKTOP_VERSION:?MUTE_DESKTOP_VERSION is required}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 application="$root/dist/desktop/Mute-linux-x64"
 output="$root/dist/desktop/rpm"
@@ -20,7 +20,7 @@ rpmbuild -bb \
   --define "nod_rpm $root/desktop/rpm" \
   --define "nod_flatpak $root/desktop/flatpak" \
   --define "nod_assets $root/desktop/assets" \
-  --define "nod_payload ${NOD_RPM_PAYLOAD:-w19.zstdio}" \
+  --define "nod_payload ${MUTE_RPM_PAYLOAD:-w19.zstdio}" \
   "$root/desktop/rpm/nod.spec"
 rm -rf "$output/build"
 mv "$output"/x86_64/*.rpm "$output/nod-linux-x64.rpm"

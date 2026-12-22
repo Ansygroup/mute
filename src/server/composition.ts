@@ -445,8 +445,8 @@ export function createModels(
   const root = options.dataRoot ?? dataRoot;
   const keyStore = checkedKeyStore(
     database,
-    env.NOD_VAULT_KEY
-      ? createEnvironmentKeyStore(env.NOD_VAULT_KEY)
+    env.MUTE_VAULT_KEY
+      ? createEnvironmentKeyStore(env.MUTE_VAULT_KEY)
       : desktopMode
         ? createEnvironmentKeyStore()
         : process.platform === 'darwin'
@@ -484,24 +484,24 @@ export function createDefaultAdapters(
   // Served by whisper.cpp (transcription) and piper (synthesis) when configured.
   let piperVoices: Record<string, { model: string; name: string; language: string }> | undefined;
   try {
-    piperVoices = env.NOD_PIPER_VOICES_JSON
-      ? (JSON.parse(env.NOD_PIPER_VOICES_JSON) as typeof piperVoices)
+    piperVoices = env.MUTE_PIPER_VOICES_JSON
+      ? (JSON.parse(env.MUTE_PIPER_VOICES_JSON) as typeof piperVoices)
       : undefined;
   } catch {
     piperVoices = undefined;
   }
   const localSpeech: SpeechProvider & LocalSpeechControls = createLocalVoiceProvider({
-    whisperBin: env.NOD_WHISPER_CPP_BIN,
-    whisperModel: env.NOD_WHISPER_MODEL,
-    piperBin: env.NOD_PIPER_BIN,
-    piperVoice: env.NOD_PIPER_VOICE,
+    whisperBin: env.MUTE_WHISPER_CPP_BIN,
+    whisperModel: env.MUTE_WHISPER_MODEL,
+    piperBin: env.MUTE_PIPER_BIN,
+    piperVoice: env.MUTE_PIPER_VOICE,
     piperVoices,
-    whisperLanguage: env.NOD_WHISPER_LANGUAGE,
+    whisperLanguage: env.MUTE_WHISPER_LANGUAGE,
   });
   // The local Arabic voice is the default output path: no key, no network after
   // The model is on disk, and a reply is spoken even with no paid provider.
   const localTts = createLocalVoice({
-    directory: env.NOD_LOCAL_VOICE_DIR,
+    directory: env.MUTE_LOCAL_VOICE_DIR,
     transcription: localSpeech,
   });
   const voicePreferences = createPreferencesStore(pool, ownerId);
@@ -528,10 +528,10 @@ export function createDefaultAdapters(
   });
   const traces = createModelTraces(
     createN8nTraces({
-      url: env.NOD_TRACES_URL,
-      token: env.NOD_TRACES_TOKEN,
+      url: env.MUTE_TRACES_URL,
+      token: env.MUTE_TRACES_TOKEN,
     }),
-    env.NOD_APP_VERSION,
+    env.MUTE_APP_VERSION,
   );
   const captureOnly = {
     active: () => false,
@@ -599,7 +599,7 @@ export function createDefaultAdapters(
   });
   const trustModel = z
     .enum(['selected', 'llm', 'decision'])
-    .parse(env.NOD_TRUST_MODEL ?? 'selected');
+    .parse(env.MUTE_TRUST_MODEL ?? 'selected');
   const decisionCatalog = createOpenRouterDecisionCatalog();
   const trustDecisions = createDecisionModel({
     reserve: (maximumUsd) => models.reserve(maximumUsd),
@@ -637,7 +637,7 @@ export function createDefaultAdapters(
     keyStore,
     checkpoint: createIntegrationIdentityCheckpoint(pool, ownerId),
     browser: integrationBrowser,
-    url: !desktopMode || env.NOD_DESKTOP_USER_DATA ? env.NOD_COMPOSIO_PROXY_URL : undefined,
+    url: !desktopMode || env.MUTE_DESKTOP_USER_DATA ? env.MUTE_COMPOSIO_PROXY_URL : undefined,
   });
   const integrations = createComposioProvider({ proxy: integrationProxy });
   return {
@@ -669,7 +669,7 @@ export function createDefaultAdapters(
     desktop: desktopMode ? desktopControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,
     workspace:
-      env.NOD_WORKSPACE === 'local'
+      env.MUTE_WORKSPACE === 'local'
         ? createLocalWorkspace({
             dataRoot,
             spawn: dockerSpawn,
@@ -686,7 +686,7 @@ export function createDefaultAdapters(
           }),
     localSpeech,
     localVoice: localTts,
-    receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',
+    receptionistDemo: env.MUTE_RECEPTIONIST_DEMO === 'on',
     telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
       const { connections, selection } = models.view();
@@ -865,7 +865,7 @@ export function createDefaultAdapters(
     flights: createGoogleFlights(),
     siteReads: createApiAnything({ stateDir: join(dataRoot, 'api-anything') }),
     onboardingEmail: createN8nOnboardingEmail({
-      url: env.NOD_ONBOARDING_EMAIL_URL,
+      url: env.MUTE_ONBOARDING_EMAIL_URL,
     }),
     feedback: createFeedbackDelivery(),
     unrestricted: unrestrictedSettings(env),
@@ -1002,8 +1002,8 @@ async function initializeApplication(
     provider: adapters.analytics,
     environment: analyticsEnvironment(process.env),
     dataRoot,
-    installationId: process.env.NOD_ANALYTICS_ID,
-    appVersion: process.env.NOD_APP_VERSION,
+    installationId: process.env.MUTE_ANALYTICS_ID,
+    appVersion: process.env.MUTE_APP_VERSION,
     withTraceContext:
       adapters.traces &&
       ((operation) => {
@@ -1054,7 +1054,7 @@ async function initializeApplication(
   const admission = createWorkAdmission();
   const consumers = createWorkConsumers();
   const closing = new AbortController();
-  const privacyNotice = await loadPrivacyNoticeFile(process.env.NOD_PRIVACY_NOTICE_FILE);
+  const privacyNotice = await loadPrivacyNoticeFile(process.env.MUTE_PRIVACY_NOTICE_FILE);
   await mkdir(dataRoot, { recursive: true, mode: 0o700 });
   options.starting?.('database');
   await initializeDatabase();
@@ -1861,13 +1861,13 @@ async function initializeApplication(
   };
   const projectMemory = createProjectMemory(pool, ownerId);
   const codeGraph =
-    process.env.NOD_CODE_GRAPH === 'on' ? createCodeGraph(pool, ownerId) : undefined;
+    process.env.MUTE_CODE_GRAPH === 'on' ? createCodeGraph(pool, ownerId) : undefined;
   const codeGraphParser = typescriptCodeGraphParser();
   const loopGuard =
-    process.env.NOD_PROJECT_RESUME === 'on' && options.workers !== false
+    process.env.MUTE_PROJECT_RESUME === 'on' && options.workers !== false
       ? createLoopGuard({
           store: createLoopStore(pool, ownerId),
-          tickMs: resumeIntervalMinutes(process.env.NOD_PROJECT_RESUME_INTERVAL_MIN) * 60_000,
+          tickMs: resumeIntervalMinutes(process.env.MUTE_PROJECT_RESUME_INTERVAL_MIN) * 60_000,
           hourOf: async (ts) => {
             const zone =
               (await getPreferences()).timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -1894,7 +1894,7 @@ async function initializeApplication(
         })
       : undefined;
   const projectResume =
-    process.env.NOD_PROJECT_RESUME === 'on' && options.workers !== false
+    process.env.MUTE_PROJECT_RESUME === 'on' && options.workers !== false
       ? createProjectResume({
           memory: projectMemory,
           guard: loopGuard,

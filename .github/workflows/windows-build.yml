@@ -88,8 +88,8 @@ jobs:
       - name: Build the app, the transport and the installer
         shell: pwsh
         env:
-          NOD_RUNTIME_ASSETS: ${{ github.workspace }}\.local\windows-runtime-assets
-          NOD_NSIS: C:\Program Files (x86)\NSIS\makensis.exe
+          MUTE_RUNTIME_ASSETS: ${{ github.workspace }}\.local\windows-runtime-assets
+          MUTE_NSIS: C:\Program Files (x86)\NSIS\makensis.exe
         run: pnpm run desktop:windows:build
       - name: Check the package carries the checkout's own files
         shell: pwsh

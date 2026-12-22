@@ -29,15 +29,15 @@ const stage = join(root, 'dist/windows-staging');
 const source = join(stage, 'app');
 const engine = join(stage, 'engine');
 const assets = resolve(
-  process.env.NOD_RUNTIME_ASSETS || join(root, '.local/windows-runtime-assets'),
+  process.env.MUTE_RUNTIME_ASSETS || join(root, '.local/windows-runtime-assets'),
 );
 const configuration = JSON.parse(await readFile(join(root, 'desktop/package.json'), 'utf8'));
 const electronChecksums = JSON.parse(
   await readFile(join(root, 'desktop/node_modules/electron/checksums.json')),
 );
-const signed = process.env.NOD_RELEASE_BUILD === 'true';
+const signed = process.env.MUTE_RELEASE_BUILD === 'true';
 const buildOptions = desktopBuildOptions();
-const updateSourceUrl = process.env.NOD_DESKTOP_UPDATE_SOURCE_URL;
+const updateSourceUrl = process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL;
 if (
   updateSourceUrl &&
   (!URL.canParse(updateSourceUrl) ||
@@ -80,7 +80,7 @@ await run(
   { env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' }, timeout: 300_000 },
 );
 console.log('Windows transport built.');
-configuration.version = process.env.NOD_DESKTOP_VERSION || configuration.version;
+configuration.version = process.env.MUTE_DESKTOP_VERSION || configuration.version;
 if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(configuration.version))
   throw new Error('The Windows release version is invalid.');
 assertReleaseTag({ tag: process.env.GITHUB_REF_NAME, version: configuration.version });
@@ -126,7 +126,7 @@ await writeFile(join(installedRuntime, 'manifest.json'), JSON.stringify(manifest
 await cp(join(assets, 'guest.tar.gz'), join(output, WINDOWS_RUNTIME_FILE));
 const installer = join(output, WINDOWS_INSTALLER_FILE);
 const nsis =
-  process.env.NOD_NSIS ||
+  process.env.MUTE_NSIS ||
   join(process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', 'NSIS/makensis.exe');
 console.log('Building the Windows installer.');
 await run(

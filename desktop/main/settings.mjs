@@ -190,7 +190,7 @@ export function createSettingsStore(path, encryption, platform = process.platfor
       )
         throw new Error();
     } catch {
-      throw Object.assign(new Error(keyStoreMessage), { code: 'NOD_KEY_STORE_UNAVAILABLE' });
+      throw Object.assign(new Error(keyStoreMessage), { code: 'MUTE_KEY_STORE_UNAVAILABLE' });
     }
   }
   async function protect(value) {
@@ -202,7 +202,7 @@ export function createSettingsStore(path, encryption, platform = process.platfor
           : encryption.encryptString(value)
       ).toString('base64');
     } catch {
-      throw Object.assign(new Error(keyStoreMessage), { code: 'NOD_KEY_STORE_UNAVAILABLE' });
+      throw Object.assign(new Error(keyStoreMessage), { code: 'MUTE_KEY_STORE_UNAVAILABLE' });
     }
   }
   async function reveal(field, failure) {
@@ -238,7 +238,7 @@ export function createSettingsStore(path, encryption, platform = process.platfor
           )
             throw new Error();
         } catch (error) {
-          if (error.code === 'NOD_KEY_STORE_UNAVAILABLE') throw error;
+          if (error.code === 'MUTE_KEY_STORE_UNAVAILABLE') throw error;
           replacement = undefined;
         }
         if (replacement) {
@@ -305,7 +305,7 @@ export function createSettingsStore(path, encryption, platform = process.platfor
               new Error(
                 'Mute could not unlock your saved server token. Reconnect with your server’s authentication token.',
               ),
-              { code: 'NOD_SERVER_TOKEN_UNAVAILABLE' },
+              { code: 'MUTE_SERVER_TOKEN_UNAVAILABLE' },
             ),
           ),
         };
@@ -449,7 +449,7 @@ export function createSettingsStore(path, encryption, platform = process.platfor
               vaultKey: await protect(randomBytes(32).toString('base64')),
             },
           });
-        return { NOD_VAULT_KEY: await reveal('vaultKey') };
+        return { MUTE_VAULT_KEY: await reveal('vaultKey') };
       });
     },
   };

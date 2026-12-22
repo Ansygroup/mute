@@ -25,16 +25,16 @@ Docker cannot build the workspace and browser images when BuildKit is unavailabl
 
 If `DOCKER_BUILDKIT=0` is set in your environment, remove it or set it to `1` to enable BuildKit. Then run `pnpm start` again.
 
-### NOD_POSTGRES_PASSWORD is missing a value
+### MUTE_POSTGRES_PASSWORD is missing a value
 
-You ran `docker compose` yourself before Mute created the database password. Run `pnpm start` from the repository root. It generates `NOD_POSTGRES_PASSWORD`, starts the containers, and starts Mute.
+You ran `docker compose` yourself before Mute created the database password. Run `pnpm start` from the repository root. It generates `MUTE_POSTGRES_PASSWORD`, starts the containers, and starts Mute.
 
-### Configure NOD_VAULT_KEY in server settings before saving a connection.
+### Configure MUTE_VAULT_KEY in server settings before saving a connection.
 
 Mute has no key to encrypt saved credentials. Local macOS and Linux web installs normally create a protected key automatically. Other server configurations need an explicit key. If saved encrypted data exists, restore its original key instead of generating a new one. For a fresh server only, add a key to `.env`, then [apply the configuration](/deploy/configuration/#apply-configuration-changes).
 
 ```sh title="Terminal"
-sed -i.bak "s|^NOD_VAULT_KEY=.*|NOD_VAULT_KEY=$(openssl rand -base64 32)|" .env && rm .env.bak
+sed -i.bak "s|^MUTE_VAULT_KEY=.*|MUTE_VAULT_KEY=$(openssl rand -base64 32)|" .env && rm .env.bak
 ```
 
 Keep a copy of the key somewhere safe. Saved credentials can't be read without it.
@@ -45,13 +45,13 @@ Another program uses port `4310`. Set another `PORT` in `.env` and [apply the co
 
 ### This host is not permitted.
 
-When `NOD_PUBLIC_URL` is set, Mute answers only at that address. The Docker setup always sets it (by default to `http://localhost:4310`). A request for any other host gets this error. That includes `127.0.0.1`, `localhost` after you set an HTTPS address, and a reverse proxy that changes the `Host` header. Without `NOD_PUBLIC_URL`, Mute answers only at `localhost`, `127.0.0.1` and `[::1]` on its own port.
+When `MUTE_PUBLIC_URL` is set, Mute answers only at that address. The Docker setup always sets it (by default to `http://localhost:4310`). A request for any other host gets this error. That includes `127.0.0.1`, `localhost` after you set an HTTPS address, and a reverse proxy that changes the `Host` header. Without `MUTE_PUBLIC_URL`, Mute answers only at `localhost`, `127.0.0.1` and `[::1]` on its own port.
 
-Open Mute at that exact address, and make sure a reverse proxy passes the public `Host` header through unchanged. To use another address, change `NOD_PUBLIC_URL` and [apply the configuration](/deploy/configuration/#apply-configuration-changes). Mute accepts one address at a time.
+Open Mute at that exact address, and make sure a reverse proxy passes the public `Host` header through unchanged. To use another address, change `MUTE_PUBLIC_URL` and [apply the configuration](/deploy/configuration/#apply-configuration-changes). Mute accepts one address at a time.
 
 ### You lost the access link
 
-For a local source install without `NOD_AUTH_TOKEN`, Mute prints a link with `#access=` when it starts, and your browser keeps the cookie. To get a new link, delete `access-key` in your data folder (`.local/` by default) and restart. A server configured with `NOD_AUTH_TOKEN` prints its address without that link; use its configured token, or follow [Rotate access](/deploy/server-operations/#rotate-access).
+For a local source install without `MUTE_AUTH_TOKEN`, Mute prints a link with `#access=` when it starts, and your browser keeps the cookie. To get a new link, delete `access-key` in your data folder (`.local/` by default) and restart. A server configured with `MUTE_AUTH_TOKEN` prints its address without that link; use its configured token, or follow [Rotate access](/deploy/server-operations/#rotate-access).
 
 ## Models and apps
 
@@ -85,7 +85,7 @@ If it keeps failing, [report a bug with a diagnostic report](/deploy/troubleshoo
 
 ### App sign-in opens an unreachable address on a remote server
 
-Update the server to a version with [remote app sign-in](/deploy/self-host/#connect-apps-on-the-server). Set `NOD_PUBLIC_URL` to the exact address you open Mute at, then [apply the configuration](/deploy/configuration/#apply-configuration-changes).
+Update the server to a version with [remote app sign-in](/deploy/self-host/#connect-apps-on-the-server). Set `MUTE_PUBLIC_URL` to the exact address you open Mute at, then [apply the configuration](/deploy/configuration/#apply-configuration-changes).
 
 For HTTPS, use your public origin, such as `https://nod.example.com`. For an SSH tunnel, keep the tunnel open and use its local Mute address, such as `http://localhost:4310`. App sign-in uses that same port.
 
@@ -138,7 +138,7 @@ If the workspace crashes, use **Report bug** on the error screen before **Reload
 
 In the desktop app, if Mute's background service stops after it was running, Mute restarts it by itself up to three times in 10 minutes. If it keeps stopping, or the window stops, Mute shows its error screen. Select **Report bug** there. A separate report form opens without restarting the failed service. The menu bar **Report bug…** entry opens the same form while startup has failed.
 
-Describe the failure, then select **Review**. The startup report contains only fixed startup states and steps, error classes and codes, exit codes, versions, counts and event ages. Mute omits startup prose, log text, paths, URLs, account details and message content. It keeps up to 100 technical events and 48 KB in memory. It does not read a log file or earlier disk history for the report. Unknown fields are omitted. The report reads error codes only from structured fields. The Windows runtime puts WSL error codes in a separate field. The report keeps the step that failed, the exit code, and values shaped like error codes or class names, such as `ENOSPC`, `NOD_WSL_REQUIRED`, `ERROR_FILE_EXISTS` or `TimeoutError`. It drops values with spaces, lowercase text, paths or other characters. A runtime command that runs out of time is marked as a timeout. The report also reads codes from an error's cause, such as the connection error behind a failed download. If cleanup fails after a startup failure, the report keeps the startup failure's code. Your description stays exactly as you wrote it. Review the exact attachment, then select **Send report**. You can untick **Include startup report** to send only your description. Keep the form open until you send it; the startup form does not save an unsent draft.
+Describe the failure, then select **Review**. The startup report contains only fixed startup states and steps, error classes and codes, exit codes, versions, counts and event ages. Mute omits startup prose, log text, paths, URLs, account details and message content. It keeps up to 100 technical events and 48 KB in memory. It does not read a log file or earlier disk history for the report. Unknown fields are omitted. The report reads error codes only from structured fields. The Windows runtime puts WSL error codes in a separate field. The report keeps the step that failed, the exit code, and values shaped like error codes or class names, such as `ENOSPC`, `MUTE_WSL_REQUIRED`, `ERROR_FILE_EXISTS` or `TimeoutError`. It drops values with spaces, lowercase text, paths or other characters. A runtime command that runs out of time is marked as a timeout. The report also reads codes from an error's cause, such as the connection error behind a failed download. If cleanup fails after a startup failure, the report keeps the startup failure's code. Your description stays exactly as you wrote it. Review the exact attachment, then select **Send report**. You can untick **Include startup report** to send only your description. Keep the form open until you send it; the startup form does not save an unsent draft.
 
 If the send result is unknown, select **Check status** while the startup form is open. An unknown or rejected result shows the collector's HTTP status when it is available. The code alone does not confirm delivery. If Mute restarts into the startup error screen, reopen **Report bug** to check the saved submission instead of sending it again. **Show startup log** still opens the local log when you need it.
 

@@ -5,7 +5,7 @@ description: Measure and protect Mute's speed and small footprint. Use when benc
 
 # Mute perf
 
-- Startup: `node scripts/bench-startup.mjs --runs 5 -- node scripts/start.mjs --version` (or any entry command). Set `NOD_START_BUDGET_MS` to fail when the median regresses.
+- Startup: `node scripts/bench-startup.mjs --runs 5 -- node scripts/start.mjs --version` (or any entry command). Set `MUTE_START_BUDGET_MS` to fail when the median regresses.
 - Weight: `node scripts/dep-audit.mjs --count-budget 80 --size-budget-mb 800`. Flags heavy deps (@huggingface/transformers, playwright, baileys, sharp, electron) as lazy-load candidates.
 - Rule of thumb: new runtime deps must be lazy-loaded (dynamic import) or justified in the commit message; keep cold start under the budget on a small machine (2 cores, 8GB).
 - One check: `node scripts/perf-report.mjs` runs dep-audit, lazy-load check and a startup baseline in one go.

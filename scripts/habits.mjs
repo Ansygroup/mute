@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Habit tracker: add habits, check them in daily, see streaks. Stored as JSON, offline.
 // Usage: habits.mjs add "name" | check "name" | list [--json]
-// Data file: --file PATH, or NOD_HABITS_FILE, or ~/.nod-habits.json
+// Data file: --file PATH, or MUTE_HABITS_FILE, or ~/.nod-habits.json
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const args = process.argv.slice(2);
-let file = process.env.NOD_HABITS_FILE || join(homedir(), ".nod-habits.json");
+let file = process.env.MUTE_HABITS_FILE || join(homedir(), ".nod-habits.json");
 let json = false;
 const rest = [];
 for (let i = 0; i < args.length; i++) {

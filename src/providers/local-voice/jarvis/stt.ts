@@ -79,7 +79,7 @@ function recognizerClass(): new (config: unknown) => Recognizer {
     return loaded.OfflineRecognizer as new (config: unknown) => Recognizer;
   } catch {
     throw new Error(
-      'The in-process recogniser needs the sherpa-onnx-node package (Apache-2.0). Install it, or set NOD_WHISPER_CPP_BIN and NOD_WHISPER_MODEL to keep using whisper.cpp.',
+      'The in-process recogniser needs the sherpa-onnx-node package (Apache-2.0). Install it, or set MUTE_WHISPER_CPP_BIN and MUTE_WHISPER_MODEL to keep using whisper.cpp.',
     );
   }
 }

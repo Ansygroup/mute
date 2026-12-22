@@ -49,7 +49,7 @@ const render = (text: string) => renderToStaticMarkup(createElement(MessageText,
 
 test(
   'HTML previews run local scripts but block navigation before any request leaves the frame',
-  { skip: !process.env.NOD_TEST_BROWSER_EXECUTABLE, timeout: 30_000 },
+  { skip: !process.env.MUTE_TEST_BROWSER_EXECUTABLE, timeout: 30_000 },
   async () => {
     const received: string[] = [];
     const collector = createServer((request, response) => {
@@ -115,7 +115,7 @@ test(
     const profile = await mkdtemp(join(tmpdir(), 'nod-preview-browser-'));
     const computer = createAgentBrowserComputer({
       dataRoot: profile,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
     });

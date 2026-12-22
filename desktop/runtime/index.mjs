@@ -224,7 +224,7 @@ export async function waitFor(operation, { signal, attempts = 240, interval = 25
     try {
       return await operation();
     } catch (error) {
-      if (error.code === 'NOD_CONTAINER_STOPPED') throw error;
+      if (error.code === 'MUTE_CONTAINER_STOPPED') throw error;
       failure = error;
     }
     await delay(interval, undefined, { signal });
@@ -246,7 +246,7 @@ async function prepare(options, onComputerStart, progress = {}) {
         new Error(
           'Mute needs hardware virtualization for its private computer. Turn on virtualization in your firmware settings and make sure you can use /dev/kvm.',
         ),
-        { code: 'NOD_KVM_UNAVAILABLE' },
+        { code: 'MUTE_KVM_UNAVAILABLE' },
       );
     });
   const dataRoot = resolve(options.dataRoot || options.root);
@@ -522,7 +522,7 @@ async function prepare(options, onComputerStart, progress = {}) {
     signal?.throwIfAborted();
     throw Object.assign(
       new Error('Mute could not apply its container protection. Keep your app data and retry.'),
-      { code: 'NOD_COMPUTER_PROTECTION_FAILED', details: error.details || error.stack },
+      { code: 'MUTE_COMPUTER_PROTECTION_FAILED', details: error.details || error.stack },
     );
   }
   let swap = false;
@@ -537,7 +537,7 @@ async function prepare(options, onComputerStart, progress = {}) {
         new Error(
           'Mute could not turn on compressed memory in its private computer. Keep your app data and retry.',
         ),
-        { code: 'NOD_COMPUTER_SWAP_FAILED', details: error.details || error.stack },
+        { code: 'MUTE_COMPUTER_SWAP_FAILED', details: error.details || error.stack },
       );
     }
   if (saved.initializing !== false) {
@@ -866,13 +866,13 @@ async function moveComputerDatabase({
     });
   } catch (cause) {
     signal?.throwIfAborted();
-    if (cause.code === 'NOD_DATABASE_STORAGE_FULL') throw cause;
+    if (cause.code === 'MUTE_DATABASE_STORAGE_FULL') throw cause;
     throw Object.assign(
       new Error(
         'Mute could not move your saved data out of its private computer. Your data is unchanged. Select Try again.',
       ),
       {
-        code: 'NOD_DATABASE_MOVE_FAILED',
+        code: 'MUTE_DATABASE_MOVE_FAILED',
         details: [cause.code, cause.stack || cause.message, cause.details]
           .filter(Boolean)
           .join('\n')
@@ -991,7 +991,7 @@ exec "$docker" "$@"
           : [wrapperRoot, join(assets, 'docker-host/docker'), path].join(delimiter),
       ...(process.platform === 'win32'
         ? {
-            NOD_WSL_DISTRIBUTION: dockerEnvironment.NOD_WSL_DISTRIBUTION,
+            MUTE_WSL_DISTRIBUTION: dockerEnvironment.MUTE_WSL_DISTRIBUTION,
             TEMP: dockerEnvironment.TEMP,
             TMP: dockerEnvironment.TMP,
           }
@@ -1073,7 +1073,7 @@ exec "$docker" "$@"
         ])
           if ((await runDocker(['inspect', '--format', '{{.State.Running}}', name])) !== 'true')
             throw Object.assign(new Error(`Mute’s ${label} stopped during setup. Try again.`), {
-              code: 'NOD_CONTAINER_STOPPED',
+              code: 'MUTE_CONTAINER_STOPPED',
             });
         return runDocker([
           'exec',
@@ -1089,7 +1089,7 @@ exec "$docker" "$@"
   try {
     await startContainers();
   } catch (error) {
-    if (error.code !== 'NOD_CONTAINER_STOPPED') throw error;
+    if (error.code !== 'MUTE_CONTAINER_STOPPED') throw error;
     status('starting', 'Repairing your private computer…', 'workspace');
     await runDocker(['rm', '--force', names.workspace, names.browser]);
     const damaged = new Set(
@@ -1251,7 +1251,7 @@ async function stopComputer(options) {
         { cause },
       ),
       {
-        code: 'NOD_RUNTIME_STOP_FAILED',
+        code: 'MUTE_RUNTIME_STOP_FAILED',
         details: [cause.stack || cause.message, cause.details].filter(Boolean).join('\n'),
       },
     );

@@ -43,7 +43,7 @@ flowchart LR
 
 ## The workspace container
 
-Pi's native tools (`read`, `bash`, `edit` and `write`) run inside the workspace through `WorkspaceSession.exec`. Each thread works in `/workspace/<thread ID>`. A source install mounts `NOD_DATA_ROOT/workspaces`; self-hosted and desktop runtimes use a persistent workspace volume. `/home/node` is a separate volume, so tools Pi installs persist.
+Pi's native tools (`read`, `bash`, `edit` and `write`) run inside the workspace through `WorkspaceSession.exec`. Each thread works in `/workspace/<thread ID>`. A source install mounts `MUTE_DATA_ROOT/workspaces`; self-hosted and desktop runtimes use a persistent workspace volume. `/home/node` is a separate volume, so tools Pi installs persist.
 
 The tools use the thread's Linux workspace path on every host, including Windows. The runtime converts Windows file paths before it sends file operations to the container.
 
@@ -59,9 +59,9 @@ Both the workspace and browser containers drop all capabilities, set `no-new-pri
 | Workspace | 2 GB memory, up to 4 CPUs, 4,096 processes                   | 2 GB memory (1 GB on 8 GB or less), 2 CPUs, 1,024 processes                                                               | 2 GB memory, no CPU limit, 512 processes                   |
 | Browser   | 1.5 GB memory, up to 6 CPUs, 4,096 processes, read-only root | 2 GB memory (1.5 GB on 8 GB or less, or 1 GB when the VM has no compressed memory), 2 CPUs, 768 processes, read-only root | 3 GB memory, no CPU limit, 1,024 processes, read-only root |
 
-For source installs, `pnpm start` uses the Docker daemon's CPU count when it is lower than these caps, and lowers each memory limit to an eighth of the daemon's memory when that is smaller: 1 GB on an 8 GB machine, 2 GB on a 16 GB machine. It also respects lower `NOD_WORKSPACE_CPUS`, `NOD_BROWSER_CPUS`, `NOD_WORKSPACE_MEMORY` and `NOD_BROWSER_MEMORY` values from the shell or `.env`. Direct Compose commands use the listed defaults, which fit a machine of 8 GB or less; raise `NOD_WORKSPACE_MEMORY` and `NOD_BROWSER_MEMORY` on a bigger machine.
+For source installs, `pnpm start` uses the Docker daemon's CPU count when it is lower than these caps, and lowers each memory limit to an eighth of the daemon's memory when that is smaller: 1 GB on an 8 GB machine, 2 GB on a 16 GB machine. It also respects lower `MUTE_WORKSPACE_CPUS`, `MUTE_BROWSER_CPUS`, `MUTE_WORKSPACE_MEMORY` and `MUTE_BROWSER_MEMORY` values from the shell or `.env`. Direct Compose commands use the listed defaults, which fit a machine of 8 GB or less; raise `MUTE_WORKSPACE_MEMORY` and `MUTE_BROWSER_MEMORY` on a bigger machine.
 
-The self-hosted server reaches Docker through a restricted proxy for its workspace and browser containers. The proxy hands each running command's stream over as a raw connection, so its HTTP time limits don't close commands that run longer. Its Compose configuration allows separate memory limits through `NOD_WORKSPACE_MEMORY` and `NOD_BROWSER_MEMORY`.
+The self-hosted server reaches Docker through a restricted proxy for its workspace and browser containers. The proxy hands each running command's stream over as a raw connection, so its HTTP time limits don't close commands that run longer. Its Compose configuration allows separate memory limits through `MUTE_WORKSPACE_MEMORY` and `MUTE_BROWSER_MEMORY`.
 
 ## Command permission
 
@@ -81,7 +81,7 @@ Every command goes through a small supervisor inside the container, in [`src/pro
 
 - It owns the command's session and signals every process in it, even ones that left the process group.
 - A command also ends the processes it detached, when the command itself ends, so work it left behind never outlives it. Stop ends the whole tree the same way, and escalates to `SIGKILL` for a process that ignores the first signal.
-- It enforces the timeout: 10 minutes for `bash` by default. The model can ask for a longer run with an explicit timeout. Set `NOD_BASH_DEFAULT_TIMEOUT_SEC` to a whole number of seconds from 1 to 3540 to change the default. It also enforces an output limit. A command stopped at either limit fails with an error that names the limit and its value, such as "Workspace command output passed its 16 MB limit."
+- It enforces the timeout: 10 minutes for `bash` by default. The model can ask for a longer run with an explicit timeout. Set `MUTE_BASH_DEFAULT_TIMEOUT_SEC` to a whole number of seconds from 1 to 3540 to change the default. It also enforces an output limit. A command stopped at either limit fails with an error that names the limit and its value, such as "Workspace command output passed its 16 MB limit."
 - It acknowledges when the command ends. If that acknowledgement is lost, the command fails as uncertain with the specific reason, such as the command stream closing early, and never runs again. The server cancels the other running commands, and new commands wait. From `/var/tmp`, a folder the command can't remove, a check then stops every process owned by the command's Linux user, `node` or the connected CLI's own user, including background processes earlier commands started. It spares only the container's init process, the check's own chain of parent processes, and, when init is `docker-init` or `tini`, the container's main process: the earliest started child of init. When the check confirms none remain, the workspace reopens. When it can't prove that, for example because it can't read a running process's owner or parent, the server fences the workspace with the reason: no more commands run until Mute restarts.
 
 ## Command output
@@ -170,10 +170,10 @@ sequenceDiagram
 
 ## Live browser view
 
-The developer **Browser** page shows a snapshot of Mute's current browser about once a second. Set `NOD_LIVE_BROWSER=1` for the server to turn on a live view there instead. It is off by default.
+The developer **Browser** page shows a snapshot of Mute's current browser about once a second. Set `MUTE_LIVE_BROWSER=1` for the server to turn on a live view there instead. It is off by default.
 
 - `GET /api/browser/live` streams the current session's tab as JPEG frames over one HTTP response, using the same frame source as the handoff view. Each frame is the newest one; a slow viewer skips frames instead of queueing them, because the browser sends the next frame only after the last one is acknowledged and the route drops a frame while the connection is still sending the previous one.
-- The view runs at full rate only while Mute is acting. For 3 seconds after each action, frames stream at up to 15 per second; `NOD_LIVE_BROWSER_FPS` sets that cap from 15 to 30. The rest of the time the screencast is closed, because Chromium spends CPU on every repaint while one is open. Instead, Mute takes one frame every 200 ms while the page is changing, every 500 ms once it stops changing, and every 2 seconds after 5 seconds without change. A frame that matches the last one isn't sent again. Mute asks for every streamed and single frame over its own DevTools connection at JPEG quality 45, at most 960 pixels wide and 1440 high, so the size doesn't depend on how the browser was started.
+- The view runs at full rate only while Mute is acting. For 3 seconds after each action, frames stream at up to 15 per second; `MUTE_LIVE_BROWSER_FPS` sets that cap from 15 to 30. The rest of the time the screencast is closed, because Chromium spends CPU on every repaint while one is open. Instead, Mute takes one frame every 200 ms while the page is changing, every 500 ms once it stops changing, and every 2 seconds after 5 seconds without change. A frame that matches the last one isn't sent again. Mute asks for every streamed and single frame over its own DevTools connection at JPEG quality 45, at most 960 pixels wide and 1440 high, so the size doesn't depend on how the browser was started.
 - The view closes while the page's tab is hidden and opens again when it's shown. If no frame or keep-alive message arrives for 8 seconds, or if the host's one-minute load average stays above 0.9 per CPU for 3 seconds, the page falls back to snapshots.
 - The route uses the same access check as every other route, so it answers only on loopback unless remote access is set up, and it never takes a token in the URL. Up to 3 views can be open at once.
 - Password and one-time-code fields are masked in every live frame: a style the page can't see makes their text and caret transparent. The view starts only after the mask is in place, Mute applies it again every 250 ms while streaming and before each single frame, and frames stop when it can't be applied for a second. For that short time after a new page loads, a password field can show its dots, never its characters. Masking can't be turned off. Fields inside shadow roots aren't covered.
@@ -183,7 +183,7 @@ The developer **Browser** page shows a snapshot of Mute's current browser about 
 
 ### Verify / run
 
-1. Set `NOD_LIVE_BROWSER=1` for the server.
+1. Set `MUTE_LIVE_BROWSER=1` for the server.
 2. After changing the live-view code, rebuild the worker and bridge before verifying or running; a server restart alone leaves the old bundle.
 3. Open the **Browser** page, switch to **Live** and check that frames are at most 960 pixels wide and that password fields stay masked.
 

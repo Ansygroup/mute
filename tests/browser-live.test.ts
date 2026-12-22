@@ -45,7 +45,7 @@ async function serve(options: {
   const live = createLiveActivity();
   registerBrowserLive(app, {
     streams,
-    env: options.env ?? { NOD_LIVE_BROWSER: '1' },
+    env: options.env ?? { MUTE_LIVE_BROWSER: '1' },
     current: async () => options.current?.() ?? { threadId: 'thread', browserId: 'browser' },
     blocked: async () => options.blocked?.() ?? false,
     load: options.load ?? (() => 0),
@@ -89,7 +89,7 @@ const events = (messages: { kind: number; payload: Uint8Array }[]) =>
     .map((message) => JSON.parse(Buffer.from(message.payload).toString()) as LiveBrowserEvent);
 
 describe('live browser view', () => {
-  test('stays off unless NOD_LIVE_BROWSER is 1', async () => {
+  test('stays off unless MUTE_LIVE_BROWSER is 1', async () => {
     const { app, url, views } = await serve({ env: {} });
     try {
       assert.equal((await fetch(url)).status, 404);
@@ -318,7 +318,7 @@ const typicalPage = `<!doctype html><meta charset="utf-8"><title>Typical page</t
 
 test(
   'live view frames stay at most 960 px wide and well under 100 KB on a typical page',
-  { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 90_000 },
+  { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 90_000 },
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'nod-live-size-'));
     const server = createHttpServer((_request, response) => {
@@ -329,7 +329,7 @@ test(
     const address = server.address() as AddressInfo;
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
       viewport: { width: 1356, height: 900 },

@@ -76,7 +76,7 @@ The **Security analysis** workflow runs on pull requests, on `main`, and each we
 semgrep scan --config p/ci --severity ERROR --metrics off --disable-version-check --error .
 ```
 
-CodeQL checks JavaScript, TypeScript, and Python when the repository is public. To use it while the repository is private, enable GitHub Code Security and set `NOD_PRIVATE_CODEQL` to `true`. The workflow does not change repository access or branch protection.
+CodeQL checks JavaScript, TypeScript, and Python when the repository is public. To use it while the repository is private, enable GitHub Code Security and set `MUTE_PRIVATE_CODEQL` to `true`. The workflow does not change repository access or branch protection.
 
 CI also runs Gitleaks on all fetched Git refs and the checkout. It downloads the pinned scanner through the authenticated GitHub API and checks its SHA-256 before extraction. The exceptions in `.gitleaks.toml` name exact public values, source hashes, or synthetic fixtures. Do not add an exception for a live credential.
 
@@ -161,7 +161,7 @@ After each scenario, `nod.violations()` checks the invariants a user relies on:
 - Every owner message gets a reply, a reaction or a task.
 - No owner message runs more than once.
 
-To add a scenario, add a subtest to `tests/e2e.test.ts`. Drive Mute with `send`, `release`, `stopTask`, `stopAll`, `crash` and `restart`, check the user-visible result, then assert that `nod.violations()` is empty. A scenario must fail on the code without the fix it protects: run it against `main` once before you rely on it. Set `NOD_E2E_KEEP=1` to keep the data folder with the saved Pi sessions after a run.
+To add a scenario, add a subtest to `tests/e2e.test.ts`. Drive Mute with `send`, `release`, `stopTask`, `stopAll`, `crash` and `restart`, check the user-visible result, then assert that `nod.violations()` is empty. A scenario must fail on the code without the fix it protects: run it against `main` once before you rely on it. Set `MUTE_E2E_KEEP=1` to keep the data folder with the saved Pi sessions after a run.
 
 Point `TEST_DATABASE_URL` at a disposable PostgreSQL, never your normal local database:
 
@@ -176,7 +176,7 @@ CI runs it with the other tests whenever a change reaches the code it imports. C
 
 ## Manual acceptance harness
 
-[`scripts/e2e-nod.ts`](https://github.com/Ansygroup/mute/blob/main/scripts/e2e-nod.ts) runs manual scenarios with a configured model key, disposable local database schema, and isolated browser and workspace containers. The harness supplies memory and classification curators. Its onboarding and trust reviews use the selected model at `medium`, as production does, or the model's first advertised level if it doesn't support `medium`. You can check typed approval, decline, and expiry through the configured application path. Without a `nod-workspace` container, set `NOD_E2E_NETWORK` to a Docker network you created for the harness and `NOD_E2E_WORKSPACE_IMAGE` to a workspace image, such as `nod-eval-workspace:latest`. Automated tests use synthetic curators and actions. They never call a live model or connected account.
+[`scripts/e2e-nod.ts`](https://github.com/Ansygroup/mute/blob/main/scripts/e2e-nod.ts) runs manual scenarios with a configured model key, disposable local database schema, and isolated browser and workspace containers. The harness supplies memory and classification curators. Its onboarding and trust reviews use the selected model at `medium`, as production does, or the model's first advertised level if it doesn't support `medium`. You can check typed approval, decline, and expiry through the configured application path. Without a `nod-workspace` container, set `MUTE_E2E_NETWORK` to a Docker network you created for the harness and `MUTE_E2E_WORKSPACE_IMAGE` to a workspace image, such as `nod-eval-workspace:latest`. Automated tests use synthetic curators and actions. They never call a live model or connected account.
 
 ## Mac guest protection
 
@@ -184,10 +184,10 @@ Run this check on a Mac with Docker running. It creates a disposable Lima VM fro
 
 ```sh title="Terminal"
 pnpm run desktop:prepare
-NOD_TEST_GUEST_ASSETS="$PWD/.local/desktop-runtime-assets" node --test --test-name-pattern='guest repair' desktop/test/runtime-assets.test.mjs
+MUTE_TEST_GUEST_ASSETS="$PWD/.local/desktop-runtime-assets" node --test --test-name-pattern='guest repair' desktop/test/runtime-assets.test.mjs
 ```
 
-The normal desktop tests skip this check when `NOD_TEST_GUEST_ASSETS` is absent or the host is not macOS.
+The normal desktop tests skip this check when `MUTE_TEST_GUEST_ASSETS` is absent or the host is not macOS.
 
 ## Write tests that catch real regressions
 

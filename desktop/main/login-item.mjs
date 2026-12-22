@@ -34,7 +34,7 @@ export function setOpenAtLogin(open) {
     return app.setLoginItemSettings({ openAtLogin: open, args: [backgroundSwitch] });
   if (process.platform !== 'linux') return app.setLoginItemSettings({ openAtLogin: open });
   if (!open) return rmSync(autostartPath(), { force: true });
-  if (!flatpak() && process.env.NOD_PACKAGE !== 'rpm')
+  if (!flatpak() && process.env.MUTE_PACKAGE !== 'rpm')
     throw new Error('Open at login needs the Flatpak or the RPM package.');
   mkdirSync(dirname(autostartPath()), { recursive: true });
   writeFileSync(autostartPath(), autostartEntry());

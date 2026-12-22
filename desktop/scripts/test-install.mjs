@@ -116,12 +116,12 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
       cwd: root,
       env: {
         ...process.env,
-        NOD_RUNTIME_ASSETS: assets,
-        NOD_DESKTOP_STAGE: stage,
-        NOD_DESKTOP_OUTPUT: output,
-        NOD_RELEASE_BUILD: 'false',
-        NOD_TRACES_TOKEN: '',
-        NOD_DESKTOP_UPDATE_SOURCE_URL: '',
+        MUTE_RUNTIME_ASSETS: assets,
+        MUTE_DESKTOP_STAGE: stage,
+        MUTE_DESKTOP_OUTPUT: output,
+        MUTE_RELEASE_BUILD: 'false',
+        MUTE_TRACES_TOKEN: '',
+        MUTE_DESKTOP_UPDATE_SOURCE_URL: '',
       },
       timeout: 10 * 60_000,
     },
@@ -242,7 +242,7 @@ async function open(fresh, label) {
     '-a',
     application,
     '--env',
-    `NOD_DESKTOP_USER_DATA=${profile}`,
+    `MUTE_DESKTOP_USER_DATA=${profile}`,
   ]);
   await mkdir(work, { recursive: true });
   await writeFile(join(work, 'current-profile.json'), JSON.stringify({ name: label }), {

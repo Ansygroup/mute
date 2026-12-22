@@ -457,15 +457,15 @@ describe('project resume', () => {
     assert.equal(resumeIntervalMinutes('1'), 1);
     assert.equal(resumeIntervalMinutes('60'), 60);
     assert.equal(resumeIntervalMinutes('12'), 12);
-    const saved = process.env.NOD_PROJECT_RESUME_INTERVAL_MIN;
+    const saved = process.env.MUTE_PROJECT_RESUME_INTERVAL_MIN;
     t.after(() => {
-      if (saved === undefined) delete process.env.NOD_PROJECT_RESUME_INTERVAL_MIN;
-      else process.env.NOD_PROJECT_RESUME_INTERVAL_MIN = saved;
+      if (saved === undefined) delete process.env.MUTE_PROJECT_RESUME_INTERVAL_MIN;
+      else process.env.MUTE_PROJECT_RESUME_INTERVAL_MIN = saved;
     });
     const { memory } = fakeMemory();
     const clock = fakeTimers(Date.parse('2026-06-01T12:00:00.000Z'));
     for (const raw of ['bad', '2']) {
-      process.env.NOD_PROJECT_RESUME_INTERVAL_MIN = raw;
+      process.env.MUTE_PROJECT_RESUME_INTERVAL_MIN = raw;
       const stop = new AbortController();
       createProjectResume({ memory, start: starter().start, timers: clock.timers }).begin(
         stop.signal,

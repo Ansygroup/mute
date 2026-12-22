@@ -58,7 +58,7 @@ const notFound = () =>
 export function liveTranscriptionEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return env.NOD_LIVE_TRANSCRIPTION === '1';
+  return env.MUTE_LIVE_TRANSCRIPTION === '1';
 }
 
 export function mountLiveTranscription(

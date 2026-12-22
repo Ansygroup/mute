@@ -71,7 +71,7 @@ test('the live browser tests stay out of the shards and still exist', () => {
 // Trial run for the four-job check layout: this line goes away with the trial pull request.
 
 // Measured, not guessed: a test file that imports tests/native-browser-env.ts starts a real Chrome
-// Or Chromium on CI, because that helper fills NOD_TEST_BROWSER_EXECUTABLE from the installed
+// Or Chromium on CI, because that helper fills MUTE_TEST_BROWSER_EXECUTABLE from the installed
 // Browser. Those files run in the live job, one at a time. This fails when a new browser test is
 // Added without listing it, so the list cannot drift away from the tree.
 test('the live list is exactly the tests that turn on a real browser', () => {

@@ -54,7 +54,7 @@ export function windowsEnvironment() {
 export async function protectWindowsProfile(root, resourcesPath) {
   await mkdir(root, { recursive: true });
   if ((await lstat(root)).isSymbolicLink()) throw new Error('The Mute profile cannot be a link.');
-  const env = { ...windowsEnvironment(), NOD_PROFILE_PATH: root };
+  const env = { ...windowsEnvironment(), MUTE_PROFILE_PATH: root };
   await execute(
     join(env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe'),
     [
@@ -119,7 +119,7 @@ async function runWsl(wsl, args, options, source = 'host') {
         `Mute could not start WSL 2. Select Install WSL, then restart Windows and open Mute. ${error.message}`,
       ),
       {
-        code: 'NOD_WSL_REQUIRED',
+        code: 'MUTE_WSL_REQUIRED',
         exitCode: error.exitCode,
         ...(wslCode && { wslCode }),
         details: [error.code, error.stack || error.message, error.details]
@@ -157,9 +157,9 @@ export async function installWsl({ signal } = {}) {
 export async function unsignedWindowsFiles(files, { release = false, signal } = {}) {
   const env = {
     ...windowsEnvironment(),
-    NOD_PUBLISHER: windowsPublisher.name,
-    NOD_PUBLISHER_PROFILE: windowsPublisher.profile,
-    NOD_RELEASE: release ? '1' : '0',
+    MUTE_PUBLISHER: windowsPublisher.name,
+    MUTE_PUBLISHER_PROFILE: windowsPublisher.profile,
+    MUTE_RELEASE: release ? '1' : '0',
   };
   const unsigned = [];
   for (let index = 0; index < files.length; index += 50) {
@@ -169,10 +169,10 @@ export async function unsignedWindowsFiles(files, { release = false, signal } = 
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        "$ErrorActionPreference = 'Stop'; foreach ($file in (ConvertFrom-Json $env:NOD_SIGNED_FILES)) { $signature = Get-AuthenticodeSignature -LiteralPath $file; $certificate = $signature.SignerCertificate; $valid = $signature.Status -eq 'Valid'; $ours = $valid -and $certificate.GetNameInfo('SimpleName', $false) -eq $env:NOD_PUBLISHER -and @($certificate.EnhancedKeyUsageList.ObjectId) -contains $env:NOD_PUBLISHER_PROFILE -and ($env:NOD_RELEASE -ne '1' -or $signature.TimeStamperCertificate); $windows = $valid -and $env:NOD_RELEASE -eq '1' -and $signature.SignatureType -eq 'Catalog' -and $certificate.Subject -like '*, O=Microsoft Corporation,*'; if (-not ($ours -or $windows)) { \"$file ($($signature.Status), $($signature.SignatureType), $($certificate.Subject))\" } }",
+        "$ErrorActionPreference = 'Stop'; foreach ($file in (ConvertFrom-Json $env:MUTE_SIGNED_FILES)) { $signature = Get-AuthenticodeSignature -LiteralPath $file; $certificate = $signature.SignerCertificate; $valid = $signature.Status -eq 'Valid'; $ours = $valid -and $certificate.GetNameInfo('SimpleName', $false) -eq $env:MUTE_PUBLISHER -and @($certificate.EnhancedKeyUsageList.ObjectId) -contains $env:MUTE_PUBLISHER_PROFILE -and ($env:MUTE_RELEASE -ne '1' -or $signature.TimeStamperCertificate); $windows = $valid -and $env:MUTE_RELEASE -eq '1' -and $signature.SignatureType -eq 'Catalog' -and $certificate.Subject -like '*, O=Microsoft Corporation,*'; if (-not ($ours -or $windows)) { \"$file ($($signature.Status), $($signature.SignatureType), $($certificate.Subject))\" } }",
       ],
       {
-        env: { ...env, NOD_SIGNED_FILES: JSON.stringify(files.slice(index, index + 50)) },
+        env: { ...env, MUTE_SIGNED_FILES: JSON.stringify(files.slice(index, index + 50)) },
         signal,
         timeout: 300_000,
       },
@@ -401,7 +401,7 @@ async function prepareWindows(options, onComputerStart, progress) {
             ? 'Mute needs more free disk space to prepare its private computer. Free space, then select Try again.'
             : 'Mute needs more free disk space to prepare its private computer. Free space, or select Choose folder to keep the private computer on another drive.',
         ),
-        existing ? {} : { code: 'NOD_COMPUTER_STORAGE_FULL' },
+        existing ? {} : { code: 'MUTE_COMPUTER_STORAGE_FULL' },
       );
     const image = join(controlRoot, 'guest.tar');
     try {
@@ -491,7 +491,7 @@ async function prepareWindows(options, onComputerStart, progress) {
     ...hostEnvironment,
     TEMP: join(controlRoot, 'temp'),
     TMP: join(controlRoot, 'temp'),
-    NOD_WSL_DISTRIBUTION: distribution,
+    MUTE_WSL_DISTRIBUTION: distribution,
     DOCKER_CONFIG: join(controlRoot, 'docker-config'),
     DOCKER_HOST: '',
     DOCKER_CONTEXT: '',
@@ -567,7 +567,7 @@ export async function stopWindowsRuntime(options) {
         'Mute could not confirm that its private computer stopped. Try again before quitting.',
         { cause: error },
       ),
-      { code: 'NOD_RUNTIME_STOP_FAILED' },
+      { code: 'MUTE_RUNTIME_STOP_FAILED' },
     );
   }
 }

@@ -181,8 +181,8 @@ export async function prepare(root: string) {
   const database = await ensureDatabase(root, environment, true);
   process.env.TEST_DATABASE_URL = database.url;
   const images = await evalImages(environment);
-  process.env.NOD_EVAL_WORKSPACE_IMAGE = images.workspace;
-  process.env.NOD_EVAL_BROWSER_IMAGE = images.browser;
+  process.env.MUTE_EVAL_WORKSPACE_IMAGE = images.workspace;
+  process.env.MUTE_EVAL_BROWSER_IMAGE = images.browser;
   return { ...environment, ...process.env } as Record<string, string | undefined>;
 }
 
@@ -272,7 +272,7 @@ async function attemptOnce(options: {
     ['--import', 'tsx', join(repository, 'evals/src/attempt.ts'), specPath],
     {
       cwd: repository,
-      env: { ...process.env, NOD_EVAL_SOURCE: source ?? '' },
+      env: { ...process.env, MUTE_EVAL_SOURCE: source ?? '' },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
@@ -442,8 +442,8 @@ export async function runSuite(options: RunOptions) {
         : {}),
       k,
       provenance: {
-        workspaceImage: await digest(environment.NOD_EVAL_WORKSPACE_IMAGE!),
-        browserImage: await digest(environment.NOD_EVAL_BROWSER_IMAGE!),
+        workspaceImage: await digest(environment.MUTE_EVAL_WORKSPACE_IMAGE!),
+        browserImage: await digest(environment.MUTE_EVAL_BROWSER_IMAGE!),
         pi: pkg.dependencies['@earendil-works/pi-coding-agent'] ?? '',
         node: process.version,
       },

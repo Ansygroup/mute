@@ -46,12 +46,12 @@ test('a size that is not a memory limit is refused instead of guessed', () => {
 });
 
 test('a direct Compose run gets a browser ceiling that turns the session cap on', () => {
-  const options = containerBrowserOptions('/data', 'x64', composeDefault('NOD_BROWSER_MEMORY'));
+  const options = containerBrowserOptions('/data', 'x64', composeDefault('MUTE_BROWSER_MEMORY'));
   assert.equal(options.maxLiveSessions, 2);
   assert.equal(options.evictIdleMs, 15_000);
 });
 
 test('both Compose defaults fit a machine of 8 GB or less', () => {
-  assert.ok(composeDefault('NOD_BROWSER_MEMORY') < 2 * gib);
-  assert.ok(composeDefault('NOD_WORKSPACE_MEMORY') <= 2 * gib);
+  assert.ok(composeDefault('MUTE_BROWSER_MEMORY') < 2 * gib);
+  assert.ok(composeDefault('MUTE_WORKSPACE_MEMORY') <= 2 * gib);
 });

@@ -21,10 +21,10 @@ export function windowsInstallCommand({
 }) {
   const script = [
     "$ErrorActionPreference = 'Stop'",
-    'Wait-Process -Id ([int]$env:NOD_UPDATE_PID) -Timeout 300 -ErrorAction SilentlyContinue',
-    `$installer = Start-Process -FilePath (Join-Path $env:NOD_UPDATE_DIRECTORY 'mute-Setup-x64.exe') -ArgumentList ('/S /D=' + $env:NOD_UPDATE_TARGET) -Wait -PassThru`,
+    'Wait-Process -Id ([int]$env:MUTE_UPDATE_PID) -Timeout 300 -ErrorAction SilentlyContinue',
+    `$installer = Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_DIRECTORY 'mute-Setup-x64.exe') -ArgumentList ('/S /D=' + $env:MUTE_UPDATE_TARGET) -Wait -PassThru`,
     'if ($installer.ExitCode -ne 0) { exit $installer.ExitCode }',
-    "if ($env:NOD_UPDATE_RELAUNCH -eq '1') { Start-Process -FilePath (Join-Path $env:NOD_UPDATE_TARGET 'nod.exe') }",
+    "if ($env:MUTE_UPDATE_RELAUNCH -eq '1') { Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_TARGET 'nod.exe') }",
   ].join('\n');
   return {
     command: win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
@@ -37,10 +37,10 @@ export function windowsInstallCommand({
       Buffer.from(script, 'utf16le').toString('base64'),
     ],
     env: {
-      NOD_UPDATE_PID: String(pid),
-      NOD_UPDATE_DIRECTORY: directory,
-      NOD_UPDATE_TARGET: win32.dirname(appPath),
-      NOD_UPDATE_RELAUNCH: relaunch ? '1' : '0',
+      MUTE_UPDATE_PID: String(pid),
+      MUTE_UPDATE_DIRECTORY: directory,
+      MUTE_UPDATE_TARGET: win32.dirname(appPath),
+      MUTE_UPDATE_RELAUNCH: relaunch ? '1' : '0',
     },
   };
 }
@@ -54,7 +54,7 @@ export function startWindowsInstall(options) {
         '-NoProfile',
         '-NonInteractive',
         '-Command',
-        "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:NOD_UPDATE_POWERSHELL -WindowStyle Hidden -ArgumentList $env:NOD_UPDATE_ARGUMENTS",
+        "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:MUTE_UPDATE_POWERSHELL -WindowStyle Hidden -ArgumentList $env:MUTE_UPDATE_ARGUMENTS",
       ],
       {
         stdio: 'ignore',
@@ -62,8 +62,8 @@ export function startWindowsInstall(options) {
         env: {
           ...process.env,
           ...env,
-          NOD_UPDATE_POWERSHELL: command,
-          NOD_UPDATE_ARGUMENTS: args.join(' '),
+          MUTE_UPDATE_POWERSHELL: command,
+          MUTE_UPDATE_ARGUMENTS: args.join(' '),
         },
       },
     );

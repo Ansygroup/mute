@@ -16,4 +16,4 @@ pnpm run desktop:dev       # unpackaged development run
 pnpm run desktop:build     # app, DMG and runtime pack in dist/desktop
 ```
 
-Set `NOD_DESKTOP_USER_DATA` to a new directory for a fresh development profile.
+Set `MUTE_DESKTOP_USER_DATA` to a new directory for a fresh development profile.

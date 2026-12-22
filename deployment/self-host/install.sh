@@ -3,9 +3,9 @@ set -eu
 cd "$(dirname "$0")"
 umask 077
 case "${1:-}" in '') [ "$#" -eq 0 ] ;; --https) [ "$#" -eq 1 ] ;; *) echo 'Usage: sh install.sh [--https]' >&2; exit 1 ;; esac
-[ "${NOD_ENV_FILE:-.env}" = .env ] || { echo 'Keep configuration in this installation .env; unset NOD_ENV_FILE.' >&2; exit 1; }
-if [ -f .env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?NOD_ENV_FILE[[:space:]]*=' .env; then
-  echo 'Remove NOD_ENV_FILE from .env before installing.' >&2
+[ "${MUTE_ENV_FILE:-.env}" = .env ] || { echo 'Keep configuration in this installation .env; unset MUTE_ENV_FILE.' >&2; exit 1; }
+if [ -f .env ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?MUTE_ENV_FILE[[:space:]]*=' .env; then
+  echo 'Remove MUTE_ENV_FILE from .env before installing.' >&2
   exit 1
 fi
 if command -v sha256sum >/dev/null 2>&1; then
@@ -40,6 +40,6 @@ if [ "${1:-}" = --https ]; then
 else
   docker compose --file compose.yaml --env-file .env up -d --no-build --wait --wait-timeout 180
 fi
-address=$(docker compose --file compose.yaml --env-file .env exec -T server node -p 'process.env.NOD_PUBLIC_URL')
+address=$(docker compose --file compose.yaml --env-file .env exec -T server node -p 'process.env.MUTE_PUBLIC_URL')
 printf 'Mute is ready at %s\n' "$address"
-printf '%s\n' 'Enter NOD_AUTH_TOKEN from the private .env file. For a remote loopback address, open an SSH tunnel first.' "Installed source revision: $revision"
+printf '%s\n' 'Enter MUTE_AUTH_TOKEN from the private .env file. For a remote loopback address, open an SSH tunnel first.' "Installed source revision: $revision"

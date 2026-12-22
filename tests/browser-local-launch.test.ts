@@ -55,7 +55,7 @@ test('both deployments address the same browser namespace', () => {
 test('the bridge socket is the image path unless the deployment names another', () => {
   assert.equal(bridgeSocketPath({}), '/data/control.sock');
   assert.equal(
-    bridgeSocketPath({ NOD_BROWSER_SOCKET: ' /run/mute/control.sock ' }),
+    bridgeSocketPath({ MUTE_BROWSER_SOCKET: ' /run/mute/control.sock ' }),
     '/run/mute/control.sock',
   );
 });

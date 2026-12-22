@@ -7,16 +7,16 @@ sidebar:
 
 This page explains the guard around the [project resume loop](/how-it-works/project-memory/#resuming-work): a daily limit, a stop after repeated failures, a record of every pass, and two kinds of message to you.
 
-The guard exists only when `NOD_PROJECT_RESUME=on`. With the switch off there is no guard, no table and no message.
+The guard exists only when `MUTE_PROJECT_RESUME=on`. With the switch off there is no guard, no table and no message.
 
 ## Limits
 
 | Setting                      | Default | Range  | What it does                                                      |
 | ---------------------------- | ------- | ------ | ----------------------------------------------------------------- |
-| `NOD_LOOP_MAX_TURNS_PER_DAY` | 24      | 1–1000 | Most items the loop starts in any 24 hours.                       |
-| `NOD_LOOP_MAX_FAILURES`      | 3       | 1–20   | Failed items in a row that stop the loop.                         |
-| `NOD_LOOP_HALT_HOURS`        | 6       | 1–72   | How long the loop stays stopped after repeated failures.          |
-| `NOD_LOOP_DIGEST_HOUR`       | 20      | 0–23   | Hour in your time zone after which the daily summary can be sent. |
+| `MUTE_LOOP_MAX_TURNS_PER_DAY` | 24      | 1–1000 | Most items the loop starts in any 24 hours.                       |
+| `MUTE_LOOP_MAX_FAILURES`      | 3       | 1–20   | Failed items in a row that stop the loop.                         |
+| `MUTE_LOOP_HALT_HOURS`        | 6       | 1–72   | How long the loop stays stopped after repeated failures.          |
+| `MUTE_LOOP_DIGEST_HOUR`       | 20      | 0–23   | Hour in your time zone after which the daily summary can be sent. |
 
 A value that is not a whole number in its range uses the default. Mute reads all four once at startup.
 

@@ -45,7 +45,7 @@ export async function draftServerRelease({
   if (
     environment.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
     environment.GITHUB_REF !== 'refs/heads/main' ||
-    environment.NOD_DRAFT_RELEASE !== 'true' ||
+    environment.MUTE_DRAFT_RELEASE !== 'true' ||
     !/^[a-f0-9]{40}$/.test(source || '') ||
     !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository || '') ||
     !/^[1-9][0-9]*$/.test(environment.GITHUB_RUN_ID || '') ||

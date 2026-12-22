@@ -97,10 +97,10 @@ test('local voice provider reports unconfigured without binaries', async () => {
   assert.equal(provider.configured, false);
   assert.equal(provider.transcriptionConfigured, false);
   assert.deepEqual(provider.voices, []);
-  await assert.rejects(provider.synthesize('hi'), { message: /NOD_PIPER_BIN/ });
+  await assert.rejects(provider.synthesize('hi'), { message: /MUTE_PIPER_BIN/ });
   await assert.rejects(
     provider.transcribe!({ bytes: wavBytes([1, 2]), mimeType: 'audio/wav', name: 'a.wav' }),
-    { message: /NOD_WHISPER_CPP_BIN/ },
+    { message: /MUTE_WHISPER_CPP_BIN/ },
   );
 });
 

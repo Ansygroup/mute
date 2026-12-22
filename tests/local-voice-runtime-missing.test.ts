@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-process.env.NOD_ONNX_RUNTIME = 'none';
+process.env.MUTE_ONNX_RUNTIME = 'none';
 
 test('a machine with no runtime refuses in plain words', async () => {
   const { onnxRuntime } = await import('../src/providers/local-tts/runtime.ts');

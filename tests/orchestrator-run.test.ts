@@ -42,7 +42,7 @@ test('each worker leaves its result in a file under its own directory', async ()
       completionTokens: 3,
       summary: `${task.title} finished.`,
     }),
-    env: { NOD_ORCHESTRATOR: 'on' },
+    env: { MUTE_ORCHESTRATOR: 'on' },
   });
   assert.deepEqual(Object.keys(run.files).sort(), ['first', 'second']);
   assert.equal(await readFile(run.files.first!, 'utf8'), 'One finished.\n');
@@ -59,7 +59,7 @@ test('a worker that never succeeds is dropped with its reason in the file', asyn
     run: async () => {
       throw new Error('the provider refused');
     },
-    env: { NOD_ORCHESTRATOR: 'on' },
+    env: { MUTE_ORCHESTRATOR: 'on' },
   });
   assert.equal(run.reports[0]!.status, 'dropped');
   const body = await readFile(run.files.broken!, 'utf8');

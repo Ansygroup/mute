@@ -21,7 +21,7 @@ import { estimateAnthropicRequestUsd } from './spend.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const repository = resolve(here, '../..');
-export const appSource = process.env.NOD_EVAL_SOURCE || repository;
+export const appSource = process.env.MUTE_EVAL_SOURCE || repository;
 
 export async function loadWaitingTurnSql(source: string): Promise<(alias: string) => string> {
   const load = (path: string) =>
@@ -181,8 +181,8 @@ export async function startStack(options: {
   process.env.PGBOSS_SCHEMA = bossSchema;
   const port = await freePort();
   process.env.PORT = String(port);
-  process.env.NOD_PUBLIC_URL = `http://localhost:${port}`;
-  process.env.NOD_DATA_ROOT = join(directory, '.local');
+  process.env.MUTE_PUBLIC_URL = `http://localhost:${port}`;
+  process.env.MUTE_DATA_ROOT = join(directory, '.local');
   process.env.NODE_ENV = 'production';
   process.env.DEV_INSPECTOR = 'true';
   process.env[keyVariables[model.provider]] = model.apiKey;
@@ -229,8 +229,8 @@ export async function startStack(options: {
     await admin.end().catch(() => {});
   }
   try {
-    const workspaceImage = environment.NOD_EVAL_WORKSPACE_IMAGE || 'nod-eval-workspace';
-    const browserImage = environment.NOD_EVAL_BROWSER_IMAGE || 'nod-eval-browser';
+    const workspaceImage = environment.MUTE_EVAL_WORKSPACE_IMAGE || 'nod-eval-workspace';
+    const browserImage = environment.MUTE_EVAL_BROWSER_IMAGE || 'nod-eval-browser';
     for (const image of [workspaceImage, browserImage]) {
       const inspected = await runProcess('docker', [
         'image',
@@ -241,7 +241,7 @@ export async function startStack(options: {
       ]);
       if (inspected.exitCode)
         throw new Error(
-          `Docker image ${image} is missing. Run pnpm run eval:capability doctor --fix, or set NOD_EVAL_WORKSPACE_IMAGE and NOD_EVAL_BROWSER_IMAGE.`,
+          `Docker image ${image} is missing. Run pnpm run eval:capability doctor --fix, or set MUTE_EVAL_WORKSPACE_IMAGE and MUTE_EVAL_BROWSER_IMAGE.`,
         );
     }
     const started = await runProcess('docker', [
