@@ -23,7 +23,7 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
-import { GateRefusal, honestyGate, moneyGate } from './gates.ts';
+import { GateRefusal, hardGates, honestyGate } from './gates.ts';
 import {
   activePermissionRules,
   matchPermissionRule,
@@ -231,7 +231,7 @@ export function createTrust(options: {
      * the caller that already knows about gates, so trust-basis.ts stays free of runtime imports
      * and the decision eval can still load its source.
      */
-    const gatedAsRead = moneyGate(action, args) !== undefined;
+    const gatedAsRead = hardGates(action, args).length > 0;
     const sources = validTrustSources(
       {
         ...words,
