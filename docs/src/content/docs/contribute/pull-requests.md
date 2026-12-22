@@ -65,7 +65,7 @@ Require **Conventional PR title** in the status checks for `main`. In the merge 
 
 ## From merge to release
 
-Merging does not update a running install. This repository publishes no desktop release, so nothing updates itself: a source install picks up a change when its owner pulls and restarts, and a self-hosted server follows the [server update procedure](/deploy/server-operations/).
+Merging does not update a running install. A desktop build ships only when a `mute-v*` tag is pushed, and the app updates itself from this repository's [releases](https://github.com/Ansygroup/mute/releases). A source install picks up a change when its owner pulls and restarts, and a self-hosted server follows the [server update procedure](/deploy/server-operations/).
 
 ## Dependency updates
 
