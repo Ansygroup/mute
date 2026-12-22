@@ -574,7 +574,8 @@ export async function createApp(dependencies: AppDependencies = {}) {
       await pool.query(
         `SELECT t.id,t.source,t.channel,t.status,
                 COALESCE(t.received_at,t.created_at) AS received_at,
-                t.started_at,t.first_token_at,t.first_send_at,
+                t.started_at,t.provider_sent_at,t.provider_first_byte_at,
+                t.first_token_at,t.first_send_at,
                 COALESCE(t.complete_at,t.finished_at) AS complete_at,
                 o.first_output_at
            FROM turns t

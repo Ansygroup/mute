@@ -98,6 +98,11 @@ export async function initializeDatabase() {
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS restart_resumes integer NOT NULL DEFAULT 0;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS received_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_token_at timestamptz;
+    -- When the answer's request left for the provider, and when its headers came back. The gap
+    -- Between them is the network and the provider's own queue, which first_token_at cannot
+    -- Separate from prefill.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS provider_sent_at timestamptz;
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS provider_first_byte_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS first_send_at timestamptz;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS complete_at timestamptz;
     -- What the turn spent, as the provider reported it. Null means the provider did not say,

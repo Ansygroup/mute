@@ -25,7 +25,9 @@ import * as ceiling from '../shared/request-ceiling.ts';
 import { STAGE_AT, compactionStage, type Stage } from '../shared/compaction-stages.ts';
 import { withoutOldestHistory } from '../shared/request-budget.ts';
 import { addTurnUsage } from './turn-usage.ts';
+import { markProviderFirstByte, markProviderSent } from './turn-marks.ts';
 import { currentTurnId, nextCallIndex } from '../shared/turn-scope.ts';
+import { currentPurpose } from '../shared/request-priority.ts';
 
 export type RequestPart = { role: string; characters: number; head: string };
 
@@ -145,17 +147,22 @@ function dropRepeatedPairs(messages: Array<Record<string, unknown>>): {
  * for `127.0.0.1:3000`, which is the gateway's own address.
  */
 export function requestLimitFor(url: string): number {
+  return isLocalUrl(url) ? Number.POSITIVE_INFINITY : REQUEST_HARD_LIMIT;
+}
+
+/** Whether this address is this process, where the body is not a provider's to refuse. */
+function isLocalUrl(url: string): boolean {
   try {
     const { hostname } = new URL(url);
-    if (
+    return (
       hostname === '127.0.0.1' ||
       hostname === 'localhost' ||
       hostname === '::1' ||
       hostname === '[::1]'
-    )
-      return Number.POSITIVE_INFINITY;
-  } catch {}
-  return REQUEST_HARD_LIMIT;
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function fitRequest(body: string, limit = REQUEST_HARD_LIMIT): FittedRequest {
@@ -904,6 +911,11 @@ export function instrumentFetch(
     // Turn: it is never trimmed, never refused for size, and never counts against the request
     // Budget the owner's answer is measured by.
     if (isCacheWarm(body)) return original(input as RequestInfo, init as RequestInit);
+    // The answer's first request is the one the owner waits on, so it carries the turn's two
+    // Provider marks. Internal work is behind it in the same turn and must not claim them.
+    const answerTurn =
+      currentPurpose() === 'answer' && !isLocalUrl(url) ? currentTurnId() : undefined;
+    if (answerTurn) markProviderSent(answerTurn);
     // Every request is held to the compaction stage its size falls in, not only the ones already
     // Over the ceiling: a request at 99% leaves no room for the tool result the turn adds next.
     const fitted = typeof body === 'string' ? compactRequest(body, limit) : undefined;
@@ -980,6 +992,7 @@ export function instrumentFetch(
       lastCallAt.set(provider, Date.now());
     }
     const response = await original(input as never, send as never);
+    if (answerTurn) markProviderFirstByte(answerTurn);
     // A refused call is still a call that happened, and its status is the only thing that says
     // Whether the provider or Mute is the reason: a 429 here is quota, not a broken turn.
     if (facts && !response.ok)
