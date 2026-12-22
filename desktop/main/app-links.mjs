@@ -1,6 +1,6 @@
 // The old nod:// scheme is still registered for one release, so a bookmark or a
-// link in an older release note opens the page it names rather than the app's
-// last page. Both spellings are accepted until the old one is removed.
+// Link in an older release note opens the page it names rather than the app's
+// Last page. Both spellings are accepted until the old one is removed.
 const schemes = ['mute://open', 'nod://open'];
 
 export function appOpenPath(value, pages) {

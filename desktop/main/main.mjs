@@ -50,9 +50,9 @@ import {
 import { createDesktopAnalytics } from './analytics.mjs';
 
 // Same rule as src/shared/env-namespace.mjs: the old NOD_ names are published
-// under their MUTE_ spelling before anything reads the environment. The copy is
-// inline because the engine is staged under Resources/engine, out of reach of a
-// relative import from here.
+// Under their MUTE_ spelling before anything reads the environment. The copy is
+// Inline because the engine is staged under Resources/engine, out of reach of a
+// Relative import from here.
 {
   const oldPrefix = 'NOD_';
   const newPrefix = 'MUTE_';
@@ -145,7 +145,7 @@ const setupURL = 'mute-setup://app/index.html';
 protocol.registerSchemesAsPrivileged([
   { scheme: 'mute-setup', privileges: { standard: true, secure: true } },
   // The old scheme stays registered for one release, so a setup window opened
-  // by an older copy of the app still resolves.
+  // By an older copy of the app still resolves.
   { scheme: 'nod-setup', privileges: { standard: true, secure: true } },
 ]);
 if (app.isPackaged)
