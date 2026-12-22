@@ -418,7 +418,9 @@ export function Chat({
       <p className="welcome-note">{freeEndpointNote}</p>
       <div className="model-setup-actions">
         <Button asChild>
-          <a href="/settings/models">{freeEndpointAction}</a>
+          <a href="/settings/models" data-testid="model-setup-action">
+            {freeEndpointAction}
+          </a>
         </Button>
       </div>
     </div>

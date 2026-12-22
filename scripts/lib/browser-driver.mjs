@@ -616,6 +616,15 @@ export async function openBrowser({
         `${label}: never saw "${needle}". Visible text: ${redact((await visibleText()).slice(0, 500))} Models: ${redact(shape.models)} Regions: ${redact(shape.classes.join(' | '))} Tail: ${redact(shape.tail)}`,
       );
     },
+    async clickSelector(selector) {
+      const clicked = await evaluate(`(() => {
+        const hit = document.querySelector(${JSON.stringify(selector)});
+        if (!hit) return false;
+        hit.click();
+        return true;
+      })()`);
+      if (!clicked) throw new Error(`no control matching ${selector} on screen`);
+    },
     async clickText(label) {
       const clicked = await evaluate(`(() => {
         const wanted = ${JSON.stringify(label)};
