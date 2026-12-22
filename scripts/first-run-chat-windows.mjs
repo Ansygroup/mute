@@ -268,17 +268,28 @@ try {
     }
   };
 
+  // The screen is found by the control, not by its sentence: the copy on it changed once already and
+  // The check then failed on wording rather than on behaviour. The test id is on the button that
+  // Opens Settings > Models; the two labels stay as a fallback for a build that predates it.
   await step('the key screen opens Settings > Models', async () => {
     let openedFrom = '';
-    for (const label of ['Connect a key', 'Open Settings > Models']) {
+    try {
+      await browser.clickSelector('[data-testid="model-setup-action"]');
+      openedFrom = 'the model setup action';
+    } catch {}
+    for (const label of ['Add a key', 'Connect a key', 'Open Settings > Models']) {
+      if (openedFrom) break;
       try {
         await browser.clickText(label);
         openedFrom = label;
         break;
       } catch {}
     }
-    if (!openedFrom) throw new Error('no control named "Connect a key" on the screen');
-    say(`first run: opened Settings > Models from "${openedFrom}"`);
+    if (!openedFrom)
+      throw new Error(
+        'no control with data-testid="model-setup-action" and no control labelled "Add a key", "Connect a key" or "Open Settings > Models" on the screen',
+      );
+    say(`first run: opened Settings > Models from ${openedFrom}`);
   });
 
   await step('Settings > Models offers a connection', () =>
