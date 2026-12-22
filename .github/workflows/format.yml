@@ -1,0 +1,38 @@
+name: format
+
+# `check` skips every docs-only pull request, and its `fast` job is where `format:check` lives, so a
+# Markdown-only change can reach main unformatted — docs/measure.md did — and then redden every pull
+# request whose format check compares against that base. This keeps that one cheap gate running on
+# every change, while the expensive jobs in `check` still skip docs-only work.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: format-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # check-format.mjs diffs against the base commit, so it needs the history.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run format:check
+        env:
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
