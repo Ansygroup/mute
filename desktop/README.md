@@ -3,7 +3,7 @@
 The Electron app packages Mute for Mac, Windows and Linux (Flatpak preview). It starts the server, web app, workspace and browser inside a private virtual machine.
 
 - [Install the desktop app](../docs/src/content/docs/get-started/install-desktop.mdx)
-- [Desktop app internals](../docs/src/content/docs/deploy/desktop-app.mdx): what runs locally, data locations, updates and limits
+- [Where your data lives](../docs/src/content/docs/get-started/install-desktop.mdx): what runs locally, data locations and updates
 - [Desktop releases](../docs/src/content/docs/contribute/desktop-releases.mdx): how a version is built, signed and published
 
 ```sh

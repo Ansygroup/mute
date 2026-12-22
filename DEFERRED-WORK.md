@@ -41,8 +41,19 @@ The in-app Windows updater is stricter than the installer: `stageWindowsUpdate` 
 is not signed by the publisher, so a published unsigned release cannot replace an installed copy.
 Until a signing identity exists, an update means downloading the new installer and running it.
 
-The release guide `docs/src/content/docs/contribute/desktop-releases.mdx`, linked from `AGENTS.md`
-and `desktop/README.md`, is not in the repository.
+## The Windows in-app updater still expects the old asset names
+
+`desktop/main/updates.mjs` reads `release-win32-x64.json` from this repository's releases and hands
+the candidate to `stageWindowsUpdate` in `desktop/runtime/windows.mjs`, which refuses it unless
+`installer.file` is `nod-Setup-x64.exe` and `runtime.file` is `nod-Runtime-win32-x64.tar.gz`. Every
+published release names those files `mute-Setup-x64.exe` and `mute-Runtime-win32-x64.tar.gz`, so the
+staged update throws `The Mute update is invalid.`
+
+The rename has to happen in one change with the packer and the Windows acceptance scripts:
+`desktop/scripts/runtime-pack.mjs`, `desktop/scripts/release-tools.mjs`,
+`desktop/scripts/check-windows.mjs`, `desktop/scripts/check-windows-startup.mjs`,
+`desktop/scripts/check-windows-updates.mjs` and the fixtures in `desktop/test/settings.test.mjs` and
+`desktop/test/runtime-assets.test.mjs` all still use the old names.
 
 ## The initiative layer's separate queue (design D2) - done
 

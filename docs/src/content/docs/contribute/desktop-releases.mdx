@@ -1,0 +1,46 @@
+---
+title: Desktop releases
+description: How a Mute desktop release is built, what its notes say, and where the changelog comes from.
+sidebar:
+  order: 6
+---
+
+A desktop release is one tag, one build and one set of notes that come from history. Nothing in it is written by hand.
+
+## Cut a release
+
+1. Merge the work that should ship. Every change reaches the release through a merged pull request on `main`.
+2. Tag that commit `mute-vX.Y.Z` and push the tag.
+
+```sh title="Terminal"
+git tag mute-v0.10.25
+git push origin mute-v0.10.25
+```
+
+The `windows-build` workflow runs on the tag. It builds the runtime guest on Ubuntu and the app, the transport and the NSIS installer on Windows, installs the built installer on the runner, starts it, quits it and removes it, then publishes the installer, the two-part runtime pack, `release-win32-x64.json` and `SHA256SUMS` to the release for that tag. There is no macOS build and no Flatpak bundle yet.
+
+## What the notes say
+
+The release body is generated on the tag, not typed. `scripts/release-notes.mjs` reads the commits and merged pull requests between the previous `mute-v*` tag and this one, groups them as features, fixes, performance, documentation, maintenance and breaking changes, links each one to its pull request (or to the commit when it has none), and ends with a comparison link and the source commit. The workflow prepends the download instructions, so the published body is the notes plus how to install.
+
+To see the entry a tag would produce, without publishing anything:
+
+```sh title="Terminal"
+node scripts/release-notes.mjs --version 0.10.25
+```
+
+A squash merge puts the pull request number in the commit subject, which is how a commit becomes a pull request link. A commit merged another way is linked as a commit. Write a subject in the `type(scope): summary` form and it lands in the right group; anything else lands in "Other changes".
+
+## The changelog file
+
+`desktop/CHANGELOG.md` holds the same entries. Write the entry for a release into it with `--write`, which puts the new section at the top and refuses a version that is already there:
+
+```sh title="Terminal"
+node scripts/release-notes.mjs --version 0.10.25 --write
+```
+
+The entries from 0.10.7 to 0.10.24 were reconstructed after the fact from the commit and pull request ranges between their tags, because those releases were published with a body that named only their source commit. Each of those entries says so and links the range it was built from. Nothing older is reconstructed: the entries below them are the history of the project Mute started from, unchanged.
+
+## Signing
+
+Published builds are unsigned. `signing.mode` in the release manifest is `unsigned`, Windows shows its SmartScreen warning the first time the installer runs, and the in-app updater refuses an unsigned build, so an update today means running the new installer. `deployment/release/install.ps1` installs an unsigned release after checking every file against the manifest's SHA-256 hashes. A signing identity of this project's own is still outstanding; when it exists, its certificate hash is pinned in `deployment/release/signing.txt` and the manifest names `artifact-signing`.

@@ -57,6 +57,13 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      # The release body is built from the commits and merged pull requests between the previous
+      # tag and this one, so a tag build needs the tags and the history behind them. A pull
+      # request build never reads them.
+      - name: Fetch the history the release notes read
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: git fetch --unshallow --tags origin
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -179,28 +186,30 @@ jobs:
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
           retention-days: 14
+      - name: Write the release body from what changed since the last tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          tag='${{ github.ref_name }}'
+          node scripts/release-notes.mjs --version "${tag#mute-v}" --source "$GITHUB_SHA" --date "$(date -u +%F)" > release-notes.md
+          {
+            printf 'Mute for Windows x64, built from %s.\n\n' "$GITHUB_SHA"
+            printf 'Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.\n\n'
+            printf 'The runtime is 3 GB, and GitHub caps one release file at 2 GB, so it comes in two parts: `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`. Download the installer and both parts into the same folder, then run the installer. It joins the parts itself and deletes nothing you downloaded.\n\n'
+            printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the installer and the runtime pack.\n\n'
+            cat release-notes.md
+          } > release-body.md
+          head -60 release-body.md
       - uses: softprops/action-gh-release@v2
         if: github.ref_type == 'tag'
         with:
+          body_path: release-body.md
           files: |
             dist/windows/mute-Setup-x64.exe
             dist/windows/mute-Runtime-win32-x64.tar.gz.part1
             dist/windows/mute-Runtime-win32-x64.tar.gz.part2
             dist/windows/SHA256SUMS
             dist/windows/release-win32-x64.json
-          body: |
-            Mute for Windows x64, built from ${{ github.sha }}.
-
-            Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.
-
-            The runtime is 3 GB, and GitHub caps one release file at 2 GB, so it comes in two parts:
-            `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`. Download the installer and both
-            parts into the same folder, then run the installer. It joins the parts itself and
-            deletes nothing you downloaded.
-
-            Next: the installer will fetch the runtime on first run, so this becomes one download.
-
-            The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the
-            first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the
-            installer and the runtime pack.
           fail_on_unmatched_files: true
