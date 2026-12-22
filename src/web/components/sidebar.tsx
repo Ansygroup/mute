@@ -50,6 +50,8 @@ export function Sidebar({
   ]
     .filter(Boolean)
     .join(', ');
+  // Rtl-exempt: a lone ellipsis has no direction.
+  const pendingBadge = '…';
   const unreadBadge =
     unreadCount || unreadPending ? (
       <span className="chat-unread-badge" aria-hidden="true">
@@ -58,7 +60,7 @@ export function Sidebar({
           : unreadPending
             ? unreadCount
               ? `${unreadCount}+`
-              : '…' /* rtl-exempt: a lone ellipsis has no direction */
+              : pendingBadge
             : unreadCount}
       </span>
     ) : null;

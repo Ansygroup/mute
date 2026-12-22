@@ -100,7 +100,9 @@ for (const file of COPY_FILES) {
     // Not copy, and is left alone.
     const copy = /(['"`])[^'"`]*…[^'"`]*\1|>[^<>{}]*…/.test(line);
     if (!copy) return;
-    if (copyExempt.test(line)) return;
+    // An exemption may sit on the line itself or on the line above it, so the marker can be a
+    // Comment of its own where the linter refuses one inline with code.
+    if (copyExempt.test(line) || /rtl-exempt/i.test(lines[index - 1] ?? '')) return;
     findings.push({
       file,
       line: index + 1,

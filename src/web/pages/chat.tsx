@@ -243,9 +243,11 @@ function TaskCards({
   const card = (task: SuggestedTask, index: number) => {
     const state = status(task);
     const connection = connections.find((entry) => entry.slug === task.source);
+    // Rtl-exempt: rendered inside <bdi dir="ltr">.
+    const workingLabel = 'On it…';
     const label =
       state === 'working'
-        ? 'On it…' /* rtl-exempt: rendered inside <bdi dir="ltr"> */
+        ? workingLabel
         : state === 'needs_you'
           ? 'Waiting for you'
           : state === 'waiting'
