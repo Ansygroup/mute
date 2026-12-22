@@ -4848,8 +4848,15 @@ describe('model connections', { skip: !process.env.TEST_DATABASE_URL }, () => {
     await freeGoogle.addKey('mistral', 'fixture-mistral-key');
     assert.equal(freeGoogle.view().selection?.modelId, 'gemini-3.8-flash');
     const bedrock = await f.create('fixture-bedrock-default', backend);
-    await bedrock.addKey('amazon-bedrock', 'fixture-bedrock-key', { region: 'eu-west-1' });
-    assert.equal(bedrock.view().selection, null);
+    const bedrockConnection = await bedrock.addKey('amazon-bedrock', 'fixture-bedrock-key', {
+      region: 'eu-west-1',
+    });
+    /* Bedrock publishes no default when it lists more than one model, and its free tier does not
+       Train on what it receives, so a pasted key lands on the strongest model the connection offers
+       Rather than leaving the person on "it uses no model yet" (run 50936367051, 0.10.22). The
+       Assertion here used to be null, which is the behaviour the owner's item 5 names as the bug. */
+    assert.equal(bedrock.view().selection?.connectionId, bedrockConnection);
+    assert.ok(bedrock.view().selection?.modelId);
     const explicit = await f.create('fixture-explicit-default', backend, {
       provider: 'google',
       model: 'fixture-unavailable-model',
