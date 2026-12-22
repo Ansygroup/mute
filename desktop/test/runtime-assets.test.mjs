@@ -1883,7 +1883,11 @@ test('all four checked bundles publish together as one regular Mute release', as
         bytes: installer.length,
         sha256: f.digest(installer),
       },
-      runtime: { file: 'mute-Runtime-win32-x64.tar.gz', bytes: pack.length, sha256: f.digest(pack) },
+      runtime: {
+        file: 'mute-Runtime-win32-x64.tar.gz',
+        bytes: pack.length,
+        sha256: f.digest(pack),
+      },
     };
     await writeFile(join(windows, win.installer.file), installer);
     await writeFile(join(windows, win.runtime.file), pack);
@@ -2151,7 +2155,9 @@ test('a reused Windows runtime must match its published manifest and asset diges
         },
       ],
     };
-    state.contents[`mute-v0.0.9/${name}`] = Buffer.from(JSON.stringify(manifest)).toString('base64');
+    state.contents[`mute-v0.0.9/${name}`] = Buffer.from(JSON.stringify(manifest)).toString(
+      'base64',
+    );
     state.contents['mute-v0.0.9/mute-Runtime-win32-x64.tar.gz'] = bytes.toString('base64');
     await f.writeState(state);
   };

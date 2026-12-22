@@ -39,8 +39,8 @@ Mute also tells you what it couldn't confirm, here the current balance and the s
 
 Reply to the nudge, or just mention it. Mute finds the matching draft.
 
-| You say              | What happens                                                                 |
-| -------------------- | ---------------------------------------------------------------------------- |
+| You say              | What happens                                                                  |
+| -------------------- | ----------------------------------------------------------------------------- |
 | "Show me"            | Mute shows the full draft in chat, with what still needs checking.            |
 | "Send it"            | Mute starts normal work. The trust check decides whether your words cover it. |
 | "Remind me tonight"  | Mute snoozes it until then.                                                   |

@@ -1098,13 +1098,16 @@ async function draftAll({ stageOnly = false } = {}) {
   const installers = join(root, '.local/desktop-release-installers');
   await mkdir(installers, { recursive: true });
   await copyFile(join(root, 'deployment/release/install.sh'), join(installers, 'mute-install.sh'));
-  await copyFile(join(root, 'deployment/release/install.ps1'), join(installers, 'mute-install.ps1'));
+  await copyFile(
+    join(root, 'deployment/release/install.ps1'),
+    join(installers, 'mute-install.ps1'),
+  );
   const files = [
     ...appFiles.values(),
     ...linuxFiles,
     linuxRuntimeArchive,
-    ...['mute-Setup-x64.exe', 'mute-Runtime-win32-x64.tar.gz', 'release-win32-x64.json'].map((name) =>
-      join(windows, name),
+    ...['mute-Setup-x64.exe', 'mute-Runtime-win32-x64.tar.gz', 'release-win32-x64.json'].map(
+      (name) => join(windows, name),
     ),
     sum,
     windowsManifest,

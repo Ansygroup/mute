@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
-import {
-  WINDOWS_INSTALLER_FILE,
-  WINDOWS_RUNTIME_FILE,
-} from '../../src/shared/windows-release.mjs';
+import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import {
@@ -43,13 +40,19 @@ try {
   await writeFile(join(foreign, 'keep.txt'), 'synthetic user file');
   await assert.rejects(
     run(join(output, WINDOWS_INSTALLER_FILE), ['/S', `/D=${foreign}`], { timeout: 60_000 }),
-    { message: new RegExp(`^${WINDOWS_INSTALLER_FILE.replaceAll('.', '\\.')} failed \\([12]\\)\\.$`) },
+    {
+      message: new RegExp(
+        `^${WINDOWS_INSTALLER_FILE.replaceAll('.', '\\.')} failed \\([12]\\)\\.$`,
+      ),
+    },
   );
   assert.deepEqual(await readdir(foreign), ['keep.txt']);
   assert.equal(await readFile(join(foreign, 'keep.txt'), 'utf8'), 'synthetic user file');
   console.log('Installing the Windows app without its runtime file.');
   await copyFile(join(output, WINDOWS_INSTALLER_FILE), join(alone, WINDOWS_INSTALLER_FILE));
-  await run(join(alone, WINDOWS_INSTALLER_FILE), ['/S', `/D=${installation}`], { timeout: 600_000 });
+  await run(join(alone, WINDOWS_INSTALLER_FILE), ['/S', `/D=${installation}`], {
+    timeout: 600_000,
+  });
   const application = join(installation, 'nod.exe');
   const engine = join(installation, 'resources/engine');
   const archive = join(engine, 'windows-runtime/guest.tar.gz');
@@ -285,12 +288,9 @@ if (process.env.WORKSPACE_CONTAINER) {
           resourcesPath: engine,
           computerDirectory: elsewhere,
           onStatus: (value) => value.phase === 'downloading' || console.log(value.message),
-          resolveDownloadUrl: async () =>
-            `https://runtime.example.invalid/${WINDOWS_RUNTIME_FILE}`,
+          resolveDownloadUrl: async () => `https://runtime.example.invalid/${WINDOWS_RUNTIME_FILE}`,
           fetch: async () =>
-            new Response(
-              Readable.toWeb(createReadStream(join(output, WINDOWS_RUNTIME_FILE))),
-            ),
+            new Response(Readable.toWeb(createReadStream(join(output, WINDOWS_RUNTIME_FILE)))),
         },
         () => {},
       );
@@ -548,7 +548,9 @@ if (process.env.WORKSPACE_CONTAINER) {
     `PostgreSQL is still running from the installation:\n${leftover}`,
   );
   console.log('Checking that an update installs its runtime file.');
-  await run(join(output, WINDOWS_INSTALLER_FILE), ['/S', `/D=${installation}`], { timeout: 600_000 });
+  await run(join(output, WINDOWS_INSTALLER_FILE), ['/S', `/D=${installation}`], {
+    timeout: 600_000,
+  });
   const { guest } = JSON.parse(
     await readFile(join(engine, 'windows-runtime/manifest.json'), 'utf8'),
   );

@@ -4,10 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import {
-  WINDOWS_INSTALLER_FILE,
-  WINDOWS_RUNTIME_FILE,
-} from '../../src/shared/windows-release.mjs';
+import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
 import { stageWindowsUpdate } from '../runtime/windows.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');

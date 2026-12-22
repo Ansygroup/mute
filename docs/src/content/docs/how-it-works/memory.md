@@ -107,9 +107,9 @@ flowchart LR
 
 This is one call to the memory model per save, about $0.0002 with GPT-6 Luna, made again once if its answer can't be read. If the model is unreachable or its answer still can't be read, nothing is saved and Pi gets the reason.
 
-| Action           | What the server requires                                                                                                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `memory_learn`   | Work the owner started, in chat or a task, with an owner message. Every message it reads is the owner's own, and every note cites one.                                                          |
+| Action           | What the server requires                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `memory_learn`   | Work the owner started, in chat or a task, with an owner message. Every message it reads is the owner's own, and every note cites one.                                                           |
 | `memory_forget`  | A turn started by an owner message, and the [trust check](/trust/approvals/): unless the owner's words ask to forget that note, Mute asks first. It deletes the entry and its archived versions. |
 | `memory_control` | The complete current owner message, quoted, and the trust check: unless it asks to stop, resume or clear memory, Mute asks first. Clearing also needs a turn started by an owner message.        |
 

@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict';
-import {
-  WINDOWS_INSTALLER_FILE,
-  WINDOWS_RUNTIME_FILE,
-} from '../../src/shared/windows-release.mjs';
+import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, createPublicKey, randomBytes, randomUUID, verify } from 'node:crypto';
 import {
