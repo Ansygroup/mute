@@ -8,8 +8,10 @@ export async function copyEngineSource({ root, target, platform = 'darwin' }) {
     'src',
     'docs/src/content/docs',
     'dist/web',
-    'LICENSE',
-    'NOTICE',
+    // #1070 moved the Apache text to LICENSES/Apache-2.0.txt and NOTICE to
+    // THIRD-PARTY-NOTICES.md, and the Windows build stopped with ENOENT on LICENSE.
+    'LICENSES',
+    'THIRD-PARTY-NOTICES.md',
     'desktop/main/engine.mjs',
     'desktop/main/feedback.mjs',
     'desktop/main/system-certificates.mjs',
