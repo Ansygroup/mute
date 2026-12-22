@@ -1,14 +1,14 @@
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
-  # This installer serves this repository and nothing else. Mute has no published release of its
-  # Own yet, so the lookup below fails closed with a plain message instead of reaching for an
+  # This installer serves this repository and nothing else. The lookup below fails closed with a
+  # plain message instead of reaching for an upstream build.
   #
   # FIRST-RELEASE TASK: the signer check below compares the installer's certificate hash with the
   # Hash the release manifest names, so it carries no vendor name. The package-name check still
   # Carries the app's current id and moves with the app.
   $releases = 'https://github.com/Ansygroup/mute/releases'
-  $files = [ordered]@{ installer = 'nod-Setup-x64.exe'; runtime = 'nod-Runtime-win32-x64.tar.gz' }
+  $files = [ordered]@{ installer = 'mute-Setup-x64.exe'; runtime = 'mute-Runtime-win32-x64.tar.gz' }
 
   $windows = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue
   $processor = Get-CimInstance -ClassName Win32_Processor -Property Architecture | Select-Object -First 1
@@ -35,12 +35,12 @@
   $locations = @($location)
   if ($locations.Count -ne 1 -or -not $locations[0]) { throw 'The Mute release metadata is invalid.' }
   $targetUrl = [Uri]$locations[0]
-  $match = [regex]::Match($targetUrl.AbsolutePath, '^/Ansygroup/mute/releases/download/(nod-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))/release-win32-x64\.json$')
+  $match = [regex]::Match($targetUrl.AbsolutePath, '^/Ansygroup/mute/releases/download/(mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*))/release-win32-x64\.json$')
   if ([int]$redirect.StatusCode -ne 302 -or $targetUrl.Scheme -ne 'https' -or $targetUrl.Host -ne 'github.com' -or $targetUrl.Port -ne 443 -or $targetUrl.UserInfo -or $targetUrl.Query -or $targetUrl.Fragment -or -not $match.Success -or $match.Groups[1].Value.Length -gt 70) {
     throw 'The Mute release metadata is invalid.'
   }
   $tag = $match.Groups[1].Value
-  $version = $tag.Substring(5)
+  $version = $tag.Substring(6)
   $response = Invoke-WebRequest -Uri "$releases/download/$tag/release-win32-x64.json" -UseBasicParsing
   if ($response.RawContentStream.Length -gt 2097152) { throw 'The Mute release metadata is too large.' }
   $manifest = [Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) | ConvertFrom-Json
@@ -79,7 +79,36 @@
       $entry = $manifest.$key
       $path = Join-Path $directory $files[$key]
       Write-Host "Downloading $($files[$key])..."
-      Invoke-WebRequest -Uri "$assets$($files[$key])" -OutFile $path -UseBasicParsing
+      try {
+        Invoke-WebRequest -Uri "$assets$($files[$key])" -OutFile $path -UseBasicParsing
+      } catch {
+        if ($key -ne 'runtime') { throw }
+        # A release asset is capped at 2 GiB and the runtime pack is about 3 GB, so a release
+        # publishes the runtime in parts, part1 first, until one is missing. Join them in order.
+        $joined = [IO.File]::Create($path)
+        $buffer = New-Object byte[] (1048576)
+        try {
+          for ($index = 1; ; $index += 1) {
+            $part = Join-Path $directory "$($files[$key]).part$index"
+            try {
+              Invoke-WebRequest -Uri "$assets$($files[$key]).part$index" -OutFile $part -UseBasicParsing
+            } catch {
+              Remove-Item -LiteralPath $part -Force -ErrorAction SilentlyContinue
+              break
+            }
+            $source = [IO.File]::OpenRead($part)
+            try {
+              while (($read = $source.Read($buffer, 0, $buffer.Length)) -gt 0) { $joined.Write($buffer, 0, $read) }
+            } finally {
+              $source.Close()
+              Remove-Item -LiteralPath $part -Force
+            }
+          }
+        } finally {
+          $joined.Close()
+        }
+        if ((Get-Item -LiteralPath $path).Length -lt 1) { throw "$($files[$key]) failed its integrity check. Run this command again." }
+      }
       if ((Get-Item -LiteralPath $path).Length -ne [long]$entry.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.sha256) {
         throw "$($files[$key]) failed its integrity check. Run this command again."
       }

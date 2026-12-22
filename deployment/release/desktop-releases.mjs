@@ -48,8 +48,8 @@ export function checkRequest(input) {
   if (
     keys === 'tag' &&
     !queryKeys &&
-    params.tag.startsWith('nod-v') &&
-    version.test(params.tag.slice(5))
+    params.tag.startsWith('mute-v') &&
+    version.test(params.tag.slice(6))
   )
     return { operation: 'metadata', tag: params.tag, apiUrl: `${api}/tags/${params.tag}` };
   if (!id(params.releaseId)) return invalid();
@@ -90,20 +90,20 @@ export function releaseResponse(pages, request, baseUrl) {
   const desktopTag = (tag) =>
     typeof tag === 'string' &&
     tag.length < 140 &&
-    tag.startsWith('nod-v') &&
-    versionPattern.test(tag.slice(5));
+    tag.startsWith('mute-v') &&
+    versionPattern.test(tag.slice(6));
   const positive = (value) => Number.isSafeInteger(value) && value > 0;
   const allowed = (name) =>
     [
       'release.json',
       'runtime-release.json',
       'update.json',
-      'nod-arm64.dmg',
-      'nod-arm64.zip',
-      'nod-x64.dmg',
-      'nod-x64.zip',
-      'nod-Setup-x64.exe',
-      'nod-Runtime-win32-x64.tar.gz',
+      'mute-arm64.dmg',
+      'mute-arm64.zip',
+      'mute-x64.dmg',
+      'mute-x64.zip',
+      'mute-Setup-x64.exe',
+      'mute-Runtime-win32-x64.tar.gz',
       'release-darwin-x64.json',
       'runtime-release-darwin-x64.json',
       'update-darwin-x64.json',
@@ -115,7 +115,7 @@ export function releaseResponse(pages, request, baseUrl) {
       'CHANGELOG.md',
     ].includes(name) ||
     /^runtime-darwin-(arm64|x64)-[a-f0-9]{64}\.json$/.test(name) ||
-    /^nod-Runtime-darwin-(arm64|x64)-[a-f0-9]{12}\.tar\.gz$/.test(name);
+    /^mute-Runtime-darwin-(arm64|x64)-[a-f0-9]{12}\.tar\.gz$/.test(name);
   const normalize = (release) => {
     if (
       !release ||
@@ -210,7 +210,7 @@ export function releaseResponse(pages, request, baseUrl) {
       if (request.operation === 'list') return { status: 200, body: releases };
       const latest = releases
         .filter((release) => desktopTag(release.tag_name))
-        .sort((a, b) => compare(b.tag_name.slice(5), a.tag_name.slice(5)))[0];
+        .sort((a, b) => compare(b.tag_name.slice(6), a.tag_name.slice(6)))[0];
       if (!latest) return missing();
       const file = (asset) => ({
         url: asset.url,
@@ -219,8 +219,8 @@ export function releaseResponse(pages, request, baseUrl) {
       });
       if (request.platform === 'win32-x64') {
         const [installer, runtime, manifest] = [
-          'nod-Setup-x64.exe',
-          'nod-Runtime-win32-x64.tar.gz',
+          'mute-Setup-x64.exe',
+          'mute-Runtime-win32-x64.tar.gz',
           'release-win32-x64.json',
         ].map((name) => latest.assets.find((asset) => asset.name === name));
         if (!installer || !runtime || !manifest || manifest.size > 2 * 1024 * 1024)
@@ -229,7 +229,7 @@ export function releaseResponse(pages, request, baseUrl) {
           status: 200,
           body: {
             schema: 1,
-            version: latest.tag_name.slice(5),
+            version: latest.tag_name.slice(6),
             releaseId: latest.id,
             installer: file(installer),
             runtime: file(runtime),
@@ -238,7 +238,7 @@ export function releaseResponse(pages, request, baseUrl) {
         };
       }
       const arch = request.platform === 'darwin-x64' ? 'x64' : 'arm64';
-      const disk = latest.assets.find((asset) => asset.name === `nod-${arch}.dmg`);
+      const disk = latest.assets.find((asset) => asset.name === `mute-${arch}.dmg`);
       const manifest = latest.assets.find(
         (asset) => asset.name === (arch === 'x64' ? 'release-darwin-x64.json' : 'release.json'),
       );
@@ -247,7 +247,7 @@ export function releaseResponse(pages, request, baseUrl) {
         status: 200,
         body: {
           schema: 1,
-          version: latest.tag_name.slice(5),
+          version: latest.tag_name.slice(6),
           releaseId: latest.id,
           disk: file(disk),
           manifestUrl: manifest.url,
@@ -279,16 +279,16 @@ export function releaseResponse(pages, request, baseUrl) {
     if (
       request.operation !== 'feed' ||
       !desktopTag(release.tag_name) ||
-      asset.name !== `nod-${request.platform === 'darwin-x64' ? 'x64' : 'arm64'}.zip`
+      asset.name !== `mute-${request.platform === 'darwin-x64' ? 'x64' : 'arm64'}.zip`
     )
       return missing();
-    const version = release.tag_name.slice(5);
+    const version = release.tag_name.slice(6);
     if (compare(version, request.currentVersion) <= 0) return { status: 204, body: '' };
     return {
       status: 200,
       body: {
         url: asset.browser_download_url,
-        name: `nod ${version}`,
+        name: `Mute ${version}`,
         pub_date: release.published_at,
       },
     };

@@ -38,6 +38,8 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/index.ts` — the process entry: config, adapters, listen. Ask: what runs at boot? §1
 - `src/server/composition.ts` — the only place that picks providers and builds services and routes. Ask: which provider is selected, and where services are wired? §1
 - `src/server/db.ts` — the pool and the schema. Ask: which table holds a fact? §1
+- `src/server/env.ts` — the one place a process applies the environment namespace, before any setting is read. Ask: which name does a setting answer to? §1
+- `src/shared/env-namespace.mjs` — `MUTE_*` and `NOD_*` as two names for one setting, the supported one winning, one warning per old name. Ask: does `MUTE_VAULT_KEY` set what `NOD_VAULT_KEY` did? §1
 - `src/server/app.ts` — the Fastify app under /api. Ask: where a route lives? §2
 - `src/server/access.ts` — owner key, bootstrap and exempt paths. Ask: how a request is authenticated? §2
 - `src/server/thread.ts` — the turn loop: queue, lease, drain, cancel. Ask: what happens to a message after it arrives? §3
