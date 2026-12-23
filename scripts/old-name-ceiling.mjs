@@ -55,8 +55,18 @@ export function compare(measured, allowed) {
       raised.push({ path, count, allowed: entry.count, why: 'over its number' });
   }
   const stale = [...allowed.keys()].filter((path) => !counts.has(path));
+  // A required entry may not fall. The licence, the attribution and the provenance files are listed so
+  // that deleting them fails the build rather than tidying the allowlist: a file that drops to zero is
+  // stale for copy, and a hole in the licence for anything marked required.
+  const dropped = [...allowed.values()]
+    .filter((entry) => entry.required && (counts.get(entry.path) ?? 0) < entry.count)
+    .map((entry) => ({
+      path: entry.path,
+      count: counts.get(entry.path) ?? 0,
+      allowed: entry.count,
+    }));
   const permitted = [...allowed.values()].reduce((total, entry) => total + entry.count, 0);
-  return { raised, stale, permitted, count: measured.count };
+  return { raised, stale, dropped, permitted, count: measured.count };
 }
 
 /** A throwaway repository holding one occurrence that no allowlist can permit. */
@@ -70,15 +80,32 @@ function selfCheck() {
   execFileSync('git', ['add', '-A'], { cwd: root });
 
   const measured = measure({ root });
+  const listed = new Map([['sample.md', { path: 'sample.md', count: 1, reason: 'test' }]]);
   const refused = compare(measured, new Map()).raised.length === 1;
-  const permitted =
-    compare(measured, new Map([['sample.md', { path: 'sample.md', count: 1, reason: 'test' }]]))
-      .raised.length === 0;
-  if (!refused || !permitted) {
-    console.error('ceiling: the gate does not refuse an unlisted occurrence, so it is not a gate.');
+  const permitted = compare(measured, listed).raised.length === 0;
+  // The second case: a required file that falls below its number. Same tree, the occurrence deleted.
+  writeFileSync(join(root, 'sample.md'), 'the upstream repository is named elsewhere\n');
+  execFileSync('git', ['add', '-A'], { cwd: root });
+  execFileSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', 'second'], {
+    cwd: root,
+  });
+  const emptied = measure({ root });
+  const tolerated = compare(emptied, listed).dropped.length === 0;
+  const held =
+    compare(
+      emptied,
+      new Map([['sample.md', { path: 'sample.md', count: 1, required: true, reason: 'test' }]]),
+    ).dropped.length === 1;
+  if (!refused || !permitted || !tolerated || !held) {
+    console.error(
+      'ceiling: the gate does not refuse an unlisted occurrence, or a required file falling below\n' +
+        'its number, so it is not a gate.',
+    );
     process.exit(1);
   }
-  console.log('ceiling: the gate refuses an unlisted occurrence and permits a listed one.');
+  console.log(
+    'ceiling: the gate refuses an unlisted occurrence and a required file falling below its number.',
+  );
 }
 
 function main() {
@@ -98,8 +125,12 @@ function main() {
   }
 
   const measured = measure({ root: repositoryRoot() });
-  const { raised, stale, permitted, count } = compare(measured, allowed);
+  const { raised, stale, dropped, permitted, count } = compare(measured, allowed);
 
+  for (const item of dropped)
+    console.error(
+      `ceiling: ${item.path} is required and holds ${item.count} where it must hold ${item.allowed}.`,
+    );
   for (const item of raised)
     console.error(
       `ceiling: ${item.path} holds ${item.count}, ${item.why} (${item.allowed} allowed).`,
@@ -112,7 +143,7 @@ function main() {
     `ceiling: ${count} occurrences, ${permitted} permitted across ${allowed.size} files.`,
   );
 
-  if (raised.length) {
+  if (raised.length || dropped.length) {
     console.error(
       'ceiling: the old name may not grow. Rename the occurrence, or add the file to\n' +
         'scripts/old-name-allowlist.json with the reason it has to stay.',

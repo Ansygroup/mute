@@ -107,7 +107,8 @@
   {
     "path": "README.md",
     "count": 3,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   },
   {
     "path": "SECURITY.md",
@@ -117,12 +118,14 @@
   {
     "path": "THIRD-PARTY-NOTICES.md",
     "count": 4,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   },
   {
     "path": "UPSTREAM.md",
     "count": 3,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   },
   {
     "path": "compose.yaml",
@@ -227,7 +230,8 @@
   {
     "path": "desktop/CHANGELOG.md",
     "count": 1151,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   },
   {
     "path": "desktop/flatpak/io.mute.mute.desktop",
@@ -622,12 +626,14 @@
   {
     "path": "docs/upstream-sync.md",
     "count": 4,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   },
   {
     "path": "docs/upstream.md",
     "count": 5,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   },
   {
     "path": "evals/src/capture.ts",
