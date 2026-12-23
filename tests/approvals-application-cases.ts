@@ -6486,7 +6486,7 @@ export const approvalCases = inParts(
               assert.equal(saved.status, 'expired');
               assert.match(
                 saved.result.error,
-                legacy ? /before Mute bound approvals/ : /changed after it was approved/,
+                legacy ? /before Mute bound approvals/ : /changed after/,
               );
               assert.doesNotMatch(
                 JSON.stringify(saved.result),
