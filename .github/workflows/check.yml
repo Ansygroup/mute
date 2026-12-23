@@ -149,20 +149,57 @@ jobs:
           name: test-results-${{ matrix.shard }}
           path: test-results.tap
           if-no-files-found: warn
+
+  # The three suites that are not shard work: the eval harness, the shell tests and the perf report.
+  # They rode inside shard 1 until 2026-12-23, and that is why shard 1 was always the job that
+  # finished last: measured on three runs it took 417, 380 and 340 seconds against 306 to 359 for the
+  # other two. Compensating with a handicap was tried first and did not hold (398 against 323 and 230
+  # on the first run after it), so the cause is removed instead of paid down: this job runs beside
+  # the shards, which makes the critical path the longer of the two rather than shard 1 plus these.
+  # A red now names this suite rather than "shard 1", which is what hid the imbalance.
+  #
+  # It keeps the Postgres service the shard had. None of these three steps sets TEST_DATABASE_URL and
+  # the eval harness comment says it needs no database, but `perf-report.mjs` boots the app and
+  # nothing here proves it does not reach for the default, so the service stays rather than finding
+  # out in CI.
+  check-extras-suite:
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: nod
+          POSTGRES_PASSWORD: nod_ci
+          POSTGRES_DB: nod_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nod -d nod_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Eval harness tests
         # These ran nowhere: `tests/*.test.ts` does not cover evals/, so a break there
-        # reached main unseen. They need no database and no Docker, so one shard runs them.
-        if: matrix.shard == 1
+        # reached main unseen.
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=eval-results.tap evals/tests/*.test.ts
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' eval-results.tap
-
       - name: Shell tests
-        if: matrix.shard == 1
         env:
           JOBS: '2'
         run: bash scripts/test-parallel.sh
-      - if: matrix.shard == 1
+      - name: Perf report
         run: node scripts/perf-report.mjs --runs 1
 
   # The shard job runs tests/*.test.ts and nothing else (scripts/test-shard.ts reads that one
@@ -199,7 +236,8 @@ jobs:
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
-  # The single context a merge waits on. The shards report under `check-shard (n/3)`, and this job
+  # The single context a merge waits on. The shards report under `check-shard (n/3)`, the eval
+  # harness, shell tests and perf report under `check-extras-suite`, and this job
   # keeps the name main already reads, so nothing outside this file has to change: it fails when
   # any shard failed, and a failed job stops the merge. `if: always()` is what makes that true.
   # Without it a failed shard would skip this job, and a skipped check counts as acceptable, so a
@@ -217,7 +255,7 @@ jobs:
   # without a measured baseline would put a number nobody has ever taken in front of a merge gate.
   check:
     if: always()
-    needs: [fast, check-shard, check-extras, check-live, check-voice]
+    needs: [fast, check-shard, check-extras, check-extras-suite, check-live, check-voice]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -254,12 +292,14 @@ jobs:
           FAST: ${{ needs.fast.result }}
           SHARDS: ${{ needs.check-shard.result }}
           EXTRAS: ${{ needs.check-extras.result }}
+          SUITE: ${{ needs.check-extras-suite.result }}
           LIVE: ${{ needs.check-live.result }}
           VOICE: ${{ needs.check-voice.result }}
         run: |
           echo "fast: $FAST"
           echo "check-shard: $SHARDS"
           echo "check-extras: $EXTRAS"
+          echo "check-extras-suite: $SUITE"
           echo "check-live: $LIVE"
           echo "check-voice: $VOICE"
           # A job GitHub cancelled is not a job that failed: a run superseded by a newer push, or a
@@ -277,7 +317,7 @@ jobs:
               *) fail "fast did not pass ($FAST), so the shards and the live tests did not run" ;;
             esac
           fi
-          for pair in "shard:$SHARDS" "extras:$EXTRAS" "live:$LIVE" "voice:$VOICE"; do
+          for pair in "shard:$SHARDS" "extras:$EXTRAS" "the extras suite:$SUITE" "live:$LIVE" "voice:$VOICE"; do
             name="${pair%%:*}"; result="${pair#*:}"
             case "$result" in
               success) ;;

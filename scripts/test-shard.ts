@@ -15,27 +15,9 @@ export interface TestFile {
   bytes: number;
 }
 
-/**
- * Shard 1 carries the eval harness, the shell tests and the perf report on top of its share of the
- * database suite, and the deal below only knows about test files. Measured 2026-12-23 on the three
- * successful check runs that finished before 14:30Z: shard 1 ran 417, 380 and 340 seconds against
- * 306 to 359 for the other two, so it is roughly 15% longer than a shard that carries tests only.
- * Shard 1 therefore starts with 15% of a share already counted against it and is dealt less file
- * work to match. The run-to-run spread is wider than the imbalance, so this evens the average and
- * cannot promise that a given run finishes together.
- */
-export const SHARD_ONE_EXTRA_SHARE = 0.15;
-
 /** Deals files into `shards` groups, largest first, so the groups end up close in size. */
-export function assignShards(
-  files: TestFile[],
-  shards: number,
-  startingBytes: number[] = [],
-): string[][] {
-  const groups = Array.from({ length: shards }, (_, index) => ({
-    bytes: startingBytes[index] ?? 0,
-    files: [] as string[],
-  }));
+export function assignShards(files: TestFile[], shards: number): string[][] {
+  const groups = Array.from({ length: shards }, () => ({ bytes: 0, files: [] as string[] }));
   const ordered = [...files].sort((a, b) => b.bytes - a.bytes || a.path.localeCompare(b.path));
   for (const file of ordered) {
     const smallest = groups.reduce((best, group) => (group.bytes < best.bytes ? group : best));
@@ -131,11 +113,7 @@ function main(argv: string[]): number {
     return 2;
   }
   const files = testFiles();
-  const total = files.reduce((sum, file) => sum + file.bytes, 0);
-  const startingBytes = Array.from({ length: shards }, (_, index) =>
-    index === 0 && shards > 1 ? Math.round((total / shards) * SHARD_ONE_EXTRA_SHARE) : 0,
-  );
-  const groups = assignShards(files, shards, startingBytes);
+  const groups = assignShards(files, shards);
   // The manifest goes to stderr so the file list on stdout stays clean for the caller.
   if (argv.includes('--manifest')) process.stderr.write(`${manifest(groups, files)}\n`);
   process.stdout.write(`${groups[shard - 1].join(' ')}\n`);
