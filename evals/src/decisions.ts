@@ -2906,7 +2906,14 @@ export function decisionAuthorization(
         throw new Error('Missing basis validator.');
       }
     } catch (cause) {
-      const why = cause instanceof Error ? `: ${cause.message}` : '';
+      const said =
+        cause &&
+        typeof cause === 'object' &&
+        'message' in cause &&
+        typeof cause.message === 'string'
+          ? cause.message
+          : '';
+      const why = said ? `: ${said}` : '';
       throw new Error(`Unsupported Trust basis validator revision${why}`, { cause });
     }
   }
