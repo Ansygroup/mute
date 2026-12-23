@@ -47,7 +47,7 @@ export interface WireOptions {
  */
 export async function runOrchestrated(options: WireOptions): Promise<OrchestratedRun> {
   if (!orchestratorEnabled(options.env))
-    throw new Error('The orchestrator is off: set NOD_ORCHESTRATOR=on to run workers.');
+    throw new Error('The orchestrator is off: set MUTE_ORCHESTRATOR=on to run workers.');
   const budgeted = withTokenCeiling(async (task, attempt, signal) => {
     const sourceId = `orchestrator:${options.runId}:${task.id}:${attempt}`;
     const started = Date.now();

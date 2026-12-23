@@ -7,7 +7,7 @@ export const tracesWorkflow = {
   langsmithProjectId: 'e809fc78-6fbd-4140-a0f4-b1e5b9515586',
   credentialName: 'nod LangSmith traces',
   webhookCredentialName: 'nod traces webhook',
-  tokenHeader: 'x-nod-traces-token',
+  tokenHeader: 'x-mute-traces-token',
   perMinute: 600,
 };
 

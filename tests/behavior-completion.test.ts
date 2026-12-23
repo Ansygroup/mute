@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
 import type { OutputEvidence } from '../src/shared/output-rules.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 /*
  * Behaviour 7: it checks before it says done. A message that says something is finished has to
@@ -31,7 +31,7 @@ function turnWithEvidence(evidence: OutputEvidence[], sent: string[]): Turn {
 }
 
 async function send(turn: Turn, text = claim) {
-  const tool = nodTools(turn).find((candidate) => candidate.name === 'send_message');
+  const tool = muteTools(turn).find((candidate) => candidate.name === 'send_message');
   assert.ok(tool, 'send_message is offered');
   return tool.execute({ text });
 }

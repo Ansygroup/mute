@@ -30,7 +30,7 @@ Start it again with `docker compose up -d --wait`. Don't use `docker compose dow
 
 ## Back up
 
-Wait for active work to finish. Keep your configuration in `.env`, remove shell overrides, and [apply configuration changes](/deploy/configuration/#how-settings-work) before making a backup. Backup and restore refuse `NOD_ENV_FILE` overrides in either the shell or saved configuration; they preserve the installation's `.env` only.
+Wait for active work to finish. Keep your configuration in `.env`, remove shell overrides, and [apply configuration changes](/deploy/configuration/#how-settings-work) before making a backup. Backup and restore refuse `MUTE_ENV_FILE` overrides in either the shell or saved configuration; they preserve the installation's `.env` only.
 
 Choose a new backup directory whose parent already exists:
 
@@ -112,8 +112,8 @@ A restore returns data to the backup's point in time. It does not undo messages 
 4. From the parent of your installation directory, unpack the new bundle over the existing directory. The bundle doesn't contain `.env` or your data volumes.
 
    ```sh title="Parent of the installation directory"
-   tar -xzf nod-server-linux-<architecture>-<new-commit>.tar.gz
-   cd nod-server-linux-<architecture>
+   tar -xzf mute-server-linux-<architecture>-<new-commit>.tar.gz
+   cd mute-server-linux-<architecture>
    sh install.sh
    ```
 
@@ -160,7 +160,7 @@ Generate a replacement token on the server:
 openssl rand -hex 32
 ```
 
-Replace `NOD_AUTH_TOKEN` in `.env`, then recreate the server:
+Replace `MUTE_AUTH_TOKEN` in `.env`, then recreate the server:
 
 ```sh title="Terminal"
 docker compose up -d --wait server
@@ -168,7 +168,7 @@ docker compose up -d --wait server
 
 Reconnect web and desktop clients with the new token. The previous token no longer grants access. Channel credentials are separate.
 
-Don't replace `NOD_VAULT_KEY` to rotate access. It encrypts saved credentials; changing it without re-encrypting those records makes them unreadable.
+Don't replace `MUTE_VAULT_KEY` to rotate access. It encrypts saved credentials; changing it without re-encrypting those records makes them unreadable.
 
 ## Related resources
 

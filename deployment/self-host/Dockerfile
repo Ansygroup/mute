@@ -26,8 +26,8 @@ COPY --chown=node:node scripts/supervise.mjs ./supervise.mjs
 RUN mkdir -p /var/lib/nod/workspaces && chown -R node:node /var/lib/nod
 USER node
 ENV NODE_ENV=production
-ENV NOD_ENVIRONMENT=production
-ENV NOD_DATA_ROOT=/var/lib/nod
-ENV NOD_HOST=0.0.0.0
+ENV MUTE_ENVIRONMENT=production
+ENV MUTE_DATA_ROOT=/var/lib/nod
+ENV MUTE_HOST=0.0.0.0
 EXPOSE 4310
 CMD ["node", "supervise.mjs", "node", "--import", "tsx", "src/server/index.ts"]

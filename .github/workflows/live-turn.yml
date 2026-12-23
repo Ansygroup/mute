@@ -35,7 +35,7 @@ jobs:
       # One value for three jobs: the server's auth token, the browser's access key, and the bearer
       # Token this workflow uses to register the key. Without it the API refuses a bearer token and
       # Every curl below reads "Open Mute from the link in your terminal." instead of the catalog.
-      NOD_AUTH_TOKEN: liveturn0123456789abcdefghijklmnopqrstuvwxyz
+      MUTE_AUTH_TOKEN: liveturn0123456789abcdefghijklmnopqrstuvwxyz
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -83,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           base=http://127.0.0.1:4310
-          key="$NOD_AUTH_TOKEN"
+          key="$MUTE_AUTH_TOKEN"
           test -n "$key" || { echo "::error::no auth token for the API"; exit 1; }
           auth="Authorization: Bearer $key"
           curl -sS -o /dev/null -X POST -H "$auth" -H 'content-type: application/json' \
@@ -106,7 +106,7 @@ jobs:
           FIRST_RUN_OUT: live-turn-evidence
           FIRST_RUN_LIVE: '1'
           FIRST_RUN_TURNS: '3'
-          FIRST_RUN_ACCESS_KEY: ${{ env.NOD_AUTH_TOKEN }}
+          FIRST_RUN_ACCESS_KEY: ${{ env.MUTE_AUTH_TOKEN }}
           FIRST_RUN_PROVIDER: google
           FIRST_RUN_MODEL: ${{ steps.provider.outputs.model }}
         run: |
@@ -122,7 +122,7 @@ jobs:
         if: always()
         run: |
           mkdir -p live-turn-evidence
-          key="$NOD_AUTH_TOKEN"
+          key="$MUTE_AUTH_TOKEN"
           test -n "$key" || { echo "::error::no access token, so the evidence cannot be cleared"; exit 1; }
           sed -E "s/$key/REDACTED/g" mute.log > live-turn-evidence/mute.log || true
           if grep -rlF -- "$key" live-turn-evidence/ 2>/dev/null; then

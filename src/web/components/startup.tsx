@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, Mic, Paperclip } from './icons';
 import { BrandMark } from './brand';
+import { cn } from '../lib/utils';
+import { buttonVariants } from './shadcn/button';
 import { Skeleton } from './ui';
 import { readUiPreference } from '../lib/ui-preferences';
 
@@ -28,7 +30,7 @@ export function ChatSkeleton({
 }) {
   const slow = useElapsed(slowAfterMs);
   const long = useElapsed(longAfterMs);
-  const conversation = readUiPreference('nod.chat-layout') === 'conversation';
+  const conversation = readUiPreference('mute.chat-layout') === 'conversation';
   return (
     <div className="chat-page chat-skeleton" aria-busy="true">
       <div className="conversation-scroll">
@@ -94,13 +96,18 @@ export function GhostComposer() {
       <div className="composer-tools">
         <div className="composer-left" />
         <div className="composer-right">
-          <span className="button button-ghost button-icon">
+          <span className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}>
             <Paperclip size={16} />
           </span>
-          <span className="button button-ghost button-icon">
+          <span className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }))}>
             <Mic size={16} />
           </span>
-          <span className="button button-icon send-button ghost-send">
+          <span
+            className={cn(
+              buttonVariants({ variant: 'none', size: 'icon' }),
+              'send-button ghost-send',
+            )}
+          >
             <ArrowUp size={18} />
           </span>
         </div>

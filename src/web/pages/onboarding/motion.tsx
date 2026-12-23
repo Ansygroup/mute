@@ -94,7 +94,7 @@ function Grow({ open, children }: { open: boolean; children: ReactNode }) {
   );
 }
 
-function NodRow({
+function MuteRow({
   thinking = false,
   avatar,
   children,
@@ -133,7 +133,7 @@ export function Messages({
   conversation?: boolean;
 }) {
   return (
-    <NodRow
+    <MuteRow
       thinking={typing}
       avatar={avatar}
       className={cn(!conversation && 'ob-intro', className)}
@@ -164,7 +164,7 @@ export function Messages({
       ) : (
         typing && !items.length && <Typing />
       )}
-    </NodRow>
+    </MuteRow>
   );
 }
 

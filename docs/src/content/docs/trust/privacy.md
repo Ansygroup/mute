@@ -10,9 +10,9 @@ Mute keeps your data on the computer or server that runs it. This page shows wha
 ## At a glance
 
 - **Nothing leaves the machine unless someone configures a service that receives it.** A source install or a server with an unconfigured `.env` has no analytics provider, no trace service, no feedback address and no updates endpoint. In that state Mute sends your work only to the model connection you set up and to the apps and websites you ask it to use.
-- **Usage sharing is off by default.** It turns on only when the deployment sets `NOD_ANALYTICS_ENABLED=true` and a provider is configured. Whoever runs that deployment chooses the provider and where its data goes, and is responsible for it.
+- **Usage sharing is off by default.** It turns on only when the deployment sets `MUTE_ANALYTICS_ENABLED=true` and a provider is configured. Whoever runs that deployment chooses the provider and where its data goes, and is responsible for it.
 - **Conversation traces are off by default.** When they are on, they go to the trace service that deployment configured. With none configured, nothing is sent.
-- **This repository collects no email address.** The onboarding step that asks for one works only when the deployment sets `NOD_ONBOARDING_EMAIL_URL`, and it is not set in `.env.example`. The consent text describes what such a deployment does with the address.
+- **This repository collects no email address.** The onboarding step that asks for one works only when the deployment sets `MUTE_ONBOARDING_EMAIL_URL`, and it is not set in `.env.example`. The consent text describes what such a deployment does with the address.
 - **Connected services receive what you ask Mute to do.** Your model services receive the conversation and what Mute reads for your work. App calls pass through the connection service the deployment configures. The [trust check](/trust/approvals/) controls each app action.
 - **Saved passwords and cards are in Vault.** They are encrypted on the machine that runs Mute. See [how Vault stores secrets](/trust/vault/#how-vault-stores-secrets).
 
@@ -71,7 +71,7 @@ Mute does not promise a storage period or region for a search provider. Check th
 
 ## Feedback
 
-A report sent with **Report bug** goes to the recipient the dialog names. There is no built-in recipient: **Report bug** is off until the deployment sets `NOD_FEEDBACK_URL`. It includes a diagnostic report unless you untick it, and it can include recent messages and tool results with known secrets and recognized personal details masked. Select **Review** to check it before you send.
+A report sent with **Report bug** goes to the recipient the dialog names. There is no built-in recipient: **Report bug** is off until the deployment sets `MUTE_FEEDBACK_URL`. It includes a diagnostic report unless you untick it, and it can include recent messages and tool results with known secrets and recognized personal details masked. Select **Review** to check it before you send.
 
 Your Mute runtime redacts the report before it goes to that recipient. Redaction can miss personal details, so review the report before you send it.
 
@@ -79,7 +79,7 @@ See [Report contents and limits](/deploy/troubleshooting/#report-contents-and-li
 
 ## Email updates
 
-This repository collects no email address. The onboarding step that asks for one appears only when the deployment sets `NOD_ONBOARDING_EMAIL_URL` and configures an analytics provider; neither is set in `.env.example`. Its consent text then reads: "I agree that my email is sent to the analytics service and updates endpoint this deployment is configured with, so its operator can email me updates." A deployment that turns this on must write its own consent text, name its own service, and handle deletion requests itself.
+This repository collects no email address. The onboarding step that asks for one appears only when the deployment sets `MUTE_ONBOARDING_EMAIL_URL` and configures an analytics provider; neither is set in `.env.example`. Its consent text then reads: "I agree that my email is sent to the analytics service and updates endpoint this deployment is configured with, so its operator can email me updates." A deployment that turns this on must write its own consent text, name its own service, and handle deletion requests itself.
 
 ## What memory learns from
 

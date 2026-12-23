@@ -62,14 +62,14 @@ function Save-InstallerWindow($handle) {
       $graphics.ReleaseHdc($target)
       $graphics.Dispose()
     }
-    $bitmap.Save($env:NOD_INSTALLER_SCREENSHOT, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bitmap.Save($env:MUTE_INSTALLER_SCREENSHOT, [System.Drawing.Imaging.ImageFormat]::Png)
   } finally { $bitmap.Dispose() }
 }
-$process = Start-Process -FilePath $env:NOD_INSTALLER_PATH -PassThru
+$process = Start-Process -FilePath $env:MUTE_INSTALLER_PATH -PassThru
 try {
   $page = Get-FolderPage
   $handle = $page.Window
-  if ([InstallerWindow]::SendMessage($page.Field, 0xC, [IntPtr]::Zero, $env:NOD_INSTALLER_REJECT) -eq [IntPtr]::Zero) {
+  if ([InstallerWindow]::SendMessage($page.Field, 0xC, [IntPtr]::Zero, $env:MUTE_INSTALLER_REJECT) -eq [IntPtr]::Zero) {
     throw 'The installer did not accept the occupied folder input.'
   }
   [void][InstallerWindow]::PostMessage($handle, 0x111, [IntPtr]1, [IntPtr]::Zero)
@@ -81,7 +81,7 @@ try {
   [void](Wait-For 'folder page restored' { -not [InstallerWindow]::IsWindowVisible($popup) -and [InstallerWindow]::IsWindowEnabled($handle) })
   $page = Get-FolderPage
   $handle = $page.Window
-  if ([InstallerWindow]::SendMessage($page.Field, 0xC, [IntPtr]::Zero, $env:NOD_INSTALLER_TARGET) -eq [IntPtr]::Zero) {
+  if ([InstallerWindow]::SendMessage($page.Field, 0xC, [IntPtr]::Zero, $env:MUTE_INSTALLER_TARGET) -eq [IntPtr]::Zero) {
     throw 'The installer did not accept the chosen folder input.'
   }
   Save-InstallerWindow $handle
@@ -89,7 +89,7 @@ try {
   if (-not $process.WaitForExit(120000)) { throw 'The installer did not finish.' }
   if ($process.ExitCode -ne 0) { throw "The installer failed with code $($process.ExitCode)." }
   $registered = Get-ItemPropertyValue -LiteralPath 'HKCU:\Software\nod' -Name InstallDir
-  if ([System.IO.Path]::GetFullPath($registered) -ne [System.IO.Path]::GetFullPath($env:NOD_INSTALLER_TARGET)) {
+  if ([System.IO.Path]::GetFullPath($registered) -ne [System.IO.Path]::GetFullPath($env:MUTE_INSTALLER_TARGET)) {
     throw 'The installer did not save the chosen folder.'
   }
 } catch {

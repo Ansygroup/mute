@@ -23,7 +23,7 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
-import { GateRefusal, honestyGate } from './gates.ts';
+import { GateRefusal, hardGates, honestyGate } from './gates.ts';
 import {
   activePermissionRules,
   matchPermissionRule,
@@ -225,12 +225,19 @@ export function createTrust(options: {
     const replacesInstruction = Boolean(
       change && (action === 'NOD_schedule_create' || typeof change.changes.prompt === 'string'),
     );
+    /*
+     * A gate is the floor under the judge: an action that spends money or moves data out is a
+     * commitment however the judge labels it, so it can never keep a read basis. Computed here, in
+     * the caller that already knows about gates, so trust-basis.ts stays free of runtime imports
+     * and the decision eval can still load its source.
+     */
+    const gatedAsRead = hardGates(action, args).length > 0;
     const sources = validTrustSources(
       {
         ...words,
         action: { name: action, arguments: args },
       },
-      { replacesInstruction },
+      { replacesInstruction, gatedAsRead },
     );
     // Standing permission rules from the owner's Rules page apply before the model.
     // An "ask" rule always asks. An "allow" rule covers only its exact action and qualifier scope; matchPermissionRule refuses excluded actions and money-gated calls.
@@ -290,7 +297,7 @@ export function createTrust(options: {
         ...words,
         action: { name: action, arguments: args },
       },
-      { replacesInstruction },
+      { replacesInstruction, gatedAsRead },
     );
     const basis = evaluated.basis;
     const instructionChange = change

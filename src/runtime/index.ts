@@ -10,7 +10,7 @@ import {
   replyTimingLine,
 } from '../shared/reply-timing.ts';
 import { enterTurn } from '../shared/turn-scope.ts';
-import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
+import { cardKind, presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
   askedToRemember,
   memoryFirstInstruction,
@@ -84,14 +84,14 @@ import { pageTexts, urlsIn } from './page-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
-import { approvalFor, decideToolCall, targetOf } from '../shared/autonomy.ts';
+import { approvalFor, decideToolCall, readsOnly, targetOf } from '../shared/autonomy.ts';
 import { shorten } from '../shared/text.ts';
 import { logDroppedFinal } from '../shared/final-drop.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
 import {
   connectedTools,
   mcpNamespaces,
-  nodTools,
+  muteTools,
   normalizePresentationInput,
   taskToolAllowed,
 } from './tools.ts';
@@ -107,7 +107,7 @@ import {
 import { createTaskBudget } from './task-budget.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
-import { browserTools, delimitedTools } from '../shared/tool-classification.ts';
+import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
 const invalidToolCall =
@@ -150,7 +150,7 @@ function toolProgress() {
 function withoutCard(error: { path: string; schema: unknown }, params: unknown) {
   if (
     error.path !== '/presentation' ||
-    (error.schema as Record<symbol, unknown>)[Kind] !== 'NodPresentation'
+    (error.schema as Record<symbol, unknown>)[Kind] !== cardKind.presentation
   )
     return;
   if (!params || typeof params !== 'object' || Array.isArray(params)) return;
@@ -197,17 +197,6 @@ const parentTools = new Set([
   'create_audio',
   'manage_apps',
   'task',
-]);
-const parallelTools = new Set([
-  'mute',
-  'flights',
-  'delegate',
-  'share_file',
-  'create_audio',
-  'skills',
-  'apps',
-  'memory',
-  'react_to_message',
 ]);
 const orderedTools = new Set([
   'apps',
@@ -523,6 +512,7 @@ export function createAgentRuntime(dependencies: {
     let checkInStrikes = 0;
     let checkInStopped = false;
     let announcedBudgetAlerts: BudgetAlert[] = [];
+    let announcedTokenAlerts: BudgetAlert[] = [];
     let sessionCalls = 0;
     let ceilingStopped = false;
     const overBudget = () =>
@@ -537,6 +527,9 @@ export function createAgentRuntime(dependencies: {
       if (usage) {
         checkInSpent += usage.costUsd ?? usage.estimateUsd ?? 0;
         if (usage.costUsd == null) checkInPlan += usage.estimateUsd ?? 0;
+        // Every call is counted against the task's own ceiling here, which is the one place a
+        // Model call's usage is seen. Cache reads count too: they are cheaper, not free.
+        taskBudget?.spendTokens((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0));
       }
     };
     const checkInUsed = () => {
@@ -1123,6 +1116,25 @@ export function createAgentRuntime(dependencies: {
               };
             }
           }
+          // The task's own token ceiling, said out loud as a number while there is still room to
+          // Change course, rather than only at the point where it stops the work.
+          if (taskBudget && !reportingTools.has(name)) {
+            const tokens = taskBudget.tokensUsed();
+            const alert = nextBudgetAlert(tokens, taskBudget.tokensLimit(), announcedTokenAlerts);
+            if (alert) {
+              announcedTokenAlerts = announce(announcedTokenAlerts, alert);
+              result = {
+                ...result,
+                content: [
+                  {
+                    type: 'text',
+                    text: `This task has used ${tokens.toLocaleString('en-US')} of its ${taskBudget.tokensLimit().toLocaleString('en-US')} tokens. Tell the owner where it stands and what is left when you next report.`,
+                  },
+                  ...result.content,
+                ],
+              };
+            }
+          }
           toolsOk += 1;
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
@@ -1341,12 +1353,13 @@ export function createAgentRuntime(dependencies: {
         : taskTools && ((name: string) => taskToolAllowed(taskTools, name));
       const bind = (turn: Turn, take: () => Promise<unknown>): AgentTool[] =>
         [
-          ...nodTools(
+          ...muteTools(
             turn,
             skills,
             dependencies.documentation,
             dependencies.flights,
             dependencies.siteReads,
+            dependencies.approvals,
           ),
           ...(context.proactivity ? [] : connectedTools(turn)),
         ]
@@ -1415,13 +1428,13 @@ export function createAgentRuntime(dependencies: {
                         const schema =
                           error &&
                           {
-                            NodPresentation: presentationInputSchema,
-                            NodSourceRead: sourceReadSchema,
-                            NodProactiveIssue: proactiveUpdateSchema,
+                            [cardKind.presentation]: presentationInputSchema,
+                            [cardKind.sourceRead]: sourceReadSchema,
+                            [cardKind.proactiveIssue]: proactiveUpdateSchema,
                           }[error.schema[Kind]];
                         if (schema) {
                           const parsed = schema.safeParse(
-                            error.schema[Kind] === 'NodPresentation'
+                            error.schema[Kind] === cardKind.presentation
                               ? normalizePresentationInput(error.value)
                               : error.value,
                           );
@@ -1443,8 +1456,8 @@ export function createAgentRuntime(dependencies: {
                                 `The message was delivered with the card's content as plain text, because the card was still invalid at ${problem}. Do not send it again. Read visual-replies before the next card.`,
                               );
                             throw rejected(
-                              error.schema[Kind] === 'NodPresentation',
-                              `Invalid ${name} arguments at ${problem}${error.schema[Kind] === 'NodPresentation' ? `. Correct the presentation and call ${name} again; read visual-replies for its current schema.` : ''}`,
+                              error.schema[Kind] === cardKind.presentation,
+                              `Invalid ${name} arguments at ${problem}${error.schema[Kind] === cardKind.presentation ? `. Correct the presentation and call ${name} again; read visual-replies for its current schema.` : ''}`,
                             );
                           }
                         }
@@ -1964,9 +1977,20 @@ export function createAgentRuntime(dependencies: {
                 ? 'owner-scheduled'
                 : 'initiative');
           const { approval } = dependencies.approvals
-            ? await approvalFor(dependencies.approvals, { tool: name, turnKind, target })
+            ? await approvalFor(dependencies.approvals, {
+                tool: name,
+                turnKind,
+                target,
+                turnId: context.turnId,
+              })
             : { approval: undefined };
-          const gate = decideToolCall({ tool: name, turnKind, target, approval });
+          const gate = decideToolCall({
+            tool: name,
+            turnKind,
+            target,
+            approval,
+            read: readsOnly(name, params),
+          });
           if (!gate.allow) {
             // Kept before the throw, so a refusal is visible after the turn that hit it.
             await dependencies.pendingCalls

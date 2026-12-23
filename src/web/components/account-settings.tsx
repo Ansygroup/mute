@@ -3,14 +3,18 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Bell,
+  Bot,
   Brain,
+  CircleHelp,
   Ellipsis,
+  Globe,
   KeyRound,
   ListChecks,
   Mic,
   Monitor,
   Settings,
   ShieldCheck,
+  Sparkles,
 } from './icons';
 import type { AccountControls, AccountTab } from './account-menu';
 import {
@@ -30,6 +34,11 @@ import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { GeneralPreferences, QuietHours } from './settings-preferences';
 import { RulesSettings } from './rules-settings';
+import { AgentsSettings } from './agents-settings';
+import { SkillsSettings } from './skills-settings';
+import { ConnectionsSettings } from './connections-settings';
+import { AboutSettings } from './about-settings';
+import { LanguageSettings } from './language-settings';
 import { SettingsDraftContext, useSettingsDrafts } from './settings-drafts';
 import { ActionMenu, ActionMenuItem } from './action-menu';
 import { BrowserNotificationSettings } from './browser-notifications';
@@ -44,6 +53,8 @@ import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
 
 export const settingsSections = [
+  { id: 'agents', label: 'Agents', path: '/settings/agents', icon: Bot },
+  { id: 'skills', label: 'Skills', path: '/settings/skills', icon: Sparkles },
   { id: 'general', label: 'General', path: '/settings', icon: Settings },
   { id: 'notifications', label: 'Notifications', path: '/settings/notifications', icon: Bell },
   { id: 'models', label: 'Models', path: '/settings/models', icon: KeyRound },
@@ -56,7 +67,9 @@ export const settingsSections = [
     path: '/settings/computer-use',
     icon: Monitor,
   },
+  { id: 'connections', label: 'Connections', path: '/settings/connections', icon: Globe },
   { id: 'privacy', label: 'Privacy & data', path: '/settings/privacy', icon: ShieldCheck },
+  { id: 'about', label: 'About', path: '/settings/about', icon: CircleHelp },
 ] as const;
 
 export function isSettingsPage(path: string) {
@@ -87,7 +100,9 @@ export function AccountSettings({
   const native = useDesktopSettings(desktop && open);
   const { drafts, register } = useSettingsDrafts();
   const selected =
-    settingsSections.find((section) => section.label === initialTab) ?? settingsSections[0];
+    settingsSections.find((section) => section.label === initialTab) ??
+    settingsSections.find((section) => section.id === 'general') ??
+    settingsSections[0];
   const [section, setSection] = useState<string>(selected.id);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -100,7 +115,17 @@ export function AccountSettings({
   const title = useRef<HTMLHeadingElement>(null);
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const exitAction = useRef<(() => void) | null>(null);
-  const memorySourceView = useRef<{ ownerId: string; view: MemoryNavigationState } | null>(null);
+  /*
+   * The Memory view belongs to the page, not to the panel: the search, the stage and the selection
+   * outlive a close, and the panel is handed them again when it mounts. It is stored per section,
+   * with the owner it belongs to, so the one comparison in `heldView` is the whole rule for a
+   * different account.
+   */
+  type MemoryViewSection = 'memory' | 'skills';
+  const [memoryViews, setMemoryViews] = useState<{
+    memory?: { ownerId: string; view: MemoryNavigationState };
+    skills?: { ownerId: string; view: MemoryNavigationState };
+  }>({});
   const allowExit = useRef(false);
   const active = useRef(true);
   const current = useRef({ drafts, busy: false });
@@ -235,7 +260,6 @@ export function AccountSettings({
       return;
     }
     setError('');
-    memorySourceView.current = null;
     const frame = requestAnimationFrame(() => jump(selected.id));
     return () => cancelAnimationFrame(frame);
   }, [open, selected.id, openRequest]);
@@ -327,11 +351,23 @@ export function AccountSettings({
       runExit(action);
     }
   }
-  const source = (messageId: string, view: MemoryNavigationState) =>
+  /*
+   * Two panels are on this page, Skills and Memory, and each keeps a view of its own. They search
+   * different lists and show different stages, so one shared slot would let the panel that reports
+   * last overwrite the other: the Skills panel would lose its search every time the Memory panel
+   * published, and a source opened from one would leave its view where the other would read it.
+   */
+  const heldView = (section: MemoryViewSection) => {
+    const held = memoryViews[section];
+    return held?.ownerId === account.user.id ? held.view : undefined;
+  };
+  const keepView = (section: MemoryViewSection, view: MemoryNavigationState) =>
+    setMemoryViews((held) => ({ ...held, [section]: { ownerId: account.user.id, view } }));
+  const source = (section: MemoryViewSection) => (messageId: string, view: MemoryNavigationState) =>
     requestExit(() => {
-      memorySourceView.current = { ownerId: account.user.id, view };
+      keepView(section, view);
       if (onOpenSource) onOpenSource(messageId);
-      else window.dispatchEvent(new CustomEvent('nod:focus-message', { detail: { messageId } }));
+      else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
     });
   return (
     <SettingsDraftContext.Provider value={register}>
@@ -414,11 +450,29 @@ export function AccountSettings({
                       )}
                     </Notice>
                   )}
+                  <section className="settings-category" aria-labelledby={`${id}-agents`}>
+                    <h2 id={`${id}-agents`} tabIndex={-1}>
+                      Agents
+                    </h2>
+                    <AgentsSettings />
+                  </section>
+                  <section className="settings-category" aria-labelledby={`${id}-skills`}>
+                    <h2 id={`${id}-skills`} tabIndex={-1}>
+                      Skills
+                    </h2>
+                    <SkillsSettings
+                      onDone={() => requestExit(() => onOpenChange(false))}
+                      onOpenSource={source('skills')}
+                      onViewChange={(view) => keepView('skills', view)}
+                      initialView={heldView('skills')}
+                    />
+                  </section>
                   <section className="settings-category" aria-labelledby={`${id}-general`}>
                     <h2 id={`${id}-general`} tabIndex={-1}>
                       General
                     </h2>
                     <GeneralPreferences account={account} native={native} desktop={desktop} />
+                    <LanguageSettings />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-notifications`}>
                     <h2 id={`${id}-notifications`} tabIndex={-1}>
@@ -481,12 +535,10 @@ export function AccountSettings({
                     </h2>
                     <Memory
                       onDone={() => requestExit(() => onOpenChange(false))}
-                      onOpenSource={source}
-                      initialView={
-                        memorySourceView.current?.ownerId === account.user.id
-                          ? memorySourceView.current.view
-                          : undefined
-                      }
+                      onOpenSource={source('memory')}
+                      onViewChange={(view) => keepView('memory', view)}
+                      stages={['tentative', 'observed', 'stated', 'archive']}
+                      initialView={heldView('memory')}
                     />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-rules`}>
@@ -500,6 +552,12 @@ export function AccountSettings({
                       Computer use
                     </h2>
                     <ComputerUseSettings />
+                  </section>
+                  <section className="settings-category" aria-labelledby={`${id}-connections`}>
+                    <h2 id={`${id}-connections`} tabIndex={-1}>
+                      Connections
+                    </h2>
+                    <ConnectionsSettings />
                   </section>
                   <section
                     className="settings-category settings-privacy"
@@ -586,6 +644,12 @@ export function AccountSettings({
                       </section>
                     )}
                     {privacyError && <Notice>{privacyError}</Notice>}
+                  </section>
+                  <section className="settings-category" aria-labelledby={`${id}-about`}>
+                    <h2 id={`${id}-about`} tabIndex={-1}>
+                      About
+                    </h2>
+                    <AboutSettings />
                   </section>
                 </div>
               </div>

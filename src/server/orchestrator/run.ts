@@ -28,7 +28,7 @@ export interface OrchestratedRun extends DispatchResult {
  */
 export async function orchestrate(options: OrchestrateOptions): Promise<OrchestratedRun> {
   if (!orchestratorEnabled(options.env))
-    throw new Error('The orchestrator is off: set NOD_ORCHESTRATOR=on to run workers.');
+    throw new Error('The orchestrator is off: set MUTE_ORCHESTRATOR=on to run workers.');
   const result = await dispatch(options.tasks, {
     slots: options.slots,
     run: options.run,

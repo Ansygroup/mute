@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { Whisper } from './stt.ts';
 import { matchWake } from './wake.ts';
 import { Tts } from './tts.ts';
-import { runLoop, type TurnReport } from './loop.ts';
+import { runLoop, wholeReply, type TurnReport } from './loop.ts';
 import { readWav, resample, silence, concat } from './wav.ts';
 
 const arg = (name: string, fallback: string) =>
@@ -90,6 +90,10 @@ async function main() {
     language: 'ar',
   });
   report.sttLoadMs = round(stt.loadMs);
+  // The loop decodes off the main thread in the shipped path, so its transcriber is
+  // Asynchronous; this recogniser decodes in process, and the adapter below lets the loop
+  // Drive it without pretending the decode is awaited.
+  const transcriber = { transcribe: async (samples: Float32Array) => stt.transcribe(samples) };
 
   report.stt = clips.map((clip) => {
     const result = stt.transcribe(clip.samples);
@@ -122,24 +126,21 @@ async function main() {
     const stream = concat([silence(600, 16000), clip.samples, silence(1400, 16000)]);
     const before = await runLoop(stream, {
       vadPath: join(models, 'silero_vad.onnx'),
-      stt,
+      stt: transcriber,
       tts,
       endSilenceMs: 700,
       speculativeSilenceMs: 100000,
       wakeRequired: false,
-      reply: async () => REPLY,
+      reply: () => wholeReply(REPLY),
     });
     const afterRun = await runLoop(stream, {
       vadPath: join(models, 'silero_vad.onnx'),
-      stt,
+      stt: transcriber,
       tts,
       endSilenceMs: endMs,
       speculativeSilenceMs: specMs,
       wakeRequired: true,
-      reply: async () => {
-        if (replyDelayMs) await new Promise((resolve) => setTimeout(resolve, replyDelayMs));
-        return REPLY;
-      },
+      reply: () => wholeReply(REPLY, replyDelayMs),
     });
     const b = before.turns[0];
     const a = afterRun.turns[0];

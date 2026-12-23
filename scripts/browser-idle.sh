@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Stop the nod-browser container after it is idle (CPU under 1%) for N seconds. Saves RAM on small servers.
+# Stop the mute-browser container after it is idle (CPU under 1%) for N seconds. Saves RAM on small servers.
 # Usage: scripts/browser-idle.sh [idle_seconds]   (default 300)
 IDLE_LIMIT=${1:-300}
-NAME=${BROWSER_CONTAINER:-nod-browser}
+NAME=${BROWSER_CONTAINER:-mute-browser}
 should_stop() { # $1 cpu percent, $2 idle seconds so far
   awk -v c="$1" -v i="$2" -v l="$IDLE_LIMIT" 'BEGIN{exit !(c<1 && i>=l)}'
 }

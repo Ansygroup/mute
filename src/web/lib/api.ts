@@ -52,7 +52,7 @@ async function request<T>(
   const generation = accountGeneration;
   const controller = expectedAccount ? new AbortController() : null;
   if (expectedAccount) {
-    headers.set('X-nod-Account', expectedAccount);
+    headers.set('X-Mute-Account', expectedAccount);
     privateRequests.add(controller!);
   }
   const signal = controller
@@ -148,7 +148,7 @@ async function request<T>(
       generation === accountGeneration &&
       !options.signal?.aborted
     )
-      window.dispatchEvent(new Event('nod:unauthorized'));
+      window.dispatchEvent(new Event('mute:unauthorized'));
     const result = await consume(response, signal);
     if (
       controller?.signal.aborted ||

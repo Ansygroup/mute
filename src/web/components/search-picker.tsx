@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { Check, ChevronDown } from './icons';
+import { buttonVariants } from './shadcn/button';
 import { Button, SearchField } from './ui';
 import { Tooltip } from './tooltip';
+import { inputClasses } from './shadcn/input';
 
 function searchText(value: string) {
   return value
@@ -136,7 +138,7 @@ export function SearchPicker(props: SearchPickerProps) {
         <Popover.Trigger
           ref={trigger}
           type="button"
-          className={`search-picker-trigger ${props.multiple ? 'button button-outline' : 'input select-trigger'} ${className}`}
+          className={`search-picker-trigger ${props.multiple ? buttonVariants({ variant: 'outline' }) : inputClasses('select-trigger')} ${className}`}
           disabled={disabled}
           aria-labelledby={labelledBy ? `${labelledBy} ${id}-value` : undefined}
           aria-label={

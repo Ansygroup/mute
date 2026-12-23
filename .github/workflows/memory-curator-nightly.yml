@@ -47,7 +47,7 @@ jobs:
           --health-retries 20
     env:
       TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/nod
-      NOD_E2E_REAL_CURATOR: '1'
+      MUTE_E2E_REAL_CURATOR: '1'
       LLM_PROVIDER: google
       LLM_MODEL: gemini-flash-lite-latest
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

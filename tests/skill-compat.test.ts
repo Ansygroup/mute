@@ -19,7 +19,7 @@ const appSkillRoots = readdirSync(appsRoot, { withFileTypes: true })
     }
   });
 
-// Tool names a guide may name in `tools`. The nod tool is assembled from nodActions,
+// Tool names a guide may name in `tools`. The nod tool is assembled from muteActions,
 // So it is not a key of toolDefinitions.
 const knownTools = new Set<string>([...Object.keys(toolDefinitions), ...alwaysTaskTools, 'nod']);
 

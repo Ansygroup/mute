@@ -11,7 +11,7 @@ import { verifyApplicationRuntime } from './engine-source.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const name = 'nod Setup Test';
-const bundleId = 'dev.nod.desktop.setup-test';
+const bundleId = 'dev.mute.desktop.setup-test';
 const application = join(homedir(), 'Applications', `${name}.app`);
 const work = join(root, '.local', 'desktop-test-install');
 const profiles = join(homedir(), 'Library', 'Application Support', name, 'test-profiles');
@@ -25,8 +25,8 @@ export async function validateTestApplication(path) {
   if (
     configuration.name !== 'nod-setup-test' ||
     configuration.productName !== name ||
-    configuration.nodBuild?.testProfile !== true ||
-    configuration.nodBuild.release === true
+    configuration.muteBuild?.testProfile !== true ||
+    configuration.muteBuild.release === true
   )
     throw new Error('This is not an isolated Mute test application.');
   return configuration;
@@ -116,12 +116,12 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
       cwd: root,
       env: {
         ...process.env,
-        NOD_RUNTIME_ASSETS: assets,
-        NOD_DESKTOP_STAGE: stage,
-        NOD_DESKTOP_OUTPUT: output,
-        NOD_RELEASE_BUILD: 'false',
-        NOD_TRACES_TOKEN: '',
-        NOD_DESKTOP_UPDATE_SOURCE_URL: '',
+        MUTE_RUNTIME_ASSETS: assets,
+        MUTE_DESKTOP_STAGE: stage,
+        MUTE_DESKTOP_OUTPUT: output,
+        MUTE_RELEASE_BUILD: 'false',
+        MUTE_TRACES_TOKEN: '',
+        MUTE_DESKTOP_UPDATE_SOURCE_URL: '',
       },
       timeout: 10 * 60_000,
     },
@@ -135,9 +135,9 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
   const configuration = JSON.parse(await readFile(join(sourceApp, 'package.json'), 'utf8'));
   configuration.name = 'nod-setup-test';
   configuration.productName = name;
-  configuration.nodBuild.testProfile = true;
-  configuration.nodBuild.runtime = release.id;
-  delete configuration.nodBuild.release;
+  configuration.muteBuild.testProfile = true;
+  configuration.muteBuild.runtime = release.id;
+  delete configuration.muteBuild.release;
   await writeFile(join(sourceApp, 'package.json'), JSON.stringify(configuration, null, 2));
   const iconset = join(stage, 'nod.iconset');
   await mkdir(iconset);
@@ -158,7 +158,7 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
     dir: sourceApp,
     out: output,
     name,
-    executableName: 'nod',
+    executableName: 'mute',
     appBundleId: bundleId,
     appVersion: configuration.version,
     electronVersion: desktop.devDependencies.electron,
@@ -218,8 +218,8 @@ async function build(source = '/Applications/Mute.app/Contents/Resources/engine'
     JSON.stringify(
       {
         application,
-        source: configuration.nodBuild.source,
-        modified: configuration.nodBuild.modified,
+        source: configuration.muteBuild.source,
+        modified: configuration.muteBuild.modified,
         runtime: release.id,
         installedAt: new Date().toISOString(),
       },
@@ -242,7 +242,7 @@ async function open(fresh, label) {
     '-a',
     application,
     '--env',
-    `NOD_DESKTOP_USER_DATA=${profile}`,
+    `MUTE_DESKTOP_USER_DATA=${profile}`,
   ]);
   await mkdir(work, { recursive: true });
   await writeFile(join(work, 'current-profile.json'), JSON.stringify({ name: label }), {

@@ -54,7 +54,7 @@ async function createDownloadBrowser(root: string) {
       browserRoot = dataRoot;
       return createAgentBrowserComputer({
         dataRoot,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -163,7 +163,7 @@ test('browser captures refuse symlinks, partial files, multiple links and excess
 test(
   'authenticated browser PDFs cross the real private bridge without sharing the profile',
   {
-    skip: !process.env.NOD_TEST_BROWSER_EXECUTABLE,
+    skip: !process.env.MUTE_TEST_BROWSER_EXECUTABLE,
     timeout: 180_000,
   },
   async (t) => {

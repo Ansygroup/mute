@@ -87,6 +87,8 @@ type AnalyticsEvents = {
   };
   settings_viewed: {
     tab:
+      | 'agents'
+      | 'skills'
       | 'general'
       | 'notifications'
       | 'models'
@@ -94,7 +96,9 @@ type AnalyticsEvents = {
       | 'memory'
       | 'rules'
       | 'computer'
-      | 'privacy';
+      | 'connections'
+      | 'privacy'
+      | 'about';
   };
   chat_message_sent: {
     has_attachments: boolean;
@@ -262,7 +266,20 @@ const eventProperties: Record<keyof AnalyticsEvents, Record<string, readonly unk
     action: ['copy', 'download', 'download_requested', 'open', 'reveal', 'reuse_requested'],
   },
   settings_viewed: {
-    tab: ['general', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'privacy'],
+    tab: [
+      'agents',
+      'skills',
+      'general',
+      'notifications',
+      'models',
+      'voice',
+      'memory',
+      'rules',
+      'computer',
+      'connections',
+      'privacy',
+      'about',
+    ],
   },
   chat_message_sent: {
     has_attachments: [true, false],

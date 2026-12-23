@@ -1,29 +1,35 @@
-name: nod-server
+name: mute-server
 
 services:
   server:
     build:
       context: ../..
       dockerfile: deployment/self-host/Dockerfile
-    image: nod-server:${NOD_IMAGE_TAG:-local}
+    image: mute-server:${MUTE_IMAGE_TAG:-local}
     restart: unless-stopped
     init: true
-    env_file: ${NOD_ENV_FILE:-.env}
+    env_file: ${MUTE_ENV_FILE:-.env}
     environment:
       NODE_ENV: production
-      NOD_ENVIRONMENT: production
-      NOD_HOST: 0.0.0.0
+      MUTE_ENVIRONMENT: production
+      MUTE_HOST: 0.0.0.0
       PORT: ${PORT:-4310}
-      NOD_DATA_ROOT: /var/lib/nod
-      NOD_PUBLIC_URL: ${NOD_PUBLIC_URL:-http://localhost:${PORT:-4310}}
-      NOD_AUTH_TOKEN: ${NOD_AUTH_TOKEN:?Run sh setup.sh first}
-      NOD_VAULT_KEY: ${NOD_VAULT_KEY:?Run sh setup.sh first}
-      DATABASE_URL: ${DATABASE_URL:-postgresql://nod:${NOD_POSTGRES_PASSWORD:?Run sh setup.sh first}@postgres:5432/nod}
+      # The data root keeps the old directory name for one release. The artifacts table
+      # stores absolute paths under it and validates them against the live root, so moving
+      # the root makes every existing attachment unreadable while the app still looks
+      # healthy; the container browser's profile directory is a hash of the same root, so
+      # moving it also signs everyone out of the sites they had open. Both wait for a
+      # migration that rewrites those rows and a reader that accepts both prefixes.
+      MUTE_DATA_ROOT: /var/lib/nod
+      MUTE_PUBLIC_URL: ${MUTE_PUBLIC_URL:-http://localhost:${PORT:-4310}}
+      MUTE_AUTH_TOKEN: ${MUTE_AUTH_TOKEN:?Run sh setup.sh first}
+      MUTE_VAULT_KEY: ${MUTE_VAULT_KEY:?Run sh setup.sh first}
+      DATABASE_URL: ${DATABASE_URL:-postgresql://nod:${MUTE_POSTGRES_PASSWORD:?Run sh setup.sh first}@postgres:5432/nod}
       DOCKER_HOST: tcp://runtime:2375
-      WORKSPACE_CONTAINER: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
-      BROWSER_CONTAINER: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
+      WORKSPACE_CONTAINER: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
+      BROWSER_CONTAINER: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
     ports:
-      - '${NOD_BIND_ADDRESS:-127.0.0.1}:${PORT:-4310}:${PORT:-4310}'
+      - '${MUTE_BIND_ADDRESS:-127.0.0.1}:${PORT:-4310}:${PORT:-4310}'
     volumes:
       - server-data:/var/lib/nod
       - workspace-data:/var/lib/nod/workspaces
@@ -33,7 +39,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 512
-    mem_limit: ${NOD_SERVER_MEMORY:-2g}
+    mem_limit: ${MUTE_SERVER_MEMORY:-2g}
     networks: [backend, control, outbound]
     depends_on:
       postgres:
@@ -56,7 +62,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: nod
-      POSTGRES_PASSWORD: ${NOD_POSTGRES_PASSWORD:?Run sh setup.sh first}
+      POSTGRES_PASSWORD: ${MUTE_POSTGRES_PASSWORD:?Run sh setup.sh first}
       POSTGRES_DB: nod
     volumes:
       - postgres-data:/var/lib/postgresql/data
@@ -73,8 +79,8 @@ services:
     init: true
     command: ['node', '/app/docker-proxy.mjs']
     environment:
-      WORKSPACE_CONTAINER: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
-      BROWSER_CONTAINER: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
+      WORKSPACE_CONTAINER: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
+      BROWSER_CONTAINER: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./docker-proxy.mjs:/app/docker-proxy.mjs:ro
@@ -89,16 +95,16 @@ services:
     build:
       context: ../..
       dockerfile: Dockerfile.browser
-    image: nod-browser:${NOD_IMAGE_TAG:-local}
-    container_name: nod-browser-${COMPOSE_PROJECT_NAME:-nod-server}
-    hostname: nod-browser
+    image: mute-browser:${MUTE_IMAGE_TAG:-local}
+    container_name: mute-browser-${COMPOSE_PROJECT_NAME:-mute-server}
+    hostname: mute-browser
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
     pids_limit: 1024
-    mem_limit: ${NOD_BROWSER_MEMORY:-3g}
+    mem_limit: ${MUTE_BROWSER_MEMORY:-3g}
     shm_size: 512m
     volumes:
       - browser-data:/data
@@ -122,14 +128,14 @@ services:
     build:
       context: ../..
       dockerfile: Dockerfile.workspace
-    image: nod-workspace:${NOD_IMAGE_TAG:-local}
-    container_name: nod-workspace-${COMPOSE_PROJECT_NAME:-nod-server}
+    image: mute-workspace:${MUTE_IMAGE_TAG:-local}
+    container_name: mute-workspace-${COMPOSE_PROJECT_NAME:-mute-server}
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 512
-    mem_limit: ${NOD_WORKSPACE_MEMORY:-2g}
+    mem_limit: ${MUTE_WORKSPACE_MEMORY:-2g}
     volumes:
       - workspace-data:/workspace
       - workspace-tools:/home/node
@@ -141,13 +147,13 @@ services:
     command: ['sleep', 'infinity']
 
   workspace-network:
-    image: nod-workspace:${NOD_IMAGE_TAG:-local}
+    image: mute-workspace:${MUTE_IMAGE_TAG:-local}
     pull_policy: never
     dns: [1.1.1.1, 8.8.8.8]
     user: root
     restart: unless-stopped
     init: true
-    entrypoint: /usr/local/bin/nod-workspace-network
+    entrypoint: /usr/local/bin/mute-workspace-network
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
     security_opt: [no-new-privileges:true]
@@ -171,7 +177,7 @@ services:
     command:
       - -ec
       - |
-        origin=$${NOD_PUBLIC_URL%/}
+        origin=$${MUTE_PUBLIC_URL%/}
         case "$$origin" in
           https://*) authority=$${origin#https://}; authority=$${authority%:443} ;;
           *) echo 'The HTTPS profile requires an https:// origin on port 443.' >&2; exit 1 ;;
@@ -179,10 +185,10 @@ services:
         case "$$authority" in
           ''|*[!a-zA-Z0-9.-]*) echo 'The HTTPS profile requires a DNS or IPv4 host on port 443. Use an existing proxy for other ports or IPv6.' >&2; exit 1 ;;
         esac
-        export NOD_PUBLIC_URL="$$origin"
+        export MUTE_PUBLIC_URL="$$origin"
         exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     environment:
-      NOD_PUBLIC_URL: ${NOD_PUBLIC_URL:-http://localhost:${PORT:-4310}}
+      MUTE_PUBLIC_URL: ${MUTE_PUBLIC_URL:-http://localhost:${PORT:-4310}}
       PORT: ${PORT:-4310}
     ports:
       - '80:80'

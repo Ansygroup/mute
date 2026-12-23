@@ -29,6 +29,7 @@ import {
   scheduleRunAt,
   type ScheduleFrequency,
 } from '../src/web/lib/schedules.ts';
+import { testPreferencesTable } from './preferences-table.ts';
 
 test(
   'one-off and recurring schedules dispatch atomically with exact timing and retained owned history',
@@ -3101,7 +3102,7 @@ test('waiting scheduled runs open their pending question without starting anothe
   });
   const asked: string[] = [];
   const focused: unknown[] = [];
-  dom.window.addEventListener('nod:focus-message', (event) =>
+  dom.window.addEventListener('mute:focus-message', (event) =>
     focused.push((event as CustomEvent).detail),
   );
   await act(async () =>
@@ -3337,7 +3338,7 @@ test(
         attachments jsonb NOT NULL DEFAULT '[]',approval_answer text,suggestions jsonb,created_at timestamptz);
       CREATE TABLE turns(id uuid PRIMARY KEY,owner_id text,message_id uuid,withdrawn boolean NOT NULL DEFAULT false,started_at timestamptz,first_token_at timestamptz);
       CREATE TABLE approvals(owner_id text,source_message_id uuid,action text);
-      CREATE TABLE preferences(owner_id text,time_zone text);
+      ${testPreferencesTable()};
       CREATE TABLE schedules(owner_id text,title text);`);
     const thread = randomUUID();
     const say = async (
@@ -3546,14 +3547,7 @@ test(
         approval_answer boolean, audio_caption text, stream_id text, hidden_at timestamptz,
         created_at timestamptz NOT NULL DEFAULT now()
       );
-      CREATE TABLE preferences (
-        owner_id text PRIMARY KEY, notification_rule text NOT NULL DEFAULT '',
-        rules text NOT NULL DEFAULT '', time_zone text, locale text,
-        hour_cycle text NOT NULL DEFAULT 'auto', quiet_hours_enabled boolean NOT NULL DEFAULT false,
-        quiet_start text NOT NULL DEFAULT '22:00', quiet_end text NOT NULL DEFAULT '08:00',
-        speech_voice text, speech_reply text NOT NULL DEFAULT 'auto',
-        proactive_paused boolean NOT NULL DEFAULT false, local_files_enabled boolean NOT NULL DEFAULT false
-      );
+      ${testPreferencesTable()};
     `);
     const store = createPostgresObjectStore({ database: singlePool, ownerId });
     await store.initialize();

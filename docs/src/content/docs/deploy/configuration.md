@@ -12,7 +12,7 @@ Configure a source install or self-hosted server through environment variables. 
 - A source install reads `.env` in the repository folder. Git ignores it. `pnpm start` creates it from `.env.example`, readable only by you.
 - The [self-hosting stack](/deploy/self-host/) has its own `.env` in `deployment/self-host/`. Keep it private and include it in your backup.
 - For a direct source install, a variable set in your shell wins over the same variable in the repository `.env`.
-- For the self-hosting stack, put application settings in its private `.env`. Compose passes all supported model variables from this file through `env_file`; no edits to `compose.yaml` are needed. It does not forward arbitrary variables from your host shell. Keep `NOD_AUTH_TOKEN`, `NOD_VAULT_KEY`, and `NOD_POSTGRES_PASSWORD` in `.env` and unset shell overrides before setup or Compose.
+- For the self-hosting stack, put application settings in its private `.env`. Compose passes all supported model variables from this file through `env_file`; no edits to `compose.yaml` are needed. It does not forward arbitrary variables from your host shell. Keep `MUTE_AUTH_TOKEN`, `MUTE_VAULT_KEY`, and `MUTE_POSTGRES_PASSWORD` in `.env` and unset shell overrides before setup or Compose.
 - Mute reads settings when it starts. After editing `.env`, [apply the configuration changes](#apply-configuration-changes).
 - Most things don't need a variable. You connect models, apps and channels in the app, and Mute saves them encrypted.
 - The desktop app doesn't read `.env`. When connected to a server, it uses that server's configuration. Its server address and token are client settings.
@@ -43,30 +43,30 @@ For a direct source install, stop and start the Mute process. The desktop app do
 | Variable                   | What it does                                                                                                                                                            | Default                                             |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `PORT`                     | The local port for the app and API.                                                                                                                                     | `4310`                                              |
-| `NOD_HOST`                 | The address the server listens on. Use `0.0.0.0` inside the self-hosting container. A non-loopback address requires `NOD_AUTH_TOKEN`.                                   | `127.0.0.1`                                         |
-| `NOD_AUTH_TOKEN`           | The access token for the web and desktop clients: at least 43 letters, digits, `_`, or `-`. Required for a remote bind or public URL. Never printed in startup logs.    | Unset; local installs generate a private access key |
-| `NOD_DATA_ROOT`            | The folder for local data: sessions, workspace files and the access key.                                                                                                | `.local`                                            |
-| `NOD_POSTGRES_PASSWORD`    | The password of the local PostgreSQL container. `pnpm start` generates one and saves it. A value you set needs at least 43 letters, digits, `_` or `-`.                 | Generated                                           |
+| `MUTE_HOST`                | The address the server listens on. Use `0.0.0.0` inside the self-hosting container. A non-loopback address requires `MUTE_AUTH_TOKEN`.                                  | `127.0.0.1`                                         |
+| `MUTE_AUTH_TOKEN`          | The access token for the web and desktop clients: at least 43 letters, digits, `_`, or `-`. Required for a remote bind or public URL. Never printed in startup logs.    | Unset; local installs generate a private access key |
+| `MUTE_DATA_ROOT`           | The folder for local data: sessions, workspace files and the access key.                                                                                                | `.local`                                            |
+| `MUTE_POSTGRES_PASSWORD`   | The password of the local PostgreSQL container. `pnpm start` generates one and saves it. A value you set needs at least 43 letters, digits, `_` or `-`.                 | Generated                                           |
 | `DATABASE_URL`             | The PostgreSQL connection. `pnpm start` fills it in for the local container on `127.0.0.1:54329`. Set another URL to use your own database.                             | Local container                                     |
 | `DATABASE_POOL_MAX`        | The most database connections the server opens.                                                                                                                         | `12`                                                |
-| `NOD_PUBLIC_URL`           | The exact origin you open Mute at. Remote origins require HTTPS and `NOD_AUTH_TOKEN`. No path, query, fragment, or user credentials. Loopback origins can use HTTP.     | `http://localhost:<PORT>`                           |
-| `NOD_PRIVACY_NOTICE_FILE`  | A Markdown privacy notice served at `/privacy`.                                                                                                                         | No notice                                           |
+| `MUTE_PUBLIC_URL`          | The exact origin you open Mute at. Remote origins require HTTPS and `MUTE_AUTH_TOKEN`. No path, query, fragment, or user credentials. Loopback origins can use HTTP.    | `http://localhost:<PORT>`                           |
+| `MUTE_PRIVACY_NOTICE_FILE` | A Markdown privacy notice served at `/privacy`.                                                                                                                         | No notice                                           |
 | `MUTE_BROWSER_PER_PROJECT` | `0` puts every session back in one browser and one profile. Unset keeps a browser and profile per project, so two projects never share a sign-in or a cart.             | On                                                  |
-| `NOD_LOCAL_TRANSLATE_DIR`  | Where the on-device translation model is kept. The live translator fetches it once, 118 MB, at the revision and checksum the code pins, and verifies it on every start. | `~/.nod/models/local-translate`                     |
+| `MUTE_LOCAL_TRANSLATE_DIR` | Where the on-device translation model is kept. The live translator fetches it once, 118 MB, at the revision and checksum the code pins, and verifies it on every start. | `~/.nod/models/local-translate`                     |
 
-App sign-in pages and callbacks use `NOD_PUBLIC_URL`, including through an SSH tunnel. See [Connect apps on the server](/deploy/self-host/#connect-apps-on-the-server). You can write `NOD_PUBLIC_URL` with or without the default port (`:443` for HTTPS, `:80` for HTTP). Mute uses the form without it. If Mute shows [This host is not permitted.](/deploy/troubleshooting/#this-host-is-not-permitted), the request's `Host` header does not match the configured host. Check the browser address and make sure your reverse proxy preserves the public `Host` header.
+App sign-in pages and callbacks use `MUTE_PUBLIC_URL`, including through an SSH tunnel. See [Connect apps on the server](/deploy/self-host/#connect-apps-on-the-server). You can write `MUTE_PUBLIC_URL` with or without the default port (`:443` for HTTPS, `:80` for HTTP). Mute uses the form without it. If Mute shows [This host is not permitted.](/deploy/troubleshooting/#this-host-is-not-permitted), the request's `Host` header does not match the configured host. Check the browser address and make sure your reverse proxy preserves the public `Host` header.
 
-The access token grants full access to this server's assistant. `setup.sh` generates it from 32 cryptographically random bytes. For manual setup, use `openssl rand -hex 32`; a long word or repeated character is not a secure token. Keep it separate from `NOD_VAULT_KEY`.
+The access token grants full access to this server's assistant. `setup.sh` generates it from 32 cryptographically random bytes. For manual setup, use `openssl rand -hex 32`; a long word or repeated character is not a secure token. Keep it separate from `MUTE_VAULT_KEY`.
 
-Omit `NOD_AUTH_TOKEN` and `NOD_PUBLIC_URL` from a local source configuration when you don't set them. An explicitly empty value is invalid. The Docker setup fills both in.
+Omit `MUTE_AUTH_TOKEN` and `MUTE_PUBLIC_URL` from a local source configuration when you don't set them. An explicitly empty value is invalid. The Docker setup fills both in.
 
-Changing `NOD_AUTH_TOKEN` and [applying the configuration](#apply-configuration-changes) revokes the previous token. Reconnect your web and desktop clients with the new token. See [Rotate access](/deploy/server-operations/#rotate-access).
+Changing `MUTE_AUTH_TOKEN` and [applying the configuration](#apply-configuration-changes) revokes the previous token. Reconnect your web and desktop clients with the new token. See [Rotate access](/deploy/server-operations/#rotate-access).
 
 For a remote server, set both values before starting:
 
 ```sh title=".env"
-NOD_PUBLIC_URL=https://nod.example.com
-NOD_AUTH_TOKEN=<your-generated-token>
+MUTE_PUBLIC_URL=https://nod.example.com
+MUTE_AUTH_TOKEN=<your-generated-token>
 ```
 
 Use the [self-hosting guide](/deploy/self-host/) to configure HTTPS and private backing services. Setting a public URL alone does not create a proxy or a certificate.
@@ -87,7 +87,7 @@ Keys set here become server-managed connections. They stay in server memory and 
 | `OPENAI_COMPATIBLE_BASE_URL` | Adds an [OpenAI-compatible server](/connect/local-models/), such as Ollama at `http://localhost:11434/v1`. The address must be reachable from Mute's server.          | Empty                                                            |
 | `OPENAI_COMPATIBLE_API_KEY`  | The key for that server, if it needs one.                                                                                                                             | Empty                                                            |
 | `TYPESAFE_API_KEY`           | Selects direct Jev for account-access email and for Trust checks in `decision` mode.                                                                                  | Empty                                                            |
-| `NOD_TRUST_MODEL`            | Selects the action checker: `selected`, `llm` or `decision`. The checker also checks strict app reads and confirmation replies.                                       | `selected`                                                       |
+| `MUTE_TRUST_MODEL`           | Selects the action checker: `selected`, `llm` or `decision`. The checker also checks strict app reads and confirmation replies.                                       | `selected`                                                       |
 | `TTS_MODEL`                  | The OpenAI speech model for voice replies.                                                                                                                            | `gpt-4o-mini-tts`                                                |
 | `STT_MODEL`                  | The OpenAI or OpenRouter model for incoming voice messages. On OpenRouter, a model ID without `/` gets the `openai/` prefix.                                          | `gpt-transcribe` (`openai/gpt-transcribe` on OpenRouter)         |
 | `TTS_VOICE`                  | The voice for voice replies.                                                                                                                                          | `coral`                                                          |
@@ -96,7 +96,7 @@ The [provider settings table](/connect/models/#set-connections-in-server-setting
 
 Without `TYPESAFE_API_KEY`, account-access email uses GPT Decisions on an OpenAI API connection or Jev on OpenRouter. Other connections use their smaller background model, when available. The Trust mode controls confirmation replies. Your selected text model writes and checks most approval wording in separate requests; permanent Gmail deletion receives a fixed server-written question and button label. See [Decision checks](/connect/models/#decision-checks) for billing, data routing, and failure behavior.
 
-`NOD_TRUST_MODEL=selected` uses your selected model at its lowest reasoning setting. `llm` uses a known small LLM. `decision` selects direct TypeSafe Jev 1.14, then OpenRouter Jev, then Perplexity Decider through OpenRouter, then OpenAI Decisions. If none is available, it selects the small LLM before the check starts. A failed lookup blocks the check. A failed or uncertain decision never switches the checker to an LLM. There is no separate decision-model override. These settings do not change account-access email checks or which model writes and checks confirmation wording. Browser confirmation wording includes page-visible text; the action checker does not receive it.
+`MUTE_TRUST_MODEL=selected` uses your selected model at its lowest reasoning setting. `llm` uses a known small LLM. `decision` selects direct TypeSafe Jev 1.14, then OpenRouter Jev, then Perplexity Decider through OpenRouter, then OpenAI Decisions. If none is available, it selects the small LLM before the check starts. A failed lookup blocks the check. A failed or uncertain decision never switches the checker to an LLM. There is no separate decision-model override. These settings do not change account-access email checks or which model writes and checks confirmation wording. Browser confirmation wording includes page-visible text; the action checker does not receive it.
 
 Voice reuses OpenRouter and OpenAI API keys saved in **Models**. To connect these services or ElevenLabs, open **Settings → Voice & audio**, choose a **Voice provider**, then select **Connect** beside it. **Manage** opens an existing connection. Set `ELEVENLABS_API_KEY` for a server-managed ElevenLabs connection; it supplies speech without adding a chat model. Allow Text to Speech, Speech to Text, and Voices read on the key.
 
@@ -104,11 +104,11 @@ Selecting an ElevenLabs account voice uses ElevenLabs for transcription and repl
 
 ## Apps and Composio
 
-Mute routes Composio connections only through the connection service set in `NOD_COMPOSIO_PROXY_URL`; there is no built-in default. Users connect each app directly from onboarding or **Apps**.
+Mute routes Composio connections only through the connection service set in `MUTE_COMPOSIO_PROXY_URL`; there is no built-in default. Users connect each app directly from onboarding or **Apps**.
 
-| Variable                 | What it does                                                                                                                                                                       | Default                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| `NOD_COMPOSIO_PROXY_URL` | Selects a trusted connection service for source/server installs and isolated desktop development. Without it, app connections stay off and linking asks for a connection provider. | None (app connections off) |
+| Variable                  | What it does                                                                                                                                                                       | Default                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| `MUTE_COMPOSIO_PROXY_URL` | Selects a trusted connection service for source/server installs and isolated desktop development. Without it, app connections stay off and linking asks for a connection provider. | None (app connections off) |
 
 Use an HTTPS origin without a path, query, fragment or user credentials. HTTP is allowed only for `localhost`, `127.0.0.1` or `[::1]` during local development.
 
@@ -116,11 +116,11 @@ The service operator configures the Composio project and app authorization setti
 
 ## Vault
 
-| Variable        | What it does                                                                                                                                         | Default                   |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| `NOD_VAULT_KEY` | A base64 32-byte key that encrypts saved credentials. Overrides automatic source-install key storage. The self-hosting stack generates it in `.env`. | Unset for source installs |
+| Variable         | What it does                                                                                                                                         | Default                   |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `MUTE_VAULT_KEY` | A base64 32-byte key that encrypts saved credentials. Overrides automatic source-install key storage. The self-hosting stack generates it in `.env`. | Unset for source installs |
 
-For an explicitly managed server key, create it with `openssl rand -base64 32`. Without it, macOS source installs use Keychain, and Linux source installs use `NOD_DATA_ROOT/vault/master-key`, outside the sandbox. Other source platforms require `NOD_VAULT_KEY`. The Linux key directory and file must be owned by the server user and private. Desktop uses its OS-protected key.
+For an explicitly managed server key, create it with `openssl rand -base64 32`. Without it, macOS source installs use Keychain, and Linux source installs use `MUTE_DATA_ROOT/vault/master-key`, outside the sandbox. Other source platforms require `MUTE_VAULT_KEY`. The Linux key directory and file must be owned by the server user and private. Desktop uses its OS-protected key.
 
 Mute never generates a replacement when encrypted data already exists. Restore the original key if it is missing. Back up the private key separately alongside the encrypted database; a database backup alone cannot recover saved credentials.
 
@@ -173,24 +173,24 @@ To switch to polling, remove the webhook with Telegram's [deleteWebhook method](
 
 ## Analytics and feedback
 
-| Variable                          | What it does                                                                                                                                                                    | Default                                                                                                                                     |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NOD_ANALYTICS_ENABLED`           | `true` turns on usage data. Unset or any other value keeps it off. Each owner can still turn it off.                                                                            | Off                                                                                                                                         |
-| `NOD_ANALYTICS_ENVIRONMENT`       | The label on events: `production` or `development`.                                                                                                                             | `production` with `NODE_ENV=production`, unless `NOD_APP_VERSION` is a pre-release; desktop sets it to `production` only for release builds |
-| `NOD_APP_VERSION`                 | Release `x.y.z` (optional `-`/`+` suffix) or lowercase hex source revision (7–64 characters) in analytics events and feedback reports. Other values are omitted from analytics. | Packaged app version, verified private-bundle revision, or clean Mute repository-root revision with `pnpm start`; otherwise omitted         |
-| `NOD_FEEDBACK_ENABLED`            | `false` disables feedback submissions and status checks, regardless of the configured collector.                                                                                | Enabled                                                                                                                                     |
-| `NOD_FEEDBACK_URL`                | The HTTPS address that receives reports and feedback sent from **Report bug**. Requires `NOD_FEEDBACK_RECEIPT_URL_PREFIX`. Unset or empty turns submission off.                 | None (off)                                                                                                                                  |
-| `NOD_FEEDBACK_RECEIPT_URL_PREFIX` | Required with `NOD_FEEDBACK_URL`. An HTTPS issue collection URL ending in `/`; receipts must belong to that origin and path.                                                    | None                                                                                                                                        |
-| `NOD_FEEDBACK_TOKEN`              | Server-only authentication sent as `x-nod-feedback-token` to the configured feedback collector.                                                                                 | Empty                                                                                                                                       |
-| `NOD_TRACES_URL`                  | The HTTPS address that receives conversation traces from owners who opt in. An empty value turns traces off for everyone.                                                       | None (off)                                                                                                                                  |
-| `NOD_TRACES_TOKEN`                | The token sent as `x-nod-traces-token` with each trace. Without it, Mute sends no traces and hides the switch.                                                                  | Empty; official desktop builds include one                                                                                                  |
-| `NOD_ONBOARDING_EMAIL_URL`        | The HTTPS address that accepts onboarding email submissions. An empty value disables email signup.                                                                              | None (off)                                                                                                                                  |
+| Variable                           | What it does                                                                                                                                                                    | Default                                                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MUTE_ANALYTICS_ENABLED`           | `true` turns on usage data. Unset or any other value keeps it off. Each owner can still turn it off.                                                                            | Off                                                                                                                                          |
+| `MUTE_ANALYTICS_ENVIRONMENT`       | The label on events: `production` or `development`.                                                                                                                             | `production` with `NODE_ENV=production`, unless `MUTE_APP_VERSION` is a pre-release; desktop sets it to `production` only for release builds |
+| `MUTE_APP_VERSION`                 | Release `x.y.z` (optional `-`/`+` suffix) or lowercase hex source revision (7–64 characters) in analytics events and feedback reports. Other values are omitted from analytics. | Packaged app version, verified private-bundle revision, or clean Mute repository-root revision with `pnpm start`; otherwise omitted          |
+| `MUTE_FEEDBACK_ENABLED`            | `false` disables feedback submissions and status checks, regardless of the configured collector.                                                                                | Enabled                                                                                                                                      |
+| `MUTE_FEEDBACK_URL`                | The HTTPS address that receives reports and feedback sent from **Report bug**. Requires `MUTE_FEEDBACK_RECEIPT_URL_PREFIX`. Unset or empty turns submission off.                | None (off)                                                                                                                                   |
+| `MUTE_FEEDBACK_RECEIPT_URL_PREFIX` | Required with `MUTE_FEEDBACK_URL`. An HTTPS issue collection URL ending in `/`; receipts must belong to that origin and path.                                                   | None                                                                                                                                         |
+| `MUTE_FEEDBACK_TOKEN`              | Server-only authentication sent as `x-mute-feedback-token` to the configured feedback collector.                                                                                | Empty                                                                                                                                        |
+| `MUTE_TRACES_URL`                  | The HTTPS address that receives conversation traces from owners who opt in. An empty value turns traces off for everyone.                                                       | None (off)                                                                                                                                   |
+| `MUTE_TRACES_TOKEN`                | The token sent as `x-mute-traces-token` with each trace. Without it, Mute sends no traces and hides the switch.                                                                 | Empty; official desktop builds include one                                                                                                   |
+| `MUTE_ONBOARDING_EMAIL_URL`        | The HTTPS address that accepts onboarding email submissions. An empty value disables email signup.                                                                              | None (off)                                                                                                                                   |
 
 See [Analytics](/deploy/analytics/) for what's collected.
 
-When `NOD_ANALYTICS_ENABLED=true`, analytics go to the Mute team's n8n-owned EU PostHog project, even in independent installations. There is no runtime override for that project. An onboarding email submitted with consent to updates about Mute and other n8n products is stored there as a person property only when **Share usage data** is on as it is submitted. The server also sends the address and consent record through the configured n8n workflow to the n8n-labs Customer.io workspace in the US. Fixed About you choices are included only after they were shared successfully; typed **Something else** answers are excluded. n8n records its receipt time for the Customer.io consent record, and Customer.io identifies by email to update an existing profile or create one for a new address. Both destinations must accept the submission before Mute reports success. If sharing is turned off while the email is being saved, it may still be stored; write to privacy@n8n.io to ask for deletion. Submission creates or updates an unverified profile and sends no email. Do not send updates until a double opt-in flow confirms the address. Feedback, conversation traces and contact signup have no built-in address; each stays off until its URL is set, and the feedback dialog identifies the configured recipient before submission. Analytics, contact signup and feedback are off when `NOD_ANALYTICS_ENABLED` is not `true` and `NOD_ONBOARDING_EMAIL_URL` and `NOD_FEEDBACK_URL` are unset; after changing them, [apply the configuration](#apply-configuration-changes). These settings apply to source installs and the desktop process environment. They do not disable model, app or update traffic.
+When `MUTE_ANALYTICS_ENABLED=true`, analytics go to the Mute team's n8n-owned EU PostHog project, even in independent installations. There is no runtime override for that project. An onboarding email submitted with consent to updates about Mute and other n8n products is stored there as a person property only when **Share usage data** is on as it is submitted. The server also sends the address and consent record through the configured n8n workflow to the n8n-labs Customer.io workspace in the US. Fixed About you choices are included only after they were shared successfully; typed **Something else** answers are excluded. n8n records its receipt time for the Customer.io consent record, and Customer.io identifies by email to update an existing profile or create one for a new address. Both destinations must accept the submission before Mute reports success. If sharing is turned off while the email is being saved, it may still be stored; write to privacy@n8n.io to ask for deletion. Submission creates or updates an unverified profile and sends no email. Do not send updates until a double opt-in flow confirms the address. Feedback, conversation traces and contact signup have no built-in address; each stays off until its URL is set, and the feedback dialog identifies the configured recipient before submission. Analytics, contact signup and feedback are off when `MUTE_ANALYTICS_ENABLED` is not `true` and `MUTE_ONBOARDING_EMAIL_URL` and `MUTE_FEEDBACK_URL` are unset; after changing them, [apply the configuration](#apply-configuration-changes). These settings apply to source installs and the desktop process environment. They do not disable model, app or update traffic.
 
-For an operator-owned collector, set `NOD_FEEDBACK_URL=https://feedback.example.com/intake` and `NOD_FEEDBACK_RECEIPT_URL_PREFIX=https://issues.example.com/projects/nod/issues/`. A submitted receipt can then link to `https://issues.example.com/projects/nod/issues/123`, but not another project or origin. Receipt URLs cannot contain credentials, queries, fragments or encoded path separators. The collector uses Mute's existing feedback envelope and receipt contract; setting an endpoint alone does not create a compatible service. `NOD_FEEDBACK_TOKEN`, when set, supplies the server-only `x-nod-feedback-token` header. It never goes to the browser or sandbox.
+For an operator-owned collector, set `MUTE_FEEDBACK_URL=https://feedback.example.com/intake` and `MUTE_FEEDBACK_RECEIPT_URL_PREFIX=https://issues.example.com/projects/nod/issues/`. A submitted receipt can then link to `https://issues.example.com/projects/nod/issues/123`, but not another project or origin. Receipt URLs cannot contain credentials, queries, fragments or encoded path separators. The collector uses Mute's existing feedback envelope and receipt contract; setting an endpoint alone does not create a compatible service. `MUTE_FEEDBACK_TOKEN`, when set, supplies the server-only `x-mute-feedback-token` header. It never goes to the browser or sandbox.
 
 ## OpenTelemetry
 
@@ -231,12 +231,12 @@ This version exports model spans only. It does not export metrics, logs, browser
 
 ## Computers
 
-| Variable              | What it does                            | Default         |
-| --------------------- | --------------------------------------- | --------------- |
-| `WORKSPACE_CONTAINER` | The Docker container for the workspace. | `nod-workspace` |
-| `BROWSER_CONTAINER`   | The Docker container for the browser.   | `nod-browser`   |
+| Variable              | What it does                            | Default          |
+| --------------------- | --------------------------------------- | ---------------- |
+| `WORKSPACE_CONTAINER` | The Docker container for the workspace. | `mute-workspace` |
+| `BROWSER_CONTAINER`   | The Docker container for the browser.   | `mute-browser`   |
 
-The self-hosting stack sets these names to `nod-workspace-<project>` and `nod-browser-<project>`, using `COMPOSE_PROJECT_NAME` for `<project>`. It gives the server a restricted Docker connection; the workspace and browser receive no Docker socket or provider keys.
+The self-hosting stack sets these names to `mute-workspace-<project>` and `mute-browser-<project>`, using `COMPOSE_PROJECT_NAME` for `<project>`. It gives the server a restricted Docker connection; the workspace and browser receive no Docker socket or provider keys.
 
 ## Local speech
 
@@ -250,16 +250,16 @@ Local audio has a five-minute limit. A short passage can also exceed a local voi
 
 These values belong in `deployment/self-host/.env` and control Compose. They are separate from the application settings above.
 
-| Variable               | What it does                                                                                                                             | Default                                                |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `COMPOSE_PROJECT_NAME` | Names this installation's containers and volumes. Changing it selects different data; use the restore procedure to move an installation. | Generated once by `setup.sh`; existing values are kept |
-| `NOD_BIND_ADDRESS`     | Host interface for the backend port. Keep loopback when using Caddy or another local proxy.                                              | `127.0.0.1`                                            |
-| `NOD_IMAGE_TAG`        | Tag assigned to the images built from your checked-out source. It does not download a published release.                                 | `local`                                                |
-| `NOD_SERVER_MEMORY`    | Server container's memory limit.                                                                                                         | `2g`                                                   |
-| `NOD_BROWSER_MEMORY`   | Browser container's memory limit.                                                                                                        | `3g`                                                   |
-| `NOD_WORKSPACE_MEMORY` | Workspace container's memory limit.                                                                                                      | `2g`                                                   |
+| Variable                | What it does                                                                                                                             | Default                                                |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `COMPOSE_PROJECT_NAME`  | Names this installation's containers and volumes. Changing it selects different data; use the restore procedure to move an installation. | Generated once by `setup.sh`; existing values are kept |
+| `MUTE_BIND_ADDRESS`     | Host interface for the backend port. Keep loopback when using Caddy or another local proxy.                                              | `127.0.0.1`                                            |
+| `MUTE_IMAGE_TAG`        | Tag assigned to the images built from your checked-out source. It does not download a published release.                                 | `local`                                                |
+| `MUTE_SERVER_MEMORY`    | Server container's memory limit.                                                                                                         | `2g`                                                   |
+| `MUTE_BROWSER_MEMORY`   | Browser container's memory limit.                                                                                                        | `3g`                                                   |
+| `MUTE_WORKSPACE_MEMORY` | Workspace container's memory limit.                                                                                                      | `2g`                                                   |
 
-Compose sets `NOD_HOST`, `NOD_DATA_ROOT`, `WORKSPACE_CONTAINER`, `BROWSER_CONTAINER`, `NODE_ENV`, and `NOD_ENVIRONMENT` for its internal layout. These values override `.env` in the stack. Store data in the supplied volumes rather than changing container paths.
+Compose sets `MUTE_HOST`, `MUTE_DATA_ROOT`, `WORKSPACE_CONTAINER`, `BROWSER_CONTAINER`, `NODE_ENV`, and `MUTE_ENVIRONMENT` for its internal layout. These values override `.env` in the stack. Store data in the supplied volumes rather than changing container paths.
 
 Set `DATABASE_URL` only to use an external PostgreSQL server. The bundled database still starts, but Mute uses the external database. The backup and restore commands support the bundled database only.
 
@@ -267,13 +267,13 @@ Set `DATABASE_URL` only to use an external PostgreSQL server. The bundled databa
 
 The packaged server supplies these values. Change them only when you run a custom source layout.
 
-| Variable          | What it does                                                                                                                 | Default                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `NOD_WEB_ROOT`    | Directory containing the built web app.                                                                                      | `dist/web`               |
-| `NODE_ENV`        | Use `production` for a persistent server. Also controls development behavior and analytics defaults.                         | Set by the start command |
-| `NOD_ENVIRONMENT` | Runtime environment label. The conversation-reset development control is available only in `development` outside production. | `development`            |
+| Variable           | What it does                                                                                                                 | Default                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `MUTE_WEB_ROOT`    | Directory containing the built web app.                                                                                      | `dist/web`               |
+| `NODE_ENV`         | Use `production` for a persistent server. Also controls development behavior and analytics defaults.                         | Set by the start command |
+| `MUTE_ENVIRONMENT` | Runtime environment label. The conversation-reset development control is available only in `development` outside production. | `development`            |
 
-Variables beginning `NOD_DESKTOP_` and `NOD_TEST_` are internal runtime and test settings. Do not use them to configure a self-hosted server.
+Variables beginning `MUTE_DESKTOP_` and `MUTE_TEST_` are internal runtime and test settings. Do not use them to configure a self-hosted server.
 
 ## Request journal
 

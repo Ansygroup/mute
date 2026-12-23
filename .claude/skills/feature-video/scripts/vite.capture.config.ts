@@ -2,14 +2,14 @@ import { mergeConfig, defineConfig } from 'vite';
 import { readFileSync, appendFileSync, writeFileSync } from 'node:fs';
 import base from './vite.config';
 
-const fixtures = process.env.NOD_CAPTURE_FIXTURES!;
-const log = process.env.NOD_CAPTURE_LOG!;
+const fixtures = process.env.MUTE_CAPTURE_FIXTURES!;
+const log = process.env.MUTE_CAPTURE_LOG!;
 
 export default mergeConfig(
   base,
   defineConfig({
     server: {
-      port: Number(process.env.NOD_CAPTURE_PORT ?? 4395),
+      port: Number(process.env.MUTE_CAPTURE_PORT ?? 4395),
       strictPort: true,
       host: '127.0.0.1',
     },

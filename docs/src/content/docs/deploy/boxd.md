@@ -44,13 +44,13 @@ Adding a payment method gives €30 credit. When that credit runs out, automatic
 
    ```sh title=".env"
    PORT=8000
-   NOD_BIND_ADDRESS=0.0.0.0
-   NOD_PUBLIC_URL=https://<machine-url>
+   MUTE_BIND_ADDRESS=0.0.0.0
+   MUTE_PUBLIC_URL=https://<machine-url>
    ```
 
    Then run step 3. Skip step 4's SSH tunnel.
 
-4. Open the machine's HTTPS address and enter `NOD_AUTH_TOKEN` from `.env`. Finish onboarding to connect a model.
+4. Open the machine's HTTPS address and enter `MUTE_AUTH_TOKEN` from `.env`. Finish onboarding to connect a model.
 
 boxd's [HTTPS proxy](https://docs.boxd.sh/guides/https) detects the service on port 8000 and serves it at the machine's address. Keep Mute's `https` profile off. This setup needs no separate domain or inbound firewall rule.
 

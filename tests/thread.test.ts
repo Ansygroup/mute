@@ -62,7 +62,7 @@ import { accessCookie, accessKey } from '../src/server/access.ts';
 import { suggestedTaskStatus } from '../src/web/lib/chat-messages.ts';
 
 // The retry path waits real seconds between attempts; the tests below need the wait gone, not shorter.
-process.env.NOD_RETRY_DELAYS_MS = '0,0,0';
+process.env.MUTE_RETRY_DELAYS_MS = '0,0,0';
 
 test(
   'one thread runs every turn in order on the same session and workspace',
@@ -77,7 +77,7 @@ test(
     const environment = {
       DATABASE_URL: process.env.DATABASE_URL,
       PGBOSS_SCHEMA: process.env.PGBOSS_SCHEMA,
-      NOD_DATA_ROOT: process.env.NOD_DATA_ROOT,
+      MUTE_DATA_ROOT: process.env.MUTE_DATA_ROOT,
     };
     t.after(() => {
       for (const [key, value] of Object.entries(environment))
@@ -88,7 +88,7 @@ test(
     databaseUrl.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = databaseUrl.href;
     process.env.PGBOSS_SCHEMA = bossSchema;
-    process.env.NOD_DATA_ROOT = root;
+    process.env.MUTE_DATA_ROOT = root;
     const db = await import('../src/server/db.ts');
     const { transaction } = await import('../src/server/transaction.ts');
     const thread = await import('../src/server/thread.ts');
@@ -1927,7 +1927,7 @@ test(
             assert.equal(path, '/api/preferences');
             assert.equal(options?.method, 'PATCH');
             const headers = new Headers(options?.headers);
-            assert.equal(headers.get('x-nod-account'), ownerId);
+            assert.equal(headers.get('x-mute-account'), ownerId);
             await beforeDelivery?.();
             options?.signal?.throwIfAborted();
             const response = await routed.inject({
@@ -2368,12 +2368,12 @@ test(
         'a transient model failure requeues the turn and the retry answers once',
         async () => {
           // This one asserts the real schedule, so it runs with the real delays put back.
-          const overridden = process.env.NOD_RETRY_DELAYS_MS;
-          delete process.env.NOD_RETRY_DELAYS_MS;
+          const overridden = process.env.MUTE_RETRY_DELAYS_MS;
+          delete process.env.MUTE_RETRY_DELAYS_MS;
           try {
             await assertRealRetrySchedule();
           } finally {
-            process.env.NOD_RETRY_DELAYS_MS = overridden;
+            process.env.MUTE_RETRY_DELAYS_MS = overridden;
           }
           async function assertRealRetrySchedule() {
             const prompt = 'retry-transient-fixture';
@@ -14198,7 +14198,7 @@ test(
       dataRoot: logRoot,
       trustModel: 'llm',
       client: { stream: 'closed' as const, savedMessages: 4, renderedMessages: 3 },
-      environment: { NOD_OS_VERSION: '15.1.0', NOD_ELECTRON_VERSION: privateText },
+      environment: { MUTE_OS_VERSION: '15.1.0', MUTE_ELECTRON_VERSION: privateText },
       errors: [
         {
           type: 'render' as const,
@@ -14242,7 +14242,7 @@ test(
     const report = JSON.parse(encoded);
     assert.doesNotMatch(encoded.replace(report.generatedAt, ''), /\d{4}-\d{2}-\d{2}T/);
     assert.ok(Math.abs(Date.parse(report.generatedAt) - Date.now()) < 60_000);
-    assert.equal(report.format, 'nod-feedback-report-v3');
+    assert.equal(report.format, 'mute-feedback-report-v3');
     assert.equal(report.coverage.contentIncluded, true);
     assert.equal(report.coverage.redaction, 'best-effort');
     const shortMessage = report.messages.find((row: any) => row.characters === privateText.length);

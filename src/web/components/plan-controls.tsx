@@ -33,6 +33,7 @@ import {
   scheduleWeekDays,
   type ScheduleFrequency,
 } from '../lib/schedules';
+import { inputClasses } from './shadcn/input';
 
 async function patchSchedule(id: string, body: Record<string, unknown>) {
   const saved = await api<Schedule>(`${schedulesPath}/${encodeURIComponent(id)}`, {
@@ -512,7 +513,7 @@ function ScheduleEditorForm({
         </Field>
         <Field label="What Mute should do">
           <textarea
-            className="input"
+            className={inputClasses()}
             rows={4}
             value={draft.prompt}
             required
@@ -808,7 +809,7 @@ function TaskScheduleForm({
           </Field>
           <Field label="Instructions for each run">
             <textarea
-              className="input"
+              className={inputClasses()}
               rows={5}
               value={draft.prompt}
               disabled={busy}

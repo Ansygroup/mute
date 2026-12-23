@@ -206,10 +206,10 @@ export async function bindRecovery({ root, artifacts, expected, getAttemptJobs }
     attempts.push(await getAttemptJobs(attempt.toString()));
   checkRecoveryJobs(context, attempts);
   const environment = {
-    NOD_RELEASE_SOURCE: context.source,
-    NOD_RELEASE_VERSION: context.version,
-    NOD_RUNTIME_REFRESH: context.runtimeRefresh,
-    NOD_DESKTOP_UPDATE_SOURCE_URL: context.updateSourceUrl,
+    MUTE_RELEASE_SOURCE: context.source,
+    MUTE_RELEASE_VERSION: context.version,
+    MUTE_RUNTIME_REFRESH: context.runtimeRefresh,
+    MUTE_DESKTOP_UPDATE_SOURCE_URL: context.updateSourceUrl,
   };
   if (context.metadataSha256) {
     const bytes = await readFile(plan);
@@ -219,8 +219,8 @@ export async function bindRecovery({ root, artifacts, expected, getAttemptJobs }
     const target = join(root, '.local', planFile);
     await mkdir(dirname(target), { recursive: true });
     await copyFile(plan, target);
-    environment.NOD_RELEASE_PLAN = `.local/${planFile}`;
-    environment.NOD_RELEASE_PLAN_SHA256 = context.metadataSha256;
+    environment.MUTE_RELEASE_PLAN = `.local/${planFile}`;
+    environment.MUTE_RELEASE_PLAN_SHA256 = context.metadataSha256;
   } else await checkRelease(root, context.version);
   return environment;
 }
@@ -233,13 +233,13 @@ async function main() {
       repository: process.env.GITHUB_REPOSITORY,
       runId: process.env.GITHUB_RUN_ID,
       runAttempt: process.env.GITHUB_RUN_ATTEMPT,
-      source: process.env.NOD_CONTEXT_SOURCE,
-      version: process.env.NOD_CONTEXT_VERSION,
-      runtimeRefresh: process.env.NOD_CONTEXT_RUNTIME_REFRESH,
-      runtimeReused: runtimeReuse(process.env.NOD_CONTEXT_MAC_MATRIX),
-      metadataSha256: process.env.NOD_CONTEXT_PLAN_SHA256 || '',
-      updateSourceUrl: process.env.NOD_CONTEXT_UPDATE_SOURCE_URL || '',
-      privateRepository: process.env.NOD_CONTEXT_PRIVATE === 'true',
+      source: process.env.MUTE_CONTEXT_SOURCE,
+      version: process.env.MUTE_CONTEXT_VERSION,
+      runtimeRefresh: process.env.MUTE_CONTEXT_RUNTIME_REFRESH,
+      runtimeReused: runtimeReuse(process.env.MUTE_CONTEXT_MAC_MATRIX),
+      metadataSha256: process.env.MUTE_CONTEXT_PLAN_SHA256 || '',
+      updateSourceUrl: process.env.MUTE_CONTEXT_UPDATE_SOURCE_URL || '',
+      privateRepository: process.env.MUTE_CONTEXT_PRIVATE === 'true',
     });
     const destination = resolve('.local', contextFile);
     await mkdir(dirname(destination), { recursive: true });
@@ -255,7 +255,7 @@ async function main() {
         repository: process.env.GITHUB_REPOSITORY,
         runId: process.env.RELEASE_RUN_ID,
         runAttempt: process.env.RELEASE_RUN_ATTEMPT,
-        source: process.env.NOD_RELEASE_SOURCE,
+        source: process.env.MUTE_RELEASE_SOURCE,
         privateRepository: process.env.CURRENT_REPOSITORY_PRIVATE === 'true',
       },
       getAttemptJobs: async (attempt) => {

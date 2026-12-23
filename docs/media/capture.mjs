@@ -65,7 +65,7 @@ let chrome;
 let socket;
 try {
   chrome = spawn(
-    process.env.NOD_MEDIA_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    process.env.MUTE_MEDIA_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     [
       '--headless=new',
       '--hide-scrollbars',

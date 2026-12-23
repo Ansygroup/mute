@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 // A Word file used to read as headings and body run together, so `section` could never find one
 // And everything past the 4,000-character excerpt was unreachable. Word's own headings now mark
@@ -34,7 +34,7 @@ function turnReading(bytes: Uint8Array): Turn {
 }
 
 async function read(bytes: Uint8Array, input: Record<string, unknown>) {
-  const tool = nodTools(turnReading(bytes)).find((item) => item.name === 'workspace_read');
+  const tool = muteTools(turnReading(bytes)).find((item) => item.name === 'workspace_read');
   assert.ok(tool);
   return (await tool.execute(input)) as Record<string, unknown>;
 }

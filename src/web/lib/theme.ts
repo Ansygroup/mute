@@ -10,8 +10,8 @@ import { analyticsForCurrentSession } from './analytics';
 type Theme = 'light' | 'dark';
 type ThemePreference = Theme | 'system';
 
-const storageKey = 'nod.theme';
-const changeEvent = 'nod:theme';
+const storageKey = 'mute.theme';
+const changeEvent = 'mute:theme';
 let chosenTheme: Theme | undefined;
 let accountTheme: ThemePreference | undefined;
 let desktopTheme: Theme | undefined;

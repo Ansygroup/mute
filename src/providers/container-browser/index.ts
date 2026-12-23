@@ -64,8 +64,8 @@ export function createContainerBrowserComputer(options: {
   projectOf?(threadId: string): string | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
-  const container = options.container ?? 'nod-browser';
-  if (!/^nod-browser(?:-[a-zA-Z0-9_-]+)?$/.test(container))
+  const container = options.container ?? 'mute-browser';
+  if (!/^mute-browser(?:-[a-zA-Z0-9_-]+)?$/.test(container))
     throw new Error('BROWSER_CONTAINER must identify a Mute browser.');
   const launch = options.spawn ?? spawn;
   return createBridgeComputer({
@@ -120,7 +120,7 @@ export function browserComputerFor(options: {
   projectOf?(threadId: string): string | undefined;
   ready?(signal?: AbortSignal): Promise<void>;
 }): Computer {
-  const container = options.env.BROWSER_CONTAINER?.trim() || 'nod-browser';
+  const container = options.env.BROWSER_CONTAINER?.trim() || 'mute-browser';
   if (container === 'local')
     return createLocalBrowserComputer({
       dataRoot: options.dataRoot,

@@ -6,10 +6,10 @@
 # tool root, never installed ad hoc at runtime.
 # Usage: sandbox-run.sh WORKSPACE_DIR [TOOL_ROOT] -- command [args...]
 # Limits come from the environment:
-#   NOD_SANDBOX_PATHS   colon-separated workspace-relative folders that stay writable.
+#   MUTE_SANDBOX_PATHS   colon-separated workspace-relative folders that stay writable.
 #                       Unset means the whole workspace is writable. Set means the rest is read-only.
-#   NOD_SANDBOX_NETWORK 1 shares the host network namespace. Unset or 0 keeps the network off.
-#   NOD_SANDBOX_SECONDS kills the command after that many seconds. Unset means no sandbox-level limit.
+#   MUTE_SANDBOX_NETWORK 1 shares the host network namespace. Unset or 0 keeps the network off.
+#   MUTE_SANDBOX_SECONDS kills the command after that many seconds. Unset means no sandbox-level limit.
 set -eu
 workspace=$1
 shift
@@ -31,7 +31,7 @@ opts=(
   --die-with-parent
   --chdir /workspace
 )
-paths=${NOD_SANDBOX_PATHS:-}
+paths=${MUTE_SANDBOX_PATHS:-}
 if [ -z "$paths" ]; then
   opts+=(--bind "$workspace" /workspace)
 else
@@ -49,7 +49,7 @@ else
   done
   IFS=$old_ifs
 fi
-if [ "${NOD_SANDBOX_NETWORK:-0}" = "1" ]; then
+if [ "${MUTE_SANDBOX_NETWORK:-0}" = "1" ]; then
   opts+=(--share-net)
 fi
 path="/usr/bin:/bin"
@@ -57,10 +57,10 @@ if [ -n "$tool_root" ]; then
   opts+=(--ro-bind "$tool_root" /opt/tools)
   path="/opt/tools/bin:$path"
 fi
-if [ -n "${NOD_SANDBOX_SECONDS:-}" ]; then
-  case $NOD_SANDBOX_SECONDS in
-    '' | *[!0-9]*) echo "NOD_SANDBOX_SECONDS must be a whole number of seconds" >&2; exit 2 ;;
+if [ -n "${MUTE_SANDBOX_SECONDS:-}" ]; then
+  case $MUTE_SANDBOX_SECONDS in
+    '' | *[!0-9]*) echo "MUTE_SANDBOX_SECONDS must be a whole number of seconds" >&2; exit 2 ;;
   esac
-  exec env "PATH=$path" bwrap "${opts[@]}" -- timeout -k 5 "$NOD_SANDBOX_SECONDS" "$@"
+  exec env "PATH=$path" bwrap "${opts[@]}" -- timeout -k 5 "$MUTE_SANDBOX_SECONDS" "$@"
 fi
 exec env "PATH=$path" bwrap "${opts[@]}" -- "$@"

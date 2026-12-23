@@ -20,6 +20,7 @@ import {
 import { loadedToolsFor, rememberLoadedTools } from './loaded-tools.ts';
 import { cappedReply, stopsAtCap, turnCallCap } from './turn-calls.ts';
 import { turnCallBudget } from '../../shared/turn-budget.ts';
+import { JobBudgetSpent } from '../../shared/job-budget.ts';
 import { workspaceFailure } from '../docker/command.ts';
 import { limitMessage, limitSince, providerLimits } from '../../shared/provider-limit.ts';
 import { mayRetryAfterFailure, retrySettingsFor } from '../../shared/provider-wait.ts';
@@ -289,7 +290,7 @@ function webParameters<T>(schema: T): T {
  * schema: errors: ['/presentation': expected object, but got null]".
  */
 export const openSchema = { type: ['object', 'null'], additionalProperties: true };
-const asideCard = 'nodCard';
+const asideCard = 'muteCard';
 
 function setCardAside(args: unknown) {
   if (!args || typeof args !== 'object' || Array.isArray(args)) return args as never;
@@ -682,6 +683,13 @@ export function createPiAgent(options: {
   ownOrigin?: string;
   createSession?: typeof createAgentSession;
   traces?: ModelTraces;
+  /** The job's call budget: the turn's allowance is reserved up front and given back at the end. */
+  jobCalls?: {
+    claim(turnId: string): Promise<boolean>;
+    remaining(turnId: string): Promise<{ cap: number; stop: 'none' | 'job' | 'pool' } | undefined>;
+    reserve(turnId: string, count: number): Promise<number>;
+    release(turnId: string, count: number): Promise<void>;
+  };
 }): Agent {
   configureWebAccess(options.configRoot ?? join(tmpdir(), 'nod-pi'));
   const active = new Map<
@@ -840,6 +848,10 @@ export function createPiAgent(options: {
         const room = contextUsed
           ? Math.max(0, model.contextWindow - budget.margin - contextUsed)
           : Infinity;
+        // The same result twice in one turn is the same perception bought twice; answer the second
+        // One with where it already went instead of the whole body again.
+        const repeated = output.repeat(result.content);
+        if (repeated) return { ...result, content: [{ type: 'text' as const, text: repeated }] };
         if (
           text.length <= toolResultReferenceCharacters &&
           Buffer.byteLength(text) <= budget.toolOutput.maxBytes / toolCallCount &&
@@ -852,8 +864,10 @@ export function createPiAgent(options: {
             timestamp: 0,
           }) <=
             Math.min(budget.toolOutput.maxTokens, room) / toolCallCount
-        )
+        ) {
+          output.shown(result.content);
           return result;
+        }
         const saved = await output.save(
           result.content,
           Math.floor(Math.min(budget.toolOutput.previewCharacters, room * 3) / toolCallCount),
@@ -933,10 +947,12 @@ export function createPiAgent(options: {
         return now.count > workspaceBaseline.count ? now.reason : undefined;
       };
       const limitBaseline = providerLimits().count;
+      const jobLeft = options.jobCalls ? await options.jobCalls.remaining(input.turnId) : undefined;
       const callCap = turnCallCap(
         isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
         undefined,
         input.tools.length > 0,
+        jobLeft?.cap,
       );
       const callBudget = turnCallBudget(callCap, workspaceFailureSince, () => {
         const limit = limitSince(limitBaseline);
@@ -946,6 +962,22 @@ export function createPiAgent(options: {
       // Primary stream only, and `runtime.streamSimple = fallback.stream` below then replaced it,
       // So every fallback attempt left without the budget and without the tool_choice rule:
       // Measured 2026-12-15, the turn died on `Tool choice is none` from the fallback provider.
+      const jobCalls = options.jobCalls;
+      // The SDK's streamSimple is synchronous, so a call cannot be claimed inside the guard: the
+      // Turn's whole allowance is reserved here, in one statement, and spent from memory. The
+      // Slots it does not use go back when the session closes, which is the end of the turn.
+      // A turn that belongs to no saved job is not limited by the job budget at all: the reserve
+      // Below only exists for a turn that has one, and the guard reads the same fact.
+      const jobLimited = Boolean(jobCalls && jobLeft);
+      let jobReserved = 0;
+      let jobSpent = 0;
+      const releaseJobReservations = async () => {
+        if (!jobCalls || !jobLimited || jobReserved <= jobSpent) return;
+        await jobCalls.release(input.turnId, jobReserved - jobSpent).catch(() => {});
+        jobReserved = jobSpent;
+      };
+      if (jobCalls && jobLeft && jobLeft.stop === 'none')
+        jobReserved = await jobCalls.reserve(input.turnId, Math.min(callCap, jobLeft.cap));
       const guard =
         (inner: typeof runtime.streamSimple): typeof runtime.streamSimple =>
         (target, context, options) => {
@@ -955,6 +987,10 @@ export function createPiAgent(options: {
           // Message about model calls instead of the workspace that actually broke.
           const brokenWorkspace = workspaceFailureSince();
           if (brokenWorkspace) throw new Error(brokenWorkspace);
+          // The reservation is the count: a call that never comes back still holds its slot, and
+          // Two turns of one job cannot both take the last one.
+          if (jobLimited && jobSpent >= jobReserved) throw new JobBudgetSpent();
+          if (jobLimited) jobSpent += 1;
           callBudget.spend();
           // A capped turn is a number the owner reads, so the count has to be traceable: this line
           // Says which attempt spent which slot. A turn died at nine calls while its log held five
@@ -1925,11 +1961,7 @@ export function createPiAgent(options: {
           modelCalls += 1;
           for (const part of event.message.content)
             if (part.type === 'toolCall') calledTools.push(part.name);
-          const cap = turnCallCap(
-            isFreeTierBaseUrl(access?.definition.spec.baseUrl, options.ownOrigin),
-            undefined,
-            input.tools.length > 0,
-          );
+          const cap = callCap;
           const asked = event.message.content.flatMap((part) =>
             part.type === 'toolCall' ? [part.name] : [],
           );
@@ -2010,6 +2042,7 @@ export function createPiAgent(options: {
         unsubscribe();
         session.dispose();
         active.delete(session);
+        await releaseJobReservations();
       };
       const dispose = async () => {
         if (!input.parentRunId) turnModels.delete(input.turnId);

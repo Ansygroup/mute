@@ -310,7 +310,7 @@ export function Apps({
       });
     }, 10 * 60_000);
     const channel =
-      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('nod.apps');
+      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('mute.apps');
     if (channel)
       channel.onmessage = (
         event: MessageEvent<{ service?: string; attempt?: string; connection?: string } | null>,
@@ -357,7 +357,7 @@ export function Apps({
     const external = desktopLinksAvailable();
     const popup = external
       ? null
-      : window.open('', 'nod-connect-app', 'popup,width=520,height=720');
+      : window.open('', 'mute-connect-app', 'popup,width=520,height=720');
     try {
       if (popup) {
         popup.opener = null;

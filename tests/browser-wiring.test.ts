@@ -43,8 +43,8 @@ test('BROWSER_CONTAINER=local starts the bridge in this container, with no docke
 
 test('any other value keeps the container driver, and no value keeps the default', async () => {
   for (const env of [
-    { BROWSER_CONTAINER: 'nod-browser' },
-    { BROWSER_CONTAINER: 'nod-browser-second' },
+    { BROWSER_CONTAINER: 'mute-browser' },
+    { BROWSER_CONTAINER: 'mute-browser-second' },
     {},
   ]) {
     const outcome = await start(env);
@@ -67,7 +67,7 @@ test('a value that names no Mute browser fails at startup with a message that sa
 test('the bridge program and its socket are the deployment’s to name', () => {
   assert.equal(bridgeProgramPath({}), '/app/bridge.mjs');
   assert.equal(
-    bridgeProgramPath({ NOD_BRIDGE_PATH: ' /srv/mute/build/bridge.mjs ' }),
+    bridgeProgramPath({ MUTE_BRIDGE_PATH: ' /srv/mute/build/bridge.mjs ' }),
     '/srv/mute/build/bridge.mjs',
   );
   assert.equal(bridgeSocketPath({}), '/data/control.sock');

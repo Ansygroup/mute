@@ -40,12 +40,12 @@ const stop = join(root, 'stop');
 const output = join(repository, '.local/windows-update-acceptance');
 const executable = join(installation, 'nod.exe');
 const powershell = join(process.env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe');
-const nsis = process.env.NOD_NSIS || join(process.env['ProgramFiles(x86)'], 'NSIS/makensis.exe');
+const nsis = process.env.MUTE_NSIS || join(process.env['ProgramFiles(x86)'], 'NSIS/makensis.exe');
 const configuration = JSON.parse(await readFile(join(repository, 'desktop/package.json')));
 const electronChecksums = JSON.parse(
   await readFile(join(repository, 'desktop/node_modules/electron/checksums.json')),
 );
-const environment = { ...process.env, NOD_UPDATE_FIXTURE_ROOT: root };
+const environment = { ...process.env, MUTE_UPDATE_FIXTURE_ROOT: root };
 delete environment.ELECTRON_RUN_AS_NODE;
 const receipt = { source: await run('git', ['rev-parse', 'HEAD'], { cwd: repository }) };
 const challenge = randomBytes(32).toString('base64url');
@@ -56,13 +56,13 @@ let failure;
 const fixtureSigning = [
   "$ErrorActionPreference = 'Stop'",
   "foreach ($name in 'foreign', 'n8n') {",
-  "  $usage = if ($name -eq 'n8n') { $env:NOD_PUBLISHER_PROFILE } else { '1.3.6.1.4.1.311.97.1.0' }",
+  "  $usage = if ($name -eq 'n8n') { $env:MUTE_PUBLISHER_PROFILE } else { '1.3.6.1.4.1.311.97.1.0' }",
   "  $certificate = New-SelfSignedCertificate -Type Custom -Subject 'CN=n8n GmbH' -KeyUsage DigitalSignature -KeyAlgorithm RSA -KeyLength 2048 -TextExtension @(\"2.5.29.37={text}1.3.6.1.5.5.7.3.3,$usage\") -CertStoreLocation 'Cert:\\CurrentUser\\My' -NotAfter (Get-Date).AddHours(2)",
   '  $certificate.Thumbprint',
-  '  $public = Join-Path $env:NOD_SIGNATURES "$name.cer"',
+  '  $public = Join-Path $env:MUTE_SIGNATURES "$name.cer"',
   '  Export-Certificate -Cert $certificate -FilePath $public | Out-Null',
   "  Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\\LocalMachine\\Root' | Out-Null",
-  '  $signature = Set-AuthenticodeSignature -LiteralPath (Join-Path $env:NOD_SIGNATURES "$name.exe") -Certificate $certificate -HashAlgorithm SHA256 -IncludeChain All',
+  '  $signature = Set-AuthenticodeSignature -LiteralPath (Join-Path $env:MUTE_SIGNATURES "$name.exe") -Certificate $certificate -HashAlgorithm SHA256 -IncludeChain All',
   '  if ($signature.Status -ne \'Valid\') { throw "The $name fixture signature is $($signature.Status)." }',
   '}',
 ].join('\n');
@@ -90,7 +90,7 @@ async function waitFor(predicate) {
 async function start({ hold = false } = {}) {
   await rm(stop, { force: true });
   child = spawn(executable, [], {
-    env: { ...environment, NOD_UPDATE_FIXTURE_HOLD: hold ? '1' : '0' },
+    env: { ...environment, MUTE_UPDATE_FIXTURE_HOLD: hold ? '1' : '0' },
     stdio: 'ignore',
     windowsHide: true,
   });
@@ -180,7 +180,7 @@ import { createSettingsStore } from './settings.mjs';
 import { startWindowsInstall } from './windows-update.mjs';
 import { sealVaultValue, openVaultValue } from './vault-crypto.mjs';
 import { loadIntegrationIdentity } from './identity.mjs';
-const root = process.env.NOD_UPDATE_FIXTURE_ROOT;
+const root = process.env.MUTE_UPDATE_FIXTURE_ROOT;
 const profile = join(root, 'profile');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const record = (event, fields = {}) => appendFile(join(root, 'events.jsonl'), JSON.stringify({ event, pid: process.pid, version: app.getVersion(), ...fields }) + '\\n');
@@ -213,7 +213,7 @@ app.whenReady().then(async () => {
     },
   };
   const store = createSettingsStore(settingsPath, encryption);
-  const key = Buffer.from((await store.environment()).NOD_VAULT_KEY, 'base64');
+  const key = Buffer.from((await store.environment()).MUTE_VAULT_KEY, 'base64');
   const owner = JSON.parse(await readFile(join(profile, 'profile.json'), 'utf8')).ownerId;
   const identity = await loadIntegrationIdentity({
     dataRoot: profile, ownerId: owner,
@@ -243,7 +243,7 @@ app.whenReady().then(async () => {
   for (const name of ['settings.json', 'profile.json', 'vault', 'identity-checkpoint', 'integration-identity/' + hash(owner) + '.encrypted', 'integration-identity/' + hash(owner) + '.public']) files[name] = hash(await readFile(join(profile, name)));
   await record('ready', { files, keyHash: hash(key), storage: await storageState(), preferences: saved, publicKey: identity.publicKey, managedOwner: identity.userId,
     identityProof: sign(null, Buffer.from(${JSON.stringify(challenge)} + ':' + app.getVersion()), identity.key).toString('base64url') });
-  if (app.getVersion() === '1.0.1' && process.env.NOD_UPDATE_FIXTURE_HOLD !== '1') { await record('stopped'); app.exit(0); }
+  if (app.getVersion() === '1.0.1' && process.env.MUTE_UPDATE_FIXTURE_HOLD !== '1') { await record('stopped'); app.exit(0); }
   else {
     let stopping = false;
     setInterval(async () => {
@@ -316,8 +316,8 @@ app.whenReady().then(async () => {
     await run(powershell, ['-NoProfile', '-NonInteractive', '-Command', fixtureSigning], {
       env: {
         ...windowsEnvironment(),
-        NOD_SIGNATURES: signatures,
-        NOD_PUBLISHER_PROFILE: windowsPublisher.profile,
+        MUTE_SIGNATURES: signatures,
+        MUTE_PUBLISHER_PROFILE: windowsPublisher.profile,
       },
       output: 'stdout',
     })
@@ -376,10 +376,10 @@ app.whenReady().then(async () => {
     {
       env: {
         ...environment,
-        NOD_INSTALLER_PATH: installers['1.0.0'],
-        NOD_INSTALLER_TARGET: installation,
-        NOD_INSTALLER_REJECT: occupied,
-        NOD_INSTALLER_SCREENSHOT: join(output, 'install-directory.png'),
+        MUTE_INSTALLER_PATH: installers['1.0.0'],
+        MUTE_INSTALLER_TARGET: installation,
+        MUTE_INSTALLER_REJECT: occupied,
+        MUTE_INSTALLER_SCREENSHOT: join(output, 'install-directory.png'),
       },
       timeout: 360_000,
     },
@@ -401,10 +401,10 @@ app.whenReady().then(async () => {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      "$ErrorActionPreference = 'Stop'; $process = Get-Process -Id ([int]$env:NOD_UPDATE_STOP_PID) -ErrorAction SilentlyContinue; if ($process) { Wait-Process -InputObject $process -Timeout 30 -ErrorAction Stop }; exit 0",
+      "$ErrorActionPreference = 'Stop'; $process = Get-Process -Id ([int]$env:MUTE_UPDATE_STOP_PID) -ErrorAction SilentlyContinue; if ($process) { Wait-Process -InputObject $process -Timeout 30 -ErrorAction Stop }; exit 0",
     ],
     {
-      env: { ...environment, NOD_UPDATE_STOP_PID: String(openedByInstaller.pid) },
+      env: { ...environment, MUTE_UPDATE_STOP_PID: String(openedByInstaller.pid) },
       timeout: 35_000,
     },
   );
@@ -555,9 +555,9 @@ app.whenReady().then(async () => {
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          'foreach ($thumbprint in $env:NOD_CERTIFICATES.Split(\',\')) { Remove-Item -LiteralPath "Cert:\\LocalMachine\\Root\\$thumbprint", "Cert:\\CurrentUser\\My\\$thumbprint" }',
+          'foreach ($thumbprint in $env:MUTE_CERTIFICATES.Split(\',\')) { Remove-Item -LiteralPath "Cert:\\LocalMachine\\Root\\$thumbprint", "Cert:\\CurrentUser\\My\\$thumbprint" }',
         ],
-        { env: { ...windowsEnvironment(), NOD_CERTIFICATES: certificates.join(',') } },
+        { env: { ...windowsEnvironment(), MUTE_CERTIFICATES: certificates.join(',') } },
       );
     if (installed)
       await run(join(installation, 'Uninstall.exe'), ['/S', `_?=${installation}`], {

@@ -14,7 +14,7 @@ if sys.argv[1] == 'docker':
         index = args.index('--workdir')
         directory = args[index + 1]
         container = args[index + 2]
-        if re.fullmatch(r'/workspace/[a-zA-Z0-9_-]{1,100}', directory) and re.fullmatch(r'nod-workspace-[a-f0-9]{12}', container):
+        if re.fullmatch(r'/workspace/[a-zA-Z0-9_-]{1,100}', directory) and re.fullmatch(r'mute-workspace-[a-f0-9]{12}', container):
             subprocess.run([docker, 'exec', '--user', 'node', '--workdir', '/workspace', container, 'mkdir', '-p', '--', directory], check=True, stdout=subprocess.DEVNULL)
     os.execv(docker, [docker, *args])
 
@@ -23,8 +23,8 @@ if sys.argv[1] not in ['start', 'image']:
 config = json.loads(sys.stdin.buffer.read(8193))
 if not re.fullmatch(r'[a-f0-9]{12}', config['identity']):
     sys.exit(64)
-identity = '/var/lib/nod/identity'
-os.makedirs('/var/lib/nod', mode=0o700, exist_ok=True)
+identity = '/var/lib/mute/identity'
+os.makedirs('/var/lib/mute', mode=0o700, exist_ok=True)
 if os.path.exists(identity):
     if open(identity).read() != config['identity']:
         sys.exit('The Mute computer identity changed.')
@@ -37,7 +37,7 @@ def ready():
     except subprocess.TimeoutExpired:
         return False
 if not ready():
-    with open('/var/log/nod-docker.log', 'ab') as log:
+    with open('/var/log/mute-docker.log', 'ab') as log:
         subprocess.Popen(['/usr/local/bin/dockerd', '--config-file=/etc/docker/daemon.json', '--host=unix:///var/run/docker.sock'], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
 deadline = time.monotonic() + 300
 while time.monotonic() < deadline:
@@ -45,7 +45,7 @@ while time.monotonic() < deadline:
         break
     time.sleep(0.5)
 else:
-    with open('/var/log/nod-docker.log', 'rb') as log:
+    with open('/var/log/mute-docker.log', 'rb') as log:
         log.seek(max(0, log.seek(0, os.SEEK_END) - 4096))
         lines = [line for line in log.read().decode(errors='replace').split('\n') if line.strip()]
     sys.exit('Docker did not start: ' + (lines[-1][-200:] if lines else 'no log'))
@@ -54,7 +54,7 @@ if sys.argv[1] == 'start':
 name = config.get('name')
 if name not in ['postgres', 'workspace', 'browser']:
     sys.exit(64)
-manifest = json.load(open('/opt/nod-assets/manifest.json'))
+manifest = json.load(open('/opt/mute-assets/manifest.json'))
 images = [image for image in manifest['images'] if image['name'] == name]
 if len(images) != 1:
     sys.exit(64)
@@ -63,7 +63,7 @@ if image['file'] != 'images/' + name + '.tar.zst' or not re.fullmatch(r'sha256:[
     sys.exit(64)
 result = subprocess.run([docker, 'image', 'inspect', '--format', '{{.Id}}', image['reference']], capture_output=True, text=True)
 if result.returncode or result.stdout.strip() != image['id']:
-    path = '/opt/nod-assets/' + image['file']
+    path = '/opt/mute-assets/' + image['file']
     with open(path, 'rb') as file:
         if hashlib.file_digest(file, 'sha256').hexdigest() != image['sha256']:
             sys.exit(f'The {name} image failed its integrity check.')

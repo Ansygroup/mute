@@ -1,8 +1,8 @@
-import { nodPersonality } from './product-style.ts';
+import { mutePersonality } from './product-style.ts';
 import { check, judge, type Expectation } from './scenario.ts';
 import type { Run } from './trace.ts';
 
-export const standard = nodPersonality;
+export const standard = mutePersonality;
 
 const product = { group: 'product' as const, aspect: 'process' as const };
 

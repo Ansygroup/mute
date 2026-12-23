@@ -66,6 +66,7 @@ import {
   Notice,
   SearchField,
 } from './ui';
+import { inputClasses } from './shadcn/input';
 
 const listsPrices = (provider: ModelProvider) =>
   provider === 'openrouter' || provider === 'hostinger';
@@ -268,7 +269,7 @@ export function CloudKeyFields({
     return (
       <Field label="API region" hint="Match the region of your OpenAI API project.">
         <select
-          className="input"
+          className={inputClasses()}
           value={value.region || 'global'}
           disabled={disabled}
           onChange={(event) => onChange({ ...value, region: event.target.value })}
@@ -287,7 +288,7 @@ export function CloudKeyFields({
         {workspaces.length > 0 && (
           <Field label="Workspace" hint="Choose the workspace Mute should use.">
             <select
-              className="input"
+              className={inputClasses()}
               value={
                 workspaces.some((item) => item.id === value.workspaceId) ? value.workspaceId : ''
               }
@@ -418,7 +419,7 @@ function AzureKeyFields({
       </Field>
       <Field label="Model">
         <select
-          className="input"
+          className={inputClasses()}
           value={value.model}
           required
           disabled={disabled || !models.length}

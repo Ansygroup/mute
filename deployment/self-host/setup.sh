@@ -3,7 +3,7 @@ set -eu
 set -C
 cd "$(dirname "$0")"
 umask 077
-if env | grep -Eq '^(NOD_AUTH_TOKEN|NOD_VAULT_KEY|NOD_POSTGRES_PASSWORD)='; then
+if env | grep -Eq '^(MUTE_AUTH_TOKEN|MUTE_VAULT_KEY|MUTE_POSTGRES_PASSWORD)='; then
   echo 'Keep server secrets in .env and unset shell overrides before running setup or Compose.' >&2
   exit 1
 fi
@@ -29,13 +29,13 @@ else
     exit 1
   fi
   (
-    sed '/^COMPOSE_PROJECT_NAME=/d; /^NOD_AUTH_TOKEN=/d; /^NOD_VAULT_KEY=/d; /^NOD_POSTGRES_PASSWORD=/d' .env.example
+    sed '/^COMPOSE_PROJECT_NAME=/d; /^MUTE_AUTH_TOKEN=/d; /^MUTE_VAULT_KEY=/d; /^MUTE_POSTGRES_PASSWORD=/d' .env.example
     printf 'COMPOSE_PROJECT_NAME=%s\n' "$project"
-    printf 'NOD_AUTH_TOKEN=%s\n' "$(openssl rand -hex 32)"
-    printf 'NOD_VAULT_KEY=%s\n' "$(openssl rand -base64 32)"
-    printf 'NOD_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+    printf 'MUTE_AUTH_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    printf 'MUTE_VAULT_KEY=%s\n' "$(openssl rand -base64 32)"
+    printf 'MUTE_POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
   ) > .env
 fi
 chmod 600 .env
 docker compose --file compose.yaml --env-file .env config --quiet
-printf '%s\n' 'Ready. Run: docker compose --file compose.yaml --env-file .env up -d --build --wait' 'Open the configured NOD_PUBLIC_URL and enter NOD_AUTH_TOKEN from .env. For a remote server, open an SSH tunnel first.' 'For HTTPS on port 443, set NOD_PUBLIC_URL and run: docker compose --file compose.yaml --env-file .env --profile https up -d --build --wait'
+printf '%s\n' 'Ready. Run: docker compose --file compose.yaml --env-file .env up -d --build --wait' 'Open the configured MUTE_PUBLIC_URL and enter MUTE_AUTH_TOKEN from .env. For a remote server, open an SSH tunnel first.' 'For HTTPS on port 443, set MUTE_PUBLIC_URL and run: docker compose --file compose.yaml --env-file .env --profile https up -d --build --wait'

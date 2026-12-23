@@ -61,14 +61,14 @@ test(
     process.env.PGBOSS_SCHEMA = bossSchema;
     const runtimeRoot = await mkdtemp(join(tmpdir(), 'nod-test-runtime-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
-    process.env.NOD_DATA_ROOT = runtimeRoot;
+    process.env.MUTE_DATA_ROOT = runtimeRoot;
     const { createApplication } = await import('../src/server/composition.ts');
     const { pool } = await import('../src/server/db.ts');
     const { dataRoot, port, ownerId } = await import('../src/server/config.ts');
     const skillSecret = 'skill-fixture-secret-9f2c41';
-    process.env.NOD_SKILL_FIXTURE_API_KEY = skillSecret;
+    process.env.MUTE_SKILL_FIXTURE_API_KEY = skillSecret;
     t.after(() => {
-      delete process.env.NOD_SKILL_FIXTURE_API_KEY;
+      delete process.env.MUTE_SKILL_FIXTURE_API_KEY;
     });
     const reviews: string[] = [];
     const skillDrafts: string[] = [];

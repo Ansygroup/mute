@@ -93,7 +93,7 @@ test(
     process.env.PGBOSS_SCHEMA = `${schema.slice(0, 40)}_boss`;
     const runtimeRoot = await mkdtemp(join(tmpdir(), 'nod-test-runtime-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
-    process.env.NOD_DATA_ROOT = runtimeRoot;
+    process.env.MUTE_DATA_ROOT = runtimeRoot;
     const db = await import('../src/server/db.ts');
     const { createApp } = await import('../src/server/app.ts');
     const { activeThread, initializeThreads, stopThreadWorkers } =
@@ -1051,7 +1051,7 @@ for (const action of ['snapshot', 'click'] as const)
   });
 
 test('a card goes only into the approved fields on the approved sites and stays out of what the model sees', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-card-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-card-'));
   let url = 'about:blank';
   let maskedShot: boolean | undefined;
   let snapshots = 0;
@@ -1254,7 +1254,7 @@ test('a card goes only into the approved fields on the approved sites and stays 
 });
 
 test('discarding a task closes only its tab and throwaway data, and the owner profile stays', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-discard-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-discard-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
   const runtime = join(directory, 'runtime');
@@ -1298,7 +1298,7 @@ test('discarding a task closes only its tab and throwaway data, and the owner pr
 });
 
 test('a browser that will not close is killed with its process groups so the next open starts fresh', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-drain-failure-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-drain-failure-'));
   const fixture = stagedLoginBrowser();
   const commands: string[] = [];
   let failOpen = true;
@@ -1371,7 +1371,7 @@ test('a browser that will not close is killed with its process groups so the nex
 });
 
 test('a browser that stops answering is restarted once running steps finish, never while a session is held, and not twice in a row', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-restart-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-restart-'));
   const fixture = stagedLoginBrowser();
   const profile = join(directory, 'runtime', 'profiles', 'owner');
   const pids: number[] = [];
@@ -1551,7 +1551,7 @@ for (const [host, owner] of [
   ['a host named with this host as prefix', `${hostname()}-replaced-56`],
 ])
   test(`a profile locked by a replaced browser container on ${host} opens again`, async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'nod-browser-foreign-lock-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-browser-foreign-lock-'));
     const fixture = stagedLoginBrowser();
     const profile = join(directory, 'runtime', 'profiles', 'owner');
     const computer = createBrowserFixture({
@@ -1654,11 +1654,11 @@ test('many task tabs stay open together and each keeps its own page, while low-m
       containerBrowserOptions('/data', 'arm64', 0, { MUTE_BROWSER_PER_PROJECT: on }).perProject,
       true,
     );
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-tabs-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-tabs-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
   const ids = Array.from({ length: 10 }, (_, index) => `task-${index}`);
-  const cappedDirectory = await mkdtemp(join(tmpdir(), 'nod-browser-cap-'));
+  const cappedDirectory = await mkdtemp(join(tmpdir(), 'mute-browser-cap-'));
   const cappedFixture = stagedLoginBrowser();
   let down = false;
   const capped = createBrowserFixture({
@@ -2050,7 +2050,7 @@ test('a failed workspace browser action names only Mute-authored reasons', async
 });
 
 test('a browser that fails to start reports why through the workspace browser', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-start-failure-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-start-failure-'));
   let failure = (args: string[]) =>
     `Chrome exited early (exit code: 21) for ${args[args.indexOf('--profile') + 1]} and ${/--disk-cache-dir=([^,]+)/.exec(args.join(' '))?.[1]}`;
   let ownerStarts = false;
@@ -2507,7 +2507,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'a private sign-in works in a session whose window is behind another session window',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 60_000,
     },
     async () => {
@@ -2560,7 +2560,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'the browser bridge reports invalid wait conditions and keeps the page usable',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 30_000,
     },
     async () => {
@@ -2610,7 +2610,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'a rejected snapshot scope preserves the page and reports its reason across the bridge',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 30_000,
     },
     async () => {
@@ -2670,7 +2670,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
   test(
     'native container browser stays responsive, streams live frames and refuses passkeys after heavy stderr output',
     {
-      skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
+      skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
       timeout: 30_000,
     },
     async () => {
@@ -2767,7 +2767,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native handoff clicks stay aligned and copy preserves clipboard contents',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const { createCanvas, loadImage } = await import('@napi-rs/canvas');
       const context = createCanvas(1, 1).getContext('2d');
@@ -2788,7 +2788,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       let socketPath = '';
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
         daemonCommand: async (path, command, signal, timeoutMs) => {
@@ -3079,7 +3079,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native sessions share one signed-in browser and keep their own tabs through popups, closes and restarts',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 180_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 180_000 },
     async () => {
       const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
       const directory = await mkdtemp(join(tmpdir(), 'nod-one-browser-native-'));
@@ -3123,7 +3123,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
             ? containerBrowserOptions(directory)
             : {
                 dataRoot: directory,
-                browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+                browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
                 headless: true,
               }),
           privateNetwork: true,
@@ -3260,7 +3260,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native sessions recover from killed drivers, a closed tab, a crashed service and a crashed browser',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 240_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 240_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-chaos-native-'));
       const server = createHttpServer((request, response) => {
@@ -3299,7 +3299,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
             ? containerBrowserOptions(directory)
             : {
                 dataRoot: directory,
-                browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+                browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
                 headless: true,
               }),
           privateNetwork: true,
@@ -3399,7 +3399,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native visual browser actions solve a canvas interaction inside nested cross-origin frames',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-visual-native-'));
       let frameOrigin = '';
@@ -3454,7 +3454,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const pageOrigin = await origin(server);
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -3517,7 +3517,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native browser targets keep their own name before named ancestor context',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-target-name-native-'));
       const server = createHttpServer((_request, response) => {
@@ -3536,7 +3536,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const origin = `http://127.0.0.1:${address.port}`;
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -3610,7 +3610,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native coordinate targets follow normal pointer hit testing',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-pointer-target-native-'));
       const requests: string[] = [];
@@ -3632,7 +3632,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       assert.ok(address && typeof address !== 'string');
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -3671,7 +3671,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native secure entry completes single and split OTP controls without maxlength hints',
-    { skip: process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-code-native-'));
       const code = '072846';
@@ -3725,7 +3725,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const origin = `http://127.0.0.1:${address.port}`;
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -4083,7 +4083,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       const directory = await mkdtemp(join(tmpdir(), 'nod-submits-'));
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });
@@ -4223,7 +4223,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 });
 
 test('the owner time zone and region reach a new browser launch without injecting browser flags', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-locale-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-locale-'));
   const fixture = stagedLoginBrowser();
   const launches: Array<{ flags: string; zone?: string }> = [];
   const browser = () =>
@@ -5646,7 +5646,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -5957,7 +5957,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -6016,7 +6016,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         }
         if (path === '/api/models/oauth') {
           connectionWrites.push({ path, body: JSON.parse(options.body) });
-          return Promise.resolve(Response.json({ url: 'https://nod.fixture.invalid/oauth', attempt: '60000000-0000-4000-8000-000000000001' }));
+          return Promise.resolve(Response.json({ url: 'https://mute.fixture.invalid/oauth', attempt: '60000000-0000-4000-8000-000000000001' }));
         }
         if (path.startsWith('/api/models/oauth/status/')) return Promise.resolve(Response.json({ status: 'pending' }));
         if (path.startsWith('/api/models/oauth/') && options.method === 'DELETE') return Promise.resolve(Response.json({ ok: true }));
@@ -6368,10 +6368,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.deepEqual(connectionWrites.at(-1).body, { provider: 'openrouter' });
         const callbackInput = dialog('OpenRouter').querySelector('input[type="url"]');
         failConnection = true;
-        await enter(callbackInput, 'https://nod.fixture.invalid/callback?code=synthetic-only');
+        await enter(callbackInput, 'https://mute.fixture.invalid/callback?code=synthetic-only');
         await act(async () => callbackInput.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
         await settle(() => dialog('OpenRouter').querySelector('[role="alert"]'));
-        assert.equal(callbackInput.value, 'https://nod.fixture.invalid/callback?code=synthetic-only');
+        assert.equal(callbackInput.value, 'https://mute.fixture.invalid/callback?code=synthetic-only');
         failConnection = false;
         await act(async () => callbackInput.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
         await settle(() => !dialog('OpenRouter') && picker());
@@ -6395,7 +6395,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -6854,7 +6854,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root" class="chat-page"></div>', {
-        url: 'https://nod.fixture.invalid',
+        url: 'https://mute.fixture.invalid',
         pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
@@ -6950,7 +6950,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         });
         return new Promise((resolve, reject) => {
           assert.ok(url === '/api/uploads' || url === '/api/uploads/renew');
-          assert.equal(options.headers.get('X-nod-Account'), 'synthetic-owner');
+          assert.equal(options.headers.get('X-Mute-Account'), 'synthetic-owner');
           const request = { url, options, resolve, reject };
           if (url === '/api/uploads/renew') {
             assert.equal(options.method, 'POST');
@@ -7545,13 +7545,13 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => requests[1].resolve(Response.json(artifact)));
         await settle(() => drafts[0]?.downloadUrl === artifact.url);
         const native = [];
-        window.nodDesktop = { fileAction: async (...args) => { native.push(args); } };
+        window.muteDesktop = { fileAction: async (...args) => { native.push(args); } };
         const { prepareFile, reuseFile } = await import('./src/web/components/file-actions.tsx');
         prepareFile(drafts[0]);
         assert.deepEqual(native, [[artifact.id, 'prepare']]);
         await act(async () => reuseFile(drafts[0]));
         assert.equal(drafts.length, 1);
-        delete window.nodDesktop;
+        delete window.muteDesktop;
         assert.equal(document.querySelector('[aria-label="Send message"]').disabled, false);
         await submit();
         await settle(
@@ -7675,7 +7675,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(recorded.track.stopped, false);
         assert.equal(currentText, 'Keep this synthetic draft');
         await act(async () =>
-          window.dispatchEvent(new CustomEvent('nod:attach-artifact', { detail: artifact })),
+          window.dispatchEvent(new CustomEvent('mute:attach-artifact', { detail: artifact })),
         );
         result = { sent: false, restoreText: true };
         delayStop = true;
@@ -7872,7 +7872,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => document.querySelector('[role="menu"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true })));
         assert.ok(document.activeElement === document.querySelector('[aria-label="USB microphone"]'), 'Expected focus: ' + (document.querySelector('[aria-label="USB microphone"]'))?.getAttribute('aria-label'));
         await click('USB microphone');
-        assert.equal(localStorage.getItem('nod.microphone'), 'usb');
+        assert.equal(localStorage.getItem('mute.microphone'), 'usb');
         const enumerations = [];
         mediaDevices.enumerateDevices = () => new Promise(resolve => enumerations.push(resolve));
         await act(async () => {
@@ -7882,19 +7882,19 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(enumerations.length, 2);
         await act(async () => enumerations[1](microphones));
         await act(async () => enumerations[0](microphones.filter(device => device.deviceId !== 'usb')));
-        assert.equal(localStorage.getItem('nod.microphone'), 'usb');
+        assert.equal(localStorage.getItem('mute.microphone'), 'usb');
         mediaDevices.enumerateDevices = async () => microphones;
         await act(async () => {
-          localStorage.setItem('nod.microphone', 'built-in');
-          window.dispatchEvent(new CustomEvent('nod:microphone-change', { detail: 'built-in' }));
+          localStorage.setItem('mute.microphone', 'built-in');
+          window.dispatchEvent(new CustomEvent('mute:microphone-change', { detail: 'built-in' }));
         });
         await click('Record an audio message');
         assert.deepEqual(microphoneRequests.at(-1).constraints.audio.deviceId, { exact: 'built-in' });
         const chosenMicrophone = microphone();
         await act(async () => microphoneRequests.at(-1).resolve(chosenMicrophone));
         await act(async () => {
-          localStorage.setItem('nod.microphone', 'usb');
-          window.dispatchEvent(new window.StorageEvent('storage', { key: 'nod.microphone', newValue: 'usb' }));
+          localStorage.setItem('mute.microphone', 'usb');
+          window.dispatchEvent(new window.StorageEvent('storage', { key: 'mute.microphone', newValue: 'usb' }));
         });
         assert.equal(chosenMicrophone.track.stopped, false);
         await click('Stop and preview recording');
@@ -7947,7 +7947,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(cancelledChoice.track.stopped, true);
         microphones = microphones.filter(device => device.deviceId !== 'usb');
         await act(async () => mediaDevices.dispatchEvent(new Event('devicechange')));
-        assert.equal(localStorage.getItem('nod.microphone'), null);
+        assert.equal(localStorage.getItem('mute.microphone'), null);
         await click('Record an audio message');
         assert.equal(microphoneRequests.at(-1).constraints.audio.deviceId, undefined);
         await click('Cancel recording');
@@ -8237,7 +8237,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
             { id: '00000000-0000-4000-8000-000000000335', label: 'Personal' },
           ] },
         };
-        const chatDraftKey = 'nod.chat-draft.synthetic-owner.synthetic-thread';
+        const chatDraftKey = 'mute.chat-draft.synthetic-owner.synthetic-thread';
         const mountQuestion = async (pending, draft) => {
           await act(async () => root.unmount());
           pageDataCache.clear();
@@ -8322,7 +8322,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8373,7 +8373,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         attachments: [], turnId: 'synthetic-turn-' + index, createdAt: '2026-10-26T12:00:00Z',
       }));
       const draft = 'Synthetic cancellation draft';
-      const draftKey = 'nod.chat-draft.synthetic-owner.synthetic-thread';
+      const draftKey = 'mute.chat-draft.synthetic-owner.synthetic-thread';
       const saveDraft = reply => localStorage.setItem(draftKey, JSON.stringify({
         version: 1, text: draft, reply, attachments: [], missing: [],
       }));
@@ -8502,7 +8502,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8543,7 +8543,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const readCursor = { createdAt: latest[50].createdAt, messageIds: [latest[50].id] };
       const threadId = '00000000-0000-4000-8000-000000000811';
       const draft = 'Synthetic older reply';
-      const draftKey = 'nod.chat-draft.synthetic-owner.' + threadId;
+      const draftKey = 'mute.chat-draft.synthetic-owner.' + threadId;
       localStorage.setItem(draftKey,
         JSON.stringify({ version: 1, text: draft, reply: null, attachments: [], missing: [] }));
       let retired = false, oldHistory = null, validReload = null, freshPages = 0, aroundChecks = 0;
@@ -8562,7 +8562,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
             : Response.json([older]);
         }
         if (String(path).startsWith('/api/messages?')) {
-          const beforeId = new URL(String(path), 'https://nod.fixture.invalid').searchParams.get('beforeId');
+          const beforeId = new URL(String(path), 'https://mute.fixture.invalid').searchParams.get('beforeId');
           if (!retired && state.hiddenMessageCount === 152 && beforeId === latest[0].id)
             return new Promise(resolve => { validReload = resolve; });
           if (!retired && beforeId === older.id)
@@ -8619,7 +8619,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await render();
         await settle(hasDraft);
         assert.equal(firstUnread(), unreadTarget.id);
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: older.id },
         })));
         await settle(() => visible(older.id));
@@ -8712,7 +8712,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8776,7 +8776,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         '[data-message-id="' + olderReply.id + '"] .message-reply-quote');
       try {
         await render();
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: olderReply.id },
         })));
         for (let attempt = 0; attempt < 100 && !quote(); attempt++)
@@ -8803,7 +8803,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8842,7 +8842,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       const threadId = '00000000-0000-4000-8000-000000000864';
       const draft = 'Synthetic reply draft';
-      const draftKey = 'nod.chat-draft.synthetic-owner.' + threadId;
+      const draftKey = 'mute.chat-draft.synthetic-owner.' + threadId;
       localStorage.setItem(draftKey, JSON.stringify({
         version: 1, text: draft, reply: null, attachments: [], missing: [],
       }));
@@ -8914,7 +8914,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await settle(hasDraft);
         visible = false;
         await render();
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: focusTarget.id },
         })));
         await settle(() => focusChecks === 1 && messageVisible(focusTarget.id));
@@ -8958,7 +8958,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           throw new Error('Unexpected request: ' + path);
         };
         await render();
-        await act(async () => window.dispatchEvent(new CustomEvent('nod:focus-message', {
+        await act(async () => window.dispatchEvent(new CustomEvent('mute:focus-message', {
           detail: { messageId: pendingTarget.id },
         })));
         const returnButton = () => Array.from(document.querySelectorAll('.chat-jump-actions button'))
@@ -8986,7 +8986,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9172,7 +9172,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9355,7 +9355,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9419,7 +9419,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const events = event => sent.filter(item => item.event === event);
       const settings = () => events('settings_viewed').map(item => item.properties.tab);
       const tabs = () => events('tab_viewed').map(item => [item.properties.page, item.properties.tab]);
-      const sectionLabels = ['General', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Privacy & data'];
+      const sectionLabels = ['Agents', 'Skills', 'General', 'Notifications', 'Models', 'Voice & audio', 'Memory', 'Rules', 'Computer use', 'Connections', 'Privacy & data', 'About'];
       try {
         await act(async () => root.render(createElement(AccountSettings, {
           account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
@@ -9429,9 +9429,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const navigation = [...document.querySelectorAll('.settings-nav-item')];
         assert.deepEqual(navigation.map(item => item.textContent), sectionLabels);
         for (const item of navigation.slice(1)) await act(async () => item.click());
-        assert.deepEqual(settings(), ['general', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'privacy']);
+        assert.deepEqual(settings(), ['general', 'skills', 'general', 'notifications', 'models', 'voice', 'memory', 'rules', 'computer', 'connections', 'privacy', 'about']);
         await act(async () => navigation.at(-1).click());
-        assert.equal(settings().length, 8);
+        assert.equal(settings().length, 12);
         const scroller = document.querySelector('.settings-scroll');
         Object.defineProperties(scroller, { scrollHeight: { value: 2000 }, clientHeight: { value: 400 } });
         document.querySelectorAll('.settings-category > h2').forEach((heading, index) => {
@@ -9441,13 +9441,13 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           scroller.dispatchEvent(new Event('wheel'));
           scroller.dispatchEvent(new Event('scroll'));
         });
-        assert.equal(settings().at(-1), 'notifications');
+        assert.equal(settings().at(-1), 'skills');
         const beforeDisabled = sent.length;
         consent(false);
         await act(async () => navigation[2].click());
         assert.equal(sent.length, beforeDisabled);
         consent(true);
-        await act(async () => navigation[3].click());
+        await act(async () => navigation[5].click());
         assert.equal(settings().at(-1), 'voice');
         for (const path of ['/settings', '/settings/notifications', '/settings/models', '/settings/voice', '/settings/memory', '/settings/computer-use', '/settings/privacy']) {
           window.history.replaceState(null, '', path);
@@ -9496,7 +9496,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://nod.fixture.invalid/tasks', pretendToBeVisual: true });
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://mute.fixture.invalid/tasks', pretendToBeVisual: true });
       Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
         IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
         requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) });
@@ -9590,7 +9590,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://nod.fixture.invalid/apps', pretendToBeVisual: true });
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://mute.fixture.invalid/apps', pretendToBeVisual: true });
       Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
         IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
         requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) });
@@ -9705,7 +9705,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9842,7 +9842,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9927,7 +9927,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await input(document.querySelector('[aria-label="From hours"]'), nextHour);
         await click(document.querySelector('[aria-label="Note options"]'));
         await click(button('Edit note'));
-        await input(document.querySelector('.memory-detail textarea'), text);
+        await input(document.querySelector('.settings-memory .memory-detail textarea'), text);
         return nextHour + ':00';
       };
       const save = () => click(button('Save changes', document.querySelector('.settings-save-bar')));
@@ -9942,13 +9942,13 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await save();
         assert.equal(preferences.quietStart, firstQuietTime);
         assert.equal(memory.notes[0].text, 'Synthetic original note');
-        assert.equal(document.querySelector('.memory-detail textarea').value, 'Synthetic first edit');
+        assert.equal(document.querySelector('.settings-memory .memory-detail textarea').value, 'Synthetic first edit');
         assert.ok(document.querySelector('.settings-save-bar button:not(:disabled)'));
         await discard();
         await startDrafts('Synthetic reviewed revision');
         holdPreferences = true;
         await save();
-        const edited = document.querySelector('.memory-detail textarea');
+        const edited = document.querySelector('.settings-memory .memory-detail textarea');
         assert.equal(edited.disabled, false);
         await input(edited, 'Synthetic later revision');
         await act(async () => releasePreferences());
@@ -9961,7 +9961,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await startDrafts('Synthetic pending revision');
         holdPreferences = true;
         await save();
-        await input(document.querySelector('.memory-detail textarea'), memory.notes[0].text);
+        await input(document.querySelector('.settings-memory .memory-detail textarea'), memory.notes[0].text);
         await act(async () => releasePreferences());
         await settle();
         assert.equal(writes.filter(write => write.path.startsWith('/api/memory/notes/')).length, 1);
@@ -9981,17 +9981,17 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         }));
         await act(async () => renderSettings());
         await settle();
-        await click([...document.querySelectorAll('.memory-stage')].find(item => item.textContent.startsWith('Learned')));
-        await input(document.querySelector('.memory-search input'), 'Source');
-        await click([...document.querySelectorAll('.memory-row')].at(-1));
-        await click(document.querySelector('.memory-provenance summary'));
-        assert.equal(document.querySelector('.memory-provenance').open, true);
+        await click([...document.querySelectorAll('.settings-memory .memory-stage')].find(item => item.textContent.startsWith('Learned')));
+        await input(document.querySelector('.settings-memory .memory-search input'), 'Source');
+        await click([...document.querySelectorAll('.settings-memory .memory-row')].at(-1));
+        await click(document.querySelector('.settings-memory .memory-provenance summary'));
+        assert.equal(document.querySelector('.settings-memory .memory-provenance').open, true);
         await input(document.querySelector('[aria-label="From hours"]'), '19');
         await click(button('View message'));
         assert.deepEqual(opened, []);
         await click(button('Keep editing', document.querySelector('[role="dialog"]')));
         assert.equal(open, true);
-        assert.equal(document.querySelector('.memory-search input').value, 'Source');
+        assert.equal(document.querySelector('.settings-memory .memory-search input').value, 'Source');
         await click(button('View message'));
         failPreferences = true;
         await click(button('Save and continue', document.querySelector('[role="dialog"]')));
@@ -10000,14 +10000,14 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.equal(document.querySelector('[aria-label="From hours"]').value, '19');
         await click(button('Discard', document.querySelector('[role="dialog"]')));
         assert.deepEqual(opened, ['synthetic-source-message']);
-        assert.equal(document.querySelector('.memory-panel'), null);
+        assert.equal(document.querySelector('.settings-memory .memory-panel'), null);
         open = true;
         await act(async () => renderSettings());
         await settle();
-        assert.equal(document.querySelector('.memory-search input').value, 'Source');
-        assert.ok(document.querySelector('.memory-stage[aria-pressed="true"]').textContent.startsWith('Learned'));
-        assert.ok(document.querySelector('.memory-row[aria-current="true"]').textContent.includes('Source second note'));
-        assert.equal(document.querySelector('.memory-provenance').open, true);
+        assert.equal(document.querySelector('.settings-memory .memory-search input').value, 'Source');
+        assert.ok(document.querySelector('.settings-memory .memory-stage[aria-pressed="true"]').textContent.startsWith('Learned'));
+        assert.ok(document.querySelector('.settings-memory .memory-row[aria-current="true"]').textContent.includes('Source second note'));
+        assert.equal(document.querySelector('.settings-memory .memory-provenance').open, true);
         assert.equal(document.querySelector('[aria-label="From hours"]').value, preferences.quietStart.slice(0, 2));
         await click(button('View message'));
         assert.equal(open, false);
@@ -10016,9 +10016,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         open = true;
         await act(async () => renderSettings());
         await settle();
-        assert.equal(document.querySelector('.memory-search input').value, '');
-        assert.ok(document.querySelector('.memory-stage[aria-pressed="true"]').textContent.startsWith('All'));
-        assert.equal(document.querySelector('.memory-provenance').open, false);
+        assert.equal(document.querySelector('.settings-memory .memory-search input').value, '');
+        assert.ok(document.querySelector('.settings-memory .memory-stage[aria-pressed="true"]').textContent.startsWith('All'));
+        assert.equal(document.querySelector('.settings-memory .memory-provenance').open, false);
         assert.ok(!JSON.stringify(localStorage).includes('Source'));
       } finally {
         await act(async () => root.unmount());
@@ -10037,7 +10037,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings',
+        url: 'https://mute.fixture.invalid/settings',
         pretendToBeVisual: true,
       });
       for (const name of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'Node', 'Element', 'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment']) {
@@ -10132,7 +10132,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -10232,7 +10232,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('', { url: 'https://nod.fixture.invalid/apps' });
+      const dom = new JSDOM('', { url: 'https://mute.fixture.invalid/apps' });
       Object.assign(globalThis, { window: dom.window, PopStateEvent: dom.window.PopStateEvent });
       const { guardNavigation, navigate, subscribeNavigation } = await import('./src/web/lib/navigation.ts');
       const originalPush = window.history.pushState, originalReplace = window.history.replaceState;
@@ -10256,7 +10256,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         });
         window.history.back();
         await until(() => proceed && window.location.pathname === '/settings');
-        assert.equal(window.history.state.nodNavigationIndex, 2);
+        assert.equal(window.history.state.muteNavigationIndex, 2);
         proceed();
         await until(() => window.location.pathname === '/apps');
         assert.equal(window.history.state.connection, 'synthetic');
@@ -10284,7 +10284,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('', { url: 'https://nod.fixture.invalid/features' });
+      const dom = new JSDOM('', { url: 'https://mute.fixture.invalid/features' });
       Object.assign(globalThis, { window: dom.window, PopStateEvent: dom.window.PopStateEvent });
       const { currentPath, navigate, navigationShortcut, redirectedPath, sidebarItems, subscribeNavigation } =
         await import('./src/web/lib/navigation.ts');
@@ -10332,7 +10332,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/templates', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/templates', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -10368,7 +10368,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { Templates } = await import('./src/web/pages/templates.tsx');
       const { taskTemplates } = await import('./src/web/lib/task-templates.ts');
       const { sidebarItems } = await import('./src/web/lib/navigation.ts');
-      const draftKey = 'nod.chat-draft.synthetic-owner.synthetic-thread';
+      const draftKey = 'mute.chat-draft.synthetic-owner.synthetic-thread';
       const earlier = 'Synthetic earlier draft';
       localStorage.setItem(draftKey, JSON.stringify({ version: 1, text: earlier, reply: null, attachments: [], missing: [] }));
       const state = {
@@ -10456,10 +10456,10 @@ test('a child process that writes more than its output limit rejects with an out
 
 test('disposing the browser service removes its namespaced disk cache', async () => {
   const { createAgentBrowserComputer } = await import('../src/providers/agent-browser/index.ts');
-  const dataRoot = await mkdtemp(join(tmpdir(), 'nod-browser-dispose-'));
+  const dataRoot = await mkdtemp(join(tmpdir(), 'mute-browser-dispose-'));
   const runtimeRoot = join(dataRoot, 'runtime');
   const namespace = `sk-${createHash('sha256').update(runtimeRoot).digest('hex').slice(0, 12)}`;
-  const cacheRoot = join('/tmp/nod-browser-cache', namespace);
+  const cacheRoot = join('/tmp/mute-browser-cache', namespace);
   await mkdir(cacheRoot, { recursive: true });
   await writeFile(join(cacheRoot, 'entry'), 'synthetic');
   const computer = createAgentBrowserComputer({ dataRoot });
@@ -10469,7 +10469,7 @@ test('disposing the browser service removes its namespaced disk cache', async ()
 });
 
 test('a project keeps its profile across a restart, and the flag off still reaps every other profile', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-browser-project-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-browser-project-'));
   const fixture = stagedLoginBrowser();
   const runtime = join(directory, 'runtime');
   try {
@@ -10506,13 +10506,13 @@ test('a project keeps its profile across a restart, and the flag off still reaps
 test('the live-session budget reads one name and refuses a value that would grant nothing', async () => {
   const { browserSessionBudget } = await import('../src/shared/browser-budget.ts');
   assert.equal(browserSessionBudget({}), 2);
-  assert.equal(browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '5' }), 5);
-  assert.equal(browserSessionBudget({ NOD_LANE_BROWSER_SLOTS: '3' }), 3);
+  assert.equal(browserSessionBudget({ MUTE_BROWSER_MAX_LIVE_SESSIONS: '5' }), 5);
+  assert.equal(browserSessionBudget({ MUTE_LANE_BROWSER_SLOTS: '3' }), 3);
   assert.equal(
-    browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '4', NOD_LANE_BROWSER_SLOTS: '3' }),
+    browserSessionBudget({ MUTE_BROWSER_MAX_LIVE_SESSIONS: '4', MUTE_LANE_BROWSER_SLOTS: '3' }),
     4,
   );
-  assert.throws(() => browserSessionBudget({ NOD_BROWSER_MAX_LIVE_SESSIONS: '0' }));
+  assert.throws(() => browserSessionBudget({ MUTE_BROWSER_MAX_LIVE_SESSIONS: '0' }));
 });
 
 // A daemon that has just started can answer with nothing at all.

@@ -21,8 +21,12 @@ export function turnCallCap(
   freeTier: boolean,
   setting: string | undefined = process.env.MUTE_FREE_TIER_TURN_CALLS,
   toolTurn = false,
+  jobRemaining?: number,
 ): number {
   if (!freeTier) return Number.POSITIVE_INFINITY;
+  // A saved job's own allowance is the cap when it has one: the turn's cap is per turn, and a job
+  // That outlives its turns would otherwise start every turn with a fresh allowance.
+  if (jobRemaining !== undefined) return Math.max(0, Math.floor(jobRemaining));
   const parsed = Number(setting);
   if (Number.isInteger(parsed) && parsed >= 1) return parsed;
   return toolTurn ? defaultFreeTierToolTurnCalls : defaultFreeTierTurnCalls;

@@ -1,0 +1,292 @@
+/* The design language the owner approved in the Mute mockups: Apple-like light surfaces,
+   one blue for action, hairline borders, soft layered shadows, generous radii.
+   Every token name is unchanged so the components keep working; only the values move. */
+:root {
+  color-scheme: light;
+  --white: #f5f5f7;
+  --black: #1d1d1f;
+  --gray-0: #fff;
+  --gray-10: #fbfbfd;
+  --gray-15: #f5f5f7;
+  --gray-20: #ececf0;
+  --gray-25: #e3e3e8;
+  --gray-30: #d2d2d7;
+  --gray-40: #b8b8bf;
+  --gray-50: #a1a1a6;
+  --gray-60: #86868b;
+  --gray-70: #6e6e73;
+  --gray-80: #48484d;
+  --gray-85: #3a3a3c;
+  --gray-90: #1d1d1f;
+  --pink-10: #eaf2ff;
+  --pink-20: #d9e8ff;
+  --pink-30: #bcd7ff;
+  --brand-pink: #0071e3;
+  --pink-70: #0071e3;
+  --pink-80: #0059b3;
+  --background: var(--white);
+  --canvas: var(--background);
+  --sidebar: #f2f2f7;
+  --surface: var(--gray-0);
+  --surface-overlay: var(--gray-0);
+  --surface-subtle: var(--gray-15);
+  --surface-inset: var(--gray-20);
+  --hover: rgba(120, 120, 128, 0.12);
+  --nav-hover: rgba(120, 120, 128, 0.1);
+  --foreground: var(--black);
+  --text-secondary: var(--gray-70);
+  --muted-foreground: var(--gray-60);
+  --placeholder: var(--gray-50);
+  --accent: #0071e3;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --accent-border: rgba(0, 113, 227, 0.28);
+  --link: var(--accent);
+  --link-hover: #0059b3;
+  --primary: #0071e3;
+  --primary-hover: #0077ed;
+  --primary-pressed: #0068d0;
+  --primary-foreground: #fff;
+  --chat-sent: #0071e3;
+  --chat-sent-foreground: #fff;
+  --control: rgba(120, 120, 128, 0.12);
+  --control-hover: rgba(120, 120, 128, 0.08);
+  --control-foreground: var(--foreground);
+  --control-active: rgba(120, 120, 128, 0.16);
+  --input-background: var(--surface);
+  --input: rgba(0, 0, 0, 0.12);
+  --input-hover: rgba(0, 0, 0, 0.2);
+  --switch-off: var(--gray-40);
+  --switch-thumb: var(--gray-0);
+  --secondary: var(--surface-inset);
+  --muted: var(--surface-subtle);
+  --border: rgba(0, 0, 0, 0.085);
+  --border-strong: rgba(0, 0, 0, 0.14);
+  --hairline: rgba(0, 0, 0, 0.085);
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-strong: rgba(255, 255, 255, 0.9);
+  --ring: #0071e3;
+  --focus-border: rgba(0, 113, 227, 0.55);
+  --focus-halo: 0 0 0 4px rgba(0, 113, 227, 0.14);
+  --selection: rgba(0, 113, 227, 0.18);
+  --dot-grid: var(--gray-30);
+  --destructive: #d70015;
+  --destructive-hover: #b80012;
+  --on-solid: #fff;
+  --error: #d70015;
+  --error-soft: #fff1f2;
+  --success: #2e9e52;
+  --success-soft: #ecf7ef;
+  --warning: #c2410c;
+  --warning-soft: #fdf2e9;
+  --info: #5e5ce6;
+  --info-soft: #f0f0fd;
+  --chart-1: #0071e3;
+  --chart-2: #5e5ce6;
+  --chart-3: #2e9e52;
+  --chart-4: #ff9500;
+  --chart-5: #86868b;
+  --chart-6: #1d1d1f;
+  --chart-7: #64d2ff;
+  --chart-8: #d2d2d7;
+  --chart-9: #bfd9ff;
+  --chart-10: #6e6e73;
+  --chart-11: #0059b3;
+  --chart-12: #e3e3e8;
+  --chart-line-1: #0071e3;
+  --chart-line-2: #1d1d1f;
+  --chart-line-3: #64a8ff;
+  --overlay: rgba(29, 29, 31, 0.44);
+  --shadow-overlay: rgba(0, 0, 0, 0.12);
+  --shadow-color: rgba(0, 0, 0, 0.04);
+  --image-overlay: rgba(29, 29, 31, 0.85);
+  --image-foreground: #fff;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-panel:
+    0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.18),
+    0 32px 72px -24px rgba(0, 0, 0, 0.24);
+  --shadow-composer: 0 1px 2px rgba(0, 0, 0, 0.05), 0 14px 34px -14px rgba(0, 0, 0, 0.22);
+  --shadow-menu:
+    0 1px 2px rgba(0, 0, 0, 0.06), 0 12px 32px -8px rgba(0, 0, 0, 0.18),
+    0 32px 72px -24px rgba(0, 0, 0, 0.24);
+  --shadow-dialog: 0 1px 2px rgba(0, 0, 0, 0.06), 0 32px 72px -24px rgba(0, 0, 0, 0.3);
+  --control-radius: 10px;
+  --input-radius: 14px;
+  --radius-full: 980px;
+  --card-radius: 16px;
+  --dialog-radius: 20px;
+  --control-height: 40px;
+  --control-height-sm: 32px;
+  --input-height: 40px;
+  --menu-radius: 14px;
+  --menu-item-radius: 8px;
+  --text-body: 16px;
+  --text-control: 14px;
+  --text-title: 32px;
+  --tracking-tight: -0.022em;
+  --tracking-body: -0.006em;
+  --page-inline: clamp(24px, 4vw, 48px);
+  --page-width: 1184px;
+  --chat-width: 880px;
+  --chat-action-size: 32px;
+  --chat-action-gap: 4px;
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-travel: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --white: #1c1c1e;
+  --black: #f5f5f7;
+  --link-hover: #4da3ff;
+  --background: #000;
+  --sidebar: #141416;
+  --surface: #1c1c1e;
+  --surface-overlay: #2c2c2e;
+  --surface-subtle: #1c1c1e;
+  --surface-inset: #2c2c2e;
+  --hover: rgba(255, 255, 255, 0.1);
+  --foreground: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --muted-foreground: #8e8e93;
+  --placeholder: #6e6e73;
+  --accent: #0a84ff;
+  --accent-soft: rgba(10, 132, 255, 0.18);
+  --accent-border: rgba(10, 132, 255, 0.4);
+  --link: #0a84ff;
+  --primary: #0a84ff;
+  --primary-hover: #2f97ff;
+  --primary-pressed: #0070e0;
+  --chat-sent: #0a84ff;
+  --chat-sent-foreground: #fff;
+  --control: rgba(255, 255, 255, 0.12);
+  --control-hover: rgba(255, 255, 255, 0.18);
+  --control-active: rgba(255, 255, 255, 0.16);
+  --input-background: #1c1c1e;
+  --input: rgba(255, 255, 255, 0.16);
+  --input-hover: rgba(255, 255, 255, 0.28);
+  --switch-off: #48484d;
+  --switch-thumb: #f5f5f7;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --hairline: rgba(255, 255, 255, 0.12);
+  --glass: rgba(28, 28, 30, 0.72);
+  --glass-strong: rgba(28, 28, 30, 0.9);
+  --ring: #0a84ff;
+  --focus-border: rgba(10, 132, 255, 0.6);
+  --focus-halo: 0 0 0 4px rgba(10, 132, 255, 0.22);
+  --selection: rgba(10, 132, 255, 0.32);
+  --dot-grid: #3a3a3c;
+  --destructive: #ff6961;
+  --destructive-hover: #ff8a84;
+  --on-solid: #fff;
+  --error: #ff8a84;
+  --error-soft: #3a1f22;
+  --success: #7ee0a0;
+  --success-soft: #1b2f22;
+  --warning: #ffb340;
+  --warning-soft: #33260f;
+  --info: #a5a3ff;
+  --info-soft: #232244;
+  --chart-1: #0a84ff;
+  --chart-2: #a5a3ff;
+  --chart-3: #7ee0a0;
+  --chart-4: #ffb340;
+  --chart-5: #8e8e93;
+  --chart-6: #f5f5f7;
+  --chart-7: #64d2ff;
+  --chart-8: #3a3a3c;
+  --chart-9: #0b3f73;
+  --chart-10: #a1a1a6;
+  --chart-11: #bfd9ff;
+  --chart-12: #48484d;
+  --chart-line-1: #0a84ff;
+  --chart-line-2: #a1a1a6;
+  --chart-line-3: #64d2ff;
+  --overlay: rgba(0, 0, 0, 0.72);
+  --shadow-overlay: rgba(0, 0, 0, 0.35);
+  --shadow-color: rgba(0, 0, 0, 0.2);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+  --shadow-composer: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 30px -14px rgba(0, 0, 0, 0.6);
+  --shadow-menu: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+  --shadow-dialog: 0 24px 80px rgba(0, 0, 0, 0.75);
+}
+
+:root[data-theme='dark'] .dialog-content {
+  --border: rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --page-inline: 16px;
+    --text-title: 28px;
+  }
+}
+
+body {
+  color: var(--foreground);
+  background: var(--canvas);
+  letter-spacing: var(--tracking-body);
+}
+
+/* ---- The frame's scales ---------------------------------------------------
+   Everything above is the language the owner approved, unchanged. What was
+   missing is a scale for space, type, time and layers, which is why 178
+   components each carry their own 13px, their own 18px gap and their own 0.2s.
+   These are the only sizes in the frame. A page or a primitive that writes a
+   number instead of a token is a bug, and the lint in the frame's README says
+   so. Values were chosen by counting what the app already uses, so the look
+   does not move; only the source of the number does. */
+:root {
+  /* space: one 4px unit, twelve steps. every margin, padding and gap */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 48px;
+  --space-10: 64px;
+  --space-11: 80px;
+  --space-12: 96px;
+
+  /* type: eight steps, one family, two weights (400 and 500). 600 is not in the frame. */
+  --type-11: 11px;
+  --type-12: 12px;
+  --type-13: 13px;
+  --type-15: 15px;
+  --type-17: 17px;
+  --type-22: 22px;
+  --type-30: 30px;
+  --type-44: 44px;
+
+  --leading-tight: 1.15;
+  --leading-snug: 1.35;
+  --leading-body: 1.55;
+
+  /* time: three durations and one reveal. nothing in the frame animates longer. */
+  --time-1: 120ms;
+  --time-2: 180ms;
+  --time-3: 260ms;
+  --time-reveal: 420ms;
+
+  /* layers: five, and a page may not invent a sixth */
+  --layer-page: 0;
+  --layer-live: 10;
+  --layer-voice: 20;
+  --layer-index: 30;
+  --layer-ask: 40;
+
+  /* the frame's own measurements, so no component invents a width */
+  --mark-height: 64px;
+  --voice-height: 116px;
+  --live-width: 46vw;
+  --live-min: 420px;
+  --live-max: 760px;
+  --row-height: 56px;
+  --hairline-w: 1px;
+}

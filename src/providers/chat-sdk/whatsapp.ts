@@ -48,7 +48,7 @@ const numberOf = (jid: string | null | undefined) => {
 };
 const qrLifetimeMs = 60_000;
 
-function nodTag(prefix: string) {
+function muteTag(prefix: string) {
   return createHash('sha256')
     .update(`nod-whatsapp:${prefix}`)
     .digest('hex')
@@ -56,13 +56,13 @@ function nodTag(prefix: string) {
     .toUpperCase();
 }
 
-export function nodMessageId(userId?: string) {
+export function muteMessageId(userId?: string) {
   const prefix = generateMessageIDV2(userId).slice(0, 14);
-  return prefix + nodTag(prefix);
+  return prefix + muteTag(prefix);
 }
 
-export function isNodMessageId(id: string) {
-  return /^3EB0[0-9A-F]{18}$/.test(id) && id.slice(14) === nodTag(id.slice(0, 14));
+export function isMuteMessageId(id: string) {
+  return /^3EB0[0-9A-F]{18}$/.test(id) && id.slice(14) === muteTag(id.slice(0, 14));
 }
 
 export type WhatsAppDrop = {
@@ -378,7 +378,7 @@ export function createWhatsAppLinkedTransport(options: {
     const at = Number(message.messageTimestamp) * 1000 || Date.now();
     if (!id) return drop('missing_id', message);
     if (sentIds.has(id)) return drop('own_echo', message);
-    if (isNodMessageId(id)) return drop('other_nod', message);
+    if (isMuteMessageId(id)) return drop('other_nod', message);
     const source = await sender(message, current);
     if (closed || halted || socket !== current) return;
     if (typeof source === 'string') return drop(source, message);
@@ -453,7 +453,7 @@ export function createWhatsAppLinkedTransport(options: {
       text,
       sentAt: new Date(at),
       ...(quoted ? { replyToMessageId: quoted } : {}),
-      ...(quoted && isNodMessageId(quoted) && !sentIds.has(quoted)
+      ...(quoted && isMuteMessageId(quoted) && !sentIds.has(quoted)
         ? { quotesUnknownNod: true }
         : {}),
       ...(files.length ? { attachments: files } : {}),
@@ -726,7 +726,7 @@ export function createWhatsAppLinkedTransport(options: {
     if (closed || halted || !channel.available || !socket)
       throw new Error('WhatsApp is disconnected.');
     const current = socket;
-    const id = nodMessageId(auth.creds.me?.id);
+    const id = muteMessageId(auth.creds.me?.id);
     sentIds.add(id);
     while (sentIds.size > 2000) sentIds.delete(sentIds.values().next().value!);
     await save({ 'sent-ids': JSON.stringify([...sentIds]) });

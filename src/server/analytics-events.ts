@@ -292,6 +292,7 @@ export const analyticsEvent = z.discriminatedUnion('event', [
             'quiet_end',
             'proactivity_paused',
             'local_files_access',
+            'reply_language',
             'memory_enabled',
             'memory_sensitive',
             'monthly_spending_limit',

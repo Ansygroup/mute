@@ -54,7 +54,7 @@ async function readState(path) {
   } catch (error) {
     if (error.code === 'ENOENT') return undefined;
     throw Object.assign(new Error('Mute could not read its database settings.', { cause: error }), {
-      code: 'NOD_DATABASE_STATE_INVALID',
+      code: 'MUTE_DATABASE_STATE_INVALID',
     });
   }
   if (
@@ -63,7 +63,7 @@ async function readState(path) {
     typeof state.ready !== 'boolean'
   )
     throw Object.assign(new Error('Mute’s database settings are invalid.'), {
-      code: 'NOD_DATABASE_STATE_INVALID',
+      code: 'MUTE_DATABASE_STATE_INVALID',
     });
   return state;
 }
@@ -98,7 +98,7 @@ async function checkSpace(path, bytes = 0, purpose = 'for its database') {
   const { bavail, bsize } = await statfs(path).catch(() => ({ bavail: Infinity, bsize: 1 }));
   if (bavail * bsize < required)
     throw failure(
-      'NOD_DATABASE_STORAGE_FULL',
+      'MUTE_DATABASE_STORAGE_FULL',
       `Mute needs about ${Math.round(required / 1024 / 1024)} MB of free disk space ${purpose}. Free some space, then try again.`,
     );
 }
@@ -112,9 +112,9 @@ async function nativePath(path) {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      '(New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:NOD_LONG_PATH).ShortPath',
+      '(New-Object -ComObject Scripting.FileSystemObject).GetFolder($env:MUTE_LONG_PATH).ShortPath',
     ],
-    { env: { ...env, NOD_LONG_PATH: path }, timeout: 60_000 },
+    { env: { ...env, MUTE_LONG_PATH: path }, timeout: 60_000 },
   ).catch(() => '');
   return /^[\x20-\x7e]+$/.test(short) ? short : path;
 }
@@ -249,7 +249,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       await rm(temporary, { recursive: true, force: true }).catch(() => {});
       signal?.throwIfAborted();
       await checkSpace(root);
-      throw failure('NOD_DATABASE_SETUP_FAILED', 'Mute could not create its database.', cause);
+      throw failure('MUTE_DATABASE_SETUP_FAILED', 'Mute could not create its database.', cause);
     } finally {
       await rm(passwordFile, { force: true });
     }
@@ -319,7 +319,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
       }
       await checkSpace(root);
       throw failure(
-        'NOD_DATABASE_START_FAILED',
+        'MUTE_DATABASE_START_FAILED',
         'Mute could not start its database.',
         cause,
         details,
@@ -373,7 +373,7 @@ export async function openDatabase({ dataRoot, resourcesPath, signal, onEvent })
   } catch (cause) {
     await close().catch(() => {});
     throw failure(
-      'NOD_DATABASE_CONNECTION_FAILED',
+      'MUTE_DATABASE_CONNECTION_FAILED',
       'Mute could not open its database.',
       cause,
       await logTail(log),

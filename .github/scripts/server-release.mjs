@@ -45,7 +45,7 @@ export async function draftServerRelease({
   if (
     environment.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
     environment.GITHUB_REF !== 'refs/heads/main' ||
-    environment.NOD_DRAFT_RELEASE !== 'true' ||
+    environment.MUTE_DRAFT_RELEASE !== 'true' ||
     !/^[a-f0-9]{40}$/.test(source || '') ||
     !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository || '') ||
     !/^[1-9][0-9]*$/.test(environment.GITHUB_RUN_ID || '') ||
@@ -60,7 +60,7 @@ export async function draftServerRelease({
 
   const assets = [];
   for (const architecture of ['amd64', 'arm64']) {
-    const name = `nod-server-linux-${architecture}-${source}.tar.gz`;
+    const name = `mute-server-linux-${architecture}-${source}.tar.gz`;
     for (const filename of [name, `${name}.sha256`]) {
       const path = join(directory, filename);
       const info = await lstat(path);
@@ -82,7 +82,7 @@ export async function draftServerRelease({
     ]) {
       const value = execFileSync(
         'tar',
-        ['-xOzf', archive.path, `nod-server-linux-${architecture}/${file}`],
+        ['-xOzf', archive.path, `mute-server-linux-${architecture}/${file}`],
         {
           encoding: 'utf8',
           maxBuffer: 1024,

@@ -49,7 +49,6 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-
 .schedule-inactive > .saved-plan-list,
 .schedule-inactive > .schedule-list {
   margin-top: 12px;
@@ -392,48 +391,6 @@
   margin-right: 8px;
   color: var(--muted-foreground);
 }
-
-.task-preview {
-  --task-tone: var(--muted-foreground);
-  display: grid;
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--card-radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-.task-preview[data-status='working'] {
-  --task-tone: var(--info);
-}
-.task-preview[data-status='needs_you'] {
-  --task-tone: var(--accent);
-}
-.task-preview[data-status='done'] {
-  --task-tone: var(--success);
-}
-.task-preview[data-status='failed'] {
-  --task-tone: var(--error);
-}
-.task-preview-head {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  padding: 12px 16px 16px;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.task-preview-head:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
-.task-preview-head-live {
-  padding-bottom: 4px;
-}
 .task-preview-live-line {
   min-width: 0;
   padding: 0 16px 16px;
@@ -441,108 +398,10 @@
   font-size: var(--text-control);
   line-height: 1.5;
 }
-.task-preview-heading {
-  margin: 0;
-  font: inherit;
-}
-.task-preview-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.task-preview-title,
-.task-preview-line {
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--text-control);
-  line-height: 1.5;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.task-preview-title {
-  flex: 1;
-  font-weight: 500;
-}
-.task-preview-line {
-  color: var(--text-secondary);
-}
-.task-preview-line svg {
-  display: inline-block;
-  margin-right: 4px;
-  vertical-align: -2px;
-}
-.task-preview-top > .task-preview-chevron {
-  color: var(--muted-foreground);
-}
-.task-preview-chevron {
-  transition: transform 220ms var(--ease-reveal);
-}
-.task-preview-head[aria-expanded='true'] .task-preview-chevron {
-  transform: rotate(180deg);
-}
-.task-preview-body {
-  display: grid;
-  gap: 16px;
-  min-width: 0;
-  padding: 16px;
-  border-top: 1px solid var(--border);
-}
-.task-preview-disclosure {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  visibility: hidden;
-  transition:
-    grid-template-rows 220ms var(--ease-reveal),
-    opacity 160ms ease,
-    visibility 0s 220ms;
-}
-.task-preview-disclosure[data-open='true'] {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  visibility: visible;
-  transition-delay: 0s;
-}
-.task-preview-clip {
-  min-height: 0;
-  overflow: hidden;
-}
-.task-preview-question {
-  display: grid;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: var(--control-radius);
-  background: var(--accent-soft);
-}
-.task-preview-question,
 .task-preview-result {
   font-size: var(--text-control);
   line-height: 1.55;
   overflow-wrap: anywhere;
-}
-.task-preview-steps {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.task-preview-steps > li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: var(--text-control);
-  line-height: 1.45;
-}
-.task-preview-steps > li[data-state='todo'] {
-  color: var(--muted-foreground);
-}
-.task-preview-steps > li[data-state='done'] > svg {
-  color: var(--success);
-}
-.task-preview-steps > li[data-state='current'] > svg {
-  color: var(--task-tone);
 }
 .task-preview-meta {
   display: flex;
@@ -553,33 +412,11 @@
   font-size: var(--text-control);
   line-height: 1.5;
 }
-.task-preview-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: -4px 0 -4px -16px;
-}
-.tasks-page .task-preview {
-  border-radius: var(--dialog-radius);
-}
-.tasks-page .task-preview-head,
-.tasks-page .task-preview-body {
-  padding: 20px 24px 24px;
-}
 .tasks-page .task-preview-live-line {
   padding: 0 24px 24px;
 }
-
-.task-preview-meta > svg,
-.task-preview-steps svg {
+.task-preview-meta > svg {
   flex-shrink: 0;
-}
-.task-preview-steps svg {
-  margin-top: 2px;
-}
-.task-preview-steps span {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 .task-activity {
   max-height: 20rem;
@@ -605,25 +442,11 @@
   padding-left: 1.5rem;
 }
 @media (max-width: 640px) {
-  .tasks-page .task-preview-head,
-  .tasks-page .task-preview-body {
-    padding: 16px;
-  }
   .tasks-page .task-preview-live-line {
     padding: 0 16px 16px;
   }
-  .task-preview-actions .button,
   .tasks-page .saved-plan-footer .button {
     min-height: 40px;
-  }
-}
-.tasks-page .task-preview-head-live {
-  padding-bottom: 4px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .task-preview-chevron,
-  .task-preview-disclosure {
-    transition: none;
   }
 }
 .tasks-ideas {

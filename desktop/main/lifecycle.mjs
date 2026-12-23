@@ -79,8 +79,8 @@ export function createDesktopLifecycle({
       details: startupErrorDetails(error),
       failure: error,
       needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
-      needsWsl: error.code === 'NOD_WSL_REQUIRED',
-      needsStorage: error.code === 'NOD_COMPUTER_STORAGE_FULL',
+      needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+      needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
     });
     if (!closed) onRuntime?.({ error });
   }
@@ -135,12 +135,35 @@ export function createDesktopLifecycle({
         });
         runtime = prepared;
         checkOpen(controller.signal);
+        // What a person is told while the two big images are still coming down. It names what
+        // is not ready and what still works, so the answer is a sentence rather than a silence.
+        const arriving =
+          'Your private computer is still arriving. Chat works now; files, the workspace and the browser open as soon as it lands.';
+        if (prepared.computerReady) {
+          report({ phase: 'ready', stage: 'ready', message: 'Mute is ready.' });
+          onRuntime?.({ environment: prepared.environment, pending: { message: arriving } });
+          prepared.computerReady.then(
+            () => {
+              if (closed) return;
+              report({
+                phase: 'ready',
+                stage: 'ready',
+                message: 'Your private computer is ready.',
+              });
+              onRuntime?.({ environment: prepared.environment });
+            },
+            (error) => {
+              if (!closed) runtimeFailure(error);
+            },
+          );
+          return prepared;
+        }
         report({ phase: 'ready', stage: 'ready', message: 'Your private computer is ready.' });
         onRuntime?.({ environment: prepared.environment });
         return prepared;
       })
       .catch((error) => {
-        if ([error.code, error.cause?.code].includes('NOD_RUNTIME_STOP_FAILED'))
+        if ([error.code, error.cause?.code].includes('MUTE_RUNTIME_STOP_FAILED'))
           cleanupRequired = true;
         runtimeFailure(error);
         throw error;

@@ -19,20 +19,20 @@ const exists = (path: string) =>
 
 test('a first run finds .env and its data folder before anything can fail', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mute-first-run-'));
-  await writeFile(join(root, '.env.example'), 'NOD_PORT=4310\n');
+  await writeFile(join(root, '.env.example'), 'MUTE_PORT=4310\n');
   const result = await bootstrapLocalFiles(root);
   assert.equal(result.createdEnv, true);
-  assert.equal(await readFile(join(root, '.env'), 'utf8'), 'NOD_PORT=4310\n');
+  assert.equal(await readFile(join(root, '.env'), 'utf8'), 'MUTE_PORT=4310\n');
   assert.equal((await stat(join(root, '.local', 'workspaces'))).isDirectory(), true);
 });
 
 test('an existing .env is never overwritten by the example', async () => {
   const root = await mkdtemp(join(tmpdir(), 'mute-first-run-'));
-  await writeFile(join(root, '.env.example'), 'NOD_PORT=4310\n');
-  await writeFile(join(root, '.env'), 'NOD_PORT=5000\n');
+  await writeFile(join(root, '.env.example'), 'MUTE_PORT=4310\n');
+  await writeFile(join(root, '.env'), 'MUTE_PORT=5000\n');
   const result = await bootstrapLocalFiles(root);
   assert.equal(result.createdEnv, false);
-  assert.equal(await readFile(join(root, '.env'), 'utf8'), 'NOD_PORT=5000\n');
+  assert.equal(await readFile(join(root, '.env'), 'utf8'), 'MUTE_PORT=5000\n');
 });
 
 test('a missing .env.example leaves the run without inventing one', async () => {

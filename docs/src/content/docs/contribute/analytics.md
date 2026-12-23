@@ -24,7 +24,7 @@ Server events within a turn also include the trace boundary's pseudonymous `thre
 
 Don't infer completed tasks or frustration from conversations. Execution success, useful output, and user satisfaction are separate questions.
 
-The bounded task classifier is the only analytics model inference. It assigns a fixed primary purpose while usage sharing is enabled; it doesn't infer personal characteristics, sensitive subject matter, satisfaction, or success. Keep its inputs and output within the [published contract](/deploy/analytics/#task-categories).
+The bounded task classifier is the only analytics model inference. It assigns a fixed primary purpose while usage sharing is enabled; it doesn't infer personal characteristics, sensitive subject matter, satisfaction, or success. Keep its inputs and output inside what the [analytics page allows in an event](/deploy/analytics/#what-an-event-may-contain).
 
 ## Add an event
 
@@ -95,7 +95,7 @@ Surveys are defined in PostHog and drawn by Mute's own [`SurveyCard`](https://gi
 - The sanitizer accepts only UUID survey IDs, nonnegative iterations, UUID submission IDs, and the event's allowed completion markers. `survey sent` also carries question IDs and wording, integer scores from 0 to 10, and submitted text capped at 2,000 characters. Survey names, profile updates, and recording metadata are excluded.
 - Eligible sessions can fetch survey definitions with the project token and evaluate survey-only targeting flags with the token and analytics ID. The SDK adds a request timestamp in the URL. General feature-flag and remote-configuration requests remain blocked.
 - Keep survey impressions tied to visible cards. Preserve seen-survey markers when the same installation resumes sharing, while clearing draft answers and requests from the previous sharing period.
-- Survey answers are sent as entered. Don't ask for conversations, credentials, names, account details, or other [excluded content](/deploy/analytics/#what-is-excluded).
+- Survey answers are sent as entered. Don't ask for conversations, credentials, names, account details, or other [excluded content](/deploy/analytics/#what-an-event-may-contain).
 - Keep `data-analytics-private` on the card to exclude it from user-triggered feedback screenshots. Session recording stays disabled.
 
 ## Keep capture bounded
@@ -207,7 +207,7 @@ When retiring insights, preserve a recoverable definition snapshot outside the r
 
 1. Run focused regression tests. For capture or consent changes shared across surfaces, also run `pnpm run check`, `pnpm run test:integration`, and `pnpm run build`; scope other checks to the affected behavior as described in [Checks and tests](/contribute/checks-and-tests/).
 2. Run `pnpm exec tsx scripts/analytics-fixture.ts`. It selects an available port and prints its URL. Use synthetic data, exercise the changed UI, and inspect `/__fixture__/summary`.
-3. Confirm the expected event/properties and that both `privateDataLeaked` and `generatedContentLeaked` stay `false`. `captureErrors`, `recordingEvents`, `recordingRequests`, and `remoteConfigurationRequests` must all be zero, with at least one captured event. Set `NOD_ANALYTICS_FIXTURE_OUTPUT` to save captured batches outside the repository.
+3. Confirm the expected event/properties and that both `privateDataLeaked` and `generatedContentLeaked` stay `false`. `captureErrors`, `recordingEvents`, `recordingRequests`, and `remoteConfigurationRequests` must all be zero, with at least one captured event. Set `MUTE_ANALYTICS_FIXTURE_OUTPUT` to save captured batches outside the repository.
 4. To check surveys, prepare with `/__fixture__/prepare?sharing=on&surveys=on` and reload. Submit a score and reason, close another survey with an unsent draft, then turn sharing off and on. Inspect `surveyFlagRequests` for bodies containing only the token and analytics ID, and inspect `surveyDefinitionRequests`; neither request type should run before eligibility or while sharing is off. Completed or dismissed surveys should stay hidden for the same installation.
 5. Check opt-out, account changes, stale callbacks, retries, hidden views, and private content. Tests must intercept transport rather than send synthetic production events.
 6. Run `pnpm --dir docs build`. After release, separately verify aggregate PostHog ingestion and the relevant saved insights.

@@ -1,3 +1,4 @@
+import { agentLimits } from '../../shared/agent-limits.ts';
 import type { RunWorker, SlotGate } from './dispatch.ts';
 
 /**
@@ -8,7 +9,7 @@ import type { RunWorker, SlotGate } from './dispatch.ts';
  * that spends without one can eat a day's model quota in a minute and leave the rest of the day
  * without a model, so a worker is not started once the run has spent its ceiling.
  */
-export const maxParallelWorkers = 3;
+export const maxParallelWorkers = agentLimits.parallelParts;
 
 /**
  * What a run may spend when the deployment does not say.
@@ -19,11 +20,11 @@ export const maxParallelWorkers = 3;
  * daily quota is per key per day, and what stops a day is the router comparing `tokenDayCount`
  * against the day's allowance (`src/server/free-tier/router.ts:199`), not this number.
  */
-export const defaultTokenCeiling = 120_000;
+export const defaultTokenCeiling = agentLimits.runTokens;
 
-/** The run's token ceiling, from `NOD_ORCHESTRATOR_TOKENS`, or the default. */
+/** The run's token ceiling, from `MUTE_ORCHESTRATOR_TOKENS`, or the default. */
 export function tokenCeiling(env: NodeJS.ProcessEnv = process.env): number {
-  const given = Number(env.NOD_ORCHESTRATOR_TOKENS);
+  const given = Number(env.MUTE_ORCHESTRATOR_TOKENS);
   return Number.isFinite(given) && given > 0 ? Math.floor(given) : defaultTokenCeiling;
 }
 

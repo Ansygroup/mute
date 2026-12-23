@@ -12,6 +12,7 @@ import { formatCardExpiry, VaultItemForm } from '../components/vault-item-form';
 import { VaultCardPayments } from '../components/vault-card';
 import { VaultImportDialog } from '../components/vault-import-dialog';
 import { originLabel } from '../lib/vault-name';
+import { buttonVariants } from '../components/shadcn/button';
 import { cn } from '../lib/utils';
 import { Loading, Notice, SearchField } from '../components/ui';
 
@@ -180,7 +181,7 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
       <button
         key={item.id}
         type="button"
-        className={cn('button vault-item', current ? 'button-secondary' : 'button-ghost')}
+        className={cn(buttonVariants({ variant: current ? 'secondary' : 'ghost' }), 'vault-item')}
         data-vault-item={item.id}
         aria-current={current ? 'true' : undefined}
         onClick={() => open(item)}
@@ -263,7 +264,7 @@ export function Vault({ hidden = false }: { hidden?: boolean }) {
                 event.preventDefault();
               }}
               trigger={
-                <button ref={newTrigger} type="button" className="button button-primary button-sm">
+                <button ref={newTrigger} type="button" className={buttonVariants({ size: 'sm' })}>
                   <Plus size={16} aria-hidden="true" />
                   Add
                 </button>

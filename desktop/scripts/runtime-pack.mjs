@@ -19,10 +19,10 @@ import {
 
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = resolve(
-  process.env.NOD_RUNTIME_ASSETS || join(repository, '.local/desktop-runtime-assets'),
+  process.env.MUTE_RUNTIME_ASSETS || join(repository, '.local/desktop-runtime-assets'),
 );
 const output = resolve(
-  process.env.NOD_RUNTIME_RELEASE_DIR || join(repository, '.local/desktop-runtime-release'),
+  process.env.MUTE_RUNTIME_RELEASE_DIR || join(repository, '.local/desktop-runtime-release'),
 );
 const signed = process.argv.includes('--release');
 const buildLock = JSON.parse(
@@ -32,12 +32,12 @@ const notices = new Set(['licenses/COMPONENTS.md', ...buildLock.notices.map((ite
 const configuration = signed ? signingConfiguration() : undefined;
 const inputs = await runtimeInputs();
 if (
-  process.env.NOD_EXPECTED_RUNTIME_FINGERPRINT &&
-  process.env.NOD_EXPECTED_RUNTIME_FINGERPRINT !== inputs.fingerprint
+  process.env.MUTE_EXPECTED_RUNTIME_FINGERPRINT &&
+  process.env.MUTE_EXPECTED_RUNTIME_FINGERPRINT !== inputs.fingerprint
 )
   throw new Error('The requested runtime fingerprint does not match these inputs.');
-const baseUrl = process.env.NOD_RUNTIME_RELEASE_BASE_URL;
-const exactUrl = process.env.NOD_RUNTIME_RELEASE_URL;
+const baseUrl = process.env.MUTE_RUNTIME_RELEASE_BASE_URL;
+const exactUrl = process.env.MUTE_RUNTIME_RELEASE_URL;
 if (baseUrl && exactUrl) throw new Error('Choose one runtime release URL setting.');
 if (baseUrl) runtimeUrl(baseUrl);
 if (exactUrl) runtimeUrl(exactUrl);
@@ -163,17 +163,50 @@ if (!archive) {
 }
 if (archive.bytes >= 2 * 1024 ** 3)
   throw new Error('The runtime pack exceeds GitHub’s per-asset release limit.');
+const RUNTIME_ASSET_BYTES = 1_600_000_000;
 const configured = baseUrl ? `${baseUrl.replace(/\/$/, '')}/${file}` : exactUrl;
 if (configured) runtimeUrl(configured, file);
+// The descriptor shape the client reads when the pack is published as separate files, decided
+// 2026-12-22 and not yet emitted by a release:
+//
+//   files[].url            one https address for the file itself, for every file under the
+//                          per-asset cap (the host files and the postgres image).
+//   files[].parts          [{url, bytes}] in order, for a file over the cap. The workspace image
+//                          is 2.21 GB and GitHub refuses a release asset above 2 GiB, so it is
+//                          `images/workspace.tar.zst.part1` and `.part2`, each resuming on its own.
+//                          `bytes` on each part is what makes a resume possible: the client asks
+//                          for `bytes=<offset>-` inside the part it stopped in.
+//
+// A file carries `url` or `parts`, never both, and `bytes` on the file stays the whole file so
+// The existing hash check and the existing disk-space check keep working unchanged. The archive
+// Fields stay in the descriptor so a client that predates this keeps downloading the tarball.
+const assetBase = process.env.NOD_RUNTIME_ASSET_BASE || baseUrl;
+const published = assetBase
+  ? files.map((entry) => {
+      // A release asset name cannot contain a slash, so `images/workspace.tar.zst` is published
+      // As `images-workspace.tar.zst`. The descriptor carries the address, so the client never
+      // Builds one and the two cannot drift.
+      const name = entry.path.replaceAll('/', '-');
+      const address = `${assetBase.replace(/\/$/, '')}/${name}`;
+      if (entry.bytes <= RUNTIME_ASSET_BYTES) return { ...entry, url: address };
+      const parts = [];
+      for (let offset = 0, index = 1; offset < entry.bytes; index += 1) {
+        const bytes = Math.min(RUNTIME_ASSET_BYTES, entry.bytes - offset);
+        parts.push({ url: `${address}.part${index}`, bytes });
+        offset += bytes;
+      }
+      return { ...entry, parts };
+    })
+  : files;
 const release = {
   version: 1,
   platform: inputs.platform,
-  ...(process.env.NOD_RUNTIME_RELEASE_TAG
-    ? { releaseTag: process.env.NOD_RUNTIME_RELEASE_TAG }
+  ...(process.env.MUTE_RUNTIME_RELEASE_TAG
+    ? { releaseTag: process.env.MUTE_RUNTIME_RELEASE_TAG }
     : {}),
   id,
   archive,
-  files,
+  files: published,
   fingerprint: inputs.fingerprint,
   ...(manifest.minimumSystemVersion ? { minimumSystemVersion: manifest.minimumSystemVersion } : {}),
   ...(configuration

@@ -57,6 +57,7 @@ import {
   redactSecretText,
   withoutSecretKeys,
 } from '../src/server/redaction.ts';
+import { testPreferencesTable } from './preferences-table.ts';
 
 test('decision failures retain bounded HTTP and response details', async (t) => {
   const question: DecisionQuestion = {
@@ -2447,7 +2448,7 @@ describe('account routes', () => {
       { headers: { ...access, origin: 'https://foreign.example.test' }, payload: {}, status: 403 },
       { headers: { host: access.host, origin }, payload: {}, status: 401 },
       { headers: { ...headers, 'sec-fetch-site': 'cross-site' }, payload: {}, status: 403 },
-      { headers: { ...headers, 'x-nod-account': 'sam' }, payload: {}, status: 401 },
+      { headers: { ...headers, 'x-mute-account': 'sam' }, payload: {}, status: 401 },
       { headers, payload: { ownerId: 'sam' }, status: 400 },
       { headers, payload: { provider: 'e2b' }, status: 400 },
       { headers, payload: { templateId: 'override' }, status: 400 },
@@ -2461,7 +2462,7 @@ describe('account routes', () => {
       assert.equal(response.statusCode, input.status);
     }
     for (const [extra, payload, status] of [
-      [{ 'x-nod-account': 'sam' }, { theme: 'dark' }, 401],
+      [{ 'x-mute-account': 'sam' }, { theme: 'dark' }, 401],
       [{}, { name: 'Changed' }, 400],
       [{ origin: 'https://foreign.example.test' }, { theme: 'light' }, 403],
       [{}, { ownerId: 'sam' }, 400],
@@ -2488,7 +2489,7 @@ describe('account routes', () => {
     const prepared = await f.app.inject({
       method: 'POST',
       url: '/api/account/model-setup',
-      headers: { ...headers, 'x-nod-account': 'local-owner' },
+      headers: { ...headers, 'x-mute-account': 'local-owner' },
       payload: {},
     });
     assert.equal(prepared.statusCode, 409);
@@ -6964,7 +6965,7 @@ async function notificationPage(t: import('node:test').TestContext) {
     focus: (value: boolean) => (focused = value),
     visible: (value: boolean) => (visible = value),
     focusCalls: () => focusCalls,
-    native: (bridge: unknown) => Reflect.set(dom.window, 'nodDesktop', bridge),
+    native: (bridge: unknown) => Reflect.set(dom.window, 'muteDesktop', bridge),
     async render(element: import('react').ReactNode) {
       await act(async () => root.render(element));
     },
@@ -7065,7 +7066,7 @@ test('browser notification delivery preserves owner consent, hides reply content
   assert.equal(JSON.stringify(f.notifications.at(-1)).includes(message.text), false);
   assert.equal(new URL(f.notifications.at(-1)!.options.icon!).origin, f.window.location.origin);
   const targets: unknown[] = [];
-  f.window.addEventListener('nod:focus-message', (event) =>
+  f.window.addEventListener('mute:focus-message', (event) =>
     targets.push((event as CustomEvent).detail),
   );
   f.notifications.at(-1)!.onclick?.();
@@ -7361,7 +7362,7 @@ test('browser notification support requires shared locking before asking for per
   const { browserNotificationStatus, deliverBrowserNotification, setBrowserNotifications } =
     await import('../src/web/lib/browser-notifications.ts');
   const locks = f.window.navigator.locks;
-  f.window.localStorage.setItem(`nod.browser-notifications.${f.owner()}`, 'enabled');
+  f.window.localStorage.setItem(`mute.browser-notifications.${f.owner()}`, 'enabled');
   Object.defineProperty(f.window.navigator, 'locks', { configurable: true, value: undefined });
   await f.render(f.createElement(BrowserNotificationSettings, { ownerId: f.owner() }));
   assert.equal(browserNotificationStatus(f.owner()).available, false);
@@ -7626,7 +7627,7 @@ test('browser notifications honor queued cross-tab revocations without cancellin
     f.act(async () =>
       f.window.dispatchEvent(
         new f.window.StorageEvent('storage', {
-          key: `nod.browser-notifications.${owner}`,
+          key: `mute.browser-notifications.${owner}`,
           oldValue: 'enabled',
           newValue: 'disabled',
           storageArea: f.window.localStorage,
@@ -7663,7 +7664,7 @@ test('browser notifications honor queued cross-tab revocations without cancellin
   await render();
   assert.equal(f.notifications.length, 4);
   const queuedReply = f.notifications[3]!;
-  assert.equal(f.window.localStorage.getItem(`nod.browser-notifications.${f.owner()}`), 'enabled');
+  assert.equal(f.window.localStorage.getItem(`mute.browser-notifications.${f.owner()}`), 'enabled');
   await revoke(f.owner());
   assert.equal(browserNotificationStatus(f.owner()).enabled, true);
   assert.equal(confirmation.visible, false);
@@ -7714,7 +7715,7 @@ test('browser notifications remain revoked when persisting permission reconcilia
   f.setPermission('granted');
   await setBrowserNotifications(f.owner(), true);
   f.setPermission('default');
-  const key = `nod.browser-notifications.${f.owner()}`;
+  const key = `mute.browser-notifications.${f.owner()}`;
   const prototype = Object.getPrototypeOf(f.window.localStorage) as Storage;
   const originalSetItem = prototype.setItem;
   const setItem = t.mock.method(
@@ -7774,7 +7775,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
     },
   };
   const window = {
-    nodDesktop: bridge as typeof bridge | undefined,
+    muteDesktop: bridge as typeof bridge | undefined,
     localStorage: {
       getItem: (key: string) => storage.get(key) ?? null,
       setItem: (key: string, value: string) => storage.set(key, value),
@@ -7793,7 +7794,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
   const [first, simultaneous] = await Promise.all([capture.capture(), capture.capture()]);
   assert.equal(captures, 1);
   assert.equal(first?.type, 'image/jpeg');
-  assert.equal(first?.name, 'nod-screenshot.jpg');
+  assert.equal(first?.name, 'mute-screenshot.jpg');
   assert.deepEqual(
     new Uint8Array(await simultaneous!.arrayBuffer()),
     new Uint8Array([255, 216, 255, 217]),
@@ -7812,7 +7813,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
   const otherOwner = createFeedbackCapture('capture-owner-two');
   assert.ok(await otherOwner.capture());
   assert.equal(captures, 2);
-  writeFeedbackPending('nod.feedback.pending.capture-pending-owner', randomUUID());
+  writeFeedbackPending('mute.feedback.pending.capture-pending-owner', randomUUID());
   assert.equal(await createFeedbackCapture('capture-pending-owner').capture(), null);
   assert.equal(captures, 2);
   await saveFeedbackDraft('capture-owner-one', null);
@@ -7824,7 +7825,7 @@ test('feedback capture runs once for a fresh owned draft and skips restored or p
   assert.equal(await capture.capture(), null);
   assert.equal(await capture.capture(), null);
   assert.equal(captures, 4);
-  window.nodDesktop = undefined;
+  window.muteDesktop = undefined;
   Object.defineProperty(globalThis, 'indexedDB', {
     configurable: true,
     get() {
@@ -7852,11 +7853,7 @@ describe('persisted setting analytics privacy', { skip: !process.env.TEST_DATABA
     });
     await database.query(`CREATE TABLE turns(id uuid PRIMARY KEY);
       CREATE TABLE messages(id uuid PRIMARY KEY,owner_id text NOT NULL,role text NOT NULL,thread_id uuid,created_at timestamptz NOT NULL);
-      CREATE TABLE preferences(owner_id text PRIMARY KEY,notification_rule text NOT NULL DEFAULT '',rules text NOT NULL DEFAULT '',
-        time_zone text,quiet_start text NOT NULL DEFAULT '22:00',quiet_end text NOT NULL DEFAULT '08:00',
-        quiet_hours_enabled boolean NOT NULL DEFAULT true,locale text,hour_cycle text NOT NULL DEFAULT 'auto',
-        speech_voice text,speech_reply text NOT NULL DEFAULT 'auto',proactive_paused boolean NOT NULL DEFAULT false,
-        local_files_enabled boolean NOT NULL DEFAULT false)`);
+      ${testPreferencesTable()}`);
     const captured: Parameters<ProductAnalytics['capture']>[0][] = [];
     const analytics = await createAnalytics({
       provider: { capture: (event) => captured.push(event), shutdown: async () => {} },
@@ -8736,7 +8733,7 @@ test('the startup feedback factory ignores unrelated engine configuration and do
   const script = join(root, 'check.mjs');
   await writeFile(
     script,
-    `const { createFeedbackDelivery } = await import(${JSON.stringify(source)}); const delivery = createFeedbackDelivery({NOD_FEEDBACK_ENABLED:'false'}); process.stdout.write(JSON.stringify({modelKeyLoaded:Object.hasOwn(process.env,'OPENAI_API_KEY'),dotenvPortLoaded:Object.hasOwn(process.env,'PORT'),configured:delivery.configured}));`,
+    `const { createFeedbackDelivery } = await import(${JSON.stringify(source)}); const delivery = createFeedbackDelivery({MUTE_FEEDBACK_ENABLED:'false'}); process.stdout.write(JSON.stringify({modelKeyLoaded:Object.hasOwn(process.env,'OPENAI_API_KEY'),dotenvPortLoaded:Object.hasOwn(process.env,'PORT'),configured:delivery.configured}));`,
   );
   const result = await promisify(execFile)(process.execPath, [script], {
     cwd: root,
@@ -8974,12 +8971,12 @@ test('environment secret collection covers every model key and token segment bef
   const environment = {
     ...modelEnvironment,
     ...legacyEnvironment,
-    NOD_FEEDBACK_TOKEN: 'synthetic-feedback-key',
-    NOD_TRACES_TOKEN: 'synthetic-traces-key',
+    MUTE_FEEDBACK_TOKEN: 'synthetic-feedback-key',
+    MUTE_TRACES_TOKEN: 'synthetic-traces-key',
     SYNTHETIC_TOKEN_SUFFIX: 'synthetic-token-with-suffix',
     SYNTHETIC_SECRET: 'synthetic-secret-value',
     SYNTHETIC_PASSWORD: 'synthetic-password-value',
-    NOD_VAULT_KEY: 'synthetic-vault-key',
+    MUTE_VAULT_KEY: 'synthetic-vault-key',
     DATABASE_URL: 'postgresql://synthetic:synthetic%2Bdatabase%2Fpassword@127.0.0.1/nod_synthetic',
     PORT: '1234',
   };
@@ -9616,7 +9613,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
   });
   assert.deepEqual(
     startupErrorFacts({
-      code: 'NOD_WSL_REQUIRED',
+      code: 'MUTE_WSL_REQUIRED',
       step: 'import',
       exitCode: 4294967295,
       wslCode: 'ERROR_FILE_EXISTS',
@@ -9624,7 +9621,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
     {
       detailsOmitted: true,
       exitCode: 4294967295,
-      code: 'NOD_WSL_REQUIRED',
+      code: 'MUTE_WSL_REQUIRED',
       step: 'import',
       wslCode: 'ERROR_FILE_EXISTS',
     },
@@ -9632,7 +9629,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
   assert.deepEqual(
     startupErrorFacts({
       name: 'HypotheticalVendorError',
-      code: 'NOD_HYPOTHETICAL_FAILURE',
+      code: 'MUTE_HYPOTHETICAL_FAILURE',
       errno: 'EAGAIN',
       step: 'create',
       wslCode: 'HCS_E_CONNECTION_TIMEOUT',
@@ -9641,7 +9638,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
       detailsOmitted: true,
       class: 'HypotheticalVendorError',
       errno: 'EAGAIN',
-      code: 'NOD_HYPOTHETICAL_FAILURE',
+      code: 'MUTE_HYPOTHETICAL_FAILURE',
       step: 'create',
       wslCode: 'HCS_E_CONNECTION_TIMEOUT',
     },
@@ -9668,10 +9665,10 @@ test('startup facts keep only structured bounded codes and do not call getters o
     { detailsOmitted: true, class: 'Error', errno: 'UND_ERR_CONNECT_TIMEOUT' },
   );
   const cleanup = Object.assign(new Error('synthetic-private stop'), {
-    code: 'NOD_RUNTIME_STOP_FAILED',
+    code: 'MUTE_RUNTIME_STOP_FAILED',
   });
   const primary = Object.assign(new Error('synthetic-private start'), {
-    code: 'NOD_COMPUTER_PROTECTION_FAILED',
+    code: 'MUTE_COMPUTER_PROTECTION_FAILED',
   });
   assert.deepEqual(
     startupErrorFacts(
@@ -9682,7 +9679,7 @@ test('startup facts keep only structured bounded codes and do not call getters o
     {
       detailsOmitted: true,
       class: 'Error',
-      code: 'NOD_COMPUTER_PROTECTION_FAILED',
+      code: 'MUTE_COMPUTER_PROTECTION_FAILED',
       step: 'start',
     },
   );

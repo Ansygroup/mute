@@ -1,4 +1,5 @@
 import { createReplyGate } from './reply-gate.ts';
+import { createReceipts, receiptEvidence, receiptTerms } from './receipt.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
@@ -16,6 +17,7 @@ import { createDefaultSweep } from './initiative-sweep.ts';
 import { createInitiativePolicy } from './initiative-policy.ts';
 import { composeDigest } from './initiative-digest.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
+import { createJobCalls } from './job-calls.ts';
 import { codingCli } from '../providers/coding-cli/relay.ts';
 import { delegateCode, landCode } from './coding-delegation.ts';
 import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
@@ -290,6 +292,7 @@ import { freeTierChain } from './free-tier/providers.ts';
 import { createPostgresStore } from './free-tier/state-store.ts';
 import { registerPermissionRuleRoutes } from './permission-rules.ts';
 import { createTasks } from './tasks.ts';
+import { originSentence } from './owner-started.ts';
 import { createActivity, createActivityLine } from './activity.ts';
 import {
   checkedKeyStore,
@@ -444,8 +447,8 @@ export function createModels(
   const root = options.dataRoot ?? dataRoot;
   const keyStore = checkedKeyStore(
     database,
-    env.NOD_VAULT_KEY
-      ? createEnvironmentKeyStore(env.NOD_VAULT_KEY)
+    env.MUTE_VAULT_KEY
+      ? createEnvironmentKeyStore(env.MUTE_VAULT_KEY)
       : desktopMode
         ? createEnvironmentKeyStore()
         : process.platform === 'darwin'
@@ -483,24 +486,24 @@ export function createDefaultAdapters(
   // Served by whisper.cpp (transcription) and piper (synthesis) when configured.
   let piperVoices: Record<string, { model: string; name: string; language: string }> | undefined;
   try {
-    piperVoices = env.NOD_PIPER_VOICES_JSON
-      ? (JSON.parse(env.NOD_PIPER_VOICES_JSON) as typeof piperVoices)
+    piperVoices = env.MUTE_PIPER_VOICES_JSON
+      ? (JSON.parse(env.MUTE_PIPER_VOICES_JSON) as typeof piperVoices)
       : undefined;
   } catch {
     piperVoices = undefined;
   }
   const localSpeech: SpeechProvider & LocalSpeechControls = createLocalVoiceProvider({
-    whisperBin: env.NOD_WHISPER_CPP_BIN,
-    whisperModel: env.NOD_WHISPER_MODEL,
-    piperBin: env.NOD_PIPER_BIN,
-    piperVoice: env.NOD_PIPER_VOICE,
+    whisperBin: env.MUTE_WHISPER_CPP_BIN,
+    whisperModel: env.MUTE_WHISPER_MODEL,
+    piperBin: env.MUTE_PIPER_BIN,
+    piperVoice: env.MUTE_PIPER_VOICE,
     piperVoices,
-    whisperLanguage: env.NOD_WHISPER_LANGUAGE,
+    whisperLanguage: env.MUTE_WHISPER_LANGUAGE,
   });
   // The local Arabic voice is the default output path: no key, no network after
   // The model is on disk, and a reply is spoken even with no paid provider.
   const localTts = createLocalVoice({
-    directory: env.NOD_LOCAL_VOICE_DIR,
+    directory: env.MUTE_LOCAL_VOICE_DIR,
     transcription: localSpeech,
   });
   const voicePreferences = createPreferencesStore(pool, ownerId);
@@ -527,10 +530,10 @@ export function createDefaultAdapters(
   });
   const traces = createModelTraces(
     createN8nTraces({
-      url: env.NOD_TRACES_URL,
-      token: env.NOD_TRACES_TOKEN,
+      url: env.MUTE_TRACES_URL,
+      token: env.MUTE_TRACES_TOKEN,
     }),
-    env.NOD_APP_VERSION,
+    env.MUTE_APP_VERSION,
   );
   const captureOnly = {
     active: () => false,
@@ -598,7 +601,7 @@ export function createDefaultAdapters(
   });
   const trustModel = z
     .enum(['selected', 'llm', 'decision'])
-    .parse(env.NOD_TRUST_MODEL ?? 'selected');
+    .parse(env.MUTE_TRUST_MODEL ?? 'selected');
   const decisionCatalog = createOpenRouterDecisionCatalog();
   const trustDecisions = createDecisionModel({
     reserve: (maximumUsd) => models.reserve(maximumUsd),
@@ -636,9 +639,16 @@ export function createDefaultAdapters(
     keyStore,
     checkpoint: createIntegrationIdentityCheckpoint(pool, ownerId),
     browser: integrationBrowser,
-    url: !desktopMode || env.NOD_DESKTOP_USER_DATA ? env.NOD_COMPOSIO_PROXY_URL : undefined,
+    url: !desktopMode || env.MUTE_DESKTOP_USER_DATA ? env.MUTE_COMPOSIO_PROXY_URL : undefined,
   });
   const integrations = createComposioProvider({ proxy: integrationProxy });
+  // A saved job's calls are counted and reserved in one place, so a long job cannot run past its
+  // Own allowance or past the day's pool, and the owner's own turns keep their reserved floor.
+  const jobCalls = createJobCalls({
+    pool,
+    ownerId,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
   return {
     ...(analyticsEnabled(env) ? { analytics: createPostHogAnalytics() } : {}),
     telemetry: createOtlpTelemetry(env.OTEL_EXPORTER_OTLP_ENDPOINT),
@@ -656,6 +666,7 @@ export function createDefaultAdapters(
       configRoot: join(dataRoot, 'pi'),
       ownOrigin: publicOrigin,
       traces,
+      jobCalls,
     }),
     computer: browserComputerFor({
       env,
@@ -668,7 +679,7 @@ export function createDefaultAdapters(
     desktop: desktopMode ? desktopControl() : undefined,
     keepAwake: desktopMode ? desktopKeepAwake() : undefined,
     workspace:
-      env.NOD_WORKSPACE === 'local'
+      env.MUTE_WORKSPACE === 'local'
         ? createLocalWorkspace({
             dataRoot,
             spawn: dockerSpawn,
@@ -685,7 +696,7 @@ export function createDefaultAdapters(
           }),
     localSpeech,
     localVoice: localTts,
-    receptionistDemo: env.NOD_RECEPTIONIST_DEMO === 'on',
+    receptionistDemo: env.MUTE_RECEPTIONIST_DEMO === 'on',
     telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
       const { connections, selection } = models.view();
@@ -864,7 +875,7 @@ export function createDefaultAdapters(
     flights: createGoogleFlights(),
     siteReads: createApiAnything({ stateDir: join(dataRoot, 'api-anything') }),
     onboardingEmail: createN8nOnboardingEmail({
-      url: env.NOD_ONBOARDING_EMAIL_URL,
+      url: env.MUTE_ONBOARDING_EMAIL_URL,
     }),
     feedback: createFeedbackDelivery(),
     unrestricted: unrestrictedSettings(env),
@@ -1001,8 +1012,8 @@ async function initializeApplication(
     provider: adapters.analytics,
     environment: analyticsEnvironment(process.env),
     dataRoot,
-    installationId: process.env.NOD_ANALYTICS_ID,
-    appVersion: process.env.NOD_APP_VERSION,
+    installationId: process.env.MUTE_ANALYTICS_ID,
+    appVersion: process.env.MUTE_APP_VERSION,
     withTraceContext:
       adapters.traces &&
       ((operation) => {
@@ -1053,7 +1064,7 @@ async function initializeApplication(
   const admission = createWorkAdmission();
   const consumers = createWorkConsumers();
   const closing = new AbortController();
-  const privacyNotice = await loadPrivacyNoticeFile(process.env.NOD_PRIVACY_NOTICE_FILE);
+  const privacyNotice = await loadPrivacyNoticeFile(process.env.MUTE_PRIVACY_NOTICE_FILE);
   await mkdir(dataRoot, { recursive: true, mode: 0o700 });
   options.starting?.('database');
   await initializeDatabase();
@@ -1208,13 +1219,18 @@ async function initializeApplication(
         // The statement above already spent it; this flag only stops a second use in the same turn.
         return { action, target, expiresAt: granted.expiresAt, used: false };
       },
-      raise: async ({ action, target, reason }) => {
+      raise: async ({ action, target, reason, turnId }) => {
         const thread = await pool.query<{ id: string }>(
           'SELECT id FROM threads WHERE owner_id=$1 AND archived_at IS NULL ORDER BY updated_at DESC LIMIT 1',
           [ownerId],
         );
         const threadId = thread.rows[0]?.id;
-        if (!threadId) return;
+        if (!threadId) return false;
+        // The sentence that started the work, quoted on the card, so the owner can answer without
+        // Leaving it to go and read the message he already wrote.
+        const quote = turnId
+          ? await originSentence(pool, ownerId, turnId).catch(() => undefined)
+          : undefined;
         await raiseToolApproval({
           pool,
           ownerId,
@@ -1226,7 +1242,9 @@ async function initializeApplication(
           timeZone: 'UTC',
           ttlMinutes: 30,
           reason,
+          ...(quote ? { quote } : {}),
         });
+        return true;
       },
     },
     toolUsage,
@@ -1853,13 +1871,13 @@ async function initializeApplication(
   };
   const projectMemory = createProjectMemory(pool, ownerId);
   const codeGraph =
-    process.env.NOD_CODE_GRAPH === 'on' ? createCodeGraph(pool, ownerId) : undefined;
+    process.env.MUTE_CODE_GRAPH === 'on' ? createCodeGraph(pool, ownerId) : undefined;
   const codeGraphParser = typescriptCodeGraphParser();
   const loopGuard =
-    process.env.NOD_PROJECT_RESUME === 'on' && options.workers !== false
+    process.env.MUTE_PROJECT_RESUME === 'on' && options.workers !== false
       ? createLoopGuard({
           store: createLoopStore(pool, ownerId),
-          tickMs: resumeIntervalMinutes(process.env.NOD_PROJECT_RESUME_INTERVAL_MIN) * 60_000,
+          tickMs: resumeIntervalMinutes(process.env.MUTE_PROJECT_RESUME_INTERVAL_MIN) * 60_000,
           hourOf: async (ts) => {
             const zone =
               (await getPreferences()).timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -1886,7 +1904,7 @@ async function initializeApplication(
         })
       : undefined;
   const projectResume =
-    process.env.NOD_PROJECT_RESUME === 'on' && options.workers !== false
+    process.env.MUTE_PROJECT_RESUME === 'on' && options.workers !== false
       ? createProjectResume({
           memory: projectMemory,
           guard: loopGuard,
@@ -2081,6 +2099,37 @@ async function initializeApplication(
     return feedbackDrafts;
   };
   let trust!: ReturnType<typeof createTrust>;
+  const receipts = createReceipts(join(dataRoot, 'receipts'));
+  const recordReceipt = (
+    action: string,
+    args: Record<string, unknown>,
+    provenance: { basis?: TrustBasis; details?: Record<string, unknown> },
+    result: unknown,
+  ) => {
+    if (provenance.basis?.kind === 'read') return undefined;
+    const outcome = receipts.record({
+      action,
+      args,
+      basis: provenance.basis,
+      target: actionTarget(action, args, provenance.details),
+      terms: receiptTerms(args),
+      evidence: receiptEvidence(result),
+    });
+    if (!outcome.ok) logFailure('receipt_write_failed', new Error(outcome.reason), { action });
+    return outcome;
+  };
+  // The action has already run when this is called, so a failed receipt is reported, never retried.
+  const withReceiptNote = (result: unknown, outcome: ReturnType<typeof recordReceipt>) => {
+    if (!outcome || outcome.ok) return result;
+    const note = `The action ran, but its receipt could not be written: ${outcome.reason}. Do not run it again.`;
+    if (typeof result === 'string') return `${result}\n\n${note}`;
+    if (result && typeof result === 'object' && !Array.isArray(result))
+      return {
+        ...(result as Record<string, unknown>),
+        receipt: { written: false, reason: outcome.reason, note },
+      };
+    return result;
+  };
   const approvalTargets = createApprovalTargetVerifier({
     pool,
     ownerId,
@@ -2110,7 +2159,7 @@ async function initializeApplication(
       if (action === 'NOD_voice_call') {
         const call = await voiceCalls.execute(args, provenance);
         await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });
-        return call;
+        return withReceiptNote(call, recordReceipt(action, args, provenance, call));
       }
       if (isComputerAction(action)) {
         const result = await computerUse.execute(
@@ -2125,7 +2174,7 @@ async function initializeApplication(
           provenance.basis ?? { kind: 'approved' },
           actionTarget(action, args, provenance.details),
         );
-        return result;
+        return withReceiptNote(result, recordReceipt(action, args, provenance, result));
       }
       const turnLock = provenance.signal
         ? { turnId: provenance.turnId, signal: provenance.signal }
@@ -2222,16 +2271,15 @@ async function initializeApplication(
                           actionTarget(action, args, provenance.details),
                           objectIds(result),
                         );
-                        return privateEmailResult(
-                          (
-                            await saveIntegrationFiles(result, async (file) => {
-                              const name = `${randomUUID()}-${basename(file.name)}`;
-                              await workspace.writeArtifact(provenance.threadId, name, file.bytes);
-                              return name;
-                            })
-                          ).value,
-                          mailCheck,
-                        );
+                        const sent = (
+                          await saveIntegrationFiles(result, async (file) => {
+                            const name = `${randomUUID()}-${basename(file.name)}`;
+                            await workspace.writeArtifact(provenance.threadId, name, file.bytes);
+                            return name;
+                          })
+                        ).value;
+                        const receipt = recordReceipt(action, args, provenance, sent);
+                        return withReceiptNote(privateEmailResult(sent, mailCheck), receipt);
                       })());
       if (action.startsWith('NOD_') && action !== 'NOD_vault_allow')
         await ledger.action(
@@ -2240,7 +2288,7 @@ async function initializeApplication(
           provenance.basis ?? { kind: 'approved' },
           actionTarget(action, args, provenance.details),
         );
-      return result;
+      return withReceiptNote(result, recordReceipt(action, args, provenance, result));
     },
     async (action, args, expectedRevision, client) => {
       if (action === 'NOD_voice_call') return voiceCalls.preflight(args);
@@ -2965,6 +3013,26 @@ async function initializeApplication(
         await tasks.inherit(turn);
       },
       connections: async (...args) => {
+        /*
+         * Connecting or proposing an app decides which accounts Mute may reach, so it is the
+         * owner's to answer whatever kind of turn asked. decideToolCall lets an owner-class tool
+         * through on a task turn, so without this a background task could widen its own access.
+         */
+        const [action, service, askedOn, , newAccount, , connectionId] = args;
+        if (askedOn && (action === 'connect' || action === 'propose')) {
+          const input = {
+            action,
+            service: service ?? '',
+            ...(connectionId ? { connectionId } : {}),
+            newAccount: newAccount === true,
+          };
+          const verdict = await trust.check(askedOn, 'NOD_app_connect', input);
+          if (verdict.confirm)
+            return approvals.request(askedOn, 'NOD_app_connect', input, {
+              details: { reason: verdict.reason },
+              run: () => integrations.manageConnections(...args),
+            });
+        }
         const result = await integrations.manageConnections(...args);
         if (!('url' in result) || !('name' in result) || typeof result.name !== 'string')
           return result;

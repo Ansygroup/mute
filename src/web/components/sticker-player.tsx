@@ -33,21 +33,25 @@ export function StickerPlayer({ item, onError }: { item: ImagePreview; onError?(
     let rendered = false;
     const send = () =>
       frame.current?.contentWindow?.postMessage(
-        { type: 'nod:sticker:play', play: !motion.matches && !window.document.hidden },
+        { type: 'mute:sticker:play', play: !motion.matches && !window.document.hidden },
         '*',
       );
     const receive = (event: MessageEvent) => {
       if (controller.signal.aborted || event.source !== frame.current?.contentWindow) return;
-      if (event.data === 'nod:sticker:ready' && !initialized && animation) {
+      if (event.data === 'mute:sticker:ready' && !initialized && animation) {
         initialized = true;
         frame.current.contentWindow?.postMessage(
-          { type: 'nod:sticker:init', animation, play: !motion.matches && !window.document.hidden },
+          {
+            type: 'mute:sticker:init',
+            animation,
+            play: !motion.matches && !window.document.hidden,
+          },
           '*',
         );
-      } else if (event.data === 'nod:sticker:rendered') {
+      } else if (event.data === 'mute:sticker:rendered') {
         rendered = true;
         setReady(true);
-      } else if (event.data === 'nod:sticker:error') unavailable();
+      } else if (event.data === 'mute:sticker:error') unavailable();
     };
     const unavailable = () => {
       if (controller.signal.aborted) return;
@@ -74,7 +78,7 @@ export function StickerPlayer({ item, onError }: { item: ImagePreview; onError?(
       const code = player.default.replace(/<\/script/gi, '<\\/script');
       loads.current = 0;
       setDocument(
-        `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html,body,#sticker{margin:0;width:100%;height:100%;overflow:hidden}canvas{display:block}</style><div id="sticker"></div><script>${code}</script><script>let animation;addEventListener('message',event=>{if(event.source!==parent)return;const data=event.data;if(data?.type==='nod:sticker:init'&&!animation){try{animation=lottie.loadAnimation({container:document.getElementById('sticker'),renderer:'canvas',loop:true,autoplay:false,animationData:data.animation,rendererSettings:{clearCanvas:true,preserveAspectRatio:'xMidYMid meet'}});animation.addEventListener('data_failed',()=>parent.postMessage('nod:sticker:error','*'));animation.addEventListener('error',()=>parent.postMessage('nod:sticker:error','*'));animation.addEventListener('DOMLoaded',()=>{animation.goToAndStop(0,true);if(data.play)animation.play();parent.postMessage('nod:sticker:rendered','*')})}catch{parent.postMessage('nod:sticker:error','*')}}else if(data?.type==='nod:sticker:play'&&animation){data.play?animation.play():animation.pause()}});parent.postMessage('nod:sticker:ready','*')</script>`,
+        `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>html,body,#sticker{margin:0;width:100%;height:100%;overflow:hidden}canvas{display:block}</style><div id="sticker"></div><script>${code}</script><script>let animation;addEventListener('message',event=>{if(event.source!==parent)return;const data=event.data;if(data?.type==='mute:sticker:init'&&!animation){try{animation=lottie.loadAnimation({container:document.getElementById('sticker'),renderer:'canvas',loop:true,autoplay:false,animationData:data.animation,rendererSettings:{clearCanvas:true,preserveAspectRatio:'xMidYMid meet'}});animation.addEventListener('data_failed',()=>parent.postMessage('mute:sticker:error','*'));animation.addEventListener('error',()=>parent.postMessage('mute:sticker:error','*'));animation.addEventListener('DOMLoaded',()=>{animation.goToAndStop(0,true);if(data.play)animation.play();parent.postMessage('mute:sticker:rendered','*')})}catch{parent.postMessage('mute:sticker:error','*')}}else if(data?.type==='mute:sticker:play'&&animation){data.play?animation.play():animation.pause()}});parent.postMessage('mute:sticker:ready','*')</script>`,
       );
     })().catch(unavailable);
     const timeout = window.setTimeout(() => {

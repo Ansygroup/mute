@@ -158,7 +158,7 @@ export function ReceptionistDemo({ onClose }: { onClose(): void }) {
       </header>
       {view && !view.enabled ? (
         <Notice kind="info">
-          The receptionist demo is off. Start Mute with NOD_RECEPTIONIST_DEMO=on to try it.
+          The receptionist demo is off. Start Mute with MUTE_RECEPTIONIST_DEMO=on to try it.
         </Notice>
       ) : (
         <>

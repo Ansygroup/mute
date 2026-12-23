@@ -72,8 +72,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   await packageLinuxBundle({
     root: process.cwd(),
     bundle: resolve('.local', bundleName),
-    version: process.env.NOD_DESKTOP_VERSION,
-    source: process.env.NOD_RELEASE_SOURCE,
-    commit: process.env.NOD_FLATPAK_COMMIT,
+    version: process.env.MUTE_DESKTOP_VERSION,
+    source: process.env.MUTE_RELEASE_SOURCE,
+    commit: process.env.MUTE_FLATPAK_COMMIT,
   });
 }

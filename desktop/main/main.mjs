@@ -48,6 +48,30 @@ import {
   setupResource,
 } from './settings.mjs';
 import { createDesktopAnalytics } from './analytics.mjs';
+
+// Same rule as src/shared/env-namespace.mjs: the old NOD_ names are published
+// Under their MUTE_ spelling before anything reads the environment. The copy is
+// Inline because the engine is staged under Resources/engine, out of reach of a
+// Relative import from here.
+{
+  const oldPrefix = 'NOD_';
+  const newPrefix = 'MUTE_';
+  const adopted = [];
+  for (const name of Object.keys(process.env)) {
+    if (name.startsWith(oldPrefix)) {
+      const current = newPrefix + name.slice(oldPrefix.length);
+      adopted.push(`${name} (now ${current})`);
+      if (process.env[current] === undefined) process.env[current] = process.env[name];
+    } else if (name.startsWith(newPrefix)) {
+      const old = oldPrefix + name.slice(newPrefix.length);
+      if (process.env[old] === undefined) process.env[old] = process.env[name];
+    }
+  }
+  if (adopted.length > 0)
+    console.warn(
+      `Mute read ${adopted.join(', ')}. Rename them: the old names stop working in the next release.`,
+    );
+}
 import {
   assistantNotificationPreview,
   createReadinessNotice,
@@ -100,7 +124,7 @@ const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const engineRoot = app.isPackaged
   ? join(process.resourcesPath, 'engine')
   : resolve(desktopRoot, '..');
-const notificationIcon = join(engineRoot, app.isPackaged ? 'dist/web' : 'public', 'nod-logo.png');
+const notificationIcon = join(engineRoot, app.isPackaged ? 'dist/web' : 'public', 'mute-logo.png');
 const appPages = JSON.parse(readFileSync(join(engineRoot, 'src/shared/app-pages.json'), 'utf8'));
 const posthogConfig = JSON.parse(
   readFileSync(join(engineRoot, 'src/shared/posthog-host.json'), 'utf8'),
@@ -119,8 +143,11 @@ app.on('open-url', (event, value) => {
 const setupPath = app.isPackaged
   ? join(desktopRoot, 'ui', 'index.html')
   : join(engineRoot, 'dist', 'desktop-ui', 'index.html');
-const setupURL = 'nod-setup://app/index.html';
+const setupURL = 'mute-setup://app/index.html';
 protocol.registerSchemesAsPrivileged([
+  { scheme: 'mute-setup', privileges: { standard: true, secure: true } },
+  // The old scheme stays registered for one release, so a setup window opened
+  // By an older copy of the app still resolves.
   { scheme: 'nod-setup', privileges: { standard: true, secure: true } },
 ]);
 if (app.isPackaged)
@@ -153,13 +180,13 @@ const rendererSecurity = {
 };
 const testInstall =
   app.isPackaged &&
-  JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8')).nodBuild?.testProfile ===
+  JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8')).muteBuild?.testProfile ===
     true;
 const appName = testInstall ? 'mute Setup Test' : 'Mute';
 app.setName(process.platform === 'darwin' && app.isPackaged && !testInstall ? 'mute' : appName);
 if (process.platform === 'win32') app.setAppUserModelId(process.execPath);
 const developmentDataRoot =
-  !app.isPackaged || testInstall ? process.env.NOD_DESKTOP_USER_DATA : undefined;
+  !app.isPackaged || testInstall ? process.env.MUTE_DESKTOP_USER_DATA : undefined;
 if (developmentDataRoot && !isAbsolute(developmentDataRoot))
   throw new Error('The development profile path must be absolute.');
 app.setPath(
@@ -358,7 +385,7 @@ const startupFeedback = createStartupFeedbackClient({
   file: join(engineRoot, 'desktop', 'main', 'feedback.mjs'),
   environment: Object.fromEntries(
     Object.entries(baseEnvironment()).filter(
-      ([key]) => !key.startsWith('NOD_') || key.startsWith('NOD_FEEDBACK_'),
+      ([key]) => !key.startsWith('NOD_') || key.startsWith('MUTE_FEEDBACK_'),
     ),
   ),
   input: async () => {
@@ -518,10 +545,12 @@ const lifecycle = createDesktopLifecycle({
             message: bounded(value.error.message),
           },
         }
-      : { environment: value.environment };
+      : value.pending
+        ? { pending: { message: bounded(value.pending.message) }, environment: value.environment }
+        : { environment: value.environment };
     sendComputerState();
     preloadPendingUpdate();
-    if (engineReady && computerState.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+    if (engineReady && computerState.error?.code === 'MUTE_WSL_REQUIRED') void installWslOnce();
   },
 });
 
@@ -651,7 +680,7 @@ function update(value) {
   else if (Object.hasOwn(value, 'details') || Object.hasOwn(value, 'error') || value.phase)
     delete status.details;
   for (const window of [setupWindow, engineWindow])
-    if (window && !window.isDestroyed()) window.webContents.send('nod:status', status);
+    if (window && !window.isDestroyed()) window.webContents.send('mute:status', status);
   if (tray) tray.setToolTip(`Mute — ${status.phase === 'ready' ? 'Running' : status.message}`);
   refreshTray();
   showDownloadProgress();
@@ -706,7 +735,7 @@ function publishPreferences() {
     window.setBackgroundColor(value.resolvedTheme === 'dark' ? '#191919' : '#fafafa');
     if (overlayWindows.has(window))
       window.setTitleBarOverlay(windowsTitleBar(value.resolvedTheme === 'dark').titleBarOverlay);
-    window.webContents.send('nod:preferences', value);
+    window.webContents.send('mute:preferences', value);
   }
 }
 
@@ -890,7 +919,7 @@ async function notifyAssistantMessage(message, threadId) {
     const focus = () => {
       if (quitting || window.isDestroyed() || status.phase !== 'ready') return;
       window.webContents.send(
-        'nod:focus-message',
+        'mute:focus-message',
         (remoteConnection || engine) === sourceEngine ? { threadId, messageId: message.id } : null,
       );
     };
@@ -1080,7 +1109,7 @@ function trustedAppURL(value) {
     const url = new URL(value);
     return (
       url.origin === engineOrigin &&
-      (appOpenPath(`nod://open${url.pathname}`, appPages) !== null ||
+      (appOpenPath(`mute://open${url.pathname}`, appPages) !== null ||
         ['/onboarding', '/you', '/memory', '/trust', '/browser', '/privacy', '/privacy/'].includes(
           url.pathname,
         ) ||
@@ -1217,7 +1246,7 @@ function showSettings(section = 'general', loading = false) {
     const window = engineWindow;
     if (!window || window.isDestroyed()) return;
     const open = () => {
-      if (!window.isDestroyed()) window.webContents.send('nod:settings:focus', section);
+      if (!window.isDestroyed()) window.webContents.send('mute:settings:focus', section);
     };
     if (window.webContents.isLoadingMainFrame()) window.webContents.once('did-finish-load', open);
     else open();
@@ -1231,7 +1260,7 @@ function showSettings(section = 'general', loading = false) {
     }
     return setupWindowLoaded.then(() => {
       if (window.isDestroyed()) return;
-      window.webContents.send('nod:status', status);
+      window.webContents.send('mute:status', status);
     });
   }
   const resumed = resumeWindow;
@@ -1321,7 +1350,8 @@ function showSettings(section = 'general', loading = false) {
   return setupWindowLoaded;
 }
 
-function showEngine({ focus = true } = {}) {
+async function showEngine({ focus = true } = {}) {
+  await accessCookieReady;
   if (quitting) return;
   void app.dock?.show();
   if (startupFeedbackOpen && setupWindow && !setupWindow.isDestroyed()) {
@@ -1476,7 +1506,7 @@ function showFeedback() {
     startupFeedbackOpen = true;
     void showSettings('general', true).then(() => {
       if (startupFeedbackOpen && setupWindow && !setupWindow.isDestroyed())
-        setupWindow.webContents.send('nod:startup-feedback:open');
+        setupWindow.webContents.send('mute:startup-feedback:open');
     });
     return;
   }
@@ -1494,7 +1524,7 @@ function deliverAppLink(window) {
     window.webContents.isLoadingMainFrame()
   )
     return;
-  window.webContents.send('nod:navigate', pendingAppPath);
+  window.webContents.send('mute:navigate', pendingAppPath);
   pendingAppPath = undefined;
 }
 
@@ -1507,21 +1537,21 @@ function deliverFeedbackRequest(window) {
   )
     return;
   pendingFeedback = false;
-  window.webContents.send('nod:feedback:open');
+  window.webContents.send('mute:feedback:open');
 }
 
-function buildIdentity(nodBuild) {
+function buildIdentity(muteBuild) {
   return {
-    appRelease: typeof nodBuild?.source === 'string' ? nodBuild.source : null,
-    appModified: typeof nodBuild?.modified === 'boolean' ? nodBuild.modified : null,
+    appRelease: typeof muteBuild?.source === 'string' ? muteBuild.source : null,
+    appModified: typeof muteBuild?.modified === 'boolean' ? muteBuild.modified : null,
   };
 }
 
 async function feedbackContext() {
-  const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+  const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   return {
     appVersion: app.getVersion(),
-    ...buildIdentity(nodBuild),
+    ...buildIdentity(muteBuild),
     development: !app.isPackaged,
     source: 'desktop',
     platform: `${process.platform}-${process.arch}`,
@@ -1592,14 +1622,14 @@ function baseEnvironment() {
       'LOCALAPPDATA',
       'TEMP',
       'TMP',
-      ...(developmentDataRoot ? ['NOD_DESKTOP_USER_DATA', 'NOD_COMPOSIO_PROXY_URL'] : []),
-      'NOD_FEEDBACK_ENABLED',
-      'NOD_FEEDBACK_URL',
-      'NOD_FEEDBACK_TOKEN',
-      'NOD_FEEDBACK_RECEIPT_URL_PREFIX',
-      'NOD_TRACES_URL',
-      'NOD_TRACES_TOKEN',
-      'NOD_ONBOARDING_EMAIL_URL',
+      ...(developmentDataRoot ? ['MUTE_DESKTOP_USER_DATA', 'MUTE_COMPOSIO_PROXY_URL'] : []),
+      'MUTE_FEEDBACK_ENABLED',
+      'MUTE_FEEDBACK_URL',
+      'MUTE_FEEDBACK_TOKEN',
+      'MUTE_FEEDBACK_RECEIPT_URL_PREFIX',
+      'MUTE_TRACES_URL',
+      'MUTE_TRACES_TOKEN',
+      'MUTE_ONBOARDING_EMAIL_URL',
       'OTEL_EXPORTER_OTLP_ENDPOINT',
       'AWS_BEDROCK_FORCE_HTTP1',
     ]
@@ -1692,7 +1722,7 @@ async function captureNativeAnalytics({
 }) {
   try {
     const route = event === 'server_connection_verified' ? '/server' : '/onboarding';
-    const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+    const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
     const saved = await settings.get();
     if (saved.welcome?.usageData === false) deferAppOpening();
     if (appOpeningDeferred) return false;
@@ -1711,7 +1741,7 @@ async function captureNativeAnalytics({
         timestamp: new Date(openedAt).toISOString(),
         properties: {
           analytics_schema: posthogConfig.schemaVersion,
-          environment: analyticsEnvironment(nodBuild),
+          environment: analyticsEnvironment(muteBuild),
           surface: 'desktop',
           app_version: app.getVersion(),
           ...properties,
@@ -1747,8 +1777,8 @@ function captureFreshAppOpen() {
     !freshLocalProfile ||
     !app.isPackaged ||
     testInstall ||
-    process.env.NOD_ANALYTICS_ENABLED !== 'true' ||
-    process.env.NOD_ANALYTICS_ID ||
+    process.env.MUTE_ANALYTICS_ENABLED !== 'true' ||
+    process.env.MUTE_ANALYTICS_ID ||
     freshAppOpenCapture
   )
     return;
@@ -1889,7 +1919,43 @@ async function engineRequest(path, options = {}) {
 function authenticationHeaders() {
   return remoteConnection
     ? { Authorization: `Bearer ${authToken}` }
-    : { 'x-nod-desktop-token': authToken };
+    : { 'x-mute-desktop-token': authToken };
+}
+
+let accessCookieReady = Promise.resolve();
+
+/**
+ * An EventSource cannot set a header, so the window takes the access cookie once the engine is up.
+ * The request proves the desktop token by header first; only then does the engine hand back the
+ * HttpOnly, SameSite=Strict cookie the stream will carry. The value is stored on the app session,
+ * so the renderer never sees it.
+ */
+function adoptAccessCookie() {
+  if (remoteConnection || !engineBound) return accessCookieReady;
+  const jar = session.fromPartition(clientPartition);
+  accessCookieReady = engineRequest('/api/access', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  })
+    .then(async (response) => {
+      if (!response.ok) return;
+      const header =
+        response.headers.getSetCookie?.()[0] ?? response.headers.get('set-cookie') ?? '';
+      const pair = /^([^=;]+)=([^;]*)/.exec(header);
+      if (!pair) return;
+      await jar.cookies.set({
+        url: engineOrigin,
+        name: pair[1],
+        value: pair[2],
+        path: '/',
+        httpOnly: true,
+        sameSite: 'strict',
+        expirationDate: Math.floor(Date.now() / 1000) + 34_560_000,
+      });
+    })
+    .catch(() => undefined);
+  return accessCookieReady;
 }
 
 function configureAppSession() {
@@ -1927,7 +1993,8 @@ function configureAppSession() {
   appSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const headers = { ...details.requestHeaders };
     for (const key of Object.keys(headers))
-      if (['x-nod-desktop-token', 'authorization'].includes(key.toLowerCase())) delete headers[key];
+      if (['x-mute-desktop-token', 'authorization'].includes(key.toLowerCase()))
+        delete headers[key];
     const window = [...engineWindows].find(
       (candidate) => !candidate.isDestroyed() && details.webContentsId === candidate.webContents.id,
     );
@@ -2025,13 +2092,14 @@ async function startRemote(connection) {
   engineOrigin = connected.url;
   authToken = connected.token;
   engineBound = true;
+  adoptAccessCookie();
   enginePreferencesReady = true;
   engineReady = true;
   onboardingCompleted = true;
   welcomePassed = true;
   const id = createHash('sha256').update(`${connected.url}\0${connected.owner}`).digest('hex');
   const directory = join(app.getPath('userData'), 'profiles', 'servers', id);
-  clientPartition = `persist:nod-server-${id}`;
+  clientPartition = `persist:mute-server-${id}`;
   configureAppSession();
   appPreferences = createAppPreferencesStore(join(directory, 'preferences.json'), {
     request: (path, options) => engineRequest(path, options),
@@ -2347,7 +2415,7 @@ async function transferWelcome() {
     welcomeNavigation = true;
     welcomePassed = true;
     welcomeTransferError = undefined;
-    if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+    if (computerState?.error?.code === 'MUTE_WSL_REQUIRED') void installWslOnce();
     update({
       phase: engineReady ? 'ready' : 'preparing',
       message: engineReady ? 'Mute is running on your computer.' : status.runtime.message,
@@ -2472,7 +2540,7 @@ async function finishEnginePreparation() {
   if (quitting || !engine) throw new Error(engineFailure || 'Mute is closing.');
   engineReady = true;
   sendComputerState();
-  if (computerState?.error?.code === 'NOD_WSL_REQUIRED') void installWslOnce();
+  if (computerState?.error?.code === 'MUTE_WSL_REQUIRED') void installWslOnce();
   update({
     phase: 'ready',
     stage: 'ready',
@@ -2570,8 +2638,8 @@ function updateFailureDetails(error) {
         'UND_ERR_HEADERS_TIMEOUT',
         'UND_ERR_BODY_TIMEOUT',
         'UND_ERR_SOCKET',
-        'NOD_RUNTIME_STOP_FAILED',
-        'NOD_WSL_REQUIRED',
+        'MUTE_RUNTIME_STOP_FAILED',
+        'MUTE_WSL_REQUIRED',
         'RUNTIME_ARCHIVE_REQUIRED',
       ].includes(value)
         ? `${value}: `
@@ -2633,7 +2701,7 @@ async function openUpdateDownload() {
 function publishUpdateStatus() {
   const value = publicUpdateStatus();
   for (const window of engineWindows)
-    if (!window.isDestroyed()) window.webContents.send('nod:updates:status', value);
+    if (!window.isDestroyed()) window.webContents.send('mute:updates:status', value);
 }
 
 function waitForMacInstaller() {
@@ -2642,7 +2710,7 @@ function waitForMacInstaller() {
   let waiting;
   waiting = (async () => {
     while (!quitting && macInstallerBusy) {
-      const running = await macInstallerRunning('dev.nod.desktop.ShipIt').catch(() => true);
+      const running = await macInstallerRunning('dev.mute.desktop.ShipIt').catch(() => true);
       if (!running) {
         macInstallerBusy = false;
         break;
@@ -2968,7 +3036,7 @@ async function rememberState(window, hidden = false) {
 
 async function openedDuringUpdateRestart() {
   if (process.platform !== 'darwin' || !app.isPackaged || testInstall) return false;
-  const running = await macInstallerRunning('dev.nod.desktop.ShipIt').catch(async (error) => {
+  const running = await macInstallerRunning('dev.mute.desktop.ShipIt').catch(async (error) => {
     await updateEvent('installer-check-failed', { code: error.code, signal: error.signal });
   });
   macInstallerBusy = running !== false;
@@ -2992,7 +3060,7 @@ async function resumeState() {
         applied: saved.version === app.getVersion(),
       });
     resumeHidden = saved.hidden === true;
-    pendingAppPath ||= appOpenPath(`nod://open${saved.path}`, appPages) || undefined;
+    pendingAppPath ||= appOpenPath(`mute://open${saved.path}`, appPages) || undefined;
     if (Number.isInteger(saved.port) && saved.port > 1023 && saved.port < 65536)
       resumePort = saved.port;
     const { x, y, width, height } = saved.bounds;
@@ -3199,7 +3267,7 @@ async function startEngine({ database, signal }) {
   if (engine) {
     if (!(await confirmRestart()))
       throw Object.assign(new Error('Restart Mute when it finishes its current work.'), {
-        code: 'NOD_RESTART_DEFERRED',
+        code: 'MUTE_RESTART_DEFERRED',
       });
     await stopEngine();
   }
@@ -3225,18 +3293,20 @@ async function startEngine({ database, signal }) {
   if (quitting || signal.aborted) throw new Error('Mute is closing.');
   const providerEnvironment = await settings.environment();
   const owner = await profileOwner();
-  if (providerEnvironment.NOD_VAULT_KEY) knownSecrets.add(providerEnvironment.NOD_VAULT_KEY);
+  if (providerEnvironment.MUTE_VAULT_KEY) knownSecrets.add(providerEnvironment.MUTE_VAULT_KEY);
   knownSecrets.add(database.url);
   const { computerNames } = await import(
     pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
   );
   const containers = computerNames(profileRoot);
-  const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+  const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   const tracesToken =
-    typeof nodBuild?.tracesToken === 'string' ? nodBuild.tracesToken : process.env.NOD_TRACES_TOKEN;
+    typeof muteBuild?.tracesToken === 'string'
+      ? muteBuild.tracesToken
+      : process.env.MUTE_TRACES_TOKEN;
   if (tracesToken) knownSecrets.add(tracesToken);
   const analytics = await analyticsConfiguration().catch(() => ({ enabled: false }));
-  const build = buildIdentity(nodBuild);
+  const build = buildIdentity(muteBuild);
   const started = Date.now();
   const environment = {
     ...baseEnvironment(),
@@ -3246,22 +3316,22 @@ async function startEngine({ database, signal }) {
     ...providerEnvironment,
     NODE_ENV: 'production',
     PORT: String(port),
-    NOD_DESKTOP: 'true',
-    NOD_HOST: '127.0.0.1',
-    NOD_APP_VERSION: app.getVersion(),
-    ...(build.appRelease ? { NOD_APP_RELEASE: build.appRelease } : {}),
-    ...(build.appModified === null ? {} : { NOD_APP_MODIFIED: String(build.appModified) }),
-    NOD_ELECTRON_VERSION: process.versions.electron,
-    NOD_OS_VERSION: process.getSystemVersion(),
-    NOD_DESKTOP_OWNER_ID: owner,
-    NOD_DESKTOP_AUTH_TOKEN: authToken,
-    NOD_ANALYTICS_ENABLED: String(!testInstall && analytics.enabled),
-    NOD_ANALYTICS_ENVIRONMENT: analyticsEnvironment(nodBuild),
-    NOD_PUBLIC_URL: engineOrigin,
-    NOD_DATA_ROOT: profileRoot,
-    NOD_WEB_ROOT: join(engineRoot, 'dist', 'web'),
-    ...(process.env.NOD_FEEDBACK_URL === '' ? { NOD_FEEDBACK_ENABLED: 'false' } : {}),
-    ...(tracesToken ? { NOD_TRACES_TOKEN: tracesToken } : {}),
+    MUTE_DESKTOP: 'true',
+    MUTE_HOST: '127.0.0.1',
+    MUTE_APP_VERSION: app.getVersion(),
+    ...(build.appRelease ? { MUTE_APP_RELEASE: build.appRelease } : {}),
+    ...(build.appModified === null ? {} : { MUTE_APP_MODIFIED: String(build.appModified) }),
+    MUTE_ELECTRON_VERSION: process.versions.electron,
+    MUTE_OS_VERSION: process.getSystemVersion(),
+    MUTE_DESKTOP_OWNER_ID: owner,
+    MUTE_DESKTOP_AUTH_TOKEN: authToken,
+    MUTE_ANALYTICS_ENABLED: String(!testInstall && analytics.enabled),
+    MUTE_ANALYTICS_ENVIRONMENT: analyticsEnvironment(muteBuild),
+    MUTE_PUBLIC_URL: engineOrigin,
+    MUTE_DATA_ROOT: profileRoot,
+    MUTE_WEB_ROOT: join(engineRoot, 'dist', 'web'),
+    ...(process.env.MUTE_FEEDBACK_URL === '' ? { MUTE_FEEDBACK_ENABLED: 'false' } : {}),
+    ...(tracesToken ? { MUTE_TRACES_TOKEN: tracesToken } : {}),
     PI_CODING_AGENT_DIR: join(profileRoot, 'pi'),
   };
   if (quitting || signal.aborted) throw new Error('Mute is closing.');
@@ -3281,8 +3351,9 @@ async function startEngine({ database, signal }) {
   });
   engine = child;
   child.on('message', (message) => {
-    if (engine === child && message?.type === 'nod-ready' && message.port === port) {
+    if (engine === child && message?.type === 'mute-ready' && message.port === port) {
       engineBound = true;
+      adoptAccessCookie();
       deadline = Date.now() + 120_000;
     }
     if (engine === child && message?.type === 'nod-starting') {
@@ -3301,7 +3372,7 @@ async function startEngine({ database, signal }) {
       engine === child &&
       !closingEngine &&
       !quitting &&
-      message?.type === 'nod-working' &&
+      message?.type === 'mute-working' &&
       typeof message.working === 'boolean'
     )
       stayAwake(message.working);
@@ -3488,7 +3559,7 @@ async function prepare(options = {}) {
         },
       ).catch(() => {});
       const deferred =
-        error.code === 'NOD_RESTART_DEFERRED' &&
+        error.code === 'MUTE_RESTART_DEFERRED' &&
         engine &&
         enginePreferencesReady &&
         !closingEngine &&
@@ -3500,9 +3571,9 @@ async function prepare(options = {}) {
         failure: startupErrorFacts(error),
         details: startupErrorDetails(error),
         needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
-        needsWsl: error.code === 'NOD_WSL_REQUIRED',
-        needsStorage: error.code === 'NOD_COMPUTER_STORAGE_FULL',
-        needsServerConnection: error.code === 'NOD_SERVER_TOKEN_UNAVAILABLE',
+        needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+        needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
+        needsServerConnection: error.code === 'MUTE_SERVER_TOKEN_UNAVAILABLE',
       });
       return status;
     })
@@ -3613,7 +3684,7 @@ else {
       const setupSession = session.fromPartition('nod-settings');
       setupSession.setPermissionCheckHandler(() => false);
       setupSession.setPermissionRequestHandler((_sender, _permission, callback) => callback(false));
-      setupSession.protocol.handle('nod-setup', async (request) => {
+      const serveSetup = async (request) => {
         const file = setupResource(request.url);
         if (!file || !['GET', 'HEAD'].includes(request.method))
           return new Response('Not found', { status: 404 });
@@ -3625,9 +3696,15 @@ else {
         );
         headers.set('X-Content-Type-Options', 'nosniff');
         return new Response(request.method === 'HEAD' ? null : response.body, { headers });
-      });
+      };
+      setupSession.protocol.handle('mute-setup', serveSetup);
+      setupSession.protocol.handle('nod-setup', serveSetup);
       appLinksReady = true;
-      if (app.isPackaged && !testInstall) app.setAsDefaultProtocolClient('nod');
+      if (app.isPackaged && !testInstall) {
+        app.setAsDefaultProtocolClient('mute');
+        // The old scheme keeps working for one release, so a saved link still opens.
+        app.setAsDefaultProtocolClient('nod');
+      }
       if (
         app.isPackaged &&
         !testInstall &&
@@ -3651,14 +3728,14 @@ else {
         }
       }
       if (app.isPackaged && !testInstall && ['darwin', 'win32'].includes(process.platform)) {
-        const { nodBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
+        const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
         const windows = process.platform === 'win32';
         if (windows)
           await clearInstalledWindowsUpdates(windowsUpdates, app.getVersion()).catch(() => {});
         updateSource = createUpdateSource({
           // Only an address on the host this build trusts. An installer can write this field into
           // The bundle, and upstream's installers wrote n8n's webhook into it.
-          sourceUrl: trustedUpdateSource(nodBuild?.updateSourceUrl),
+          sourceUrl: trustedUpdateSource(muteBuild?.updateSourceUrl),
           fetch: chromiumFetch,
         });
         updates = createDesktopUpdater({
@@ -3772,7 +3849,7 @@ else {
         app.isPackaged &&
         !testInstall &&
         process.platform === 'linux' &&
-        process.env.NOD_PACKAGE === 'rpm'
+        process.env.MUTE_PACKAGE === 'rpm'
       ) {
         updates = createNoticeUpdater({
           source: createUpdateSource({ os: 'linux', packaging: 'rpm', fetch: chromiumFetch }),
@@ -3904,7 +3981,7 @@ else {
         window: () => engineWindow,
         icon: join(desktopRoot, 'assets/mute-macos.png'),
       });
-      ipcMain.handle('nod:renderer-ready', (event) => {
+      ipcMain.handle('mute:renderer-ready', (event) => {
         const window = isSetup(event)
           ? setupWindow
           : isEngine(event)
@@ -3915,19 +3992,19 @@ else {
         pendingRenderers.delete(window);
         present?.();
       });
-      ipcMain.handle('nod:status', (event) => {
+      ipcMain.handle('mute:status', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         return status;
       });
-      ipcMain.handle('nod:updates:status', (event) => {
+      ipcMain.handle('mute:updates:status', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return publicUpdateStatus();
       });
-      ipcMain.handle('nod:updates:download', (event) => {
+      ipcMain.handle('mute:updates:download', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return openUpdateDownload();
       });
-      ipcMain.handle('nod:updates:dismiss', (event, version) => {
+      ipcMain.handle('mute:updates:dismiss', (event, version) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (typeof version === 'number' && updateFailure?.id === version) {
           updateFailure = { ...updateFailure, dismissed: true };
@@ -3938,30 +4015,30 @@ else {
         dismissedUpdateVersion = version;
         publishUpdateStatus();
       });
-      ipcMain.handle('nod:updates:retry', async (event, id) => {
+      ipcMain.handle('mute:updates:retry', async (event, id) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (!updateFailure || updateFailure.id !== id || checkingUpdates || quitting)
           throw new Error('The update failure has changed. Check the update notice.');
         const restart = updateFailure.phase === 'restart';
         await checkForUpdates(true, restart, restart);
       });
-      ipcMain.handle('nod:updates:restart', async (event) => {
+      ipcMain.handle('mute:updates:restart', async (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if ((!updates?.ready && !checkingUpdates) || quitting)
           throw new Error('No desktop update is ready.');
         await checkForUpdates(true, true, true);
       });
-      ipcMain.handle('nod:settings:get', (event) => {
+      ipcMain.handle('mute:settings:get', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         return readDesktopSettings();
       });
-      ipcMain.handle('nod:zoom:get', async (event) => {
+      ipcMain.handle('mute:zoom:get', async (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         await zoomStates.get(event.sender)?.loaded;
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return event.sender.getZoomFactor();
       });
-      ipcMain.handle('nod:zoom:set', async (event, factor) => {
+      ipcMain.handle('mute:zoom:set', async (event, factor) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (!Number.isFinite(factor) || factor < 0.5 || factor > 3)
           throw new Error('Choose a zoom level between 50% and 300%.');
@@ -3971,19 +4048,19 @@ else {
         await persistZoomFactor(event.sender);
         return event.sender.getZoomFactor();
       });
-      ipcMain.handle('nod:connection:get', (event) => {
+      ipcMain.handle('mute:connection:get', (event) => {
         allowSetup(event);
         return settings.get().then((value) => ({ url: value.serverUrl || '' }));
       });
-      ipcMain.handle('nod:connection:save', (event, value) => {
+      ipcMain.handle('mute:connection:save', (event, value) => {
         allowSetup(event);
         return saveConnection(value);
       });
-      ipcMain.handle('nod:connection:open', (event) => {
+      ipcMain.handle('mute:connection:open', (event) => {
         allowSetup(event);
         return showConnectionSettings();
       });
-      ipcMain.handle('nod:connection:close', (event) => {
+      ipcMain.handle('mute:connection:close', (event) => {
         allowSetup(event);
         const returnToOnboarding = connectionSettingsOpen && connectionReturnsToOnboarding;
         captureStartupPath('welcome');
@@ -3991,27 +4068,27 @@ else {
         if (returnToOnboarding) replayOnboarding();
         else showEngine();
       });
-      ipcMain.handle('nod:onboarding:continue', (event) => {
+      ipcMain.handle('mute:onboarding:continue', (event) => {
         allowSetup(event);
         if (!onboardingSetupOpen) throw new Error('This setup action is unavailable.');
         setupWindow.destroy();
         replayingProductOnboarding = onboardingCompleted;
         showEngine();
       });
-      ipcMain.handle('nod:feedback:context', (event) => {
+      ipcMain.handle('mute:feedback:context', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return feedbackContext();
       });
-      ipcMain.handle('nod:startup-feedback:open', (event) => {
+      ipcMain.handle('mute:startup-feedback:open', (event) => {
         allowSetup(event);
         showFeedback();
       });
-      ipcMain.handle('nod:startup-feedback:close', (event) => {
+      ipcMain.handle('mute:startup-feedback:close', (event) => {
         allowSetup(event);
         startupFeedbackOpen = false;
         if (enginePreferencesReady && status.phase === 'ready') showEngine();
       });
-      ipcMain.handle('nod:startup-feedback:action', (event, action, input) => {
+      ipcMain.handle('mute:startup-feedback:action', (event, action, input) => {
         allowSetup(event);
         if (
           !startupFeedbackOpen ||
@@ -4028,11 +4105,11 @@ else {
           return startupFeedback.request(action, input);
         })();
       });
-      ipcMain.handle('nod:feedback:capture', (event) => {
+      ipcMain.handle('mute:feedback:capture', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return captureFeedbackScreenshot(event).catch(() => null);
       });
-      ipcMain.handle('nod:analytics:opening', async (event, consented, distinctId) => {
+      ipcMain.handle('mute:analytics:opening', async (event, consented, distinctId) => {
         if (
           !isEngine(event) ||
           event.sender !== engineWindow?.webContents ||
@@ -4072,11 +4149,11 @@ else {
         }
         return opening;
       });
-      ipcMain.handle('nod:preferences:get', (event) => {
+      ipcMain.handle('mute:preferences:get', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         return publicPreferences();
       });
-      ipcMain.handle('nod:startup-log:show', async (event) => {
+      ipcMain.handle('mute:startup-log:show', async (event) => {
         if (!isSetup(event)) throw new Error('This action is unavailable.');
         await writeDiagnostic(
           [status.error || status.runtime.message || status.message, status.details]
@@ -4086,14 +4163,14 @@ else {
         if (!isSetup(event)) throw new Error('This action is unavailable.');
         shell.showItemInFolder(join(profileRoot, 'logs', 'startup.log'));
       });
-      ipcMain.handle('nod:preferences:theme', async (event, theme) => {
+      ipcMain.handle('mute:preferences:theme', async (event, theme) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (quitting) throw new Error('Mute is closing.');
         applyPreferences(await settings.save({ theme }));
         return publicPreferences();
       });
-      ipcMain.handle('nod:settings:save', saveRendererSettings);
-      ipcMain.handle('nod:preferences:save', async (event, value) => {
+      ipcMain.handle('mute:settings:save', saveRendererSettings);
+      ipcMain.handle('mute:preferences:save', async (event, value) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (
           !value ||
@@ -4114,11 +4191,11 @@ else {
         await saveRendererSettings(event, value);
         return publicPreferences();
       });
-      ipcMain.handle('nod:setup:get', async (event) => {
+      ipcMain.handle('mute:setup:get', async (event) => {
         if (!isEngine(event) || remoteConnection) throw new Error('Local setup is unavailable.');
         return { preferenceStep: (await settings.get()).onboardingPreferenceStep };
       });
-      ipcMain.handle('nod:setup:preferences', async (event) => {
+      ipcMain.handle('mute:setup:preferences', async (event) => {
         if (!isEngine(event) || remoteConnection) throw new Error('Local setup is unavailable.');
         if ((await settings.get()).onboardingPreferenceStep === 'complete')
           return { preferenceStep: 'complete' };
@@ -4128,12 +4205,12 @@ else {
         });
         return { preferenceStep: 'complete', launchAtLogin: saved.launchAtLogin };
       });
-      ipcMain.handle('nod:setup:reconcile', async (event) => {
+      ipcMain.handle('mute:setup:reconcile', async (event) => {
         if (!isEngine(event) || remoteConnection) throw new Error('Local setup is unavailable.');
         await reconcileLocalSetup(true);
         for (const window of engineWindows) deliverAppLink(window);
       });
-      ipcMain.handle('nod:prepare', async (event, options) => {
+      ipcMain.handle('mute:prepare', async (event, options) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         if (isEngine(event) && remoteConnection) throw new Error('Local setup is unavailable.');
         if (options?.retry === true && !enginePreferencesReady) welcomeTransferError = undefined;
@@ -4150,18 +4227,18 @@ else {
         if (engineReady || (!options?.retry && enginePreferencesReady && preparing)) return status;
         return prepare(options);
       });
-      ipcMain.handle('nod:warmup', async (event) => {
+      ipcMain.handle('mute:warmup', async (event) => {
         allowSetup(event);
         const saved = await settings.get();
         if (onboardingCompleted || status.remote || quitting || saved.serverUrl) return;
         if (!(await settings.hasSavedKeys())) lifecycle.allowEngine();
         void lifecycle.warmup().catch(() => {});
       });
-      ipcMain.handle('nod:runtime:import', (event) => {
+      ipcMain.handle('mute:runtime:import', (event) => {
         allowLocalRuntime(event);
         return importRuntime(BrowserWindow.fromWebContents(event.sender) ?? setupWindow);
       });
-      ipcMain.handle('nod:runtime:install-wsl', async (event) => {
+      ipcMain.handle('mute:runtime:install-wsl', async (event) => {
         allowLocalRuntime(event);
         if (process.platform !== 'win32' || lifecycle.busy || quitting || !status.runtime.needsWsl)
           throw new Error('This setup action is unavailable.');
@@ -4189,17 +4266,17 @@ else {
         else update({ phase: 'error', message: restart, error: restart, needsWsl: false });
         return status;
       });
-      ipcMain.handle('nod:runtime:choose-folder', (event) => {
+      ipcMain.handle('mute:runtime:choose-folder', (event) => {
         allowLocalRuntime(event);
         return chooseComputerDirectory(BrowserWindow.fromWebContents(event.sender) ?? setupWindow);
       });
-      ipcMain.handle('nod:chat-read:get', (event, ownerId, threadId) => {
+      ipcMain.handle('mute:chat-read:get', (event, ownerId, threadId) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (remoteConnection && ownerId !== remoteConnection.owner)
           throw new Error('This chat does not belong to your server.');
         return chatReadCursors.get(remoteConnection?.cursorOwner || ownerId, threadId);
       });
-      ipcMain.handle('nod:chat-read:set', async (event, ownerId, threadId, cursor) => {
+      ipcMain.handle('mute:chat-read:set', async (event, ownerId, threadId, cursor) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (quitting) throw new Error('Mute is closing.');
         if (remoteConnection && ownerId !== remoteConnection.owner)
@@ -4207,15 +4284,15 @@ else {
         await chatReadCursors.set(remoteConnection?.cursorOwner || ownerId, threadId, cursor);
         void unreadBadge?.refresh().catch(() => {});
       });
-      ipcMain.handle('nod:external', (event, url) => {
+      ipcMain.handle('mute:external', (event, url) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return openExternal(url);
       });
-      ipcMain.handle('nod:data:remove', (event) => {
+      ipcMain.handle('mute:data:remove', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return removeAllData();
       });
-      ipcMain.handle('nod:settings:open', (event, section = 'general') => {
+      ipcMain.handle('mute:settings:open', (event, section = 'general') => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (!['general', 'models', 'preferences'].includes(section))
           throw new Error('Choose a settings section.');

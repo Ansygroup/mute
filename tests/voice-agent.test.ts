@@ -309,10 +309,10 @@ test('the owner Stop hangs up a call that outlived its turn, and a finished call
   assert.equal(usage[1]!.status, 'succeeded');
 });
 
-test('server voice calls stay off unless NOD_VOICE_CALLS is on and wire only the loopback line', async () => {
+test('server voice calls stay off unless MUTE_VOICE_CALLS is on and wire only the loopback line', async () => {
   assert.equal(voiceCallsEnabled({}), false);
-  assert.equal(voiceCallsEnabled({ NOD_VOICE_CALLS: 'true' }), false);
-  assert.equal(voiceCallsEnabled({ NOD_VOICE_CALLS: 'on' }), true);
+  assert.equal(voiceCallsEnabled({ MUTE_VOICE_CALLS: 'true' }), false);
+  assert.equal(voiceCallsEnabled({ MUTE_VOICE_CALLS: 'on' }), true);
   const pool = {
     query: async () => assert.fail('no database use without a wired line'),
   } as unknown as pg.Pool;

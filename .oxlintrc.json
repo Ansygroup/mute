@@ -20,6 +20,7 @@
     "restriction": "error"
   },
   "rules": {
+    "capitalized-comments": "off",
     "array-callback-return": "off",
     "arrow-body-style": "off",
     "class-methods-use-this": "off",

@@ -18,9 +18,9 @@ import {
 
 const base = {
   workspaceRoot: '/data/workspaces',
-  image: 'nod-local-workspace',
-  toolsVolume: 'nod-local_workspace-tools',
-  networkName: 'nod-local_default',
+  image: 'mute-local-workspace',
+  toolsVolume: 'mute-local_workspace-tools',
+  networkName: 'mute-local_default',
 };
 
 const at = 1_766_000_000_000;
@@ -52,7 +52,7 @@ test('container per task: each task gets its own container name', () => {
   const second = taskContainerName('thread-1', 'task-2');
   assert.notEqual(first, second);
   assert.equal(first, taskContainerName('thread-1', 'task-1'));
-  assert.match(first, /^nod-task-[a-z0-9][a-z0-9_-]*$/);
+  assert.match(first, /^mute-task-[a-z0-9][a-z0-9_-]*$/);
   assert.ok(first.length <= 63, first);
   assert.throws(() => taskContainerName('thread-1', '../escape'), /Invalid task identifier/);
   assert.throws(() => taskContainerName('thread/1', 'task-1'), /Invalid thread identifier/);
@@ -63,7 +63,7 @@ test('container per task: a task that declares no tools launches with the networ
   assert.equal(planned.network, 'none');
   assert.equal(planned.networkName, undefined);
   assert.equal(planned.labels['mute.network'], 'none');
-  assert.equal(planned.environment.NOD_SANDBOX_NETWORK, '0');
+  assert.equal(planned.environment.MUTE_SANDBOX_NETWORK, '0');
   const network = planned.argv.indexOf('--network');
   assert.ok(network > 0);
   assert.equal(planned.argv[network + 1], 'none');
@@ -74,7 +74,7 @@ test('container per task: a task that declares a network tool joins the workspac
   const planned = build('thread-1', 'task-1', taskLimits(['browser', 'files']));
   assert.equal(planned.network, 'attached');
   assert.equal(planned.networkName, base.networkName);
-  assert.equal(planned.environment.NOD_SANDBOX_NETWORK, '1');
+  assert.equal(planned.environment.MUTE_SANDBOX_NETWORK, '1');
   const network = planned.argv.indexOf('--network');
   assert.equal(planned.argv[network + 1], base.networkName);
 });
@@ -129,8 +129,8 @@ test('container per task: a paths limit leaves the task folder read-only and bin
     mountFor(planned.mounts, '/workspace/thread-1/tasks/task-1/outputs')?.readOnly,
     false,
   );
-  assert.equal(planned.environment.NOD_SANDBOX_PATHS, 'drafts:outputs');
-  assert.equal(planned.environment.NOD_SANDBOX_SECONDS, '30');
+  assert.equal(planned.environment.MUTE_SANDBOX_PATHS, 'drafts:outputs');
+  assert.equal(planned.environment.MUTE_SANDBOX_SECONDS, '30');
 });
 
 test('container per task: a sandbox path that leaves the task folder is refused', () => {
@@ -203,7 +203,7 @@ test('container per task: a task whose limits change gets a fresh container', as
 
 test('container per task: a launch docker refuses is reported, not ignored', async () => {
   const docker = fakeDocker({
-    run: { exitCode: 125, stderr: 'Unable to find image nod-local-workspace' },
+    run: { exitCode: 125, stderr: 'Unable to find image mute-local-workspace' },
   });
   const containers = createTaskContainers({
     ...base,
@@ -213,7 +213,7 @@ test('container per task: a launch docker refuses is reported, not ignored', asy
   });
   await assert.rejects(
     containers.ensure({ threadId: 'thread-1', taskId: 'task-1', limits: taskLimits([]) }),
-    /could not start this task's container: Unable to find image nod-local-workspace/,
+    /could not start this task's container: Unable to find image mute-local-workspace/,
   );
   assert.equal(containers.has(taskContainerName('thread-1', 'task-1')), false);
 });
@@ -260,10 +260,10 @@ test('container per task: the sweep removes stale and unlabelled task containers
   const docker = fakeDocker({
     ps: {
       stdout: [
-        `nod-task-thread-1-task-1-aaaaaaaa\t${now - 1000}`,
-        `nod-task-thread-1-task-2-bbbbbbbb\t${now - 10_000_000}`,
-        'nod-task-thread-1-task-3-cccccccc\t',
-        'nod-workspace\t',
+        `mute-task-thread-1-task-1-aaaaaaaa\t${now - 1000}`,
+        `mute-task-thread-1-task-2-bbbbbbbb\t${now - 10_000_000}`,
+        'mute-task-thread-1-task-3-cccccccc\t',
+        'mute-workspace\t',
       ].join('\n'),
     },
   });
@@ -273,12 +273,12 @@ test('container per task: the sweep removes stale and unlabelled task containers
     now: () => now,
   });
   assert.deepEqual(removed, [
-    'nod-task-thread-1-task-2-bbbbbbbb',
-    'nod-task-thread-1-task-3-cccccccc',
+    'mute-task-thread-1-task-2-bbbbbbbb',
+    'mute-task-thread-1-task-3-cccccccc',
   ]);
   assert.deepEqual(
     docker.calls.slice(1).map((call) => call.join(' ')),
-    ['rm -f nod-task-thread-1-task-2-bbbbbbbb', 'rm -f nod-task-thread-1-task-3-cccccccc'],
+    ['rm -f mute-task-thread-1-task-2-bbbbbbbb', 'rm -f mute-task-thread-1-task-3-cccccccc'],
   );
 });
 
@@ -291,18 +291,20 @@ test('container per task: the limits reach the container as environment flags', 
     return found;
   };
   const quiet = build('thread-1', 'task-1', taskLimits([]));
-  assert.deepEqual(flags(quiet.argv, 'NOD_SANDBOX_NETWORK'), ['NOD_SANDBOX_NETWORK=0']);
-  assert.deepEqual(flags(quiet.argv, 'NOD_SANDBOX_PATHS'), []);
-  assert.deepEqual(flags(quiet.argv, 'NOD_SANDBOX_SECONDS'), []);
+  assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_NETWORK'), ['MUTE_SANDBOX_NETWORK=0']);
+  assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_PATHS'), []);
+  assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_SECONDS'), []);
 
   const browsing = build(
     'thread-1',
     'task-1',
     taskLimits(['browser'], { paths: ['drafts', 'outputs'], seconds: 30 }),
   );
-  assert.deepEqual(flags(browsing.argv, 'NOD_SANDBOX_NETWORK'), ['NOD_SANDBOX_NETWORK=1']);
-  assert.deepEqual(flags(browsing.argv, 'NOD_SANDBOX_PATHS'), ['NOD_SANDBOX_PATHS=drafts:outputs']);
-  assert.deepEqual(flags(browsing.argv, 'NOD_SANDBOX_SECONDS'), ['NOD_SANDBOX_SECONDS=30']);
+  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_NETWORK'), ['MUTE_SANDBOX_NETWORK=1']);
+  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_PATHS'), [
+    'MUTE_SANDBOX_PATHS=drafts:outputs',
+  ]);
+  assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_SECONDS'), ['MUTE_SANDBOX_SECONDS=30']);
 });
 
 test('container per task: the task home is writable and the tools volume is not', () => {

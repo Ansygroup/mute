@@ -1,0 +1,29 @@
+{
+  "runs": {
+    "whole-300ms": {
+      "sttReadyMs": 751,
+      "firstClauseMs": 300,
+      "ttsFirstChunkMs": 13,
+      "firstAudioMs": 1064,
+      "clauses": 2,
+      "said": "تمام. الأخبار النهاردة هادية، وفي حاجة واحدة مستنياك ترد عليها."
+    },
+    "whole-1200ms": {
+      "sttReadyMs": 723,
+      "firstClauseMs": 1200,
+      "ttsFirstChunkMs": 10,
+      "firstAudioMs": 1933,
+      "clauses": 2,
+      "said": "تمام. الأخبار النهاردة هادية، وفي حاجة واحدة مستنياك ترد عليها."
+    },
+    "stream-250ms-30cps": {
+      "sttReadyMs": 711,
+      "firstClauseMs": 451,
+      "ttsFirstChunkMs": 17,
+      "firstAudioMs": 1179,
+      "clauses": 3,
+      "said": "تمام. الأخبار النهاردة هادية، وفي حاجة واحدة مستنياك ترد عليها."
+    }
+  },
+  "rssMb": 521
+}

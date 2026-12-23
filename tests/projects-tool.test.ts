@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 import { indexHeader, indexLine } from '../src/runtime/project-registry.ts';
 
 // Work that may touch one of the owner's projects used to start by reading every project file.
@@ -61,7 +61,7 @@ function turnFor(index: string | null, opened: string[]): Turn {
 }
 
 function projectsTool(turn: Turn) {
-  const tool = nodTools(turn).find((candidate) => candidate.name === 'projects');
+  const tool = muteTools(turn).find((candidate) => candidate.name === 'projects');
   assert.ok(tool, 'projects is not a tool');
   return tool;
 }

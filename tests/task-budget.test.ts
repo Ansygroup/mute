@@ -2,8 +2,27 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTaskBudget, defaultTaskBudget } from '../src/runtime/task-budget.ts';
 
-test('the default task budget is 200 tool calls and 60 minutes', () => {
-  assert.deepEqual(defaultTaskBudget, { toolCalls: 200, minutes: 60 });
+test('the default task budget is 200 tool calls, 60 minutes and a token ceiling', () => {
+  assert.deepEqual(defaultTaskBudget, { toolCalls: 200, minutes: 60, tokens: 250_000 });
+});
+
+test('the budget stops the task at its token ceiling', () => {
+  const budget = createTaskBudget({ toolCalls: 200, minutes: 60, tokens: 1_000 });
+  assert.equal(budget.exceeded(), undefined);
+  budget.spendTokens(600);
+  assert.equal(budget.tokensUsed(), 600);
+  assert.equal(budget.tokensLimit(), 1_000);
+  assert.equal(budget.exceeded(), undefined);
+  budget.spendTokens(400);
+  assert.match(budget.exceeded() ?? '', /used its 1,000 tokens/);
+});
+
+test('a token count that is not a number is not counted', () => {
+  const budget = createTaskBudget({ toolCalls: 200, minutes: 60, tokens: 1_000 });
+  budget.spendTokens(Number.NaN);
+  budget.spendTokens(-5);
+  assert.equal(budget.tokensUsed(), 0);
+  assert.equal(budget.exceeded(), undefined);
 });
 
 test('the budget stops the task at its tool call limit', () => {

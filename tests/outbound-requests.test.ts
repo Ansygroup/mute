@@ -29,6 +29,8 @@ const guarded = [
 // Where the address is a fixed vendor host, a configured endpoint, our own origin, or no request
 // At all (a type-only import). Adding a file here is a decision someone has to make on purpose.
 const fixed: Record<string, string> = {
+  'frame/use-server.ts':
+    'relative URLs only, so the destination is the origin the page was served from',
   'providers/agent-browser/downloads.ts':
     'fetch runs inside the browser, whose traffic goes through createBrowserProxy',
   'providers/attribution.ts': 'wraps the fetch of a fixed vendor client',

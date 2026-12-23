@@ -784,7 +784,7 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     typeof value === 'string' && pattern.test(value) ? value : null;
   const megabytes = (value: number) => Math.round(value / 1_048_576);
   const report = {
-    format: 'nod-feedback-report-v3',
+    format: 'mute-feedback-report-v3',
     revision: 2,
     purpose: 'support-debugging-and-product-improvement',
     generatedAt: new Date(now).toISOString(),
@@ -792,14 +792,14 @@ export async function buildFeedbackReport(options: FeedbackReportOptions) {
     system: {
       os: bounded(os.type(), /^[\w .-]{1,40}$/),
       osRelease: bounded(os.release(), /^[\w .+~-]{1,80}$/),
-      osVersion: bounded(environment.NOD_OS_VERSION, /^[\w .+~-]{1,80}$/),
+      osVersion: bounded(environment.MUTE_OS_VERSION, /^[\w .+~-]{1,80}$/),
       arch: bounded(os.arch(), /^[\w-]{1,20}$/),
       cpus: os.cpus().length,
       memoryMb: megabytes(os.totalmem()),
       freeMemoryMb: megabytes(os.freemem()),
       processMemoryMb: megabytes(process.memoryUsage.rss()),
       node: bounded(process.versions.node, /^[\w.+-]{1,40}$/),
-      electron: bounded(environment.NOD_ELECTRON_VERSION, /^[\w.+-]{1,40}$/),
+      electron: bounded(environment.MUTE_ELECTRON_VERSION, /^[\w.+-]{1,40}$/),
       database,
       databasePool,
       container: existsSync('/.dockerenv'),
