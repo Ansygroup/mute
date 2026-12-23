@@ -25,7 +25,7 @@ import { createEngineLog } from './engine-log.mjs';
 import { pastWelcome, shouldOpenChatWindow } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import {
   access,
   appendFile,
@@ -497,7 +497,26 @@ const lifecycle = createDesktopLifecycle({
       return prepared;
     } catch (error) {
       await writeDiagnostic(
-        `Local runtime failed. ${diagnosticFields({ phase, substep: error.step, step, code: error.code, signal: error.signal, status: error.status, url: error.url, received: error.received, part: error.part, total: error.total, parts: error.parts, ms: Date.now() - started })}`,
+        // `code` alone named nothing on 2026-12-23: a run failed with `code=20` during
+        // "Installing your private computer…" and the child's own stderr, which is the only thing
+        // That says which command it was, was on `details` and never written. `exitCode` is the
+        // Child's status and `details` is its last words, both bounded so the line stays one line.
+        `Local runtime failed. ${diagnosticFields({
+          phase,
+          step,
+          code: error.code,
+          substep: error.step,
+          exitCode: error.exitCode,
+          details: error.details && String(error.details).slice(-400),
+          signal: error.signal,
+          status: error.status,
+          url: error.url,
+          received: error.received,
+          part: error.part,
+          total: error.total,
+          parts: error.parts,
+          ms: Date.now() - started,
+        })}`,
         { event: 'runtime_failed', stage: phase, error, durationMs: Date.now() - started },
       ).catch(() => {});
       throw error;
@@ -4364,4 +4383,36 @@ else {
       quitReason = 'startup-error';
       void writeDiagnostic(bounded(error.message)).finally(() => app.quit());
     });
+}
+
+// A process that can vanish without leaving a line cannot be debugged. On 2026-12-23 a Windows
+// Run lost its engine and its window and wrote nothing after the failure that came before it, so
+// The only record of why was a screenshot of a recovery screen. These write synchronously,
+// Because the asynchronous log queue is the first thing an exit takes with it.
+//
+// Nothing here changes what happens next: `uncaughtExceptionMonitor` runs the default handler
+// Afterwards, and there is deliberately no `unhandledRejection` listener. Adding one would be a
+// Behaviour change in whichever direction this runtime treats rejections today, and a rejection
+// That is fatal already arrives here as an uncaught exception. They sit at the end of the file so
+// The source slices the desktop tests take read the same text they read before.
+function lastWords(line) {
+  try {
+    const directory = join(profileRoot, 'logs');
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    appendFileSync(join(directory, 'startup.log'), `${new Date().toISOString()} ${line}\n`, {
+      mode: 0o600,
+    });
+  } catch {}
+}
+const whereNow = () =>
+  `phase=${status?.phase ?? 'unknown'} stage=${status?.stage ?? 'none'} engine=${engineReady ? 'ready' : 'not-ready'} computer=${computerState?.error ? 'failed' : 'ok'}`;
+// The desktop tests evaluate this module with a process stub that has no `on`, so the handlers
+// Register only where a real process does.
+if (typeof process.on === 'function') {
+  process.on('uncaughtExceptionMonitor', (error) => {
+    const detail = String(error?.stack || error?.message || error).slice(0, 2000);
+    lastWords(`Uncaught exception. ${whereNow()} ${detail}`);
+  });
+  process.on('exit', (code) => lastWords(`Process exited. code=${code} ${whereNow()}`));
+  app.on('will-quit', () => lastWords(`App quitting. ${whereNow()}`));
 }
