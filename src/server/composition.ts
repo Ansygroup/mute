@@ -1384,7 +1384,8 @@ async function initializeApplication(
     pool,
     ownerId,
     memory,
-    episodes: episodic,
+    // PROBE, not a fix: with no episodes the recall block cannot run. Remove before merging.
+    episodes: undefined,
     curator: adapters.recallCurator ? ledger.curator(adapters.recallCurator) : curator,
   });
   const writingStyle = createWritingStyleLearning({ memory, curator });
