@@ -19,6 +19,50 @@ export const defaultTaskBudget: TaskBudgetLimits = {
   tokens: 250_000,
 };
 
+export interface BilledUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  totalTokens?: number;
+}
+
+/**
+ * Every token one model call is billed for.
+ *
+ * The provider reports input and cache read as separate fields (src/providers/pi/usage.ts), so
+ * counting input and output alone reads a cached call as a fraction of what it spent. A reported
+ * total wins when it is larger than the parts, because it is the provider's own sum.
+ */
+export function billedTokens(usage: BilledUsage): number {
+  const parts = [
+    usage.inputTokens,
+    usage.outputTokens,
+    usage.cacheReadTokens,
+    usage.cacheWriteTokens,
+  ];
+  const sum = parts.reduce<number>(
+    (total, value) =>
+      typeof value === 'number' && Number.isFinite(value) && value > 0 ? total + value : total,
+    0,
+  );
+  const reported = usage.totalTokens;
+  return typeof reported === 'number' && Number.isFinite(reported) && reported > sum
+    ? reported
+    : sum;
+}
+
+/**
+ * Charges one model call to a budget.
+ *
+ * This is the only path from a usage event to the ceiling, so the test that matters drives it
+ * with a cached call: a wiring that counted input and output alone would read the same call as
+ * almost free and let the task run past its ceiling.
+ */
+export function chargeUsage(budget: Pick<TaskBudget, 'spendTokens'>, usage: BilledUsage): void {
+  budget.spendTokens(billedTokens(usage));
+}
+
 export interface TaskBudget {
   spend(): void;
   /** Add what one model call cost, as the provider counted it, cache reads included. */

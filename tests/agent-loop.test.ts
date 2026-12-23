@@ -41,6 +41,8 @@ type Round = {
   text?: string;
   /** Make the provider refuse the request with this sentence instead of answering. */
   reject?: string;
+  /** What the provider says this answer cost, so a task budget can be driven without a real bill. */
+  usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
 };
 
 function context(directory: string, prompt: string): RuntimeContext {
@@ -102,6 +104,20 @@ async function runScripted(
               ]
             : (round.text ?? 'Done.');
           const message = fauxAssistantMessage(content as never, { stopReason: stop });
+          if (round.usage) {
+            const input = round.usage.input ?? 0;
+            const output = round.usage.output ?? 0;
+            const cacheRead = round.usage.cacheRead ?? 0;
+            const cacheWrite = round.usage.cacheWrite ?? 0;
+            (message as { usage?: unknown }).usage = {
+              input,
+              output,
+              cacheRead,
+              cacheWrite,
+              totalTokens: input + output + cacheRead + cacheWrite,
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+            };
+          }
           const stream = createAssistantMessageEventStream();
           stream.push({ type: 'start', partial: message });
           stream.push({ type: 'done', reason: stop, message });
@@ -244,4 +260,39 @@ test('a refusal that names a tool the loadout does not have is not retried', asy
   ]);
   assert.match(String((thrown as Error).message), /not in request\.tools/);
   assert.equal(requests.length, 1, 'an unknown tool must not buy a second request');
+});
+
+test('a task is charged for the cache reads its calls report', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-cache-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const note = join(directory, 'notes.txt');
+  await writeFile(note, 'hello world\n', 'utf8');
+  const { toolResults } = await runScripted(
+    t,
+    'Read the notes file.',
+    [
+      {
+        tool: {
+          name: 'edit',
+          arguments: { path: note, edits: [{ oldText: 'hello', newText: 'goodbye' }] },
+        },
+        usage: { input: 10, output: 5, cacheRead: 130_000 },
+      },
+      { text: 'The notes file says hello world.' },
+    ],
+    {
+      taskContext: {
+        id: 'task-fixture',
+        title: 'Read the notes',
+        brief: 'Read notes.txt and fix the greeting.',
+        doneWhen: 'The greeting is fixed.',
+        revision: 1,
+      },
+    },
+  );
+  assert.match(
+    toolResults()[1]!,
+    /This task has used 130,015 of its 250,000 tokens/,
+    'the ceiling must count the cache reads the call reported, not only input and output',
+  );
 });
