@@ -6,5 +6,9 @@ Exec=mute %U
 Icon=io.mute.mute
 Terminal=false
 Categories=Office;Utility;
-MimeType=x-scheme-handler/mute;
+# The old nod scheme stays advertised for one release: desktop/main/main.mjs
+# still calls setAsDefaultProtocolClient('nod'), and on Linux the OS routes a
+# scheme to whichever desktop entry advertises it. Without this line the code
+# registers a handler the desktop never asks to run.
+MimeType=x-scheme-handler/mute;x-scheme-handler/nod;
 StartupWMClass=Mute
