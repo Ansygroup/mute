@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
+  SHARD_ONE_EXTRA_SHARE,
   assignShards,
   liveTests,
   manifest,
@@ -46,6 +47,22 @@ test('the same input always produces the same shards, in a stable order', () => 
   ];
   assert.deepEqual(assignShards(files, 2), assignShards([...files].reverse(), 2));
   for (const group of assignShards(files, 2)) assert.deepEqual(group, [...group].sort());
+});
+
+test('shard 1 is dealt less than the others, because it carries the extra suites', () => {
+  const files = Array.from({ length: 60 }, (_, index) => ({
+    path: `tests/g-${index}.test.ts`,
+    bytes: 1000,
+  }));
+  const total = files.reduce((sum, file) => sum + file.bytes, 0);
+  const starting = [Math.round((total / 3) * SHARD_ONE_EXTRA_SHARE), 0, 0];
+  const groups = assignShards(files, 3, starting);
+  const bytes = groups.map((group) =>
+    group.reduce((sum, path) => sum + (files.find((file) => file.path === path)?.bytes ?? 0), 0),
+  );
+  assert.ok(bytes[0] < bytes[1] && bytes[0] < bytes[2], JSON.stringify(bytes));
+  const seen = groups.flat();
+  assert.equal(new Set(seen).size, files.length);
 });
 
 test('the real suite is split with nothing left out and nothing doubled', () => {
