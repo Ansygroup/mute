@@ -38,7 +38,63 @@
   --font-mono:
     'Geist Mono', 'SFMono-Regular', Consolas, 'Apple Color Emoji', 'Segoe UI Emoji',
     'Noto Color Emoji', monospace;
-  --radius-lg: 0.75rem;
+}
+
+/*
+  shadcn/ui token bridge.
+
+  Their components are written against semantic CSS variables. We own the values in
+  theme.css, so this block maps their names onto ours instead of importing a second
+  palette: every utility they use resolves to a token we already had.
+
+  One name does not mean the same thing on both sides. Their --accent is the hover
+  surface, ours is the action blue, so their accent gets --hover and our blue stays
+  reachable as --primary (same value in both themes). Getting this backwards turns
+  every hover state in every converted component blue.
+*/
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface-overlay);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-secondary: var(--surface-inset);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--surface-subtle);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-soft-hover: color-mix(in srgb, var(--accent-soft), var(--accent) 8%);
+  --color-control: var(--control);
+  --color-control-foreground: var(--control-foreground);
+  --color-control-hover: var(--control-hover);
+  --color-control-active: var(--control-active);
+  --color-hover: var(--hover);
+  --color-destructive: var(--destructive);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-foreground: var(--on-solid);
+  --color-on-solid: var(--on-solid);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-input-background: var(--input-background);
+  --color-ring: var(--ring);
+  --color-placeholder: var(--placeholder);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
 }
 :root {
   font-family: var(--font-sans);
@@ -138,36 +194,45 @@ body {
 :root[data-desktop='true'] :is(.privacy-page, .browser-window, .credential-page) {
   min-height: calc(100dvh - var(--desktop-titlebar-height));
 }
-button,
-input,
-textarea,
-select {
-  font: inherit;
-}
-button,
-a {
-  -webkit-tap-highlight-color: transparent;
-}
-button {
-  cursor: pointer;
-  transition:
-    background 140ms,
-    color 140ms,
-    border-color 140ms;
-}
-button:disabled {
-  cursor: not-allowed;
-}
-a {
-  color: inherit;
-  text-decoration: none;
-}
-:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
-::selection {
-  background: var(--selection);
+/*
+  Element defaults live in the base layer, not above it. Unlayered rules win over
+  every Tailwind utility regardless of specificity, so a `button { font: inherit }`
+  written here would silently beat the utilities inside a converted component.
+  Nothing else in this stylesheet is layered yet; this block is the part that has to
+  be, for shadcn components to be able to style the elements they render.
+*/
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
+    transition:
+      background 140ms,
+      color 140ms,
+      border-color 140ms;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--selection);
+  }
 }
 .message-user .message-body ::selection {
   background: var(--brand-pink);
