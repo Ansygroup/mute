@@ -265,6 +265,10 @@ jobs:
         run: |
           mkdir -p first-run-chat-evidence
           sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-chat-evidence/mute.log || true
+          # The stub's own account of what it served: one line per request, and the counts the
+          # acceptance records in its log. Without it, "the model was never reached" and "the app
+          # never called it" read the same in the evidence.
+          cp synthetic-model.log first-run-chat-evidence/synthetic-model.log || true
           key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
           test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
           if grep -rlF -- "$key" first-run-chat-evidence/ 2>/dev/null; then
