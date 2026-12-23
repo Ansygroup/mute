@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { pool } from './db.ts';
 import { ownerId } from './config.ts';
 import { moneyGate, privacyGate } from './gates.ts';
+import { commandActions } from '../shared/permission-rules.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
 
 export interface ActivePermissionRule {
@@ -167,7 +168,7 @@ export function allowRuleNamesNoCommand(rule: {
   action: string;
   qualifier: string;
 }): boolean {
-  return rule.effect === 'allow' && rule.action === 'NOD_workspace_command' && !rule.qualifier;
+  return rule.effect === 'allow' && rule.action === commandActions[0] && !rule.qualifier;
 }
 
 export async function createPermissionRule(input: unknown): Promise<PermissionRule> {
