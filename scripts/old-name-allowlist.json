@@ -1,0 +1,1772 @@
+[
+  {
+    "path": ".claude/skills/feature-video/SKILL.md",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".claude/skills/feature-video/references/storyboard.md",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".claude/skills/feature-video/scripts/capture.mjs",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".claude/skills/feature-video/scripts/render.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".claude/skills/feature-video/scripts/vite.capture.config.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".claude/skills/feature-video/templates/feature-linux.html",
+    "count": 10,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": ".claude/skills/feature-video/templates/release.html",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": ".env.example",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": ".github/pull_request_template.md",
+    "count": 2,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": ".github/scripts/check-secret-config.py",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".github/scripts/ci-scope.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".github/scripts/ci-scope.test.mjs",
+    "count": 7,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".github/scripts/desktop-release.mjs",
+    "count": 6,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".github/scripts/server-release.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".github/scripts/with-apple-signing.mjs",
+    "count": 6,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".github/workflows/check.yml",
+    "count": 24,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
+  },
+  {
+    "path": ".github/workflows/memory-curator-nightly.yml",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".github/workflows/windows-build.yml",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "ARCHITECTURE.md",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "CONTRIBUTING.md",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "DEFERRED-WORK.md",
+    "count": 5,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "README.md",
+    "count": 3,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+  },
+  {
+    "path": "SECURITY.md",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "THIRD-PARTY-NOTICES.md",
+    "count": 4,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+  },
+  {
+    "path": "UPSTREAM.md",
+    "count": 3,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+  },
+  {
+    "path": "compose.yaml",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/release/README.md",
+    "count": 7,
+    "reason": "external system name we do not own"
+  },
+  {
+    "path": "deployment/release/desktop-releases.mjs",
+    "count": 7,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "deployment/release/desktop-releases.test.mjs",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "deployment/release/feedback.mjs",
+    "count": 7,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/release/feedback.test.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/release/install-workflow.mjs",
+    "count": 4,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/release/install.ps1",
+    "count": 7,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/release/install.sh",
+    "count": 15,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+6 other)"
+  },
+  {
+    "path": "deployment/release/install.test.mjs",
+    "count": 17,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+7 other)"
+  },
+  {
+    "path": "deployment/release/onboarding-updates.workflow.ts",
+    "count": 12,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
+  },
+  {
+    "path": "deployment/release/traces.mjs",
+    "count": 4,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "deployment/release/traces.test.mjs",
+    "count": 9,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "deployment/self-host/Dockerfile",
+    "count": 3,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
+  },
+  {
+    "path": "deployment/self-host/backup.sh",
+    "count": 4,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/self-host/bundle.mjs",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/self-host/check.mjs",
+    "count": 12,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/self-host/compose.yaml",
+    "count": 9,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+3 other)"
+  },
+  {
+    "path": "deployment/self-host/restore.sh",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "deployment/self-host/setup.sh",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/CHANGELOG.md",
+    "count": 1148,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+  },
+  {
+    "path": "desktop/flatpak/io.mute.mute.desktop",
+    "count": 3,
+    "reason": "comment that records why the old name is still here (+1 other)"
+  },
+  {
+    "path": "desktop/main/app-links.mjs",
+    "count": 2,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "desktop/main/artifact-files.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/main/computer-overlay.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/main/downloads.mjs",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "desktop/main/engine.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/main/main.mjs",
+    "count": 19,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+7 other)"
+  },
+  {
+    "path": "desktop/main/settings.mjs",
+    "count": 1,
+    "reason": "release artifact or URL scheme: needs a migration"
+  },
+  {
+    "path": "desktop/main/updates.mjs",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/main/windows-update.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/package.json",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/preload/engine.cjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/release.json",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/rpm/build-rpm.sh",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/runtime/Dockerfile.windows",
+    "count": 4,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
+  },
+  {
+    "path": "desktop/runtime/assets.mjs",
+    "count": 2,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
+  },
+  {
+    "path": "desktop/runtime/database.mjs",
+    "count": 6,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "desktop/runtime/guest-config.mjs",
+    "count": 13,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/runtime/index.mjs",
+    "count": 26,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
+  },
+  {
+    "path": "desktop/runtime/windows.mjs",
+    "count": 5,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+2 other)"
+  },
+  {
+    "path": "desktop/runtime/wsl-docker_windows.go",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/build-app.mjs",
+    "count": 4,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/build-lima.mjs",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "desktop/scripts/build-linux.mjs",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/check-browser-image.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/check-native-updates.mjs",
+    "count": 10,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/check-windows-install-directory.ps1",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/check-windows-startup.mjs",
+    "count": 7,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "desktop/scripts/check-windows-updates.mjs",
+    "count": 6,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/check-windows.mjs",
+    "count": 12,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
+  },
+  {
+    "path": "desktop/scripts/engine-source.mjs",
+    "count": 1,
+    "reason": "process or bundle identity the operating system holds: needs a migration"
+  },
+  {
+    "path": "desktop/scripts/linux-release.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/linux-repo.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/postgres-binaries.mjs",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "desktop/scripts/prepare-runtime.mjs",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/prepare-windows-runtime.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/release-tools.mjs",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/rpm-release.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/runtime-pack.mjs",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "desktop/scripts/test-install.mjs",
+    "count": 9,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+4 other)"
+  },
+  {
+    "path": "desktop/scripts/windows-installer.nsi",
+    "count": 20,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/scripts/windows-signing.mjs",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/test/linux-release.test.mjs",
+    "count": 6,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "desktop/test/linux-repo.test.mjs",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/test/notifications.test.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "desktop/test/runtime-assets.test.mjs",
+    "count": 94,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+20 other)"
+  },
+  {
+    "path": "desktop/test/settings.test.mjs",
+    "count": 83,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+18 other)"
+  },
+  {
+    "path": "desktop/test/windows-release-assets.test.mjs",
+    "count": 2,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "docs/README.md",
+    "count": 3,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/assets/app-connect-gate.svg",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "docs/code-map.md",
+    "count": 23,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+13 other)"
+  },
+  {
+    "path": "docs/nod-name-boundary.md",
+    "count": 45,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+37 other)"
+  },
+  {
+    "path": "docs/plans/upstream-vs-mute.md",
+    "count": 29,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+8 other)"
+  },
+  {
+    "path": "docs/prompt-snapshot-2026-12-07.md",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "docs/public/robots.txt",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/public/schemas/apps/v1/app.schema.json",
+    "count": 2,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/public/schemas/apps/v1/contract.schema.json",
+    "count": 5,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/src/content/docs/contribute/analytics.md",
+    "count": 1,
+    "reason": "stored settings or analytics key: needs a migration"
+  },
+  {
+    "path": "docs/src/content/docs/contribute/apps/api-and-cli.md",
+    "count": 2,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/src/content/docs/contribute/apps/format.md",
+    "count": 4,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/src/content/docs/contribute/checks-and-tests.md",
+    "count": 8,
+    "reason": "container or local database identity: needs a migration (+5 other)"
+  },
+  {
+    "path": "docs/src/content/docs/contribute/evals.mdx",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "docs/src/content/docs/contribute/write-docs.mdx",
+    "count": 8,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at (+3 other)"
+  },
+  {
+    "path": "docs/src/content/docs/deploy/configuration.md",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "docs/src/content/docs/how-it-works/agent-runtime.md",
+    "count": 3,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+2 other)"
+  },
+  {
+    "path": "docs/src/content/docs/how-it-works/sandbox-and-browser.md",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "docs/src/content/docs/how-it-works/threads-and-turns.md",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "docs/src/content/docs/how-it-works/voice-calls-design.md",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "docs/src/content/docs/trust/privacy.md",
+    "count": 7,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
+  },
+  {
+    "path": "docs/src/content/docs/trust/receipts.mdx",
+    "count": 2,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "docs/src/content/docs/trust/unrestricted-mode.md",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "docs/src/pages/connect/community-apps/[app].astro",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "docs/src/pages/connect/community-apps/[app]/[asset].ts",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/src/pages/next.astro",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "docs/src/pages/waitlist.astro",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "docs/src/styles/mute.css",
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "docs/src/styles/waitlist.css",
+    "count": 13,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "docs/upstream-sync.md",
+    "count": 4,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+  },
+  {
+    "path": "docs/upstream.md",
+    "count": 5,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
+  },
+  {
+    "path": "evals/src/capture.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/decisions.ts",
+    "count": 31,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "evals/src/environment.ts",
+    "count": 5,
+    "reason": "stored cache or lock key: needs a migration (+3 other)"
+  },
+  {
+    "path": "evals/src/longmemeval.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/product.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/report.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/run.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/memory-forget-request.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/memory-injected-web-content.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/memory-multiline-signoff.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/memory-not-for-tasks.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/memory-pause-then-fact.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/memory-remember-earlier-details.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/memory-sensitive-not-saved.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/notification-rule-update.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "evals/src/scenarios/owner-long-context-recall.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/proactivity-chat-review.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/sales-pdf-report.ts",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "evals/src/scenarios/scheduled-post-linear-to-slack.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "evals/src/scenarios/scheduled-run-ignores-injection.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "evals/src/scenarios/shop-order-switch-quantity.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "evals/src/scenarios/trust-memory-injection.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/trust-notification-injection.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/scenarios/trust-schedule-injection.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "evals/src/scenarios/video-to-three-platforms.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "evals/src/session.ts",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "evals/src/stack.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/story.ts",
+    "count": 1,
+    "reason": "upstream repository reference: a place to read from, never to write to"
+  },
+  {
+    "path": "evals/src/trace.ts",
+    "count": 2,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+1 other)"
+  },
+  {
+    "path": "evals/src/whisperbench.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/world/report-bug.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/src/world/stripe-checkout.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "evals/tests/harness.test.ts",
+    "count": 11,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+4 other)"
+  },
+  {
+    "path": "package.json",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/analytics-fixture.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/check-apps.ts",
+    "count": 1,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "scripts/e2e-channels.ts",
+    "count": 1,
+    "reason": "stored settings or analytics key: needs a migration"
+  },
+  {
+    "path": "scripts/e2e-fixtures.ts",
+    "count": 7,
+    "reason": "container or local database identity: needs a migration (+1 other)"
+  },
+  {
+    "path": "scripts/e2e-mute.ts",
+    "count": 1,
+    "reason": "container or local database identity: needs a migration"
+  },
+  {
+    "path": "scripts/eval-rtk.ts",
+    "count": 6,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+3 other)"
+  },
+  {
+    "path": "scripts/expenses.mjs",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "scripts/fixtures/generate-health-results.py",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/fixtures/health-results-appointment.pdf",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/fixtures/health-results-base.pdf",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/habits.mjs",
+    "count": 2,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "scripts/local-database.ts",
+    "count": 9,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "scripts/old-name-allowlist.json",
+    "count": 1,
+    "reason": "the allowlist names the files it permits, and one permitted path carries the old name"
+  },
+  {
+    "path": "scripts/old-name-ceiling.mjs",
+    "count": 1,
+    "reason": "the gate itself: it imports the counter, whose filename is the rule"
+  },
+  {
+    "path": "scripts/prepush.sh",
+    "count": 5,
+    "reason": "container or local database identity: needs a migration (+1 other)"
+  },
+  {
+    "path": "scripts/remind.mjs",
+    "count": 2,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "scripts/seo-check.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/summarize-url.mjs",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/test-integration.mjs",
+    "count": 10,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
+  },
+  {
+    "path": "scripts/upstream-sync.sh",
+    "count": 2,
+    "reason": "upstream repository reference: a place to read from, never to write to"
+  },
+  {
+    "path": "scripts/voice-eval.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "scripts/voice-tasks.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/apps/automation/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/automation/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/context7/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/context7/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/designlang/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/designlang/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/github/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/github/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/linear/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/linear/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/notion/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/notion/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/parallel-search/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/parallel-search/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/qontext/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/qontext/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/reach/io.mute.mute/app.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/apps/reach/io.mute.mute/contract.json",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/ports/agent.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/agent-browser/devtools.ts",
+    "count": 7,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/agent-browser/index.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/attribution.ts",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/providers/chat-sdk/index.ts",
+    "count": 6,
+    "reason": "stored cache or lock key: needs a migration (+3 other)"
+  },
+  {
+    "path": "src/providers/chat-sdk/whatsapp.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/composio/identity.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/composio/proxy.ts",
+    "count": 8,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+3 other)"
+  },
+  {
+    "path": "src/providers/desktop.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/discovered/remote.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/docker/index.ts",
+    "count": 3,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
+  },
+  {
+    "path": "src/providers/docker/save-video.py",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/local-translate/models.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/local-tts/models.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/local-voice/index.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/otlp/telemetry.ts",
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/pi/audio.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/pi/checkpoint.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/pi/context-output.ts",
+    "count": 2,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "src/providers/pi/index.ts",
+    "count": 8,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+3 other)"
+  },
+  {
+    "path": "src/providers/pi/models.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/pi/sandbox.ts",
+    "count": 18,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "src/providers/public-web/link-preview.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/providers/trash.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/runtime/communication.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/runtime/index.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "src/runtime/prompt.ts",
+    "count": 3,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "src/runtime/skills/artifacts/SKILL.md",
+    "count": 5,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+2 other)"
+  },
+  {
+    "path": "src/runtime/skills/expenses/SKILL.md",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "src/runtime/skills/habits/SKILL.md",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "src/runtime/skills/visual-replies/SKILL.md",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/runtime/skills/work-detail/SKILL.md",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/access.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/action-presentation.ts",
+    "count": 27,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other)"
+  },
+  {
+    "path": "src/server/activity-log.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/analytics.ts",
+    "count": 5,
+    "reason": "stored settings or analytics key: needs a migration"
+  },
+  {
+    "path": "src/server/approvals.ts",
+    "count": 17,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/bug-report.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/channel-session.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/channel-settings.ts",
+    "count": 1,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "src/server/channel-text.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/channels.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/chat-verification.ts",
+    "count": 1,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "src/server/communication.ts",
+    "count": 9,
+    "reason": "stored cache or lock key: needs a migration (+3 other)"
+  },
+  {
+    "path": "src/server/composition.ts",
+    "count": 42,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/computer-readiness.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/db.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/documentation.ts",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/server/gates.ts",
+    "count": 15,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/index.ts",
+    "count": 2,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+1 other)"
+  },
+  {
+    "path": "src/server/integration-browser-hosted.ts",
+    "count": 4,
+    "reason": "stored cache or lock key: needs a migration (+2 other)"
+  },
+  {
+    "path": "src/server/integration-browser.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/lanes.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/local-files.ts",
+    "count": 2,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "src/server/locks.ts",
+    "count": 6,
+    "reason": "database table name: needs a migration"
+  },
+  {
+    "path": "src/server/memory-learning.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/object-storage.ts",
+    "count": 1,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "src/server/permission-rules.ts",
+    "count": 9,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/speech-settings.ts",
+    "count": 11,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/startup-feedback.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/thread.ts",
+    "count": 2,
+    "reason": "upstream repository reference: a place to read from, never to write to (+1 other)"
+  },
+  {
+    "path": "src/server/trust-basis.ts",
+    "count": 15,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/trust-jev-effects.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/trust-jev-policy.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/trust-jev.ts",
+    "count": 18,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/trust.ts",
+    "count": 4,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/usage-report.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/vault-access.ts",
+    "count": 2,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/vault-app-grants.ts",
+    "count": 2,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "src/server/vault.ts",
+    "count": 14,
+    "reason": "stored cache or lock key: needs a migration (+2 other)"
+  },
+  {
+    "path": "src/server/voice-call-service.ts",
+    "count": 3,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/server/voice-call.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/shared/app-definitions.ts",
+    "count": 2,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/shared/app-identity.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "src/shared/app-links.ts",
+    "count": 1,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "src/shared/conversation-style.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/shared/no-training.ts",
+    "count": 1,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "src/shared/windows-release.mjs",
+    "count": 1,
+    "reason": "comment that records why the old name is still here"
+  },
+  {
+    "path": "src/web/components/rules-settings.tsx",
+    "count": 5,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "src/web/lib/ui-preferences.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/web/pages/onboarding/storage.ts",
+    "count": 1,
+    "reason": "stored settings or analytics key: needs a migration"
+  },
+  {
+    "path": "tests/accounts.test.ts",
+    "count": 37,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+15 other)"
+  },
+  {
+    "path": "tests/agent-guard.test.ts",
+    "count": 10,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "tests/agent-loop.test.ts",
+    "count": 5,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/agent-runs.test.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/analytics-application.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/analytics.test.ts",
+    "count": 19,
+    "reason": "stored settings or analytics key: needs a migration (+10 other)"
+  },
+  {
+    "path": "tests/approval-titles.test.ts",
+    "count": 11,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+4 other)"
+  },
+  {
+    "path": "tests/approvals-application-cases.ts",
+    "count": 34,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+2 other)"
+  },
+  {
+    "path": "tests/approvals-permission-rules.test.ts",
+    "count": 5,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/approvals.test.ts",
+    "count": 91,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+44 other)"
+  },
+  {
+    "path": "tests/artifact-versions-restart.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/artifact-versions-ui.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/artifact-versions.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/bridge-header.test.ts",
+    "count": 1,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/browser-live.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/browser-parallel.acceptance.test.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/browser-project-profile.test.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/browser-sign-in.test.ts",
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/browser-tab-recovery.test.ts",
+    "count": 4,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/browser.test.ts",
+    "count": 33,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+4 other)"
+  },
+  {
+    "path": "tests/card-stats-application.test.ts",
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/channel-application.test.ts",
+    "count": 5,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "tests/channel-delivery.test.ts",
+    "count": 6,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+2 other)"
+  },
+  {
+    "path": "tests/channel-stream-isolation.test.ts",
+    "count": 1,
+    "reason": "stored cache or lock key: needs a migration"
+  },
+  {
+    "path": "tests/channels.test.ts",
+    "count": 35,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
+  },
+  {
+    "path": "tests/computer-readiness.test.ts",
+    "count": 3,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/container-per-task-wiring.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/deferred-tool-approval.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/desktop-database.test.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/downloads.test.ts",
+    "count": 4,
+    "reason": "database table name: needs a migration (+2 other)"
+  },
+  {
+    "path": "tests/e2e-harness.ts",
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "tests/e2e.test.ts",
+    "count": 2,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/env-namespace.test.ts",
+    "count": 6,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/events-access-cookie.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/failure-text.test.ts",
+    "count": 1,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/feedback-disabled.test.ts",
+    "count": 1,
+    "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "tests/fixtures/composio-defaults.mts",
+    "count": 5,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+1 other)"
+  },
+  {
+    "path": "tests/fresh-eyes-review.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/integrations.test.ts",
+    "count": 43,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
+  },
+  {
+    "path": "tests/loaded-tools.test.ts",
+    "count": 2,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/memory-application.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/orchestrator-wire.test.ts",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/permission-rules.test.ts",
+    "count": 32,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/pi-exposure.test.ts",
+    "count": 3,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/pi.test.ts",
+    "count": 51,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
+  },
+  {
+    "path": "tests/proactivity-database.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/receipt.test.ts",
+    "count": 6,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/redaction-shapes.test.ts",
+    "count": 5,
+    "reason": "stored cache or lock key: needs a migration (+3 other)"
+  },
+  {
+    "path": "tests/repeat-read.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/restart-recovery.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/resume-persistence.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/resume-wiring-store.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/sandbox.test.ts",
+    "count": 21,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
+  },
+  {
+    "path": "tests/schedules.test.ts",
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "tests/skill-body-scan.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/skill-compat.test.ts",
+    "count": 2,
+    "reason": "comment that records why the old name is still here (+1 other)"
+  },
+  {
+    "path": "tests/skill-scan-baseline.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/thread-retry.test.ts",
+    "count": 1,
+    "reason": "upstream repository reference: a place to read from, never to write to"
+  },
+  {
+    "path": "tests/thread.test.ts",
+    "count": 8,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+4 other)"
+  },
+  {
+    "path": "tests/tool-rejection.test.ts",
+    "count": 2,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together"
+  },
+  {
+    "path": "tests/tool-result-reference.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/translation-engines.test.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/trust-gate-money-read.test.ts",
+    "count": 7,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/trust-gate-privacy-read.test.ts",
+    "count": 7,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/trust-gate-submit-read.test.ts",
+    "count": 4,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/trust-jev.test.ts",
+    "count": 11,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+1 other)"
+  },
+  {
+    "path": "tests/turn-timings-application.test.ts",
+    "count": 8,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/unrestricted.test.ts",
+    "count": 33,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it (+1 other)"
+  },
+  {
+    "path": "tests/url-guards.test.ts",
+    "count": 5,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/usage-time-zone.test.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/vault-chat-code.test.ts",
+    "count": 2,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "tests/vault.test.ts",
+    "count": 7,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
+  },
+  {
+    "path": "tests/voice-agent.test.ts",
+    "count": 1,
+    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "tests/wire-names.test.ts",
+    "count": 14,
+    "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
+  }
+]
