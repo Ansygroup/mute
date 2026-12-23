@@ -1,9 +1,22 @@
 name: format
 
-# `check` skips every docs-only pull request, and its `fast` job is where `format:check` lives, so a
-# Markdown-only change can reach main unformatted — docs/measure.md did — and then redden every pull
-# request whose format check compares against that base. This keeps that one cheap gate running on
-# every change, while the expensive jobs in `check` still skip docs-only work.
+# Two cheap gates that must run on every change, including the docs-only ones `check` skips.
+#
+# 1. `format:check`. `check`'s `fast` job is where `format:check` lives, so a Markdown-only change
+#    could reach main unformatted (docs/measure.md did) and then redden every pull request whose
+#    format check compares against that base.
+# 2. The capability catalogue. It lives under docs/, so a docs-only change is exactly the change
+#    that can break it: a spec without a row, a row without a test, or a published page that has
+#    drifted from catalog.json. This was its own workflow, `capabilities`, until 2026-12-23: one
+#    more run and one more runner slot per push for one node command and no install. Measured that
+#    day over 31 pushes in 27 minutes: 31 capabilities runs, 3 of them queued behind a saturated
+#    pool, each holding a slot to run about fifteen seconds of work. It runs here instead, before
+#    the install, on the same triggers, so nothing is gated any less and a push asks for one job
+#    where it asked for two.
+#
+# `node src/frame/scripts/check-routes.mjs` is the third: the frame's route table and the server's
+# page set are two lists of the same thing, and this is the only gate that compares them. It needs
+# nothing installed either.
 
 on:
   pull_request:
@@ -13,9 +26,13 @@ on:
 permissions:
   contents: read
 
+# Same shape as `check`: one group per pull request, so a new push cancels the run it supersedes,
+# and one group per commit on main, so a merged commit's own format and capability check always
+# finishes. Keying main on the ref cancelled it, which is how a commit could reach main with a
+# check that never completed.
 concurrency:
-  group: format-${{ github.ref }}
-  cancel-in-progress: true
+  group: format-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   format:
@@ -26,9 +43,8 @@ jobs:
         with:
           # check-format.mjs diffs against the base commit, so it needs the history.
           fetch-depth: 0
-      # The frame's route table and the server's page set are two lists of the same thing, and this
-      # is the only gate that compares them. It needs nothing installed: plain node and two files.
       - run: node src/frame/scripts/check-routes.mjs
+      - run: node scripts/capability-check.mjs
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
