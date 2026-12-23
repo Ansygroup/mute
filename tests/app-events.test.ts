@@ -31,7 +31,7 @@ function harness() {
     epoch: 1,
   };
   const deps = appEventDeps as unknown as {
-    open(url: string): EventSource;
+    open(account: string): EventSource;
     store: {
       getSnapshot(): typeof snapshot;
       subscribe(listener: () => void): () => void;
@@ -39,9 +39,9 @@ function harness() {
     };
   };
   const before = { open: deps.open, store: deps.store };
-  deps.open = (url: string) => {
+  deps.open = (account: string) => {
     const source: Fake = {
-      url,
+      url: `/api/events?account=${encodeURIComponent(account)}`,
       readyState: 0,
       onopen: null,
       onerror: null,

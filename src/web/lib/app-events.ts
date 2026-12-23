@@ -36,14 +36,14 @@ type Shared = {
 /* Where a connection comes from, and what it is a connection to. Both are the real thing in the
    app; a test swaps them so it can count connections without a browser or a server. */
 export const appEventDeps: {
-  open(url: string): EventSource;
+  open(account: string): EventSource;
   store: {
     getSnapshot(): { session: { user?: { id?: string } | null } | null; epoch: number };
     subscribe(listener: () => void): () => void;
     refresh(): unknown;
   };
 } = {
-  open: (url) => new EventSource(url),
+  open: (account) => new EventSource(`/api/events?account=${encodeURIComponent(account)}`),
   store: sessionStore,
 };
 
@@ -91,7 +91,7 @@ function schedule(entry: Shared) {
 function connect(entry: Shared) {
   if (!current(entry)) return;
   release(entry);
-  const events = appEventDeps.open(`/api/events?account=${encodeURIComponent(entry.owner)}`);
+  const events = appEventDeps.open(entry.owner);
   entry.source = events;
   feedbackClient.sources.push(events);
   entry.opened = false;
