@@ -52,6 +52,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/runtime/document-text.ts` — extracts a PDF or Word file text before the request is built. Ask: how a document reaches the model? §4
 - `src/runtime/page-text.ts` — reads up to two public links from the message before the request is built. Ask: how a linked page reaches the model on a tool-less turn? §3
 - `src/runtime/skills/VENDOR.json` — source, upstream commit and folder hash for every vendored skill. Ask: where did this guide come from, and has it drifted? §4
+- `src/runtime/skills/overnight-metric/SKILL.md` — the loop that improves one measured number overnight: one change per commit on its own branch, kept only when the command's number improves. Ask: how does Mute improve a number while the owner sleeps? §6
 - `src/shared/skill-hash.ts` — the published skills-lock-v2 content hash over a skill folder. Ask: how is a skill folder hashed? §4
 - `src/shared/html-text.ts` — the markup-to-text rules: article over body, nav and footer dropped. Ask: what counts as a page's text? §3
 - `src/providers/public-web/page.ts` — fetches one public page as markup over the guarded preview transport. Ask: how is a page fetched without a key or a browser? §3
