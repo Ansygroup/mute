@@ -510,9 +510,16 @@ export function AccountSettings({
                     </h2>
                     <VoiceSettings onBusyChange={setVoiceBusy} />
                   </section>
+                  {/* DIAGNOSTIC, temporary: removed with the fix. */}
                   <section
                     className="settings-category settings-memory"
                     aria-labelledby={`${id}-memory`}
+                    data-memory-view={JSON.stringify({
+                      held: memoryView?.ownerId ?? null,
+                      owner: account.user.id,
+                      query: memoryView?.view.query ?? null,
+                      stage: memoryView?.view.stage ?? null,
+                    })}
                   >
                     <h2 id={`${id}-memory`} tabIndex={-1}>
                       Memory

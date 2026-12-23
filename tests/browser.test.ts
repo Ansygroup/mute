@@ -9922,6 +9922,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         });
         await settle();
       };
+      // DIAGNOSTIC, temporary: what the page says it is holding, for the assertion messages below.
+      const heldView = () =>
+        document.querySelector('.settings-memory')?.dataset.memoryView ?? 'no attribute';
       const startDrafts = async text => {
         const nextHour = preferences.quietStart.startsWith('21') ? '20' : '21';
         await input(document.querySelector('[aria-label="From hours"]'), nextHour);
@@ -9991,7 +9994,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.deepEqual(opened, []);
         await click(button('Keep editing', document.querySelector('[role="dialog"]')));
         assert.equal(open, true);
-        assert.equal(document.querySelector('.memory-search input').value, 'Source');
+        assert.equal(document.querySelector('.memory-search input').value, 'Source',
+          'before the close: ' + heldView());
         await click(button('View message'));
         failPreferences = true;
         await click(button('Save and continue', document.querySelector('[role="dialog"]')));
@@ -10004,7 +10008,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         open = true;
         await act(async () => renderSettings());
         await settle();
-        assert.equal(document.querySelector('.memory-search input').value, 'Source');
+        assert.equal(document.querySelector('.memory-search input').value, 'Source',
+          'after the reopen: ' + heldView());
         assert.ok(document.querySelector('.memory-stage[aria-pressed="true"]').textContent.startsWith('Learned'));
         assert.ok(document.querySelector('.memory-row[aria-current="true"]').textContent.includes('Source second note'));
         assert.equal(document.querySelector('.memory-provenance').open, true);
