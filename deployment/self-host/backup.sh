@@ -29,7 +29,7 @@ volume_for() {
   [ -n "$volume" ] || { echo "Missing $1 data volume." >&2; exit 1; }
   printf '%s\n' "$volume"
 }
-server_volume=$(volume_for server /var/lib/mute)
+server_volume=$(volume_for server /var/lib/nod)
 workspace_volume=$(volume_for workspace /workspace)
 tools_volume=$(volume_for workspace /home/node)
 browser_volume=$(volume_for browser /data)
