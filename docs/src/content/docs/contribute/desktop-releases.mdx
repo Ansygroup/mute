@@ -39,7 +39,9 @@ A squash merge puts the pull request number in the commit subject, which is how 
 node scripts/release-notes.mjs --version 0.10.25 --write
 ```
 
-The entries from 0.10.7 to 0.10.24 were reconstructed after the fact from the commit and pull request ranges between their tags, because those releases were published with a body that named only their source commit. Each of those entries says so and links the range it was built from. Nothing older is reconstructed: the entries below them are the history of the project Mute started from, unchanged.
+The workflow writes the release body and stops there: it does not commit this file. Running `--write` is the step that keeps the two in step, and a release that ships without it leaves the changelog one behind, which is what happened to 0.10.25.
+
+The entries from 0.10.7 to 0.10.25 were reconstructed after the fact from the commit and pull request ranges between their tags, because those releases were published with a body that named only their source commit. Each of those entries says so and links the range it was built from. Nothing older is reconstructed: the entries below them are the history of the project Mute started from, unchanged.
 
 ## Signing
 
