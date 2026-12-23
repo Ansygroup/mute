@@ -1983,11 +1983,13 @@ export function createAgentRuntime(dependencies: {
               : context.taskContext
                 ? 'owner-scheduled'
                 : 'initiative');
+          const args = (params ?? {}) as Record<string, unknown>;
           const { approval } = dependencies.approvals
             ? await approvalFor(dependencies.approvals, {
                 tool: name,
                 turnKind,
                 target,
+                args,
                 turnId: context.turnId,
               })
             : { approval: undefined };
@@ -2029,7 +2031,12 @@ export function createAgentRuntime(dependencies: {
             kind: kindOfTool(name),
             status: 'started' as const,
             attempt: 1,
-            idempotencyKey: randomUUID(),
+            /*
+             * Under an approval, the key is the approval's own id: a retry after a crash between
+             * the call and its result reuses the key the store already holds instead of looking
+             * like a second send.
+             */
+            idempotencyKey: approval?.id ? `approval:${approval.id}` : randomUUID(),
           };
           // Recorded before the call goes out, so a turn that stops mid-call leaves a row.
           // A resumed turn then decides from that row.

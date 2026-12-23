@@ -117,6 +117,8 @@ export function mayRunUnattended(tool: string): boolean {
  * An approval is spent once, so a second call cannot ride on the first one's yes.
  */
 export interface Approval {
+  /* The row that granted it, so a retry of the same action reuses the same idempotency key. */
+  id?: string;
   action: string;
   target: string;
   expiresAt: number;
@@ -237,7 +239,8 @@ function clip(text: string, limit = 180): string {
  * Kept as an interface here so the decision and the asking can be read and tested together.
  */
 export interface ApprovalPort {
-  grant(request: { action: string; target: string }): Promise<{
+  grant(request: { action: string; target: string; args: Record<string, unknown> }): Promise<{
+    id: string;
     action: string;
     target: string;
     expiresAt: number;
@@ -246,6 +249,7 @@ export interface ApprovalPort {
   raise(request: {
     action: string;
     target: string;
+    args: Record<string, unknown>;
     reason: string;
     /** The turn that asked, so the card can quote the sentence that started this work. */
     turnId?: string;
@@ -259,16 +263,28 @@ export interface ApprovalPort {
  */
 export async function approvalFor(
   port: ApprovalPort,
-  request: { tool: string; turnKind: TurnKind; target: string; now?: number; turnId?: string },
+  request: {
+    tool: string;
+    turnKind: TurnKind;
+    target: string;
+    args: Record<string, unknown>;
+    now?: number;
+    turnId?: string;
+  },
 ): Promise<{ approval?: Approval }> {
   if (request.turnKind !== 'initiative') return {};
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return {};
   if (classification === 'never') return {};
-  const granted = await port.grant({ action: request.tool, target: request.target });
+  const granted = await port.grant({
+    action: request.tool,
+    target: request.target,
+    args: request.args,
+  });
   if (granted)
     return {
       approval: {
+        id: granted.id,
         action: granted.action,
         target: granted.target,
         expiresAt: granted.expiresAt,
@@ -278,6 +294,7 @@ export async function approvalFor(
   await port.raise({
     action: request.tool,
     target: request.target,
+    args: request.args,
     reason: `"${request.tool}" reaches outside the turn and nothing of the owner's started it.`,
     ...(request.turnId ? { turnId: request.turnId } : {}),
   });

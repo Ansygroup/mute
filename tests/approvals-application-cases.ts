@@ -6464,10 +6464,12 @@ export const approvalCases = inParts(
               const text = `Read the synthetic file ${randomUUID()}`;
               const opening = await propose(action, { path }, 'files', text);
               const [approval] = await approvalsFor(opening);
+              // A row raised before the binding: no version in its arguments, and no digest of them.
               if (legacy)
-                await pool.query("UPDATE approvals SET args=args-'version' WHERE id=$1", [
-                  approval.id,
-                ]);
+                await pool.query(
+                  "UPDATE approvals SET args=args-'version', args_digest=NULL WHERE id=$1",
+                  [approval.id],
+                );
               await writeFile(path, 'Current synthetic bytes');
               const beforeFiles = new Set(workspaceFiles.keys());
               asked.add(text);
@@ -6482,7 +6484,10 @@ export const approvalCases = inParts(
               await waitFor(resumed, 'succeeded');
               const [saved] = await approvalsFor(opening);
               assert.equal(saved.status, 'expired');
-              assert.match(saved.result.error, legacy ? /no checked version/ : /changed after/);
+              assert.match(
+                saved.result.error,
+                legacy ? /before Mute bound approvals/ : /changed after/,
+              );
               assert.doesNotMatch(
                 JSON.stringify(saved.result),
                 /Original synthetic bytes|Current synthetic bytes/,

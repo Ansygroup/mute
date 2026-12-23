@@ -220,6 +220,7 @@ export async function initializeDatabase() {
       ADD COLUMN IF NOT EXISTS target text,
       ADD COLUMN IF NOT EXISTS initiative_id uuid,
       ADD COLUMN IF NOT EXISTS expires_at timestamptz,
+      ADD COLUMN IF NOT EXISTS args_digest text,
       ADD COLUMN IF NOT EXISTS consumed_at timestamptz;
     CREATE INDEX IF NOT EXISTS approvals_turn ON approvals(turn_id);
     CREATE INDEX IF NOT EXISTS approvals_execution_turn ON approvals(execution_turn_id);
