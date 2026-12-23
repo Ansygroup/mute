@@ -1,5 +1,3 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
 import { App } from './app';
 import { AppRoot } from './components/app-boundary';
 import { initializeTheme } from './lib/theme';
@@ -103,10 +101,16 @@ export function subscribeAppEventsForHost(handlers: {
   return subscribeAppEvents(undefined, handlers);
 }
 
-void claimAccess().finally(() =>
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <AppRoot>{(sessionState) => <App sessionState={sessionState} />}</AppRoot>
-    </StrictMode>,
-  ),
-);
+export function WebApp() {
+  return <AppRoot>{(sessionState) => <App sessionState={sessionState} />}</AppRoot>;
+}
+
+/* What the layer starts, and the one thing a caller may wait for: the access claim. It is a
+   promise because the app used to draw nothing until the claim had answered, and a composition
+   root that mounts this has to keep that order or its first requests race the session cookie. */
+export function startWeb(): Promise<void> {
+  return claimAccess().then(
+    () => undefined,
+    () => undefined,
+  );
+}
