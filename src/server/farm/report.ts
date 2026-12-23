@@ -97,7 +97,11 @@ export function workerState(fact: WorkerFact, run: FarmRunFact, now: number): Wo
   return 'running';
 }
 
-export function farmReport(run: FarmRunFact, facts: readonly WorkerFact[], now: number): FarmAnswer {
+export function farmReport(
+  run: FarmRunFact,
+  facts: readonly WorkerFact[],
+  now: number,
+): FarmAnswer {
   const finished: AnsweredWorker[] = [];
   const failed: AnsweredWorker[] = [];
   const running: AnsweredWorker[] = [];

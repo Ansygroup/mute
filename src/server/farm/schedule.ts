@@ -1,4 +1,10 @@
-import { fanOutRefusal, refusalLine, startRefusal, type FarmItem, type RunBounds } from './bounds.ts';
+import {
+  fanOutRefusal,
+  refusalLine,
+  startRefusal,
+  type FarmItem,
+  type RunBounds,
+} from './bounds.ts';
 import { farmReport, type FarmAnswer } from './report.ts';
 import type { FarmRun, FarmStore } from './store.ts';
 
@@ -134,7 +140,11 @@ export async function runFarm(deps: FarmDeps, request: FarmRequest): Promise<Far
         const current = await deps.store.read(run.id);
         if (!current) break;
         const refusal = startRefusal(
-          { budgetUsd: current.budgetUsd, workers: current.workers, deadlineAt: current.deadlineAt },
+          {
+            budgetUsd: current.budgetUsd,
+            workers: current.workers,
+            deadlineAt: current.deadlineAt,
+          },
           {
             spentUsd: await deps.store.spentUsd(run.id),
             started: current.started,

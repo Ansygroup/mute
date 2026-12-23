@@ -1,8 +1,4 @@
-import {
-  classificationOf,
-  decideToolCall,
-  type ToolCallDecision,
-} from '../../shared/autonomy.ts';
+import { classificationOf, decideToolCall, type ToolCallDecision } from '../../shared/autonomy.ts';
 
 /*
  * What one worker of a farm may do.
@@ -57,7 +53,8 @@ export async function decideWorkerCall(
   const classification = classificationOf(call.tool);
   // Nothing a worker does without a permit is worth a row: reads and writes inside its own
   // workspace are what the whole farm is for.
-  if (classification === 'unattended') return decideToolCall({ tool: call.tool, turnKind: 'initiative', target: call.target, now });
+  if (classification === 'unattended')
+    return decideToolCall({ tool: call.tool, turnKind: 'initiative', target: call.target, now });
   // A tool no approval can buy stays refused, and the worker is told that rather than asked to wait.
   if (classification === 'never')
     return decideToolCall({ tool: call.tool, turnKind: 'initiative', target: call.target, now });
@@ -82,7 +79,8 @@ export async function decideWorkerCall(
 
 /** The permits a run was started with, read as the list the owner was shown. */
 export function describePermits(permits: readonly Permit[]): string {
-  if (!permits.length) return 'No permits: this run may read and work in its own space, and nothing else.';
+  if (!permits.length)
+    return 'No permits: this run may read and work in its own space, and nothing else.';
   return permits
     .map((permit) => `${permit.action} on ${permit.target} (${permit.remaining} left)`)
     .join(', ');

@@ -46,7 +46,8 @@ export function startRefusal(
 /** The line the owner reads when a run stopped taking work. */
 export function refusalLine(refusal: Exclude<StartRefusal, undefined>, bounds: RunBounds): string {
   if (refusal === 'spent') return `The run reached its ${dollars(bounds.budgetUsd)} ceiling.`;
-  if (refusal === 'deadline') return `The run reached its ${minutes(bounds.deadlineAt)} time limit.`;
+  if (refusal === 'deadline')
+    return `The run reached its ${minutes(bounds.deadlineAt)} time limit.`;
   if (refusal === 'full') return 'Every item of the run has a worker.';
   return 'The run was stopped.';
 }
