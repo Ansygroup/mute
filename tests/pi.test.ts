@@ -1742,7 +1742,7 @@ test(
 );
 
 test('a new Pi request follows refreshed owner context after an approval pause', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-approval-next-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-approval-next-'));
   const requests: string[] = [];
   const replies: string[] = [];
   let round = 0;
@@ -1922,7 +1922,7 @@ test('real Pi sessions persist a sign-in handoff and resume without replaying ch
   for (const kind of ['chat', 'background', 'task'] as const)
     await t.test(`${kind} session`, async () => {
       const background = kind !== 'chat';
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-'));
       const id = 'test-' + randomUUID();
       const replies: string[] = [];
       const prompts: string[] = [];
@@ -2083,7 +2083,7 @@ test('real Pi sessions persist a sign-in handoff and resume without replaying ch
 });
 
 test('a proactive check starts fresh once its cache is cold or its context outgrows compaction, and a resumed check keeps its context', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-'));
   const prompts: string[] = [];
   let answeredAgo = 0;
   const factory: typeof createAgentSession = async (options) => {
@@ -2170,7 +2170,7 @@ test('a restarted proactive check within the hour reads its stable context from 
   const definition = (await backend.catalog('anthropic', 'api_key')).find(
     ({ choice }) => choice.id === 'claude-opus-5-5',
   )!;
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-observer-cache-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-observer-cache-'));
   const bodies: Array<Record<string, any>> = [];
   const stream = [
     {
@@ -2290,7 +2290,7 @@ test('fresh scheduled sessions put their stable first request on a one-hour Anth
   const definition = (await backend.catalog('anthropic', 'api_key')).find(
     ({ choice }) => choice.id === 'claude-opus-5-5',
   )!;
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-scheduled-cache-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-scheduled-cache-'));
   const bodies: Array<Record<string, any>> = [];
   const stream = [
     {
@@ -2389,7 +2389,7 @@ test('fresh scheduled sessions put their stable first request on a one-hour Anth
 });
 
 test('messages taken after a Pi turn each reach a new request and not after a question', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-steer-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-steer-'));
   const requests: string[] = [];
   const replies: string[] = [];
   const batches = [
@@ -2519,7 +2519,7 @@ function recordingWorkspace() {
 }
 
 test('Pi runs independent public web reads together through the tool guard', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-web-parallel-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-web-parallel-'));
   let calls = 0;
   let active = 0;
   let maximum = 0;
@@ -2589,7 +2589,7 @@ test('Pi runs independent public web reads together through the tool guard', asy
 });
 
 test('Pi sessions use native tools on the sandbox workspace plus Mute tools', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-native-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-native-'));
   const { workspace, scripts } = recordingWorkspace();
   const ran: string[] = [];
   let captured: Parameters<typeof createAgentSession>[0];
@@ -6536,7 +6536,7 @@ test(
             promptCache: { short: 11 },
           },
         };
-        const sessionRoot = await mkdtemp(join(tmpdir(), 'nod-pi-cost-'));
+        const sessionRoot = await mkdtemp(join(tmpdir(), 'mute-pi-cost-'));
         const access = {
           provider: 'compatible' as const,
           method: 'api_key' as const,
@@ -6728,7 +6728,7 @@ test('owner context stays out of the system prompt and compaction summaries and 
   const credential = { type: 'endpoint' as const, url: `http://127.0.0.1:${address.port}/v1` };
   const [definition] = await createPiModelBackend().catalog('compatible', 'api_key', credential);
   const recorded: import('../src/ports/traces.ts').ModelTrace[] = [];
-  const sessionRoot = await mkdtemp(join(tmpdir(), 'nod-pi-owner-'));
+  const sessionRoot = await mkdtemp(join(tmpdir(), 'mute-pi-owner-'));
   const agent = () =>
     createPiAgent({
       provider: 'compatible',
@@ -6891,7 +6891,7 @@ test('Pi compacts at its threshold with the lowest supported summary effort', as
     reasoning: true,
     thinkingLevelMap: { off: null, minimal: null, medium: null },
   };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-crossing-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-crossing-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const agent = createPiAgent({
     provider: 'compatible',
@@ -7081,7 +7081,7 @@ test('Pi adapts output after a completed tool call without repeating it', async 
   const access = smallContextAccess('compatible', 'fixture-context', window);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url, maxTokens: 32_768 };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-output-reservation-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-output-reservation-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   let calls = 0;
@@ -7121,7 +7121,7 @@ test('Pi adapts output after a completed tool call without repeating it', async 
 });
 
 test('a failed maintenance summary preserves a completed answer', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-summary-status-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-summary-status-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const sessionId = randomUUID();
   const manager = openLocalSession(join(directory, sessionId));
@@ -7199,7 +7199,7 @@ test('Pi recovers a text companion overflow under an audio model selection', asy
   const { nativeAudioModel } = await import('../src/providers/pi/model-catalog.ts');
   const { bodies, summary, url, close } = await contextRecoveryServer(0, 1, 1);
   t.after(close);
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-companion-overflow-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-companion-overflow-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const text = smallContextAccess('compatible', 'fixture-text', 8192).definition;
   text.spec = { ...text.spec, provider: 'openai', baseUrl: url };
@@ -7252,7 +7252,7 @@ test('a summarisation that fails with a rate limit still answers the owner', asy
   const access = smallContextAccess('compatible', 'fixture-text', 8192);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-summary-rate-limit-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-summary-rate-limit-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   const logged: string[] = [];
@@ -7313,7 +7313,7 @@ test('a provider-reported mid-turn context overflow compacts without repeating t
       const access = smallContextAccess('compatible', 'fixture-context', 131_072);
       access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
       access.definition.spec = { ...access.definition.spec, baseUrl: url };
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-tool-overflow-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-tool-overflow-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const sessionId = randomUUID();
       const events: AgentEvent[] = [];
@@ -7428,7 +7428,7 @@ test('oversized owner input stays complete in the workspace and permits later tu
       const access = smallContextAccess('compatible', 'fixture-context', window);
       access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
       access.definition.spec = { ...access.definition.spec, baseUrl: url };
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-owner-capacity-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-owner-capacity-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const { workspace, prefix, root } = await hostSandbox(t);
       const events: AgentEvent[] = [];
@@ -7486,7 +7486,7 @@ test('a failed context file write stops before a model request', async (t) => {
   const access = smallContextAccess('compatible', 'fixture-context', 16_384);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-context-storage-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-context-storage-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const agent = createPiAgent({
     provider: 'compatible',
@@ -7527,7 +7527,7 @@ test('a loaded schema larger than the request budget never enters the request', 
   const access = smallContextAccess('compatible', 'fixture-context', window);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-schema-capacity-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-schema-capacity-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { workspace, prefix, root } = await hostSandbox(t);
   const events: AgentEvent[] = [];
@@ -7598,7 +7598,7 @@ test('loaded tools stay available across turns until they are removed', async (t
   const access = smallContextAccess('compatible', 'fixture-context', 131_072);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-loaded-tools-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-loaded-tools-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { workspace } = await hostSandbox(t);
   const agent = createPiAgent({
@@ -7658,7 +7658,7 @@ test('loaded tools stay available across turns until they are removed', async (t
 test('a failed request cannot remain inside a compaction checkpoint', async (t) => {
   for (const prior of [false, true])
     await t.test(prior ? 'with a valid checkpoint' : 'without a checkpoint', async (t) => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-failed-checkpoint-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-failed-checkpoint-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const manager = openLocalSession(directory);
       const first = manager.appendMessage({
@@ -7707,7 +7707,7 @@ test('an oversized saved summary becomes a bounded projection', async (t) => {
   const access = smallContextAccess('compatible', 'fixture-context', window);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-saved-summary-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-saved-summary-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const sessionId = randomUUID();
   const saved = join(directory, sessionId);
@@ -7766,7 +7766,7 @@ test('repeated parallel batches compact without repeating completed tools', asyn
   const access = smallContextAccess('compatible', 'fixture-context', window);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-repeated-batches-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-repeated-batches-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   let executions = 0;
@@ -7811,7 +7811,7 @@ test('a dense single tool result stays within the model context', async (t) => {
   const access = smallContextAccess('compatible', 'fixture-context', 131_072);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-dense-tool-result-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-dense-tool-result-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   let toolCalls = 0;
@@ -7865,7 +7865,7 @@ test('large tool results stay in workspace after a completed turn', async (t) =>
   const access = smallContextAccess('compatible', 'fixture-context', 131_072);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-completed-headroom-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-completed-headroom-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const sessionId = randomUUID();
   const sessionDirectory = join(directory, sessionId);
@@ -7934,7 +7934,7 @@ test('a long turn of results under the reference threshold still reaches compact
   const access = smallContextAccess('compatible', 'fixture-context', 131_072);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url, maxTokens: 65_536 };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-stable-prefix-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-stable-prefix-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   let toolCalls = 0;
@@ -8002,7 +8002,7 @@ test('a result over the reference threshold is rewritten once and the next turn 
   const access = smallContextAccess('compatible', 'fixture-context', 131_072);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url, maxTokens: 65_536 };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-stable-prefix-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-stable-prefix-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   let toolCalls = 0;
@@ -8064,7 +8064,7 @@ test('parallel tool results share the remaining model context', async (t) => {
   const access = smallContextAccess('compatible', 'fixture-context', 131_072);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-parallel-tool-results-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-parallel-tool-results-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   let toolCalls = 0;
@@ -8115,7 +8115,7 @@ test('a parallel batch of individually bounded tool results fits the next model 
   const access = smallContextAccess('compatible', 'fixture-context', window);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-parallel-batch-context-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-parallel-batch-context-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const events: AgentEvent[] = [];
   const executions = new Map<string, number>();
@@ -8190,7 +8190,7 @@ test('Pi recovers saved tool history across final deliveries, waits and model ch
       const access = smallContextAccess('compatible', 'fixture-context', 272_000);
       access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
       access.definition.spec = { ...access.definition.spec, baseUrl: url };
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-native-recovery-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-native-recovery-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const sessionId = randomUUID();
       const saved = join(directory, sessionId);
@@ -8327,7 +8327,7 @@ test('Pi recovers saved tool history across final deliveries, waits and model ch
 test('Pi stops failed or aborted summaries without a second request', async (t) => {
   for (const failure of ['token-rate', 'auth', 'aborted'] as const)
     await t.test(failure, async (t) => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-summary-failure-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-summary-failure-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const sessionId = randomUUID();
       const saved = join(directory, sessionId);
@@ -8517,7 +8517,7 @@ test('Pi retries temporary token errors without context compaction', async (t) =
     ['429 {"code":"insufficient_quota","message":"Too many tokens"}', 1, false],
   ] as const)
     await t.test(reason, async (t) => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-token-error-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-token-error-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const events: AgentEvent[] = [];
       let requests = 0;
@@ -8588,7 +8588,7 @@ test('inactive deferred tool schemas do not block a small-window pending request
   const access = smallContextAccess('compatible', 'fixture-small', 16_384);
   access.read = async () => ({ type: 'endpoint', url, key: 'fixture-key' });
   access.definition.spec = { ...access.definition.spec, baseUrl: url };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-deferred-overhead-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-deferred-overhead-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const sessionId = randomUUID();
   const sessionDirectory = join(directory, sessionId);
@@ -8639,7 +8639,7 @@ test('inactive deferred tool schemas do not block a small-window pending request
 });
 
 test('a discovered tool schema reduces the room for its next result', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-discovered-tool-overhead-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-discovered-tool-overhead-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const access = smallContextAccess('compatible', 'fixture-small', 16_384);
   const calls: Array<{ tools: string[]; messages: string }> = [];
@@ -8758,7 +8758,7 @@ test('a browser tool or a guide loads the tools that go with it', async (t) => {
   ] as const) {
     const opener = calls.at(-1)![0];
     await t.test(opener, async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pi-browser-companions-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pi-browser-companions-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const active: string[][] = [];
       const agent = createPiAgent({
@@ -8930,7 +8930,7 @@ test('model requests repair incomplete assistant blocks for both OpenRouter APIs
 });
 
 test('Pi repairs assistant blocks before post-turn compaction', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-complete-blocks-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-complete-blocks-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const access = smallContextAccess('compatible', 'fixture-compact', 65_536);
   let replies = 0;
@@ -9314,7 +9314,7 @@ test('full 32k Pi sessions distinguish context exhaustion from output truncation
   const { createServer } = await import('node:http');
   const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
   const chunk = (value: object) => `data: ${JSON.stringify(value)}\n\n`;
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-context-exhaustion-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-context-exhaustion-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const bodies: Array<{
     messages: Array<{ role: string; content: unknown }>;
@@ -9553,7 +9553,7 @@ test('full 32k Pi sessions distinguish context exhaustion from output truncation
 test('the live line shows the text before a tool call and keeps a model retry out of it', async (t) => {
   const { createServer } = await import('node:http');
   const { createPiModelBackend } = await import('../src/providers/pi/models.ts');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-live-line-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-live-line-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const preamble = 'Checking the synthetic notes.';
   let stepShown!: () => void;
@@ -9682,7 +9682,7 @@ test('the live line shows the text before a tool call and keeps a model retry ou
 
 test('a chat answer posts as soon as its call is written, before the rest of the step streams', async (t) => {
   const { createServer } = await import('node:http');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-early-reply-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-early-reply-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let replied!: () => void;
   const posted = new Promise<'reply'>((resolve) => (replied = () => resolve('reply')));
@@ -9811,7 +9811,7 @@ test('a chat answer posts as soon as its call is written, before the rest of the
 
 test('consecutive early send_message calls execute sequentially in order', async (t) => {
   const { createServer } = await import('node:http');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-early-order-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-early-order-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let requests = 0;
   const server = createServer((request, response) => {
@@ -9927,7 +9927,7 @@ test('consecutive early send_message calls execute sequentially in order', async
 
 test('a chat answer posted before its model request fails is not sent again by a retry', async (t) => {
   const { createServer } = await import('node:http');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-early-failure-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-early-failure-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let requests = 0;
   const server = createServer((request, response) => {
@@ -13302,7 +13302,7 @@ test('the memory model reply is read whole when a skill body holds its own code 
 });
 
 test('restricted Pi sessions load no sandbox, web, or code tools', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-pi-restricted-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-pi-restricted-'));
   let captured: Parameters<typeof createAgentSession>[0];
   const agent = createPiAgent({
     provider: 'openai',

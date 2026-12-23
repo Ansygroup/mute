@@ -24,19 +24,19 @@ ipcRenderer.on('mute:focus-message', (_event, value) => {
   else for (const listener of focusListeners) listener(target);
 });
 
-ipcRenderer.on('nod:settings:focus', (_event, section) => {
+ipcRenderer.on('mute:settings:focus', (_event, section) => {
   if (!['general', 'models', 'preferences'].includes(section)) return;
   if (!settingsListeners.size) pendingSettings = section;
   else for (const listener of settingsListeners) listener(section);
 });
 
-ipcRenderer.on('nod:navigate', (_event, path) => {
+ipcRenderer.on('mute:navigate', (_event, path) => {
   if (typeof path !== 'string') return;
   if (!navigationListeners.size) pendingNavigation = path;
   else for (const listener of navigationListeners) listener(path);
 });
 
-ipcRenderer.on('nod:feedback:open', () => {
+ipcRenderer.on('mute:feedback:open', () => {
   if (!feedbackListeners.size) pendingFeedback = true;
   else for (const listener of feedbackListeners) listener();
 });
@@ -45,19 +45,19 @@ const remote = process.argv.includes('--nod-remote');
 const localRuntime = remote
   ? undefined
   : {
-      status: () => invoke('nod:status'),
+      status: () => invoke('mute:status'),
       subscribeStatus: (listener) => {
         const receive = (_event, value) => listener(value);
-        ipcRenderer.on('nod:status', receive);
-        return () => ipcRenderer.removeListener('nod:status', receive);
+        ipcRenderer.on('mute:status', receive);
+        return () => ipcRenderer.removeListener('mute:status', receive);
       },
-      prepare: (options) => invoke('nod:prepare', options),
-      installWsl: () => invoke('nod:runtime:install-wsl'),
-      importRuntime: () => invoke('nod:runtime:import'),
-      chooseComputerDirectory: () => invoke('nod:runtime:choose-folder'),
-      setup: () => invoke('nod:setup:get'),
-      completePreferences: () => invoke('nod:setup:preferences'),
-      reconcileSetup: () => invoke('nod:setup:reconcile'),
+      prepare: (options) => invoke('mute:prepare', options),
+      installWsl: () => invoke('mute:runtime:install-wsl'),
+      importRuntime: () => invoke('mute:runtime:import'),
+      chooseComputerDirectory: () => invoke('mute:runtime:choose-folder'),
+      setup: () => invoke('mute:setup:get'),
+      completePreferences: () => invoke('mute:setup:preferences'),
+      reconcileSetup: () => invoke('mute:setup:reconcile'),
     };
 
 contextBridge.exposeInMainWorld('muteDesktop', {
@@ -72,20 +72,20 @@ contextBridge.exposeInMainWorld('muteDesktop', {
       }
     : {}),
   remote,
-  fileAction: (id, action) => invoke('nod:file:action', id, action),
-  fileMenu: (id, image) => invoke('nod:file:menu', id, image),
-  ready: () => invoke('nod:renderer-ready'),
-  updateStatus: () => invoke('nod:updates:status'),
-  dismissUpdate: (version) => invoke('nod:updates:dismiss', version),
-  retryUpdate: (id) => invoke('nod:updates:retry', id),
-  downloadUpdate: () => invoke('nod:updates:download'),
-  restartUpdate: () => invoke('nod:updates:restart'),
+  fileAction: (id, action) => invoke('mute:file:action', id, action),
+  fileMenu: (id, image) => invoke('mute:file:menu', id, image),
+  ready: () => invoke('mute:renderer-ready'),
+  updateStatus: () => invoke('mute:updates:status'),
+  dismissUpdate: (version) => invoke('mute:updates:dismiss', version),
+  retryUpdate: (id) => invoke('mute:updates:retry', id),
+  downloadUpdate: () => invoke('mute:updates:download'),
+  restartUpdate: () => invoke('mute:updates:restart'),
   onUpdateStatus: (listener) => {
     const receive = (_event, value) => listener(value);
-    ipcRenderer.on('nod:updates:status', receive);
-    return () => ipcRenderer.removeListener('nod:updates:status', receive);
+    ipcRenderer.on('mute:updates:status', receive);
+    return () => ipcRenderer.removeListener('mute:updates:status', receive);
   },
-  openSettings: (section = 'general') => invoke('nod:settings:open', section),
+  openSettings: (section = 'general') => invoke('mute:settings:open', section),
   onNavigate: (listener) => {
     if (typeof listener !== 'function') throw new TypeError('A navigation listener is required.');
     navigationListeners.add(listener);
@@ -96,13 +96,13 @@ contextBridge.exposeInMainWorld('muteDesktop', {
     }
     return () => navigationListeners.delete(listener);
   },
-  openExternal: (url) => invoke('nod:external', url),
-  getSettings: () => invoke('nod:settings:get'),
-  saveSettings: (input) => invoke('nod:settings:save', input),
-  savePreferences: (input) => invoke('nod:preferences:save', input),
-  getZoomFactor: () => invoke('nod:zoom:get'),
-  setZoomFactor: (factor) => invoke('nod:zoom:set', factor),
-  removeAllData: () => invoke('nod:data:remove'),
+  openExternal: (url) => invoke('mute:external', url),
+  getSettings: () => invoke('mute:settings:get'),
+  saveSettings: (input) => invoke('mute:settings:save', input),
+  savePreferences: (input) => invoke('mute:preferences:save', input),
+  getZoomFactor: () => invoke('mute:zoom:get'),
+  setZoomFactor: (factor) => invoke('mute:zoom:set', factor),
+  removeAllData: () => invoke('mute:data:remove'),
   onOpenSettings: (listener) => {
     if (typeof listener !== 'function') throw new TypeError('A settings listener is required.');
     settingsListeners.add(listener);
@@ -113,10 +113,11 @@ contextBridge.exposeInMainWorld('muteDesktop', {
     }
     return () => settingsListeners.delete(listener);
   },
-  getPreferences: () => invoke('nod:preferences:get'),
-  takeAppOpening: (consented, distinctId) => invoke('nod:analytics:opening', consented, distinctId),
-  getFeedbackContext: () => invoke('nod:feedback:context'),
-  captureFeedbackScreenshot: () => invoke('nod:feedback:capture'),
+  getPreferences: () => invoke('mute:preferences:get'),
+  takeAppOpening: (consented, distinctId) =>
+    invoke('mute:analytics:opening', consented, distinctId),
+  getFeedbackContext: () => invoke('mute:feedback:context'),
+  captureFeedbackScreenshot: () => invoke('mute:feedback:capture'),
   onFeedbackRequested: (listener) => {
     if (typeof listener !== 'function') throw new TypeError('A feedback listener is required.');
     feedbackListeners.add(listener);
@@ -126,10 +127,10 @@ contextBridge.exposeInMainWorld('muteDesktop', {
     }
     return () => feedbackListeners.delete(listener);
   },
-  setTheme: (theme) => invoke('nod:preferences:theme', theme),
-  getChatReadCursor: (ownerId, threadId) => invoke('nod:chat-read:get', ownerId, threadId),
+  setTheme: (theme) => invoke('mute:preferences:theme', theme),
+  getChatReadCursor: (ownerId, threadId) => invoke('mute:chat-read:get', ownerId, threadId),
   setChatReadCursor: (ownerId, threadId, cursor) =>
-    invoke('nod:chat-read:set', ownerId, threadId, cursor),
+    invoke('mute:chat-read:set', ownerId, threadId, cursor),
   onFocusMessage: (listener) => {
     if (typeof listener !== 'function') throw new TypeError('A message listener is required.');
     focusListeners.add(listener);
@@ -142,7 +143,7 @@ contextBridge.exposeInMainWorld('muteDesktop', {
   },
   onPreferences: (listener) => {
     const receive = (_event, value) => listener(value);
-    ipcRenderer.on('nod:preferences', receive);
-    return () => ipcRenderer.removeListener('nod:preferences', receive);
+    ipcRenderer.on('mute:preferences', receive);
+    return () => ipcRenderer.removeListener('mute:preferences', receive);
   },
 });

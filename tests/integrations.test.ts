@@ -106,7 +106,7 @@ import { appSchemaFiles } from '../scripts/app-schemas.ts';
 import { Compile } from 'typebox/compile';
 
 test('app folders reject escaped paths, incomplete contracts, and unsupported server definitions', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-app-profile-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-app-profile-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = fileURLToPath(new URL('../src/apps/linear', import.meta.url));
   async function fixture(name: string) {
@@ -262,7 +262,7 @@ test('app folders reject escaped paths, incomplete contracts, and unsupported se
 });
 
 test('app scaffolding refuses replacement and requires contributors to complete the read contract', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-app-scaffold-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-app-scaffold-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const options = {
     directory,
@@ -321,11 +321,11 @@ const communityAccessCases: Array<{
 }> = [
   {
     slug: 'sample-api',
-    options: { type: 'http', url: 'https://api.synthetic-nod.dev/v1', auth: 'bearer' },
+    options: { type: 'http', url: 'https://api.synthetic-mute.dev/v1', auth: 'bearer' },
     contract: {
       $schema: appContractSchemaId,
       type: 'http',
-      source: 'https://docs.synthetic-nod.dev/api',
+      source: 'https://docs.synthetic-mute.dev/api',
       request: { method: 'GET', path: 'account' },
       annotations: { readOnlyHint: true },
       output: { id: 'synthetic-account' },
@@ -333,11 +333,11 @@ const communityAccessCases: Array<{
   },
   {
     slug: 'sample-api-key',
-    options: { type: 'http', url: 'https://api.synthetic-nod.dev/v1', auth: 'x-api-key' },
+    options: { type: 'http', url: 'https://api.synthetic-mute.dev/v1', auth: 'x-api-key' },
     contract: {
       $schema: appContractSchemaId,
       type: 'http',
-      source: 'https://docs.synthetic-nod.dev/api',
+      source: 'https://docs.synthetic-mute.dev/api',
       request: { method: 'GET', path: 'account' },
       annotations: { readOnlyHint: true },
       output: [{ id: 'synthetic-account' }],
@@ -345,11 +345,11 @@ const communityAccessCases: Array<{
   },
   {
     slug: 'sample-graphql',
-    options: { type: 'http', url: 'https://api.synthetic-nod.dev', auth: 'bearer' },
+    options: { type: 'http', url: 'https://api.synthetic-mute.dev', auth: 'bearer' },
     contract: {
       $schema: appContractSchemaId,
       type: 'http',
-      source: 'https://docs.synthetic-nod.dev/graphql',
+      source: 'https://docs.synthetic-mute.dev/graphql',
       request: { method: 'POST', path: 'graphql', body: { query: 'query { viewer { id } }' } },
       annotations: { readOnlyHint: true },
       output: { data: { viewer: { id: 'synthetic-account' } } },
@@ -367,7 +367,7 @@ const communityAccessCases: Array<{
     contract: {
       $schema: appContractSchemaId,
       type: 'cli',
-      source: 'https://docs.synthetic-nod.dev/cli',
+      source: 'https://docs.synthetic-mute.dev/cli',
       argv: ['account', 'view', '--json', 'two words; $(not-a-command)'],
       format: 'json',
       timeoutSeconds: 30,
@@ -387,7 +387,7 @@ const communityAccessCases: Array<{
     contract: {
       $schema: appContractSchemaId,
       type: 'cli',
-      source: 'https://docs.synthetic-nod.dev/cli',
+      source: 'https://docs.synthetic-mute.dev/cli',
       argv: ['account', 'view'],
       format: 'text',
       timeoutSeconds: 30,
@@ -441,7 +441,7 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
       ? [
           { ...definition.connection, source: { npm: '@synthetic/cli@latest' } },
           { ...definition.connection, source: { npm: '@synthetic/cli@1.2.3 --force' } },
-          { ...definition.connection, source: { url: 'https://downloads.synthetic-nod.dev/cli' } },
+          { ...definition.connection, source: { url: 'https://downloads.synthetic-mute.dev/cli' } },
           { ...definition.connection, command: 'bash' },
           { ...definition.connection, command: 'BaSh' },
           { ...definition.connection, command: 'PyThOn3' },
@@ -468,8 +468,8 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
         ]
       : [
           { ...definition.connection, url: 'https://127.0.0.1/api' },
-          { ...definition.connection, url: 'https://api.synthetic-nod.dev/v1?token=synthetic' },
-          { ...definition.connection, url: 'https://api.synthetic-nod.dev:8443/v1' },
+          { ...definition.connection, url: 'https://api.synthetic-mute.dev/v1?token=synthetic' },
+          { ...definition.connection, url: 'https://api.synthetic-mute.dev:8443/v1' },
         ]) {
       await writeFile(path, JSON.stringify({ ...definition, connection }));
       assert.throws(() => loadAppCatalog(directory), /public HTTPS/);
@@ -517,7 +517,7 @@ test('an empty environment is accepted only when the contract declares no creden
 });
 
 test('app access paths reject inconsistent API reads and more than 16 CLI fields', () => {
-  const path = { kind: 'http', endpoint: 'https://api.synthetic-nod.dev/v1', testPath: 'account' };
+  const path = { kind: 'http', endpoint: 'https://api.synthetic-mute.dev/v1', testPath: 'account' };
   assert(appAccessSchema.safeParse(path).success);
   for (const extra of [
     { testMethod: 'GET', testBody: { query: 'synthetic' } },
@@ -538,14 +538,14 @@ test('app access paths reject inconsistent API reads and more than 16 CLI fields
   assert.throws(() => appRequestUrl(path.endpoint, 'account#private'), /path/);
   assert.equal(
     appRequestUrl(path.endpoint, '/images:annotate'),
-    'https://api.synthetic-nod.dev/v1/images:annotate',
+    'https://api.synthetic-mute.dev/v1/images:annotate',
   );
   for (const escape of [
     '/../x',
     '/%2e%2e/x',
     '/x:y/../../z',
-    'http://evil.synthetic-nod.dev/x',
-    '//evil.synthetic-nod.dev/x',
+    'http://evil.synthetic-mute.dev/x',
+    '//evil.synthetic-mute.dev/x',
     '..%2fx',
     '%2e%2e%2fx',
     'a/%2e%2e%2f%2e%2e%2fx',
@@ -574,7 +574,7 @@ test('app access paths reject inconsistent API reads and more than 16 CLI fields
   ])
     assert.equal(
       appRequestUrl(path.endpoint, encoded),
-      `https://api.synthetic-nod.dev/v1/${encoded}`,
+      `https://api.synthetic-mute.dev/v1/${encoded}`,
     );
   assert.throws(() => appRequestUrl(path.endpoint, 'files/100%'), /invalid % escape/);
 });
@@ -703,7 +703,7 @@ test(
                 paths: [
                   reviewed.kind === 'cli'
                     ? { ...reviewed, source: { npm: '@synthetic/cli' } }
-                    : { ...reviewed, endpoint: 'https://other.synthetic-nod.dev/api' },
+                    : { ...reviewed, endpoint: 'https://other.synthetic-mute.dev/api' },
                 ],
               }),
               /reviewed connection/,
@@ -876,7 +876,7 @@ test(
           slug: 'sample-oauth',
           options: {
             type: 'http' as const,
-            url: 'https://api.synthetic-nod.dev/v1',
+            url: 'https://api.synthetic-mute.dev/v1',
             auth: 'oauth2' as const,
           },
         };
@@ -885,12 +885,12 @@ test(
         const config = JSON.parse(await readFile(path, 'utf8'));
         config.connection.scopes = ['records:read'];
         config.connection.oauth = {
-          issuer: 'https://auth.synthetic-nod.dev',
-          authorization_endpoint: 'https://auth.synthetic-nod.dev/authorize',
-          token_endpoint: 'https://auth.synthetic-nod.dev/token',
+          issuer: 'https://auth.synthetic-mute.dev',
+          authorization_endpoint: 'https://auth.synthetic-mute.dev/authorize',
+          token_endpoint: 'https://auth.synthetic-mute.dev/token',
           ...(registered
             ? {}
-            : { registration_endpoint: 'https://auth.synthetic-nod.dev/register' }),
+            : { registration_endpoint: 'https://auth.synthetic-mute.dev/register' }),
           authorization_response_iss_parameter_supported: true,
         };
         if (registered) config.connection.clientIdRequired = true;
@@ -921,7 +921,7 @@ test(
             const url = new URL(request.url);
             if (url.pathname.startsWith('/.well-known/'))
               return new Response(null, { status: 404 });
-            assert.equal(url.origin, 'https://auth.synthetic-nod.dev');
+            assert.equal(url.origin, 'https://auth.synthetic-mute.dev');
             if (url.pathname === '/register') {
               assert.equal(registered, false);
               registrations++;
@@ -960,7 +960,7 @@ test(
             });
           },
           async (url) => {
-            assert.equal(new URL(url).origin, 'https://auth.synthetic-nod.dev');
+            assert.equal(new URL(url).origin, 'https://auth.synthetic-mute.dev');
             return url;
           },
         );
@@ -973,7 +973,7 @@ test(
           transport: createDiscoveredTransport(
             async (input, init) => {
               const request = new Request(input, init);
-              assert.equal(request.url, 'https://api.synthetic-nod.dev/v1/account');
+              assert.equal(request.url, 'https://api.synthetic-mute.dev/v1/account');
               assert.equal(request.method, 'GET');
               assert.equal(request.headers.get('authorization'), `Bearer ${token}`);
               reads++;
@@ -1017,13 +1017,13 @@ test(
           link = authorize.json().url;
         }
         const signIn = new URL(link);
-        assert.equal(signIn.origin, 'https://auth.synthetic-nod.dev');
+        assert.equal(signIn.origin, 'https://auth.synthetic-mute.dev');
         assert.equal(signIn.searchParams.get('code_challenge_method'), 'S256');
         assert.equal(signIn.searchParams.get('scope'), 'records:read');
         codeChallenge = signIn.searchParams.get('code_challenge')!;
         assert(codeChallenge);
         const callback = await server.inject(
-          `/api/apps/callback?${new URLSearchParams({ state: signIn.searchParams.get('state')!, code: 'synthetic-authorization-code', iss: 'https://auth.synthetic-nod.dev' })}`,
+          `/api/apps/callback?${new URLSearchParams({ state: signIn.searchParams.get('state')!, code: 'synthetic-authorization-code', iss: 'https://auth.synthetic-mute.dev' })}`,
         );
         assert.equal(
           new URL(callback.headers.location!).searchParams.get('connection'),
@@ -1163,7 +1163,7 @@ test(
         const refused = await discovered.completeOAuth({
           state: retryLink.searchParams.get('state')!,
           code: 'synthetic-authorization-code',
-          iss: 'https://wrong-issuer.synthetic-nod.dev',
+          iss: 'https://wrong-issuer.synthetic-mute.dev',
         });
         assert.equal(refused?.outcome, 'failed');
         assert.equal(exchanges, before);
@@ -2719,10 +2719,10 @@ test('managed integration requests bind SDK calls to a private persisted install
       { type: 'loopback', host: 'ipv6', port: 65535 },
     ],
     [
-      `https://nod.customer.example/api/apps/callback?state=${state}`,
+      `https://mute.customer.example/api/apps/callback?state=${state}`,
       {
         type: 'https',
-        url: `https://nod.customer.example/api/apps/callback?state=${state}`,
+        url: `https://mute.customer.example/api/apps/callback?state=${state}`,
       },
     ],
   ] as const) {
@@ -2744,8 +2744,8 @@ test('managed integration requests bind SDK calls to a private persisted install
     `http://localhost:4310/api/apps/callback?state=${state}&redirect=synthetic`,
     'http://localhost:4310/api/apps/callback',
     'http://localhost:4310/api/apps/callback?state=short',
-    `https://nod.customer.example/api/apps/callback?state=${state}&state=${state}`,
-    `https://user@nod.customer.example/api/apps/callback?state=${state}`,
+    `https://mute.customer.example/api/apps/callback?state=${state}&state=${state}`,
+    `https://user@mute.customer.example/api/apps/callback?state=${state}`,
     ...[
       'localhost',
       'localhost.',
@@ -3197,7 +3197,7 @@ test('a refused broker request keeps the broker status and only known codes', as
 
 test('hosted app connection bridge keeps browser proof on the configured origin', async (t) => {
   for (const [origin, service] of [
-    ['https://nod.customer.example', 'gmail'],
+    ['https://mute.customer.example', 'gmail'],
     ['https://apps.customer.example:8443', 'slack'],
     ['http://localhost:7310', 'outlook'],
   ]) {
@@ -3366,7 +3366,7 @@ test('hosted app connection bridge keeps browser proof on the configured origin'
 });
 
 test('hosted connection attempts fail closed after expiry or invalid startup', async (t) => {
-  const origin = 'https://nod.customer.example';
+  const origin = 'https://mute.customer.example';
   const brokerOrigin = 'https://proxy.example.test';
   const browser = createIntegrationBrowser({ origin });
   t.after(() => browser.close());
@@ -3613,7 +3613,7 @@ test('connection bridges record the step where an expired attempt stopped', asyn
     }
   });
   await t.test('hosted', async (t) => {
-    const origin = 'https://nod.customer.example';
+    const origin = 'https://mute.customer.example';
     const browser = createIntegrationBrowser({ origin });
     t.after(() => browser.close());
     const app = Fastify();
@@ -3703,7 +3703,7 @@ test(
 test('hosted connection proof signs only the opened broker popup challenge for its exact attempt', async (t) => {
   for (const variant of ['valid', 'expires-before-sign', 'expires-during-sign']) {
     await t.test(variant, async (t) => {
-      const origin = 'https://nod.customer.example';
+      const origin = 'https://mute.customer.example';
       const brokerOrigin = 'https://proxy.example.test';
       const id = randomBytes(32).toString('base64url');
       const browser = createIntegrationBrowser({ origin });
@@ -3862,7 +3862,7 @@ test('hosted connection proof signs only the opened broker popup challenge for i
 test('a discarded app sign-in closes its connection browser attempt', async (t) => {
   for (const hosted of [false, true]) {
     await t.test(hosted ? 'hosted' : 'native', async (t) => {
-      const origin = hosted ? 'https://nod.customer.example' : 'http://localhost:4310';
+      const origin = hosted ? 'https://mute.customer.example' : 'http://localhost:4310';
       const browser = createIntegrationBrowser(hosted ? { origin } : undefined);
       t.after(() => browser.close());
       const app = Fastify();

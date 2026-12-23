@@ -5646,7 +5646,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -5957,7 +5957,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -6016,7 +6016,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         }
         if (path === '/api/models/oauth') {
           connectionWrites.push({ path, body: JSON.parse(options.body) });
-          return Promise.resolve(Response.json({ url: 'https://nod.fixture.invalid/oauth', attempt: '60000000-0000-4000-8000-000000000001' }));
+          return Promise.resolve(Response.json({ url: 'https://mute.fixture.invalid/oauth', attempt: '60000000-0000-4000-8000-000000000001' }));
         }
         if (path.startsWith('/api/models/oauth/status/')) return Promise.resolve(Response.json({ status: 'pending' }));
         if (path.startsWith('/api/models/oauth/') && options.method === 'DELETE') return Promise.resolve(Response.json({ ok: true }));
@@ -6368,10 +6368,10 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.deepEqual(connectionWrites.at(-1).body, { provider: 'openrouter' });
         const callbackInput = dialog('OpenRouter').querySelector('input[type="url"]');
         failConnection = true;
-        await enter(callbackInput, 'https://nod.fixture.invalid/callback?code=synthetic-only');
+        await enter(callbackInput, 'https://mute.fixture.invalid/callback?code=synthetic-only');
         await act(async () => callbackInput.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
         await settle(() => dialog('OpenRouter').querySelector('[role="alert"]'));
-        assert.equal(callbackInput.value, 'https://nod.fixture.invalid/callback?code=synthetic-only');
+        assert.equal(callbackInput.value, 'https://mute.fixture.invalid/callback?code=synthetic-only');
         failConnection = false;
         await act(async () => callbackInput.closest('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
         await settle(() => !dialog('OpenRouter') && picker());
@@ -6395,7 +6395,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -6854,7 +6854,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root" class="chat-page"></div>', {
-        url: 'https://nod.fixture.invalid',
+        url: 'https://mute.fixture.invalid',
         pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
@@ -8322,7 +8322,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8502,7 +8502,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8562,7 +8562,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
             : Response.json([older]);
         }
         if (String(path).startsWith('/api/messages?')) {
-          const beforeId = new URL(String(path), 'https://nod.fixture.invalid').searchParams.get('beforeId');
+          const beforeId = new URL(String(path), 'https://mute.fixture.invalid').searchParams.get('beforeId');
           if (!retired && state.hiddenMessageCount === 152 && beforeId === latest[0].id)
             return new Promise(resolve => { validReload = resolve; });
           if (!retired && beforeId === older.id)
@@ -8712,7 +8712,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8803,7 +8803,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -8986,7 +8986,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9172,7 +9172,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9355,7 +9355,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9496,7 +9496,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://nod.fixture.invalid/tasks', pretendToBeVisual: true });
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://mute.fixture.invalid/tasks', pretendToBeVisual: true });
       Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
         IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
         requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) });
@@ -9590,7 +9590,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://nod.fixture.invalid/apps', pretendToBeVisual: true });
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://mute.fixture.invalid/apps', pretendToBeVisual: true });
       Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage,
         IS_REACT_ACT_ENVIRONMENT: true, getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
         requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window), cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window) });
@@ -9705,7 +9705,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -9842,7 +9842,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -10037,7 +10037,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/settings',
+        url: 'https://mute.fixture.invalid/settings',
         pretendToBeVisual: true,
       });
       for (const name of ['window', 'document', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement', 'Node', 'Element', 'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment']) {
@@ -10132,7 +10132,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,
@@ -10232,7 +10232,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('', { url: 'https://nod.fixture.invalid/apps' });
+      const dom = new JSDOM('', { url: 'https://mute.fixture.invalid/apps' });
       Object.assign(globalThis, { window: dom.window, PopStateEvent: dom.window.PopStateEvent });
       const { guardNavigation, navigate, subscribeNavigation } = await import('./src/web/lib/navigation.ts');
       const originalPush = window.history.pushState, originalReplace = window.history.replaceState;
@@ -10284,7 +10284,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       input: String.raw`
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
-      const dom = new JSDOM('', { url: 'https://nod.fixture.invalid/features' });
+      const dom = new JSDOM('', { url: 'https://mute.fixture.invalid/features' });
       Object.assign(globalThis, { window: dom.window, PopStateEvent: dom.window.PopStateEvent });
       const { currentPath, navigate, navigationShortcut, redirectedPath, sidebarItems, subscribeNavigation } =
         await import('./src/web/lib/navigation.ts');
@@ -10332,7 +10332,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       import assert from 'node:assert/strict';
       import { JSDOM } from 'jsdom';
       const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://nod.fixture.invalid/templates', pretendToBeVisual: true,
+        url: 'https://mute.fixture.invalid/templates', pretendToBeVisual: true,
       });
       Object.assign(globalThis, {
         window: dom.window, document: dom.window.document,

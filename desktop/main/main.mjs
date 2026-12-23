@@ -680,7 +680,7 @@ function update(value) {
   else if (Object.hasOwn(value, 'details') || Object.hasOwn(value, 'error') || value.phase)
     delete status.details;
   for (const window of [setupWindow, engineWindow])
-    if (window && !window.isDestroyed()) window.webContents.send('nod:status', status);
+    if (window && !window.isDestroyed()) window.webContents.send('mute:status', status);
   if (tray) tray.setToolTip(`Mute — ${status.phase === 'ready' ? 'Running' : status.message}`);
   refreshTray();
   showDownloadProgress();
@@ -735,7 +735,7 @@ function publishPreferences() {
     window.setBackgroundColor(value.resolvedTheme === 'dark' ? '#191919' : '#fafafa');
     if (overlayWindows.has(window))
       window.setTitleBarOverlay(windowsTitleBar(value.resolvedTheme === 'dark').titleBarOverlay);
-    window.webContents.send('nod:preferences', value);
+    window.webContents.send('mute:preferences', value);
   }
 }
 
@@ -1246,7 +1246,7 @@ function showSettings(section = 'general', loading = false) {
     const window = engineWindow;
     if (!window || window.isDestroyed()) return;
     const open = () => {
-      if (!window.isDestroyed()) window.webContents.send('nod:settings:focus', section);
+      if (!window.isDestroyed()) window.webContents.send('mute:settings:focus', section);
     };
     if (window.webContents.isLoadingMainFrame()) window.webContents.once('did-finish-load', open);
     else open();
@@ -1260,7 +1260,7 @@ function showSettings(section = 'general', loading = false) {
     }
     return setupWindowLoaded.then(() => {
       if (window.isDestroyed()) return;
-      window.webContents.send('nod:status', status);
+      window.webContents.send('mute:status', status);
     });
   }
   const resumed = resumeWindow;
@@ -1506,7 +1506,7 @@ function showFeedback() {
     startupFeedbackOpen = true;
     void showSettings('general', true).then(() => {
       if (startupFeedbackOpen && setupWindow && !setupWindow.isDestroyed())
-        setupWindow.webContents.send('nod:startup-feedback:open');
+        setupWindow.webContents.send('mute:startup-feedback:open');
     });
     return;
   }
@@ -1524,7 +1524,7 @@ function deliverAppLink(window) {
     window.webContents.isLoadingMainFrame()
   )
     return;
-  window.webContents.send('nod:navigate', pendingAppPath);
+  window.webContents.send('mute:navigate', pendingAppPath);
   pendingAppPath = undefined;
 }
 
@@ -1537,7 +1537,7 @@ function deliverFeedbackRequest(window) {
   )
     return;
   pendingFeedback = false;
-  window.webContents.send('nod:feedback:open');
+  window.webContents.send('mute:feedback:open');
 }
 
 function buildIdentity(muteBuild) {
@@ -2701,7 +2701,7 @@ async function openUpdateDownload() {
 function publishUpdateStatus() {
   const value = publicUpdateStatus();
   for (const window of engineWindows)
-    if (!window.isDestroyed()) window.webContents.send('nod:updates:status', value);
+    if (!window.isDestroyed()) window.webContents.send('mute:updates:status', value);
 }
 
 function waitForMacInstaller() {
@@ -3981,7 +3981,7 @@ else {
         window: () => engineWindow,
         icon: join(desktopRoot, 'assets/mute-macos.png'),
       });
-      ipcMain.handle('nod:renderer-ready', (event) => {
+      ipcMain.handle('mute:renderer-ready', (event) => {
         const window = isSetup(event)
           ? setupWindow
           : isEngine(event)
@@ -3992,19 +3992,19 @@ else {
         pendingRenderers.delete(window);
         present?.();
       });
-      ipcMain.handle('nod:status', (event) => {
+      ipcMain.handle('mute:status', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         return status;
       });
-      ipcMain.handle('nod:updates:status', (event) => {
+      ipcMain.handle('mute:updates:status', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return publicUpdateStatus();
       });
-      ipcMain.handle('nod:updates:download', (event) => {
+      ipcMain.handle('mute:updates:download', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return openUpdateDownload();
       });
-      ipcMain.handle('nod:updates:dismiss', (event, version) => {
+      ipcMain.handle('mute:updates:dismiss', (event, version) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (typeof version === 'number' && updateFailure?.id === version) {
           updateFailure = { ...updateFailure, dismissed: true };
@@ -4015,30 +4015,30 @@ else {
         dismissedUpdateVersion = version;
         publishUpdateStatus();
       });
-      ipcMain.handle('nod:updates:retry', async (event, id) => {
+      ipcMain.handle('mute:updates:retry', async (event, id) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (!updateFailure || updateFailure.id !== id || checkingUpdates || quitting)
           throw new Error('The update failure has changed. Check the update notice.');
         const restart = updateFailure.phase === 'restart';
         await checkForUpdates(true, restart, restart);
       });
-      ipcMain.handle('nod:updates:restart', async (event) => {
+      ipcMain.handle('mute:updates:restart', async (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if ((!updates?.ready && !checkingUpdates) || quitting)
           throw new Error('No desktop update is ready.');
         await checkForUpdates(true, true, true);
       });
-      ipcMain.handle('nod:settings:get', (event) => {
+      ipcMain.handle('mute:settings:get', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         return readDesktopSettings();
       });
-      ipcMain.handle('nod:zoom:get', async (event) => {
+      ipcMain.handle('mute:zoom:get', async (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         await zoomStates.get(event.sender)?.loaded;
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return event.sender.getZoomFactor();
       });
-      ipcMain.handle('nod:zoom:set', async (event, factor) => {
+      ipcMain.handle('mute:zoom:set', async (event, factor) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (!Number.isFinite(factor) || factor < 0.5 || factor > 3)
           throw new Error('Choose a zoom level between 50% and 300%.');
@@ -4048,19 +4048,19 @@ else {
         await persistZoomFactor(event.sender);
         return event.sender.getZoomFactor();
       });
-      ipcMain.handle('nod:connection:get', (event) => {
+      ipcMain.handle('mute:connection:get', (event) => {
         allowSetup(event);
         return settings.get().then((value) => ({ url: value.serverUrl || '' }));
       });
-      ipcMain.handle('nod:connection:save', (event, value) => {
+      ipcMain.handle('mute:connection:save', (event, value) => {
         allowSetup(event);
         return saveConnection(value);
       });
-      ipcMain.handle('nod:connection:open', (event) => {
+      ipcMain.handle('mute:connection:open', (event) => {
         allowSetup(event);
         return showConnectionSettings();
       });
-      ipcMain.handle('nod:connection:close', (event) => {
+      ipcMain.handle('mute:connection:close', (event) => {
         allowSetup(event);
         const returnToOnboarding = connectionSettingsOpen && connectionReturnsToOnboarding;
         captureStartupPath('welcome');
@@ -4068,27 +4068,27 @@ else {
         if (returnToOnboarding) replayOnboarding();
         else showEngine();
       });
-      ipcMain.handle('nod:onboarding:continue', (event) => {
+      ipcMain.handle('mute:onboarding:continue', (event) => {
         allowSetup(event);
         if (!onboardingSetupOpen) throw new Error('This setup action is unavailable.');
         setupWindow.destroy();
         replayingProductOnboarding = onboardingCompleted;
         showEngine();
       });
-      ipcMain.handle('nod:feedback:context', (event) => {
+      ipcMain.handle('mute:feedback:context', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return feedbackContext();
       });
-      ipcMain.handle('nod:startup-feedback:open', (event) => {
+      ipcMain.handle('mute:startup-feedback:open', (event) => {
         allowSetup(event);
         showFeedback();
       });
-      ipcMain.handle('nod:startup-feedback:close', (event) => {
+      ipcMain.handle('mute:startup-feedback:close', (event) => {
         allowSetup(event);
         startupFeedbackOpen = false;
         if (enginePreferencesReady && status.phase === 'ready') showEngine();
       });
-      ipcMain.handle('nod:startup-feedback:action', (event, action, input) => {
+      ipcMain.handle('mute:startup-feedback:action', (event, action, input) => {
         allowSetup(event);
         if (
           !startupFeedbackOpen ||
@@ -4105,11 +4105,11 @@ else {
           return startupFeedback.request(action, input);
         })();
       });
-      ipcMain.handle('nod:feedback:capture', (event) => {
+      ipcMain.handle('mute:feedback:capture', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return captureFeedbackScreenshot(event).catch(() => null);
       });
-      ipcMain.handle('nod:analytics:opening', async (event, consented, distinctId) => {
+      ipcMain.handle('mute:analytics:opening', async (event, consented, distinctId) => {
         if (
           !isEngine(event) ||
           event.sender !== engineWindow?.webContents ||
@@ -4149,11 +4149,11 @@ else {
         }
         return opening;
       });
-      ipcMain.handle('nod:preferences:get', (event) => {
+      ipcMain.handle('mute:preferences:get', (event) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         return publicPreferences();
       });
-      ipcMain.handle('nod:startup-log:show', async (event) => {
+      ipcMain.handle('mute:startup-log:show', async (event) => {
         if (!isSetup(event)) throw new Error('This action is unavailable.');
         await writeDiagnostic(
           [status.error || status.runtime.message || status.message, status.details]
@@ -4163,14 +4163,14 @@ else {
         if (!isSetup(event)) throw new Error('This action is unavailable.');
         shell.showItemInFolder(join(profileRoot, 'logs', 'startup.log'));
       });
-      ipcMain.handle('nod:preferences:theme', async (event, theme) => {
+      ipcMain.handle('mute:preferences:theme', async (event, theme) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (quitting) throw new Error('Mute is closing.');
         applyPreferences(await settings.save({ theme }));
         return publicPreferences();
       });
-      ipcMain.handle('nod:settings:save', saveRendererSettings);
-      ipcMain.handle('nod:preferences:save', async (event, value) => {
+      ipcMain.handle('mute:settings:save', saveRendererSettings);
+      ipcMain.handle('mute:preferences:save', async (event, value) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (
           !value ||
@@ -4191,11 +4191,11 @@ else {
         await saveRendererSettings(event, value);
         return publicPreferences();
       });
-      ipcMain.handle('nod:setup:get', async (event) => {
+      ipcMain.handle('mute:setup:get', async (event) => {
         if (!isEngine(event) || remoteConnection) throw new Error('Local setup is unavailable.');
         return { preferenceStep: (await settings.get()).onboardingPreferenceStep };
       });
-      ipcMain.handle('nod:setup:preferences', async (event) => {
+      ipcMain.handle('mute:setup:preferences', async (event) => {
         if (!isEngine(event) || remoteConnection) throw new Error('Local setup is unavailable.');
         if ((await settings.get()).onboardingPreferenceStep === 'complete')
           return { preferenceStep: 'complete' };
@@ -4205,12 +4205,12 @@ else {
         });
         return { preferenceStep: 'complete', launchAtLogin: saved.launchAtLogin };
       });
-      ipcMain.handle('nod:setup:reconcile', async (event) => {
+      ipcMain.handle('mute:setup:reconcile', async (event) => {
         if (!isEngine(event) || remoteConnection) throw new Error('Local setup is unavailable.');
         await reconcileLocalSetup(true);
         for (const window of engineWindows) deliverAppLink(window);
       });
-      ipcMain.handle('nod:prepare', async (event, options) => {
+      ipcMain.handle('mute:prepare', async (event, options) => {
         if (!isSetup(event) && !isEngine(event)) throw new Error('This action is unavailable.');
         if (isEngine(event) && remoteConnection) throw new Error('Local setup is unavailable.');
         if (options?.retry === true && !enginePreferencesReady) welcomeTransferError = undefined;
@@ -4227,18 +4227,18 @@ else {
         if (engineReady || (!options?.retry && enginePreferencesReady && preparing)) return status;
         return prepare(options);
       });
-      ipcMain.handle('nod:warmup', async (event) => {
+      ipcMain.handle('mute:warmup', async (event) => {
         allowSetup(event);
         const saved = await settings.get();
         if (onboardingCompleted || status.remote || quitting || saved.serverUrl) return;
         if (!(await settings.hasSavedKeys())) lifecycle.allowEngine();
         void lifecycle.warmup().catch(() => {});
       });
-      ipcMain.handle('nod:runtime:import', (event) => {
+      ipcMain.handle('mute:runtime:import', (event) => {
         allowLocalRuntime(event);
         return importRuntime(BrowserWindow.fromWebContents(event.sender) ?? setupWindow);
       });
-      ipcMain.handle('nod:runtime:install-wsl', async (event) => {
+      ipcMain.handle('mute:runtime:install-wsl', async (event) => {
         allowLocalRuntime(event);
         if (process.platform !== 'win32' || lifecycle.busy || quitting || !status.runtime.needsWsl)
           throw new Error('This setup action is unavailable.');
@@ -4266,17 +4266,17 @@ else {
         else update({ phase: 'error', message: restart, error: restart, needsWsl: false });
         return status;
       });
-      ipcMain.handle('nod:runtime:choose-folder', (event) => {
+      ipcMain.handle('mute:runtime:choose-folder', (event) => {
         allowLocalRuntime(event);
         return chooseComputerDirectory(BrowserWindow.fromWebContents(event.sender) ?? setupWindow);
       });
-      ipcMain.handle('nod:chat-read:get', (event, ownerId, threadId) => {
+      ipcMain.handle('mute:chat-read:get', (event, ownerId, threadId) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (remoteConnection && ownerId !== remoteConnection.owner)
           throw new Error('This chat does not belong to your server.');
         return chatReadCursors.get(remoteConnection?.cursorOwner || ownerId, threadId);
       });
-      ipcMain.handle('nod:chat-read:set', async (event, ownerId, threadId, cursor) => {
+      ipcMain.handle('mute:chat-read:set', async (event, ownerId, threadId, cursor) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (quitting) throw new Error('Mute is closing.');
         if (remoteConnection && ownerId !== remoteConnection.owner)
@@ -4284,15 +4284,15 @@ else {
         await chatReadCursors.set(remoteConnection?.cursorOwner || ownerId, threadId, cursor);
         void unreadBadge?.refresh().catch(() => {});
       });
-      ipcMain.handle('nod:external', (event, url) => {
+      ipcMain.handle('mute:external', (event, url) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return openExternal(url);
       });
-      ipcMain.handle('nod:data:remove', (event) => {
+      ipcMain.handle('mute:data:remove', (event) => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         return removeAllData();
       });
-      ipcMain.handle('nod:settings:open', (event, section = 'general') => {
+      ipcMain.handle('mute:settings:open', (event, section = 'general') => {
         if (!isEngine(event)) throw new Error('This action is unavailable.');
         if (!['general', 'models', 'preferences'].includes(section))
           throw new Error('Choose a settings section.');
