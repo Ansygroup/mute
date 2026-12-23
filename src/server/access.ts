@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmod, link, lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { mintSelfSession, selfSessionCookie } from './self-session.ts';
 import { cspApplies, cspReportOnly, cspReportOnlyHeader } from './csp.ts';
 import appPages from '../shared/app-pages.json' with { type: 'json' };
 
@@ -141,6 +142,16 @@ export function registerLocalAccess(
       (pages.has(path) || /^\/payments\/[A-Za-z0-9_-]+\/?$/.test(path)) &&
       request.headers['sec-fetch-mode'] === 'navigate' &&
       request.headers['sec-fetch-dest'] === 'document';
+    /*
+     * The page's own session starts here, when the app's document is served to a navigation. The
+     * Settings report is accepted only from a request carrying it, so the answer to "which section
+     * is showing" comes from the page and from nothing else.
+     */
+    if (pageNavigation)
+      reply.header(
+        'set-cookie',
+        `${selfSessionCookie}=${mintSelfSession()}; Path=/; HttpOnly; SameSite=Strict`,
+      );
     const state = new URLSearchParams(request.url.split('?')[1]).getAll('state');
     const appCallback =
       request.method === 'GET' &&
