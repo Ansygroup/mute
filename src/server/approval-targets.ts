@@ -36,6 +36,21 @@ const verifiedInstructionSchema = z
   })
   .strict();
 
+// A refused read is a permission answer, not a failure, and the owner acts differently on each: one
+// means ask again or change a rule, the other means the service is broken. The provider failure is
+// reported by the catch at the call site, so the two never share a sentence.
+function readRefused(what: string, reason: string, consequence: string) {
+  const why =
+    reason === 'rule'
+      ? 'your rules ask first'
+      : reason === 'unrequested'
+        ? 'you did not ask Mute to read it'
+        : reason === 'background' || reason === 'schedule'
+          ? 'this ran in the background, where Mute may only read and prepare private work'
+          : 'its safety check refused the read';
+  return `Mute did not read the ${what} because ${why}, so it ${consequence}.`;
+}
+
 export function createApprovalTargetVerifier(options: {
   pool: Pool;
   ownerId: string;
@@ -77,7 +92,7 @@ export function createApprovalTargetVerifier(options: {
       throw new Error(
         verdict.reason === 'rule'
           ? 'Your rules require confirmation before reading this Calendar event, so Mute did not identify it or propose a change.'
-          : 'Mute could not authorize the Calendar read needed to identify this event, so it did not propose a change.',
+          : readRefused('Calendar event', verdict.reason, 'did not propose a change'),
       );
     let observed: unknown;
     try {
@@ -384,9 +399,11 @@ export function createApprovalTargetVerifier(options: {
           throw new Error(
             readVerdict.reason === 'rule'
               ? `Your rules require confirmation before reading this Gmail ${item}, so Mute did not identify it or propose deletion. Allow this read in your rules before asking to delete it.`
-              : deletingDraft
-                ? 'Mute could not authorize the Gmail draft read needed to identify this draft, so it did not propose deletion.'
-                : 'Mute could not authorize the Gmail metadata read needed to identify this message, so it did not propose deletion.',
+              : readRefused(
+                  deletingDraft ? 'Gmail draft' : 'Gmail message',
+                  readVerdict.reason,
+                  'did not propose deletion',
+                ),
           );
         let observed: unknown;
         try {

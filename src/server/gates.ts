@@ -46,8 +46,11 @@ const moneyWords = Object.freeze([
 
 const cardDigits = /(?:\d[ -]?){13,19}/;
 
+// Message, email and mail name the object of an action as often as its verb: GMAIL_GET_MESSAGE is a
+// read, and the gate used to call it a send because of the noun. The gate still refuses anything
+// without a read verb, so an action named only by its object, such as SLACK_MESSAGE, stays refused.
 const sendVerbs =
-  /(^|[_.\-/\s])(send|sends|sent|post|posts|publish|upload|share|forward|reply|respond|comment|tweet|invite|export|webhook|push|submit|email|mail|message|dm|call|dial|sms|text_message)([_.\-/\s]|$)/i;
+  /(^|[_.\-/\s])(send|sends|sent|post|posts|publish|upload|share|forward|reply|respond|comment|tweet|invite|export|webhook|push|submit|dm|call|dial|sms)([_.\-/\s]|$)/i;
 
 const sendWords = Object.freeze([
   /\b(send|post|publish|upload|share|forward|reply|comment|tweet|invite|submit|email|message|call)\b/i,
@@ -178,7 +181,14 @@ export function privacyGate(action: string, args: Record<string, unknown>): Gate
       ? { gate: 'privacy', reason: `${action} sends data.` }
       : undefined;
   }
-  if (sendVerbs.test(action) || !readVerbs.test(action))
+  if (action === 'CONNECTED_MCP_CALL' || action === 'CONNECTED_HTTP' || action === 'CONNECTED_CLI')
+    return envelopeReads(action, args) && !Object.keys(args).some((key) => destinationArg.test(key))
+      ? undefined
+      : {
+          gate: 'privacy',
+          reason: `${action} sends or writes data to another person, platform or tool.`,
+        };
+  if (sendVerbs.test(action) || destinationName.test(action) || !isReadName(action))
     return {
       gate: 'privacy',
       reason: `${action} sends or writes data to another person, platform or tool.`,
@@ -192,12 +202,49 @@ const changeVerbs =
 const destinationArg =
   /(^|_)(url|uri|webhook|callback|endpoint|to|recipients?|email|cc|bcc|destination|target_url)$/i;
 
+// A read that names where its result goes is a send: GMAIL_GET_MESSAGE_TO carries a destination.
+const destinationName =
+  /(^|_)(to|cc|bcc|url|uri|webhook|endpoint|callback|recipients?|destination)(_|$)/i;
+
+// Tools whose contract in this repository declares them reads but whose names carry no verb the gate
+// knows. Each entry is a decision: the declaration is reviewed code, not a runtime annotation, and a
+// tool that is not listed is refused like any other unclassified name.
+const declaredReadTools = Object.freeze(['retrieval-tool', 'resolve-library-id']);
+
+function isReadName(name: string) {
+  if (declaredReadTools.includes(name)) return true;
+  return (
+    readVerbs.test(name) &&
+    !sendVerbs.test(name) &&
+    !changeVerbs.test(name) &&
+    !destinationName.test(name)
+  );
+}
+
+// A declared app is reached through an envelope whose own name says nothing about the effect, so the
+// envelope is classified by the tool or method it carries.
+function envelopeReads(action: string, args: Record<string, unknown>) {
+  if (action === 'CONNECTED_MCP_CALL') {
+    const tool = args.tool;
+    return typeof tool === 'string' && tool.trim() ? isReadName(tool) : false;
+  }
+  if (action === 'CONNECTED_HTTP') {
+    const method = String(args.method ?? 'GET').toUpperCase();
+    return method === 'GET' || method === 'HEAD';
+  }
+  return false;
+}
+
 export const knownReadActions = Object.freeze(['NOD_read_source']);
 
 export function isKnownRead(action: string, args: Record<string, unknown>) {
   if (knownReadActions.includes(action)) return true;
   if (action.startsWith('NOD_')) return false;
-  if (!readVerbs.test(action) || sendVerbs.test(action) || changeVerbs.test(action)) return false;
+  if (action === 'CONNECTED_MCP_CALL' || action === 'CONNECTED_HTTP' || action === 'CONNECTED_CLI')
+    return (
+      envelopeReads(action, args) && !Object.keys(args).some((key) => destinationArg.test(key))
+    );
+  if (!isReadName(action)) return false;
   return !Object.keys(args).some((key) => destinationArg.test(key));
 }
 
