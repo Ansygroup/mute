@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rememberRefs, resolveMessageRefs } from '../src/server/memory-learning.ts';
+import {
+  createMemoryLearning,
+  rememberRefs,
+  resolveMessageRefs,
+} from '../src/server/memory-learning.ts';
+import { emptyTree, type Tree } from '../src/server/memory-tree.ts';
 
 const older = '2f1c1f9e-0d1b-4c2a-9c2f-1f1d5c0a7b11';
 const newer = '9a7b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d';
@@ -61,4 +66,101 @@ test('a message names its text as text or as content, never both and never neith
   assert.throws(() => rememberRefs({ messages: [{}] }), /needs text or content/);
   assert.throws(() => rememberRefs({ messages: [{ role: 'user' }] }), /needs text or content/);
   assert.throws(() => rememberRefs({ messages: [{ text: 'x', extra: 1 }] }), /unrecognized|extra/i);
+});
+
+function learning(curatorAnswer: object) {
+  const source = '3f6a5d2e-8c1b-4f7a-9d2e-5b6c7d8e9f01';
+  const store = { tree: emptyTree() };
+  const seen: Array<Record<string, unknown>> = [];
+  const memory = {
+    enabled: async () => true,
+    load: async () => structuredClone(store.tree),
+    edit: async (change: (tree: Tree) => unknown) => {
+      const fresh = structuredClone(store.tree);
+      const result = change(fresh);
+      store.tree = fresh;
+      return result;
+    },
+  };
+  const pool = {
+    query: async (sql: string) => {
+      if (sql.includes('FROM messages m'))
+        return {
+          rows: [
+            {
+              id: source,
+              text: 'Do not do that again.',
+              at: '2026-12-23T15:00:00.000000Z',
+              zone: 'Africa/Cairo',
+            },
+          ],
+        };
+      if (sql.includes('SELECT 1 FROM messages')) return { rowCount: 1, rows: [] };
+      return { rows: [] };
+    },
+  };
+  const curator = {
+    configured: true,
+    curate: async ({ input }: { input: Record<string, unknown> }) => {
+      seen.push(input);
+      return curatorAnswer;
+    },
+  };
+  return {
+    source,
+    seen,
+    tree: () => store.tree,
+    remember: (raw: unknown) =>
+      createMemoryLearning({
+        pool: pool as never,
+        ownerId: 'local-development',
+        memory: memory as never,
+        curator: curator as never,
+      }).remember(raw, source),
+  };
+}
+
+test('a bare correction saves the lesson Mute writes from its own line', async () => {
+  const run = learning({
+    ops: [
+      {
+        op: 'add',
+        area: 'lessons',
+        slug: 'no-personal-email',
+        text: 'Never send invoices from the personal email',
+        m: [1],
+        quote: 'Do not do that again.',
+        sensitive: false,
+      },
+    ],
+  });
+  const saved = await run.remember({ did: 'Sent the invoice from the personal email.' });
+  assert.equal(run.seen[0].whatMuteDid, 'Sent the invoice from the personal email.');
+  assert.ok(
+    saved.saved.some((entry) => entry.path === 'lessons/no-personal-email'),
+    JSON.stringify(saved),
+  );
+});
+
+test('a correction about a fact is saved as the fact, not as a lesson', async () => {
+  const run = learning({
+    ops: [
+      {
+        op: 'add',
+        area: 'about',
+        slug: 'home-city',
+        text: 'Home city: Porto',
+        m: [1],
+        quote: 'Do not do that again.',
+        sensitive: false,
+      },
+    ],
+  });
+  const saved = await run.remember({});
+  assert.equal(run.seen[0].whatMuteDid, undefined);
+  assert.deepEqual(
+    saved.saved.map((entry) => entry.path),
+    ['about/home-city'],
+  );
+  assert.ok(!run.tree().entries.some((entry) => entry.area === 'lessons'));
 });

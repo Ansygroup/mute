@@ -383,16 +383,22 @@ export const indexLineChars = 30;
 export const indexLineLimit = 20;
 
 export function indexLines(tree: Tree, options: { tentative?: boolean } = {}) {
+  const groups = areas
+    .map((target) => ({
+      target,
+      rows: tree.entries
+        .filter(
+          (entry) =>
+            entry.area === target && (options.tentative || statusOf(entry) !== 'tentative'),
+        )
+        .toSorted(
+          (a, b) =>
+            Number(statusOf(b) === 'stated') - Number(statusOf(a) === 'stated') || bySlug(a, b),
+        ),
+    }))
+    .filter((group) => group.rows.length);
   const all: string[] = [];
-  for (const target of areas) {
-    const rows = tree.entries
-      .filter(
-        (entry) => entry.area === target && (options.tentative || statusOf(entry) !== 'tentative'),
-      )
-      .toSorted(
-        (a, b) =>
-          Number(statusOf(b) === 'stated') - Number(statusOf(a) === 'stated') || bySlug(a, b),
-      );
+  for (const { rows } of groups) {
     for (const entry of rows) {
       const words = entry.text
         .replace(/\s+/g, ' ')
@@ -415,7 +421,33 @@ export function indexLines(tree: Tree, options: { tentative?: boolean } = {}) {
       );
     }
   }
-  const kept = all.slice(0, indexLineLimit);
+  // A flat cut spent the whole index on whichever area came first, so an owner with twenty facts
+  // about themselves never saw the lesson that told Mute what not to do again. Each area with
+  // notes keeps at least one row, and the rest of the budget fills the areas in order.
+  const quota = new Map(groups.map((group) => [group.target, 0]));
+  let remaining = indexLineLimit;
+  for (const group of groups) {
+    if (!remaining) break;
+    quota.set(group.target, 1);
+    remaining--;
+  }
+  for (let filled = true; remaining && filled;) {
+    filled = false;
+    for (const group of groups) {
+      if (!remaining) break;
+      if ((quota.get(group.target) ?? 0) >= group.rows.length) continue;
+      quota.set(group.target, (quota.get(group.target) ?? 0) + 1);
+      remaining--;
+      filled = true;
+    }
+  }
+  const kept: string[] = [];
+  let offset = 0;
+  for (const group of groups) {
+    const take = quota.get(group.target) ?? 0;
+    kept.push(...all.slice(offset, offset + take));
+    offset += group.rows.length;
+  }
   const rest = all.length - kept.length;
   return rest > 0 ? [...kept, `+${rest} more, use search`] : kept;
 }
