@@ -282,6 +282,25 @@ test('container per task: the sweep removes stale and unlabelled task containers
   );
 });
 
+test('container per task: the container runs as the host process, not the image user', () => {
+  const planned = build('thread-1', 'task-1', taskLimits([]));
+  const uid = process.getuid?.();
+  const gid = process.getgid?.();
+  const expected = uid === undefined || gid === undefined ? '1000:1000' : `${uid}:${gid}`;
+  assert.equal(planned.argv[planned.argv.indexOf('--user') + 1], expected);
+  assert.equal(planned.user, expected);
+  // A caller that knows better passes its own, and it reaches the argv unchanged.
+  const given = taskContainerPlan({
+    ...base,
+    threadId: 'thread-1',
+    taskId: 'task-1',
+    limits: taskLimits([]),
+    user: '4242:4343',
+    now: at,
+  });
+  assert.equal(given.argv[given.argv.indexOf('--user') + 1], '4242:4343');
+});
+
 test('container per task: the limits reach the container as environment flags', () => {
   const flags = (argv: string[], name: string) => {
     const found: string[] = [];

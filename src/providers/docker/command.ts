@@ -1,5 +1,5 @@
 import { logFailure, safeFailureReason } from '../../ports/failure-log.ts';
-import { isWorkspaceContainerName } from '../../shared/container-per-task.ts';
+import { containerUser, isWorkspaceContainerName } from '../../shared/container-per-task.ts';
 import {
   spawn,
   type ChildProcessWithoutNullStreams,
@@ -422,7 +422,7 @@ export function containerWorkspaceProcess(
           'exec',
           '-i',
           '--user',
-          options.cli ? `${connectedUser(options.cli)}:1002` : 'node',
+          options.cli ? `${connectedUser(options.cli)}:1002` : containerUser(),
           '--workdir',
           target.install ? '/var/tmp' : target.directory,
           options.container,
