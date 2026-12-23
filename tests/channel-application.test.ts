@@ -1072,17 +1072,35 @@ test(
           ...environment,
           MUTE_VAULT_KEY: key.toString('base64'),
         });
+        const localProvider = unavailable.localSpeech as typeof unavailable.localSpeech &
+          SpeechProvider & { transcribe: NonNullable<SpeechProvider['transcribe']> };
+        let localCalls = 0;
+        const localTranscribe = t.mock.method(
+          localProvider,
+          'transcribe',
+          async (recording: Parameters<NonNullable<SpeechProvider['transcribe']>>[0]) => {
+            localCalls++;
+            assert.deepEqual(recording, audio);
+            return 'Synthetic local transcription';
+          },
+        );
         try {
           await unavailable.models!.initialize();
-          // A rejected key no longer leaves the app unable to speak: the local
-          // Voice reads the reply without any provider. What a rejected key does
-          // Take away is transcription.
+          // A rejected key no longer leaves the app unable to speak, and it no longer
+          // Takes dictation away either: with no usable provider the on-device model is
+          // What transcribes, and it does it on this machine. The refused provider is
+          // Not asked, which is what the unchanged request count shows.
           assert.equal(unavailable.speech.configured, true);
-          assert.equal(unavailable.speech.transcriptionConfigured, false);
+          assert.equal(unavailable.localSpeech!.transcriptionConfigured, true);
           const before = requests.length;
-          await assert.rejects(createSpeech(unavailable.speech).transcribe(audio));
+          assert.equal(
+            await createSpeech(unavailable.speech).transcribe(audio),
+            'Synthetic local transcription',
+          );
+          assert.equal(localCalls, 1);
           assert.equal(requests.length, before);
         } finally {
+          localTranscribe.mock.restore();
           await unavailable.localSpeech!.close();
           await unavailable.models!.close();
         }

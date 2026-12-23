@@ -319,7 +319,7 @@ export interface ApplicationAdapters {
   computer: Computer;
   workspace: Workspace;
   speech: SpeechProvider;
-  localSpeech?: LocalSpeechControls;
+  localSpeech?: SpeechProvider & LocalSpeechControls;
   localVoice?: LocalSpeechControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   receptionistDemo?: boolean;
@@ -483,8 +483,6 @@ export function createDefaultAdapters(
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
-  // The GPL local-speech provider was removed in Mute; local voice is
-  // Served by whisper.cpp (transcription) and piper (synthesis) when configured.
   let piperVoices: Record<string, { model: string; name: string; language: string }> | undefined;
   try {
     piperVoices = env.MUTE_PIPER_VOICES_JSON
@@ -500,6 +498,7 @@ export function createDefaultAdapters(
     piperVoice: env.MUTE_PIPER_VOICE,
     piperVoices,
     whisperLanguage: env.MUTE_WHISPER_LANGUAGE,
+    automaticModelDirectory: join(dataRoot, 'models', 'whisper-base-int8'),
   });
   // The local Arabic voice is the default output path: no key, no network after
   // The model is on disk, and a reply is spoken even with no paid provider.
@@ -3680,6 +3679,7 @@ async function initializeApplication(
     submitMessage: userMessages.submit,
     reactToMessage,
     speech,
+    pushToTalk: adapters.localSpeech?.transcriptionConfigured === true,
     translatorMode: () => translatorMode.read(),
     localTranslation: {
       translate: (request, signal) => localTranslation.translate(request, signal),

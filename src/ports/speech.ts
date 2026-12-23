@@ -4,6 +4,12 @@ export class SpeechProviderError extends Error {
   readonly statusCode = 400;
 }
 
+export class NoSpeechHeardError extends SpeechProviderError {
+  constructor() {
+    super('No speech was heard in that audio.');
+  }
+}
+
 export interface SpeechSynthesisOptions {
   voice?: string;
 }

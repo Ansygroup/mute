@@ -272,6 +272,7 @@ export interface AppDependencies {
   admission?: WorkAdmission;
   artifacts?: ArtifactService;
   speech?: SpeechService;
+  pushToTalk?: boolean;
   /** The stored live translator mode, read when a transcription session starts. */
   translatorMode?: () => Promise<TranslatorMode>;
   /**
@@ -527,6 +528,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
   const onDevice = dependencies.localTranslation;
   mountLiveTranscription(app, {
     speech: dependencies.speech,
+    pushToTalk: dependencies.pushToTalk,
     translation: dependencies.translatorMode
       ? {
           translator: createTranslator({

@@ -24,7 +24,7 @@ type State = 'not_downloaded' | 'downloading' | 'ready' | 'failed';
 
 export interface LocalVoiceOptions {
   directory?: string;
-  /** Transcription stays with the whisper.cpp provider; this voice only speaks. */
+  /** Transcription stays with the local speech provider; this voice only speaks. */
   transcription?: SpeechProvider & Partial<LocalSpeechControls>;
 }
 
@@ -146,7 +146,9 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
         );
       }
     },
-    prepareTranscription: () => Promise.resolve(),
+    async prepareTranscription(signal) {
+      await options.transcription?.prepareTranscription?.(signal);
+    },
     status() {
       return { state, ...(progress === undefined ? {} : { progress }) };
     },
