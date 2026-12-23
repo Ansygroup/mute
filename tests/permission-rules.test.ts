@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   allowExcludedActions,
+  allowRuleNamesNoCommand,
   canonicalArgs,
   createRuleSchema,
   matchPermissionRule,
   ruleBasisQuote,
   type ActivePermissionRule,
 } from '../src/server/permission-rules.ts';
+import { namesCommand, qualifierProblem } from '../src/shared/permission-rules.ts';
 
 const rule = (over: Partial<ActivePermissionRule>): ActivePermissionRule => ({
   id: over.id ?? 'r1',
@@ -185,4 +187,64 @@ test('the money gate refuses an allow rule for a call that carries an amount', (
     matchPermissionRule(rules, 'NOD_browser', { amount: 10, currency: 'USD' }),
     undefined,
   );
+});
+
+test('an Allow rule for a command-bearing action has to name the command', () => {
+  const problem = (effect: 'allow' | 'ask', action: string, qualifier: string) =>
+    qualifierProblem({ effect, action, qualifier });
+  assert.ok(problem('allow', 'NOD_workspace_command', ''));
+  assert.ok(problem('allow', 'NOD_workspace_command', '   '));
+  assert.ok(problem('allow', 'any', ''));
+  assert.equal(problem('allow', 'NOD_workspace_command', 'git status'), null);
+  assert.equal(problem('allow', 'NOD_browser', ''), null);
+  assert.equal(problem('ask', 'NOD_workspace_command', ''), null);
+});
+
+test('only a command-bearing action, and "any", needs a command', () => {
+  assert.equal(namesCommand('NOD_workspace_command'), true);
+  assert.equal(namesCommand(' any '), true);
+  assert.equal(namesCommand('NOD_browser'), false);
+  assert.equal(namesCommand(''), false);
+});
+
+// A standing allow rule with no qualifier names no command. On a call that carries one it is a yes
+// to the tool's name, not to what would run, so a rule saved for `git status` would cover `rm -rf`.
+test('an allow rule that names no command does not cover a command', () => {
+  const rules = [rule({ action: 'NOD_workspace_command' })];
+  assert.equal(
+    matchPermissionRule(rules, 'NOD_workspace_command', { command: 'rm -rf ~/Documents' }),
+    undefined,
+    'a rule that names no command cannot cover one',
+  );
+  assert.ok(
+    matchPermissionRule(rules, 'NOD_workspace_command', { script: 'nightly' }),
+    'a call with no command field is still covered: the rule names the action and nothing else',
+  );
+});
+
+test('an allow rule for any action does not cover a command either', () => {
+  const rules = [rule({ action: 'any' })];
+  assert.equal(
+    matchPermissionRule(rules, 'NOD_workspace_command', { command: 'rm -rf ~/Documents' }),
+    undefined,
+  );
+});
+
+test('an ask rule that names no command still asks for a command', () => {
+  const rules = [rule({ action: 'NOD_workspace_command', effect: 'ask' })];
+  assert.equal(
+    matchPermissionRule(rules, 'NOD_workspace_command', { command: 'git status' })?.effect,
+    'ask',
+  );
+});
+
+test('an allow rule for a workspace command must name the command', () => {
+  const ruleFor = (input: unknown) => allowRuleNamesNoCommand(createRuleSchema.parse(input));
+  assert.equal(ruleFor({ effect: 'allow', action: 'NOD_workspace_command' }), true);
+  assert.equal(
+    ruleFor({ effect: 'allow', action: 'NOD_workspace_command', qualifier: 'git status' }),
+    false,
+  );
+  // Asking needs no command: asking about every command is the safe side.
+  assert.equal(ruleFor({ effect: 'ask', action: 'NOD_workspace_command' }), false);
 });
