@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTaskBudget, defaultTaskBudget } from '../src/runtime/task-budget.ts';
+import {
+  billedTokens,
+  chargeUsage,
+  createTaskBudget,
+  defaultTaskBudget,
+} from '../src/runtime/task-budget.ts';
 
 test('the default task budget is 200 tool calls, 60 minutes and a token ceiling', () => {
   assert.deepEqual(defaultTaskBudget, { toolCalls: 200, minutes: 60, tokens: 250_000 });
@@ -51,4 +56,40 @@ test('a budget with no limits passed uses the defaults', () => {
   assert.equal(budget.exceeded(), undefined);
   budget.spend();
   assert.match(budget.exceeded() ?? '', /used its 200 tool calls/);
+});
+
+test('a cached call counts every token the provider billed, cache reads included', () => {
+  assert.equal(
+    billedTokens({
+      inputTokens: 1_000,
+      outputTokens: 200,
+      cacheReadTokens: 5_000,
+      cacheWriteTokens: 800,
+    }),
+    7_000,
+  );
+});
+
+test('a reported total larger than the parts is the number used', () => {
+  assert.equal(billedTokens({ inputTokens: 10, outputTokens: 5, totalTokens: 40 }), 40);
+});
+
+test('a missing or impossible count adds nothing', () => {
+  assert.equal(
+    billedTokens({ inputTokens: Number.NaN, outputTokens: -5, cacheReadTokens: 300 }),
+    300,
+  );
+  assert.equal(billedTokens({}), 0);
+});
+
+test('a call served mostly from cache is counted at what it spent', () => {
+  assert.equal(billedTokens({ inputTokens: 0, outputTokens: 120, cacheReadTokens: 9_000 }), 9_120);
+});
+
+test('two calls whose cache reads alone pass the ceiling stop the task', () => {
+  const budget = createTaskBudget({ toolCalls: 200, minutes: 60, tokens: 1_000 });
+  chargeUsage(budget, { inputTokens: 10, outputTokens: 5, cacheReadTokens: 600 });
+  assert.equal(budget.exceeded(), undefined);
+  chargeUsage(budget, { inputTokens: 10, outputTokens: 5, cacheReadTokens: 600 });
+  assert.match(budget.exceeded() ?? '', /used its 1,000 tokens/);
 });

@@ -104,7 +104,7 @@ import {
   sessionCeilingReached,
   sessionCeilingText,
 } from '../shared/session-ceiling.ts';
-import { createTaskBudget } from './task-budget.ts';
+import { chargeUsage, createTaskBudget } from './task-budget.ts';
 import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
@@ -535,8 +535,9 @@ export function createAgentRuntime(dependencies: {
         checkInSpent += usage.costUsd ?? usage.estimateUsd ?? 0;
         if (usage.costUsd == null) checkInPlan += usage.estimateUsd ?? 0;
         // Every call is counted against the task's own ceiling here, which is the one place a
-        // Model call's usage is seen. Cache reads count too: they are cheaper, not free.
-        taskBudget?.spendTokens((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0));
+        // Model call's usage is seen. chargeUsage adds the cache fields the provider reports
+        // apart from input, so a cached task is measured by what it spent, not by what missed.
+        if (taskBudget) chargeUsage(taskBudget, usage);
       }
     };
     const checkInUsed = () => {
