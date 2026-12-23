@@ -2447,7 +2447,7 @@ describe('account routes', () => {
       { headers: { ...access, origin: 'https://foreign.example.test' }, payload: {}, status: 403 },
       { headers: { host: access.host, origin }, payload: {}, status: 401 },
       { headers: { ...headers, 'sec-fetch-site': 'cross-site' }, payload: {}, status: 403 },
-      { headers: { ...headers, 'x-nod-account': 'sam' }, payload: {}, status: 401 },
+      { headers: { ...headers, 'x-mute-account': 'sam' }, payload: {}, status: 401 },
       { headers, payload: { ownerId: 'sam' }, status: 400 },
       { headers, payload: { provider: 'e2b' }, status: 400 },
       { headers, payload: { templateId: 'override' }, status: 400 },
@@ -2461,7 +2461,7 @@ describe('account routes', () => {
       assert.equal(response.statusCode, input.status);
     }
     for (const [extra, payload, status] of [
-      [{ 'x-nod-account': 'sam' }, { theme: 'dark' }, 401],
+      [{ 'x-mute-account': 'sam' }, { theme: 'dark' }, 401],
       [{}, { name: 'Changed' }, 400],
       [{ origin: 'https://foreign.example.test' }, { theme: 'light' }, 403],
       [{}, { ownerId: 'sam' }, 400],
@@ -2488,7 +2488,7 @@ describe('account routes', () => {
     const prepared = await f.app.inject({
       method: 'POST',
       url: '/api/account/model-setup',
-      headers: { ...headers, 'x-nod-account': 'local-owner' },
+      headers: { ...headers, 'x-mute-account': 'local-owner' },
       payload: {},
     });
     assert.equal(prepared.statusCode, 409);
