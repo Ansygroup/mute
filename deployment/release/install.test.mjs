@@ -194,7 +194,8 @@ test('CLI-INSTALL: GitHub script installs verified bytes and preserves the exist
     const state = await fixture(options);
     try {
       const result = state.run();
-      assert.equal(result.status, 0, result.stderr);
+      // Name the option: a bare "1 !== 0" left the reader guessing which of the four runs failed.
+      assert.equal(result.status, 0, `${JSON.stringify(options)}: ${result.stderr}`);
       assert.equal(
         JSON.parse(
           await readFile(join(state.target, 'Contents/Resources/app/package.json'), 'utf8'),
