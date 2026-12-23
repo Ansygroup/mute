@@ -346,6 +346,12 @@ export async function openBrowser({
     ),
   );
   cdp.on('Log.entryAdded', (params) => say(`${params.entry?.level}: ${params.entry?.text ?? ''}`));
+  // A dialog stops the page and stops every command sent to it, so a navigation that meets one
+  // Hangs until the driver gives up rather than reporting what it met.
+  cdp.on('Page.javascriptDialogOpening', (params) => {
+    say(`dialog: ${params.type}: ${params.message ?? ''}`);
+    void send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+  });
   cdp.on('Network.requestWillBeSent', (params) =>
     requests.set(params.requestId, {
       method: params.request.method,
@@ -558,6 +564,15 @@ export async function openBrowser({
       step: await ask("document.querySelector('.ob')?.dataset.step ?? ''"),
       html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
       console: spoken.slice(-25),
+      // A request queued for a connection is still a request the browser knows about, and the
+      // Count with neither a status nor a failure is the number in flight when the run stopped.
+      inFlight: [...requests.values()].filter(
+        (entry) => entry.status === undefined && entry.failure === undefined,
+      ).length,
+      inFlightUrls: [...requests.values()]
+        .filter((entry) => entry.status === undefined && entry.failure === undefined)
+        .map((entry) => redact(entry.url).slice(0, 120)),
+      totalRequests: requests.size,
       network: [...requests.values()].slice(-25).map((entry) => ({
         method: entry.method,
         url: redact(entry.url).slice(0, 200),
