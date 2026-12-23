@@ -891,6 +891,11 @@
     "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
+    "path": "scripts/sandbox-check.sh",
+    "count": 6,
+    "reason": "the disposable postgres role and database it creates carry the old name, which check.yml's service role also uses; a rename is a change to that script's contract, not copy"
+  },
+  {
     "path": "scripts/seo-check.mjs",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
