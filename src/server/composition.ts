@@ -119,6 +119,13 @@ import { createDiscoveredConnections } from './discovered-connections.ts';
 import { bundledApps } from './app-catalog.ts';
 import { createLocalFiles, isLocalFilesAction } from './local-files.ts';
 import { createComputerUse, isComputerAction } from './computer-use.ts';
+import { createWidenRequests } from './widen-requests.ts';
+import {
+  widenAnswerForMute,
+  widenConsequence,
+  widenSectionLabels,
+  widenStatusAt,
+} from '../shared/widen-requests.ts';
 import { createTranslatorMode } from './translator-mode.ts';
 import { createLocalTranslation } from '../providers/local-translate/index.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
@@ -1839,7 +1846,19 @@ async function initializeApplication(
   const previews = adapters.linkPreviews;
   const icon = previews ? cachedIcons((origin) => previews.icon(origin)) : undefined;
   const unrestricted = adapters.unrestricted?.enabled === true;
-  const computerUse = createComputerUse(pool, ownerId, { desktop: adapters.desktop });
+  /*
+   * A widening the owner approved for a while. The two services point at each other: computer use
+   * asks whether a refused surface has been widened on the way into every driven step, and the
+   * widening store asks whether the driver is in the window before it accepts a decision. Both are
+   * closed over, so neither has to exist before the other is built.
+   */
+  let driverInWindow = () => false;
+  const widenRequests = createWidenRequests(pool, ownerId, { driving: () => driverInWindow() });
+  const computerUse = createComputerUse(pool, ownerId, {
+    desktop: adapters.desktop,
+    widened: (section) => widenRequests.granted(section ?? ''),
+  });
+  driverInWindow = () => computerUse.selfDrivenRecently();
   /*
    * The desktop hand is off unless the owner turns it on with MUTE_DESKTOP_HAND=1. Turning it on is
    * his decision, so it is read here, once, and never defaulted on. DESKDIVE_BINARY names the
@@ -3420,6 +3439,29 @@ async function initializeApplication(
               Object.keys(args).length ? await activityLog.read(args, 200) : await ledger.read(),
             ),
           );
+        /*
+         * Asking the owner to widen one of the three surfaces Mute may not change itself. The ask is
+         * recorded here, and the answer is the owner's one tap in Settings; nothing in this branch
+         * can approve anything.
+         */
+        if (action === 'widen_request') {
+          const request = await widenRequests.ask({
+            section: String(args.section ?? ''),
+            reason: String(args.reason ?? ''),
+            askedBy: turn.turnId,
+          });
+          return {
+            request,
+            whatThisOpens: widenConsequence(request.section),
+            tell: `Tell the owner in one line that you asked, and that the answer is in Settings, ${widenSectionLabels[request.section]}. Do not repeat the ask and do not look for a way around it.`,
+          };
+        }
+        if (action === 'widen_status')
+          return (await widenRequests.current()).map((request) => ({
+            section: request.section,
+            status: widenStatusAt(request),
+            answer: widenAnswerForMute(request),
+          }));
         const source = { ...provenance, turnId: turn.turnId };
         if (action === 'schedule_record_observation')
           return withTurnLock({ turnId: turn.turnId, signal }, (client) =>
@@ -3829,6 +3871,7 @@ async function initializeApplication(
   integrations.registerRoutes(app);
   localFiles.registerRoutes(app);
   computerUse.registerRoutes(app);
+  widenRequests.registerRoutes(app);
   translatorMode.registerRoutes(app);
   personal.registerRoutes(app);
   scheduleIdeas.registerRoutes(app);

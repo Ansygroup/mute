@@ -38,6 +38,9 @@ import { VoiceSettings } from './voice-settings';
 import { Memory, type MemoryNavigationState } from '../pages/memory';
 import { GeneralPreferences, QuietHours } from './settings-preferences';
 import { RulesSettings } from './rules-settings';
+import { WidenRequest } from './widen-request';
+import { usePageData } from '../hooks/use-page-data';
+import { widenStatusAt, type WidenRequestRecord } from '../../shared/widen-requests';
 import { AgentsSettings } from './agents-settings';
 import { SkillsSettings } from './skills-settings';
 import { ConnectionsSettings } from './connections-settings';
@@ -127,6 +130,17 @@ export function AccountSettings({
       void report(null);
     };
   }, [open, section]);
+  /*
+   * A surface Mute has asked to widen. The marker in the sidebar is how the owner finds the request
+   * without being told where to look; the card itself sits inside the refused section, where the
+   * driver may not act.
+   */
+  const { data: widen } = usePageData<{ requests: WidenRequestRecord[] }>('/api/widen-requests');
+  const asked = new Set<string>(
+    (widen?.requests ?? [])
+      .filter((request) => widenStatusAt(request) === 'pending')
+      .map((request) => request.section),
+  );
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [review, setReview] = useState(false);
@@ -456,6 +470,14 @@ export function AccountSettings({
                     {changed.some((draft) => draft.id.toLowerCase().startsWith(key)) && (
                       <span className="settings-dirty-dot" aria-label="Unsaved changes" />
                     )}
+                    {asked.has(key) && (
+                      <span
+                        className="settings-ask-dot"
+                        role="img"
+                        aria-label="Mute asked to change this"
+                        title="Mute asked to change this"
+                      />
+                    )}
                   </button>
                 ))}
               </nav>
@@ -579,12 +601,14 @@ export function AccountSettings({
                       Rules
                     </h2>
                     <RulesSettings />
+                    <WidenRequest section="rules" />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-computer`}>
                     <h2 id={`${id}-computer`} tabIndex={-1}>
                       Computer use
                     </h2>
                     <ComputerUseSettings />
+                    <WidenRequest section="computer" />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-connections`}>
                     <h2 id={`${id}-connections`} tabIndex={-1}>
@@ -599,6 +623,7 @@ export function AccountSettings({
                     <h2 id={`${id}-privacy`} tabIndex={-1}>
                       Privacy & data
                     </h2>
+                    <WidenRequest section="privacy" />
                     <DataSharing
                       className="settings-data-sharing"
                       usage={account.usageData}
