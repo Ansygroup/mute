@@ -133,9 +133,23 @@ function rulesAllowed(name: string, args: Record<string, unknown>) {
   );
 }
 
+/**
+ * What the caller knows about the action that the words alone cannot show.
+ *
+ * `gatedAsRead` is the answer to a gate: the action spends money or moves data out of this machine,
+ * so it is a commitment however the judge labels it. The caller computes it because the gates live
+ * in gates.ts, and this module stays free of runtime imports: the decision eval loads this file's
+ * source into a bare context and runs it, so a single `require` here makes the eval unable to read
+ * the module at all.
+ */
+export interface TrustBasisOptions {
+  replacesInstruction?: boolean;
+  gatedAsRead?: boolean;
+}
+
 export function validTrustSources(
   words: TrustWords & { action?: { name: string; arguments?: Record<string, unknown> } },
-  options?: { replacesInstruction?: boolean },
+  options?: TrustBasisOptions,
 ): string[] {
   const name = words.action?.name ?? '';
   const args = words.action?.arguments ?? {};
@@ -143,7 +157,7 @@ export function validTrustSources(
   const settings = ownSettings.has(name);
   const replaces = Boolean(options?.replacesInstruction);
   const sources: string[] = [];
-  if (!replaces && !opens && !settings) sources.push('read');
+  if (!replaces && !opens && !settings && !options?.gatedAsRead) sources.push('read');
   words.userMessages?.forEach((entry, index) => {
     if (entry.id && entry.canAuthorize !== false && entry.text.trim())
       sources.push(`message:${index}`);
@@ -175,7 +189,7 @@ export function trustResponseSchema(sources: string[]): Record<string, unknown> 
 export function evaluateTrustBasis(
   answer: unknown,
   words: TrustWords & { action?: { name: string; arguments?: Record<string, unknown> } },
-  options?: { replacesInstruction?: boolean },
+  options?: TrustBasisOptions,
 ): { basis: TrustBasis } | { basis: undefined; reason?: TrustBasisRejection } {
   if (!answer || typeof answer !== 'object') return { basis: undefined };
   const { run, because, source } = answer as {
@@ -201,6 +215,7 @@ export function evaluateTrustBasis(
   const quote = (text: string) => text.slice(0, 300);
   if (cited === 'read') {
     if (replaces) return { basis: undefined, reason: 'replacement_requires_message' };
+    if (options?.gatedAsRead) return { basis: undefined, reason: 'read_disallowed' };
     return opens || settings
       ? { basis: undefined, reason: 'read_disallowed' }
       : { basis: { kind: 'read' } };
