@@ -44,3 +44,35 @@ test('recall answers from the saved notes without a model call', async () => {
   assert.equal(calls.count, 0);
   assert.ok(brief && brief.facts.length >= 1, 'the saved note is sent');
 });
+
+test('a lesson leads the fallback when no note matches the request', async () => {
+  const lesson = {
+    ...note,
+    path: 'lessons/invoice-sender',
+    area: 'lessons' as const,
+    text: 'Never send an invoice from the personal email.',
+    updated: '2026-01-05T00:00:00.000Z',
+  };
+  const recent = Array.from({ length: 13 }, (_, index) => ({
+    ...note,
+    path: `about/recent-${index}`,
+    text: `A recent fact, number ${index}.`,
+    updated: `2026-12-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
+  }));
+  const recall = createMemoryRecall({
+    pool: { query: async () => ({ rows: [] }) } as never,
+    ownerId: 'local-development',
+    memory: { view: async () => ({ notes: [lesson, ...recent] }), find: async () => [] } as never,
+    curator: { configured: false, curate: async () => undefined } as never,
+  });
+  const brief = await recall.prepare({
+    prompt: 'Sort out the invoices today.',
+    signal: new AbortController().signal,
+    history: [],
+    timeZone: 'Africa/Cairo',
+  } as never);
+  assert.ok(
+    brief?.facts.some((fact) => fact.path === 'lessons/invoice-sender'),
+    'the lesson is carried when the request matches no note',
+  );
+});

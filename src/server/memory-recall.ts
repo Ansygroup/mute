@@ -130,13 +130,18 @@ export function createMemoryRecall(options: {
     // Saved notes are found by keyword, in the order the store returns them. When nothing
     // Matches the words the owner used, the notes themselves are the answer, newest first.
     const found = (await options.memory.find({ query: request })).map((note) => note.path);
+    // Nothing matched the owner's words, so the newest notes answer. A lesson goes ahead of them:
+    // a correction the owner already gave is worth more than one more recent fact, and leaving it
+    // out is how the same mistake comes back.
+    const newestFirst = <T extends { updated: string }>(rows: T[]) =>
+      rows.toSorted((left, right) => (right.updated ?? '').localeCompare(left.updated ?? ''));
+    const fallback = [
+      ...newestFirst(notes.filter((note) => note.area === 'lessons')),
+      ...newestFirst(notes.filter((note) => note.area !== 'lessons')),
+    ];
     const plan = {
       mode: 'recall' as const,
-      paths: found.length
-        ? found
-        : [...notes]
-            .sort((left, right) => (right.updated ?? '').localeCompare(left.updated ?? ''))
-            .map((note) => note.path),
+      paths: found.length ? found : fallback.map((note) => note.path),
       queries: [] as string[],
     };
     // A keyword search is blind to a question that shares no word with what is saved, so when
