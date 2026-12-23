@@ -514,7 +514,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
   // A self call goes through the same access check as any other request, so the translator
   // Carries the credential this app is listening with rather than a bypass.
   const translationHeaders = (): Record<string, string> => {
-    if (desktopAccess) return { 'x-nod-desktop-token': desktopAccess.token };
+    if (desktopAccess) return { 'x-mute-desktop-token': desktopAccess.token };
     if (authToken !== undefined) return { authorization: `Bearer ${authToken}` };
     return { cookie: `${accessCookie(port)}=${accessKeyValue}` };
   };

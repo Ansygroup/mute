@@ -6457,7 +6457,7 @@ test(
       integrations.registerRoutes(app);
       const headers = {
         host: '127.0.0.1:4310',
-        ...(desktop ? { 'x-nod-desktop-token': token } : { cookie: `nod-access-4310=${token}` }),
+        ...(desktop ? { 'x-mute-desktop-token': token } : { cookie: `nod-access-4310=${token}` }),
       };
       const assertSurface = (location: string) =>
         assert.equal(new URL(location).searchParams.get('desktop'), desktop ? '1' : null);
@@ -7628,7 +7628,7 @@ test(
     service.registerRoutes(app);
     const headers = {
       host: '127.0.0.1:4310',
-      'x-nod-desktop-token': 'synthetic-desktop-token',
+      'x-mute-desktop-token': 'synthetic-desktop-token',
     };
     const proposed = await discovered.propose({
       service: 'fixture-desktop',

@@ -51,7 +51,7 @@ export function registerLocalAccess(
   };
   const presented = (request: FastifyRequest) =>
     desktop
-      ? request.headers['x-nod-desktop-token']
+      ? request.headers['x-mute-desktop-token']
       : access.bearer && request.headers.authorization !== undefined
         ? /^Bearer ([^\s]+)$/i.exec(request.headers.authorization)?.[1]
         : request.headers.cookie

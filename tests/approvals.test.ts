@@ -1452,7 +1452,7 @@ test('localhost access requires the owner key and rejects foreign Host, Origin a
         cookie: `nod-access-4310=${randomBytes(32).toString('base64url')}`,
       },
       { host: 'localhost:4310', cookie: `nod-access-4311=${key}` },
-      { host: 'localhost:4310', 'x-nod-desktop-token': key },
+      { host: 'localhost:4310', 'x-mute-desktop-token': key },
     ])
       assert.equal(
         (await app.inject({ method: 'POST', url: '/api/fixture', headers })).statusCode,

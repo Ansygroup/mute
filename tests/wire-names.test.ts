@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const product = ['src', 'desktop/main', 'desktop/scripts', 'bin', 'scripts'];
+const product = ['src', 'desktop/main', 'desktop/scripts', 'bin', 'scripts', 'deployment'];
 const source = /\.(?:[cm]?[jt]sx?|mjs)$/;
 const wire = /\b(x-(?:nod|mute)-[a-z0-9-]+|(?:NOD|MUTE)_[A-Z0-9_]+)\b/gi;
 
@@ -69,4 +69,35 @@ test('no wire name is live under both the old and the new spelling', async () =>
     [],
     'A wire name is live under two spellings, so one side of a rename was left behind.',
   );
+});
+
+// The check above only sees a name when both spellings are live at once. A name
+// that is stale on every side at the same time is invisible to it, which is how
+// x-nod-feedback-token and x-nod-traces-token survived the rename: the docs, the
+// webhook providers and deployment/release/traces.mjs all still agreed with each
+// other. This test looks for the old prefix itself, so agreement is not enough.
+test('no request header carries the old prefix', async () => {
+  const paths = (
+    await Promise.all(product.map((directory) => files(join(root, directory))))
+  ).flat();
+  const sources = await Promise.all(
+    paths.map((path) => readFile(path, 'utf8').then((text) => ({ path, text }))),
+  );
+  // The Composio proxy headers are signed for a service that runs outside this
+  // repository, so they are a contract with someone else's deployment and cannot
+  // move in the same commit as our own names. Everything else is ours on both
+  // sides and has no excuse.
+  const external = new Set([
+    'x-nod-public-key',
+    'x-nod-timestamp',
+    'x-nod-request-id',
+    'x-nod-signature',
+    'x-nod-content-sha256',
+  ]);
+  const stale: string[] = [];
+  for (const file of sources)
+    for (const match of file.text.matchAll(/\bx-nod-[a-z0-9-]+/gi))
+      if (!external.has(match[0].toLowerCase()))
+        stale.push(`${file.path.slice(root.length)}: ${match[0]}`);
+  assert.deepEqual(stale, [], 'A request header still carries the old prefix.');
 });
