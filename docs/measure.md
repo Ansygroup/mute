@@ -154,6 +154,28 @@ app's own `startup.log`, `engine.log` and `postgres.log`, and `wsl.txt`. The ins
 0.10.25 build, made from 45d1d2d2; the check and the driver came from 30c19e50, so this is the published
 build driven by the current check, not a build of that commit.
 
+## What the failures before it were
+
+Fifty of this workflow's first fifty-one runs have failed, all of them before 2026-12-22T17:32Z,
+and a red run in that window was being read as "the installed build cannot answer". It was not. The
+earliest runs failed in the workflow's own install-and-start and send steps, which the driver
+replaced (#983), and run 51101418187 failed at "Record the WSL state of this runner", which gated
+the check until #1087 made the probe report-only. The rest are the rows above. Of those eleven
+rows, eight are the check reading a screen that had changed under it, and three are the app: a
+pasted key was never selected (#1050), Google published no default model (#1057), and the
+free-tier answer did not save the choice (#1064).
+
+The app defect that mattered shipped in a build, and the release manifest names the build. 0.10.24
+was built from 8f680230, before #1064 (f1d2f561); 0.10.25 from 45d1d2d2, after it. That is the
+whole difference between the two installers: the same `windows-build` workflow, the same packaging,
+an older commit. Run 50977195737 stopped where that defect lives, at "the app offers a model to
+choose", with the section still saying "it uses no model yet". The earlier 0.10.24 run,
+50972210022, stopped a step before it, on the check reading a "Current model:" label that the
+closed panel does not show.
+
+A pass here means the published installer works on a runner that already had WSL. It does not mean
+Windows works: the WSL install path is still unproven, for the reason in the next section.
+
 ## What this check cannot answer
 
 The job proves the installed build on a clean Windows runner: the window opens, the engine and its database come up, the 3 GB runtime is fetched and joined, the app takes a key, offers a model, and answers a first message. It does not prove the surfaces that need WSL.
