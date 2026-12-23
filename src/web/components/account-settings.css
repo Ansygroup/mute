@@ -136,7 +136,12 @@
   justify-content: flex-start;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 16px 0 0;
+  /*
+   * A step more than the card's own spacing rhythm, because this is where the reading ends and the
+   * choice begins: the quiet line above it says what the widening means, and it must not run into
+   * the buttons.
+   */
+  margin: 24px 0 0;
 }
 /*
  * The card's padding is equal top and bottom, and its last child must not add a margin that eats into

@@ -77,10 +77,10 @@ test('the decision route takes the owner one tap, and refuses the four ways it c
   const key = randomBytes(32).toString('base64url');
   const app = Fastify({ trustProxy: false });
   t.after(() => app.close());
-  registerLocalAccess(app, 4310, { key, origin: 'https://nod.example', bearer: true });
+  registerLocalAccess(app, 4310, { key, origin: 'https://mute.example', bearer: true });
   requests.registerRoutes(app);
 
-  const authorized = { host: 'nod.example', authorization: `Bearer ${key}` };
+  const authorized = { host: 'mute.example', authorization: `Bearer ${key}` };
   const tap = (id: string, decision: unknown, headers: Record<string, string> = authorized) =>
     app.inject({
       method: 'POST',
@@ -103,7 +103,7 @@ test('the decision route takes the owner one tap, and refuses the four ways it c
 
   // The guard in front of the route: no access key, no answer. This is what keeps a page, an email
   // or anything else that can reach the port from tapping approve.
-  const uninvited = await tap(asked.id, 'approved', { host: 'nod.example' });
+  const uninvited = await tap(asked.id, 'approved', { host: 'mute.example' });
   assert.equal(uninvited.statusCode, 401);
   assert.equal(await status(asked.id), 'pending');
   assert.equal(requests.granted('rules'), false);

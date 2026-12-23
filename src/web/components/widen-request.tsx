@@ -83,7 +83,7 @@ export function WidenRequestCard({
             You approved this at {at(request.decidedAt!)}, so Mute can change {label} until{' '}
             {at(ends)}.
           </p>
-          <p className="field-hint">It closes by itself at {at(ends)} even if you do nothing.</p>
+          <p className="field-hint">It closes by itself, even if you do nothing.</p>
           <div className="widen-request-actions">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => onClose?.()}>
               Close it now

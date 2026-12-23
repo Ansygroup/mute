@@ -75,6 +75,12 @@ test('an approved ask says when it ends and can be closed early', () => {
   assert.match(html, /Rules is open to Mute/);
   assert.match(html, /You approved this at \d/);
   assert.match(html, /so Mute can change Rules until/);
+  // The end time appears once. The line under it says the widening ends on its own, which is the
+  // reassurance worth having; repeating the same clock time in that line read as machine output.
+  const ends = /so Mute can change Rules until ([^.]+)\./.exec(html)?.[1];
+  assert.ok(ends, 'the card does not say when the widening ends');
+  assert.equal(html.split(ends).length - 1, 1, 'the end time is on the card more than once');
+  assert.match(html, /It closes by itself, even if you do nothing\./);
   assert.match(html, /Close it now/);
   assert.doesNotMatch(html, /Approve rules/);
 });
