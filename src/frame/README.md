@@ -97,7 +97,7 @@ a page that wants one uses `Lines` under a group heading.
 | ------------------------------- | ---------------------------------------------------------------------------- |
 | Sidebar with eight destinations | The mark opens the index; ⌘K does the same; saying a page name works too     |
 | Send                            | Releasing the circle                                                         |
-| Stop                            | Press and hold anywhere on the page; one word, "stop"                        |
+| Stop                            | Hold the circle while the bar says Working; the same hold that talks stops   |
 | Suggestion chips under a reply  | The `Empty` state's three sentences, said aloud                              |
 | Allow / Deny on an approval     | `Ask`: hold the circle and say yes; letting go is no                         |
 | Take over the browser           | Saying "let me drive"                                                        |

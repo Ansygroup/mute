@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { talkEmpty, talkRows } from '../src/frame/talk.ts';
+import { talkEmpty, talkRows, talkSteps } from '../src/frame/talk.ts';
 
 const said = {
   id: 'm1',
@@ -96,4 +96,40 @@ test('nothing said and nothing arriving is the empty conversation', () => {
   assert.equal(talkEmpty(talkRows([])), true);
   assert.equal(talkEmpty(talkRows([said])), false);
   assert.equal(talkEmpty(talkRows([], { s: 'still talking' })), false);
+});
+
+test('the work in flight is steps, with what is done above what is happening', () => {
+  const turns = [{ id: 't1', status: 'running' }];
+  const activity = [
+    {
+      turnId: 't1',
+      title: 'Booking a table',
+      step: 'Holding the window table',
+      doing: 'tool',
+      recent: [{ summary: 'Read the four menus' }, { summary: 'Checked the times' }],
+    },
+  ];
+  assert.deepEqual(talkSteps(turns, activity), {
+    title: 'Booking a table',
+    count: '3 steps',
+    steps: [
+      { text: 'Read the four menus', state: 'done' },
+      { text: 'Checked the times', state: 'done' },
+      { text: 'Holding the window table', state: 'now' },
+    ],
+  });
+});
+
+test('no turn in flight means no steps, whatever the activity says', () => {
+  assert.equal(talkSteps([{ id: 't1', status: 'waiting' }], [{ turnId: 't1', step: 'x' }]), null);
+  assert.equal(talkSteps([{ id: 't1', status: 'running' }], []), null);
+  assert.equal(talkSteps(undefined, undefined), null);
+  assert.equal(talkSteps([{ id: 't1', status: 'running' }], [{ turnId: 't2', step: 'x' }]), null);
+});
+
+test('a turn with no activity line still says it is working', () => {
+  assert.deepEqual(
+    talkSteps([{ id: 't1', status: 'running' }], [{ turnId: 't1', title: 'Booking' }]),
+    { title: 'Booking', steps: [{ text: 'Booking', state: 'now' }] },
+  );
 });

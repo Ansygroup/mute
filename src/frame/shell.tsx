@@ -14,7 +14,8 @@ import {
 } from 'react';
 import { INDEX_ORDER, ROUTES, routeFor, type Route } from './routes';
 import { SeamContext, useServer, type EventsTransport } from './use-server';
-import { joinHeard, voiceCanHold, voiceHint, voiceSends, voiceUnsentLine } from './voice';
+import { joinHeard, voiceHint, voiceHold, voiceSends, voiceUnsentLine } from './voice';
+import { turnInFlight } from './turn';
 import { createHear, hearError, type Hear } from './hear';
 
 type LiveSlot = ReactNode | null;
@@ -261,12 +262,21 @@ export function Voice() {
     };
   }, []);
 
-  const holdable = voiceCanHold({ checked, available, sending });
-  const hint = voiceHint({ checked, available, recording, sending, error, text });
+  // A turn being worked on makes the circle a stop, and the seam's own read says when
+  // one is: the same turns the page draws, not a second idea of what Mute is doing.
+  const thread = seam !== null;
+  const working = turnInFlight(seam?.state?.turns) !== null;
+  const action = voiceHold({ thread, checked, available, sending, working });
+  const hint = voiceHint({ thread, checked, available, recording, sending, working, error, text });
 
   const hold = () => {
     const client = hear.current;
-    if (!seam || !client || !holdable) return;
+    if (!seam || action === 'none') return;
+    if (action === 'stop') {
+      void seam.stop().catch((cause: Error) => setError(cause.message));
+      return;
+    }
+    if (!client) return;
     heard.current = '';
     setText('');
     setError('');
@@ -300,7 +310,8 @@ export function Voice() {
     }
   };
 
-  const shape = sending ? 'working' : recording ? 'held' : holdable ? 'idle' : 'off';
+  const shape =
+    working || sending ? 'working' : recording ? 'held' : action !== 'none' ? 'idle' : 'off';
 
   return (
     <div className="voice">
@@ -309,9 +320,17 @@ export function Voice() {
         className="circle"
         data-state={shape}
         role="button"
-        tabIndex={holdable ? 0 : -1}
-        aria-label={holdable ? 'Hold to talk' : 'This build cannot hear'}
-        aria-disabled={!holdable}
+        tabIndex={action !== 'none' ? 0 : -1}
+        aria-label={
+          action === 'stop'
+            ? 'Hold to stop'
+            : action === 'hear'
+              ? 'Hold to talk'
+              : thread
+                ? 'This build cannot hear'
+                : 'Nothing to talk to at this address'
+        }
+        aria-disabled={action === 'none'}
         onPointerDown={hold}
         onPointerUp={() => void release()}
         onPointerCancel={() => void release()}

@@ -5,16 +5,21 @@ import {
   voiceCanHold,
   voiceCheckingLine,
   voiceHint,
+  voiceHold,
+  voiceNoThreadLine,
   voiceOffLine,
   voiceSends,
   voiceUnsentLine,
+  voiceWorkingLine,
 } from '../src/frame/voice.ts';
 
 const idle = {
+  thread: true,
   checked: true,
   available: true,
   recording: false,
   sending: false,
+  working: false,
   text: '',
 };
 
@@ -32,10 +37,58 @@ test('only a non-empty transcript is worth sending', () => {
 });
 
 test('the circle invites a hold only once a build that can hear has said so', () => {
-  assert.equal(voiceCanHold({ checked: false, available: false, sending: false }), false);
-  assert.equal(voiceCanHold({ checked: true, available: false, sending: false }), false);
-  assert.equal(voiceCanHold({ checked: true, available: true, sending: true }), false);
-  assert.equal(voiceCanHold({ checked: true, available: true, sending: false }), true);
+  const no = { thread: true, checked: false, available: false, sending: false, working: false };
+  assert.equal(voiceCanHold(no), false);
+  assert.equal(voiceCanHold({ ...no, checked: true }), false);
+  assert.equal(voiceCanHold({ ...no, checked: true, available: true, sending: true }), false);
+  assert.equal(voiceCanHold({ ...no, checked: true, available: true }), true);
+});
+
+test('a hold while a turn is worked on is a stop, and needs no microphone', () => {
+  assert.equal(
+    voiceHold({ thread: true, checked: true, available: true, sending: false, working: true }),
+    'stop',
+  );
+  // A build that cannot hear can still stop what Mute is doing.
+  assert.equal(
+    voiceHold({ thread: true, checked: true, available: false, sending: false, working: true }),
+    'stop',
+  );
+  assert.equal(
+    voiceHold({ thread: true, checked: true, available: true, sending: false, working: false }),
+    'hear',
+  );
+  assert.equal(
+    voiceHold({ thread: true, checked: true, available: false, sending: false, working: false }),
+    'none',
+  );
+  assert.equal(
+    voiceHold({ thread: true, checked: false, available: false, sending: false, working: false }),
+    'none',
+  );
+});
+
+test('an address with no conversation offers no hold, and does not blame the microphone', () => {
+  assert.equal(
+    voiceHold({ thread: false, checked: true, available: true, sending: false, working: false }),
+    'none',
+  );
+  assert.deepEqual(voiceHint({ ...idle, thread: false }), {
+    text: voiceNoThreadLine,
+    tone: 'quiet',
+  });
+});
+
+test('the bar says what Mute is doing, and what a hold would do about it', () => {
+  assert.deepEqual(voiceHint({ ...idle, working: true }), {
+    text: voiceWorkingLine,
+    tone: 'hint',
+  });
+  // Sending a message outranks the turn it just started.
+  assert.deepEqual(voiceHint({ ...idle, working: true, sending: true }), {
+    text: 'Sending',
+    tone: 'hint',
+  });
 });
 
 test('a build that cannot hear says so, and does not say "hold to talk"', () => {

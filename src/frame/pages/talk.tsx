@@ -10,9 +10,9 @@
    What it draws comes from one place: GET /api/state through the seam, plus the text
    still arriving on the one event stream. No second read, no polling, no endpoint of
    its own. */
-import { Ask, Empty, Quiet, Say } from '../primitives';
+import { Ask, Empty, Quiet, Say, Steps } from '../primitives';
 import { useSeam } from '../use-server';
-import { talkEmpty, talkRows } from '../talk';
+import { talkEmpty, talkRows, talkSteps } from '../talk';
 
 /* The empty state's sentences are the page's own suggestions, said aloud rather than
    drawn as chips: three things this conversation is for. */
@@ -34,6 +34,7 @@ export function Talk() {
   }
 
   const rows = talkRows(state.messages, streams);
+  const steps = talkSteps(state.turns, state.activity);
 
   return (
     <div className="frame-page talk">
@@ -63,6 +64,7 @@ export function Talk() {
           );
         })
       )}
+      {steps && <Steps title={steps.title} count={steps.count} steps={steps.steps} />}
       {error && <Quiet kind="error">{error}</Quiet>}
     </div>
   );

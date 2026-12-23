@@ -6,6 +6,8 @@
    drawing, and nothing here touches the DOM, so the decisions can be read without a
    browser and tested without a server. */
 
+import { turnInFlight } from './turn';
+
 export type TalkApproval = {
   id: string;
   /** What is asking: an app's name, or the word the server sent. */
@@ -13,6 +15,12 @@ export type TalkApproval = {
   question: string;
   /** What the yes touches, one line each. */
   touches: string[];
+};
+
+export type TalkSteps = {
+  title: string;
+  count?: string;
+  steps: Array<{ text: string; state: 'done' | 'now' | 'next' }>;
 };
 
 export type TalkRow = {
@@ -96,4 +104,39 @@ export function talkRows(messages: unknown[], streams: Record<string, string> = 
 /** Nothing has been said yet, and nothing is arriving. */
 export function talkEmpty(rows: TalkRow[]): boolean {
   return rows.length === 0;
+}
+
+/** The work being done right now, as the frame's Steps primitive draws it.
+ *
+ * Only a turn that is being worked on has steps: a finished turn's steps belong to the
+ * message it produced, and a turn waiting on the owner is waiting, not working. The
+ * activity rows are the seam's, keyed by turn, and each carries the line Mute would say
+ * now and the ones it has already done.
+ */
+export function talkSteps(turns: unknown, activity: unknown): TalkSteps | null {
+  const turn = turnInFlight(turns);
+  if (!turn) return null;
+  const items = (Array.isArray(activity) ? activity : [])
+    .map(asRaw)
+    .filter((item): item is Raw => Boolean(item) && string(item?.turnId) === turn.id);
+  const current =
+    items.find((item) => string(item.doing) === 'model' || string(item.doing) === 'tool') ??
+    items[0];
+  if (!current) return null;
+  const recent = Array.isArray(current.recent) ? current.recent : [];
+  const done = recent.flatMap((value) => {
+    const step = asRaw(value);
+    const summary = string(step?.summary).trim();
+    return summary ? [summary] : [];
+  });
+  const line = string(current.step).trim() || string(current.title).trim() || 'Working on it';
+  const steps: TalkSteps['steps'] = [
+    ...done.map((text) => ({ text, state: 'done' as const })),
+    { text: line, state: 'now' as const },
+  ];
+  return {
+    title: string(current.title).trim() || 'Working on it',
+    ...(done.length ? { count: `${done.length + 1} steps` } : {}),
+    steps,
+  };
 }
