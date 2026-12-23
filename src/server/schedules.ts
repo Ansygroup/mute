@@ -11,6 +11,7 @@ import type {
   Schedule,
   ScheduleObservation,
   ScheduleRun,
+  ScheduleSkip,
   TurnStatus,
 } from '../shared/contracts.ts';
 import { abortTurns, cancelTurns, lockThread, type enqueueTurn } from './thread.ts';
@@ -102,7 +103,7 @@ const historySchema = z
   })
   .strict();
 const columns =
-  'id,title,prompt,kind,cron,run_at AS "runAt",time_zone AS "timeZone",enabled,revision,next_run_at AS "nextRun",job_id AS "jobId",authority,baseline_observation AS "baselineObservation",watch,watch_marker AS "watchMarker",model';
+  'id,title,prompt,kind,cron,run_at AS "runAt",time_zone AS "timeZone",enabled,revision,next_run_at AS "nextRun",job_id AS "jobId",authority,baseline_observation AS "baselineObservation",watch,watch_marker AS "watchMarker",model,skipped';
 
 export interface ScheduleDependencies {
   analytics?: CaptureAnalytics;
@@ -169,6 +170,7 @@ interface ScheduleRow {
   watch: string[] | null;
   watchMarker: string | null;
   model: ModelSelection | null;
+  skipped: ScheduleSkip[];
 }
 
 interface ScheduleJob {
@@ -197,6 +199,7 @@ interface RunRow {
   messageId: string | null;
   messageText: string | null;
   attachmentMessageId: string | null;
+  skipped: ScheduleSkip[];
   cursorAt: string;
   observation: ScheduleObservation | null;
   observedAt: Date | null;
@@ -244,6 +247,7 @@ function runValue(row: RunRow): ScheduleRun {
     messagePreview: row.messageText && preview(row.messageText),
     messageText: row.messageText,
     attachmentMessageId: row.attachmentMessageId,
+    skipped: row.skipped,
   };
 }
 
@@ -775,6 +779,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
            r.scheduled_for AS "scheduledFor",r.time_zone AS "timeZone",r.created_at AS "createdAt",
            u.status,u.error,r.observation,r.observed_at AS "observedAt",
            m.id AS "messageId",m.text AS "messageText",files.id AS "attachmentMessageId",
+           r.skipped,
            to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"
          FROM schedule_runs r ${runTurn}
          LEFT JOIN LATERAL (
@@ -999,6 +1004,7 @@ export function createSchedules(dependencies: ScheduleDependencies) {
       revision: row.revision,
       nextRun: row.nextRun?.toISOString() ?? null,
       lastRun: (await history({ limit: 1, scheduleId: row.id }, false, connection)).runs[0] ?? null,
+      skipped: row.skipped,
       activeRun: await activeRun(connection, row.id),
       baselineObservation: row.baselineObservation,
       watch: row.watch,

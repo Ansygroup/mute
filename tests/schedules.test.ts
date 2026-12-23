@@ -1854,6 +1854,27 @@ test(
           }
         },
       );
+      await t.test('the run history says why a scheduled run was missed', async () => {
+        const before = clock;
+        const schedule = await create({ cron: '*/15 * * * *' });
+        modelPaused = true;
+        for (let i = 0; i < 2; i++) {
+          const job = await jobFor(schedule.id);
+          clock = new Date(job.data.scheduledFor);
+          await deliver([job]);
+        }
+        modelPaused = false;
+        const job = await jobFor(schedule.id);
+        clock = new Date(job.data.scheduledFor);
+        await deliver([job]);
+        const [run] = await runs(schedule.id);
+        assert.deepEqual(
+          run!.skipped.map((skip) => skip.reason),
+          ['paused', 'paused'],
+        );
+        await request('DELETE', `/api/schedules/${schedule.id}`);
+        clock = before;
+      });
       await t.test(
         'a recurring schedule skips planned fires while its model is paused, while Run now and one-time runs still start',
         async () => {
@@ -1869,6 +1890,10 @@ test(
           try {
             assert.equal(await fire(), 0);
             assert.equal(await fire(), 0);
+            assert.deepEqual(
+              (await saved(schedule.id)).skipped.map((skip) => skip.reason),
+              ['paused', 'paused'],
+            );
             const manual = await runNow(await saved(schedule.id));
             assert.equal(manual.statusCode, 200, manual.body);
             assert.equal((await runs(schedule.id)).length, 1);
@@ -2685,6 +2710,7 @@ test('scheduled controls reconcile pause and delete after a client timeout', asy
     timeZone: 'UTC',
     enabled: true,
     revision: 1,
+    skipped: [],
     nextRun: null,
     lastRun: null,
     activeRun: null,
@@ -3065,6 +3091,7 @@ test('waiting scheduled runs open their pending question without starting anothe
     messagePreview: 'Synthetic report ready.',
     messageText: 'Synthetic report ready.',
     attachmentMessageId: null,
+    skipped: [],
   };
   const queued: ScheduleRun = {
     ...completed,
@@ -3089,6 +3116,7 @@ test('waiting scheduled runs open their pending question without starting anothe
     revision: 1,
     nextRun: '2035-10-27T09:00:00.000Z',
     lastRun: completed,
+    skipped: [],
     activeRun: null,
     baselineObservation: null,
     watch: null,
