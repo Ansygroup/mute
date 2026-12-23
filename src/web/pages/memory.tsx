@@ -1416,6 +1416,13 @@ export function Memory({
   const reportedView = useRef('');
   useEffect(() => {
     if (!onViewChange) return;
+    /*
+     * Nothing is reported until the panel has a view of its own: either the page gave it one, or the
+     * person has started using it, or it has adopted a view that arrived late. A panel that mounts a
+     * moment before the stored view arrives has neither, and its empty report used to overwrite the
+     * stored view the page was about to hand it, which is how the search came back empty.
+     */
+    if (!initialView && !touchedView.current && !adoptedView.current) return;
     const view: MemoryNavigationState = {
       stage,
       query,
@@ -1428,7 +1435,7 @@ export function Memory({
     if (key === reportedView.current) return;
     reportedView.current = key;
     onViewChange(view);
-  }, [onViewChange, stage, query, selection, panel]);
+  }, [onViewChange, initialView, stage, query, selection, panel]);
   const detailDirty = useCallback((next: boolean) => {
     if (next && selectionRef.current) setChosen(selectionRef.current);
     setDirty(next);
