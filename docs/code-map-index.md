@@ -79,6 +79,8 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/shared/provider-wait.ts` — the wait a provider names, and whether a retry may ignore it. Ask: why a retry did not happen? §7
 - `src/shared/provider-limit.ts` — the last provider refusal, so a turn can name it. Ask: why the owner was told a rate limit, not the cap? §7
 - `src/shared/turn-budget.ts` — the counter that makes the call cap true, spent on every attempt. Ask: how many model calls a turn has made? §7
+- `src/shared/job-budget.ts` — the pure decision for a saved job's calls, and the error that names the limit. Ask: how many model calls may this job still make, and which limit stopped it? §7
+- `src/server/job-calls.ts` — the count and the reservation for a job's calls, in one statement. Ask: has this job's call been reserved, and what has it spent? §7
 - `src/shared/request-priority.ts` — the answer lane and the internal lane. Ask: why internal work waited behind the answer? §7
 - `src/server/browser-live.ts` — the browser frame stream. Ask: what the owner sees live? §8
 - `src/providers/container-browser` — drives Chromium in its own container. Ask: how the browser is controlled? §8

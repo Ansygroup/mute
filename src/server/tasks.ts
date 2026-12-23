@@ -990,6 +990,7 @@ export function createTasks(options: {
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS steps jsonb NOT NULL DEFAULT '[]';
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS step_index integer NOT NULL DEFAULT 0;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS call_budget integer NOT NULL DEFAULT 3;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS applied_revision integer NOT NULL DEFAULT 0;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS wake_check jsonb;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review_count integer NOT NULL DEFAULT 0;

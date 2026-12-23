@@ -16,6 +16,7 @@ import { createDefaultSweep } from './initiative-sweep.ts';
 import { createInitiativePolicy } from './initiative-policy.ts';
 import { composeDigest } from './initiative-digest.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
+import { createJobCalls } from './job-calls.ts';
 import { codingCli } from '../providers/coding-cli/relay.ts';
 import { delegateCode, landCode } from './coding-delegation.ts';
 import type { CodingDelegationRequest } from '../ports/coding-cli.ts';
@@ -640,6 +641,13 @@ export function createDefaultAdapters(
     url: !desktopMode || env.MUTE_DESKTOP_USER_DATA ? env.MUTE_COMPOSIO_PROXY_URL : undefined,
   });
   const integrations = createComposioProvider({ proxy: integrationProxy });
+  // A saved job's calls are counted and reserved in one place, so a long job cannot run past its
+  // Own allowance or past the day's pool, and the owner's own turns keep their reserved floor.
+  const jobCalls = createJobCalls({
+    pool,
+    ownerId,
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
   return {
     ...(analyticsEnabled(env) ? { analytics: createPostHogAnalytics() } : {}),
     telemetry: createOtlpTelemetry(env.OTEL_EXPORTER_OTLP_ENDPOINT),
@@ -657,6 +665,7 @@ export function createDefaultAdapters(
       configRoot: join(dataRoot, 'pi'),
       ownOrigin: publicOrigin,
       traces,
+      jobCalls,
     }),
     computer: browserComputerFor({
       env,
