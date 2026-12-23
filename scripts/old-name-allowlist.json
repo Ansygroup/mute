@@ -1396,6 +1396,11 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
+    "path": "src/shared/permission-rules.ts",
+    "count": 1,
+    "reason": "the workspace command's wire name, in the one place it is defined; rules saved by the owner carry it, so renaming it is a migration of every stored rule rather than an edit"
+  },
+  {
     "path": "src/shared/windows-release.mjs",
     "count": 1,
     "reason": "comment that records why the old name is still here"
