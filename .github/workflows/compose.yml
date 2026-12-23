@@ -1,0 +1,76 @@
+name: compose
+
+# The container layer itself: `pnpm start` brings up the compose stack, the app reports ready, the
+# UI answers 200 and `/api/health` answers 401 with no access key.
+#
+# Scoped to the files that decide that, not to every pull request. `first-run` boots the same stack
+# with the same command on every product change and asserts both status codes itself, so a server
+# change is still observed booting; what only this job covers is the compose file and the
+# Dockerfiles, and that is what its paths name. Measured 2026-12-23: it held a slot for 401, 406 and
+# 400 seconds on the three successful runs sampled, for a second copy of a container another job
+# was already running.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'compose.yaml'
+      - 'Dockerfile.browser'
+      - 'Dockerfile.workspace'
+      - 'scripts/start.mjs'
+      - 'scripts/first-run.ts'
+      - 'scripts/local-database.ts'
+      - 'scripts/supervise.mjs'
+      - 'scripts/host-limits.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/compose.yml'
+
+permissions:
+  contents: read
+
+# The same shape as `check.yml`: one group per pull request so a new push cancels the run it
+# supersedes, one group per commit on main so a merged commit's own run always finishes.
+concurrency:
+  group: compose-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Mute with docker compose
+        run: |
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; exit 1; }
+          docker compose ps
+          ui=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/)
+          api=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/api/health)
+          echo "UI $ui, /api/health without access key $api"
+          test "$ui" = 200
+          test "$api" = 401
+      - name: Logs on failure
+        if: failure()
+        run: |
+          sed -E 's/#access=[^[:space:]]+/#access=REMOVED/g' mute.log || true
+          docker compose logs --no-color | tail -n 200 || true
+      - name: Stop and remove
+        if: always()
+        run: docker compose down -v

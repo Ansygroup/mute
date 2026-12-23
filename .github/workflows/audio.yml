@@ -1,0 +1,81 @@
+name: audio
+
+# The speech-to-text suite: builds whisper.cpp and downloads the small model, so it is slow and it
+# has its own runtime cache. What it exercises is the local voice provider and the audio tests and
+# nothing else, which is why it is scoped to those paths and no longer runs on every pull request.
+# Measured 2026-12-23: it held a slot for 143, 140 and 148 seconds on the three successful check
+# runs sampled, and it is not in `check`'s `needs`, so it could not stop any of them merging.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/providers/local-voice/**'
+      - 'tests/audio/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/audio.yml'
+
+permissions:
+  contents: read
+
+# The same shape as `check.yml`: one group per pull request so a new push cancels the run it
+# supersedes, one group per commit on main so a merged commit's own run always finishes.
+concurrency:
+  group: audio-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Every test file boots its own server, so running them all at once on a shared runner made a
+  # different 25-30 s wait time out on each run. Widen every harness wait by 3x on CI.
+  CI_TIMEOUT_MULT: '3'
+
+jobs:
+  audio:
+    # Its own job: building a speech-to-text binary and downloading a model is slow, and the
+    # Checks every pull request runs stay quick. Numbers come from here, not from a comment.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Cache the speech-to-text runtime
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/whisper
+          key: whisper-runtime-${{ runner.os }}-v1.9.5-static-small
+      - name: Speech-to-text runtime
+        run: |
+          set -euo pipefail
+          if [ -x "$RUNNER_TEMP/whisper/whisper-cli" ] && [ -f "$RUNNER_TEMP/whisper/ggml-small.bin" ]; then
+            echo "The speech-to-text runtime came from the cache."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/whisper"
+          fetch() {
+            curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o "$2" "$1" || {
+              echo "::error::Infrastructure: could not download $1 after four attempts. This is not a code failure."
+              exit 1
+            }
+          }
+          sudo apt-get update -qq || { echo "::error::Infrastructure: apt-get update failed."; exit 1; }
+          sudo apt-get install -y -qq cmake || { echo "::error::Infrastructure: cmake install failed."; exit 1; }
+          fetch https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz /tmp/whisper.tar.gz
+          tar xzf /tmp/whisper.tar.gz -C /tmp
+          cmake -S /tmp/whisper.cpp-1.9.5 -B /tmp/whisper-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
+          cmake --build /tmp/whisper-build -j4 --target whisper-cli
+          cp /tmp/whisper-build/bin/whisper-cli "$RUNNER_TEMP/whisper/"
+          fetch https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin "$RUNNER_TEMP/whisper/ggml-small.bin"
+      - name: Measure real recordings
+        env:
+          MUTE_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
+          MUTE_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
+        run: pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout tests/audio/*.test.ts
