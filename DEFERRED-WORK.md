@@ -117,3 +117,34 @@ fix a red that no longer exists.
 It is parked here rather than merged or closed: the branch shares no ancestor with main, so it could
 not be merged as it stands, and whoever still wants the measurement line backed out should re-argue it
 against today's code instead of porting a revert of a December failure.
+
+## The frame's live region waits for the browser provider to say what it knows
+
+The frame has a live region and a `Live` primitive to put in it, and the frame does not claim the
+region today: the aside stays empty. Empty is honest, and the two ways to fill it now are not - a
+poll dressed as a push, or a derived label. This is what has to change first, and it is the browser
+provider's work rather than the frame's.
+
+The provider has exactly one push, `Computer.activity(threadId, signal)`, and every event in it is a
+gesture: `pointer`, `click`, `drag`, `scroll`, `typing`, `key`, and a bare `{ type: 'navigate', at }`
+with no url and no title (`src/ports/computer.ts:183`, `src/shared/browser-live.ts:35`). There is no
+event carrying the page, and none carrying screen state.
+
+Screen state is an ask. `screenStatus` is a cheap synchronous read of a map the provider only updates
+inside `capture()` (`src/providers/agent-browser/index.ts:2615`) and `lastKnownScreen()` (`:2623`),
+and there is no emitter anywhere in that provider.
+
+Which browser is current is not the provider's statement at all. `readCurrentBrowser()`
+(`src/server/app.ts:1192`) is a query over turns joined to `turn_events` rows whose summary is
+`browser`, ordered by last activity. That is the same class of derived label the live region was told
+to stop reading, one layer down.
+
+The unblock, in order. The provider grows `{ type: 'page', url, title, at }` on navigation and
+`{ type: 'screen', state, capturedAt }` when its own status changes, or a
+`subscribe(id, listener)` that returns an unsubscribe. Then the server keeps one iterator open for the
+thread's browser while a browser turn runs and republishes one fact on `/api/events`, rather than
+reading it on a timer. Then the frame's seam adds that fact to its event union. Then the live region
+renders `Live` only when the fact says live and a frame came with it. And "which browser" comes from
+the turn's own session, not from the most-recent-tool-call query.
+
+Until then the region stays empty, and a page that wants to claim it has to find this entry first.

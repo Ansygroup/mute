@@ -24,7 +24,9 @@ contract between them.
    The test: for every value the frame renders, name the endpoint or module it came from. If the
    answer is "the page worked it out", it is wrong.
 4. **One composer.** The circle is supplied by the shell, on every page, and no page may render its
-   own. Two composers is how a product starts feeling like two products.
+   own. Two composers is how a product starts feeling like two products. It hears through the app's
+   own push-to-talk session, and it tells the truth about itself: a build whose transcription is off
+   says so in the one line under the circle and stops inviting a hold that could send nothing.
 5. **One seam.** One read (`GET /api/state`), one stream (`GET /api/events`), and the five writes
    listed below. A page never opens its own EventSource, never polls, and never invents an endpoint.
 6. **The route table and the server's page set are one list, and access.ts decides.** Every route in
@@ -95,7 +97,7 @@ a page that wants one uses `Lines` under a group heading.
 | ------------------------------- | ---------------------------------------------------------------------------- |
 | Sidebar with eight destinations | The mark opens the index; ⌘K does the same; saying a page name works too     |
 | Send                            | Releasing the circle                                                         |
-| Stop                            | Press and hold anywhere on the page; one word, "stop"                        |
+| Stop                            | Hold the circle while the bar says Working; the same hold that talks stops   |
 | Suggestion chips under a reply  | The `Empty` state's three sentences, said aloud                              |
 | Allow / Deny on an approval     | `Ask`: hold the circle and say yes; letting go is no                         |
 | Take over the browser           | Saying "let me drive"                                                        |

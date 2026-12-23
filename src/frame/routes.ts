@@ -43,6 +43,7 @@ const literal = (value: string): string => value;
 
 export const ROUTES: Route[] = [
   { path: '/', label: label('/'), group: 'talk', live: true, reads: 'state' },
+  { path: '/talk', label: label('/talk'), group: 'talk', live: true, reads: 'state' },
 
   { path: '/tasks', label: label('/tasks'), group: 'work', live: false, reads: 'own' },
   { path: '/apps', label: label('/apps'), group: 'work', live: false, reads: 'own' },

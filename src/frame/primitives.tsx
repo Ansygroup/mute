@@ -3,6 +3,7 @@
    callbacks. If a page needs a new shape, the shape is added here and named in
    the frame's README, not drawn privately in the page. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import './primitives.css';
 
 /* 1. Say: a message, yours or Mute's. Yours is a quiet bubble; Mute's words are
    plain on the page with the two-bar mark, because a machine's words are not a
