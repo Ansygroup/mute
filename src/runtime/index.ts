@@ -105,6 +105,7 @@ import {
   sessionCeilingText,
 } from '../shared/session-ceiling.ts';
 import { createTaskBudget } from './task-budget.ts';
+import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
@@ -1410,7 +1411,7 @@ export function createAgentRuntime(dependencies: {
               ...(eager ? { eager: true } : {}),
               ...(tool.companions ? { companions: tool.companions } : {}),
               ...(deferred ? { deferred } : {}),
-              parallel: Boolean(deferred) || parallelTools.has(name),
+              parallel: Boolean(deferred) || parallelTools.has(name) || parallelReadTools.has(name),
               ...(name === 'send_message' || name === 'react_to_message' ? { early: true } : {}),
               execute: async (params, options) => {
                 assertActive();
