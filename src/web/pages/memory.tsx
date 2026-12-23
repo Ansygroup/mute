@@ -1270,6 +1270,10 @@ export function Memory({
    * no explicit choice, and the derived selection stands.
    */
   useEffect(() => {
+    // DIAGNOSTIC, temporary: greppable as [memview] in the shard log.
+    console.log(
+      `[memview] adopt entered initial=${initialView ? 'yes' : 'none'} restored=${restoredView ? 'yes' : 'none'} adopted=${adoptedView.current} touched=${touchedView.current}`,
+    );
     if (!initialView || adoptedView.current || touchedView.current) return;
     if (restoredView === initialView) return;
     adoptedView.current = true;
@@ -1415,6 +1419,10 @@ export function Memory({
   selectionRef.current = selection;
   const reportedView = useRef('');
   useEffect(() => {
+    // DIAGNOSTIC, temporary: greppable as [memview] in the shard log.
+    console.log(
+      `[memview] report entered=${Boolean(onViewChange)} initial=${initialView ? JSON.stringify(initialView) : 'none'} touched=${touchedView.current} adopted=${adoptedView.current} stage=${String(stage)} query=${JSON.stringify(query)}`,
+    );
     if (!onViewChange) return;
     const view: MemoryNavigationState = {
       stage,

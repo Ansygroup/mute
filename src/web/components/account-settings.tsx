@@ -349,6 +349,11 @@ export function AccountSettings({
       runExit(action);
     }
   }
+  // DIAGNOSTIC, temporary: greppable as [memview] in the shard log.
+  {
+    const held = memoryView?.ownerId === account.user.id ? memoryView.view : undefined;
+    console.log(`[memview] page render open=${open} holds=${held ? JSON.stringify(held) : 'none'}`);
+  }
   const source = (messageId: string, view: MemoryNavigationState) =>
     requestExit(() => {
       setMemoryView({ ownerId: account.user.id, view });
