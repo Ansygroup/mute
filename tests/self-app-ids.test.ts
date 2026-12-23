@@ -66,8 +66,6 @@ test('every app id the code declares is in the list the block list uses', async 
 const notAppIds: Record<string, string> = {
   // A container image reference in the self-host identity script, not an app bundle.
   'io.containerd.image': 'deployment/self-host/image-identities.mjs: a container image, not an app',
-  // The old product's package id, named by the sweep's rule so the rule can find it. Not an app id.
-  'io.n8n.nod': 'scripts/nod-sweep.mjs: the old package id the sweep rule names, not an app id',
 };
 
 test('every io.x.y the code mentions is either an app id or a named exception', async () => {
