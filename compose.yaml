@@ -5,7 +5,7 @@ name: mute-local
 # daemon instead, at an eighth of its memory and never above 8g.
 services:
   postgres:
-    image: mirror.gcr.io/library/postgres:17-alpine
+    image: mirror.gcr.io/library/postgres:19-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: nod
