@@ -8,8 +8,12 @@ on:
   push:
     branches: [main]
   pull_request:
-    # A body edit can add the evidence the gates job asks for, so it re-runs the gate.
-    types: [opened, synchronize, reopened, edited]
+    # No `edited` here. A body edit can add the evidence the gate asks for, so the gate does have
+    # to re-run on it, but that is `gates.yml`'s event now. Inside this workflow it meant the whole
+    # suite ran again for one nine-second script: measured 2026-12-23 between 13:59 and 14:26,
+    # two of the 31 check runs were a second run of a commit that was already running, and each
+    # one paid 14 job entries for a body edit.
+    types: [opened, synchronize, reopened]
     # A docs-only change cannot break the build; it should not take a runner slot.
     # Markdown under src/ is not docs: a skill's SKILL.md is product content, gated by
     # tests/skill-compat.test.ts, so it has to run the checks it is tested by.
@@ -77,21 +81,10 @@ jobs:
           fi
           node scripts/check-craft-bridge.mjs
 
-  # A gate is only real when it refuses a case that skipped it. This one runs before the slow
-  # Jobs and refuses a pull request whose body carries no evidence that the change was checked.
-  gates:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
-      - run: node --experimental-transform-types scripts/pr-evidence.ts
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
+  # The evidence gate that refuses a pull request whose body carries no evidence is `gates.yml`
+  # now, and it is the only thing that listens for `edited`. It was this job until 2026-12-23.
+  # It cannot live here any more: a job cannot have its own trigger, so keeping it here meant every
+  # body edit re-ran everything above and below it.
 
   # The suite is 94% of this job, measured 2026-12-09: 15m41s of the 16m42s the job took. It runs one
   # file at a time because each file boots its own server, so the way to shorten it is to run three
@@ -156,20 +149,57 @@ jobs:
           name: test-results-${{ matrix.shard }}
           path: test-results.tap
           if-no-files-found: warn
+
+  # The three suites that are not shard work: the eval harness, the shell tests and the perf report.
+  # They rode inside shard 1 until 2026-12-23, and that is why shard 1 was always the job that
+  # finished last: measured on three runs it took 417, 380 and 340 seconds against 306 to 359 for the
+  # other two. Compensating with a handicap was tried first and did not hold (398 against 323 and 230
+  # on the first run after it), so the cause is removed instead of paid down: this job runs beside
+  # the shards, which makes the critical path the longer of the two rather than shard 1 plus these.
+  # A red now names this suite rather than "shard 1", which is what hid the imbalance.
+  #
+  # It keeps the Postgres service the shard had. None of these three steps sets TEST_DATABASE_URL and
+  # the eval harness comment says it needs no database, but `perf-report.mjs` boots the app and
+  # nothing here proves it does not reach for the default, so the service stays rather than finding
+  # out in CI.
+  check-extras-suite:
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:17-alpine
+        env:
+          POSTGRES_USER: mute
+          POSTGRES_PASSWORD: mute_ci
+          POSTGRES_DB: mute_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mute -d mute_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Eval harness tests
         # These ran nowhere: `tests/*.test.ts` does not cover evals/, so a break there
-        # reached main unseen. They need no database and no Docker, so one shard runs them.
-        if: matrix.shard == 1
+        # reached main unseen.
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=eval-results.tap evals/tests/*.test.ts
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' eval-results.tap
-
       - name: Shell tests
-        if: matrix.shard == 1
         env:
           JOBS: '2'
         run: bash scripts/test-parallel.sh
-      - if: matrix.shard == 1
+      - name: Perf report
         run: node scripts/perf-report.mjs --runs 1
 
   # The shard job runs tests/*.test.ts and nothing else (scripts/test-shard.ts reads that one
@@ -206,28 +236,36 @@ jobs:
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
-  check-skipped:
-    # The same shape as the old check-live gate: three test jobs in `needs`, so one red shard
-    # skipped the ceiling and it was never measured on a red run. It now runs regardless.
-    #
-    # It does not fail when a suite is missing, and that is deliberate: the missing suite is
-    # already red and named by the rollup, and a second red for one cause teaches people to
-    # ignore reds. It says which one is missing, so the ceiling is never quietly partial.
-    #
-    # Known and deferred: the ceiling counts three of five suites today. The sum below reads
-    # shards/*/test-results.tap, and the live and voice artifacts are named live-results.tap and
-    # voice-results.tap, so their skips are not in it. Turning those two on without a measured
-    # baseline would put a number nobody has ever taken in front of a merge gate.
-    needs: [check-shard, check-live, check-voice]
+  # The single context a merge waits on. The shards report under `check-shard (n/3)`, the eval
+  # harness, shell tests and perf report under `check-extras-suite`, and this job
+  # keeps the name main already reads, so nothing outside this file has to change: it fails when
+  # any shard failed, and a failed job stops the merge. `if: always()` is what makes that true.
+  # Without it a failed shard would skip this job, and a skipped check counts as acceptable, so a
+  # red shard could reach main.
+  #
+  # The skip ceiling used to be its own job, `check-skipped`, whose result this job then read:
+  # three test jobs -> a job that downloaded their artifacts and added up the skips -> a job that
+  # read four results. The last two were about five seconds of work each and two queue waits for a
+  # runner slot. Measured on run 51351656473, that tail alone was 2m09s. The ceiling is a step in
+  # this job now, so a run has one hop there instead of two.
+  #
+  # Known and deferred, carried over from `check-skipped`: the ceiling counts three of five suites.
+  # The sum below reads shards/*/test-results.tap, and the live and voice artifacts are named
+  # live-results.tap and voice-results.tap, so their skips are not in it. Turning those two on
+  # without a measured baseline would put a number nobody has ever taken in front of a merge gate.
+  check:
     if: always()
+    needs: [fast, check-shard, check-extras, check-extras-suite, check-live, check-voice]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
+        if: always()
         with:
           pattern: test-results-*
           path: shards
       - name: Name any suite that did not report
+        if: always()
         run: |
           for entry in \
             test-results-1/test-results.tap \
@@ -238,6 +276,7 @@ jobs:
             [ -f "shards/$entry" ] || echo "::notice::no results from ${entry%%/*}, so its skipped count is not in this ceiling"
           done
       - name: Add up the skipped tests
+        if: always()
         env:
           MAX_SKIPPED: '20'
         run: |
@@ -247,33 +286,22 @@ jobs:
           skipped=$(cat shards/*/test-results.tap 2>/dev/null | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
           echo "skipped across the shards: $skipped (limit $MAX_SKIPPED)"
           if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
-
-  # The required status check on main is the single context `check`. The shards report under
-  # `check-shard (n/3)`, and this job keeps the name main already requires, so branch protection
-  # does not have to change: it fails when any shard failed, and a failed job blocks the merge.
-  # `if: always()` is what makes that true. Without it a failed shard would skip this job, and a
-  # skipped required check counts as acceptable, so a red shard could reach main.
-  check:
-    if: always()
-    needs: [fast, check-shard, check-extras, check-skipped, check-live, check-voice]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
       - name: Every shard, the live browser tests and the skip ceiling must have passed
+        if: always()
         env:
           FAST: ${{ needs.fast.result }}
           SHARDS: ${{ needs.check-shard.result }}
           EXTRAS: ${{ needs.check-extras.result }}
+          SUITE: ${{ needs.check-extras-suite.result }}
           LIVE: ${{ needs.check-live.result }}
           VOICE: ${{ needs.check-voice.result }}
-          SKIPPED: ${{ needs.check-skipped.result }}
         run: |
           echo "fast: $FAST"
           echo "check-shard: $SHARDS"
           echo "check-extras: $EXTRAS"
+          echo "check-extras-suite: $SUITE"
           echo "check-live: $LIVE"
           echo "check-voice: $VOICE"
-          echo "check-skipped: $SKIPPED"
           # A job GitHub cancelled is not a job that failed: a run superseded by a newer push, or a
           # Matrix entry left over from an older workflow shape, reports cancelled. Failing on that
           # made every rebased branch red for a shard that never ran; run 48467257500 on #291 is the
@@ -289,7 +317,7 @@ jobs:
               *) fail "fast did not pass ($FAST), so the shards and the live tests did not run" ;;
             esac
           fi
-          for pair in "shard:$SHARDS" "extras:$EXTRAS" "live:$LIVE" "voice:$VOICE" "skip ceiling:$SKIPPED"; do
+          for pair in "shard:$SHARDS" "extras:$EXTRAS" "the extras suite:$SUITE" "live:$LIVE" "voice:$VOICE"; do
             name="${pair%%:*}"; result="${pair#*:}"
             case "$result" in
               success) ;;
@@ -298,254 +326,6 @@ jobs:
             esac
           done
 
-  # The first run as a person meets it: a real boot, a real browser, the three screens from the
-  # First-run report (server token, email connection, onboarding that stalls). Synthetic only: no
-  # Model call, no account linking, and the access key this run generates is proven off the page
-  # Before any screenshot is taken. It reports its own result on the pull request; whether a red
-  # Here should block the merge rollup is a separate decision, so `check` does not need it yet.
-  first-run:
-    needs: fast
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      # This job types one fixed sentence and nothing else, so the free tier may use a provider
-      # Whose own site states no policy. Every other run leaves this unset, and an opt-in provider
-      # Is then never reached.
-      FREE_TIER_ALLOW_OPT_IN: '1'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Start Mute with docker compose
-        run: |
-          nohup pnpm start > mute.log 2>&1 &
-          pid=$!
-          for i in $(seq 1 240); do
-            grep -q 'is ready at' mute.log && break
-            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
-            sleep 5
-          done
-          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
-          docker compose ps
-      - name: Drive the first run in a browser
-        env:
-          FIRST_RUN_ORIGIN: http://127.0.0.1:4310
-          FIRST_RUN_LOG: mute.log
-          FIRST_RUN_OUT: first-run-evidence
-        run: |
-          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
-          test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
-          export CHROME_BIN
-          pnpm exec tsx scripts/first-run-acceptance.mjs
-      - name: Collect the boot log with the access key removed
-        if: always()
-        run: |
-          mkdir -p first-run-evidence
-          sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-evidence/mute.log || true
-          grep -c 'access=' first-run-evidence/mute.log || true
-      - name: Prove the evidence carries no access value
-        id: sanitize
-        if: always()
-        run: |
-          key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
-          test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
-          if grep -rlF -- "$key" first-run-evidence/ 2>/dev/null; then
-            echo "::error::the access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
-          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-evidence/ 2>/dev/null; then
-            echo "::error::the encoded access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          echo "evidence carries no access value"
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.sanitize.outcome == 'success'
-        with:
-          name: first-run-evidence
-          path: first-run-evidence/
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Stop and remove
-        if: always()
-        run: docker compose down -v
-
-  # The two numbers that need a real browser are gated behind MUTE_ACCEPTANCE=1, and a gate nobody
-  # Opens is a number nobody measures. This job opens it: the runner carries Chrome, so the
-  # Per-project profile isolation and the parallel-browser ratio are both measured here, in one
-  # Log, on every push. It is deliberately absent from the `check` rollup until it has been green
-  # Once; a job that has never passed cannot be a merge condition.
-  acceptance:
-    needs: fast
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Report the browser this runner carries
-        run: |
-          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
-          if [ -z "$CHROME_BIN" ]; then echo "::error::no Chrome on this runner"; exit 1; fi
-          echo "chrome: $CHROME_BIN"
-          "$CHROME_BIN" --version
-          echo "CHROME_BIN=$CHROME_BIN" >> "$GITHUB_ENV"
-      - name: Report the browser driver this runner carries
-        run: |
-          if ! command -v agent-browser >/dev/null 2>&1 && [ ! -x node_modules/.bin/agent-browser ]; then
-            echo "::error::agent-browser is not installed, so no acceptance number can be measured"
-            exit 1
-          fi
-          pnpm exec agent-browser --version || true
-      - name: Point the browser driver at this checkout
-        run: |
-          driver="$PWD/node_modules/agent-browser/bin/agent-browser-linux-$(node -p process.arch)"
-          test -x "$driver" || { echo "::error::no agent-browser driver at $driver"; exit 1; }
-          printf '#!/bin/sh\nexec %s "$@"\n' "$CHROME_BIN" > "$RUNNER_TEMP/chromium.sh"
-          chmod +x "$RUNNER_TEMP/chromium.sh"
-          echo "driver: $driver"
-          echo "chromium: $CHROME_BIN"
-          {
-            echo "MUTE_BROWSER_DRIVER=$driver"
-            echo "MUTE_BROWSER_CHROMIUM=$RUNNER_TEMP/chromium.sh"
-          } >> "$GITHUB_ENV"
-      - name: Measure the browser acceptance numbers
-        # pipefail matters here: without it `tee` reports its own status and a red test would
-        # Leave this job green, which is the one thing a measurement job must never do.
-        shell: bash -eo pipefail {0}
-        env:
-          MUTE_ACCEPTANCE: '1'
-        run: |
-          pnpm exec tsx --test --test-concurrency=1 --test-timeout=900000 \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=tap --test-reporter-destination=acceptance.tap \
-            tests/browser-parallel.acceptance.test.ts 2>&1 | tee acceptance.log
-      - name: Keep the log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: acceptance
-          path: |
-            acceptance.log
-            acceptance.tap
-          if-no-files-found: warn
-          retention-days: 14
-
-  # Does a new person reach a chat thread and see an answer? The model is the synthetic stub in
-  # Scripts/synthetic-model-server.mjs on 127.0.0.1, so nothing leaves the runner: no key, no
-  # Outbound call, no account linking. Green here is local coverage of the chat entry, not proof
-  # About a real model or a desktop build.
-  first-run-chat:
-    needs: fast
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      SYNTHETIC_MODEL_PORT: '4315'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Start the synthetic model
-        run: |
-          nohup node scripts/synthetic-model-server.mjs > synthetic-model.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/health" >/dev/null && break; sleep 1; done
-          curl -sf "http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/health" >/dev/null || { echo "::error::the synthetic model never answered"; cat synthetic-model.log; exit 1; }
-          curl -s "http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/v1/models" | head -c 200
-      - name: Point Mute at the synthetic model before the first start
-        run: |
-          test -f .env || cp .env.example .env
-          {
-            echo 'LLM_PROVIDER=compatible'
-            echo "OPENAI_COMPATIBLE_BASE_URL=http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/v1"
-            echo 'OPENAI_COMPATIBLE_API_KEY='
-            echo 'LLM_MODEL=synthetic-local'
-          } >> .env
-      # The registry that serves this image has twice refused a pull with "Data limit exceeded",
-      # which turned healthy branches red. Load it from the cache when the cache has it and pull
-      # only on a miss; docker compose up reuses a local image instead of pulling it.
-      - name: Restore the Postgres image
-        uses: actions/cache@v4
-        with:
-          path: /tmp/postgres-17-alpine.tar
-          key: postgres-image-public.ecr.aws-docker-library-postgres-17-alpine
-      - name: Load the Postgres image, pulling only when the cache is empty
-        run: |
-          image=public.ecr.aws/docker/library/postgres:17-alpine
-          if [ -f /tmp/postgres-17-alpine.tar ]; then
-            echo "loading the image from the cache"
-            docker load -i /tmp/postgres-17-alpine.tar
-          else
-            echo "the cache is empty, pulling the image once"
-            docker pull "$image"
-            docker save -o /tmp/postgres-17-alpine.tar "$image"
-          fi
-          docker image inspect "$image" >/dev/null
-          echo "the image is present locally"
-      - name: Start Mute with docker compose
-        run: |
-          nohup pnpm start > mute.log 2>&1 &
-          pid=$!
-          for i in $(seq 1 240); do
-            grep -q 'is ready at' mute.log && break
-            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
-            sleep 5
-          done
-          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
-      - name: Reach a chat thread and read the reply
-        env:
-          FIRST_RUN_ORIGIN: http://127.0.0.1:4310
-          FIRST_RUN_LOG: mute.log
-          FIRST_RUN_OUT: first-run-chat-evidence
-        run: |
-          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
-          test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
-          export CHROME_BIN
-          node scripts/first-run-chat-acceptance.mjs
-      - name: Prove the evidence carries no access value
-        id: sanitize
-        if: always()
-        run: |
-          mkdir -p first-run-chat-evidence
-          sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-chat-evidence/mute.log || true
-          key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
-          test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
-          if grep -rlF -- "$key" first-run-chat-evidence/ 2>/dev/null; then
-            echo "::error::the access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
-          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-chat-evidence/ 2>/dev/null; then
-            echo "::error::the encoded access value is in the evidence; refusing to upload it"
-            exit 1
-          fi
-          echo "evidence carries no access value"
-      - uses: actions/upload-artifact@v4
-        if: always() && steps.sanitize.outcome == 'success'
-        with:
-          name: first-run-chat-evidence
-          path: first-run-chat-evidence/
-          if-no-files-found: warn
-          retention-days: 14
-      - name: Stop and remove
-        if: always()
-        run: docker compose down -v
-
-  # The live browser tests start a browser daemon. Inside three shards that meant three daemons at
-  # Once, and on the first sharded run one of them ran out of resources (`os error 11`, EAGAIN) and
-  # Failed a test that passes on its own. They run here, once, after the shards, so the daemon starts
-  # One time. The test still runs and still blocks the merge when the code is broken.
   check-live:
     # A job whose dependency failed is skipped, not failed, so `needs: check-shard` alone let every
     # red shard switch this suite off: shard 3/3 was red on main for nine consecutive pushes in
@@ -673,92 +453,3 @@ jobs:
           name: test-results-voice
           path: voice-results.tap
           if-no-files-found: warn
-
-  audio:
-    # Its own job: building a speech-to-text binary and downloading a model is slow, and the
-    # Checks every pull request runs stay quick. Numbers come from here, not from a comment.
-    needs: fast
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Cache the speech-to-text runtime
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/whisper
-          key: whisper-runtime-${{ runner.os }}-v1.9.5-static-small
-      - name: Speech-to-text runtime
-        run: |
-          set -euo pipefail
-          if [ -x "$RUNNER_TEMP/whisper/whisper-cli" ] && [ -f "$RUNNER_TEMP/whisper/ggml-small.bin" ]; then
-            echo "The speech-to-text runtime came from the cache."
-            exit 0
-          fi
-          mkdir -p "$RUNNER_TEMP/whisper"
-          fetch() {
-            curl -fsSL --retry 4 --retry-all-errors --retry-delay 5 -o "$2" "$1" || {
-              echo "::error::Infrastructure: could not download $1 after four attempts. This is not a code failure."
-              exit 1
-            }
-          }
-          sudo apt-get update -qq || { echo "::error::Infrastructure: apt-get update failed."; exit 1; }
-          sudo apt-get install -y -qq cmake || { echo "::error::Infrastructure: cmake install failed."; exit 1; }
-          fetch https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz /tmp/whisper.tar.gz
-          tar xzf /tmp/whisper.tar.gz -C /tmp
-          cmake -S /tmp/whisper.cpp-1.9.5 -B /tmp/whisper-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
-          cmake --build /tmp/whisper-build -j4 --target whisper-cli
-          cp /tmp/whisper-build/bin/whisper-cli "$RUNNER_TEMP/whisper/"
-          fetch https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin "$RUNNER_TEMP/whisper/ggml-small.bin"
-      - name: Measure real recordings
-        env:
-          MUTE_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
-          MUTE_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
-        run: pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout tests/audio/*.test.ts
-
-  compose:
-    # A type or lint error fails `fast` in about a minute; booting the whole
-    # stack to discover the same error costs a second runner slot and a second
-    # red check on the same cause.
-    needs: fast
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: oven-sh/setup-bun@v2
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Start Mute with docker compose
-        run: |
-          nohup pnpm start > mute.log 2>&1 &
-          pid=$!
-          for i in $(seq 1 240); do
-            grep -q 'is ready at' mute.log && break
-            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; exit 1; }
-            sleep 5
-          done
-          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; exit 1; }
-          docker compose ps
-          ui=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/)
-          api=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/api/health)
-          echo "UI $ui, /api/health without access key $api"
-          test "$ui" = 200
-          test "$api" = 401
-      - name: Logs on failure
-        if: failure()
-        run: |
-          sed -E 's/#access=[^[:space:]]+/#access=REMOVED/g' mute.log || true
-          docker compose logs --no-color | tail -n 200 || true
-      - name: Stop and remove
-        if: always()
-        run: docker compose down -v

@@ -52,7 +52,8 @@ closed rather than spending unmeasured.
 
 ## Two rules that cost time to learn
 
-- A new skipped test breaks the build: the suite's skip ceiling is twenty and the `check-skipped`
-  job fails above it. Move a check that cannot run in CI into `scripts/` and wire it as a step that
+- A new skipped test breaks the build: the suite's skip ceiling is twenty and the `check` job
+  fails above it (it was a `check-skipped` job until 2026-12-23, when the ceiling became a step in
+  `check` so a run did not wait twice for a runner slot). Move a check that cannot run in CI into `scripts/` and wire it as a step that
   says it did not run, rather than skipping a test.
 - Never force-push a pull request branch; merge `main` into it instead.

@@ -1,0 +1,336 @@
+name: first-run
+
+# The first run as a person meets it, and the first chat thread after it. Both boot the same stack
+# with `pnpm start` and drive it in a real browser, so they share one path list and one workflow.
+#
+# They are here rather than inside `check.yml` because of what they cost and what they cannot do:
+# on run 51351656473 `first-run` held a runner slot for 459s and `first-run-chat` for 439s, and
+# neither is in `check`'s `needs`, so neither could stop that pull request merging. A docs-only or
+# desktop-only change was paying for both. Measured 2026-12-23: a pull request that touches none of
+# the paths below now asks for no job here at all.
+#
+# They are not merged into one job: `first-run` must boot with no model configured, and
+# `first-run-chat` must boot with the synthetic model in `.env` before the server reads it, so one
+# boot cannot serve both without changing what each one proves.
+#
+# What it gives up by living outside `check.yml`: `needs` does not cross workflows, so these no
+# longer wait for `fast`. A pull request that fails typecheck now boots the stack anyway and fails
+# on the same cause, which is one wasted slot on a tree that was already red.
+
+on:
+  # A dispatch is how a risky merge gets checked now instead of in the queue: fire this workflow on
+  # main and it runs the same job a pull request runs.
+  workflow_dispatch:
+  # Nightly on the merged tree. Every pull request runs this job before it merges, so what is left
+  # for main is the merge-order interaction: two changes that each passed alone. 02:17 UTC is the
+  # slot the repository's other nightlies use, off the top of the hour when everyone else's
+  # scheduled work starts.
+  schedule:
+    - cron: '17 2 * * *'
+  pull_request:
+    paths:
+      # The job boots the whole app and drives it in a browser, so every product source is an
+      # input: the server, the frame's routes and shell, the web pages, the runtime and the shared
+      # types all end up on the screen this job reads. Narrowing this to three directories would
+      # let a runtime change reach a pull request without the boot ever being observed.
+      - 'src/**'
+      - 'scripts/**'
+      - 'public/**'
+      - 'index.html'
+      - 'vite.config.ts'
+      - 'compose.yaml'
+      - 'Dockerfile.browser'
+      - 'Dockerfile.workspace'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/first-run.yml'
+
+# `issues: write` is for the nightly-red step at the end of each job: a red end-to-end run has to
+# leave something behind that outlives the run, because nothing is awake at 04:17 to read a red
+# square. Nothing else here writes to the repository.
+permissions:
+  contents: read
+  issues: write
+
+# The same shape as `check.yml`: one group per pull request so a new push cancels the run it
+# supersedes. The nightly and a dispatch are keyed on the commit instead and never cancel each
+# other, so a run that has started always finishes.
+concurrency:
+  group: first-run-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  first-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # This job types one fixed sentence and nothing else, so the free tier may use a provider
+      # Whose own site states no policy. Every other run leaves this unset, and an opt-in provider
+      # Is then never reached.
+      FREE_TIER_ALLOW_OPT_IN: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Mute with docker compose
+        run: |
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+          docker compose ps
+      # The two assertions `compose` made, here, where this job already has the same stack up
+      # from the same command. On a pull request `compose` was a second runner slot, a second
+      # pnpm install and a second queue wait to boot one more copy of this container and check
+      # two status codes. Measured on run 51351656473: 414s holding a slot before it was
+      # cancelled. Nothing it asserted is dropped: both codes are asserted here, on every pull
+      # request, against the stack this job is already driving.
+      - name: The UI answers, and the health route refuses a caller with no key
+        run: |
+          ui=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/)
+          api=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:4310/api/health)
+          echo "UI $ui, /api/health without access key $api"
+          test "$ui" = 200 || { echo "::error::the UI answered $ui, not 200"; exit 1; }
+          test "$api" = 401 || { echo "::error::/api/health answered $api with no access key, not 401"; exit 1; }
+      - name: Drive the first run in a browser
+        env:
+          FIRST_RUN_ORIGIN: http://127.0.0.1:4310
+          FIRST_RUN_LOG: mute.log
+          FIRST_RUN_OUT: first-run-evidence
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
+          export CHROME_BIN
+          pnpm exec tsx scripts/first-run-acceptance.mjs
+      - name: Collect the boot log with the access key removed
+        if: always()
+        run: |
+          mkdir -p first-run-evidence
+          sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-evidence/mute.log || true
+          grep -c 'access=' first-run-evidence/mute.log || true
+      - name: Prove the evidence carries no access value
+        id: sanitize
+        if: always()
+        run: |
+          key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
+          test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
+          if grep -rlF -- "$key" first-run-evidence/ 2>/dev/null; then
+            echo "::error::the access value is in the evidence; refusing to upload it"
+            exit 1
+          fi
+          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
+          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-evidence/ 2>/dev/null; then
+            echo "::error::the encoded access value is in the evidence; refusing to upload it"
+            exit 1
+          fi
+          echo "evidence carries no access value"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.sanitize.outcome == 'success'
+        with:
+          name: first-run-evidence
+          path: first-run-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop and remove
+        if: always()
+        run: docker compose down -v
+
+      # A red nightly has to be legible to whoever opens it in the morning, not a red square at 4am.
+      # This is the only place a merge-order bug on main announces itself, so the step says what the
+      # red means, who is meant to act on it and what to do. It runs on the nightly only: on a pull
+      # request the job's own red is the signal and this text would be wrong.
+      - name: Say what a red nightly means
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          verdict="${{ job.status }}"
+          {
+            echo "## first-run on main: $verdict"
+            echo ""
+            echo "Commit: `${{ github.sha }}`"
+            echo ""
+            if [ "$verdict" = "success" ]; then
+              echo "The merged tree still passes this end-to-end check."
+            else
+              echo "**main is broken by something the pull request runs did not see.**"
+              echo ""
+              echo "Every pull request runs this job before it merges, so a red here means two changes"
+              echo "that each passed alone do not pass together. The last merge before this run is the"
+              echo "first suspect and \`git log\` on main names the rest."
+              echo ""
+              echo "Who reads this: the merge agent, at the start of its next shift, before it merges"
+              echo "anything else. Post this run's URL in the merge channel and hold main until it is"
+              echo "green. Nobody is woken for it."
+            fi
+            echo ""
+            echo "The other end-to-end jobs are their own workflows on the same nightly: audio, acceptance and compose."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A run summary is read by whoever opens the run, and at 04:17 nobody does. An issue outlives
+      # the run and the agent that would have read it, so the failure is still there when someone
+      # looks. It closes itself on the next green nightly, because an issue nobody closes is the
+      # same as no issue after a week.
+      - name: Make a red nightly outlive this run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >
+          node --experimental-transform-types scripts/nightly-red.ts
+          --workflow "${{ github.workflow }}"
+          --job "${{ github.job }}"
+          --status "${{ job.status }}"
+          --sha "${{ github.sha }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  first-run-chat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SYNTHETIC_MODEL_PORT: '4315'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start the synthetic model
+        run: |
+          nohup node scripts/synthetic-model-server.mjs > synthetic-model.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf "http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/health" >/dev/null && break; sleep 1; done
+          curl -sf "http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/health" >/dev/null || { echo "::error::the synthetic model never answered"; cat synthetic-model.log; exit 1; }
+          curl -s "http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/v1/models" | head -c 200
+      - name: Point Mute at the synthetic model before the first start
+        run: |
+          test -f .env || cp .env.example .env
+          {
+            echo 'LLM_PROVIDER=compatible'
+            echo "OPENAI_COMPATIBLE_BASE_URL=http://127.0.0.1:${SYNTHETIC_MODEL_PORT}/v1"
+            echo 'OPENAI_COMPATIBLE_API_KEY='
+            echo 'LLM_MODEL=synthetic-local'
+          } >> .env
+      # The registry that serves this image has twice refused a pull with "Data limit exceeded",
+      # which turned healthy branches red. Load it from the cache when the cache has it and pull
+      # only on a miss; docker compose up reuses a local image instead of pulling it.
+      - name: Restore the Postgres image
+        uses: actions/cache@v4
+        with:
+          path: /tmp/postgres-17-alpine.tar
+          key: postgres-image-public.ecr.aws-docker-library-postgres-17-alpine
+      - name: Load the Postgres image, pulling only when the cache is empty
+        run: |
+          image=public.ecr.aws/docker/library/postgres:17-alpine
+          if [ -f /tmp/postgres-17-alpine.tar ]; then
+            echo "loading the image from the cache"
+            docker load -i /tmp/postgres-17-alpine.tar
+          else
+            echo "the cache is empty, pulling the image once"
+            docker pull "$image"
+            docker save -o /tmp/postgres-17-alpine.tar "$image"
+          fi
+          docker image inspect "$image" >/dev/null
+          echo "the image is present locally"
+      - name: Start Mute with docker compose
+        run: |
+          nohup pnpm start > mute.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 240); do
+            grep -q 'is ready at' mute.log && break
+            kill -0 "$pid" 2>/dev/null || { echo "::error::pnpm start exited early"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+            sleep 5
+          done
+          grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
+      - name: Reach a chat thread and read the reply
+        env:
+          FIRST_RUN_ORIGIN: http://127.0.0.1:4310
+          FIRST_RUN_LOG: mute.log
+          FIRST_RUN_OUT: first-run-chat-evidence
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
+          export CHROME_BIN
+          node scripts/first-run-chat-acceptance.mjs
+      - name: Prove the evidence carries no access value
+        id: sanitize
+        if: always()
+        run: |
+          mkdir -p first-run-chat-evidence
+          sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-chat-evidence/mute.log || true
+          key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
+          test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
+          if grep -rlF -- "$key" first-run-chat-evidence/ 2>/dev/null; then
+            echo "::error::the access value is in the evidence; refusing to upload it"
+            exit 1
+          fi
+          encoded="$(printf '%s' "$key" | node -e 'let text = ""; process.stdin.on("data", (chunk) => (text += chunk)); process.stdin.on("end", () => process.stdout.write(encodeURIComponent(text)));')"
+          if [ "$encoded" != "$key" ] && grep -rlF -- "$encoded" first-run-chat-evidence/ 2>/dev/null; then
+            echo "::error::the encoded access value is in the evidence; refusing to upload it"
+            exit 1
+          fi
+          echo "evidence carries no access value"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.sanitize.outcome == 'success'
+        with:
+          name: first-run-chat-evidence
+          path: first-run-chat-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop and remove
+        if: always()
+        run: docker compose down -v
+
+      # A red nightly has to be legible to whoever opens it in the morning, not a red square at 4am.
+      # This is the only place a merge-order bug on main announces itself, so the step says what the
+      # red means, who is meant to act on it and what to do. It runs on the nightly only: on a pull
+      # request the job's own red is the signal and this text would be wrong.
+      - name: Say what a red nightly means
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          verdict="${{ job.status }}"
+          {
+            echo "## first-run on main: $verdict"
+            echo ""
+            echo "Commit: `${{ github.sha }}`"
+            echo ""
+            if [ "$verdict" = "success" ]; then
+              echo "The merged tree still passes this end-to-end check."
+            else
+              echo "**main is broken by something the pull request runs did not see.**"
+              echo ""
+              echo "Every pull request runs this job before it merges, so a red here means two changes"
+              echo "that each passed alone do not pass together. The last merge before this run is the"
+              echo "first suspect and \`git log\` on main names the rest."
+              echo ""
+              echo "Who reads this: the merge agent, at the start of its next shift, before it merges"
+              echo "anything else. Post this run's URL in the merge channel and hold main until it is"
+              echo "green. Nobody is woken for it."
+            fi
+            echo ""
+            echo "The other end-to-end jobs are their own workflows on the same nightly: audio, acceptance and compose."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A run summary is read by whoever opens the run, and at 04:17 nobody does. An issue outlives
+      # the run and the agent that would have read it, so the failure is still there when someone
+      # looks. It closes itself on the next green nightly, because an issue nobody closes is the
+      # same as no issue after a week.
+      - name: Make a red nightly outlive this run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >
+          node --experimental-transform-types scripts/nightly-red.ts
+          --workflow "${{ github.workflow }}"
+          --job "${{ github.job }}"
+          --status "${{ job.status }}"
+          --sha "${{ github.sha }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

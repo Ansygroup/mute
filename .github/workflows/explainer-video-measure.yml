@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# A superseded measurement is not worth a runner slot: the newest push measures the newest code.
+concurrency:
+  group: explainer-video-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   measure:
     runs-on: ubuntu-latest

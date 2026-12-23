@@ -30,9 +30,12 @@ on:
 permissions:
   contents: write
 
+# A superseded pull request build is wasted work, so it cancels. A tag build never does: the tag
+# is the release, and cancelling it would leave a release with no installer. Same shape as `check`:
+# the ref on a pull request, the commit everywhere else.
 concurrency:
-  group: windows-build-${{ github.ref }}
-  cancel-in-progress: false
+  group: windows-build-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   runtime:
