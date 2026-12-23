@@ -144,6 +144,8 @@ export const approvalCases = inParts(
     const { enqueueTurn, submitUserMessage } = await import('../src/server/thread.ts');
     const phases = new Map<string, number>();
     const results = new Map<string, AgentToolResult>();
+    // DIAGNOSTIC, temporary: what the fixture actually sent to a tool, for the waitFor message.
+    const sentCalls: Array<{ name: string; action: string; args: unknown }> = [];
     const plans = new Map<
       string,
       { tool?: string; action: string; args: Record<string, unknown> }
@@ -623,6 +625,7 @@ export const approvalCases = inParts(
                           (/^(memory_|history_search|notification_preferences_)/.test(plan.action)
                             ? 'memory'
                             : 'mute'));
+                    sentCalls.push({ name, action: plan.action, args: plan.args });
                     const pending = activePlan.run(instruction, () =>
                       options.tools
                         .find((tool) => tool.name === name)!
@@ -882,7 +885,11 @@ export const approvalCases = inParts(
       for (let attempt = 0; attempt < 300; attempt++) {
         const turn = (await pool.query('SELECT status,error FROM turns WHERE id=$1', [id])).rows[0];
         if (status.split('|').includes(turn.status)) return;
-        assert.notEqual(turn.status, 'failed', turn.error);
+        assert.notEqual(
+          turn.status,
+          'failed',
+          `${turn.error} | sent: ${JSON.stringify(sentCalls.slice(-2))}`,
+        );
         await delay(20);
       }
       const turn = (await pool.query('SELECT status,error FROM turns WHERE id=$1', [id])).rows[0];
