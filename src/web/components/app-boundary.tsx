@@ -3,6 +3,7 @@ import { useSession } from '../hooks/use-session';
 import { desktopRendererReady } from '../lib/desktop';
 import { captureAnalytics } from '../lib/analytics';
 import { recordFeedbackError } from '../lib/feedback-errors';
+import { buttonVariants } from './shadcn/button';
 import { FeedbackDialog } from './feedback-lazy';
 
 class AppBoundary extends Component<
@@ -25,17 +26,14 @@ class AppBoundary extends Component<
         <main className="empty-state">
           <h1>Let’s try that again.</h1>
           <p>The workspace could not be displayed.</p>
-          <button
-            className="button button-primary button-default"
-            onClick={() => window.location.reload()}
-          >
+          <button className={buttonVariants()} onClick={() => window.location.reload()}>
             Reload Mute
           </button>
           {this.props.ownerId && (
             <>
               <button
                 ref={this.feedbackTrigger}
-                className="button button-outline button-default"
+                className={buttonVariants({ variant: 'outline' })}
                 onClick={() => this.setState({ feedbackOpen: true })}
               >
                 Report bug
