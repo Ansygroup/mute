@@ -163,3 +163,5 @@ This job never installs WSL. `desktop/runtime/windows.mjs` runs `wsl.exe --insta
 The browser, computer-use and workspace surfaces therefore stay unverified by CI. They are checked by hand on a real Windows machine, and a row belongs in the table above when that check finds something.
 | 2026-12-23T01:52Z | c316c57c | production | pass | succeeded | 3019 ms | 299452 KB | 419220 | 88.0 | turn_failed= 2 workspace_command_failed= 2 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
 | 2026-12-23T01:52Z | c316c57c | development | fail | succeeded | 3020 ms | 492944 KB | 632588 | 116.0 | failed_lines=1 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
+| 2026-12-23T09:51Z | 9172d097 | production | pass | succeeded | 5044 ms | 298536 KB | 419600 | 88.9 | browser_bridge_failed= 1 turn_failed= 1 | AMD EPYC 7763 64-Core Processor, 4 cores, 15.6 GB |
+| 2026-12-23T09:51Z | 9172d097 | development | pass | succeeded | 4037 ms | 483516 KB | 621448 | 128.0 | failed_lines=1 | AMD EPYC 7763 64-Core Processor, 4 cores, 15.6 GB |
