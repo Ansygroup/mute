@@ -106,7 +106,14 @@ function cappedText(text: string): string {
  * Measured 2026-12-09: the injected memory block was 1,587 of a 2,330-character turn message (68%),
  * and it rides on every turn. The character cap is the safety net; this is the shape.
  */
-export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryBrief['messages']) {
+/** The most of a request or an answer one recalled episode carries in the block. */
+export const episodeTextCap = 150;
+
+export function cappedMemoryItems(
+  facts: MemoryBrief['facts'],
+  messages: MemoryBrief['messages'],
+  episodes: NonNullable<MemoryBrief['episodes']> = [],
+) {
   // Facts are the knowledge a request carries, so three is the shape.
   // Messages are the conversation window and keep their own rule (`firstRequestMessages`).
   // Only their text is capped here.
@@ -124,9 +131,32 @@ export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryB
     id: message.id,
     text: cappedText(message.text),
   }));
+  // An episode travels as its citation and the two texts: the turn it was, when, and the
+  // Files it touched. The ids stay whole, because a citation that cannot be opened is a claim.
+  const keptEpisodes = episodes.slice(0, memoryMaxItems).map((episode) => ({
+    // A brief that has already been through `memoryForPrompt` may carry no `files` key, so
+    // Every reader here treats it as optional: a missing key is an empty list, never a crash.
+    id: episode.id,
+    at: episode.at,
+    ...(episode.project ? { project: episode.project } : {}),
+    asked:
+      episode.asked.length <= episodeTextCap
+        ? episode.asked
+        : `${episode.asked.slice(0, episodeTextCap - 1)}…`,
+    answered:
+      episode.answered.length <= episodeTextCap
+        ? episode.answered
+        : `${episode.answered.slice(0, episodeTextCap - 1)}…`,
+    // The key stays even when the turn touched nothing: a later reader must never find the
+    // Array missing and read `.length` of undefined.
+    files: (episode.files ?? []).slice(0, 3),
+    ...(episode.turnId ? { turn: episode.turnId } : {}),
+    ...(episode.messageId ? { message: episode.messageId } : {}),
+  }));
   return {
     facts: keptFacts as unknown as MemoryBrief['facts'],
     messages: keptMessages as unknown as MemoryBrief['messages'],
+    episodes: keptEpisodes as unknown as NonNullable<MemoryBrief['episodes']>,
   };
 }
 
@@ -134,8 +164,8 @@ export function cappedMemoryItems(facts: MemoryBrief['facts'], messages: MemoryB
 export function memoryBlockForRequest(
   brief: MemoryBrief & { alreadyInConversation?: number },
 ): string {
-  const capped = cappedMemoryItems(brief.facts ?? [], brief.messages ?? []);
-  if (!capped.facts.length && !capped.messages.length) return '';
+  const capped = cappedMemoryItems(brief.facts ?? [], brief.messages ?? [], brief.episodes ?? []);
+  if (!capped.facts.length && !capped.messages.length && !capped.episodes.length) return '';
   const budget = brief.alreadyInConversation
     ? memoryRequestJsonBudget - alreadyInConversationReserve
     : memoryRequestJsonBudget;
@@ -194,6 +224,7 @@ export function prepareSentMemory(
     `f|${createHash('sha256').update(JSON.stringify(note)).digest('base64url')}`;
   const facts = brief.facts.filter((note) => !seen.has(factKey(note)));
   const unsent = brief.messages.filter((message) => !seen.has(`m|${message.id}`));
+  const episodes = (brief.episodes ?? []).filter((episode) => !seen.has(`e|${episode.id}`));
   // The first request of a turn needs to know what the conversation is about, not to
   // Re-read ten messages. Later requests get the rest when the model asks for them, so the
   // First request carries a short window and the full text of nothing beyond it.
@@ -207,10 +238,16 @@ export function prepareSentMemory(
   // What the shape cap drops counts as omitted, exactly like evidence the session already saw.
   // The request says how much it left out.
   // What the character cap drops is simply not recorded as sent, so a later turn offers it again.
-  const omitted = brief.facts.length - facts.length + brief.messages.length - messages.length;
+  const omitted =
+    brief.facts.length -
+    facts.length +
+    brief.messages.length -
+    messages.length +
+    (brief.episodes?.length ?? 0) -
+    episodes.length;
   // The shape first (three items, 120 characters each), then the character cap.
   // The record of what was sent is decided here, so the block and the record cannot disagree.
-  const capped = cappedMemoryItems(facts, messages);
+  const capped = cappedMemoryItems(facts, messages, episodes);
   const result = memoryForPrompt(
     { ...brief, ...capped },
     omitted ? memoryRequestJsonBudget - alreadyInConversationReserve : memoryRequestJsonBudget,
@@ -222,6 +259,7 @@ export function prepareSentMemory(
     if (original) added.push(factKey(original));
   }
   for (const message of result.messages) added.push(`m|${message.id}`);
+  for (const episode of result.episodes ?? []) added.push(`e|${episode.id}`);
   return {
     brief: omitted ? { ...result, alreadyInConversation: omitted } : result,
     commit: () => {
@@ -364,6 +402,7 @@ function memoryForPrompt(brief: MemoryBrief, budget: number) {
     shortened: true,
     facts: [] as object[],
     messages: [] as object[],
+    episodes: [] as object[],
     searches: [] as object[],
   };
   const keep = (target: object[], item: object) => {
@@ -380,6 +419,22 @@ function memoryForPrompt(brief: MemoryBrief, budget: number) {
   }
   for (const message of brief.messages) {
     keep(result.messages, { id: message.id, text: message.text.slice(0, 400) });
+  }
+  for (const episode of brief.episodes ?? []) {
+    // An episode that came through `cappedMemoryItems` may have no `files` key at all: the cap
+    // Omits it when the turn touched nothing, and reading it here is what turned every turn
+    // Into "Cannot read properties of undefined (reading 'length')".
+    const files = episode.files ?? [];
+    keep(result.episodes, {
+      id: episode.id,
+      at: episode.at,
+      ...(episode.project ? { project: episode.project } : {}),
+      asked: episode.asked,
+      answered: episode.answered,
+      files: files.slice(0, 3),
+      ...(episode.turnId ? { turn: episode.turnId } : {}),
+      ...(episode.messageId ? { message: episode.messageId } : {}),
+    });
   }
   for (const search of brief.searches) keep(result.searches, search);
   return result;

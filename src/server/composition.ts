@@ -229,6 +229,7 @@ import { storedFreeTier } from './free-tier-choice.ts';
 import { createModelTraces, type ModelTraceGate } from './traces.ts';
 import { createTurnTraces } from './turn-traces.ts';
 import { createToolUsage } from './tool-usage.ts';
+import { createEpisodicMemory } from './episodic-memory.ts';
 import { runtimeAccount } from './account-profile.ts';
 import { createAccountSession } from './account.ts';
 import { connectedGmail } from '../shared/onboarding.ts';
@@ -1125,6 +1126,12 @@ async function initializeApplication(
   });
   const pendingCalls = createPendingCalls({ pool, ownerId });
   const toolUsage = createToolUsage({ pool, ownerId });
+  const episodic = createEpisodicMemory({ pool, ownerId });
+  // A process that stopped mid-turn leaves a turn with no episode. Boot fills it in, so the
+  // Record has no hole waiting for the owner's next message. It waits a few seconds first: the
+  // First turn matters more than the backfill, and a query at startup must not compete with it.
+  const backfill = setTimeout(() => void episodic.recordPending().catch(() => 0), 10_000);
+  backfill.unref?.();
   await ledger.initialize();
   await pendingCalls.initialize();
   adapters.models?.setRequestBudget?.(ledger.reserve);
@@ -1248,6 +1255,7 @@ async function initializeApplication(
       },
     },
     toolUsage,
+    episodic: { record: (turnId) => episodic.record(turnId) },
     withExecution: ledger.withExecution,
     prepareMemory: (context, execution, canContinue) =>
       ledger.withExecution(execution, () => memoryRecall.prepare(context, canContinue)),
@@ -1376,6 +1384,7 @@ async function initializeApplication(
     pool,
     ownerId,
     memory,
+    episodes: episodic,
     curator: adapters.recallCurator ? ledger.curator(adapters.recallCurator) : curator,
   });
   const writingStyle = createWritingStyleLearning({ memory, curator });
@@ -1445,6 +1454,7 @@ async function initializeApplication(
       return retireScheduleConfirmations(client, id, waitForSend);
     },
     memory,
+    episodes: episodic,
     learnedSkills,
     models: adapters.models,
     localFilesAvailable: Boolean(adapters.trash),

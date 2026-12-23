@@ -20,6 +20,28 @@ type ModelScope = 'chat' | 'schedules' | 'background' | 'schedule' | 'task';
 
 type PersonalDependencies = ScheduleDependencies & {
   memory?: MemoryService;
+  /**
+   * What Mute did, so Settings → Memory shows the work beside the notes. Read-only here: the
+   * record is written by the turn, never by this page.
+   */
+  episodes?: {
+    recall(input: { query: string; limit?: number }): Promise<{
+      episodes: Array<{
+        id: string;
+        at: string;
+        project: string;
+        asked: string;
+        answered: string;
+        tools: string[];
+        files: string[];
+        turnId: string | null;
+        messageId: string | null;
+      }>;
+      matched: 'full-text' | 'words' | 'recent';
+      totalMatches: number;
+      complete: boolean;
+    }>;
+  };
   learnedSkills?: LearnedSkills;
   models?: ReturnType<typeof createModelService>;
   localFilesAvailable?: boolean;
@@ -347,6 +369,27 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       return `${area}/${slug}`;
     };
     app.get('/api/memory', memoryView);
+    // The record of what Mute did, newest first, with the turn and message each line came from.
+    // A memory the owner cannot see is one he cannot check, so this is the same record the
+    // Request uses, read without a query.
+    app.get('/api/memory/episodes', async () => {
+      const found = await dependencies.episodes?.recall({ query: '', limit: 20 });
+      return {
+        episodes: (found?.episodes ?? []).map((episode) => ({
+          id: episode.id,
+          at: episode.at,
+          project: episode.project,
+          asked: episode.asked,
+          answered: episode.answered,
+          tools: episode.tools,
+          files: episode.files,
+          turn: episode.turnId,
+          message: episode.messageId,
+        })),
+        totalMatches: found?.totalMatches ?? 0,
+        complete: found?.complete ?? true,
+      };
+    });
     app.get('/api/memory/export', async (_request, reply) => {
       const now = new Date();
       return reply

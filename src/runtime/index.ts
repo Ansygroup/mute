@@ -406,6 +406,12 @@ export function createAgentRuntime(dependencies: {
       },
     ): void;
   };
+  /**
+   * Keeps what this turn asked, answered and touched past the session it ran in, so a later
+   * request reaches it by words instead of re-reading the history. It writes from records the
+   * turn already stored and is idempotent per turn, so a retry cannot duplicate a turn.
+   */
+  episodic?: { record(turnId: string): Promise<boolean> };
   keepWarm?(threadId: string): Promise<boolean>;
   prepareMemory?(
     context: RuntimeContext,
@@ -2510,6 +2516,10 @@ export function createAgentRuntime(dependencies: {
       } finally {
         await Promise.allSettled([...activeToolCalls]);
         activeTurns.delete(context.turnId);
+        // What this turn was, kept for the turns that come after it. It is not awaited: the
+        // Record is derived from rows the turn already wrote, so a missed write is filled by
+        // The boot sweep, and the turn must not wait on a query it does not need.
+        void Promise.resolve(dependencies.episodic?.record(context.turnId)).catch(() => {});
         if (!screened)
           await context
             .emit(

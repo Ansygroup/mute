@@ -121,6 +121,31 @@ Saves are silent: no notice appears in chat or on Telegram or WhatsApp. A note t
 A saved note never authorizes an action. For `memory_learn`, the sensitive-topic rule is a model instruction: the memory model saves sensitive topics only when they're turned on or the owner explicitly asks it to remember them, and the server checks the cited messages, not the topic.
 :::
 
+## What Mute did, kept across sessions
+
+Notes hold what the owner stated. The work itself is kept beside them: one row per finished
+turn in `memory_episodes` (Postgres, `src/server/episodic-memory.ts`), with the request, the
+answer, the tools and files the turn touched, its time, its thread, its project and the message
+ids it came from. It is written from records the turn already stored (`turns`, `messages`,
+`tool_usage`), so a row cannot claim anything the turn did not do, and the ids are the citation.
+
+Before a request, Mute searches that record and puts the relevant slice in the request:
+full-text over what was asked and answered, ranked, then packed into 1,200 characters and at
+most eight turns. The lookup is Postgres, not a model, so it costs no provider slot, and it
+searches every thread rather than the active one, so a reset conversation does not erase it.
+When no word matches, the newest turns answer, and the block says which of the three it was.
+
+- A turn that was running when the process stopped is recorded by the next owner turn
+  (`recordPending`), so a restart leaves no hole.
+- Writing the same turn twice updates its row instead of adding a second one.
+- Each recalled turn carries `turn` and `message` ids, its time, its project and the files it
+  touched, so an answer can be checked against the turn it came from.
+- A note that contradicts an existing one about the same subject is archived as superseded and
+  the replacement keeps its address, so the index holds one current note per subject.
+
+The proof is a real restart: `scripts/memory-restart-proof.mts write` records a turn in one
+process, and `... ask` in a second process returns it with its citation.
+
 ## Statuses
 
 Every entry has an origin: `stated`, `inferred` or `email`. Its status comes from the origin and the number of source messages.

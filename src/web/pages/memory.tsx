@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { MemoryEpisodes } from '../components/memory-episodes.tsx';
 import { MemorySaveNotice } from '../components/memory-save-notice.tsx';
 import {
   CalendarClock,
@@ -1701,6 +1702,7 @@ export function Memory({
           {stage && <p className="memory-hint">{stages.find((item) => item.id === stage)?.hint}</p>}
           <div className={cn('memory-layout', detail && !compact && 'has-detail')}>
             <div className="memory-list">{list}</div>
+            <MemoryEpisodes />
             {!compact && detail && <div className="memory-detail-column">{detail}</div>}
           </div>
         </>
