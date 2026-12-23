@@ -1,0 +1,107 @@
+name: windows-no-key-open
+# One question, one run: does a published installer open chat on a fresh Windows profile with no
+# Key? A locally built package from main failed that, and the published 0.10.25 was only ever
+# Driven on the keyed road, where onboarding finishes and the engine is up before chat is shown.
+# So the two results were never comparable, and this is the run that makes them comparable.
+#
+# It is deliberately not a knob on windows-build: it answers one question about one published
+# Tag, and it can be deleted once it has. It also does not touch release-verify, whose keyed
+# Drive needs the fresh profile this check consumes.
+#
+# The verdict is about the window, not about voice. A published 0.10.25 predates the one voice
+# Control, so the check is expected to fail after it reaches chat; that failure is read and
+# Named as such rather than counted against the app.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to install, for example mute-v0.10.25'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  no-key-open:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve the release tag
+        shell: pwsh
+        run: |
+          $tag = '${{ inputs.tag }}'
+          if (-not $tag) { throw 'No tag to install.' }
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Download the published installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download $env:TAG --repo '${{ github.repository }}' --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
+          Write-Host "installer bytes=$((Get-Item $installer).Length) sha256=$hash"
+      - name: Install it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
+          $appData = Join-Path $env:APPDATA 'Mute'
+          if (Test-Path $appData) { Remove-Item -Path $appData -Recurse -Force }
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
+          Write-Host "installer exited with $($setup.ExitCode)"
+          $application = Join-Path $install 'mute.exe'
+          if (-not (Test-Path $application)) { throw "The installer wrote no $application." }
+          "MUTE_APPLICATION=$application" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Open it with no key and watch what the window does
+        shell: pwsh
+        env:
+          VOICE_SMOKE_OUT: ${{ runner.temp }}/first-run-voice
+        # A failure here is evidence, not a verdict: the next step reads it and says which
+        # Failure it was. This one keeps the check's own words and its screenshot in the artifact.
+        continue-on-error: true
+        run: |
+          node scripts/first-run-voice.mjs fresh
+          Write-Host "check exited with $LASTEXITCODE"
+      - name: Say whether the published app opened chat with no key
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'first-run-voice'
+          $failure = Join-Path $out 'fresh-failure.txt'
+          if (-not (Test-Path $failure)) {
+            Write-Host 'The no-key check reached the composer, pressed the control and heard the phrase: the published app opens chat with no key.'
+            exit 0
+          }
+          $text = Get-Content -Path $failure -Raw
+          Write-Host 'What the check said:'
+          Write-Host $text
+          if ($text -match 'Could not reach chat') {
+            throw 'The published app did not open chat with no key: this is not a regression in main.'
+          }
+          Write-Host 'The app opened chat and the check failed after that, which is the voice control this build predates.'
+      - name: Show what the app wrote while it started
+        if: always()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:APPDATA 'Mute'
+          if (-not (Test-Path $root)) { Write-Host 'The app wrote nothing under %APPDATA%\Mute.'; exit 0 }
+          $logs = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
+          if (-not $logs.Count) { Write-Host 'The app wrote no .log file at all, so the main process never logged a line.' }
+          foreach ($log in $logs) {
+            Write-Host "== $($log.FullName), $($log.Length) bytes, every line:"
+            Get-Content -Path $log.FullName -ErrorAction SilentlyContinue | Write-Host
+          }
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: no-key-open-${{ inputs.tag }}
+          path: ${{ runner.temp }}/first-run-voice
+          if-no-files-found: warn
