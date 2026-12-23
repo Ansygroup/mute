@@ -4,6 +4,7 @@ import '../frame/tokens.css';
 import { Shell } from '../frame/shell';
 import { startWeb, subscribeAppEventsForHost, WebApp } from '../web/main';
 import { Talk } from '../frame/pages/talk';
+import { LiveMachine } from '../frame/live';
 import '../frame/shell.css';
 
 /* The composition root. It is the only file that knows both browser layers, and
@@ -20,7 +21,7 @@ import '../frame/shell.css';
 void startWeb().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <Shell transport={subscribeAppEventsForHost}>
+      <Shell transport={subscribeAppEventsForHost} live={<LiveMachine />}>
         {(route) => (route.path === '/talk' ? <Talk /> : <WebApp />)}
       </Shell>
     </StrictMode>,

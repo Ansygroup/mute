@@ -68,14 +68,17 @@ function navigate(path: string) {
 export function Shell({
   children,
   transport,
+  live,
 }: {
   children: (route: Route) => ReactNode;
   transport?: EventsTransport;
+  /** What the region shows when no page has claimed it: the machine. */
+  live?: ReactNode;
 }) {
   const seam = useServer(transport);
   const [path, setPath] = useState(() => window.location.pathname);
   const [indexOpen, setIndexOpen] = useState(false);
-  const [live, setLive] = useState<LiveSlot>(null);
+  const [claimed, setLive] = useState<LiveSlot>(null);
   const [guard, setGuard] = useState<Guard>(null);
   const [heldPath, setHeldPath] = useState<string | null>(null);
   const route = useMemo(() => routeFor(path), [path]);
@@ -145,6 +148,11 @@ export function Shell({
     );
   }
 
+  // A page's claim wins. Failing that, a route that allows a live region gets the
+  // node the composition root handed the shell, so the region never collapses to
+  // nothing while there is a machine to show.
+  const region = claimed ?? (route.live ? live : null);
+
   return (
     <SeamContext.Provider value={seam}>
       <LiveContext.Provider value={{ setLive }}>
@@ -170,8 +178,8 @@ export function Shell({
               </div>
             </main>
 
-            <aside className="live" data-empty={!live}>
-              {live}
+            <aside className="live" data-empty={!region}>
+              {region}
             </aside>
 
             <Voice />
