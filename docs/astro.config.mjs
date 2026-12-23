@@ -26,7 +26,7 @@ function jsxLinks(node, ctx) {
 }
 
 const baseLinks = defineMdastPlugin({
-  name: 'nod-base-links',
+  name: 'mute-base-links',
   link(node, ctx) {
     const url = withBase(node.url);
     if (url !== node.url) ctx.replaceNode(node, { ...node, url });
@@ -36,7 +36,7 @@ const baseLinks = defineMdastPlugin({
 });
 
 const scrollTables = defineHastPlugin({
-  name: 'nod-scroll-tables',
+  name: 'mute-scroll-tables',
   element: {
     filter: ['table'],
     visit(node, ctx) {
