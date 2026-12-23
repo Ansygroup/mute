@@ -90,6 +90,8 @@ export const muteActions = [
   'prepared_list',
   'prepared_update',
   'limits_update',
+  'widen_request',
+  'widen_status',
   'bug_report_draft',
   'bug_report_send',
 ] as const;
@@ -972,7 +974,7 @@ export const toolDefinitions = {
   mute: defineTool(
     toolClassifications.mute,
     'mute',
-    'Mute own settings, docs, schedules, models, usage, chat apps, limits, prepared work and bug reports. Read current values before a change, and change only the requested fields. Actions: docs_search, docs_read, prepared_list, prepared_update, models_get, model_select, schedule_create, schedule_list, schedule_update, schedule_pause, usage_get, channels_get, limits_update, bug_report_draft, bug_report_send; tool {name} returns the full guidance of one tool.',
+    'Mute own settings, docs, schedules, models, usage, chat apps, limits, prepared work and bug reports. Read current values before a change, and change only the requested fields. Actions: docs_search, docs_read, prepared_list, prepared_update, models_get, model_select, schedule_create, schedule_list, schedule_update, schedule_pause, usage_get, channels_get, limits_update, widen_request, widen_status, bug_report_draft, bug_report_send; tool {name} returns the full guidance of one tool. widen_request {section,reason} asks the owner to widen Rules, Computer use or Privacy & data, the three surfaces Mute may not change itself; widen_status {} says whether an ask was answered and what the owner said.',
     Type.Object({
       action: literals(muteActions),
       args: Type.Record(Type.String(), Type.Unknown()),

@@ -8,6 +8,7 @@ import { assertStartedByOwner as startedByOwner, type OwnedTurn } from './owner-
 import { redactSecretText } from './redaction.ts';
 import { isSelfApp } from '../shared/app-identity.ts';
 import { selfDriveAllows, selfDriveRefusal, selfDriveRefusedName } from '../shared/self-drive.ts';
+import { widenDriverRefusal } from '../shared/widen-requests.ts';
 import { selfSessionLive } from './self-session.ts';
 
 type Query = Pick<Pool, 'query'>;
@@ -340,9 +341,19 @@ function renderComputerTree(tree: Node | undefined, menuBar = false, mac = true)
 export function createComputerUse(
   pool: Pool,
   ownerId: string,
-  options: { desktop?: DesktopControl; platform?: string },
+  options: {
+    desktop?: DesktopControl;
+    platform?: string;
+    /**
+     * Whether the owner has widened a refused surface for now. The store that answers this is built
+     * after this service, because it asks this service whether the driver is in the window, so it is
+     * handed in as a function rather than as a value.
+     */
+    widened?: (section: string | null) => boolean;
+  },
 ) {
   const { desktop, platform = process.platform } = options;
+  const widened = options.widened ?? (() => false);
   const mac = platform === 'darwin';
   const identity = (app: { bundle?: string; pid?: number }) =>
     app.bundle ? `id:${appKey(app.bundle)}` : app.pid ? `pid:${app.pid}` : '';
@@ -364,6 +375,13 @@ export function createComputerUse(
    * already renders, so nothing the driver does changes which section this says.
    */
   let selfSurface: string | null = null;
+  /**
+   * When Mute last drove its own window, and how long a step counts as recent. The owner answering a
+   * widening request is refused while a driven step is this fresh, because a tap arriving then cannot
+   * be told apart from Mute's own; a few seconds later it can.
+   */
+  let drivenAt = 0;
+  const drivenLease = 30_000;
   /**
    * The pages waiting to hear that Mute asked for Settings. Mute opens Settings the way the gear
    * does rather than clicking its way across the chat surface to find it, so the driver never needs
@@ -438,8 +456,9 @@ export function createComputerUse(
     // that decide what Mute may do lives here rather than in the page, so a driver that finds
     // another way to the control still meets it.
     if (self(app)) {
-      if (!selfDriveAllows(selfSurface))
-        throw new IntegrationError(selfDriveRefusal(selfSurface), 403);
+      if (!selfDriveAllows(selfSurface) && !widened(selfSurface))
+        throw new IntegrationError(widenDriverRefusal(selfSurface), 403);
+      drivenAt = Date.now();
       return;
     }
     const rule = ruleFor(app, keptOut);
@@ -683,7 +702,8 @@ export function createComputerUse(
     if (action === 'COMPUTER_APPS') return input;
     if (action === 'COMPUTER_SETTINGS') {
       const section = String(input.section ?? 'general');
-      if (!selfDriveAllows(section)) throw new IntegrationError(selfDriveRefusal(section), 403);
+      if (!selfDriveAllows(section) && !widened(section))
+        throw new IntegrationError(widenDriverRefusal(section), 403);
       return { section };
     }
     if (action === 'COMPUTER_OPEN') {
@@ -702,7 +722,8 @@ export function createComputerUse(
     if (targeted.has(action)) {
       const found = targetOf(root, input.ref!, keptOut);
       const refused = self(found) ? selfDriveRefusedName(found.name) : null;
-      if (refused) throw new IntegrationError(selfDriveRefusal(refused), 403);
+      if (refused && !widened(refused))
+        throw new IntegrationError(widenDriverRefusal(refused), 403);
       const node = await live(found, input.ref!, signal);
       const app = await appFor(root, found.pid!, keptOut, true, signal);
       const chosen = found.menu ? undefined : (found.windowId ?? shownWindow(app)?.id);
@@ -903,7 +924,8 @@ export function createComputerUse(
     }
     if (action === 'COMPUTER_SETTINGS') {
       const section = String(prepared.section ?? 'general');
-      if (!selfDriveAllows(section)) throw new IntegrationError(selfDriveRefusal(section), 403);
+      if (!selfDriveAllows(section) && !widened(section))
+        throw new IntegrationError(widenDriverRefusal(section), 403);
       return async () => {
         for (const waiting of selfOpen) waiting(section);
         return { opening: section };
@@ -1129,8 +1151,8 @@ export function createComputerUse(
         .safeParse(request.body);
       if (!input.success)
         return reply.code(400).send({ error: 'Name the settings section to open.' });
-      if (!selfDriveAllows(input.data.section))
-        return reply.code(403).send({ error: selfDriveRefusal(input.data.section) });
+      if (!selfDriveAllows(input.data.section) && !widened(input.data.section))
+        return reply.code(403).send({ error: widenDriverRefusal(input.data.section) });
       for (const waiting of selfOpen) waiting(input.data.section);
       return { opening: input.data.section };
     });
@@ -1180,6 +1202,14 @@ export function createComputerUse(
 
   return {
     available: Boolean(desktop),
+    /**
+     * Whether Mute drove its own window moments ago.
+     *
+     * The widening store reads this to refuse a decision that arrives while Mute could be the one
+     * tapping it. It is a lease rather than a flag because the same page is the owner's: Settings
+     * being open says nothing about who is using it, and a driven step a moment ago says a lot.
+     */
+    selfDrivenRecently: (now = Date.now()) => now - drivenAt < drivenLease,
     prepare,
     needsCheck,
     checked,

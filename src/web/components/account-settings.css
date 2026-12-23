@@ -87,6 +87,79 @@
   border-radius: 50%;
   background: var(--accent);
 }
+/*
+ * A widening request is a card, not loose text in a settings panel: it is asking a question and it has
+ * to look like something that wants an answer. It carries none of the `account-region` class on
+ * purpose: that brings its own padding, a bottom border, and a `:first-of-type` rule that zeroes the
+ * top padding, which is how the card's border ended up running through its own heading.
+ *
+ * The background is the inset surface rather than the plain one, because the settings page itself is
+ * the plain one: a white card on a white page is a border and nothing else.
+ */
+.widen-request-card {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 16px);
+  background: var(--surface-subtle);
+}
+/*
+ * The heading reads first, because the question is who is asking before it is what it would change.
+ * It is deliberately heavier than the body it introduces, and the consequence below it is still the
+ * largest body text on the card.
+ */
+.widen-request-heading {
+  margin: 0 0 6px;
+  color: var(--foreground);
+  font-size: var(--text-body, 16px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+/*
+ * The consequence of a widening is the thing being agreed to, so it is the most readable line on the
+ * card: body size at full foreground, above the quiet hints that say who asked and how long it lasts.
+ */
+.widen-request-consequence {
+  margin: 8px 0;
+  color: var(--foreground);
+  font-size: var(--text-body, 16px);
+  line-height: 1.5;
+  font-weight: 500;
+}
+/*
+ * Approve and Decline sit side by side at the same size, because the thumb must not land on the side
+ * that widens a limit just because that side is bigger. They differ in colour, not in weight.
+ */
+.widen-request-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+}
+/*
+ * The card's padding is equal top and bottom, and its last child must not add a margin that eats into
+ * the bottom one: with the buttons' own margin below them, the card read bottom-heavy.
+ */
+.widen-request-card > :last-child {
+  margin-bottom: 0;
+}
+/*
+ * A surface Mute has asked to widen. It is deliberately not the unsaved-changes dot: that one means
+ * "you have work to keep", this one means "someone is waiting for an answer", and one dot doing both
+ * jobs teaches the owner to ignore it. A ring in the warning colour reads as different at a glance,
+ * including to somebody who cannot separate the two hues.
+ */
+.settings-ask-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin-left: auto;
+  border: 2px solid var(--warning, #c2410c);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
 .settings-back.button {
   justify-content: flex-start;
   gap: 10px;
