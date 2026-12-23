@@ -52,6 +52,9 @@ const schemas = {
   COMPUTER_TYPE: z.object({ ref, text: z.string().min(1).max(10_000) }).strict(),
   COMPUTER_KEY: z.object({ pid, window, keys: z.string().min(1).max(40) }).strict(),
   COMPUTER_KEEP_OUT: z.object({ bundle: z.string().trim().min(1).max(200) }).strict(),
+  COMPUTER_SETTINGS: z
+    .object({ section: z.string().trim().min(1).max(40).default('general') })
+    .strict(),
 };
 type Action = keyof typeof schemas;
 const observing = new Set<Action>([
@@ -678,6 +681,11 @@ export function createComputerUse(
     const { root, keptOut } = await ready(turn);
     const input = validate(action, args);
     if (action === 'COMPUTER_APPS') return input;
+    if (action === 'COMPUTER_SETTINGS') {
+      if (!selfDriveAllows(input.section))
+        throw new IntegrationError(selfDriveRefusal(input.section), 403);
+      return { section: input.section };
+    }
     if (action === 'COMPUTER_OPEN') {
       const app =
         (await running(signal)).find((item) => sameApp(item, { bundle: input.bundle })) ??
@@ -892,6 +900,14 @@ export function createComputerUse(
           };
         }),
       });
+    }
+    if (action === 'COMPUTER_SETTINGS') {
+      const section = String(prepared.section ?? 'general');
+      if (!selfDriveAllows(section)) throw new IntegrationError(selfDriveRefusal(section), 403);
+      return async () => {
+        for (const waiting of selfOpen) waiting(section);
+        return { opening: section };
+      };
     }
     if (action === 'COMPUTER_OPEN') {
       const target = prepared.app!;
