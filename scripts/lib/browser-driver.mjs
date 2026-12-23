@@ -421,23 +421,36 @@ export async function openBrowser({
   }
 
   // Walk onboarding until the page satisfies the condition, keeping the steps it passed through.
+  // Every read and every press is written to the job log as it happens, because a walk that hangs
+  // inside one CDP call otherwise reports nothing at all: run 51378616849 spent forty seconds on
+  // the welcome step and the log could not say whether it had pressed anything or where it stuck.
   async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20 }) {
     const deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
+    const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
     while (Date.now() < deadline) {
+      note('reading the step');
       const step = await onboardingStep();
-      if (steps.at(-1) !== step) steps.push(step);
+      if (steps.at(-1) !== step) {
+        steps.push(step);
+        note(`step ${JSON.stringify(step)}`);
+      }
+      note('asking whether the page is where we want it');
       if (await until(step)) return { reached: true, steps, presses };
       if (presses.length >= maxPresses) break;
+      note('pressing onward');
       const label = await pressOnward();
       if (!label) {
+        note(`no onward control on step ${JSON.stringify(step)}`);
         await new Promise((resolve) => setTimeout(resolve, 250));
         continue;
       }
       presses.push({ step, label });
+      note(`pressed ${JSON.stringify(label)} on step ${JSON.stringify(step)}`);
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
+    note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
     return { reached: false, steps, presses };
   }
 
