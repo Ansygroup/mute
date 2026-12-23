@@ -173,7 +173,19 @@ jobs:
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
   check-skipped:
+    # The same shape as the old check-live gate: three test jobs in `needs`, so one red shard
+    # skipped the ceiling and it was never measured on a red run. It now runs regardless.
+    #
+    # It does not fail when a suite is missing, and that is deliberate: the missing suite is
+    # already red and named by the rollup, and a second red for one cause teaches people to
+    # ignore reds. It says which one is missing, so the ceiling is never quietly partial.
+    #
+    # Known and deferred: the ceiling counts three of five suites today. The sum below reads
+    # shards/*/test-results.tap, and the live and voice artifacts are named live-results.tap and
+    # voice-results.tap, so their skips are not in it. Turning those two on without a measured
+    # baseline would put a number nobody has ever taken in front of a merge gate.
     needs: [check-shard, check-live, check-voice]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -181,11 +193,24 @@ jobs:
         with:
           pattern: test-results-*
           path: shards
+      - name: Name any suite that did not report
+        run: |
+          for entry in \
+            test-results-1/test-results.tap \
+            test-results-2/test-results.tap \
+            test-results-3/test-results.tap \
+            test-results-live/live-results.tap \
+            test-results-voice/voice-results.tap; do
+            [ -f "shards/$entry" ] || echo "::notice::no results from ${entry%%/*}, so its skipped count is not in this ceiling"
+          done
       - name: Add up the skipped tests
         env:
           MAX_SKIPPED: '20'
         run: |
-          skipped=$(cat shards/*/test-results.tap | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
+          # No shard tap at all is not an error here: the step above has already named what is
+          # missing, and the run is red for that reason. A ceiling that cannot be measured must
+          # not invent a second failure.
+          skipped=$(cat shards/*/test-results.tap 2>/dev/null | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
           echo "skipped across the shards: $skipped (limit $MAX_SKIPPED)"
           if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
 
@@ -486,7 +511,18 @@ jobs:
   # Failed a test that passes on its own. They run here, once, after the shards, so the daemon starts
   # One time. The test still runs and still blocks the merge when the code is broken.
   check-live:
-    needs: check-shard
+    # A job whose dependency failed is skipped, not failed, so `needs: check-shard` alone let every
+    # red shard switch this suite off: shard 3/3 was red on main for nine consecutive pushes in
+    # December 2026 and these tests ran zero times. `always()` is what holds it now: whatever
+    # check-shard concludes, this job starts, and the ordering stays so the browser daemon still
+    # starts once. The one dependency left is `fast`, because a type error stops every test job
+    # here and the rollup names it.
+    #
+    # The rule: a job may wait for a producer, never for a verdict. The soak legs and the Windows
+    # installer wait for artifacts they consume; this job waited for three shards to pass and
+    # consumed nothing, so a red shard could only silence it.
+    needs: [fast, check-shard]
+    if: always() && needs.fast.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
