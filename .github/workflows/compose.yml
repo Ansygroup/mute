@@ -11,9 +11,15 @@ name: compose
 # was already running.
 
 on:
+  # A dispatch is how a risky merge gets checked now instead of in the queue: fire this workflow on
+  # main and it runs the same job a pull request runs.
   workflow_dispatch:
-  push:
-    branches: [main]
+  # Nightly on the merged tree. Every pull request runs this job before it merges, so what is left
+  # for main is the merge-order interaction: two changes that each passed alone. 02:17 UTC is the
+  # slot the repository's other nightlies use, off the top of the hour when everyone else's
+  # scheduled work starts.
+  schedule:
+    - cron: '17 2 * * *'
   pull_request:
     paths:
       - 'compose.yaml'
@@ -32,7 +38,8 @@ permissions:
   contents: read
 
 # The same shape as `check.yml`: one group per pull request so a new push cancels the run it
-# supersedes, one group per commit on main so a merged commit's own run always finishes.
+# supersedes. The nightly and a dispatch are keyed on the commit instead and never cancel each
+# other, so a run that has started always finishes.
 concurrency:
   group: compose-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -74,3 +81,33 @@ jobs:
       - name: Stop and remove
         if: always()
         run: docker compose down -v
+
+      # A red nightly has to be legible to whoever opens it in the morning, not a red square at 4am.
+      # This is the only place a merge-order bug on main announces itself, so the step says what the
+      # red means, who is meant to act on it and what to do. It runs on the nightly only: on a pull
+      # request the job's own red is the signal and this text would be wrong.
+      - name: Say what a red nightly means
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          verdict="${{ job.status }}"
+          {
+            echo "## compose on main: $verdict"
+            echo ""
+            echo "Commit: `${{ github.sha }}`"
+            echo ""
+            if [ "$verdict" = "success" ]; then
+              echo "The merged tree still passes this end-to-end check."
+            else
+              echo "**main is broken by something the pull request runs did not see.**"
+              echo ""
+              echo "Every pull request runs this job before it merges, so a red here means two changes"
+              echo "that each passed alone do not pass together. The last merge before this run is the"
+              echo "first suspect and \`git log\` on main names the rest."
+              echo ""
+              echo "Who reads this: the merge agent, at the start of its next shift, before it merges"
+              echo "anything else. Post this run's URL in the merge channel and hold main until it is"
+              echo "green. Nobody is woken for it."
+            fi
+            echo ""
+            echo "The other end-to-end jobs are their own workflows on the same nightly: first-run (which carries first-run-chat), audio and acceptance."
+          } >> "$GITHUB_STEP_SUMMARY"

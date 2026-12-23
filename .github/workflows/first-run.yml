@@ -18,9 +18,15 @@ name: first-run
 # on the same cause, which is one wasted slot on a tree that was already red.
 
 on:
+  # A dispatch is how a risky merge gets checked now instead of in the queue: fire this workflow on
+  # main and it runs the same job a pull request runs.
   workflow_dispatch:
-  push:
-    branches: [main]
+  # Nightly on the merged tree. Every pull request runs this job before it merges, so what is left
+  # for main is the merge-order interaction: two changes that each passed alone. 02:17 UTC is the
+  # slot the repository's other nightlies use, off the top of the hour when everyone else's
+  # scheduled work starts.
+  schedule:
+    - cron: '17 2 * * *'
   pull_request:
     paths:
       # The job boots the whole app and drives it in a browser, so every product source is an
@@ -43,7 +49,8 @@ permissions:
   contents: read
 
 # The same shape as `check.yml`: one group per pull request so a new push cancels the run it
-# supersedes, one group per commit on main so a merged commit's own run always finishes.
+# supersedes. The nightly and a dispatch are keyed on the commit instead and never cancel each
+# other, so a run that has started always finishes.
 concurrency:
   group: first-run-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -132,11 +139,35 @@ jobs:
         if: always()
         run: docker compose down -v
 
-  # The two numbers that need a real browser are gated behind MUTE_ACCEPTANCE=1, and a gate nobody
-  # Opens is a number nobody measures. This job opens it: the runner carries Chrome, so the
-  # Per-project profile isolation and the parallel-browser ratio are both measured here, in one
-  # Log, on every push. It is deliberately absent from the `check` rollup until it has been green
-  # Once; a job that has never passed cannot be a merge condition.
+      # A red nightly has to be legible to whoever opens it in the morning, not a red square at 4am.
+      # This is the only place a merge-order bug on main announces itself, so the step says what the
+      # red means, who is meant to act on it and what to do. It runs on the nightly only: on a pull
+      # request the job's own red is the signal and this text would be wrong.
+      - name: Say what a red nightly means
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          verdict="${{ job.status }}"
+          {
+            echo "## first-run on main: $verdict"
+            echo ""
+            echo "Commit: `${{ github.sha }}`"
+            echo ""
+            if [ "$verdict" = "success" ]; then
+              echo "The merged tree still passes this end-to-end check."
+            else
+              echo "**main is broken by something the pull request runs did not see.**"
+              echo ""
+              echo "Every pull request runs this job before it merges, so a red here means two changes"
+              echo "that each passed alone do not pass together. The last merge before this run is the"
+              echo "first suspect and \`git log\` on main names the rest."
+              echo ""
+              echo "Who reads this: the merge agent, at the start of its next shift, before it merges"
+              echo "anything else. Post this run's URL in the merge channel and hold main until it is"
+              echo "green. Nobody is woken for it."
+            fi
+            echo ""
+            echo "The other end-to-end jobs are their own workflows on the same nightly: audio, acceptance and compose."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   first-run-chat:
     runs-on: ubuntu-latest
@@ -236,7 +267,32 @@ jobs:
         if: always()
         run: docker compose down -v
 
-  # The live browser tests start a browser daemon. Inside three shards that meant three daemons at
-  # Once, and on the first sharded run one of them ran out of resources (`os error 11`, EAGAIN) and
-  # Failed a test that passes on its own. They run here, once, after the shards, so the daemon starts
-  # One time. The test still runs and still blocks the merge when the code is broken.
+      # A red nightly has to be legible to whoever opens it in the morning, not a red square at 4am.
+      # This is the only place a merge-order bug on main announces itself, so the step says what the
+      # red means, who is meant to act on it and what to do. It runs on the nightly only: on a pull
+      # request the job's own red is the signal and this text would be wrong.
+      - name: Say what a red nightly means
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          verdict="${{ job.status }}"
+          {
+            echo "## first-run on main: $verdict"
+            echo ""
+            echo "Commit: `${{ github.sha }}`"
+            echo ""
+            if [ "$verdict" = "success" ]; then
+              echo "The merged tree still passes this end-to-end check."
+            else
+              echo "**main is broken by something the pull request runs did not see.**"
+              echo ""
+              echo "Every pull request runs this job before it merges, so a red here means two changes"
+              echo "that each passed alone do not pass together. The last merge before this run is the"
+              echo "first suspect and \`git log\` on main names the rest."
+              echo ""
+              echo "Who reads this: the merge agent, at the start of its next shift, before it merges"
+              echo "anything else. Post this run's URL in the merge channel and hold main until it is"
+              echo "green. Nobody is woken for it."
+            fi
+            echo ""
+            echo "The other end-to-end jobs are their own workflows on the same nightly: audio, acceptance and compose."
+          } >> "$GITHUB_STEP_SUMMARY"
