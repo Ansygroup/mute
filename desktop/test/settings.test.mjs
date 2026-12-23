@@ -70,44 +70,44 @@ import {
 } from '../../src/shared/startup-feedback-facts.mjs';
 
 test('setup resources cannot read other origins or local files', () => {
-  assert.equal(setupResource('nod-setup://app/index.html?firstSetup=true'), 'index.html');
-  assert.equal(setupResource('nod-setup://app/setup.js'), 'setup.js');
+  assert.equal(setupResource('mute-setup://app/index.html?firstSetup=true'), 'index.html');
+  assert.equal(setupResource('mute-setup://app/setup.js'), 'setup.js');
   for (const value of [
     undefined,
     'file:///etc/passwd',
     'https://app/index.html',
-    'nod-setup://other/index.html',
-    'nod-setup://app:123/index.html',
-    'nod-setup://user@app/index.html',
-    'nod-setup://app/../../etc/passwd',
-    'nod-setup://app/%2fetc%2fpasswd',
-    'nod-setup://app/index.html/extra',
-    'nod-setup://app/package.json',
+    'mute-setup://other/index.html',
+    'mute-setup://app:123/index.html',
+    'mute-setup://user@app/index.html',
+    'mute-setup://app/../../etc/passwd',
+    'mute-setup://app/%2fetc%2fpasswd',
+    'mute-setup://app/index.html/extra',
+    'mute-setup://app/package.json',
   ])
     assert.equal(setupResource(value), undefined);
 });
 
 test('external app links can only open named screens without action data', () => {
   for (const path of Object.keys(appPages))
-    assert.equal(appOpenPath(`nod://open${path}`, appPages), path);
+    assert.equal(appOpenPath(`mute://open${path}`, appPages), path);
   const prepared = `/prepared/${randomUUID()}`;
-  assert.equal(appOpenPath(`nod://open${prepared}`, appPages), prepared);
+  assert.equal(appOpenPath(`mute://open${prepared}`, appPages), prepared);
   for (const value of [
     undefined,
     'https://example.test/settings/models',
-    'nod://other/settings/models',
-    'nod://open/settings/models?key=synthetic',
-    'nod://open/settings/models#synthetic',
-    'nod://open/settings/unknown',
-    'nod://open/api/account',
-    'nod://open/trust?add=card',
-    'nod://open/settings/../apps',
-    'nod://open/credentials/request-id',
-    'nod://open@evil.test/apps',
-    'nod://open/prepared/not-an-id',
-    `nod://open${prepared}?action=send`,
-    `nod://open${prepared}#secret`,
-    `nod://open${prepared}/../apps`,
+    'mute://other/settings/models',
+    'mute://open/settings/models?key=synthetic',
+    'mute://open/settings/models#synthetic',
+    'mute://open/settings/unknown',
+    'mute://open/api/account',
+    'mute://open/trust?add=card',
+    'mute://open/settings/../apps',
+    'mute://open/credentials/request-id',
+    'mute://open@evil.test/apps',
+    'mute://open/prepared/not-an-id',
+    `mute://open${prepared}?action=send`,
+    `mute://open${prepared}#secret`,
+    `mute://open${prepared}/../apps`,
   ])
     assert.equal(appOpenPath(value, appPages), null);
 });
@@ -398,7 +398,7 @@ test('a failed computer leaves the engine running and is retried only on an expl
     onRuntime: (value) => runtimes.push(value),
   });
   const failure = Object.assign(new Error('Synthetic computer failure'), {
-    code: 'NOD_WSL_REQUIRED',
+    code: 'MUTE_WSL_REQUIRED',
   });
   const warming = lifecycle.warmup();
   await new Promise(setImmediate);
@@ -449,7 +449,7 @@ test('a pending data move holds the engine until the computer moves it, and a fa
     onRuntimeStatus: () => {},
   });
   const failure = Object.assign(new Error('Synthetic move failure'), {
-    code: 'NOD_DATABASE_MOVE_FAILED',
+    code: 'MUTE_DATABASE_MOVE_FAILED',
   });
   const first = lifecycle.start();
   await new Promise(setImmediate);
@@ -801,7 +801,7 @@ async function runningDesktop(
         ? Promise.resolve(JSON.stringify(updateResume))
         : buildMetadata && file === fileURLToPath(new URL('../package.json', import.meta.url))
           ? Promise.resolve(nativeMetadataRead()).then(() =>
-              JSON.stringify({ nodBuild: buildMetadata }),
+              JSON.stringify({ muteBuild: buildMetadata }),
             )
           : readFile(file, ...args),
     open: openFile,
@@ -948,7 +948,7 @@ async function runningDesktop(
         };
         if (reportReady)
           setImmediate(() =>
-            child.emit('message', { type: 'nod-ready', port: Number(options.env.PORT) }),
+            child.emit('message', { type: 'mute-ready', port: Number(options.env.PORT) }),
           );
         children.push(child);
         return child;
@@ -1251,12 +1251,12 @@ test('the normal engine uses the release boundary for analytics during first set
         );
         assert.ok(
           f.children.every(
-            (child) => child.environment.NOD_ANALYTICS_ENVIRONMENT === scenario.expected,
+            (child) => child.environment.MUTE_ANALYTICS_ENVIRONMENT === scenario.expected,
           ),
         );
         if (scenario.buildMetadata.testProfile)
           assert.ok(
-            f.children.every((child) => child.environment.NOD_ANALYTICS_ENABLED === 'false'),
+            f.children.every((child) => child.environment.MUTE_ANALYTICS_ENABLED === 'false'),
           );
       } finally {
         await f.close();
@@ -1282,7 +1282,7 @@ test('fresh packaged Welcome captures one bounded opening and preserves an uncer
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
-          environment: { NOD_ANALYTICS_ENABLED: 'true' },
+          environment: { MUTE_ANALYTICS_ENABLED: 'true' },
           nativeAnalyticsResponse: accepted
             ? undefined
             : async () => {
@@ -1410,7 +1410,7 @@ test('opting out on Welcome stops later startup path events', async (t) => {
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
-    environment: { NOD_ANALYTICS_ENABLED: 'true' },
+    environment: { MUTE_ANALYTICS_ENABLED: 'true' },
   });
   try {
     await f.launch();
@@ -1449,14 +1449,14 @@ test('native local setup observes early runtime failure and recovery without pri
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
-    environment: { NOD_ANALYTICS_ENABLED: 'true' },
+    environment: { MUTE_ANALYTICS_ENABLED: 'true' },
     prepareRuntime: async ({ onStatus }) => {
       onStatus({ stage: privateText, message: privateText, progress: 0.1 });
       if (++attempts === 1)
         throw Object.assign(
           new Error(privateText, {
             cause: Object.assign(new Error(privateText), {
-              code: 'NOD_COMPUTER_REGISTRATION_MISSING',
+              code: 'MUTE_COMPUTER_REGISTRATION_MISSING',
             }),
           }),
           {
@@ -1498,7 +1498,7 @@ test('native local setup observes early runtime failure and recovery without pri
     assert.equal(observations()[0].properties.runtime_status, 'failed');
     assert.equal(observations()[0].properties.startup_status, 'ready');
     assert.equal(observations()[0].properties.setup_available, true);
-    assert.equal(observations()[0].properties.failure_code, 'NOD_COMPUTER_REGISTRATION_MISSING');
+    assert.equal(observations()[0].properties.failure_code, 'MUTE_COMPUTER_REGISTRATION_MISSING');
     assert.equal(observations()[0].properties.failure_step, 'wsl');
     assert.equal(observations()[0].properties.failure_class, 'Error');
     assert.equal(observations()[0].properties.failure_exit_code, 125);
@@ -1585,7 +1585,7 @@ test('queued native local setup observations stop after consent or path changes 
         packaged: true,
         buildMetadata: { release: true },
         version: '0.1.17',
-        environment: { NOD_ANALYTICS_ENABLED: action === 'disabled' ? 'false' : 'true' },
+        environment: { MUTE_ANALYTICS_ENABLED: action === 'disabled' ? 'false' : 'true' },
         nativeMetadataRead: () => {
           if (!hold) return;
           loading.resolve();
@@ -1648,7 +1648,7 @@ test(
             packaged: true,
             buildMetadata: { release: true },
             version: '0.1.17',
-            environment: { NOD_ANALYTICS_ENABLED: 'true' },
+            environment: { MUTE_ANALYTICS_ENABLED: 'true' },
             existingProfileRoot: event === 'startup_path_selected',
             nativeMetadataRead: () => {
               if (++metadataReads === 1) return;
@@ -1708,7 +1708,7 @@ test('a later local choice replaces an earlier remote startup path under the sam
     packaged: true,
     buildMetadata: { release: true },
     version: '0.1.17',
-    environment: { NOD_ANALYTICS_ENABLED: 'true' },
+    environment: { MUTE_ANALYTICS_ENABLED: 'true' },
   };
   const first = await runningDesktop(t, async () => Response.json({ ok: true }), options);
   let distinctId;
@@ -1788,10 +1788,10 @@ test('a later local choice replaces an earlier remote startup path under the sam
 
 test('native first open waits for consent on disabled and returning profiles', async (t) => {
   for (const scenario of [
-    { name: 'disabled', environment: { NOD_ANALYTICS_ENABLED: 'false' } },
+    { name: 'disabled', environment: { MUTE_ANALYTICS_ENABLED: 'false' } },
     {
       name: 'injected ID',
-      environment: { NOD_ANALYTICS_ENABLED: 'true', NOD_ANALYTICS_ID: randomUUID() },
+      environment: { MUTE_ANALYTICS_ENABLED: 'true', MUTE_ANALYTICS_ID: randomUUID() },
     },
     { name: 'prior profile root', existingProfileRoot: true },
     {
@@ -1816,7 +1816,7 @@ test('native first open waits for consent on disabled and returning profiles', a
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
-          environment: { NOD_ANALYTICS_ENABLED: 'true' },
+          environment: { MUTE_ANALYTICS_ENABLED: 'true' },
           ...scenario,
         },
       );
@@ -1872,7 +1872,7 @@ test('a packaged release sends no analytics without the opt-in', async (t) => {
       f.children.map((child) => child.kind),
       ['engine'],
     );
-    assert.ok(f.children.every((child) => child.environment.NOD_ANALYTICS_ENABLED === 'false'));
+    assert.ok(f.children.every((child) => child.environment.MUTE_ANALYTICS_ENABLED === 'false'));
   } finally {
     await f.close();
   }
@@ -1888,7 +1888,7 @@ test('a first Windows setup without disk space offers another folder and retries
     openDialog: async () => ({ canceled: false, filePaths: [chosen] }),
     prepareRuntime: async () => {
       throw Object.assign(new Error('Synthetic full drive'), {
-        code: ++attempts === 3 ? 'NOD_WSL_REQUIRED' : 'NOD_COMPUTER_STORAGE_FULL',
+        code: ++attempts === 3 ? 'MUTE_WSL_REQUIRED' : 'MUTE_COMPUTER_STORAGE_FULL',
       });
     },
   });
@@ -1937,7 +1937,7 @@ test('Windows prerequisite recovery keeps the WSL cause and installer failures i
     allowStart: true,
     reveal: (path) => revealed.push(path),
     prepareRuntime: async () => {
-      throw Object.assign(new Error(cause), { code: 'NOD_WSL_REQUIRED', details });
+      throw Object.assign(new Error(cause), { code: 'MUTE_WSL_REQUIRED', details });
     },
   });
   try {
@@ -1970,7 +1970,7 @@ test('Windows prerequisite recovery keeps the WSL cause and installer failures i
     assert.equal(log.includes(homedir()), false);
     assert.equal(f.status().runtime.message, cause);
     assert.ok(f.status().runtime.details.includes(details));
-    assert.ok(f.status().runtime.details.includes('NOD_WSL_REQUIRED'));
+    assert.ok(f.status().runtime.details.includes('MUTE_WSL_REQUIRED'));
     assert.ok(f.status().runtime.details.includes(`Error: ${cause}`));
     const installation = Object.assign(new Error('Synthetic WSL install failure'), {
       code: 'EACCES',
@@ -2082,7 +2082,7 @@ test('local selection shows startup progress and hands off to app onboarding bef
       let warmups = 0;
       let publish;
       let saved = { usageData: true, continued: false };
-      page.window.nodDesktop = {
+      page.window.muteDesktop = {
         onStatus(listener) {
           publish = listener;
         },
@@ -2230,7 +2230,7 @@ test('native startup recovery keeps current status and serializes retry, prerequ
       let publish;
       const calls = [];
       let imports = 0;
-      page.window.nodDesktop = {
+      page.window.muteDesktop = {
         onStatus(listener) {
           publish = listener;
         },
@@ -2355,7 +2355,7 @@ test('native startup preserves saved metadata failures until retry without repla
         getSettings: { welcome: { usageData: false, continued: true, acknowledged: true } },
         getPreferences: { theme: 'light' },
       };
-      page.window.nodDesktop = {
+      page.window.muteDesktop = {
         onStatus(listener) {
           publish = listener;
         },
@@ -2563,7 +2563,7 @@ test('native onboarding starts one normal backend once the database opens and ke
       f.windows.some((window) => window.url),
       false,
     );
-    engine.emit('message', { type: 'nod-ready', port: Number(engine.port) });
+    engine.emit('message', { type: 'mute-ready', port: Number(engine.port) });
     await opening;
     assert.equal(f.status().engineReady, true);
     assert.equal(f.status().phase, 'ready');
@@ -2587,7 +2587,7 @@ test('native onboarding starts one normal backend once the database opens and ke
     });
     assert.equal(
       (await f.headers(request(`${origin}/api/session`))).requestHeaders['x-nod-desktop-token'],
-      engine.environment.NOD_DESKTOP_AUTH_TOKEN,
+      engine.environment.MUTE_DESKTOP_AUTH_TOKEN,
     );
     for (const details of [
       request(`${origin}/api/session`, { webContentsId: -1 }),
@@ -2733,7 +2733,7 @@ test('app links wait for the owned renderer and open only a named screen', async
     readyRenderers: false,
   });
   try {
-    f.openLink('nod://open/settings/models');
+    f.openLink('mute://open/settings/models');
     const window = f.windows.at(-1);
     await new Promise(setImmediate);
     assert.equal(
@@ -2745,10 +2745,10 @@ test('app links wait for the owned renderer and open only a named screen', async
       window.sent.filter(([name]) => name === 'nod:navigate'),
       [['nod:navigate', '/settings/models']],
     );
-    f.openLink('nod://open/trust?add=card');
+    f.openLink('mute://open/trust?add=card');
     f.showEngine();
     assert.equal(window.sent.filter(([name]) => name === 'nod:navigate').length, 1);
-    f.openLink('nod://open/channels');
+    f.openLink('mute://open/channels');
     assert.deepEqual(window.sent.at(-1), ['nod:navigate', '/channels']);
   } finally {
     f.crash();
@@ -3089,7 +3089,7 @@ test('completed upgrades retain settings and only explicit replay repeats onboar
           f.children.map((child) => child.kind),
           ['engine'],
         );
-        assert.equal(f.children.at(-1).environment.NOD_DESKTOP_LEGACY_INTEGRATION, undefined);
+        assert.equal(f.children.at(-1).environment.MUTE_DESKTOP_LEGACY_INTEGRATION, undefined);
         if (initialState === 'replay')
           assert.ok(f.windows.some((window) => window.url?.endsWith('/onboarding?replay=1')));
         else
@@ -3368,7 +3368,7 @@ test('partial onboarding restart keeps acknowledged consent and normal app progr
     assert.equal(new URL(window.url).pathname, '/onboarding');
     assert.equal(new URL(window.url).searchParams.get('welcome'), 'complete');
     assert.equal((await next.storage.store.get()).welcome.acknowledged, true);
-    next.openLink('nod://open/settings/models');
+    next.openLink('mute://open/settings/models');
     assert.equal(
       window.sent.some(([name]) => name === 'nod:navigate'),
       false,
@@ -3484,7 +3484,7 @@ test('a computer failure keeps the app open and an explicit retry sends the read
     prepareRuntime: async () => {
       if (++attempts === 1)
         throw Object.assign(new Error('Synthetic browser startup failure'), {
-          code: 'NOD_CONTAINER_STOPPED',
+          code: 'MUTE_CONTAINER_STOPPED',
         });
       return { environment };
     },
@@ -3506,7 +3506,7 @@ test('a computer failure keeps the app open and an explicit retry sends the read
     assert.deepEqual(states(), [
       {
         type: 'nod-runtime',
-        error: { code: 'NOD_CONTAINER_STOPPED', message: 'Synthetic browser startup failure' },
+        error: { code: 'MUTE_CONTAINER_STOPPED', message: 'Synthetic browser startup failure' },
       },
     ]);
     assert.equal(f.windows[0].isDestroyed(), true);
@@ -3678,7 +3678,7 @@ test('native upgrades preserve the existing settings and vault through successfu
           interval: 10,
         });
         assert.equal(f.status().phase, 'ready');
-        assert.equal(f.children[0].environment.NOD_VAULT_KEY, environment.NOD_VAULT_KEY);
+        assert.equal(f.children[0].environment.MUTE_VAULT_KEY, environment.MUTE_VAULT_KEY);
         assert.deepEqual(JSON.parse(JSON.stringify(f.children[0].sent)), [
           failed
             ? { type: 'nod-runtime', error: { message: 'Synthetic browser startup failure' } }
@@ -4005,9 +4005,9 @@ test(
               allowStart: true,
               packaged: scenario.packaged,
               environment: (path) => ({
-                NOD_COMPOSIO_PROXY_URL: scenario.url,
+                MUTE_COMPOSIO_PROXY_URL: scenario.url,
                 COMPOSIO_API_KEY: 'synthetic-inherited-project-key',
-                ...(scenario.isolated ? { NOD_DESKTOP_USER_DATA: join(path, 'isolated') } : {}),
+                ...(scenario.isolated ? { MUTE_DESKTOP_USER_DATA: join(path, 'isolated') } : {}),
               }),
             },
           );
@@ -4016,10 +4016,10 @@ test(
           const environment = f.children[0].environment;
           const allowed = scenario.isolated && !scenario.packaged;
           assert.equal(environment.COMPOSIO_API_KEY, undefined);
-          assert.equal(environment.NOD_COMPOSIO_PROXY_URL, allowed ? scenario.url : undefined);
-          assert.equal(Boolean(environment.NOD_DESKTOP_USER_DATA), Boolean(allowed));
+          assert.equal(environment.MUTE_COMPOSIO_PROXY_URL, allowed ? scenario.url : undefined);
+          assert.equal(Boolean(environment.MUTE_DESKTOP_USER_DATA), Boolean(allowed));
           assert.equal(
-            environment.NOD_DATA_ROOT,
+            environment.MUTE_DATA_ROOT,
             allowed
               ? join(dirname(f.storage.path), 'isolated', 'profiles', 'local')
               : join(dirname(f.storage.path), 'nod', 'profiles', 'local'),
@@ -4077,7 +4077,7 @@ test(
                   ...environment,
                   DOTENV_CONFIG_PATH: join(dirname(f.storage.path), 'absent.env'),
                   COMPOSIO_BASE_URL: 'https://backend.composio.dev',
-                  NOD_ANALYTICS_ENABLED: 'false',
+                  MUTE_ANALYTICS_ENABLED: 'false',
                 },
                 timeout: 20_000,
                 maxBuffer: 128 * 1024,
@@ -4095,8 +4095,8 @@ test(
     await assert.rejects(
       runningDesktop(t, () => assert.fail('No engine should launch.'), {
         environment: () => ({
-          NOD_DESKTOP_USER_DATA: 'relative-profile',
-          NOD_COMPOSIO_PROXY_URL: 'http://127.0.0.1:8787',
+          MUTE_DESKTOP_USER_DATA: 'relative-profile',
+          MUTE_COMPOSIO_PROXY_URL: 'http://127.0.0.1:8787',
         }),
       }),
       /profile path must be absolute/,
@@ -4329,7 +4329,7 @@ test('native settings reject foreign windows, subframes, AI credentials, and web
     () => assert.fail('Settings must not make an engine request.'),
     { platform: 'win32' },
   );
-  const { NOD_VAULT_KEY: vaultKey } = await f.storage.store.environment();
+  const { MUTE_VAULT_KEY: vaultKey } = await f.storage.store.environment();
   assert.ok(vaultKey);
   f.showEngine();
   const window = f.windows.at(-1);
@@ -4848,7 +4848,7 @@ test('a background service that keeps reporting startup steps gets time for each
       }
       if (scenario === 'progressing') {
         await report('listening', 110_000);
-        child.emit('message', { type: 'nod-ready', port: Number(child.port) });
+        child.emit('message', { type: 'mute-ready', port: Number(child.port) });
       }
       const status = await prepared;
       const log = await readFile(join(f.profileRoot, 'logs/startup.log'), 'utf8');
@@ -4934,7 +4934,7 @@ test('a failed backend launch preserves saved setup and one retry starts one rep
     for (let attempt = 0; f.children.length < 2 && attempt < 100; attempt++)
       await new Promise((accept) => setTimeout(accept, 10));
     assert.equal(f.children.length, 2);
-    f.children[1].emit('message', { type: 'nod-ready', port: Number(f.children[1].port) });
+    f.children[1].emit('message', { type: 'mute-ready', port: Number(f.children[1].port) });
     await retried;
     assert.equal(f.children.length, 2);
     assert.equal(f.status().phase, 'ready');
@@ -5037,17 +5037,17 @@ test('the computer stays awake only while the local engine reports running work'
   f.crash();
   assert.equal((await f.prepare()).phase, 'ready');
   const [engine] = f.children;
-  engine.emit('message', { type: 'nod-working', working: 'yes' });
+  engine.emit('message', { type: 'mute-working', working: 'yes' });
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), ['prevent-app-suspension']);
-  engine.emit('message', { type: 'nod-working', working: false });
+  engine.emit('message', { type: 'mute-working', working: false });
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   engine.emit('exit', 1);
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), []);
 });
 
@@ -5056,9 +5056,9 @@ test('a malformed working message does not release the computer', async (t) => {
   f.crash();
   assert.equal((await f.prepare()).phase, 'ready');
   const [engine] = f.children;
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   for (const working of ['yes', 0, null, undefined])
-    engine.emit('message', { type: 'nod-working', working });
+    engine.emit('message', { type: 'mute-working', working });
   assert.deepEqual(f.awake(), ['prevent-app-suspension']);
 });
 
@@ -5067,11 +5067,11 @@ test('quitting releases the computer at once and a late working message cannot t
   f.crash();
   assert.equal((await f.prepare()).phase, 'ready');
   const [engine] = f.children;
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), ['prevent-app-suspension']);
   const quitting = f.quit(async () => {});
   assert.deepEqual(f.awake(), []);
-  engine.emit('message', { type: 'nod-working', working: true });
+  engine.emit('message', { type: 'mute-working', working: true });
   assert.deepEqual(f.awake(), []);
   f.crash();
   await quitting;
@@ -5116,9 +5116,9 @@ test('the computer stays awake for an upcoming run or phone channel only on powe
       await f.handlers.get('nod:preferences:save')(event, { keepAwake: false });
       assert.equal((await f.storage.reopen().get()).keepAwake, false);
       awake(false);
-      f.children[0].emit('message', { type: 'nod-working', working: true });
+      f.children[0].emit('message', { type: 'mute-working', working: true });
       awake(true);
-      f.children[0].emit('message', { type: 'nod-working', working: false });
+      f.children[0].emit('message', { type: 'mute-working', working: false });
       await f.handlers.get('nod:preferences:save')(event, { keepAwake: true });
       awake(true);
       const quitting = f.quit(async () => {});
@@ -5462,7 +5462,7 @@ test('verified server connections use the desktop ID and require both sharing ga
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
-          environment: { NOD_ANALYTICS_ENABLED: 'true' },
+          environment: { MUTE_ANALYTICS_ENABLED: 'true' },
           prepareRuntime: () => assert.fail('A remote client must not prepare a local runtime.'),
         },
       );
@@ -5578,7 +5578,7 @@ test('server consent changes during native capture suppress a verified connectio
           packaged: true,
           buildMetadata: { release: true },
           version: '0.1.17',
-          environment: { NOD_ANALYTICS_ENABLED: 'true' },
+          environment: { MUTE_ANALYTICS_ENABLED: 'true' },
           prepareRuntime: () => assert.fail('A remote client must not prepare a local runtime.'),
           nativeMetadataRead: () => {
             if (!capturePending) return;
@@ -5656,7 +5656,7 @@ test('the remote desktop starts without a local runtime and fences tokens to its
     assert.equal(f.status().phase, 'ready');
     const window = f.windows.at(-1);
     assert.equal(window.url, url);
-    assert.match(window.options.webPreferences.partition, /^persist:nod-server-/);
+    assert.match(window.options.webPreferences.partition, /^persist:mute-server-/);
     assert.equal(requests[0].options.headers.Authorization, `Bearer ${token}`);
     assert.equal(requests[0].options.redirect, 'manual');
     const frame = window.webContents.mainFrame;
@@ -5756,7 +5756,7 @@ test('the remote desktop starts without a local runtime and fences tokens to its
     };
     assert.equal((await f.headers(request)).requestHeaders.Authorization, `Bearer ${token}`);
     const prepared = `/prepared/${randomUUID()}`;
-    f.openLink(`nod://open${prepared}`);
+    f.openLink(`mute://open${prepared}`);
     assert.deepEqual(window.sent.at(-1), ['nod:navigate', prepared]);
     frame.url = `${url}${prepared}`;
     const preparedRequest = { ...request, url: `${url}/api${prepared}` };
@@ -5803,7 +5803,7 @@ test('the remote desktop starts without a local runtime and fences tokens to its
 });
 
 test('server connections trust private CAs without accepting invalid certificates', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-server-tls-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-server-tls-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const defaults = getCACertificates('default');
   t.after(() => setDefaultCACertificates(defaults));
@@ -6147,7 +6147,7 @@ test('remote setup remains visible and navigable while the encrypted server toke
       if (channel === 'nod:status') statusListener?.(value);
       if (channel === 'nod:preferences') preferencesListener?.(value);
     };
-    page.window.nodDesktop = {
+    page.window.muteDesktop = {
       ready: () => invoke('nod:renderer-ready'),
       status: () => invoke('nod:status'),
       getSettings: () => invoke('nod:settings:get'),
@@ -6232,7 +6232,7 @@ test('server token recovery distinguishes a locked store from unreadable ciphert
       await assert.rejects(storedProfile.store.connection(), (error) => {
         assert.equal(
           error.code,
-          failure === 'ciphertext' ? 'NOD_SERVER_TOKEN_UNAVAILABLE' : 'NOD_KEY_STORE_UNAVAILABLE',
+          failure === 'ciphertext' ? 'MUTE_SERVER_TOKEN_UNAVAILABLE' : 'MUTE_KEY_STORE_UNAVAILABLE',
         );
         if (failure === 'locked') assert.match(error.message, /Unlock your Mac keychain/);
         return true;
@@ -6394,18 +6394,18 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createSettingsStore } from ${JSON.stringify(new URL('../main/settings.mjs', import.meta.url).href)};
 import { sealVaultValue, openVaultValue } from ${JSON.stringify(pathToFileURL(vault).href)};
-app.setPath('userData', process.env.NOD_STORAGE_TEST_USER_DATA);
+app.setPath('userData', process.env.MUTE_STORAGE_TEST_USER_DATA);
 app.whenReady().then(async () => {
   assert.equal(safeStorage.isEncryptionAvailable(), true);
-  const profile = process.env.NOD_STORAGE_TEST_PROFILE;
+  const profile = process.env.MUTE_STORAGE_TEST_PROFILE;
   const settingsPath = join(profile, 'settings.json');
   const store = createSettingsStore(settingsPath, safeStorage);
   if (process.argv.at(-1) === 'write') {
     await store.save({ notifications: true, launchAtLogin: true, onboardingPreferenceStep: 'complete' });
     await store.save({notifications:false});
   }
-  const { NOD_VAULT_KEY } = await store.environment();
-  const key = Buffer.from(NOD_VAULT_KEY, 'base64');
+  const { MUTE_VAULT_KEY } = await store.environment();
+  const key = Buffer.from(MUTE_VAULT_KEY, 'base64');
   const binding = ['synthetic-owner', 'synthetic-account'];
   const secret = 'synthetic-private-provider-key';
   const ciphertextPath = join(profile, 'vault');
@@ -6415,9 +6415,9 @@ app.whenReady().then(async () => {
   assert.equal(openVaultValue(key, binding, ciphertext), secret);
   assert.throws(() => openVaultValue(key, ['different-owner', binding[1]], ciphertext));
   const settings = await readFile(settingsPath);
-  assert.equal(settings.includes(NOD_VAULT_KEY), false);
+  assert.equal(settings.includes(MUTE_VAULT_KEY), false);
   assert.equal(ciphertext.includes(secret), false);
-  process.stdout.write('NOD_STORAGE_RESULT=' + JSON.stringify({
+  process.stdout.write('MUTE_STORAGE_RESULT=' + JSON.stringify({
     keyHash: createHash('sha256').update(key).digest('hex'),
     settingsHash: createHash('sha256').update(settings).digest('hex'),
     preferences: await store.get(),
@@ -6431,8 +6431,8 @@ app.whenReady().then(async () => {
     );
     const environment = {
       ...process.env,
-      NOD_STORAGE_TEST_PROFILE: profile,
-      NOD_STORAGE_TEST_USER_DATA: join(directory, 'electron'),
+      MUTE_STORAGE_TEST_PROFILE: profile,
+      MUTE_STORAGE_TEST_USER_DATA: join(directory, 'electron'),
     };
     delete environment.ELECTRON_RUN_AS_NODE;
     const execute = (file, args, env = environment) =>
@@ -6449,7 +6449,7 @@ app.whenReady().then(async () => {
     const { default: electron } = await import('../node_modules/electron/index.js');
     const run = async (mode) => {
       const output = await execute(electron, [script, mode]);
-      const result = output.match(/NOD_STORAGE_RESULT=([^\r\n]+)/);
+      const result = output.match(/MUTE_STORAGE_RESULT=([^\r\n]+)/);
       assert.ok(result, 'The Electron process must return its storage receipt.');
       return JSON.parse(result[1]);
     };
@@ -6491,9 +6491,9 @@ app.whenReady().then(async () => {
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
 $owner = $identity.User.Value
 $expected = @($owner, 'S-1-5-18', 'S-1-5-32-544')
-$results = foreach ($path in @($env:NOD_STORAGE_TEST_PROFILE, (Join-Path $env:NOD_STORAGE_TEST_PROFILE 'settings.json'), (Join-Path $env:NOD_STORAGE_TEST_PROFILE 'vault'))) {
+$results = foreach ($path in @($env:MUTE_STORAGE_TEST_PROFILE, (Join-Path $env:MUTE_STORAGE_TEST_PROFILE 'settings.json'), (Join-Path $env:MUTE_STORAGE_TEST_PROFILE 'vault'))) {
   $acl = Get-Acl -LiteralPath $path
-  $expectedOwner = if ($path -eq $env:NOD_STORAGE_TEST_PROFILE) { $owner } else { $identity.Owner.Value }
+  $expectedOwner = if ($path -eq $env:MUTE_STORAGE_TEST_PROFILE) { $owner } else { $identity.Owner.Value }
   $rules = @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
   [pscustomobject]@{
     private = ($rules.Count -eq 3 -and @($rules | Where-Object { $_.IdentityReference.Value -notin $expected -or $_.AccessControlType -ne 'Allow' -or $_.FileSystemRights -ne 'FullControl' }).Count -eq 0)
@@ -6503,7 +6503,7 @@ $results = foreach ($path in @($env:NOD_STORAGE_TEST_PROFILE, (Join-Path $env:NO
 }
 ConvertTo-Json -InputObject @($results) -Compress`,
         ],
-        { ...windowsEnvironment(), NOD_STORAGE_TEST_PROFILE: profile },
+        { ...windowsEnvironment(), MUTE_STORAGE_TEST_PROFILE: profile },
       ),
     );
     assert.equal(acl.length, 3);
@@ -6641,7 +6641,7 @@ test('macOS settings migrate each key from the previous app name without changin
         );
       };
       original.secrets.vaultKey = legacy(
-        failure === 'invalid-value' ? 'invalid key' : environment.NOD_VAULT_KEY,
+        failure === 'invalid-value' ? 'invalid key' : environment.MUTE_VAULT_KEY,
       );
       await writeFile(f.path, JSON.stringify(original));
       const before = await readFile(f.path, 'utf8');
@@ -6652,7 +6652,7 @@ test('macOS settings migrate each key from the previous app name without changin
           reads++;
           if (failure === 'denied')
             throw Object.assign(new Error('Synthetic denial'), {
-              code: 'NOD_KEY_STORE_UNAVAILABLE',
+              code: 'MUTE_KEY_STORE_UNAVAILABLE',
             });
           return Buffer.from(`${failure === 'wrong-key' ? 'wrong' : password}\n`);
         },
@@ -6666,9 +6666,9 @@ test('macOS settings migrate each key from the previous app name without changin
           original.secrets.serverToken = legacy(token);
           await writeFile(f.path, JSON.stringify(original));
           const denied = createSettingsStore(f.path, encryption, 'darwin');
-          await assert.rejects(denied.connection(), { code: 'NOD_KEY_STORE_UNAVAILABLE' });
+          await assert.rejects(denied.connection(), { code: 'MUTE_KEY_STORE_UNAVAILABLE' });
           assert.deepEqual(JSON.parse(await readFile(f.path, 'utf8')), original);
-          await assert.rejects(denied.connection(), { code: 'NOD_KEY_STORE_UNAVAILABLE' });
+          await assert.rejects(denied.connection(), { code: 'MUTE_KEY_STORE_UNAVAILABLE' });
           assert.ok(reads >= 2);
         }
         return;
@@ -6777,7 +6777,7 @@ test('native onboarding replay keeps server recovery reachable without restartin
         t.after(() => page.window.close());
         page.window.matchMedia = () => ({ matches: false });
         const invoke = async (name) => f.handlers.get(name)(eventFor(window));
-        page.window.nodDesktop = {
+        page.window.muteDesktop = {
           ready: () => invoke('nod:renderer-ready'),
           getPreferences: () => invoke('nod:preferences:get'),
           getConnection: () => invoke('nod:connection:get'),
@@ -6921,7 +6921,7 @@ test('unavailable or plaintext key stores refuse secret persistence and decrypti
         await assert.rejects(store.environment());
         await assert.rejects(fresh.saveConnection(connection));
         await assert.rejects(store.connection(), (error) => {
-          assert.equal(error.code, 'NOD_KEY_STORE_UNAVAILABLE');
+          assert.equal(error.code, 'MUTE_KEY_STORE_UNAVAILABLE');
           assert.match(error.message, /Unlock/);
           return true;
         });
@@ -6976,17 +6976,17 @@ test('a keyless installation creates one persistent encrypted vault across concu
   const f = await fixture(t);
   assert.equal(Object.hasOwn(await f.store.get(), 'hasComposioKey'), false);
   const environments = await Promise.all(Array.from({ length: 8 }, () => f.store.environment()));
-  const vault = environments[0].NOD_VAULT_KEY;
+  const vault = environments[0].MUTE_VAULT_KEY;
   assert.equal(Buffer.from(vault, 'base64').length, 32);
-  for (const environment of environments) assert.deepEqual(environment, { NOD_VAULT_KEY: vault });
-  assert.equal((await f.reopen().environment()).NOD_VAULT_KEY, vault);
+  for (const environment of environments) assert.deepEqual(environment, { MUTE_VAULT_KEY: vault });
+  assert.equal((await f.reopen().environment()).MUTE_VAULT_KEY, vault);
   assert.ok(!(await readFile(f.path, 'utf8')).includes(vault));
   await f.store.save({
     notifications: true,
     launchAtLogin: true,
     onboardingPreferenceStep: 'complete',
   });
-  assert.equal((await f.store.environment()).NOD_VAULT_KEY, vault);
+  assert.equal((await f.store.environment()).MUTE_VAULT_KEY, vault);
 });
 
 test('settings withhold completion when temporary bytes fail to persist', async (t) => {
@@ -7269,7 +7269,7 @@ test('engine preload exposes no credential reveal and withholds privileged IPC e
 });
 
 async function chatReadFixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-chat-read-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-chat-read-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, 'positions.json');
   const identity = { ownerId: randomUUID() };
@@ -10268,7 +10268,7 @@ test('the update notice shows failure recovery and keeps newer status after a la
   const dismissals = [];
   let downloads = 0;
   let listener;
-  page.window.nodDesktop = {
+  page.window.muteDesktop = {
     updateStatus: () => initial.promise,
     onUpdateStatus: (receive) => {
       listener = receive;
@@ -10498,7 +10498,7 @@ async function onboardingClient(bridge) {
     globalName: 'onboardingClient',
     write: false,
   });
-  const context = { window: { nodDesktop: bridge } };
+  const context = { window: { muteDesktop: bridge } };
   runInNewContext((await onboardingClientBuild).outputFiles[0].text, context);
   return context.onboardingClient;
 }
@@ -12258,7 +12258,7 @@ test('startup bug reports open without the engine and refuse other renderer fram
   const f = await runningDesktop(t, async () => assert.fail('The failed engine is not needed.'), {
     initialState: 'idle',
     environment: {
-      NOD_FEEDBACK_TOKEN: 'synthetic-feedback-token',
+      MUTE_FEEDBACK_TOKEN: 'synthetic-feedback-token',
       OPENAI_API_KEY: 'synthetic-model-key',
     },
     startupFeedbackAction: async (message) => {
@@ -12294,7 +12294,7 @@ test('startup bug reports open without the engine and refuse other renderer fram
   assert.equal((await action(event, 'context')).recipient, 'n8n');
   assert.equal(f.children.length, 0);
   assert.equal(f.helpers.length, 1);
-  assert.equal(f.helpers[0].options.env.NOD_FEEDBACK_TOKEN, 'synthetic-feedback-token');
+  assert.equal(f.helpers[0].options.env.MUTE_FEEDBACK_TOKEN, 'synthetic-feedback-token');
   assert.equal(f.helpers[0].options.env.OPENAI_API_KEY, undefined);
   assert.equal(f.helpers[0].options.stdio, 'ignore');
   assert.deepEqual(
@@ -12379,7 +12379,7 @@ test('the built startup report form requires exact review and keeps uncertain se
   const reportId = randomUUID();
   let statusValue = { submissionId: reportId, status: 'submitted' };
   const opening = deferred();
-  page.window.nodDesktop = {
+  page.window.muteDesktop = {
     ready: async () => {},
     onStatus() {},
     onPreferences() {},
@@ -12796,7 +12796,7 @@ test('startup report helper keeps prose out of facts and returns bounded local f
     .replace(/^import[\s\S]*?;\n/gm, '')
     .replace(/^const \{[^\n]+\} = await import\('[^']+'\);\n/gm, '');
   await runInNewContext(`(async () => { ${source} })()`, {
-    process: { env: { NOD_FEEDBACK_TOKEN: secret }, parentPort: port },
+    process: { env: { MUTE_FEEDBACK_TOKEN: secret }, parentPort: port },
     register() {},
     trustSystemCertificates() {},
     StartupFeedbackError,
@@ -13002,18 +13002,18 @@ test('startup status hides environment credentials before preparation errors and
   for (const [label, key, value, secret] of [
     [
       'feedback',
-      'NOD_FEEDBACK_TOKEN',
+      'MUTE_FEEDBACK_TOKEN',
       'synthetic-held-collector-secret',
       'synthetic-held-collector-secret',
     ],
-    ['traces', 'NOD_TRACES_TOKEN', 'synthetic-held-traces-secret', 'synthetic-held-traces-secret'],
+    ['traces', 'MUTE_TRACES_TOKEN', 'synthetic-held-traces-secret', 'synthetic-held-traces-secret'],
     [
       'provider',
       'AWS_BEARER_TOKEN_BEDROCK',
       'synthetic-held-provider-secret',
       'synthetic-held-provider-secret',
     ],
-    ['short credential', 'NOD_FEEDBACK_TOKEN', 'k7X', 'k7X'],
+    ['short credential', 'MUTE_FEEDBACK_TOKEN', 'k7X', 'k7X'],
     [
       'database password',
       'DATABASE_URL',

@@ -22,15 +22,15 @@ export function unrestrictedSettings(
   env: Record<string, string | undefined> = process.env,
 ): UnrestrictedSettings {
   return Object.freeze({
-    enabled: env.NOD_UNRESTRICTED === '1',
+    enabled: env.MUTE_UNRESTRICTED === '1',
     selfReviewIntervalMinutes: bounded(
-      env.NOD_SELF_REVIEW_INTERVAL_MINUTES,
+      env.MUTE_SELF_REVIEW_INTERVAL_MINUTES,
       unrestrictedDefaults.selfReviewIntervalMinutes,
       30,
       10_080,
     ),
     selfReviewMaxTurnsPerDay: bounded(
-      env.NOD_SELF_REVIEW_MAX_TURNS_PER_DAY,
+      env.MUTE_SELF_REVIEW_MAX_TURNS_PER_DAY,
       unrestrictedDefaults.selfReviewMaxTurnsPerDay,
       1,
       48,
@@ -38,7 +38,7 @@ export function unrestrictedSettings(
   });
 }
 
-export const unrestrictedQuote = 'Unrestricted mode is on (NOD_UNRESTRICTED=1).';
+export const unrestrictedQuote = 'Unrestricted mode is on (MUTE_UNRESTRICTED=1).';
 
 export type RelaxedAnswer =
   | { run: true; source: string; unrestricted: true }

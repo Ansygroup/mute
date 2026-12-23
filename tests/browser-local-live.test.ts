@@ -25,7 +25,7 @@ import { browserNamespace, localBridgeProcess } from '../src/providers/container
 import { startContainerBrowserWorker } from '../src/providers/container-browser/worker.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const executable = process.env.NOD_TEST_BROWSER_EXECUTABLE;
+const executable = process.env.MUTE_TEST_BROWSER_EXECUTABLE;
 const noBrowser = executable
   ? false
   : 'no Chrome or Chromium is installed, so there is nothing to drive';
@@ -148,11 +148,11 @@ test(
           viewport: { width: 1356, height: 900 },
         }),
     });
-    const previous = process.env.NOD_BROWSER_SOCKET;
-    process.env.NOD_BROWSER_SOCKET = socketPath;
+    const previous = process.env.MUTE_BROWSER_SOCKET;
+    process.env.MUTE_BROWSER_SOCKET = socketPath;
     const launched: { command: string; args: string[]; socket: string | undefined }[] = [];
     const launch = (command: string, args: string[], options: SpawnOptionsWithoutStdio) => {
-      launched.push({ command, args, socket: options.env?.NOD_BROWSER_SOCKET });
+      launched.push({ command, args, socket: options.env?.MUTE_BROWSER_SOCKET });
       // The image builds /app/bridge.mjs and starts it by that path. The bundle built above is the
       // Same file at a path this machine can write, so the argument is the only thing replaced.
       const replaced = args.map((argument) => (argument === '/app/bridge.mjs' ? bundle : argument));
@@ -195,8 +195,8 @@ test(
       );
     } finally {
       process_.kill('SIGKILL');
-      if (previous === undefined) delete process.env.NOD_BROWSER_SOCKET;
-      else process.env.NOD_BROWSER_SOCKET = previous;
+      if (previous === undefined) delete process.env.MUTE_BROWSER_SOCKET;
+      else process.env.MUTE_BROWSER_SOCKET = previous;
       await worker.close();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await rm(directory, { recursive: true, force: true });

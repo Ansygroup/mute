@@ -44,7 +44,7 @@ function silentWav(seconds = 1, rate = 16000) {
 }
 
 test('local voice provider transcribes and synthesizes via configured binaries', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-local-voice-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const piper = join(root, 'piper');
   const whisper = join(root, 'whisper-cli');
@@ -97,10 +97,10 @@ test('local voice provider reports unconfigured without binaries', async () => {
   assert.equal(provider.configured, false);
   assert.equal(provider.transcriptionConfigured, false);
   assert.deepEqual(provider.voices, []);
-  await assert.rejects(provider.synthesize('hi'), { message: /NOD_PIPER_BIN/ });
+  await assert.rejects(provider.synthesize('hi'), { message: /MUTE_PIPER_BIN/ });
   await assert.rejects(
     provider.transcribe!({ bytes: wavBytes([1, 2]), mimeType: 'audio/wav', name: 'a.wav' }),
-    { message: /NOD_WHISPER_CPP_BIN/ },
+    { message: /MUTE_WHISPER_CPP_BIN/ },
   );
 });
 
@@ -125,7 +125,7 @@ async function waitForPid(pidFile: string) {
 }
 
 test('a cancelled local run is killed before the promise settles', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-cancel-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-local-voice-cancel-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const { piper, voice, pidFile } = await stallingPiper(root);
   const provider = createLocalVoiceProvider({ piperBin: piper, piperVoice: voice });
@@ -139,7 +139,7 @@ test('a cancelled local run is killed before the promise settles', async (t) => 
 });
 
 test('a local run past its timeout is killed the same way', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-timeout-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-local-voice-timeout-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const { piper, voice, pidFile } = await stallingPiper(root);
   const provider = createLocalVoiceProvider({ piperBin: piper, piperVoice: voice, timeoutMs: 200 });
@@ -150,7 +150,7 @@ test('a local run past its timeout is killed the same way', async (t) => {
 });
 
 test('a cancelled local run leaves no pipe of the killed process open', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-local-voice-pipes-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-local-voice-pipes-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const { piper, voice, pidFile } = await stallingPiper(root);
   const provider = createLocalVoiceProvider({ piperBin: piper, piperVoice: voice });

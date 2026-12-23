@@ -23,11 +23,11 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node docs/src/content/docs ./docs/src/content/docs
 COPY --chown=node:node deployment/self-host/healthcheck.mjs ./healthcheck.mjs
 COPY --chown=node:node scripts/supervise.mjs ./supervise.mjs
-RUN mkdir -p /var/lib/nod/workspaces && chown -R node:node /var/lib/nod
+RUN mkdir -p /var/lib/mute/workspaces && chown -R node:node /var/lib/mute
 USER node
 ENV NODE_ENV=production
-ENV NOD_ENVIRONMENT=production
-ENV NOD_DATA_ROOT=/var/lib/nod
-ENV NOD_HOST=0.0.0.0
+ENV MUTE_ENVIRONMENT=production
+ENV MUTE_DATA_ROOT=/var/lib/mute
+ENV MUTE_HOST=0.0.0.0
 EXPOSE 4310
 CMD ["node", "supervise.mjs", "node", "--import", "tsx", "src/server/index.ts"]

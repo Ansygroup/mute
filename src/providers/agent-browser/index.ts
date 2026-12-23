@@ -352,8 +352,8 @@ export function createAgentBrowserComputer(options: {
   const screens = createScreenStore(runtimeRoot);
   const screenStatuses = new Map<string, ReturnType<NonNullable<Computer['screenStatus']>>>();
   const namespace = `sk-${createHash('sha256').update(runtimeRoot).digest('hex').slice(0, 12)}`;
-  const uploadRoot = resolve('/tmp/nod-browser-uploads', namespace);
-  const cacheRoot = resolve('/tmp/nod-browser-cache', namespace);
+  const uploadRoot = resolve('/tmp/mute-browser-uploads', namespace);
+  const cacheRoot = resolve('/tmp/mute-browser-cache', namespace);
   const internalPaths = new RegExp(
     `(?:${[runtimeRoot, uploadRoot, cacheRoot].map((path) => path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})[^\\s'"]*`,
     'g',

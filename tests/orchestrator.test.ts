@@ -230,5 +230,5 @@ test('every task is reported once, in the order it was given', async () => {
 
 test('the orchestrator stays off unless the deployment turns it on', () => {
   assert.equal(orchestratorEnabled({}), false);
-  assert.equal(orchestratorEnabled({ NOD_ORCHESTRATOR: 'on' }), true);
+  assert.equal(orchestratorEnabled({ MUTE_ORCHESTRATOR: 'on' }), true);
 });

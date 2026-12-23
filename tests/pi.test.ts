@@ -2736,7 +2736,7 @@ test('Pi sessions use native tools on the sandbox workspace plus Mute tools', as
 // Local Pi sessions: rebase, dangling tool calls, restore.
 
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-local-pi-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-local-pi-'));
   return {
     directory,
     threadId: randomUUID(),
@@ -3560,7 +3560,7 @@ test('a task that ends without sending anything is asked once for its result', a
 });
 
 test("a task checks the owner's latest language once before its final message", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-task-language-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-task-language-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let refusals: string[] = [];
   const runtime = createAgentRuntime({
@@ -3757,7 +3757,7 @@ test('a reply quotes only the owner message it names, never a guessed one', asyn
 });
 
 test('task handoff shows only the start message unless a steered request needs an answer', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-task-handoff-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-task-handoff-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const acknowledgement =
     "On it! I'll review your synthetic inbox, flag anything urgent, and save reply drafts. Nothing gets sent without your OK.";
@@ -4117,8 +4117,8 @@ test('decision routing uses the selected connection and never sends subscription
   });
   const { createDefaultAdapters } = await import('../src/server/composition.ts');
   const adapters = createDefaultAdapters({
-    NOD_FEEDBACK_ENABLED: 'false',
-    NOD_VAULT_KEY: Buffer.alloc(32, 7).toString('base64'),
+    MUTE_FEEDBACK_ENABLED: 'false',
+    MUTE_VAULT_KEY: Buffer.alloc(32, 7).toString('base64'),
   });
   const models = adapters.models!;
   models.setRequestBudget(async () => async () => {});
@@ -4192,7 +4192,7 @@ test('decision routing uses the selected connection and never sends subscription
   ]);
   const overridden = createDefaultAdapters({
     TYPESAFE_API_KEY: 'fixture-explicit-jev-key',
-    NOD_FEEDBACK_ENABLED: 'false',
+    MUTE_FEEDBACK_ENABLED: 'false',
   });
   overridden.models!.setRequestBudget(async () => async () => {});
   overridden.models!.resolve = async () => {
@@ -4247,8 +4247,8 @@ test('trust mode selects available Jev, Decider and OpenAI before the small LLM'
   });
   const { createDefaultAdapters } = await import('../src/server/composition.ts');
   const adapters = createDefaultAdapters({
-    NOD_TRUST_MODEL: 'decision',
-    NOD_FEEDBACK_ENABLED: 'false',
+    MUTE_TRUST_MODEL: 'decision',
+    MUTE_FEEDBACK_ENABLED: 'false',
   });
   adapters.models!.setRequestBudget(async () => async () => {});
   assert.equal(adapters.trustModel, 'decision');
@@ -4311,9 +4311,9 @@ test('trust mode selects available Jev, Decider and OpenAI before the small LLM'
   assert.equal(await check(), undefined);
   assert.equal(requests.length, count);
   const direct = createDefaultAdapters({
-    NOD_TRUST_MODEL: 'decision',
+    MUTE_TRUST_MODEL: 'decision',
     TYPESAFE_API_KEY: 'fixture-typesafe',
-    NOD_FEEDBACK_ENABLED: 'false',
+    MUTE_FEEDBACK_ENABLED: 'false',
   });
   direct.models!.setRequestBudget(async () => async () => {});
   direct.models!.hasApiKey = () => false;
@@ -4321,8 +4321,8 @@ test('trust mode selects available Jev, Decider and OpenAI before the small LLM'
   assert.equal(requests.at(-1)?.model, 'jev-1.14.0');
   catalog = ['typesafe/jev-1.14'];
   const router = createDefaultAdapters({
-    NOD_TRUST_MODEL: 'decision',
-    NOD_FEEDBACK_ENABLED: 'false',
+    MUTE_TRUST_MODEL: 'decision',
+    MUTE_FEEDBACK_ENABLED: 'false',
   });
   router.models!.setRequestBudget(async () => async () => {});
   router.models!.hasApiKey = (provider) => provider === 'openrouter';
@@ -4333,10 +4333,10 @@ test('trust mode selects available Jev, Decider and OpenAI before the small LLM'
   direct.models!.apiKey = async () => 'fixture-router';
   await check(direct);
   assert.equal(requests.at(-1)?.model, 'jev-1.14.0');
-  assert.equal(createDefaultAdapters({ NOD_FEEDBACK_ENABLED: 'false' }).trustModel, 'selected');
+  assert.equal(createDefaultAdapters({ MUTE_FEEDBACK_ENABLED: 'false' }).trustModel, 'selected');
   for (const mode of ['hybrid', 'small', 'unknown'])
     assert.throws(() =>
-      createDefaultAdapters({ NOD_TRUST_MODEL: mode, NOD_FEEDBACK_ENABLED: 'false' }),
+      createDefaultAdapters({ MUTE_TRUST_MODEL: mode, MUTE_FEEDBACK_ENABLED: 'false' }),
     );
 });
 

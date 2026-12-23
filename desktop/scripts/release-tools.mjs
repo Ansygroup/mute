@@ -35,7 +35,7 @@ export function resolveRuntimeDescriptor(root, argv) {
     descriptorOption < 0
       ? join(
           resolve(
-            process.env.NOD_RUNTIME_RELEASE_DIR || join(root, '.local', 'desktop-runtime-release'),
+            process.env.MUTE_RUNTIME_RELEASE_DIR || join(root, '.local', 'desktop-runtime-release'),
           ),
           'runtime-release.json',
         )
@@ -77,12 +77,12 @@ export async function copyAgentDesktop(application, platform = 'darwin', arch = 
   );
 }
 export function desktopBuildOptions(env = process.env) {
-  const tracesToken = env.NOD_TRACES_TOKEN;
+  const tracesToken = env.MUTE_TRACES_TOKEN;
   if (tracesToken && !/^[A-Za-z0-9_-]{32,128}$/.test(tracesToken))
-    throw new Error('NOD_TRACES_TOKEN must be 32 to 128 URL-safe characters.');
+    throw new Error('MUTE_TRACES_TOKEN must be 32 to 128 URL-safe characters.');
   return {
     ...(tracesToken ? { tracesToken } : {}),
-    ...(env.NOD_RELEASE_BUILD === 'true' ? { release: true } : {}),
+    ...(env.MUTE_RELEASE_BUILD === 'true' ? { release: true } : {}),
   };
 }
 
@@ -160,14 +160,14 @@ export async function runWithRegistryRetry(
 }
 
 export function signingConfiguration(env = process.env) {
-  const mode = env.NOD_SIGNING_MODE || 'self-signed';
-  const identity = env.NOD_SIGNING_IDENTITY?.trim();
-  const team = env.NOD_APPLE_TEAM_ID;
-  const keychain = env.NOD_SIGNING_KEYCHAIN;
-  const profile = env.NOD_NOTARY_PROFILE;
-  const expectedCertificate = env.NOD_SIGNING_CERTIFICATE_SHA256?.toLowerCase();
+  const mode = env.MUTE_SIGNING_MODE || 'self-signed';
+  const identity = env.MUTE_SIGNING_IDENTITY?.trim();
+  const team = env.MUTE_APPLE_TEAM_ID;
+  const keychain = env.MUTE_SIGNING_KEYCHAIN;
+  const profile = env.MUTE_NOTARY_PROFILE;
+  const expectedCertificate = env.MUTE_SIGNING_CERTIFICATE_SHA256?.toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(expectedCertificate || ''))
-    throw new Error('Signed releases require NOD_SIGNING_CERTIFICATE_SHA256.');
+    throw new Error('Signed releases require MUTE_SIGNING_CERTIFICATE_SHA256.');
   if (
     !['self-signed', 'developer-id'].includes(mode) ||
     !identity ||
@@ -186,7 +186,7 @@ export function signingConfiguration(env = process.env) {
       !profile)
   )
     throw new Error(
-      'Developer ID releases require matching NOD_APPLE_TEAM_ID and NOD_NOTARY_PROFILE.',
+      'Developer ID releases require matching MUTE_APPLE_TEAM_ID and MUTE_NOTARY_PROFILE.',
     );
   if (mode === 'self-signed' && identity.startsWith('Developer ID Application:'))
     throw new Error('Use developer-id mode for an Apple Developer ID identity.');
@@ -593,7 +593,7 @@ export async function verifyRuntimeRelease(
     )
   )
     throw new Error('The runtime archive name is invalid.');
-  const pendingDescriptor = env.NOD_PENDING_RUNTIME_DESCRIPTOR_SHA256;
+  const pendingDescriptor = env.MUTE_PENDING_RUNTIME_DESCRIPTOR_SHA256;
   if (
     pendingDescriptor &&
     (env.GITHUB_ACTIONS !== 'true' ||

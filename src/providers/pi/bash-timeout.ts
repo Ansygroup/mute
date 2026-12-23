@@ -3,12 +3,12 @@ export const defaultBashTimeoutSeconds = 600;
 export const longestBashTimeoutSeconds = 3540;
 
 export function bashDefaultTimeout(env: Record<string, string | undefined> = process.env) {
-  const value = env.NOD_BASH_DEFAULT_TIMEOUT_SEC;
+  const value = env.MUTE_BASH_DEFAULT_TIMEOUT_SEC;
   if (value === undefined || value.trim() === '') return defaultBashTimeoutSeconds;
   const seconds = Number(value);
   if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > longestBashTimeoutSeconds)
     throw new Error(
-      `NOD_BASH_DEFAULT_TIMEOUT_SEC must be a whole number from 1 to ${longestBashTimeoutSeconds}.`,
+      `MUTE_BASH_DEFAULT_TIMEOUT_SEC must be a whole number from 1 to ${longestBashTimeoutSeconds}.`,
     );
   return seconds;
 }

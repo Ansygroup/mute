@@ -1,7 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import type { RuntimeContext } from '../ports/agent.ts';
 import type { ToolCallDecision } from '../shared/autonomy.ts';
-import type { NodTool } from './tools.ts';
+import type { MuteTool } from './tools.ts';
 import { describeDesktopAct, type DesktopAsk, type DesktopSeen } from './desktop-gate.ts';
 
 /*
@@ -692,7 +692,7 @@ export function desktopTools(
     ask?: (ask: DesktopAsk) => Promise<ToolCallDecision>;
     now?: () => number;
   } = {},
-): NodTool[] {
+): MuteTool[] {
   if (!hand) return [];
   const now = options.now ?? Date.now;
   // The last screen this turn looked at, which is the only place the act's target can come from.

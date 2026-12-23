@@ -18,7 +18,7 @@ and 60 minutes (`src/runtime/task-budget.ts`).
 ## Outputs
 
 - `TaskLimits`: `network`, `paths` and an optional `seconds`, from `src/shared/task-limits.ts`.
-- The sandbox environment: `NOD_SANDBOX_PATHS`, `NOD_SANDBOX_NETWORK` and `NOD_SANDBOX_SECONDS`,
+- The sandbox environment: `MUTE_SANDBOX_PATHS`, `MUTE_SANDBOX_NETWORK` and `MUTE_SANDBOX_SECONDS`,
   read by `src/server/sandbox/sandbox-run.sh`.
 
 ## Rules
@@ -29,20 +29,20 @@ and 60 minutes (`src/runtime/task-budget.ts`).
   classification lives in `src/shared/tool-classification.ts`: `browser`, `browser_run`, `sign_in`,
   `apps`, `computer`, `flights`, `web_search`, `fetch_content`, `get_search_content`,
   `source_check` and `codemode` reach the network.
-- With `NOD_SANDBOX_PATHS` set, the workspace is mounted read-only and only the listed folders are
+- With `MUTE_SANDBOX_PATHS` set, the workspace is mounted read-only and only the listed folders are
   bound back writable. Unset means the whole workspace stays writable. This narrowing is built and
   tested, but as of today no runtime caller sets a task's paths, so it is inactive: every task's
   folder stays fully writable in its container. That is recorded as an open gap until a caller opts
   in.
 - A path outside the workspace, or one containing `..`, is refused before the command starts.
-- `NOD_SANDBOX_SECONDS` wraps the command in `timeout -k 5`, so the limit is enforced by the
+- `MUTE_SANDBOX_SECONDS` wraps the command in `timeout -k 5`, so the limit is enforced by the
   sandbox and not only by the caller.
 - The seconds value must be a whole number; anything else is refused before the command starts.
 
 ## Rejections
 
-- An absolute path or a `..` segment in `NOD_SANDBOX_PATHS` stops the run with status 2.
-- A non-numeric `NOD_SANDBOX_SECONDS` stops the run with status 2.
+- An absolute path or a `..` segment in `MUTE_SANDBOX_PATHS` stops the run with status 2.
+- A non-numeric `MUTE_SANDBOX_SECONDS` stops the run with status 2.
 - A command that hits its seconds limit exits 124 and does not reach its later steps.
 
 ## Measurement
@@ -53,10 +53,10 @@ read-only, network off), and no way to narrow a task's reach.
 After: 6 tests in `tests/sandbox-limits.test.ts` run real bwrap and check the effect: a write
 outside the listed folder is blocked while a write inside it lands, a `../` path is refused with
 status 2, a TCP connect to a local listener fails with the network off and succeeds with
-`NOD_SANDBOX_NETWORK=1`, a `sleep 20` command is killed at 1 second with exit 124 and never
+`MUTE_SANDBOX_NETWORK=1`, a `sleep 20` command is killed at 1 second with exit 124 and never
 prints its last line, a non-numeric seconds value is refused, and the default still writes to the
 workspace root. The policy test adds the environment mapping: a task declaring only
-`read_source` and `files` gets `NOD_SANDBOX_NETWORK=0`, and a browsing task gets paths, network
+`read_source` and `files` gets `MUTE_SANDBOX_NETWORK=0`, and a browsing task gets paths, network
 and seconds together. The typecheck over 701 files is clean.
 
 Wired: every exec a task session runs now carries the environment its declared tools allow.
@@ -67,8 +67,8 @@ provider. A declared seconds limit also caps the command timeout, so it holds ev
 script is not the runner. Before this, `taskLimits` and `sandboxEnvironment` had no caller.
 
 Not proven: the docker provider runs one container per thread and execs into it. A task cannot
-narrow that container's network or mounts from inside, so `NOD_SANDBOX_NETWORK` and
-`NOD_SANDBOX_PATHS` are carried as environment only, and the container keeps its own network and
+narrow that container's network or mounts from inside, so `MUTE_SANDBOX_NETWORK` and
+`MUTE_SANDBOX_PATHS` are carried as environment only, and the container keeps its own network and
 writable root. Folder limits are therefore passed by a caller that opts in, not by the runtime
 default, and closing the network gap needs a container per task (or a per-task `--network none`
 launch).

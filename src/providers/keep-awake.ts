@@ -5,6 +5,6 @@ export function desktopKeepAwake(): KeepAwake {
     process as NodeJS.Process & { parentPort?: { postMessage(message: unknown): void } }
   ).parentPort;
   return {
-    set: (working) => parent?.postMessage({ type: 'nod-working', working }),
+    set: (working) => parent?.postMessage({ type: 'mute-working', working }),
   };
 }

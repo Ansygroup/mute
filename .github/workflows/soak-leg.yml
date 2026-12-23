@@ -39,8 +39,8 @@ jobs:
       # The keyed provider the leg should answer through. Absent, the chain falls back to the
       # Keyless path, which does not complete a reply reliably, and every row records that.
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-      NOD_AUTH_TOKEN: soaktoken0123456789abcdefghijklmnopqrstuvwxyz
-      NOD_DATA_ROOT: ${{ github.workspace }}/.soak-data
+      MUTE_AUTH_TOKEN: soaktoken0123456789abcdefghijklmnopqrstuvwxyz
+      MUTE_DATA_ROOT: ${{ github.workspace }}/.soak-data
       PORT: '4310'
       NODE_ENV: development
     steps:
@@ -76,7 +76,7 @@ jobs:
         run: |
           extra=""
           if [ "${{ inputs.leg }}" = "1" ]; then extra="--capabilities"; fi
-          node scripts/soak.mjs --base http://127.0.0.1:4310 --token "$NOD_AUTH_TOKEN" \
+          node scripts/soak.mjs --base http://127.0.0.1:4310 --token "$MUTE_AUTH_TOKEN" \
             --minutes 345 --every 300 --out soak/leg-${{ inputs.leg }}.jsonl \
             --log soak/server-leg-${{ inputs.leg }}.log $extra
       - name: Keep the leg

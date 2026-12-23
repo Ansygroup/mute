@@ -397,11 +397,11 @@ export function Chat({
   onReturnToMemory?(): void;
 }) {
   const dateFormat = useDateFormat();
-  const [traceOpen, setTraceOpen] = useState(() => readUiPreference('nod.trace-open') === 'true');
+  const [traceOpen, setTraceOpen] = useState(() => readUiPreference('mute.trace-open') === 'true');
   const tracing = turnTraces && traceOpen;
   function toggleTrace(open: boolean) {
     setTraceOpen(open);
-    writeUiPreference('nod.trace-open', String(open));
+    writeUiPreference('mute.trace-open', String(open));
   }
   const { data: connections } = usePageData<Connection[]>('/api/apps');
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
@@ -940,11 +940,14 @@ export function Chat({
         ? {
             onOpen: () => {
               const opened = !window.dispatchEvent(
-                new CustomEvent('nod:open-task', { detail: { taskId: task.id }, cancelable: true }),
+                new CustomEvent('mute:open-task', {
+                  detail: { taskId: task.id },
+                  cancelable: true,
+                }),
               );
               if (!opened)
                 window.dispatchEvent(
-                  new CustomEvent('nod:focus-message', {
+                  new CustomEvent('mute:focus-message', {
                     detail: { messageId: task.messageId, taskId: task.id },
                   }),
                 );
@@ -1319,8 +1322,8 @@ export function Chat({
   }, [connectionNotice]);
   useEffect(() => {
     const notice = (event: Event) => setError((event as CustomEvent<string>).detail);
-    window.addEventListener('nod:file-notice', notice);
-    return () => window.removeEventListener('nod:file-notice', notice);
+    window.addEventListener('mute:file-notice', notice);
+    return () => window.removeEventListener('mute:file-notice', notice);
   }, []);
   useEffect(() => {
     const focusMessage = (event: Event) => {
@@ -1375,8 +1378,8 @@ export function Chat({
           });
       }
     };
-    window.addEventListener('nod:focus-message', focusMessage);
-    return () => window.removeEventListener('nod:focus-message', focusMessage);
+    window.addEventListener('mute:focus-message', focusMessage);
+    return () => window.removeEventListener('mute:focus-message', focusMessage);
   }, []);
   useEffect(() => {
     if (!visible || !focusTarget || loadingHistory) return;
@@ -1407,7 +1410,7 @@ export function Chat({
         setFocusTarget(null);
         if (taskId)
           window.dispatchEvent(
-            new CustomEvent('nod:open-task', { detail: { taskId }, cancelable: true }),
+            new CustomEvent('mute:open-task', { detail: { taskId }, cancelable: true }),
           );
       });
       return;
@@ -2396,7 +2399,7 @@ export function Chat({
                 task.status === 'needs_you' ||
                 live.some((item) => item.taskId === id));
             if (carried) {
-              window.dispatchEvent(new CustomEvent('nod:open-task', { detail: { taskId: id } }));
+              window.dispatchEvent(new CustomEvent('mute:open-task', { detail: { taskId: id } }));
               return;
             }
             setPeek(task);
@@ -2415,7 +2418,7 @@ export function Chat({
           onDragOver={(event) => {
             if (
               event.dataTransfer.types.includes('Files') ||
-              event.dataTransfer.types.includes('application/x-nod-artifact')
+              event.dataTransfer.types.includes('application/x-mute-artifact')
             ) {
               event.preventDefault();
               event.currentTarget.dataset.dropFiles = '';
@@ -2428,7 +2431,7 @@ export function Chat({
           onDrop={(event) => {
             delete event.currentTarget.dataset.dropFiles;
             if ((event.target as HTMLElement).closest('.browser-handoff')) return;
-            const artifact = event.dataTransfer.getData('application/x-nod-artifact');
+            const artifact = event.dataTransfer.getData('application/x-mute-artifact');
             if (artifact) {
               event.preventDefault();
               try {
@@ -2995,7 +2998,7 @@ export function Chat({
                   key={`${ownerId}.${threadId}`}
                   active={visible}
                   ref={composer}
-                  draftKey={`nod.chat-draft.${ownerId}.${threadId}`}
+                  draftKey={`mute.chat-draft.${ownerId}.${threadId}`}
                   privateReply={Boolean(state.verificationRequests?.length)}
                   restoreReply={(saved) => {
                     if (!saved || !hiddenMessageIds.current.has(saved.id)) setReplyTo(saved);

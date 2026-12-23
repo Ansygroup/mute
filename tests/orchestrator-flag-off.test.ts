@@ -9,11 +9,11 @@ const root = new URL('../', import.meta.url).pathname;
 test('only the exact value on enables the orchestrator', () => {
   for (const value of [undefined, '', 'off', '1', 'ON', 'true', 'yes'])
     assert.equal(
-      orchestratorEnabled(value === undefined ? {} : { NOD_ORCHESTRATOR: value }),
+      orchestratorEnabled(value === undefined ? {} : { MUTE_ORCHESTRATOR: value }),
       false,
       `${String(value)} enabled the orchestrator`,
     );
-  assert.equal(orchestratorEnabled({ NOD_ORCHESTRATOR: 'on' }), true);
+  assert.equal(orchestratorEnabled({ MUTE_ORCHESTRATOR: 'on' }), true);
 });
 
 /**

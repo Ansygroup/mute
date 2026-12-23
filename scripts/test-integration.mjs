@@ -39,8 +39,8 @@ function command(program, args, stdio = 'inherit', signal = interruption.signal)
 if (process.argv.includes('--run')) {
   if (
     process.platform !== 'linux' ||
-    process.env.NOD_TEST_NATIVE_DOWNLOAD !== 'true' ||
-    !process.env.NOD_TEST_BROWSER_EXECUTABLE ||
+    process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' ||
+    !process.env.MUTE_TEST_BROWSER_EXECUTABLE ||
     !process.env.TEST_DATABASE_URL
   ) {
     throw new Error('Integration tests require the Linux browser and PostgreSQL fixtures.');
@@ -49,7 +49,7 @@ if (process.argv.includes('--run')) {
     .filter((name) => name.endsWith('.test.ts'))
     .sort()
     .map((name) => `tests/${name}`);
-  const files = process.env.NOD_TEST_FILES ? JSON.parse(process.env.NOD_TEST_FILES) : available;
+  const files = process.env.MUTE_TEST_FILES ? JSON.parse(process.env.MUTE_TEST_FILES) : available;
   if (!Array.isArray(files) || !files.length || files.some((file) => !available.includes(file)))
     throw new Error('The integration test selection must name existing test files.');
   const tests = run({
@@ -64,8 +64,8 @@ if (process.argv.includes('--run')) {
     else console.error(`Integration timings: ${JSON.stringify(timings)}`);
   });
   await pipeline(tests, new spec(), process.stdout);
-  if (process.env.NOD_TEST_TIMINGS)
-    await writeFile(process.env.NOD_TEST_TIMINGS, JSON.stringify(timings));
+  if (process.env.MUTE_TEST_TIMINGS)
+    await writeFile(process.env.MUTE_TEST_TIMINGS, JSON.stringify(timings));
 } else {
   const name = `nod-tests-${randomUUID()}`;
   const database = `${name}-db`;
@@ -152,11 +152,11 @@ if (process.argv.includes('--run')) {
       '--env',
       `TEST_DATABASE_URL=postgresql://nod:nod-test@${database}:5432/nod_test`,
       '--env',
-      'NOD_TEST_NATIVE_DOWNLOAD=true',
+      'MUTE_TEST_NATIVE_DOWNLOAD=true',
       '--env',
-      'NOD_TEST_BROWSER_EXECUTABLE=/usr/bin/chromium',
+      'MUTE_TEST_BROWSER_EXECUTABLE=/usr/bin/chromium',
       '--env',
-      'NOD_TEST_FILES',
+      'MUTE_TEST_FILES',
       ...mounts,
       '--init',
       '--entrypoint',

@@ -374,7 +374,7 @@ function ToolList({ tools }: { tools: TraceTool[] }) {
 }
 
 function storedWidth() {
-  const value = Number(readUiPreference('nod.trace-width'));
+  const value = Number(readUiPreference('mute.trace-width'));
   return Number.isFinite(value) && value >= minimumWidth ? value : 520;
 }
 
@@ -388,10 +388,10 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
         .then((found) => setRecent(found.turns))
         .catch(() => {});
     void refresh();
-    window.addEventListener('nod:trace', refresh);
+    window.addEventListener('mute:trace', refresh);
     return () => {
       controller.abort();
-      window.removeEventListener('nod:trace', refresh);
+      window.removeEventListener('mute:trace', refresh);
     };
   }, [changed]);
   const [follow, setFollow] = useState(true);
@@ -449,10 +449,10 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
       if ((event as CustomEvent<{ turnId: string }>).detail?.turnId === current)
         void load(current, controller.signal);
     };
-    window.addEventListener('nod:trace', updated);
+    window.addEventListener('mute:trace', updated);
     return () => {
       controller.abort();
-      window.removeEventListener('nod:trace', updated);
+      window.removeEventListener('mute:trace', updated);
     };
   }, [current, load]);
   useEffect(() => {
@@ -462,8 +462,8 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
       setFollow(turn === recent[0]?.id);
       setTurnId(turn);
     };
-    window.addEventListener('nod:open-trace', open);
-    return () => window.removeEventListener('nod:open-trace', open);
+    window.addEventListener('mute:open-trace', open);
+    return () => window.removeEventListener('mute:open-trace', open);
   }, [recent]);
   const shown = trace && trace.turn.id === current ? trace : undefined;
   const selected =
@@ -607,7 +607,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             widest(page.clientWidth),
           );
           setWidth(next);
-          writeUiPreference('nod.trace-width', String(next));
+          writeUiPreference('mute.trace-width', String(next));
         }}
         onPointerDown={(event) => {
           const page = root.current?.parentElement;
@@ -629,7 +629,7 @@ export function TraceDrawer({ changed, onClose }: { changed: unknown; onClose():
             handle.removeEventListener('pointermove', follow);
             handle.removeEventListener('pointerup', stop);
             handle.removeEventListener('pointercancel', stop);
-            writeUiPreference('nod.trace-width', String(latest));
+            writeUiPreference('mute.trace-width', String(latest));
           };
           handle.addEventListener('pointermove', follow);
           handle.addEventListener('pointerup', stop);

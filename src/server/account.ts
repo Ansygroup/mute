@@ -154,7 +154,7 @@ export function createAccountSession(options: {
     }
   }
   function guard(request: FastifyRequest, reply: FastifyReply) {
-    const expected = request.headers['x-nod-account'];
+    const expected = request.headers['x-mute-account'];
     if (expected !== undefined && expected !== owner) {
       reply.code(401).send({ error: 'Sign in to continue.' });
       return false;

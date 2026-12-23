@@ -2,17 +2,17 @@
 // Dependency audit for a light Mute: count prod deps, size node_modules,
 // Flag known heavy packages as lazy-load candidates. Usage:
 //   Usage: dep-audit.mjs [--root DIR] [--count-budget N] [--size-budget-mb M]
-// Defaults: root=. count budget=NOD_DEP_COUNT_BUDGET size budget=NOD_DEP_SIZE_MB_BUDGET
+// Defaults: root=. count budget=MUTE_DEP_COUNT_BUDGET size budget=MUTE_DEP_SIZE_MB_BUDGET
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
 let root = '.';
-let countBudget = process.env.NOD_DEP_COUNT_BUDGET
-  ? Number(process.env.NOD_DEP_COUNT_BUDGET)
+let countBudget = process.env.MUTE_DEP_COUNT_BUDGET
+  ? Number(process.env.MUTE_DEP_COUNT_BUDGET)
   : null;
-let sizeBudget = process.env.NOD_DEP_SIZE_MB_BUDGET
-  ? Number(process.env.NOD_DEP_SIZE_MB_BUDGET)
+let sizeBudget = process.env.MUTE_DEP_SIZE_MB_BUDGET
+  ? Number(process.env.MUTE_DEP_SIZE_MB_BUDGET)
   : null;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--root') root = args[++i];

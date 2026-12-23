@@ -67,7 +67,7 @@ type Desktop = StartupFeedbackDesktop & {
   onPreferences(listener: (preferences: Preferences) => void): (() => void) | undefined;
 };
 
-const desktop = (window as Window & { nodDesktop?: Desktop }).nodDesktop;
+const desktop = (window as Window & { muteDesktop?: Desktop }).muteDesktop;
 const parameters = new URLSearchParams(location.search);
 const firstSetup = parameters.get('firstSetup') === 'true';
 document.documentElement.dataset.theme = window.matchMedia?.('(prefers-color-scheme: dark)').matches
@@ -245,7 +245,7 @@ function ConnectionSetup() {
             aria-describedby="server-token-help"
           />
           <p id="server-token-help" className="server-help">
-            Enter your server’s NOD_AUTH_TOKEN. Mute saves it in your computer’s secure storage.
+            Enter your server’s MUTE_AUTH_TOKEN. Mute saves it in your computer’s secure storage.
           </p>
           {error && (
             <p className="server-error" role="alert">

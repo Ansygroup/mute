@@ -79,8 +79,8 @@ export function createDesktopLifecycle({
       details: startupErrorDetails(error),
       failure: error,
       needsRuntimeArchive: error.code === 'RUNTIME_ARCHIVE_REQUIRED',
-      needsWsl: error.code === 'NOD_WSL_REQUIRED',
-      needsStorage: error.code === 'NOD_COMPUTER_STORAGE_FULL',
+      needsWsl: error.code === 'MUTE_WSL_REQUIRED',
+      needsStorage: error.code === 'MUTE_COMPUTER_STORAGE_FULL',
     });
     if (!closed) onRuntime?.({ error });
   }
@@ -140,7 +140,7 @@ export function createDesktopLifecycle({
         return prepared;
       })
       .catch((error) => {
-        if ([error.code, error.cause?.code].includes('NOD_RUNTIME_STOP_FAILED'))
+        if ([error.code, error.cause?.code].includes('MUTE_RUNTIME_STOP_FAILED'))
           cleanupRequired = true;
         runtimeFailure(error);
         throw error;

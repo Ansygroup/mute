@@ -89,7 +89,7 @@ export function createProjectResume(options: {
   const log = options.log ?? (() => {});
   const timers = options.timers ?? realTimers;
   const tickMs =
-    options.tickMs ?? resumeIntervalMinutes(process.env.NOD_PROJECT_RESUME_INTERVAL_MIN) * 60_000;
+    options.tickMs ?? resumeIntervalMinutes(process.env.MUTE_PROJECT_RESUME_INTERVAL_MIN) * 60_000;
   let chain: Promise<ResumeResult> = Promise.resolve({ kind: 'idle' });
   let queued: Promise<ResumeResult> | undefined;
   let latest: Record<string, ProjectMemoryEntry[]> = {};

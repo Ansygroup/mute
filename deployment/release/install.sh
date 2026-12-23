@@ -63,7 +63,7 @@ check_stopped() {
 }
 
 stop_updater() {
-  update_job="gui/$(id -u)/dev.nod.desktop.ShipIt"
+  update_job="gui/$(id -u)/dev.mute.desktop.ShipIt"
   if launchctl print "$update_job" >/dev/null 2>&1; then
     launchctl bootout "$update_job" >/dev/null 2>&1 || fail 'The previous Mute updater could not be stopped. Your app was kept.'
   fi
@@ -111,15 +111,15 @@ check_app() {
   info="$candidate/Contents/Info.plist"
   package="$candidate/Contents/Resources/app/package.json"
   [ -f "$info" ] && [ ! -L "$info" ] && [ -f "$package" ] && [ ! -L "$package" ] || fail 'The Mute app metadata is invalid.'
-  [ "$(field "$info" CFBundleIdentifier string)" = 'dev.nod.desktop' ] || fail 'The downloaded app is not Mute.'
+  [ "$(field "$info" CFBundleIdentifier string)" = 'dev.mute.desktop' ] || fail 'The downloaded app is not Mute.'
   [ "$(field "$info" CFBundleShortVersionString string)" = "$version" ] || fail 'The Mute app version does not match the release.'
   [ "$(field "$info" LSMinimumSystemVersion string)" = "$minimum" ] || fail 'The Mute system requirement does not match the release.'
   [ "$(field "$package" version string)" = "$version" ] || fail 'The Mute package version does not match the release.'
-  [ "$(field "$package" nodBuild.source string)" = "$source" ] || fail 'The Mute app source does not match the release.'
-  [ "$(field "$package" nodBuild.modified bool)" = false ] || fail 'The Mute app was not built from a clean release.'
+  [ "$(field "$package" muteBuild.source string)" = "$source" ] || fail 'The Mute app source does not match the release.'
+  [ "$(field "$package" muteBuild.modified bool)" = false ] || fail 'The Mute app was not built from a clean release.'
   if [ -n "$update_source" ]; then
-    [ "$(field "$package" nodBuild.updateSourceUrl string)" = "$update_source" ] || fail 'The Mute update service does not match.'
-  elif plutil -extract nodBuild.updateSourceUrl raw -o - "$package" >/dev/null 2>&1; then
+    [ "$(field "$package" muteBuild.updateSourceUrl string)" = "$update_source" ] || fail 'The Mute update service does not match.'
+  elif plutil -extract muteBuild.updateSourceUrl raw -o - "$package" >/dev/null 2>&1; then
     fail 'The Mute update service does not match.'
   fi
   file -b "$candidate/Contents/MacOS/nod" | grep -q "Mach-O 64-bit executable $machine_arch" || fail 'The Mute app architecture does not match this Mac.'
@@ -159,7 +159,7 @@ current_version=''
 current_identity=''
 current_metadata=''
 if [ -d "$target" ]; then
-  [ "$(field "$target/Contents/Info.plist" CFBundleIdentifier string)" = 'dev.nod.desktop' ] || fail 'An unrelated app already occupies the installation path.'
+  [ "$(field "$target/Contents/Info.plist" CFBundleIdentifier string)" = 'dev.mute.desktop' ] || fail 'An unrelated app already occupies the installation path.'
   current_version=$(field "$target/Contents/Info.plist" CFBundleShortVersionString string)
   valid_version "$current_version" || fail 'The installed Mute version is invalid.'
   current_identity=$(stat -f '%d:%i' "$target")
@@ -223,7 +223,7 @@ hdiutil detach "$temporary/mount" -quiet || fail 'The Mute disk image could not 
 mounted=false
 check_stopped
 stop_updater
-rm -rf "$HOME/Library/Caches/dev.nod.desktop.ShipIt" || fail 'The previous Mute update cache could not be removed. Your app was kept.'
+rm -rf "$HOME/Library/Caches/dev.mute.desktop.ShipIt" || fail 'The previous Mute update cache could not be removed. Your app was kept.'
 [ ! -L "$target" ] || fail 'The installation destination changed during installation.'
 if [ -e "$target" ]; then
   [ -d "$target" ] || fail 'The installation destination changed during installation.'

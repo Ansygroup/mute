@@ -177,7 +177,7 @@ export async function attachedSocketPath(port) {
 
 /**
  * The page a check should drive: a page, not a devtools target. The app's own page is the setup
- * Page at nod-setup://app/index.html, and it stays that page after the runtime is prepared (run
+ * Page at mute-setup://app/index.html, and it stays that page after the runtime is prepared (run
  * 50691301557 found it there 24 seconds after "Local runtime prepared."), so it is the page to
  * Drive. It does reload when the engine comes up, which is why a session can vanish under a check.
  */

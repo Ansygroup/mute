@@ -2,25 +2,24 @@
 
 Changes that are decided but not done yet, so they stay decisions rather than oversights.
 
-## Rename the environment variables
+## Remove the environment alias
 
-The application reads `MUTE_*` as the supported name and still accepts `NOD_*` as a deprecated
-alias: `src/shared/env-namespace.mjs` publishes each name under the other on the way in, the
-supported name wins when both are set, and an old name prints one warning that names both. No
-`NOD_` path was removed.
+The environment rename is done: the application, the Dockerfiles, `compose.yaml`,
+`deployment/self-host/` and `scripts/start.mjs` read `MUTE_*`, and `src/server/env-namespace.mjs`
+publishes the old `NOD_*` names under the new ones on the way in, with the new name winning when
+both are set and one warning naming both. The alias is the only `NOD_` path left, and it goes one
+release after the rename ships: delete `src/server/env-namespace.mjs`, its import in
+`src/server/index.ts` and the inline copy in `desktop/main/main.mjs`, and drop the paragraphs that
+describe it.
 
 What still carries the upstream name:
 
-- the deployment layer, which reads its own environment before the app starts: `compose.yaml`, the
-  Dockerfiles, `deployment/self-host/` and `scripts/start.mjs`. `NOD_DATA_ROOT`,
-  `NOD_POSTGRES_PASSWORD`, `NOD_BROWSER_MEMORY`, `NOD_WORKSPACE_MEMORY`, `NOD_BROWSER_CPUS` and
-  `NOD_WORKSPACE_CPUS` keep their old name in `.env` until those files accept `MUTE_` too.
-- the identifiers: the `dev.nod.vault` Keychain item, the `nod-local-workspace` and `nod-browser`
-  containers, the `nod://open` protocol, the `dev.nod.desktop` bundle id, the `nod` executable and
-  the `nodBuild.*` package keys. Each breaks an existing install, data folder or registered
+- the identifiers: the `dev.mute.vault` Keychain item, the `mute-local-workspace` and `mute-browser`
+  containers, the `mute://open` protocol, the `dev.mute.desktop` bundle id, the `nod` executable and
+  the `muteBuild.*` package keys. Each breaks an existing install, data folder or registered
   protocol when it changes, so it needs its own change with a migration path.
-- the Linux packages: `desktop/rpm/nod.spec` and `nod-linux-x64.rpm`, which the update feed still
-  names, and the `io.n8n.Nod.*` Flatpak manifests beside the `io.mute.mute.*` ones, which
+- the Linux packages: `desktop/rpm/mute.spec` and `nod-linux-x64.rpm`, which the update feed still
+  names, and the `io.mute.mute.*` Flatpak manifests beside the `io.mute.mute.*` ones, which
   `desktop/scripts/linux-release.mjs` still builds into `nod-linux-x64.flatpak`. The macOS and
   Windows release assets are `mute-*` and their tags are `mute-v*`.
 

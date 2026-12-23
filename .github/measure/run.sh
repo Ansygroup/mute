@@ -33,7 +33,7 @@ log="$out/server-$mode.log"
 # read four failures that never happened.
 informational_events='tool_schema'
 steps="$out/steps-$mode.txt"
-token="${NOD_AUTH_TOKEN:-measuretoken0123456789abcdefghijklmnopqrstuvwxyz}"
+token="${MUTE_AUTH_TOKEN:-measuretoken0123456789abcdefghijklmnopqrstuvwxyz}"
 task_text="${MEASURE_TASK:-Reply with the single word: ready}"
 
 rss_kb() { # the server and its direct children

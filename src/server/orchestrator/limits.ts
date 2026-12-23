@@ -22,9 +22,9 @@ export const maxParallelWorkers = agentLimits.parallelParts;
  */
 export const defaultTokenCeiling = agentLimits.runTokens;
 
-/** The run's token ceiling, from `NOD_ORCHESTRATOR_TOKENS`, or the default. */
+/** The run's token ceiling, from `MUTE_ORCHESTRATOR_TOKENS`, or the default. */
 export function tokenCeiling(env: NodeJS.ProcessEnv = process.env): number {
-  const given = Number(env.NOD_ORCHESTRATOR_TOKENS);
+  const given = Number(env.MUTE_ORCHESTRATOR_TOKENS);
   return Number.isFinite(given) && given > 0 ? Math.floor(given) : defaultTokenCeiling;
 }
 

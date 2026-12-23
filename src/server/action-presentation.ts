@@ -32,7 +32,7 @@ export function actionTitle(action: string) {
   };
 }
 
-const nodActions: Array<[string, string]> = [
+const muteActions: Array<[string, string]> = [
   ['NOD_browser', 'Continue in the browser'],
   ['NOD_vault_allow', 'Use a saved sign-in'],
   ['NOD_limits_update', 'Change spending limits'],
@@ -53,7 +53,7 @@ export function approvalTitle(action: string) {
     return { title: 'Delete an email permanently', app: 'Gmail', slug: 'gmail' };
   if (action === 'GMAIL_DELETE_DRAFT')
     return { title: 'Delete an unsent draft permanently', app: 'Gmail', slug: 'gmail' };
-  const nod = nodActions.find(([prefix]) => action.startsWith(prefix));
+  const nod = muteActions.find(([prefix]) => action.startsWith(prefix));
   if (nod) return { title: nod[1], app: '', slug: '' };
   const mcp = action.startsWith('mcp__');
   const { app, label } = mcp

@@ -16,7 +16,7 @@ import {
 } from '../src/server/versions.ts';
 
 const root = resolve(
-  process.env.NOD_VERSIONS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..'),
+  process.env.MUTE_VERSIONS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..'),
 );
 const [command, argument] = process.argv.slice(2);
 const flag = (name: string) => {

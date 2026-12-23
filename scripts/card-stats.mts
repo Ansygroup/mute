@@ -7,8 +7,8 @@
 // This script asks the server instead of reading anything on disk.
 //
 // Usage:
-// Example: tsx scripts/card-stats.mts --base-url http://127.0.0.1:3000 --token "$NOD_SERVER_TOKEN"
-// Example: tsx scripts/card-stats.mts --cookie "$NOD_ACCESS_COOKIE" --boundary 2026-12-09T23:21:15Z
+// Example: tsx scripts/card-stats.mts --base-url http://127.0.0.1:3000 --token "$MUTE_SERVER_TOKEN"
+// Example: tsx scripts/card-stats.mts --cookie "$MUTE_ACCESS_COOKIE" --boundary 2026-12-09T23:21:15Z
 //
 // The JSON is printed as the server sent it, unrounded and unrenamed: a number this script
 // Reshaped would be a number nobody could trace back to the process that measured it.

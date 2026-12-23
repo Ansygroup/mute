@@ -40,7 +40,7 @@ test(
     const directory = await mkdtemp(join(tmpdir(), 'nod-reload-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
     });
@@ -89,7 +89,7 @@ test(
     const directory = await mkdtemp(join(tmpdir(), 'nod-sign-in-button-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
     });
@@ -140,7 +140,7 @@ test(
     });
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
       daemonCommand: async (path, command, signal, timeout, maxBytes) => {
@@ -210,7 +210,7 @@ test(
     });
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
       daemonCommand: async (path, command, signal, timeout, maxBytes) => {
@@ -285,7 +285,7 @@ test(
     });
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
       daemonCommand: async (path, command, signal, timeout, maxBytes) => {
@@ -366,7 +366,7 @@ test(
     });
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
       daemonCommand: async (path, command, signal, timeout, maxBytes) => {
@@ -446,7 +446,7 @@ test(
     const directory = await mkdtemp(join(tmpdir(), 'nod-private-disabled-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
       get submitReadyMs() {
@@ -606,7 +606,7 @@ test(
     const directory = await mkdtemp(join(tmpdir(), 'nod-private-state-'));
     const computer = createAgentBrowserComputer({
       dataRoot: directory,
-      browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+      browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
       privateNetwork: true,
       headless: true,
     });
@@ -714,7 +714,7 @@ test(
       });
       const restarted = createAgentBrowserComputer({
         dataRoot: directory,
-        browserExecutable: process.env.NOD_TEST_BROWSER_EXECUTABLE,
+        browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
         privateNetwork: true,
         headless: true,
       });

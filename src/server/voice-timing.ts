@@ -194,6 +194,6 @@ export function createVoiceLogFile(directory: string, limit: number = ROTATE_BYT
 
 /** Where the lines go: the data directory when the app has one, otherwise stdout. */
 export function defaultVoiceLog(): VoiceLog {
-  const root = process.env.NOD_DATA_ROOT;
+  const root = process.env.MUTE_DATA_ROOT;
   return root ? createVoiceLogFile(join(root, 'logs')) : logToStdout;
 }

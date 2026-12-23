@@ -5,16 +5,16 @@ sidebar:
   order: 9
 ---
 
-Use the `create-nod-app` Agent Skill with the same scaffold and checks used by human contributors.
+Use the `create-mute-app` Agent Skill with the same scaffold and checks used by human contributors.
 
-The skill lives at [`.agents/skills/create-nod-app/SKILL.md`](https://github.com/Ansygroup/mute/blob/main/.agents/skills/create-nod-app/SKILL.md). It uses the open Agent Skills format.
+The skill lives at [`.agents/skills/create-mute-app/SKILL.md`](https://github.com/Ansygroup/mute/blob/main/.agents/skills/create-mute-app/SKILL.md). It uses the open Agent Skills format.
 
 ## Start from the Mute repository
 
 In an agent that discovers repository Agent Skills, ask:
 
 ```text
-Use $create-nod-app to add an app for <service>.
+Use $create-mute-app to add an app for <service>.
 Use the provider's official documentation. Choose its MCP server, HTTP API, or CLI.
 Scaffold the app, add synthetic contract data, and run the required checks.
 Report provider checks separately from offline test results.

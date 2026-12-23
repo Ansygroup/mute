@@ -60,7 +60,7 @@ export function useAppSignIn({
   useEffect(() => {
     active.current = true;
     const channel =
-      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('nod.apps');
+      typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('mute.apps');
     if (channel)
       channel.onmessage = (
         event: MessageEvent<{ connection?: string; service?: string; attempt?: string } | null>,
@@ -203,7 +203,7 @@ export function useAppSignIn({
       ? null
       : window.open(
           `/connection-loading.html?service=${encodeURIComponent(slug)}`,
-          restarting ? '_blank' : `nod-connect-${slug}`,
+          restarting ? '_blank' : `mute-connect-${slug}`,
           'popup,width=520,height=720',
         );
     try {
@@ -308,7 +308,7 @@ export function useAppSignIn({
 
   function openSignIn() {
     if (!signInUrl || !service) return;
-    const popup = window.open(signInUrl, `nod-connect-${service}`, 'popup,width=520,height=720');
+    const popup = window.open(signInUrl, `mute-connect-${service}`, 'popup,width=520,height=720');
     if (popup) popup.opener = null;
     signInWindow.current = popup;
     setSignInOpened(Boolean(popup && !popup.closed));

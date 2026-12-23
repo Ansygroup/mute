@@ -2281,7 +2281,7 @@ let statusListener;
 let modelConnected=true;
 let modelFailure;
 let modelReads=0;
-window.nodDesktop={
+window.muteDesktop={
   ready:async()=>{rendererReady++},
   status:async()=>({phase:'ready',runtime:{phase:'preparing'}}),
   onStatus:listener=>{statusListener=listener;return()=>{statusListener=undefined}},
@@ -2360,7 +2360,7 @@ assert.equal(saves,2,'a completed native step is never written again');
 await act(async()=>root.unmount());
 assert.equal(Object.hasOwn(await store.get(),'onboardingCompleted'),false);
 const {AccountSettings}=await import('./src/web/components/account-settings.tsx');
-window.nodDesktop.onPreferences=()=>()=>{};
+window.muteDesktop.onPreferences=()=>()=>{};
 const account={user:session.user,theme:'system',usageData:false,saving:false,onSettings(){},async onTheme(){},async onUsageData(){},async onTraces(){}};
 root=createRoot(document.getElementById('root'));
 await act(async()=>root.render(createElement(AccountSettings,{account,open:true,initialTab:'General',openRequest:0,onOpenChange(){}})));
@@ -2571,7 +2571,7 @@ await act(async()=>visible('.artifact-drawer'));
 check('UI3-hidden-no-exposure',count('artifact_viewed')===beforeHidden);
 let rejectSave=false;
 let release;
-window.nodDesktop={fileAction:async()=>{if(rejectSave)throw new Error('Synthetic save failed');if(release===null)await new Promise(resolve=>{release=resolve})}};
+window.muteDesktop={fileAction:async()=>{if(rejectSave)throw new Error('Synthetic save failed');if(release===null)await new Promise(resolve=>{release=resolve})}};
 await render(createElement(FileActions,{item:file}));
 const save=()=>document.querySelector('button[aria-label^="Save "]');
 await act(async()=>save().click());
@@ -2848,8 +2848,8 @@ HTMLElement.prototype.scrollIntoView = function () {};
 window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
 
 const ownerId = 'synthetic-feedback-owner';
-const pendingKey = 'nod.feedback.pending.' + ownerId;
-window.localStorage.setItem('nod.feedback.report.' + ownerId, 'false');
+const pendingKey = 'mute.feedback.pending.' + ownerId;
+window.localStorage.setItem('mute.feedback.report.' + ownerId, 'false');
 const { saveFeedbackDraft, readFeedbackPending } = await import('./src/web/lib/feedback-draft.ts');
 await saveFeedbackDraft(ownerId, {
   category: 'bug',
@@ -3002,7 +3002,7 @@ const button=text=>[...document.querySelectorAll('button')].find(item=>item.text
 const remount=async element=>{await act(async()=>root.unmount());root=createRoot(document.getElementById('root'));await render(element)};
 let persisted={theme:'system',resolvedTheme:'light',notifications:false,launchAtLogin:false,onboardingPreferenceStep:'complete'};
 let nativeMode='ok',releaseNative;
-window.nodDesktop={getSettings:async()=>({...persisted}),onPreferences:()=>()=>{},saveSettings:async change=>{if(nativeMode==='fail')throw new Error('Synthetic native failure');if(nativeMode==='hold')await new Promise(resolve=>releaseNative=resolve);if(nativeMode!=='ignore')persisted={...persisted,...change};return {...persisted}}};
+window.muteDesktop={getSettings:async()=>({...persisted}),onPreferences:()=>()=>{},saveSettings:async change=>{if(nativeMode==='fail')throw new Error('Synthetic native failure');if(nativeMode==='hold')await new Promise(resolve=>releaseNative=resolve);if(nativeMode!=='ignore')persisted={...persisted,...change};return {...persisted}}};
 const {useDesktopSettings}=await import('./src/web/components/desktop-settings.tsx');
 let native;
 function Native(){native=useDesktopSettings();return null}
@@ -3022,7 +3022,7 @@ restore();await act(async()=>{saved=native.save({theme:'system'})});
 configureAnalytics(undefined);configureAnalytics(config,'web');
 await act(async()=>{releaseNative();await saved});
 check('LS3-consent-fence',count('local_setting_changed')===nativeCount);
-nativeMode='ok';delete window.nodDesktop;
+nativeMode='ok';delete window.muteDesktop;
 let permission='granted',releasePermission,permissionRequests=0;
 class SyntheticNotification{static get permission(){return permission}static requestPermission(){permissionRequests++;return new Promise(resolve=>releasePermission=value=>{permission=value;resolve(value)})}close(){this.onclose?.()}}
 window.Notification=SyntheticNotification;
@@ -3047,7 +3047,7 @@ const startNotifications=count('local_setting_changed');
 await click(notice());check('BN1-enabled',count('local_setting_changed')===startNotifications+1);
 await click(button('Send test notification'));check('BN1-test-not-change',count('local_setting_changed')===startNotifications+1);
 await click(notice());check('BN1-disabled',count('local_setting_changed')===startNotifications+2);
-window.localStorage.removeItem('nod.browser-notifications.'+owner);
+window.localStorage.removeItem('mute.browser-notifications.'+owner);
 await remount(createElement(Notifications,{ownerId:owner,arrived:'back',onNext(){},onBack(){}}));
 await click(button('Not now'));check('BN1-dismissed',count('local_setting_changed')===startNotifications+3);
 await remount(createElement(BrowserNotificationSettings,{ownerId:owner}));
@@ -3060,14 +3060,14 @@ assert.equal(notice().disabled,false);
 releasePermission=undefined;await click(notice());await waitFor(()=>releasePermission);
 check('BN2-consent-trigger',permissionRequests===2&&permission==='default'&&notice().disabled);
 configureAnalytics(undefined);configureAnalytics(config,'web');await act(async()=>releasePermission('granted'));
-check('BN2-consent-fence',permission==='granted'&&window.localStorage.getItem('nod.browser-notifications.'+owner)==='enabled'&&count('local_setting_changed')===startNotifications+3);
-permission='default';window.localStorage.removeItem('nod.browser-notifications.'+owner);
+check('BN2-consent-fence',permission==='granted'&&window.localStorage.getItem('mute.browser-notifications.'+owner)==='enabled'&&count('local_setting_changed')===startNotifications+3);
+permission='default';window.localStorage.removeItem('mute.browser-notifications.'+owner);
 await remount(createElement(BrowserNotificationSettings,{ownerId:owner}));
 assert.equal(notice().disabled,false);
 releasePermission=undefined;await click(notice());await waitFor(()=>releasePermission);
 check('BN2-owner-trigger',permissionRequests===3&&permission==='default'&&notice().disabled);
 owner='synthetic-another-owner';await act(async()=>sessionStore.refresh());await act(async()=>releasePermission('granted'));
-check('BN2-owner-fence',permission==='granted'&&window.localStorage.getItem('nod.browser-notifications.synthetic-settings-owner')===null&&count('local_setting_changed')===startNotifications+3);
+check('BN2-owner-fence',permission==='granted'&&window.localStorage.getItem('mute.browser-notifications.synthetic-settings-owner')===null&&count('local_setting_changed')===startNotifications+3);
 owner='synthetic-settings-owner';await act(async()=>sessionStore.refresh());restore();
 const {MessageBubble}=await import('./src/web/components/message.tsx');
 const message={id:'00000000-0000-4000-8000-000000000711',role:'assistant',text:'SYNTHETIC_PRIVATE_COPY_89271',createdAt:new Date().toISOString(),attachments:[],reactions:[]};
@@ -3103,7 +3103,7 @@ await remount(handoff());await click(document.querySelector('button[aria-label="
 await click(document.querySelector('button[aria-label="Shrink browser"]'));
 check('BH3-resize',count('browser_handoff_action')===startHandoff+3);
 const {deliverBrowserNotification}=await import('./src/web/lib/browser-notifications.ts');
-permission='granted';window.localStorage.setItem('nod.browser-notifications.'+owner,'enabled');window.focus=()=>{};
+permission='granted';window.localStorage.setItem('mute.browser-notifications.'+owner,'enabled');window.focus=()=>{};
 Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
 let notificationCurrent=true;
 const notification=await deliverBrowserNotification(owner,'private-thread',{id:'private-message',createdAt:'2026-10-31T00:00:00Z'},()=>notificationCurrent);
@@ -3112,11 +3112,11 @@ notificationCurrent=false;notification.onclick();check('NO1-stale-owner',count('
 notificationCurrent=true;configureAnalytics(undefined);notification.onclick();check('NO1-consent-off',count('notification_opened')===0);
 configureAnalytics(config,'web');notification.onclick();check('NO1-current-click',count('notification_opened')===1);
 const {FileActions,reuseFile}=await import('./src/web/components/file-actions.tsx');
-const reused=[];window.addEventListener('nod:attach-artifact',event=>reused.push(event.detail));
+const reused=[];window.addEventListener('mute:attach-artifact',event=>reused.push(event.detail));
 const reuseEvents=()=>events.filter(event=>event.event==='artifact_action'&&event.properties.action==='reuse_requested');
 const artifact={id:'00000000-0000-4000-8000-000000000713',url:'/api/artifacts/00000000-0000-4000-8000-000000000713',name:'SYNTHETIC_PRIVATE_COPY_89271.txt',mimeType:'text/plain',size:12};
 let nativeAction='open',rejectFile=false;
-window.nodDesktop={fileMenu:async()=>nativeAction,fileAction:async()=>{if(rejectFile)throw new Error('Synthetic native action failure')}};
+window.muteDesktop={fileMenu:async()=>nativeAction,fileAction:async()=>{if(rejectFile)throw new Error('Synthetic native action failure')}};
 await remount(createElement(FileActions,{item:artifact,location:'drawer'}));
 const fileMenu=()=>document.querySelector('button[aria-label^="File actions"]');
 const artifactStart=count('artifact_action');
@@ -3130,7 +3130,7 @@ nativeAction='reuse';await click(fileMenu());
 check('FA2-native-reuse-once',reused.length===2&&reuseEvents().length===buttonReuseStart+2&&reuseEvents().at(-1).properties.location==='drawer');
 const invalidStart=reuseEvents().length;
 check('FA2-unowned-rejected',reuseFile({...artifact,url:'https://private.example.test/file'},'drawer')===false&&reused.length===2&&reuseEvents().length===invalidStart);
-delete window.nodDesktop;
+delete window.muteDesktop;
 const {ChatTools}=await import('./src/web/components/chat-tools.tsx');
 const {ArtifactDrawerContext}=await import('./src/web/components/artifact-context.tsx');
 await remount(createElement(ArtifactDrawerContext.Provider,{value:{selectedId:artifact.id,open(){},setDrafts(){}}},createElement(ChatTools,{files:[artifact]})));
@@ -3162,13 +3162,13 @@ check('FA3-command-owner-fence',reused.length===4&&reuseEvents().length===comman
 const {initializeTheme,setTheme}=await import('./src/web/lib/theme.ts');
 let quickTheme={theme:'system',resolvedTheme:'light',notifications:false,launchAtLogin:false};
 let rejectTheme=false,holdTheme=false,releaseTheme;
-window.nodDesktop={getSettings:async()=>quickTheme,getPreferences:async()=>quickTheme,onPreferences:()=>()=>{},setTheme:async theme=>{if(rejectTheme)throw new Error('Synthetic theme failure');if(holdTheme)await new Promise(resolve=>releaseTheme=resolve);quickTheme={...quickTheme,theme};return quickTheme}};
+window.muteDesktop={getSettings:async()=>quickTheme,getPreferences:async()=>quickTheme,onPreferences:()=>()=>{},setTheme:async theme=>{if(rejectTheme)throw new Error('Synthetic theme failure');if(holdTheme)await new Promise(resolve=>releaseTheme=resolve);quickTheme={...quickTheme,theme};return quickTheme}};
 const stopTheme=initializeTheme();await settle();
 const themeStart=count('local_setting_changed');
 await setTheme('dark');await setTheme('dark');check('QT1-native-change-only',count('local_setting_changed')===themeStart+1);
 rejectTheme=true;await setTheme('light').catch(()=>{});check('QT1-native-failure',count('local_setting_changed')===themeStart+1);rejectTheme=false;
 holdTheme=true;const pendingTheme=setTheme('light');setRequestAccount('synthetic-another-owner');releaseTheme();await pendingTheme;check('QT1-owner-fence',count('local_setting_changed')===themeStart+1);restore();
-stopTheme();delete window.nodDesktop;window.localStorage.setItem('nod.theme','light');
+stopTheme();delete window.muteDesktop;window.localStorage.setItem('mute.theme','light');
 await setTheme('dark');await setTheme('dark');check('QT1-browser-change-only',count('local_setting_changed')===themeStart+2);
 check('private-data-excluded',!JSON.stringify(events).includes('SYNTHETIC_PRIVATE_COPY_89271')&&!JSON.stringify(events).includes(message.id)&&!JSON.stringify(events).includes('00000000-0000-4000-8000-000000000712'));
 await act(async()=>root.unmount());configureAnalytics(undefined);dom.window.close();
@@ -3223,7 +3223,7 @@ window.fetch=globalThis.fetch=async(url,options={})=>{
  if(url==='/api/apps')return Response.json([]);
  if(url==='/api/trust')return Response.json({});
  if(url==='/api/uploads/renew'){
-  const ids=JSON.parse(options.body).ids;renewals.push({ids,owner:options.headers.get('X-nod-Account')});
+  const ids=JSON.parse(options.body).ids;renewals.push({ids,owner:options.headers.get('X-Mute-Account')});
   if(holdRenewals)await new Promise(resolve=>releaseRenewal=resolve);
   return Response.json(available.filter(item=>ids.includes(item.id)));
  }
@@ -3233,7 +3233,7 @@ window.fetch=globalThis.fetch=async(url,options={})=>{
  }
  throw new Error('Unexpected fixture route '+url);
 };
-window.addEventListener('nod:attach-artifact',event=>dispatches.push(event.detail));
+window.addEventListener('mute:attach-artifact',event=>dispatches.push(event.detail));
 const {Chat}=await import('./src/web/pages/chat.tsx');
 const root=createRoot(document.getElementById('root'));
 const state={threadId:'drop-thread',turns:[],activity:[],tasks:[],verificationRequests:[],configuration:{llmReady:true},messages:[{id:'drop-message',role:'assistant',text:'Synthetic message',turnId:null,createdAt:'2026-10-31T12:00:00Z',attachments:[]}]};
@@ -3248,7 +3248,7 @@ const reuseEvents=()=>events.filter(event=>event.event==='artifact_action'&&even
 const attachmentEvents=()=>events.filter(event=>event.event==='attachment_added');
 const drop=async(target,value,files=[])=>{
  const event=new Event('drop',{bubbles:true,cancelable:true});
- Object.defineProperty(event,'dataTransfer',{value:{types:value?['application/x-nod-artifact']:['Files'],files,getData:type=>type==='application/x-nod-artifact'?value:''}});
+ Object.defineProperty(event,'dataTransfer',{value:{types:value?['application/x-mute-artifact']:['Files'],files,getData:type=>type==='application/x-mute-artifact'?value:''}});
  await act(async()=>target.dispatchEvent(event));
  assert.equal(event.defaultPrevented,true);
 };
@@ -3324,7 +3324,7 @@ const settings=theme=>({theme,resolvedTheme:theme==='system'?'dark':theme,notifi
 let releaseRead,rejectRead,listener,readCalls,saveCalls,persisted,rejectSave;
 function bridge(theme){
  readCalls=0;saveCalls=0;persisted=settings(theme);rejectSave=false;
- window.nodDesktop={getSettings:async()=>persisted,getPreferences:()=>{readCalls++;return new Promise((resolve,reject)=>{releaseRead=resolve;rejectRead=reject})},onPreferences:callback=>{listener=callback;return()=>{}},setTheme:async next=>{saveCalls++;if(rejectSave)throw new Error('Synthetic theme save failure');persisted=settings(next);return persisted}};
+ window.muteDesktop={getSettings:async()=>persisted,getPreferences:()=>{readCalls++;return new Promise((resolve,reject)=>{releaseRead=resolve;rejectRead=reject})},onPreferences:callback=>{listener=callback;return()=>{}},setTheme:async next=>{saveCalls++;if(rejectSave)throw new Error('Synthetic theme save failure');persisted=settings(next);return persisted}};
  return initializeTheme();
 }
 const settle=async()=>{await Promise.resolve();await Promise.resolve()};
@@ -3351,7 +3351,7 @@ try {
  cleanup=bridge('light');listener(settings('dark'));
  const newerStart=themeEvents().length;
  await setTheme('system');releaseRead(settings('light'));await settle();
- check('THEME6-newer-preference',readCalls===1&&saveCalls===1&&themeEvents().length===newerStart+1&&themeEvents().at(-1).properties.value==='system'&&currentTheme()==='dark'&&window.localStorage.getItem('nod.theme')==='system');cleanup();
+ check('THEME6-newer-preference',readCalls===1&&saveCalls===1&&themeEvents().length===newerStart+1&&themeEvents().at(-1).properties.value==='system'&&currentTheme()==='dark'&&window.localStorage.getItem('mute.theme')==='system');cleanup();
  cleanup=bridge('light');
  const unknownStart=themeEvents().length;
  const unknown=setTheme('dark');rejectRead(new Error('Synthetic preference read failure'));await unknown;

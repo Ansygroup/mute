@@ -353,8 +353,8 @@ jobs:
           echo "driver: $driver"
           echo "chromium: $CHROME_BIN"
           {
-            echo "NOD_BROWSER_DRIVER=$driver"
-            echo "NOD_BROWSER_CHROMIUM=$RUNNER_TEMP/chromium.sh"
+            echo "MUTE_BROWSER_DRIVER=$driver"
+            echo "MUTE_BROWSER_CHROMIUM=$RUNNER_TEMP/chromium.sh"
           } >> "$GITHUB_ENV"
       - name: Measure the browser acceptance numbers
         # pipefail matters here: without it `tee` reports its own status and a red test would
@@ -627,8 +627,8 @@ jobs:
           fetch https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin "$RUNNER_TEMP/whisper/ggml-small.bin"
       - name: Measure real recordings
         env:
-          NOD_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
-          NOD_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
+          MUTE_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
+          MUTE_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
         run: pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout tests/audio/*.test.ts
 
   compose:

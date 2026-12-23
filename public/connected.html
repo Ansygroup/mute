@@ -179,7 +179,7 @@
                 : 'Try again in Mute.';
         const desktop = query.get('desktop') === '1';
         const returnLink = document.getElementById('return');
-        returnLink.href = desktop ? 'nod://open/apps' : '/apps';
+        returnLink.href = desktop ? 'mute://open/apps' : '/apps';
         returnLink.addEventListener('click', (event) => {
           if (
             desktop ||
@@ -200,7 +200,7 @@
         } catch {}
         try {
           if (attempt && /^[A-Za-z0-9_-]{43}$/.test(attempt)) {
-            const channel = new BroadcastChannel('nod.apps');
+            const channel = new BroadcastChannel('mute.apps');
             channel.postMessage({ connection, service, attempt });
             channel.close();
           }

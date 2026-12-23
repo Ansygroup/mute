@@ -13,7 +13,7 @@ export const browserSocketPath = '/data/control.sock';
  * bridge's entry point, so nothing else in the protocol has to know about it.
  */
 export function bridgeSocketPath(env: NodeJS.ProcessEnv = process.env): string {
-  return env.NOD_BROWSER_SOCKET?.trim() || browserSocketPath;
+  return env.MUTE_BROWSER_SOCKET?.trim() || browserSocketPath;
 }
 
 /**
@@ -23,7 +23,7 @@ export function bridgeSocketPath(env: NodeJS.ProcessEnv = process.env): string {
  * puts it wherever its build wrote it, so the path is the deployment's to name.
  */
 export function bridgeProgramPath(env: NodeJS.ProcessEnv = process.env): string {
-  return env.NOD_BRIDGE_PATH?.trim() || '/app/bridge.mjs';
+  return env.MUTE_BRIDGE_PATH?.trim() || '/app/bridge.mjs';
 }
 export const responseBytes = 17 * 1024 * 1024;
 export const imageBytes = 12 * 1024 * 1024;

@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { answerChoiceInputSchema, answerChoicesSchema } from '../shared/answer-choices.ts';
 import {
+  cardKind,
   cardShape,
   cardTypeValues,
   flightItems,
@@ -73,7 +74,7 @@ export const memoryActions = [
   'notification_preferences_update',
 ] as const;
 
-export const nodActions = [
+export const muteActions = [
   'docs_search',
   'docs_read',
   'tool',
@@ -402,7 +403,7 @@ export const normalizePresentationInput = (value: unknown) => {
   return record;
 };
 TypeRegistry.Set(
-  'NodPresentation',
+  cardKind.presentation,
   (_schema, value) =>
     presentationInputSchema.safeParse(normalizePresentationInput(value)).success ||
     flightReferences.safeParse(value).success,
@@ -449,7 +450,7 @@ const presentation = Type.Unsafe<Presentation>({
   properties: { type: { type: 'string', enum: cardTypeValues() } },
   required: ['type'],
   additionalProperties: true,
-  [Kind]: 'NodPresentation',
+  [Kind]: cardKind.presentation,
 });
 
 export type MemoryAction = (typeof memoryActions)[number];
@@ -640,7 +641,7 @@ export const toolDefinitions = {
     'read_source',
     'Read current observations from one registered read-only source: pass {sourceId}, {sourceId,ids}, {sourceId,query} or {sourceId,tool,args?}. For a source with tools, query first, then call one with args. The server saves page progress; nextCursor continues.',
     Type.Object(
-      { input: modelInput('NodSourceRead', sourceReadSchema) },
+      { input: modelInput(cardKind.sourceRead, sourceReadSchema) },
       { additionalProperties: false },
     ),
   ),
@@ -649,7 +650,7 @@ export const toolDefinitions = {
     'proactive_issue',
     'List, read, prepare or resolve a private update about one matter: save a complete plain-text draft with its sources, deadline and impact, then resolve it with fresh sources. The server checks evidence and controls notification delivery; it never sends the draft to another person.',
     Type.Object(
-      { input: modelInput('NodProactiveIssue', proactiveUpdateSchema) },
+      { input: modelInput(cardKind.proactiveIssue, proactiveUpdateSchema) },
       { additionalProperties: false },
     ),
   ),
@@ -945,7 +946,7 @@ export const toolDefinitions = {
     'mute',
     'Mute own settings, docs, schedules, models, usage, chat apps, limits, prepared work and bug reports. Read current values before a change, and change only the requested fields. Actions: docs_search, docs_read, prepared_list, prepared_update, models_get, model_select, schedule_create, schedule_list, schedule_update, schedule_pause, usage_get, channels_get, limits_update, bug_report_draft, bug_report_send; tool {name} returns the full guidance of one tool.',
     Type.Object({
-      action: literals(nodActions),
+      action: literals(muteActions),
       args: Type.Record(Type.String(), Type.Unknown()),
     }),
   ),
@@ -1260,7 +1261,7 @@ function workspaceExcerpt(
   };
 }
 
-export interface NodTool<P extends TSchema = TSchema> {
+export interface MuteTool<P extends TSchema = TSchema> {
   name: string;
   description: string;
   detail?: string;
@@ -1373,7 +1374,7 @@ function bind<P extends TSchema>(
     companions?: readonly string[];
   },
   execute: (params: Static<P>) => Promise<unknown>,
-): NodTool {
+): MuteTool {
   const { strict, classification: _classification, ...tool } = definition;
   const forms = validForms(strict);
   return {
@@ -1401,7 +1402,7 @@ function bind<P extends TSchema>(
           return execute(params);
         }
       : execute,
-  } as NodTool;
+  } as MuteTool;
 }
 
 function pageKey(url: string) {
@@ -1484,7 +1485,7 @@ export function mcpToolNames(servers: NonNullable<RuntimeContext['mcpServers']>)
 
 export function connectedTools(
   turn: Turn,
-): Array<NodTool & { deferred: NonNullable<AgentToolMetadata['deferred']> }> {
+): Array<MuteTool & { deferred: NonNullable<AgentToolMetadata['deferred']> }> {
   const { context, confirm } = turn;
   return mcpToolNames(context.mcpServers ?? []).flatMap(({ server, namespace, tools }) => {
     const deferred = {
@@ -1519,14 +1520,14 @@ export function connectedTools(
   });
 }
 
-export function nodTools(
+export function muteTools(
   turn: Turn,
   skills?: SkillLibrary,
   documentation?: Documentation,
   flights?: FlightSearch,
   siteReads?: SiteReads,
   approvals?: ApprovalPort,
-): NodTool[] {
+): MuteTool[] {
   const { context, computer, pause, confirm } = turn;
   const found = new Map<
     string,

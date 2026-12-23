@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 
-const bin = process.env.NOD_WHISPER_CPP_BIN;
-const model = process.env.NOD_WHISPER_MODEL;
+const bin = process.env.MUTE_WHISPER_CPP_BIN;
+const model = process.env.MUTE_WHISPER_MODEL;
 
 const recordings = [
   { name: 'en.wav', mimeType: 'audio/wav', language: 'en', letters: /[A-Za-z]/ },

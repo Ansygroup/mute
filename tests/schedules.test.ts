@@ -3101,7 +3101,7 @@ test('waiting scheduled runs open their pending question without starting anothe
   });
   const asked: string[] = [];
   const focused: unknown[] = [];
-  dom.window.addEventListener('nod:focus-message', (event) =>
+  dom.window.addEventListener('mute:focus-message', (event) =>
     focused.push((event as CustomEvent).detail),
   );
   await act(async () =>

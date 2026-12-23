@@ -43,7 +43,7 @@ const scrollTables = defineHastPlugin({
       ctx.wrapNode(node, {
         type: 'element',
         tagName: 'div',
-        properties: { className: ['nod-table'] },
+        properties: { className: ['mute-table'] },
         children: [],
       });
     },
@@ -98,7 +98,7 @@ export default defineConfig({
       title: 'Mute',
       description:
         'Mute is an open source personal agent with its own computer. Learn how to install it, use it, and how it keeps your accounts and actions under your control.',
-      logo: { light: './src/assets/nod-light.svg', dark: './src/assets/nod-dark.svg' },
+      logo: { light: './src/assets/mute-light.svg', dark: './src/assets/mute-dark.svg' },
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Ansygroup/mute' }],
       editLink: { baseUrl: 'https://github.com/Ansygroup/mute/edit/main/docs/' },

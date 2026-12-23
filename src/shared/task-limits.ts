@@ -24,9 +24,9 @@ export function taskLimits(
 
 export function sandboxEnvironment(limits: TaskLimits): Record<string, string> {
   const environment: Record<string, string> = {};
-  if (limits.paths) environment.NOD_SANDBOX_PATHS = limits.paths.join(':');
-  environment.NOD_SANDBOX_NETWORK = limits.network ? '1' : '0';
-  if (limits.seconds !== undefined) environment.NOD_SANDBOX_SECONDS = String(limits.seconds);
+  if (limits.paths) environment.MUTE_SANDBOX_PATHS = limits.paths.join(':');
+  environment.MUTE_SANDBOX_NETWORK = limits.network ? '1' : '0';
+  if (limits.seconds !== undefined) environment.MUTE_SANDBOX_SECONDS = String(limits.seconds);
   return environment;
 }
 

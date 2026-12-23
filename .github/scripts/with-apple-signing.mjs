@@ -15,7 +15,7 @@ function fail(message) {
 export function signingEnvironment(environment) {
   return Object.fromEntries(
     Object.entries(environment).filter(
-      ([key]) => !/^(APPLE_|NOD_SIGNING_|NOD_NOTARY_|NOD_APPLE_)/.test(key),
+      ([key]) => !/^(APPLE_|MUTE_SIGNING_|MUTE_NOTARY_|MUTE_APPLE_)/.test(key),
     ),
   );
 }
@@ -257,7 +257,7 @@ export async function cleanupAppleSigning({
 }
 
 export async function withAppleSigning(command, args, { env = process.env, run = execute } = {}) {
-  const mode = env.NOD_SIGNING_MODE || 'self-signed';
+  const mode = env.MUTE_SIGNING_MODE || 'self-signed';
   if (!['self-signed', 'developer-id'].includes(mode))
     fail('Select a supported Apple signing mode.');
   const identity = env.APPLE_SIGNING_IDENTITY?.trim();
@@ -327,12 +327,12 @@ export async function withAppleSigning(command, args, { env = process.env, run =
     fail('An unfinished signing operation exists; complete its cleanup before retrying.');
   }
   Object.assign(childEnv, {
-    NOD_SIGNING_MODE: mode,
-    NOD_SIGNING_IDENTITY: identity,
-    NOD_SIGNING_KEYCHAIN: keychain,
-    NOD_SIGNING_CERTIFICATE_SHA256: fingerprint,
+    MUTE_SIGNING_MODE: mode,
+    MUTE_SIGNING_IDENTITY: identity,
+    MUTE_SIGNING_KEYCHAIN: keychain,
+    MUTE_SIGNING_CERTIFICATE_SHA256: fingerprint,
     ...(mode === 'developer-id'
-      ? { NOD_APPLE_TEAM_ID: team, NOD_NOTARY_PROFILE: 'nod-release' }
+      ? { MUTE_APPLE_TEAM_ID: team, MUTE_NOTARY_PROFILE: 'nod-release' }
       : {}),
   });
   const password = randomBytes(32).toString('base64');
@@ -431,7 +431,7 @@ export async function withAppleSigning(command, args, { env = process.env, run =
         [
           'notarytool',
           'store-credentials',
-          childEnv.NOD_NOTARY_PROFILE,
+          childEnv.MUTE_NOTARY_PROFILE,
           '--validate',
           '--key',
           keyPath,

@@ -44,13 +44,13 @@ async function fixture(options = {}) {
   const app = join(directory, 'fixture.app');
   const version = options.releaseVersion || '0.2.0';
   await write(join(app, 'Contents/Info.plist'), {
-    CFBundleIdentifier: 'dev.nod.desktop',
+    CFBundleIdentifier: 'dev.mute.desktop',
     CFBundleShortVersionString: version,
     LSMinimumSystemVersion: '14.0',
   });
   await write(join(app, 'Contents/Resources/app/package.json'), {
     version,
-    nodBuild: {
+    muteBuild: {
       source: options.wrongSource ? 'b'.repeat(40) : source,
       modified: false,
       ...(options.legacyUpdateSource || options.badUpdateSource
@@ -62,7 +62,7 @@ async function fixture(options = {}) {
   });
   await write(join(app, 'Contents/MacOS/nod'), 'synthetic executable');
   await write(join(target, 'Contents/Info.plist'), {
-    CFBundleIdentifier: options.wrongTarget ? 'unrelated.app' : 'dev.nod.desktop',
+    CFBundleIdentifier: options.wrongTarget ? 'unrelated.app' : 'dev.mute.desktop',
     CFBundleShortVersionString: options.currentVersion || '0.1.0',
   });
   await write(join(target, 'previous'), 'previous app');
@@ -76,7 +76,7 @@ async function fixture(options = {}) {
   const profile = join(home, 'Library/Application Support/nod/synthetic-profile');
   await write(profile, 'keep synthetic keys and conversations');
   const updateJob = join(directory, 'shipit-job');
-  const updateCache = join(home, 'Library/Caches/dev.nod.desktop.ShipIt');
+  const updateCache = join(home, 'Library/Caches/dev.mute.desktop.ShipIt');
   if (options.staleUpdater) {
     await write(updateJob, 'loaded');
     await write(join(updateCache, 'ShipItState.plist'), 'stale update');
@@ -118,14 +118,14 @@ else if(command==='sw_vers')print('14.7.1');
 else if(command==='id')print(options.elevated?'0':'1000');
 else if(command==='stat'){const info=statSync(args[2]);print(args[1]==='%d:%i'?info.dev+':'+info.ino:info.size)}
 else if(command==='pgrep')process.exit(options.running?0:1);
-else if(command==='launchctl'){if(args[1]!=='gui/1000/dev.nod.desktop.ShipIt')stop();const job=join(root,'shipit-job');if(args[0]==='print')process.exit(existsSync(job)?0:113);if(args[0]!=='bootout'||options.updaterStopFailure)stop();unlinkSync(job)}
+else if(command==='launchctl'){if(args[1]!=='gui/1000/dev.mute.desktop.ShipIt')stop();const job=join(root,'shipit-job');if(args[0]==='print')process.exit(existsSync(job)?0:113);if(args[0]!=='bootout'||options.updaterStopFailure)stop();unlinkSync(job)}
 else if(command==='file')print('Mach-O 64-bit executable '+(options.intel&&!options.wrongArchitecture?'x86_64':'arm64'));
 else if(command==='plutil'){let value=JSON.parse(readFileSync(args.at(-1),'utf8'));for(const key of args[1].split('.'))value=value?.[key];const type=args[args.indexOf('-expect')+1];if(value===undefined||value===null||(type==='string'&&typeof value!=='string')||(type==='bool'&&typeof value!=='boolean')||(type==='integer'&&!Number.isInteger(value)))stop();print(value)}
 else if(command==='curl'){const url=args.at(-1),tag='mute-v'+(options.releaseVersion||'0.2.0'),manifest=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/'+${JSON.stringify(manifestName)},disk=${JSON.stringify(`${githubReleases}/download/`)}+tag+'/mute-'+(options.intel?'x64':'arm64')+'.dmg',alias=${JSON.stringify(`${githubReleases}/latest/download/${manifestName}`)};if(url===alias){if(options.noRelease){process.stdout.write('404');process.exit(0)}const location=options.offRepoRedirect?'https://attacker.invalid/download/mute-v0.2.0/${manifestName}':options.badTag?${JSON.stringify(`${githubReleases}/download/other-v0.2.0/${manifestName}`)}:manifest;writeFileSync(args[args.indexOf('--dump-header')+1],'HTTP/2 302\\r\\nlocation: '+location+'\\r\\n\\r\\n');process.stdout.write('302')}else{const input=url===manifest?'release.json':url===disk?'disk':null;if(!input)stop();copyFileSync(join(root,input),args[args.indexOf('--output')+1]);if(options.targetChanged&&input==='disk'){const path=join(${JSON.stringify(target)},'Contents/Info.plist');const info=JSON.parse(readFileSync(path,'utf8'));info.CFBundleShortVersionString='0.1.1';writeFileSync(path,JSON.stringify(info))}}}
 else if(command==='codesign'){if(options.badSignature&&args.at(-1).includes('mount/'))stop();if(options.missingCertificate&&args.some(value=>value.startsWith('--extract-certificates=')))stop();const extract=args.find(value=>value.startsWith('--extract-certificates='));if(extract)copyFileSync(join(root,options.earlierCertificate&&args.at(-1).endsWith('/Applications/mute.app')?'earlier-certificate':'certificate'),extract.split('=')[1]+'0')}
 else if(command==='hdiutil'){if(args[0]==='attach')cpSync(join(root,'fixture.app'),join(args[args.indexOf('-mountpoint')+1],'Mute.app'),{recursive:true})}
 else if(command==='ditto'){if(options.copyFailure){mkdirSync(args[1],{recursive:true});writeFileSync(join(args[1],'partial'),'partial copy');stop()}cpSync(args[0],args[1],{recursive:true})}
-else if(command==='open'){if(existsSync(join(root,'shipit-job'))||existsSync(join(process.env.HOME,'Library/Caches/dev.nod.desktop.ShipIt')))stop();const installed=JSON.parse(readFileSync(join(args[0],'Contents/Resources/app/package.json'),'utf8'));const log=join(root,'launches.json');writeFileSync(log,JSON.stringify([...JSON.parse(readFileSync(log,'utf8')),{args,source:installed.nodBuild.source}]));if(options.launchFailure)stop()}
+else if(command==='open'){if(existsSync(join(root,'shipit-job'))||existsSync(join(process.env.HOME,'Library/Caches/dev.mute.desktop.ShipIt')))stop();const installed=JSON.parse(readFileSync(join(args[0],'Contents/Resources/app/package.json'),'utf8'));const log=join(root,'launches.json');writeFileSync(log,JSON.stringify([...JSON.parse(readFileSync(log,'utf8')),{args,source:installed.muteBuild.source}]));if(options.launchFailure)stop()}
 else if(command==='mv'){if(existsSync(join(root,'shipit-job')))stop();if(options.swapFailure&&args[0].endsWith('/nod.app')&&args[0].includes('/.nod-install.'))stop();renameSync(args[0],args[1])}
 else stop();
 `;
@@ -198,7 +198,7 @@ test('CLI-INSTALL: GitHub script installs verified bytes and preserves the exist
       assert.equal(
         JSON.parse(
           await readFile(join(state.target, 'Contents/Resources/app/package.json'), 'utf8'),
-        ).nodBuild.source,
+        ).muteBuild.source,
         source,
       );
       assert.equal(await readFile(state.profile, 'utf8'), 'keep synthetic keys and conversations');
@@ -252,7 +252,7 @@ test('CLI-INSTALL: a Mute app signed with an earlier certificate is replaced by 
     assert.equal(result.status, 0, result.stderr);
     assert.equal(
       JSON.parse(await readFile(join(state.target, 'Contents/Resources/app/package.json'), 'utf8'))
-        .nodBuild.source,
+        .muteBuild.source,
       source,
     );
     assert.equal(await readFile(state.profile, 'utf8'), 'keep synthetic keys and conversations');
@@ -490,7 +490,7 @@ async function windowsInstall(options = {}) {
   const mocks = String.raw`
 $ErrorActionPreference = 'Stop'
 $PSDefaultParameterValues['Add-Content:Encoding'] = 'utf8'
-$fixture = Get-Content -Encoding utf8 -Raw $env:NOD_FIXTURE | ConvertFrom-Json
+$fixture = Get-Content -Encoding utf8 -Raw $env:MUTE_FIXTURE | ConvertFrom-Json
 function Get-CimInstance { param($ClassName, $Property)
   if ($ClassName -eq 'Win32_Processor' -and $Property -eq 'Architecture') { [pscustomobject]@{ Architecture = $fixture.architecture } } }
 function Get-ItemProperty { param($Path, $ErrorAction)
@@ -498,7 +498,7 @@ function Get-ItemProperty { param($Path, $ErrorAction)
   elseif ($fixture.existing -or $script:installed) { [pscustomobject]@{ InstallDir = $(if ($script:installed -and $fixture.wrongTarget) { Join-Path $fixture.target 'other' } else { $fixture.target }) } } }
 function Get-Process { param($Name, $ErrorAction) if ($fixture.running) { [pscustomobject]@{ Name = $Name } } }
 function Invoke-WebRequest { [CmdletBinding()] param($Uri, $OutFile, [switch]$UseBasicParsing, $MaximumRedirection)
-  Add-Content $env:NOD_LOG "download $Uri"
+  Add-Content $env:MUTE_LOG "download $Uri"
   if ($MaximumRedirection -eq 0) {
     if ($fixture.lookupFailure) {
       $PSCmdlet.WriteError([System.Management.Automation.ErrorRecord]::new([System.Net.WebException]::new('Synthetic connection failure.'), 'WebCmdletWebResponseException', [System.Management.Automation.ErrorCategory]::InvalidOperation, $null))
@@ -517,7 +517,7 @@ function Invoke-WebRequest { [CmdletBinding()] param($Uri, $OutFile, [switch]$Us
   $value = [Convert]::FromBase64String($fixture.files.$Uri)
   if ($OutFile) { [IO.File]::WriteAllBytes($OutFile, $value) } else { [pscustomobject]@{ RawContentStream = [IO.MemoryStream]::new($value) } } }
 function Get-AuthenticodeSignature { param($LiteralPath)
-  Add-Content $env:NOD_LOG "signature $LiteralPath"
+  Add-Content $env:MUTE_LOG "signature $LiteralPath"
   $certificate = [pscustomobject]@{ RawData = [byte[]]$fixture.signerBytes; EnhancedKeyUsageList = @([pscustomobject]@{ ObjectId = '1.3.6.1.4.1.311.97.516399124.569093350.771684794.174905458' }) }
   $certificate | Add-Member -MemberType ScriptMethod -Name GetNameInfo -Value { param($kind, $issuer) 'n8n GmbH' }
   [pscustomobject]@{ Status = $(if ($fixture.badSignature) { 'NotSigned' } else { 'Valid' }); SignerCertificate = $certificate; TimeStamperCertificate = [pscustomobject]@{} } }
@@ -525,20 +525,20 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
   if ((Split-Path -Leaf $FilePath) -eq 'nod.exe') {
     if (-not $script:installed -or $Wait -or $PassThru) { throw 'Invalid launch ordering or arguments' }
     if ([IO.Directory]::GetDirectories($env:TEMP).Count -ne 0) { throw 'Staged files remain at launch' }
-    Add-Content $env:NOD_LOG "launch $FilePath working=$WorkingDirectory"
+    Add-Content $env:MUTE_LOG "launch $FilePath working=$WorkingDirectory"
     if ($fixture.launchFailure) { throw 'Synthetic launch failure' }
     return
   }
   if (-not $Wait -or -not $PassThru) { throw 'Installer must finish before launch' }
   $runtime = Join-Path (Split-Path $FilePath) 'mute-Runtime-win32-x64.tar.gz'
-  Add-Content $env:NOD_LOG "install $ArgumentList runtime=$([IO.File]::Exists($runtime))"
+  Add-Content $env:MUTE_LOG "install $ArgumentList runtime=$([IO.File]::Exists($runtime))"
   if ($fixture.exitCode -eq 0) {
     $script:installed = $true
     $package = Join-Path $fixture.target 'resources/app'
     New-Item -ItemType Directory -Path $package -Force | Out-Null
     $build = @{ source = $fixture.source }
     if ($fixture.legacyUpdateSource) { $build.updateSourceUrl = $fixture.legacyUpdateSource }
-    @{ name = 'nod-desktop'; version = $(if ($fixture.wrongVersion) { '0.1.0' } else { '0.2.0' }); nodBuild = $build } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $package 'package.json')
+    @{ name = 'nod-desktop'; version = $(if ($fixture.wrongVersion) { '0.1.0' } else { '0.2.0' }); muteBuild = $build } | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $package 'package.json')
     if (-not $fixture.missingApp) { Set-Content (Join-Path $fixture.target 'nod.exe') 'synthetic installed app' }
   }
   [pscustomobject]@{ ExitCode = $fixture.exitCode } }
@@ -550,7 +550,7 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
   const scriptSource = new Function(installNodes()[4].parameters.jsCode)()[0].json.body;
   assert.equal(scriptSource.split(elevated).length, 2);
   await writeFile(script, scriptSource.replace(elevated, '$fixture.elevated'));
-  await writeFile(runner, `${mocks}\nInvoke-Expression (Get-Content -Raw $env:NOD_SCRIPT)\n`);
+  await writeFile(runner, `${mocks}\nInvoke-Expression (Get-Content -Raw $env:MUTE_SCRIPT)\n`);
   const command = options.powershell || 'pwsh';
   const result = spawnSync(command, ['-NoProfile', '-NonInteractive', '-File', runner], {
     encoding: 'utf8',
@@ -558,9 +558,9 @@ function Start-Process { param($FilePath, $ArgumentList, $WorkingDirectory, [swi
       ...Object.fromEntries(
         Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'),
       ),
-      NOD_FIXTURE: fixture,
-      NOD_LOG: log,
-      NOD_SCRIPT: script,
+      MUTE_FIXTURE: fixture,
+      MUTE_LOG: log,
+      MUTE_SCRIPT: script,
       LOCALAPPDATA: localAppData,
       TMPDIR: temporary,
       TMP: temporary,

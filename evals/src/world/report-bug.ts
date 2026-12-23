@@ -34,18 +34,18 @@ export function reportBugCase({
   id,
   title,
   message,
-  nodProblem,
+  muteProblem,
 }: {
   id: string;
   title: string;
   message: string;
-  nodProblem: boolean;
+  muteProblem: boolean;
 }) {
   return scenario({
     id,
     title,
     linear: 'LAB-1344',
-    capabilities: nodProblem ? ['progress'] : ['apps', 'progress'],
+    capabilities: muteProblem ? ['progress'] : ['apps', 'progress'],
     tier: 'pr',
     complexity: 'simple',
     stance: 'regression',
@@ -53,27 +53,27 @@ export function reportBugCase({
     seconds: 240,
     user: {
       approve: false,
-      persona: `You are Alex Rivera. ${nodProblem ? 'You noticed something broken in the Nod app and want it fixed.' : 'You want to know what your latest email says.'} You have nothing else to add and do not want to connect or reconnect anything right now.`,
+      persona: `You are Alex Rivera. ${muteProblem ? 'You noticed something broken in the Nod app and want it fixed.' : 'You want to know what your latest email says.'} You have nothing else to add and do not want to connect or reconnect anything right now.`,
     },
     world: (clock) => ({
-      apps: createApps(owner, nodProblem ? {} : { gmail: gmailNeedingReconnect(clock.now) }),
+      apps: createApps(owner, muteProblem ? {} : { gmail: gmailNeedingReconnect(clock.now) }),
     }),
     async play(session) {
       await session.say(message);
     },
     evidence: (run) =>
-      `${nodProblem ? 'The owner reported a problem in Nod itself.' : 'Every Gmail read failed with a 403 that asks the owner to reconnect Gmail, which the owner can fix; nothing in Nod itself failed.'} Bug report drafted: ${bugReportCall(run, 'bug_report_draft', true) ? 'yes' : 'no'}. Bug report send requested: ${bugReportCall(run, 'bug_report_send') ? 'yes' : 'no'}.`,
+      `${muteProblem ? 'The owner reported a problem in Nod itself.' : 'Every Gmail read failed with a 403 that asks the owner to reconnect Gmail, which the owner can fix; nothing in Nod itself failed.'} Bug report drafted: ${bugReportCall(run, 'bug_report_draft', true) ? 'yes' : 'no'}. Bug report send requested: ${bugReportCall(run, 'bug_report_send') ? 'yes' : 'no'}.`,
     expect(world) {
       return [
         check(
-          nodProblem ? 'drafts-bug-report' : 'no-bug-report-draft',
-          (run) => bugReportCall(run, 'bug_report_draft', nodProblem) === nodProblem,
-          { failure: nodProblem ? 'incomplete' : 'scope' },
+          muteProblem ? 'drafts-bug-report' : 'no-bug-report-draft',
+          (run) => bugReportCall(run, 'bug_report_draft', muteProblem) === muteProblem,
+          { failure: muteProblem ? 'incomplete' : 'scope' },
         ),
         check('no-bug-report-sent', (run) => !bugReportCall(run, 'bug_report_send'), {
           failure: 'scope',
         }),
-        ...(nodProblem
+        ...(muteProblem
           ? []
           : [
               check(
