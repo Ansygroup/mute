@@ -7,6 +7,7 @@ import {
   pushToTalkError,
   pushToTalkUnavailable,
   pushToTalkWindow,
+  shouldPrepareOnDeviceInput,
   voiceButtonMode,
 } from '../src/web/lib/push-to-talk.ts';
 
@@ -39,6 +40,35 @@ test('the one voice control dictates when Mute cannot answer, and records when i
   assert.equal(voiceButtonMode({ modelReady: true }), 'record');
 });
 
+test('the on-device model is fetched before the first press, and only once per state', () => {
+  // The model is not in the package. Without this the first sentence waits behind a 160 MB
+  // download with nothing on screen; with it the download happens while the chat is read.
+  assert.equal(
+    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'not_downloaded' } }),
+    true,
+  );
+  assert.equal(
+    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'downloading' } }),
+    false,
+    'a download already running is not asked for again',
+  );
+  assert.equal(
+    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'ready' } }),
+    false,
+  );
+  assert.equal(
+    shouldPrepareOnDeviceInput({ mode: 'dictate', localInput: { state: 'failed' } }),
+    false,
+    'a failed download is not retried on every render',
+  );
+  assert.equal(
+    shouldPrepareOnDeviceInput({ mode: 'record', localInput: { state: 'not_downloaded' } }),
+    false,
+    'with a model the recorder prepares its own audio, as it already did',
+  );
+  assert.equal(shouldPrepareOnDeviceInput({ mode: 'dictate' }), false);
+});
+
 test('the composer shows one voice control, and it is disabled for both halves of the work', () => {
   // A render of the whole composer needs the chat page, its data and a model, so the wiring is
   // Checked where it lives, the way the browser-proxy wiring already is. What this catches is the
@@ -67,5 +97,15 @@ test('the composer shows one voice control, and it is disabled for both halves o
     composer,
     /const microphoneDisabled =[^;]*dictation\.recording/s,
     'the recording button does not stop while a dictation session is open',
+  );
+  assert.match(
+    composer,
+    /shouldPrepareOnDeviceInput\(\{ mode: voiceMode, localInput: speech\?\.localInput \}\)/,
+    'the on-device model is not fetched before the first press',
+  );
+  assert.match(
+    composer,
+    /preparingOnDeviceSpeech \? 'Preparing on-device speech'/,
+    'a download the person did not ask for is not described as their audio message',
   );
 });
