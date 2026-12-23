@@ -12273,7 +12273,9 @@ test('startup bug reports open without the engine and refuse other renderer fram
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
+    !f.windows.some((window) =>
+      window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
+    );
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -12892,7 +12894,9 @@ test('startup report facts survive retry and disk failure without keeping diagno
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
+    !f.windows.some((window) =>
+      window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
+    );
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -12964,7 +12968,9 @@ test('startup reports do not wait for a stalled disk log write', async (t) => {
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
+    !f.windows.some((window) =>
+      window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
+    );
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -13136,7 +13142,9 @@ test('startup status masks overlapping credentials and private roots in one pass
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
+    !f.windows.some((window) =>
+      window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
+    );
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 5));

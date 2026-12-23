@@ -594,7 +594,11 @@ test('automatic patches resume the matching draft and never reuse an occupied or
   };
   assert.equal(automaticRelease(f.root, [published, pending], 'synthetic/mute').version, '0.1.1');
   assert.throws(() =>
-    automaticRelease(f.root, [published, { ...pending, body: 'Unrelated draft' }], 'synthetic/mute'),
+    automaticRelease(
+      f.root,
+      [published, { ...pending, body: 'Unrelated draft' }],
+      'synthetic/mute',
+    ),
   );
   const stale = { ...pending, target_commitish: '0'.repeat(40) };
   assert.equal(automaticRelease(f.root, [published, stale], 'synthetic/mute').version, '0.1.2');
@@ -1711,7 +1715,11 @@ test('all four checked bundles publish together as one regular Mute release', as
   for (const { isPublic, updateSourceUrl, rejectBroker = false, reusedRuntime = false } of [
     { isPublic: false, updateSourceUrl: 'https://releases.example.invalid/mute' },
     { isPublic: true },
-    { isPublic: true, updateSourceUrl: 'https://releases.example.invalid/mute', rejectBroker: true },
+    {
+      isPublic: true,
+      updateSourceUrl: 'https://releases.example.invalid/mute',
+      rejectBroker: true,
+    },
     { isPublic: true, reusedRuntime: true },
   ]) {
     const f = await releaseFixture(t, {

@@ -114,7 +114,8 @@ contextBridge.exposeInMainWorld('muteDesktop', {
     return () => settingsListeners.delete(listener);
   },
   getPreferences: () => invoke('mute:preferences:get'),
-  takeAppOpening: (consented, distinctId) => invoke('mute:analytics:opening', consented, distinctId),
+  takeAppOpening: (consented, distinctId) =>
+    invoke('mute:analytics:opening', consented, distinctId),
   getFeedbackContext: () => invoke('mute:feedback:context'),
   captureFeedbackScreenshot: () => invoke('mute:feedback:capture'),
   onFeedbackRequested: (listener) => {
