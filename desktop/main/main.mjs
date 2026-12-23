@@ -1350,7 +1350,8 @@ function showSettings(section = 'general', loading = false) {
   return setupWindowLoaded;
 }
 
-function showEngine({ focus = true } = {}) {
+async function showEngine({ focus = true } = {}) {
+  await accessCookieReady;
   if (quitting) return;
   void app.dock?.show();
   if (startupFeedbackOpen && setupWindow && !setupWindow.isDestroyed()) {
@@ -1921,6 +1922,42 @@ function authenticationHeaders() {
     : { 'x-mute-desktop-token': authToken };
 }
 
+let accessCookieReady = Promise.resolve();
+
+/**
+ * An EventSource cannot set a header, so the window takes the access cookie once the engine is up.
+ * The request proves the desktop token by header first; only then does the engine hand back the
+ * HttpOnly, SameSite=Strict cookie the stream will carry. The value is stored on the app session,
+ * so the renderer never sees it.
+ */
+function adoptAccessCookie() {
+  if (remoteConnection || !engineBound) return accessCookieReady;
+  const jar = session.fromPartition(clientPartition);
+  accessCookieReady = engineRequest('/api/access', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{}',
+  })
+    .then(async (response) => {
+      if (!response.ok) return;
+      const header =
+        response.headers.getSetCookie?.()[0] ?? response.headers.get('set-cookie') ?? '';
+      const pair = /^([^=;]+)=([^;]*)/.exec(header);
+      if (!pair) return;
+      await jar.cookies.set({
+        url: engineOrigin,
+        name: pair[1],
+        value: pair[2],
+        path: '/',
+        httpOnly: true,
+        sameSite: 'strict',
+        expirationDate: Math.floor(Date.now() / 1000) + 34_560_000,
+      });
+    })
+    .catch(() => undefined);
+  return accessCookieReady;
+}
+
 function configureAppSession() {
   const appSession = session.fromPartition(clientPartition);
   if (app.isPackaged)
@@ -2055,6 +2092,7 @@ async function startRemote(connection) {
   engineOrigin = connected.url;
   authToken = connected.token;
   engineBound = true;
+  adoptAccessCookie();
   enginePreferencesReady = true;
   engineReady = true;
   onboardingCompleted = true;
@@ -3315,6 +3353,7 @@ async function startEngine({ database, signal }) {
   child.on('message', (message) => {
     if (engine === child && message?.type === 'mute-ready' && message.port === port) {
       engineBound = true;
+      adoptAccessCookie();
       deadline = Date.now() + 120_000;
     }
     if (engine === child && message?.type === 'nod-starting') {
