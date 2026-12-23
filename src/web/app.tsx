@@ -17,6 +17,7 @@ import { useBrowserNotifications } from './hooks/use-browser-notifications';
 import { prefetchPageData } from './hooks/use-page-data';
 import { Button, Notice } from './components/ui';
 import { ChatSkeleton } from './components/startup';
+import { openSettingsWhenAsked } from './lib/self-settings-open';
 
 function lazyPage(factory: () => Promise<{ default: ComponentType<Record<string, unknown>> }>) {
   const Component = lazy(factory);
@@ -863,6 +864,14 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
     return subscribeNavigation(() => setPath(currentPath()));
   }, []);
   const sessionReady = !sessionState.loading && Boolean(sessionState.session?.user);
+  // Mute asks for Settings and the app shows it, the same thing the gear does.
+  useEffect(() => {
+    if (!sessionReady) return;
+    return openSettingsWhenAsked((path) => {
+      window.history.replaceState(null, '', path);
+      setPath(path);
+    });
+  }, [sessionReady]);
   useEffect(() => {
     if (!sessionReady) return;
     return onFeedbackRequested(() => {

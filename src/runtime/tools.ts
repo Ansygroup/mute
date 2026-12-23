@@ -911,7 +911,7 @@ export const toolDefinitions = {
   computer: defineTool(
     toolClassifications.computer,
     'computer',
-    'Use native apps on the owner computer through their accessibility tree: open an app, snapshot its window, find controls, press, type, select. Use a connected account first, and this only when the owner names the app. A real browser screen is view-only; use the browser tool for websites.',
+    'Use native apps on the owner computer through their accessibility tree: open an app, snapshot its window, find controls, press, type, select. Use a connected account first, and this only when the owner names the app. A real browser screen is view-only; use the browser tool for websites. settings {section} opens its own Settings at that section. Use it whenever the owner asks you to open your settings or to change one of your own settings: he speaks Arabic and says it as افتح الإعدادات, which means open the settings, so act on the meaning whatever language the words arrive in. Rules, Computer use and Privacy & data are refused there and you cannot change them.',
     Type.Object({
       action: literals([
         'apps',
@@ -926,6 +926,7 @@ export const toolDefinitions = {
         'focus',
         'key',
         'keep_out',
+        'settings',
       ]),
       bundle: Type.Optional(Type.String()),
       pid: Type.Optional(Type.Integer()),
@@ -936,6 +937,7 @@ export const toolDefinitions = {
       option: Type.Optional(Type.String()),
       role: Type.Optional(Type.String()),
       keys: Type.Optional(Type.String()),
+      section: Type.Optional(Type.String()),
     }),
     true,
   ),
