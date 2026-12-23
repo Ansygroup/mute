@@ -1086,26 +1086,34 @@ exec "$docker" "$@"
       { signal },
     );
   };
-  try {
-    await startContainers();
-  } catch (error) {
-    if (error.code !== 'MUTE_CONTAINER_STOPPED') throw error;
-    status('starting', 'Repairing your private computer…', 'workspace');
-    await runDocker(['rm', '--force', names.workspace, names.browser]);
-    const damaged = new Set(
-      (await runDocker(['image', 'ls', '--quiet', '--no-trunc']))
-        .split('\n')
-        .filter((id) => id && id !== image('postgres')),
-    );
-    if (damaged.size) await runDocker(['image', 'rm', '--force', ...damaged]);
-    loadImage('workspace');
-    loadImage('browser');
-    await startContainers();
-  }
-  await runtimeReady;
-  await removeStaleImages(runDocker, runGuest, manifest).catch(() => {});
-  status('ready', 'Your private computer is ready.', 'ready');
-  return runtime;
+  // The two container images are 2.76 GB of the 3.01 GB pack, and chat needs none of them: the
+  // database is already running. They arrive behind the window, and until they do the computer
+  // answers with a sentence rather than a wait (`computerReady` below, and the pending state in
+  // src/server/computer-readiness.ts). A real failure here is still a failure, and the caller
+  // reports it as one.
+  const computerReady = (async () => {
+    try {
+      await startContainers();
+    } catch (error) {
+      if (error.code !== 'MUTE_CONTAINER_STOPPED') throw error;
+      status('starting', 'Repairing your private computer…', 'workspace');
+      await runDocker(['rm', '--force', names.workspace, names.browser]);
+      const damaged = new Set(
+        (await runDocker(['image', 'ls', '--quiet', '--no-trunc']))
+          .split('\n')
+          .filter((id) => id && id !== image('postgres')),
+      );
+      if (damaged.size) await runDocker(['image', 'rm', '--force', ...damaged]);
+      loadImage('workspace');
+      loadImage('browser');
+      await startContainers();
+    }
+    await runtimeReady;
+    await removeStaleImages(runDocker, runGuest, manifest).catch(() => {});
+    status('ready', 'Your private computer is ready.', 'ready');
+  })();
+  computerReady.catch(() => {});
+  return { ...runtime, computerReady };
 }
 
 export function prepareRuntime(options) {

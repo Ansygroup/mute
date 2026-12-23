@@ -53,6 +53,7 @@ if (computer && parent) {
       type?: string;
       environment?: Record<string, unknown>;
       error?: { code?: unknown; message?: unknown };
+      pending?: { message?: unknown };
     } | null;
     if (message?.type !== 'nod-runtime') return;
     if (message.error)
@@ -69,6 +70,17 @@ if (computer && parent) {
       const value = message.environment?.[key];
       if (typeof value === 'string') process.env[key] = value;
     }
+    // Still arriving is neither ready nor broken: the environment is set so the computer works
+    // the moment it lands, and a request made meanwhile is answered with the sentence.
+    if (message.pending)
+      return computer.update({
+        pending: {
+          message:
+            typeof message.pending.message === 'string'
+              ? message.pending.message
+              : 'Your private computer is still arriving.',
+        },
+      });
     computer.update({ ready: true });
   });
 }
