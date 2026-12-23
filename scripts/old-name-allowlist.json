@@ -176,7 +176,7 @@
   },
   {
     "path": "deployment/release/onboarding-updates.workflow.ts",
-    "count": 12,
+    "count": 8,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
   },
   {
@@ -226,7 +226,7 @@
   },
   {
     "path": "desktop/CHANGELOG.md",
-    "count": 1148,
+    "count": 1151,
     "reason": "required: the licence, attribution, changelog or provenance file the counter keeps"
   },
   {
@@ -481,7 +481,7 @@
   },
   {
     "path": "docs/code-map.md",
-    "count": 23,
+    "count": 21,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+13 other)"
   },
   {
@@ -578,6 +578,11 @@
     "path": "docs/src/content/docs/trust/receipts.mdx",
     "count": 2,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
+  },
+  {
+    "path": "docs/src/content/docs/trust/security-model.md",
+    "count": 2,
+    "reason": "upstream reference: where to report a problem, which is upstream's process and not ours"
   },
   {
     "path": "docs/src/content/docs/trust/unrestricted-mode.md",
@@ -828,6 +833,11 @@
     "path": "scripts/expenses.mjs",
     "count": 1,
     "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "scripts/first-run-voice.mjs",
+    "count": 1,
+    "reason": "legacy environment variable name: the pattern accepts the old prefix beside the new one so an existing deployment keeps working"
   },
   {
     "path": "scripts/fixtures/generate-health-results.py",
@@ -1668,6 +1678,11 @@
     "path": "tests/schedules.test.ts",
     "count": 8,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "tests/self-drive-gate.test.ts",
+    "count": 1,
+    "reason": "wire name: the session cookie the app sets, pinned by this test"
   },
   {
     "path": "tests/skill-body-scan.test.ts",
