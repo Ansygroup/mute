@@ -239,9 +239,18 @@ jobs:
           # The artifact outlives the job log, so it says which check drove which build: the run's
           # commit, the two files the walk reads, and the manifest's own version and source.
           $manifest = Join-Path $env:RUNNER_TEMP 'release-win32-x64.json'
-          $release = if (Test-Path $manifest) { Get-Content $manifest | ConvertFrom-Json } else { $null }
-          $version = if ($release) { $release.version } else { 'manifest not downloaded' }
-          $source = if ($release) { $release.source } else { 'manifest not downloaded' }
+          $version = 'manifest not downloaded'
+          $source = 'manifest not downloaded'
+          if (Test-Path $manifest) {
+            try {
+              $release = Get-Content $manifest -Raw | ConvertFrom-Json
+              $version = $release.version
+              $source = $release.source
+            } catch {
+              $version = 'manifest unreadable'
+              $source = 'manifest unreadable'
+            }
+          }
           @(
             "tag=$env:TAG",
             "release version=$version",
