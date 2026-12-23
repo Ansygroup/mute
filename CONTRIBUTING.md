@@ -61,6 +61,20 @@ Use your own model key and accounts. Run checks that match the files and behavio
 
 For application changes, start with focused tests. Run broader checks only when needed to verify the affected behavior. See [Checks and tests](docs/src/content/docs/contribute/checks-and-tests.md).
 
+## Check a patch in a sandbox
+
+A task sandbox has no Docker daemon, and its `/workspace` is a network volume rather than a disk. Installing the tree there runs long enough to be killed partway through, which leaves a `node_modules` whose links point at a path from an earlier container. On local disk the same install takes about twenty seconds. Two scripts use that:
+
+```sh
+# a working copy in ~/mute with the Node, pnpm and PostgreSQL versions CI uses
+scripts/sandbox-setup.sh --from /workspace/my-tree --dir ~/mute
+
+# the checks CI runs, plus the test files you touched
+cd ~/mute && scripts/sandbox-check.sh --db tests/the-test-you-touched.test.ts
+```
+
+Leave out `--from` to clone `main` instead. Pass `--db` for a test file that reads `TEST_DATABASE_URL`: it starts a disposable PostgreSQL that lives for that one command, because the sandbox stops background processes when a command returns. `--suite --shard 1/3` runs the suite a command at a time and resumes where it stopped, so the whole suite is fifteen to twenty calls instead of impossible. See [Check a patch in a sandbox](docs/src/content/docs/contribute/checks-and-tests.md#check-a-patch-in-a-sandbox) for what it covers and what it does not.
+
 ## Pull requests
 
 - Use a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) title, such as `fix(backend): handle a missing session`.
