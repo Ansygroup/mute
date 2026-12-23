@@ -2,6 +2,24 @@
 
 Changes that are decided but not done yet, so they stay decisions rather than oversights.
 
+## The two declarations that keep their detail in the request
+
+`code_graph` and `project_memory` explain each of their actions inside the shipped declaration, and
+neither has a `toolDetails` entry, so `mute tool code_graph` returns nothing today. The declaration
+size test measured 28,314 against a cap of 28,000 on #1194; the 380 bytes that came back were three
+places where the same thing was said twice, and these two were left alone because their prose is the
+only place their rules live. Cutting it would have deleted the rules rather than relocating them.
+
+The work: add `toolDetails.code_graph` and `toolDetails.project_memory` carrying the per-action
+text, and cut both declarations to a line each. By the same arithmetic, that is about 700 characters
+off the shipped total, and nothing leaves the product: the detail moves to where `mute tool {name}`
+and the tool search return it. What it costs is that the model no longer sees which action does what
+until it asks, so each one-line declaration has to keep the sentence that makes the tool choosable
+in the first place.
+
+The direction this points, and the reason it is written down rather than done: the request should
+carry what the model needs to choose a tool, and the detail should live where a call fetches it.
+
 ## Remove the environment alias
 
 The environment rename is done: the application, the Dockerfiles, `compose.yaml`,
@@ -148,3 +166,22 @@ renders `Live` only when the fact says live and a frame came with it. And "which
 the turn's own session, not from the most-recent-tool-call query.
 
 Until then the region stays empty, and a page that wants to claim it has to find this entry first.
+
+## The spoken voice, set by asking
+
+The Settings page lets the owner pick the voice Mute speaks in, and the choice is a stored
+preference (`speechVoice`), so the page and the server agree on it. Asking in chat cannot change it:
+the memory tool's guidance does not name `speechVoice`, and even if it did, the agent has no list of
+voices to choose from, so a name it invented would be refused by the preference's own validator.
+
+What the change needs: the speech catalog (`speech.voices`, the same list `/api/speech` returns)
+available to the personal service that answers `notification_preferences_get`, so a read can name
+the voices that exist; `speechVoice` added to the guidance beside `speechReply`; and a decision
+about the request budget, because that list is longer than the rest of the preferences put
+together. Not started, deliberately: it is larger than the rest of the settings lane combined.
+
+The standard this page is held to, which is why the gap above is written down rather than left to be
+noticed: a settings page is the one place where a wrong control costs the owner trust in every other
+control. If a switch there does nothing, they stop believing the ones that do. So the bar is not
+"it writes to a store"; it is "pressing it changes the thing it says it changes, and pressing it back
+changes it back".
