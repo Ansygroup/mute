@@ -24,7 +24,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -244,6 +244,12 @@ try {
 } catch (error) {
   const detail = `${error.message}\n${terminal}\n`;
   await writeFile(join(outDir, `${phase}-failure.txt`), detail);
+  // The app keeps its own startup log beside the profile, and it is the only thing that says
+  // Why a window never came up. Without it a failed launch is a screenshot of a recovery
+  // Screen and nothing else, which is what the first Windows run produced.
+  await copyFile(join(profile, 'logs', 'startup.log'), join(outDir, `${phase}-startup.log`)).catch(
+    () => {},
+  );
   await browser?.shot(`${phase}-failure.png`).catch(() => {});
   throw error;
 } finally {
