@@ -81,7 +81,7 @@ async function packageFixtures(planPath) {
       join(directory, 'preload.cjs'),
       `const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('nativeFixture', {
-  prepare: () => ipcRenderer.invoke('nod:file:action', ${JSON.stringify(fixture.artifactId)}, 'prepare'),
+  prepare: () => ipcRenderer.invoke('mute:file:action', ${JSON.stringify(fixture.artifactId)}, 'prepare'),
 });`,
     );
     await writeFile(

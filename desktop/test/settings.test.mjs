@@ -345,7 +345,7 @@ test('desktop link context menus copy the address with or without selected text'
 
 function syntheticDatabase(events = [], pendingMove = false) {
   const database = {
-    url: 'postgresql://nod:synthetic@127.0.0.1:1/nod',
+    url: 'postgresql://mute:synthetic@127.0.0.1:1/nod',
     password: 'synthetic',
     pendingMove,
     moved: async () => {
@@ -631,7 +631,7 @@ async function runningDesktop(
   const paths = new Map();
   const handlers = new Map();
   const rendererReady = (window) =>
-    handlers.get('nod:renderer-ready')?.({
+    handlers.get('mute:renderer-ready')?.({
       sender: window.webContents,
       senderFrame: window.webContents.mainFrame,
     });
@@ -1118,13 +1118,13 @@ async function runningDesktop(
     status.phase = 'ready';
     ${initialState === 'running' ? '' : "engine = undefined; enginePreferencesReady = false; engineReady = false; engineOrigin = ''; engineBound = false; onboardingCompleted = false; status.phase = 'idle';"}
     configureAppSession();
-    ${source.slice(source.indexOf("      ipcMain.handle('nod:renderer-ready'"), source.indexOf("      ipcMain.handle('nod:feedback:context'"))}
-    ${source.slice(source.indexOf("      ipcMain.handle('nod:feedback:context'"), source.indexOf("      ipcMain.handle('nod:preferences:get'"))}
-    ${source.slice(source.indexOf("      ipcMain.handle('nod:preferences:get'"), source.indexOf("      ipcMain.handle('nod:prepare'"))}
-    ${source.slice(source.indexOf("      ipcMain.handle('nod:prepare'"), source.indexOf("      ipcMain.handle('nod:runtime:import'"))}
-    ${source.slice(source.indexOf("      ipcMain.handle('nod:runtime:install-wsl'"), source.indexOf("      ipcMain.handle('nod:chat-read:get'"))}
-    ${source.slice(source.indexOf("      ipcMain.handle('nod:chat-read:get'"), source.indexOf("      ipcMain.handle('nod:external'"))}
-    ${source.slice(source.indexOf("      ipcMain.handle('nod:external'"), source.indexOf('      try {', source.indexOf("      ipcMain.handle('nod:external'")))}
+    ${source.slice(source.indexOf("      ipcMain.handle('mute:renderer-ready'"), source.indexOf("      ipcMain.handle('mute:feedback:context'"))}
+    ${source.slice(source.indexOf("      ipcMain.handle('mute:feedback:context'"), source.indexOf("      ipcMain.handle('mute:preferences:get'"))}
+    ${source.slice(source.indexOf("      ipcMain.handle('mute:preferences:get'"), source.indexOf("      ipcMain.handle('mute:prepare'"))}
+    ${source.slice(source.indexOf("      ipcMain.handle('mute:prepare'"), source.indexOf("      ipcMain.handle('mute:runtime:import'"))}
+    ${source.slice(source.indexOf("      ipcMain.handle('mute:runtime:install-wsl'"), source.indexOf("      ipcMain.handle('mute:chat-read:get'"))}
+    ${source.slice(source.indexOf("      ipcMain.handle('mute:chat-read:get'"), source.indexOf("      ipcMain.handle('mute:external'"))}
+    ${source.slice(source.indexOf("      ipcMain.handle('mute:external'"), source.indexOf('      try {', source.indexOf("      ipcMain.handle('mute:external'")))}
     globalThis.running = {
       prepare,
       startRemote,
@@ -1158,7 +1158,7 @@ async function runningDesktop(
       setMacInstallerBusy: (busy) => { macInstallerBusy = busy; refreshUpdateMenu(); },
       monitorMacInstaller: () => waitForMacInstaller(),
       reportUpdateStatus,
-      registerFiles: () => { ${source.slice(source.indexOf('      disposeArtifactFiles = registerArtifactFileHandlers('), source.indexOf("      ipcMain.handle('nod:renderer-ready'"))} },
+      registerFiles: () => { ${source.slice(source.indexOf('      disposeArtifactFiles = registerArtifactFileHandlers('), source.indexOf("      ipcMain.handle('mute:renderer-ready'"))} },
       quit,
       quitApp: (install = true) => { installUpdateOnQuit = install; return quitApp(); },
       requestQuit: () => app.quit(),
@@ -1330,10 +1330,10 @@ test('fresh packaged Welcome captures one bounded opening and preserves an uncer
           senderFrame: setup.webContents.mainFrame,
         };
         if (accepted) {
-          await f.handlers.get('nod:connection:open')(setupEvent);
+          await f.handlers.get('mute:connection:open')(setupEvent);
           const server = f.windows.at(-1);
           assert.notEqual(server, setup);
-          f.handlers.get('nod:connection:close')({
+          f.handlers.get('mute:connection:close')({
             sender: server.webContents,
             senderFrame: server.webContents.mainFrame,
           });
@@ -1343,7 +1343,7 @@ test('fresh packaged Welcome captures one bounded opening and preserves an uncer
             sender: setup.webContents,
             senderFrame: setup.webContents.mainFrame,
           };
-          await f.handlers.get('nod:settings:save')(setupEvent, {
+          await f.handlers.get('mute:settings:save')(setupEvent, {
             welcome: { usageData: true, continued: false },
           });
           await waitFor(
@@ -1358,7 +1358,7 @@ test('fresh packaged Welcome captures one bounded opening and preserves an uncer
           );
           assert.ok(f.nativeAnalytics.every((item) => item.distinct_id === event.distinct_id));
         }
-        await f.handlers.get('nod:settings:save')(setupEvent, {
+        await f.handlers.get('mute:settings:save')(setupEvent, {
           welcome: { usageData: true, continued: true },
         });
         await f.prepare();
@@ -1368,7 +1368,7 @@ test('fresh packaged Welcome captures one bounded opening and preserves an uncer
           sender: engine.webContents,
           senderFrame: engine.webContents.mainFrame,
         };
-        const take = f.handlers.get('nod:analytics:opening');
+        const take = f.handlers.get('mute:analytics:opening');
         await assert.rejects(take(setupEvent, true, event.distinct_id));
         const opening = await take(engineEvent, true, event.distinct_id);
         if (accepted) assert.equal(opening, null);
@@ -1426,10 +1426,10 @@ test('opting out on Welcome stops later startup path events', async (t) => {
       sender: setup.webContents,
       senderFrame: setup.webContents.mainFrame,
     };
-    await f.handlers.get('nod:settings:save')(setupEvent, {
+    await f.handlers.get('mute:settings:save')(setupEvent, {
       welcome: { usageData: false, continued: false },
     });
-    await f.handlers.get('nod:connection:open')(setupEvent);
+    await f.handlers.get('mute:connection:open')(setupEvent);
     await new Promise((resolve) => setTimeout(resolve, 25));
     assert.deepEqual(
       f.nativeAnalytics.map((item) => item.event),
@@ -1477,7 +1477,7 @@ test('native local setup observes early runtime failure and recovery without pri
     await f.nativeOpening();
     const setup = f.windows[0];
     const event = { sender: setup.webContents, senderFrame: setup.webContents.mainFrame };
-    await f.handlers.get('nod:warmup')(event);
+    await f.handlers.get('mute:warmup')(event);
     await waitFor(
       () => {
         assert.equal(f.status().runtime.phase, 'error');
@@ -1488,7 +1488,7 @@ test('native local setup observes early runtime failure and recovery without pri
     const observations = () =>
       f.nativeAnalytics.filter((item) => item.event === 'local_setup_observed');
     assert.equal(observations().length, 0);
-    await f.handlers.get('nod:settings:save')(event, {
+    await f.handlers.get('mute:settings:save')(event, {
       welcome: { usageData: true, continued: false },
     });
     await waitFor(() => assert.equal(observations().length, 1), {
@@ -1505,7 +1505,7 @@ test('native local setup observes early runtime failure and recovery without pri
     assert.equal(observations()[0].properties.failure_http_status, 503);
     assert.equal(observations()[0].properties.failure_signal, 'SIGKILL');
     assert.equal(observations()[0].properties.failure_syscall, 'open');
-    await f.handlers.get('nod:prepare')(event, { retry: true });
+    await f.handlers.get('mute:prepare')(event, { retry: true });
     await waitFor(
       () => assert.ok(observations().some((item) => item.properties.runtime_status === 'ready')),
       { attempts: 40, interval: 10 },
@@ -1598,15 +1598,15 @@ test('queued native local setup observations stop after consent or path changes 
         hold = true;
         const setup = f.windows[0];
         const event = { sender: setup.webContents, senderFrame: setup.webContents.mainFrame };
-        await f.handlers.get('nod:settings:save')(event, {
+        await f.handlers.get('mute:settings:save')(event, {
           welcome: { usageData: true, continued: false },
         });
         if (action !== 'disabled') await loading.promise;
         if (action === 'opt_out') {
-          await f.handlers.get('nod:settings:save')(event, {
+          await f.handlers.get('mute:settings:save')(event, {
             welcome: { usageData: false, continued: false },
           });
-          await f.handlers.get('nod:settings:save')(event, {
+          await f.handlers.get('mute:settings:save')(event, {
             welcome: { usageData: true, continued: false },
           });
         } else if (action === 'remote') void f.captureStartupPath('remote');
@@ -1666,7 +1666,7 @@ test(
           await loading.promise;
           if (event === 'app_opened') {
             const setup = f.windows[0];
-            await f.handlers.get('nod:settings:save')(
+            await f.handlers.get('mute:settings:save')(
               { sender: setup.webContents, senderFrame: setup.webContents.mainFrame },
               { welcome: { usageData: false, continued: false } },
             );
@@ -1677,7 +1677,7 @@ test(
           if (event === 'app_opened') {
             const enabledAt = Date.now();
             const setup = f.windows[0];
-            await f.handlers.get('nod:settings:save')(
+            await f.handlers.get('mute:settings:save')(
               { sender: setup.webContents, senderFrame: setup.webContents.mainFrame },
               { welcome: { usageData: true, continued: true } },
             );
@@ -1685,7 +1685,7 @@ test(
             const engine = f.windows.find((window) => window.url?.startsWith('http://'));
             assert.ok(engine);
             const distinctId = `local:${(await readFile(join(f.profileRoot, 'analytics-id'), 'utf8')).trim()}`;
-            const opening = await f.handlers.get('nod:analytics:opening')(
+            const opening = await f.handlers.get('mute:analytics:opening')(
               { sender: engine.webContents, senderFrame: engine.webContents.mainFrame },
               true,
               distinctId,
@@ -1724,7 +1724,7 @@ test('a later local choice replaces an earlier remote startup path under the sam
       { attempts: 40, interval: 10 },
     );
     const setup = first.windows[0];
-    await first.handlers.get('nod:connection:open')({
+    await first.handlers.get('mute:connection:open')({
       sender: setup.webContents,
       senderFrame: setup.webContents.mainFrame,
     });
@@ -1747,7 +1747,7 @@ test('a later local choice replaces an earlier remote startup path under the sam
   try {
     await second.launch();
     const setup = second.windows[0];
-    await second.handlers.get('nod:settings:save')(
+    await second.handlers.get('mute:settings:save')(
       { sender: setup.webContents, senderFrame: setup.webContents.mainFrame },
       { welcome: { usageData: true, continued: false } },
     );
@@ -1834,7 +1834,7 @@ test('native first open waits for consent on disabled and returning profiles', a
             sender: engine.webContents,
             senderFrame: engine.webContents.mainFrame,
           };
-          const take = f.handlers.get('nod:analytics:opening');
+          const take = f.handlers.get('mute:analytics:opening');
           assert.equal(await take(engineEvent, false, null), null);
           const enabledAt = Date.now();
           const opening = await take(engineEvent, true, 'local:' + randomUUID());
@@ -1908,7 +1908,7 @@ test('a first Windows setup without disk space offers another folder and retries
     assert.equal(f.status().phase, 'ready');
     const window = f.windows.find((window) => window.isVisible());
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-    const choose = f.handlers.get('nod:runtime:choose-folder');
+    const choose = f.handlers.get('mute:runtime:choose-folder');
     chosen = join(f.profileRoot, 'synthetic-inside');
     await assert.rejects(choose(event), /outside Mute/);
     assert.equal(await f.storage.store.computerDirectory(), undefined);
@@ -1957,7 +1957,7 @@ test('Windows prerequisite recovery keeps the WSL cause and installer failures i
     assert.equal(f.windows.filter((window) => window.isVisible()).length, 1);
     const window = f.windows.find((window) => window.isVisible());
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-    const showLog = f.handlers.get('nod:startup-log:show');
+    const showLog = f.handlers.get('mute:startup-log:show');
     await assert.rejects(showLog({ ...event, senderFrame: { url: event.senderFrame.url } }));
     assert.equal(revealed.length, 0);
     await showLog(event);
@@ -2032,18 +2032,18 @@ test('native Welcome waits for local selection and the database before system-ke
     await launched;
     const window = f.windows[0];
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-    await f.handlers.get('nod:settings:save')(event, {
+    await f.handlers.get('mute:settings:save')(event, {
       welcome: { usageData: true, continued: false },
     });
     await assert.rejects(
-      f.handlers.get('nod:settings:save')(event, {
+      f.handlers.get('mute:settings:save')(event, {
         welcome: { usageData: true, continued: false, apiKey: 'synthetic-secret' },
       }),
     );
     assert.equal(preparing, false);
     assert.equal(unlocked, 0);
     assert.equal(f.children.length, 0);
-    const preparation = f.handlers.get('nod:prepare')(event);
+    const preparation = f.handlers.get('mute:prepare')(event);
     for (let i = 0; !preparing && i < 50; i++) await new Promise((r) => setTimeout(r, 10));
     assert.equal(preparing, true);
     assert.equal(unlocked, 0);
@@ -2491,8 +2491,8 @@ test('native key-store failure needs an explicit retry and never completes onboa
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
     failing = false;
     await Promise.all([
-      f.handlers.get('nod:prepare')(event, { retry: true }),
-      f.handlers.get('nod:prepare')(event, { retry: true }),
+      f.handlers.get('mute:prepare')(event, { retry: true }),
+      f.handlers.get('mute:prepare')(event, { retry: true }),
     ]);
     assert.equal(f.children.length, 1);
     assert.equal((await f.storage.store.get()).onboardingPreferenceStep, 'launchAtLogin');
@@ -2535,11 +2535,11 @@ test('native onboarding starts one normal backend once the database opens and ke
   try {
     await f.launch();
     const shell = f.windows[0];
-    await f.handlers.get('nod:settings:save')(
+    await f.handlers.get('mute:settings:save')(
       { sender: shell.webContents, senderFrame: shell.webContents.mainFrame },
       { welcome: { usageData: true, continued: true } },
     );
-    const opening = f.handlers.get('nod:prepare')({
+    const opening = f.handlers.get('mute:prepare')({
       sender: shell.webContents,
       senderFrame: shell.webContents.mainFrame,
     });
@@ -2737,19 +2737,19 @@ test('app links wait for the owned renderer and open only a named screen', async
     const window = f.windows.at(-1);
     await new Promise(setImmediate);
     assert.equal(
-      window.sent.some(([name]) => name === 'nod:navigate'),
+      window.sent.some(([name]) => name === 'mute:navigate'),
       false,
     );
     await f.rendererReady(window);
     assert.deepEqual(
-      window.sent.filter(([name]) => name === 'nod:navigate'),
-      [['nod:navigate', '/settings/models']],
+      window.sent.filter(([name]) => name === 'mute:navigate'),
+      [['mute:navigate', '/settings/models']],
     );
     f.openLink('mute://open/trust?add=card');
     f.showEngine();
-    assert.equal(window.sent.filter(([name]) => name === 'nod:navigate').length, 1);
+    assert.equal(window.sent.filter(([name]) => name === 'mute:navigate').length, 1);
     f.openLink('mute://open/channels');
-    assert.deepEqual(window.sent.at(-1), ['nod:navigate', '/channels']);
+    assert.deepEqual(window.sent.at(-1), ['mute:navigate', '/channels']);
   } finally {
     f.crash();
     await f.close();
@@ -2819,7 +2819,7 @@ test('native windows wait for owned renderer readiness before replacing startup'
         if (scenario === 'early-load-failure') {
           let transferred = false;
           void f.handlers
-            .get('nod:prepare')({
+            .get('mute:prepare')({
               sender: setup.webContents,
               senderFrame: setup.webContents.mainFrame,
             })
@@ -2832,7 +2832,7 @@ test('native windows wait for owned renderer readiness before replacing startup'
         }
         assert.equal(engine.isVisible(), false);
         const frame = engine.webContents.mainFrame;
-        const ready = f.handlers.get('nod:renderer-ready');
+        const ready = f.handlers.get('mute:renderer-ready');
         for (const event of [
           { sender: { mainFrame: frame }, senderFrame: frame },
           { sender: engine.webContents, senderFrame: { ...frame } },
@@ -2871,7 +2871,7 @@ test('native windows wait for owned renderer readiness before replacing startup'
           let retry;
           if (scenario === 'reopen-load-failure') f.showEngine();
           else
-            retry = f.handlers.get('nod:prepare')(
+            retry = f.handlers.get('mute:prepare')(
               { sender: recovery.webContents, senderFrame: recovery.webContents.mainFrame },
               { retry: true },
             );
@@ -3030,7 +3030,7 @@ test('a missing native setup renderer offers explicit recovery without hidden ke
         const retry = async () => {
           let retried = false;
           const result = f.handlers
-            .get('nod:prepare')(
+            .get('mute:prepare')(
               { sender: recovery.webContents, senderFrame: recovery.webContents.mainFrame },
               { retry: true },
             )
@@ -3129,16 +3129,16 @@ test('failed Welcome transfer preserves the saved answer and retries without a s
     const event = { sender: shell.webContents, senderFrame: shell.webContents.mainFrame };
     const choice = { usageData: true, continued: true };
     assert.deepEqual(
-      (await f.handlers.get('nod:settings:save')(event, { welcome: choice })).welcome,
+      (await f.handlers.get('mute:settings:save')(event, { welcome: choice })).welcome,
       choice,
     );
     assert.equal(writes, 0);
-    assert.equal((await f.handlers.get('nod:prepare')(event)).phase, 'error');
+    assert.equal((await f.handlers.get('mute:prepare')(event)).phase, 'error');
     assert.deepEqual((await f.storage.store.get()).welcome, choice);
     assert.equal(shell.isDestroyed(), false);
     failing = false;
     shell.focused = false;
-    await f.handlers.get('nod:prepare')(event, { retry: true });
+    await f.handlers.get('mute:prepare')(event, { retry: true });
     const background = f.windows.find((window) => window.url);
     assert.ok(background);
     assert.equal(background.isVisible(), true);
@@ -3198,7 +3198,7 @@ test('a failed saved Welcome transfer leaves the computer and the normal backend
     assert.equal(f.windows[0].isDestroyed(), false);
     failing = false;
     const shell = f.windows[0];
-    await f.handlers.get('nod:prepare')(
+    await f.handlers.get('mute:prepare')(
       { sender: shell.webContents, senderFrame: shell.webContents.mainFrame },
       { retry: true },
     );
@@ -3240,7 +3240,7 @@ test('one explicit retry after an engine exit also retries the saved Welcome cho
     assert.equal(f.children.length, 1);
     failing = false;
     const shell = f.windows.find((window) => !window.isDestroyed() && window.path);
-    await f.handlers.get('nod:prepare')(
+    await f.handlers.get('mute:prepare')(
       { sender: shell.webContents, senderFrame: shell.webContents.mainFrame },
       { retry: true },
     );
@@ -3295,7 +3295,7 @@ test('session reconciliation retries at engine start without rebuilding the comp
         assert.equal(f.children.length, 1);
         failing = false;
         const shell = f.windows[0];
-        await f.handlers.get('nod:prepare')(
+        await f.handlers.get('mute:prepare')(
           { sender: shell.webContents, senderFrame: shell.webContents.mainFrame },
           { retry: true },
         );
@@ -3344,10 +3344,10 @@ test('partial onboarding restart keeps acknowledged consent and normal app progr
     await first.settle();
     const shell = first.windows[0];
     const event = { sender: shell.webContents, senderFrame: shell.webContents.mainFrame };
-    await first.handlers.get('nod:settings:save')(event, {
+    await first.handlers.get('mute:settings:save')(event, {
       welcome: { usageData: true, continued: true },
     });
-    await first.handlers.get('nod:prepare')(event);
+    await first.handlers.get('mute:prepare')(event);
     assert.equal(writes, 1);
   } finally {
     await first.close();
@@ -3370,20 +3370,20 @@ test('partial onboarding restart keeps acknowledged consent and normal app progr
     assert.equal((await next.storage.store.get()).welcome.acknowledged, true);
     next.openLink('mute://open/settings/models');
     assert.equal(
-      window.sent.some(([name]) => name === 'nod:navigate'),
+      window.sent.some(([name]) => name === 'mute:navigate'),
       false,
     );
     await next.storage.store.save({ notifications: true, launchAtLogin: true });
     completed = true;
-    await next.handlers.get('nod:settings:save')(
+    await next.handlers.get('mute:settings:save')(
       { sender: window.webContents, senderFrame: window.webContents.mainFrame },
       { onboardingCompleted: true },
     );
     assert.equal((await next.storage.store.get()).welcome, undefined);
     assert.equal(writes, 1);
     assert.deepEqual(
-      window.sent.filter(([name]) => name === 'nod:navigate'),
-      [['nod:navigate', '/settings/models']],
+      window.sent.filter(([name]) => name === 'mute:navigate'),
+      [['mute:navigate', '/settings/models']],
     );
   } finally {
     await next.close();
@@ -3572,7 +3572,7 @@ test('an engine exit after a computer failure keeps both causes until one explic
     assert.equal(attempts, 1);
     assert.equal(f.children.length, 1);
     const event = { sender: shell.webContents, senderFrame: shell.webContents.mainFrame };
-    await f.handlers.get('nod:prepare')(event, { retry: true });
+    await f.handlers.get('mute:prepare')(event, { retry: true });
     assert.equal(f.status().phase, 'ready');
     assert.equal(f.status().engineReady, true);
     assert.equal(f.status().error, undefined);
@@ -3788,7 +3788,7 @@ test('quit removes temporary files and stops downloads before the updater can qu
         sender: window.webContents,
         senderFrame: window.webContents.mainFrame,
       };
-      const action = f.handlers.get('nod:file:action');
+      const action = f.handlers.get('mute:file:action');
       await action(event, readyId, 'show');
       assert.equal(await readFile(preparedPath, 'utf8'), 'Synthetic file');
       const pending = assert.rejects(action(event, pendingId, 'prepare'), { name: 'AbortError' });
@@ -3943,8 +3943,8 @@ test('an update restart keeps Mute on screen and reopens it as it was', async (t
           assert.deepEqual(reopened.bounds, chat.bounds);
           assert.equal(reopened.isMaximized(), true);
           assert.deepEqual(
-            reopened.sent.find(([channel]) => channel === 'nod:navigate'),
-            scenario === 'setup' ? undefined : ['nod:navigate', '/usage'],
+            reopened.sent.find(([channel]) => channel === 'mute:navigate'),
+            scenario === 'setup' ? undefined : ['mute:navigate', '/usage'],
           );
         } else if (scenario === 'short-display') {
           assert.deepEqual(reopened.bounds, { x: 140, y: 25, width: 1000, height: 675 });
@@ -4300,7 +4300,7 @@ test('Telegram pairing opens the native app with the exact nonce and falls back 
   f.showEngine();
   const sender = f.windows.at(-1).webContents;
   const event = { sender, senderFrame: sender.mainFrame };
-  const invoke = (url) => f.handlers.get('nod:external')(event, url);
+  const invoke = (url) => f.handlers.get('mute:external')(event, url);
   const nonce = 'Abcd1234_-'.repeat(3) + 'AB';
   const url = `https://t.me/fixture_bot?start=${nonce}`;
   await invoke(url);
@@ -4349,9 +4349,9 @@ test('native settings reject foreign windows, subframes, AI credentials, and web
   const event = { sender: window.webContents, senderFrame: frame };
   const invoke = (channel, target, ...args) =>
     Promise.resolve().then(() => f.handlers.get(channel)(target, ...args));
-  const get = (target = event) => invoke('nod:settings:get', target);
-  const save = (value, target = event) => invoke('nod:settings:save', target, value);
-  assert.equal(f.handlers.has('nod:settings:reveal'), false);
+  const get = (target = event) => invoke('mute:settings:get', target);
+  const save = (value, target = event) => invoke('mute:settings:save', target, value);
+  assert.equal(f.handlers.has('mute:settings:reveal'), false);
   for (const rejected of [
     { sender: { mainFrame: frame }, senderFrame: frame },
     { sender: window.webContents, senderFrame: { url: frame.url } },
@@ -4391,23 +4391,23 @@ test('native settings reject foreign windows, subframes, AI credentials, and web
   assert.equal((await f.storage.store.get()).launchAtLogin, true);
   assert.ok(window.overlay);
   assert.equal(popup.overlay, undefined);
-  assert.ok(popup.sent.some(([channel]) => channel === 'nod:preferences'));
-  await invoke('nod:preferences:theme', event, 'light');
+  assert.ok(popup.sent.some(([channel]) => channel === 'mute:preferences'));
+  await invoke('mute:preferences:theme', event, 'light');
   assert.equal((await f.storage.store.get()).theme, 'light');
-  await invoke('nod:external', event, 'https://example.test/');
+  await invoke('mute:external', event, 'https://example.test/');
   assert.deepEqual(f.externalURLs, ['https://example.test/']);
   window.loading = false;
-  await invoke('nod:settings:open', event, 'models');
+  await invoke('mute:settings:open', event, 'models');
   assert.ok(
-    window.sent.some(([channel, value]) => channel === 'nod:settings:focus' && value === 'models'),
+    window.sent.some(([channel, value]) => channel === 'mute:settings:focus' && value === 'models'),
   );
   for (const path of ['/settings', '/settings/models', '/settings/memory']) {
     frame.url = `http://127.0.0.1:4310${path}`;
     assert.equal((await get()).theme, 'light');
-    assert.equal((await invoke('nod:preferences:get', event)).theme, 'light');
+    assert.equal((await invoke('mute:preferences:get', event)).theme, 'light');
     await save({ theme: 'dark' });
-    assert.equal((await invoke('nod:preferences:get', event)).theme, 'dark');
-    await invoke('nod:preferences:theme', event, 'light');
+    assert.equal((await invoke('mute:preferences:get', event)).theme, 'dark');
+    await invoke('mute:preferences:theme', event, 'light');
     await assert.rejects(get({ sender: window.webContents, senderFrame: { url: frame.url } }));
   }
   window.destroy();
@@ -4417,9 +4417,9 @@ test('native settings reject foreign windows, subframes, AI credentials, and web
   const setup = f.windows.at(-1).webContents;
   const setupEvent = { sender: setup, senderFrame: setup.mainFrame };
   for (const [channel, value] of [
-    ['nod:preferences:theme', 'dark'],
-    ['nod:external', 'https://example.test/'],
-    ['nod:settings:open', 'models'],
+    ['mute:preferences:theme', 'dark'],
+    ['mute:external', 'https://example.test/'],
+    ['mute:settings:open', 'models'],
   ])
     await assert.rejects(invoke(channel, setupEvent, value), /This action is unavailable/);
   f.status().runtime = { phase: 'error', needsWsl: true };
@@ -4428,7 +4428,7 @@ test('native settings reject foreign windows, subframes, AI credentials, and web
     { sender: { mainFrame: setup.mainFrame }, senderFrame: setup.mainFrame },
     { sender: setup, senderFrame: { url: setup.mainFrame.url } },
   ])
-    await assert.rejects(invoke('nod:runtime:install-wsl', rejected));
+    await assert.rejects(invoke('mute:runtime:install-wsl', rejected));
 });
 
 test('desktop zoom controls the owned engine page and rejects untrusted requests', async (t) => {
@@ -4439,26 +4439,26 @@ test('desktop zoom controls the owned engine page and rejects untrusted requests
   const invoke = (channel, target = event, value) =>
     Promise.resolve().then(() => f.handlers.get(channel)(target, value));
 
-  assert.equal(await invoke('nod:zoom:get'), 1);
+  assert.equal(await invoke('mute:zoom:get'), 1);
   contents.setZoomFactor(1.2);
-  assert.equal(await invoke('nod:zoom:get'), 1.2);
-  assert.equal(await invoke('nod:zoom:set', event, 1.5), 1.5);
+  assert.equal(await invoke('mute:zoom:get'), 1.2);
+  assert.equal(await invoke('mute:zoom:set', event, 1.5), 1.5);
   assert.equal(contents.getZoomFactor(), 1.5);
 
   for (const value of [undefined, null, '1.25', NaN, Infinity, 0.49, 3.01])
-    await assert.rejects(invoke('nod:zoom:set', event, value), /zoom level/);
+    await assert.rejects(invoke('mute:zoom:set', event, value), /zoom level/);
   assert.equal(contents.getZoomFactor(), 1.5);
 
   for (const rejected of [
     { sender: contents, senderFrame: { ...contents.mainFrame } },
     { sender: { mainFrame: contents.mainFrame }, senderFrame: contents.mainFrame },
   ]) {
-    await assert.rejects(invoke('nod:zoom:get', rejected), /unavailable/);
-    await assert.rejects(invoke('nod:zoom:set', rejected, 2), /unavailable/);
+    await assert.rejects(invoke('mute:zoom:get', rejected), /unavailable/);
+    await assert.rejects(invoke('mute:zoom:set', rejected, 2), /unavailable/);
   }
   contents.mainFrame.url = 'https://example.test/';
-  await assert.rejects(invoke('nod:zoom:get'), /unavailable/);
-  await assert.rejects(invoke('nod:zoom:set', event, 2), /unavailable/);
+  await assert.rejects(invoke('mute:zoom:get'), /unavailable/);
+  await assert.rejects(invoke('mute:zoom:set', event, 2), /unavailable/);
   assert.equal(contents.getZoomFactor(), 1.5);
 });
 
@@ -4468,7 +4468,7 @@ test('desktop zoom survives an engine port change and is not reapplied on reload
   const original = first.windows.at(-1).webContents;
   const originalEvent = { sender: original, senderFrame: original.mainFrame };
   assert.equal((await first.storage.reopen().get()).zoomFactor, 1);
-  await first.handlers.get('nod:zoom:set')(originalEvent, 1.5);
+  await first.handlers.get('mute:zoom:set')(originalEvent, 1.5);
   assert.equal((await first.storage.reopen().get()).zoomFactor, 1.5);
 
   const second = await runningDesktop(
@@ -4485,7 +4485,7 @@ test('desktop zoom survives an engine port change and is not reapplied on reload
   assert.equal(new URL(next.mainFrame.url).port, '4311');
   const nextEvent = { sender: next, senderFrame: next.mainFrame };
   next.setZoomFactor(2);
-  await second.handlers.get('nod:preferences:theme')(nextEvent, 'dark');
+  await second.handlers.get('mute:preferences:theme')(nextEvent, 'dark');
   next.emit('did-finish-load');
   await new Promise(setImmediate);
   assert.equal(next.getZoomFactor(), 2);
@@ -4504,7 +4504,7 @@ test('desktop zoom captures native menu changes on blur and normal quit', async 
   f.showEngine();
   const window = f.windows.at(-1);
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  assert.equal(await f.handlers.get('nod:zoom:get')(event), 1);
+  assert.equal(await f.handlers.get('mute:zoom:get')(event), 1);
   window.webContents.setZoomFactor(1.25);
   window.emit('blur');
   await waitFor(async () => assert.equal((await f.storage.reopen().get()).zoomFactor, 1.25), {
@@ -4522,13 +4522,13 @@ test('popup zoom updates the app and stale background window events cannot repla
   f.showEngine();
   const main = f.windows.at(-1);
   const mainEvent = { sender: main.webContents, senderFrame: main.webContents.mainFrame };
-  assert.equal(await f.handlers.get('nod:zoom:get')(mainEvent), 1);
+  assert.equal(await f.handlers.get('mute:zoom:get')(mainEvent), 1);
   const Popup = main.constructor;
   const popup = new Popup({ show: false });
   main.webContents.emit('did-create-window', popup);
   await popup.loadURL('http://127.0.0.1:4310/settings');
   const popupEvent = { sender: popup.webContents, senderFrame: popup.webContents.mainFrame };
-  assert.equal(await f.handlers.get('nod:zoom:get')(popupEvent), 1);
+  assert.equal(await f.handlers.get('mute:zoom:get')(popupEvent), 1);
 
   const writes = [];
   const originalSave = f.storage.store.save.bind(f.storage.store);
@@ -4537,7 +4537,7 @@ test('popup zoom updates the app and stale background window events cannot repla
     return originalSave(input);
   });
   popup.focus();
-  assert.equal(await f.handlers.get('nod:zoom:set')(popupEvent, 1.5), 1.5);
+  assert.equal(await f.handlers.get('mute:zoom:set')(popupEvent, 1.5), 1.5);
   assert.equal(main.webContents.getZoomFactor(), 1.5);
 
   main.focus();
@@ -4571,7 +4571,7 @@ test('engine exit saves focused native zoom before destroying the window and res
   f.showEngine();
   const previous = f.windows.at(-1);
   const event = { sender: previous.webContents, senderFrame: previous.webContents.mainFrame };
-  assert.equal(await f.handlers.get('nod:zoom:get')(event), 1);
+  assert.equal(await f.handlers.get('mute:zoom:get')(event), 1);
 
   const read = previous.webContents.getZoomFactor.bind(previous.webContents);
   let capturedBeforeDestroy = false;
@@ -4618,7 +4618,7 @@ test('native notification confirmation follows only successful owned enable tran
     const window = f.windows.at(-1);
     window.focus();
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-    const save = (value, target = event) => f.handlers.get('nod:settings:save')(target, value);
+    const save = (value, target = event) => f.handlers.get('mute:settings:save')(target, value);
     assert.equal(f.notifications.length, 0);
     await save({ notifications: true });
     await save({ notifications: false });
@@ -4928,8 +4928,8 @@ test('a failed backend launch preserves saved setup and one retry starts one rep
     const shell = f.windows.find((window) => window.path && !window.isDestroyed());
     const event = { sender: shell.webContents, senderFrame: shell.webContents.mainFrame };
     const retried = Promise.all([
-      f.handlers.get('nod:prepare')(event, { retry: true }),
-      f.handlers.get('nod:prepare')(event, { retry: true }),
+      f.handlers.get('mute:prepare')(event, { retry: true }),
+      f.handlers.get('mute:prepare')(event, { retry: true }),
     ]);
     for (let attempt = 0; f.children.length < 2 && attempt < 100; attempt++)
       await new Promise((accept) => setTimeout(accept, 10));
@@ -4993,7 +4993,7 @@ test('late startup responses cannot make an exited engine ready or block its exp
         assert.equal(f.status().error, 'Synthetic startup response lost');
         assert.equal(f.children.length, 1);
         const shell = f.windows.find((window) => window.path && !window.isDestroyed());
-        await f.handlers.get('nod:prepare')(
+        await f.handlers.get('mute:prepare')(
           { sender: shell.webContents, senderFrame: shell.webContents.mainFrame },
           { retry: true },
         );
@@ -5113,13 +5113,13 @@ test('the computer stays awake for an upcoming run or phone channel only on powe
       f.showEngine();
       const window = f.windows.at(-1);
       const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-      await f.handlers.get('nod:preferences:save')(event, { keepAwake: false });
+      await f.handlers.get('mute:preferences:save')(event, { keepAwake: false });
       assert.equal((await f.storage.reopen().get()).keepAwake, false);
       awake(false);
       f.children[0].emit('message', { type: 'mute-working', working: true });
       awake(true);
       f.children[0].emit('message', { type: 'mute-working', working: false });
-      await f.handlers.get('nod:preferences:save')(event, { keepAwake: true });
+      await f.handlers.get('mute:preferences:save')(event, { keepAwake: true });
       awake(true);
       const quitting = f.quit(async () => {});
       assert.deepEqual(f.awake(), []);
@@ -5484,7 +5484,7 @@ test('verified server connections use the desktop ID and require both sharing ga
         );
         if (scenario.localOptOut) {
           const setup = f.windows[0];
-          await f.handlers.get('nod:settings:save')(
+          await f.handlers.get('mute:settings:save')(
             { sender: setup.webContents, senderFrame: setup.webContents.mainFrame },
             { welcome: { usageData: false, continued: false } },
           );
@@ -5757,7 +5757,7 @@ test('the remote desktop starts without a local runtime and fences tokens to its
     assert.equal((await f.headers(request)).requestHeaders.Authorization, `Bearer ${token}`);
     const prepared = `/prepared/${randomUUID()}`;
     f.openLink(`mute://open${prepared}`);
-    assert.deepEqual(window.sent.at(-1), ['nod:navigate', prepared]);
+    assert.deepEqual(window.sent.at(-1), ['mute:navigate', prepared]);
     frame.url = `${url}${prepared}`;
     const preparedRequest = { ...request, url: `${url}/api${prepared}` };
     assert.equal(
@@ -5781,18 +5781,18 @@ test('the remote desktop starts without a local runtime and fences tokens to its
         0,
       );
     const event = { sender: window.webContents, senderFrame: frame };
-    assert.throws(() => f.handlers.get('nod:connection:get')(event));
-    assert.throws(() => f.handlers.get('nod:connection:save')(event, null));
-    assert.ok(!JSON.stringify(await f.handlers.get('nod:settings:get')(event)).includes(token));
+    assert.throws(() => f.handlers.get('mute:connection:get')(event));
+    assert.throws(() => f.handlers.get('mute:connection:save')(event, null));
+    assert.ok(!JSON.stringify(await f.handlers.get('mute:settings:get')(event)).includes(token));
     assert.equal((await storedProfile.reopen().get()).onboardingPreferenceStep, 'launchAtLogin');
     const threadId = randomUUID();
     const cursor = { createdAt: new Date().toISOString(), messageIds: [randomUUID()] };
-    await f.handlers.get('nod:chat-read:set')(event, 'local-development', threadId, cursor);
+    await f.handlers.get('mute:chat-read:set')(event, 'local-development', threadId, cursor);
     assert.deepEqual(
-      await f.handlers.get('nod:chat-read:get')(event, 'local-development', threadId),
+      await f.handlers.get('mute:chat-read:get')(event, 'local-development', threadId),
       cursor,
     );
-    assert.throws(() => f.handlers.get('nod:chat-read:get')(event, 'another-owner', threadId));
+    assert.throws(() => f.handlers.get('mute:chat-read:get')(event, 'another-owner', threadId));
 
     await f.engineRequest('/api/preferences');
     assert.equal(requests.at(-1).options.headers.Authorization, `Bearer ${token}`);
@@ -6144,17 +6144,17 @@ test('remote setup remains visible and navigable while the encrypted server toke
     let preferencesListener;
     window.webContents.send = (channel, value) => {
       send(channel, value);
-      if (channel === 'nod:status') statusListener?.(value);
-      if (channel === 'nod:preferences') preferencesListener?.(value);
+      if (channel === 'mute:status') statusListener?.(value);
+      if (channel === 'mute:preferences') preferencesListener?.(value);
     };
     page.window.muteDesktop = {
-      ready: () => invoke('nod:renderer-ready'),
-      status: () => invoke('nod:status'),
-      getSettings: () => invoke('nod:settings:get'),
-      getPreferences: () => invoke('nod:preferences:get'),
-      getConnection: () => invoke('nod:connection:get'),
-      openConnectionSettings: () => invoke('nod:connection:open'),
-      closeConnectionSettings: () => invoke('nod:connection:close'),
+      ready: () => invoke('mute:renderer-ready'),
+      status: () => invoke('mute:status'),
+      getSettings: () => invoke('mute:settings:get'),
+      getPreferences: () => invoke('mute:preferences:get'),
+      getConnection: () => invoke('mute:connection:get'),
+      openConnectionSettings: () => invoke('mute:connection:open'),
+      closeConnectionSettings: () => invoke('mute:connection:close'),
       onStatus(listener) {
         statusListener = listener;
         return () => {
@@ -6258,7 +6258,7 @@ test('server token recovery distinguishes a locked store from unreadable ciphert
           const window = f.windows.at(-1);
           const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
           assert.deepEqual(
-            JSON.parse(JSON.stringify(await f.handlers.get('nod:connection:get')(event))),
+            JSON.parse(JSON.stringify(await f.handlers.get('mute:connection:get')(event))),
             { url },
           );
           await f.storage.store.saveConnection({ url, token });
@@ -6767,7 +6767,7 @@ test('native onboarding replay keeps server recovery reachable without restartin
         sender: window.webContents,
         senderFrame: window.webContents.mainFrame,
       });
-      for (const channel of ['nod:connection:open', 'nod:onboarding:continue'])
+      for (const channel of ['mute:connection:open', 'mute:onboarding:continue'])
         assert.throws(() => f.handlers.get(channel)(eventFor(chat)));
       function mount(window) {
         const page = new JSDOM(html, {
@@ -6778,12 +6778,12 @@ test('native onboarding replay keeps server recovery reachable without restartin
         page.window.matchMedia = () => ({ matches: false });
         const invoke = async (name) => f.handlers.get(name)(eventFor(window));
         page.window.muteDesktop = {
-          ready: () => invoke('nod:renderer-ready'),
-          getPreferences: () => invoke('nod:preferences:get'),
-          getConnection: () => invoke('nod:connection:get'),
-          openConnectionSettings: () => invoke('nod:connection:open'),
-          closeConnectionSettings: () => invoke('nod:connection:close'),
-          continueOnboarding: () => invoke('nod:onboarding:continue'),
+          ready: () => invoke('mute:renderer-ready'),
+          getPreferences: () => invoke('mute:preferences:get'),
+          getConnection: () => invoke('mute:connection:get'),
+          openConnectionSettings: () => invoke('mute:connection:open'),
+          closeConnectionSettings: () => invoke('mute:connection:close'),
+          continueOnboarding: () => invoke('mute:onboarding:continue'),
           onPreferences() {},
         };
         page.window.eval(script);
@@ -6800,7 +6800,7 @@ test('native onboarding replay keeps server recovery reachable without restartin
       assert.equal(chat.url, origin);
       f.showEngine();
       assert.equal(entry.isFocused(), true);
-      for (const channel of ['nod:connection:open', 'nod:onboarding:continue']) {
+      for (const channel of ['mute:connection:open', 'mute:onboarding:continue']) {
         assert.throws(() =>
           f.handlers.get(channel)({
             sender: entry.webContents,
@@ -6827,7 +6827,7 @@ test('native onboarding replay keeps server recovery reachable without restartin
       assert.equal(connection.querySelector('#server-address').value, remote ? origin : '');
       assert.equal(connection.querySelector('#server-token').value, '');
       assert.equal(connection.querySelectorAll('.server-actions button').length, remote ? 2 : 1);
-      assert.throws(() => f.handlers.get('nod:onboarding:continue')(eventFor(server)));
+      assert.throws(() => f.handlers.get('mute:onboarding:continue')(eventFor(server)));
       f.replayOnboarding();
       await settle(() => f.windows.at(-1) !== server);
       assert.equal(server.isDestroyed(), true);
@@ -7071,7 +7071,7 @@ test('feedback screenshots stay in the trusted visible app and exclude private v
   const contents = window.webContents;
   const frame = contents.mainFrame;
   const event = { sender: contents, senderFrame: frame };
-  const capture = f.handlers.get('nod:feedback:capture');
+  const capture = f.handlers.get('mute:feedback:capture');
   let safe = true;
   let captured = 0;
   const dom = new JSDOM(
@@ -7244,15 +7244,15 @@ test('engine preload exposes no credential reveal and withholds privileged IPC e
     received = values;
   });
   const value = { theme: 'dark', resolvedTheme: 'dark', notifications: true, launchAtLogin: false };
-  listeners.get('nod:preferences')({ sender: 'privileged-synthetic-ipc' }, value);
+  listeners.get('mute:preferences')({ sender: 'privileged-synthetic-ipc' }, value);
   assert.deepEqual(received, [value]);
   bridge.onStatus((...values) => {
     received = values;
   });
   const status = { phase: 'preparing', runtime: { phase: 'starting' } };
-  listeners.get('nod:status')({ sender: 'privileged-synthetic-ipc' }, status);
+  listeners.get('mute:status')({ sender: 'privileged-synthetic-ipc' }, status);
   assert.deepEqual(received, [status]);
-  listeners.get('nod:navigate')({ sender: 'privileged-synthetic-ipc' }, '/settings/models');
+  listeners.get('mute:navigate')({ sender: 'privileged-synthetic-ipc' }, '/settings/models');
   let navigationCalls = 0;
   const stop = bridge.onNavigate((...values) => {
     navigationCalls++;
@@ -7260,7 +7260,7 @@ test('engine preload exposes no credential reveal and withholds privileged IPC e
   });
   assert.deepEqual(received, ['/settings/models']);
   stop();
-  listeners.get('nod:navigate')({ sender: 'privileged-synthetic-ipc' }, '/trust');
+  listeners.get('mute:navigate')({ sender: 'privileged-synthetic-ipc' }, '/trust');
   assert.equal(navigationCalls, 1);
   bridge.onNavigate((...values) => {
     received = values;
@@ -7879,7 +7879,7 @@ test('an RPM install announces a newer release once across restarts, shows the p
   });
   await f.showSettings();
   const window = f.windows.at(-1);
-  await f.handlers.get('nod:settings:save')(
+  await f.handlers.get('mute:settings:save')(
     { sender: window.webContents, senderFrame: window.webContents.mainFrame },
     { notifications: true },
   );
@@ -7902,7 +7902,7 @@ test('an RPM install announces a newer release once across restarts, shows the p
   });
   await restarted.showSettings();
   const restartedWindow = restarted.windows.at(-1);
-  await restarted.handlers.get('nod:settings:save')(
+  await restarted.handlers.get('mute:settings:save')(
     { sender: restartedWindow.webContents, senderFrame: restartedWindow.webContents.mainFrame },
     { notifications: true },
   );
@@ -8122,7 +8122,7 @@ test('background update readiness respects notification permission and quiet tim
     });
     await f.showSettings();
     const window = f.windows.at(-1);
-    await f.handlers.get('nod:settings:save')(
+    await f.handlers.get('mute:settings:save')(
       { sender: window.webContents, senderFrame: window.webContents.mainFrame },
       { notifications: scenario.enabled },
     );
@@ -8227,7 +8227,7 @@ test('update notification clicks during refresh wait for the latest verified rel
     });
     await f.showSettings();
     const window = f.windows.at(-1);
-    await f.handlers.get('nod:settings:save')(
+    await f.handlers.get('mute:settings:save')(
       { sender: window.webContents, senderFrame: window.webContents.mainFrame },
       { notifications: true },
     );
@@ -8319,7 +8319,7 @@ test('update notification requests survive refresh failures and stop safely duri
     });
     await f.showSettings();
     const window = f.windows.at(-1);
-    await f.handlers.get('nod:settings:save')(
+    await f.handlers.get('mute:settings:save')(
       { sender: window.webContents, senderFrame: window.webContents.mainFrame },
       { notifications: true },
     );
@@ -8692,7 +8692,7 @@ test('ShipIt waiting promotes a confirmed request and checks current work after 
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
     assert.equal(await f.detectInstaller(), false);
     pending.push(f.checkUpdates(updater, false));
-    pending.push(f.handlers.get('nod:updates:restart')(event));
+    pending.push(f.handlers.get('mute:updates:restart')(event));
     await new Promise(setImmediate);
     assert.equal(checks, 0);
     assert.equal(restarts, 0);
@@ -8764,7 +8764,7 @@ test('ShipIt waiting restarts a staged update without another source check', asy
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
     assert.equal(await f.detectInstaller(), false);
     pending.push(f.checkUpdates(updater, false));
-    pending.push(f.handlers.get('nod:updates:restart')(event));
+    pending.push(f.handlers.get('mute:updates:restart')(event));
     await new Promise(setImmediate);
     assert.equal(lookups, 1);
     assert.deepEqual(restarts, []);
@@ -8841,7 +8841,7 @@ test('ShipIt waiting preserves staged restart intent through later state changes
         const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
         assert.equal(await f.detectInstaller(), false);
         pending.push(f.checkUpdates(updater, false));
-        const restart = f.handlers.get('nod:updates:restart');
+        const restart = f.handlers.get('mute:updates:restart');
         pending.push(restart(event));
         if (mode === 'concurrent restart') pending.push(restart(event), f.checkUpdates(updater));
         await new Promise(setImmediate);
@@ -9663,7 +9663,7 @@ test('desktop preference steps and completion require the owned normal app and d
         await f.settle();
         const window = f.windows.at(-1);
         const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-        const save = f.handlers.get('nod:settings:save');
+        const save = f.handlers.get('mute:settings:save');
         await assert.rejects(
           save(
             { ...event, senderFrame: { url: window.url } },
@@ -9976,7 +9976,7 @@ test('failed desktop updates expose safe details and allow an explicit retry wit
   await new Promise(setImmediate);
   const window = f.windows.at(-1);
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  const status = f.handlers.get('nod:updates:status');
+  const status = f.handlers.get('mute:updates:status');
   await assert.rejects(f.checkUpdates(updater, false), /HTTP 503/);
   const reported = status(event).failure;
   assert.ok(reported);
@@ -9987,14 +9987,14 @@ test('failed desktop updates expose safe details and allow an explicit retry wit
   assert.equal(prompts.length, 0);
   assert.equal(checks, 1);
   assert.ok(
-    window.sent.some(([channel, value]) => channel === 'nod:updates:status' && value.failure),
+    window.sent.some(([channel, value]) => channel === 'mute:updates:status' && value.failure),
   );
-  f.handlers.get('nod:updates:dismiss')(event, reported.id);
+  f.handlers.get('mute:updates:dismiss')(event, reported.id);
   assert.equal(status(event).failure.dismissed, true);
   await assert.rejects(f.checkUpdates(updater, false), /HTTP 503/);
   assert.equal(status(event).failure.id, reported.id);
   assert.equal(status(event).failure.dismissed, true);
-  const retry = f.handlers.get('nod:updates:retry');
+  const retry = f.handlers.get('mute:updates:retry');
   await assert.rejects(retry({ ...event, senderFrame: {} }, reported.id), /unavailable/);
   await assert.rejects(retry(event, reported.id + 1), /changed/);
   await retry(event, reported.id);
@@ -10045,7 +10045,7 @@ test('update failure details mask paths with spaces and keep structured reasons 
         false,
       ),
     );
-    const message = f.handlers.get('nod:updates:status')(event).failure.message;
+    const message = f.handlers.get('mute:updates:status')(event).failure.message;
     for (const privateValue of [
       'Synthetic',
       'Owner',
@@ -10167,9 +10167,9 @@ test('a failed in-app restart keeps the verified update and retries it once with
   await new Promise(setImmediate);
   const window = f.windows.at(-1);
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  const status = f.handlers.get('nod:updates:status');
+  const status = f.handlers.get('mute:updates:status');
   await f.checkUpdates(updater, false);
-  await f.handlers.get('nod:updates:restart')(event);
+  await f.handlers.get('mute:updates:restart')(event);
   assert.equal(restarts, 1);
   assert.equal(status(event).failure.phase, 'restart');
   assert.equal(status(event).readyVersion, candidate.version);
@@ -10228,7 +10228,7 @@ test('a failed browser open keeps an explicit retry and lets a stopped app quit'
       await new Promise(setImmediate);
       const window = f.windows.at(-1);
       const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-      const download = f.handlers.get('nod:updates:download');
+      const download = f.handlers.get('mute:updates:download');
       assert.throws(() => download({ ...event, senderFrame: {} }), /unavailable/);
       await download(event);
     }
@@ -10356,11 +10356,11 @@ test('ready desktop updates share Later across engine windows and reopen for a n
   const window = f.windows.at(-1);
   assert.equal(window.isFocused(), true);
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  const status = f.handlers.get('nod:updates:status');
-  const dismiss = f.handlers.get('nod:updates:dismiss');
-  const restart = f.handlers.get('nod:updates:restart');
+  const status = f.handlers.get('mute:updates:status');
+  const dismiss = f.handlers.get('mute:updates:dismiss');
+  const restart = f.handlers.get('mute:updates:restart');
   assert.equal(status(event).readyVersion, undefined);
-  assert.equal((await f.handlers.get('nod:settings:get')(event)).notifications, false);
+  assert.equal((await f.handlers.get('mute:settings:get')(event)).notifications, false);
 
   await f.checkUpdates(updater, false);
   assert.equal(f.notifications.length, 0);
@@ -10368,7 +10368,7 @@ test('ready desktop updates share Later across engine windows and reopen for a n
   assert.equal(status(event).checking, false);
   assert.ok(
     window.sent.some(
-      ([channel, value]) => channel === 'nod:updates:status' && value.readyVersion === version,
+      ([channel, value]) => channel === 'mute:updates:status' && value.readyVersion === version,
     ),
   );
 
@@ -10394,7 +10394,7 @@ test('ready desktop updates share Later across engine windows and reopen for a n
     assert.ok(
       receiver.sent.some(
         ([channel, value]) =>
-          channel === 'nod:updates:status' && value.dismissedVersion === version,
+          channel === 'mute:updates:status' && value.dismissedVersion === version,
       ),
     );
 
@@ -10410,7 +10410,7 @@ test('ready desktop updates share Later across engine windows and reopen for a n
   assert.equal(status(reopenedEvent).readyVersion, version);
   assert.equal(status(reopenedEvent).dismissedVersion, version);
 
-  await f.handlers.get('nod:settings:save')(reopenedEvent, { notifications: true });
+  await f.handlers.get('mute:settings:save')(reopenedEvent, { notifications: true });
   const priorNotifications = f.notifications.length;
   version = '0.5.3';
   await f.checkUpdates(updater, false);
@@ -10443,8 +10443,8 @@ test('in-app update restart restarts once without asking again', async (t) => {
   await new Promise(setImmediate);
   const window = f.windows.at(-1);
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  const status = f.handlers.get('nod:updates:status');
-  const restart = f.handlers.get('nod:updates:restart');
+  const status = f.handlers.get('mute:updates:status');
+  const restart = f.handlers.get('mute:updates:restart');
   await assert.rejects(restart(event), /No desktop update is ready/);
   await f.checkUpdates(updater, false);
 
@@ -10478,7 +10478,7 @@ test('in-app update restart during a background check restarts without asking ag
   await new Promise(setImmediate);
   const window = f.windows.at(-1);
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  const restart = f.handlers.get('nod:updates:restart');
+  const restart = f.handlers.get('mute:updates:restart');
   const background = f.checkUpdates(updater, false);
   const clicked = restart(event);
   checked.resolve();
@@ -10588,10 +10588,10 @@ test('onboarding completion crosses the client and native boundary in each suppo
           assert.equal(native.bridge.prepare, undefined);
           const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
           for (const name of [
-            'nod:setup:get',
-            'nod:setup:preferences',
-            'nod:setup:reconcile',
-            'nod:prepare',
+            'mute:setup:get',
+            'mute:setup:preferences',
+            'mute:setup:reconcile',
+            'mute:prepare',
           ])
             await assert.rejects(
               async () => f.handlers.get(name)(event),
@@ -10641,14 +10641,14 @@ test('onboarding completion crosses the client and native boundary in each suppo
             { ...event, sender: {} },
             { ...event, senderFrame: { ...event.senderFrame } },
           ])
-            for (const name of ['nod:setup:get', 'nod:setup:preferences', 'nod:setup:reconcile'])
+            for (const name of ['mute:setup:get', 'mute:setup:preferences', 'mute:setup:reconcile'])
               await assert.rejects(
                 async () => f.handlers.get(name)(sender),
                 /Local setup is unavailable/,
               );
           await assert.rejects(
             async () =>
-              f.handlers.get('nod:preferences:save')(event, { onboardingCompleted: true }),
+              f.handlers.get('mute:preferences:save')(event, { onboardingCompleted: true }),
             /preferences are not supported/,
           );
           await f.close();
@@ -12273,18 +12273,18 @@ test('startup bug reports open without the engine and refuse other renderer fram
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'nod:startup-feedback:open'));
+    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 5));
   const window = f.windows.find((window) =>
-    window.sent.some(([name]) => name === 'nod:startup-feedback:open'),
+    window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
   );
   assert.ok(window);
   assert.equal(f.children.length, 0);
   assert.equal(f.helpers.length, 0);
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  const action = f.handlers.get('nod:startup-feedback:action');
+  const action = f.handlers.get('mute:startup-feedback:action');
   assert.throws(
     () => action({ ...event, senderFrame: { ...event.senderFrame } }, 'context'),
     /unavailable/,
@@ -12306,7 +12306,7 @@ test('startup bug reports open without the engine and refuse other renderer fram
     calls.slice(-2).map((call) => call.action),
     ['snapshot', 'review'],
   );
-  await f.handlers.get('nod:startup-feedback:close')(event);
+  await f.handlers.get('mute:startup-feedback:close')(event);
   assert.throws(() => action(event, 'send', randomUUID()), /unavailable/);
 });
 
@@ -12892,15 +12892,15 @@ test('startup report facts survive retry and disk failure without keeping diagno
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'nod:startup-feedback:open'));
+    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 5));
   const window = f.windows.find((window) =>
-    window.sent.some(([name]) => name === 'nod:startup-feedback:open'),
+    window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
   );
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-  const action = f.handlers.get('nod:startup-feedback:action');
+  const action = f.handlers.get('mute:startup-feedback:action');
   await action(event, 'context');
   const initial = calls.find((call) => call.action === 'initialize').input;
   assert.equal(initial.startupLog.entries.length, 100);
@@ -12964,18 +12964,18 @@ test('startup reports do not wait for a stalled disk log write', async (t) => {
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'nod:startup-feedback:open'));
+    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 10));
   const window = f.windows.find((window) =>
-    window.sent.some(([name]) => name === 'nod:startup-feedback:open'),
+    window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
   );
   const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
   let deadline;
   try {
     const context = await Promise.race([
-      f.handlers.get('nod:startup-feedback:action')(event, 'context'),
+      f.handlers.get('mute:startup-feedback:action')(event, 'context'),
       new Promise((_, reject) => {
         deadline = setTimeout(() => reject(new Error('The report waited for the disk log.')), 5000);
       }),
@@ -12987,7 +12987,7 @@ test('startup reports do not wait for a stalled disk log write', async (t) => {
         (entry) => entry.event === 'diagnostic_text_omitted' && entry.textOmitted,
       ),
     );
-    await f.handlers.get('nod:startup-feedback:action')(event, 'review', {
+    await f.handlers.get('mute:startup-feedback:action')(event, 'review', {
       feedback: 'Synthetic failure.',
       includeReport: true,
     });
@@ -13048,16 +13048,16 @@ test('startup status hides environment credentials before preparation errors and
         let attempt = 0;
         attempt < 100 &&
         !f.windows.some((window) =>
-          window.sent.some(([name]) => name === 'nod:startup-feedback:open'),
+          window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
         );
         attempt++
       )
         await new Promise((resolve) => setTimeout(resolve, 5));
       const window = f.windows.find((window) =>
-        window.sent.some(([name]) => name === 'nod:startup-feedback:open'),
+        window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
       );
       const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame };
-      await f.handlers.get('nod:startup-feedback:action')(event, 'context');
+      await f.handlers.get('mute:startup-feedback:action')(event, 'context');
       const initial = calls.find((call) => call.action === 'initialize').input;
       assert.equal(initial.secrets, undefined);
       assert.ok(f.knownSecrets.has(secret));
@@ -13136,14 +13136,14 @@ test('startup status masks overlapping credentials and private roots in one pass
   for (
     let attempt = 0;
     attempt < 100 &&
-    !f.windows.some((window) => window.sent.some(([name]) => name === 'nod:startup-feedback:open'));
+    !f.windows.some((window) => window.sent.some(([name]) => name === 'mute:startup-feedback:open'));
     attempt++
   )
     await new Promise((resolve) => setTimeout(resolve, 5));
   const window = f.windows.find((window) =>
-    window.sent.some(([name]) => name === 'nod:startup-feedback:open'),
+    window.sent.some(([name]) => name === 'mute:startup-feedback:open'),
   );
-  await f.handlers.get('nod:startup-feedback:action')(
+  await f.handlers.get('mute:startup-feedback:action')(
     { sender: window.webContents, senderFrame: window.webContents.mainFrame },
     'context',
   );
