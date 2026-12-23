@@ -45,8 +45,12 @@ on:
       - 'pnpm-lock.yaml'
       - '.github/workflows/first-run.yml'
 
+# `issues: write` is for the nightly-red step at the end of each job: a red end-to-end run has to
+# leave something behind that outlives the run, because nothing is awake at 04:17 to read a red
+# square. Nothing else here writes to the repository.
 permissions:
   contents: read
+  issues: write
 
 # The same shape as `check.yml`: one group per pull request so a new push cancels the run it
 # supersedes. The nightly and a dispatch are keyed on the commit instead and never cancel each
@@ -168,6 +172,23 @@ jobs:
             echo ""
             echo "The other end-to-end jobs are their own workflows on the same nightly: audio, acceptance and compose."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # A run summary is read by whoever opens the run, and at 04:17 nobody does. An issue outlives
+      # the run and the agent that would have read it, so the failure is still there when someone
+      # looks. It closes itself on the next green nightly, because an issue nobody closes is the
+      # same as no issue after a week.
+      - name: Make a red nightly outlive this run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >
+          node --experimental-transform-types scripts/nightly-red.ts
+          --workflow "${{ github.workflow }}"
+          --job "${{ github.job }}"
+          --status "${{ job.status }}"
+          --sha "${{ github.sha }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   first-run-chat:
     runs-on: ubuntu-latest
@@ -296,3 +317,20 @@ jobs:
             echo ""
             echo "The other end-to-end jobs are their own workflows on the same nightly: audio, acceptance and compose."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # A run summary is read by whoever opens the run, and at 04:17 nobody does. An issue outlives
+      # the run and the agent that would have read it, so the failure is still there when someone
+      # looks. It closes itself on the next green nightly, because an issue nobody closes is the
+      # same as no issue after a week.
+      - name: Make a red nightly outlive this run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >
+          node --experimental-transform-types scripts/nightly-red.ts
+          --workflow "${{ github.workflow }}"
+          --job "${{ github.job }}"
+          --status "${{ job.status }}"
+          --sha "${{ github.sha }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
