@@ -2586,7 +2586,7 @@ test('native onboarding starts one normal backend once the database opens and ke
       ...extra,
     });
     assert.equal(
-      (await f.headers(request(`${origin}/api/session`))).requestHeaders['x-nod-desktop-token'],
+      (await f.headers(request(`${origin}/api/session`))).requestHeaders['x-mute-desktop-token'],
       engine.environment.MUTE_DESKTOP_AUTH_TOKEN,
     );
     for (const details of [
@@ -2596,7 +2596,7 @@ test('native onboarding starts one normal backend once the database opens and ke
     ])
       assert.ok(
         Object.keys((await f.headers(details)).requestHeaders).every(
-          (name) => name.toLowerCase() !== 'x-nod-desktop-token',
+          (name) => name.toLowerCase() !== 'x-mute-desktop-token',
         ),
       );
     resources.resolve();

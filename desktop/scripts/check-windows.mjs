@@ -161,7 +161,7 @@ if (process.env.WORKSPACE_CONTAINER) {
   const origin = 'http://127.0.0.1:' + port;
   const denied = await fetch(origin + '/api/configuration');
   assert.equal(denied.status, 401);
-  const headers = { 'x-nod-desktop-token': token };
+  const headers = { 'x-mute-desktop-token': token };
   const response = await fetch(origin + '/api/configuration', { headers });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).llmReady, false);

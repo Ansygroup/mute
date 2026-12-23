@@ -1916,7 +1916,7 @@ async function engineRequest(path, options = {}) {
 function authenticationHeaders() {
   return remoteConnection
     ? { Authorization: `Bearer ${authToken}` }
-    : { 'x-nod-desktop-token': authToken };
+    : { 'x-mute-desktop-token': authToken };
 }
 
 function configureAppSession() {
@@ -1954,7 +1954,8 @@ function configureAppSession() {
   appSession.webRequest.onBeforeSendHeaders((details, callback) => {
     const headers = { ...details.requestHeaders };
     for (const key of Object.keys(headers))
-      if (['x-nod-desktop-token', 'authorization'].includes(key.toLowerCase())) delete headers[key];
+      if (['x-mute-desktop-token', 'authorization'].includes(key.toLowerCase()))
+        delete headers[key];
     const window = [...engineWindows].find(
       (candidate) => !candidate.isDestroyed() && details.webContentsId === candidate.webContents.id,
     );
