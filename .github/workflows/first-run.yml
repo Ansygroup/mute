@@ -43,6 +43,13 @@ on:
       - 'Dockerfile.workspace'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      # The container layer, and the cases that prove it: a change to either is what the isolation
+      # Step below exists to catch, and nothing else in CI runs those cases.
+      - 'src/providers/docker/**'
+      - 'src/shared/container-per-task.ts'
+      - 'src/shared/task-limits.ts'
+      - 'src/shared/tool-classification.ts'
+      - 'tests/container-per-task*'
       - '.github/workflows/first-run.yml'
 
 # `issues: write` is for the nightly-red step at the end of each job: a red end-to-end run has to
@@ -147,6 +154,35 @@ jobs:
           path: first-run-evidence/
           if-no-files-found: warn
           retention-days: 14
+      # The container-per-task promise - one task cannot see another - has seven cases in
+      # tests/container-per-task-docker.test.ts, and they skip unless MUTE_DOCKER_TESTS=1. No job set
+      # it, so the promise was verified nowhere automatically. They run here because this job has
+      # already built the workspace image and brought up the network and the tools volume the cases
+      # attach to, and because this job runs on every pull request that touches src/**.
+      #
+      # Last, after the acceptance run has finished, because the sweep case removes every labelled
+      # task container with maxAgeMs 0 - that is what the production sweep does - and the first-run
+      # app holds one while it is driving a turn. Ordering, not coupling: run it while something else
+      # is using a task container and it kills that task and fails for a reason that has nothing to
+      # do with isolation.
+      - name: The isolation cases, last, on the stack this job already booted
+        env:
+          MUTE_DOCKER_TESTS: '1'
+          # A shared runner is slower than the owner's machine; the test's budget reads this.
+          CI_TIMEOUT_MULT: '3'
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=180000 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination=docker-results.tap \
+            tests/container-per-task-docker.test.ts
+          # A skip is not a pass. The cases skip themselves when MUTE_DOCKER_TESTS is unset or the
+          # daemon is missing, and a job that reported that as green is how this suite went all
+          # night without running. Seven pass and zero skipped, or this job is red.
+          passed=$(sed -n 's/^# pass //p' docker-results.tap | awk '{ total += $1 } END { print total + 0 }')
+          skipped=$(sed -n 's/^# skipped //p' docker-results.tap | awk '{ total += $1 } END { print total + 0 }')
+          echo "isolation cases: $passed passed, $skipped skipped"
+          test "$skipped" = "0" || { echo "::error::$skipped isolation cases skipped: a skip here proves nothing about isolation"; exit 1; }
+          test "$passed" = "7" || { echo "::error::$passed of the 7 isolation cases passed"; exit 1; }
       - name: Stop and remove
         if: always()
         run: docker compose down -v
@@ -273,10 +309,6 @@ jobs:
         run: |
           mkdir -p first-run-chat-evidence
           sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log > first-run-chat-evidence/mute.log || true
-          # The stub's own account of what it served: one line per request, and the counts the
-          # acceptance records in its log. Without it, "the model was never reached" and "the app
-          # never called it" read the same in the evidence.
-          cp synthetic-model.log first-run-chat-evidence/synthetic-model.log || true
           key="$(grep -oE '#access=[^[:space:]]+' mute.log | head -1 | cut -d= -f2-)"
           test -n "$key" || { echo "::error::no access value in the boot log, so the evidence cannot be cleared"; exit 1; }
           if grep -rlF -- "$key" first-run-chat-evidence/ 2>/dev/null; then

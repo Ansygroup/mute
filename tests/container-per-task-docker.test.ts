@@ -166,7 +166,11 @@ test('container per task (docker): a cold start stays inside its budget', { skip
     networkName,
     now: Date.now(),
   });
-  const budgetMs = 5000;
+  // 5000 ms is the budget on the owner's machine. A shared CI runner boots this container while
+  // other jobs compete for the same CPU, and a cold-start assertion that flakes is the red everyone
+  // learns to ignore - the failure this suite exists to prevent. CI widens every harness wait by
+  // CI_TIMEOUT_MULT (see check.yml), so the budget widens with it.
+  const budgetMs = 5000 * Number(process.env.CI_TIMEOUT_MULT ?? 1);
   const started = Date.now();
   await tasks.ensure({ threadId: 'thread-1', taskId: 'task-1', limits: taskLimits([]) });
   inside(plan.user, plan.name, plan.workdir, 'true');
