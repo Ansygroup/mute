@@ -1,5 +1,5 @@
-import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+/* The web layer's own surface: the element it draws and what it starts. Where on the
+   page that element is drawn is not this layer's business - src/host decides. */
 import { App } from './app';
 import { AppRoot } from './components/app-boundary';
 import { initializeTheme } from './lib/theme';
@@ -66,36 +66,36 @@ import './components/sidebar-unread.css';
 import './components/action-menu.css';
 import './components/tooltip.css';
 
-initializeTheme();
-initializeFocusVisibility();
-window.addEventListener('error', (event) =>
-  recordFeedbackError('error', event.error ?? event.message),
-);
-window.addEventListener('unhandledrejection', (event) =>
-  recordFeedbackError('rejection', event.reason),
-);
-let analyticsClient: Promise<typeof import('./lib/analytics-client')> | undefined;
-sessionStore.subscribe(() => {
-  const { session } = sessionStore.getSnapshot();
-  const configuration = session?.user ? session.analytics : undefined;
-  if (!analyticsClient && !configuration?.enabled) return;
-  analyticsClient ??= import('./lib/analytics-client');
-  void analyticsClient.then(({ configureAnalytics }) => configureAnalytics(configuration));
-});
+export function WebApp() {
+  return <AppRoot>{(sessionState) => <App sessionState={sessionState} />}</AppRoot>;
+}
 
-if (window.location.pathname === '/trust')
-  window.history.replaceState(
-    null,
-    '',
-    `${window.location.search.startsWith('?add=') ? `/vault${window.location.search}` : '/usage'}${window.location.hash}`,
+export function startWeb() {
+  initializeTheme();
+  initializeFocusVisibility();
+  window.addEventListener('error', (event) =>
+    recordFeedbackError('error', event.error ?? event.message),
   );
-window.addEventListener('hashchange', async () => {
-  if (await claimAccess()) await sessionStore.refresh();
-});
-void claimAccess().finally(() =>
-  createRoot(document.getElementById('root')!).render(
-    <StrictMode>
-      <AppRoot>{(sessionState) => <App sessionState={sessionState} />}</AppRoot>
-    </StrictMode>,
-  ),
-);
+  window.addEventListener('unhandledrejection', (event) =>
+    recordFeedbackError('rejection', event.reason),
+  );
+  let analyticsClient: Promise<typeof import('./lib/analytics-client')> | undefined;
+  sessionStore.subscribe(() => {
+    const { session } = sessionStore.getSnapshot();
+    const configuration = session?.user ? session.analytics : undefined;
+    if (!analyticsClient && !configuration?.enabled) return;
+    analyticsClient ??= import('./lib/analytics-client');
+    void analyticsClient.then(({ configureAnalytics }) => configureAnalytics(configuration));
+  });
+
+  if (window.location.pathname === '/trust')
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.search.startsWith('?add=') ? `/vault${window.location.search}` : '/usage'}${window.location.hash}`,
+    );
+  window.addEventListener('hashchange', async () => {
+    if (await claimAccess()) await sessionStore.refresh();
+  });
+  void claimAccess();
+}
