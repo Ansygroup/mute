@@ -1,4 +1,5 @@
 import { createReplyGate } from './reply-gate.ts';
+import { createReceipts, receiptEvidence, receiptTerms } from './receipt.ts';
 import { spawn } from 'node:child_process';
 import { transaction } from './transaction.ts';
 import { runProcess } from '../providers/process.ts';
@@ -2098,6 +2099,37 @@ async function initializeApplication(
     return feedbackDrafts;
   };
   let trust!: ReturnType<typeof createTrust>;
+  const receipts = createReceipts(join(dataRoot, 'receipts'));
+  const recordReceipt = (
+    action: string,
+    args: Record<string, unknown>,
+    provenance: { basis?: TrustBasis; details?: Record<string, unknown> },
+    result: unknown,
+  ) => {
+    if (provenance.basis?.kind === 'read') return undefined;
+    const outcome = receipts.record({
+      action,
+      args,
+      basis: provenance.basis,
+      target: actionTarget(action, args, provenance.details),
+      terms: receiptTerms(args),
+      evidence: receiptEvidence(result),
+    });
+    if (!outcome.ok) logFailure('receipt_write_failed', new Error(outcome.reason), { action });
+    return outcome;
+  };
+  // The action has already run when this is called, so a failed receipt is reported, never retried.
+  const withReceiptNote = (result: unknown, outcome: ReturnType<typeof recordReceipt>) => {
+    if (!outcome || outcome.ok) return result;
+    const note = `The action ran, but its receipt could not be written: ${outcome.reason}. Do not run it again.`;
+    if (typeof result === 'string') return `${result}\n\n${note}`;
+    if (result && typeof result === 'object' && !Array.isArray(result))
+      return {
+        ...(result as Record<string, unknown>),
+        receipt: { written: false, reason: outcome.reason, note },
+      };
+    return result;
+  };
   const approvalTargets = createApprovalTargetVerifier({
     pool,
     ownerId,
@@ -2127,7 +2159,7 @@ async function initializeApplication(
       if (action === 'NOD_voice_call') {
         const call = await voiceCalls.execute(args, provenance);
         await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });
-        return call;
+        return withReceiptNote(call, recordReceipt(action, args, provenance, call));
       }
       if (isComputerAction(action)) {
         const result = await computerUse.execute(
@@ -2142,7 +2174,7 @@ async function initializeApplication(
           provenance.basis ?? { kind: 'approved' },
           actionTarget(action, args, provenance.details),
         );
-        return result;
+        return withReceiptNote(result, recordReceipt(action, args, provenance, result));
       }
       const turnLock = provenance.signal
         ? { turnId: provenance.turnId, signal: provenance.signal }
@@ -2239,16 +2271,15 @@ async function initializeApplication(
                           actionTarget(action, args, provenance.details),
                           objectIds(result),
                         );
-                        return privateEmailResult(
-                          (
-                            await saveIntegrationFiles(result, async (file) => {
-                              const name = `${randomUUID()}-${basename(file.name)}`;
-                              await workspace.writeArtifact(provenance.threadId, name, file.bytes);
-                              return name;
-                            })
-                          ).value,
-                          mailCheck,
-                        );
+                        const sent = (
+                          await saveIntegrationFiles(result, async (file) => {
+                            const name = `${randomUUID()}-${basename(file.name)}`;
+                            await workspace.writeArtifact(provenance.threadId, name, file.bytes);
+                            return name;
+                          })
+                        ).value;
+                        const receipt = recordReceipt(action, args, provenance, sent);
+                        return withReceiptNote(privateEmailResult(sent, mailCheck), receipt);
                       })());
       if (action.startsWith('NOD_') && action !== 'NOD_vault_allow')
         await ledger.action(
@@ -2257,7 +2288,7 @@ async function initializeApplication(
           provenance.basis ?? { kind: 'approved' },
           actionTarget(action, args, provenance.details),
         );
-      return result;
+      return withReceiptNote(result, recordReceipt(action, args, provenance, result));
     },
     async (action, args, expectedRevision, client) => {
       if (action === 'NOD_voice_call') return voiceCalls.preflight(args);
