@@ -82,8 +82,12 @@
   --color-on-solid: var(--on-solid);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-input-hover: var(--input-hover);
   --color-input-background: var(--input-background);
   --color-ring: var(--ring);
+  --color-focus-border: var(--focus-border);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
   --color-placeholder: var(--placeholder);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -263,33 +267,6 @@ button svg,
 a svg {
   flex-shrink: 0;
 }
-.input {
-  min-width: 0;
-  width: 100%;
-  min-height: var(--input-height);
-  padding: 8px 16px;
-  border: 1px solid var(--input);
-  border-radius: var(--input-radius);
-  background: var(--input-background);
-  color: var(--foreground);
-  font-size: var(--text-control);
-  transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
-}
-.input::placeholder {
-  color: var(--placeholder);
-}
-.input:hover:not(:disabled) {
-  border-color: var(--input-hover);
-}
-.input[aria-invalid='true'] {
-  border-color: var(--error);
-  box-shadow: 0 0 0 4px var(--error-soft);
-}
-.input:disabled {
-  opacity: 0.55;
-}
 .select-trigger {
   display: inline-flex;
   align-items: center;
@@ -412,12 +389,6 @@ input[type='range']:disabled {
   .menu-item {
     min-height: 44px;
   }
-}
-.input[data-state='open'],
-.input:focus-visible {
-  border-color: var(--focus-border);
-  box-shadow: var(--focus-halo);
-  outline: none;
 }
 .field {
   min-width: 0;

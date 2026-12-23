@@ -8,6 +8,7 @@ import {
   buttonVariants,
   type ButtonVariantProps,
 } from './shadcn/button';
+import { Input as InputPrimitive } from './shadcn/input';
 import { Tooltip, type TooltipProps } from './tooltip';
 
 export function Button({
@@ -88,7 +89,7 @@ export const Input = React.forwardRef<
       revealLabel={field?.label}
     />
   ) : (
-    <input ref={ref} className={cn('input', className)} {...props} {...attributes} />
+    <InputPrimitive ref={ref} className={className} {...props} {...attributes} />
   );
 });
 Input.displayName = 'Input';
