@@ -267,6 +267,34 @@ jobs:
           if (Test-Path $legacy) { throw 'The uninstaller left the old nod uninstall key behind.' }
           Write-Host 'The uninstaller removed the folder and both registry names.'
 
+      # A failed launch is a picture of the recovery screen and nothing else: the check's own
+      # folder holds the failure line and a screenshot, and the app's logs, which say why the
+      # window never came up, stay under %APPDATA%\Mute. They are copied and printed here on
+      # every event, so a dispatch run carries them too.
+      - name: Collect the app's own logs, whatever happened
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'first-run-voice'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $root = Join-Path $env:APPDATA 'Mute'
+          if (-not (Test-Path $root)) {
+            Write-Host "the app wrote nothing under $root"
+            'the app wrote no app data folder' | Set-Content -Path (Join-Path $out 'app-logs.txt')
+            return
+          }
+          $logs = @(Get-ChildItem -Path $root -Recurse -File -Filter '*.log' -ErrorAction SilentlyContinue)
+          Write-Host "the app wrote $($logs.Count) log files under $root"
+          if (-not $logs.Count) { 'the app wrote no .log file' | Set-Content -Path (Join-Path $out 'app-logs.txt') }
+          foreach ($log in $logs) {
+            $relative = $log.FullName.Substring($root.Length).TrimStart('\')
+            $target = Join-Path (Join-Path $out 'app') $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Copy-Item -Path $log.FullName -Destination $target -Force
+            Write-Host "== $relative, $($log.Length) bytes, every line:"
+            Get-Content -Path $log.FullName -ErrorAction SilentlyContinue | Write-Host
+          }
+
       - name: Keep the installed voice check evidence
         if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
