@@ -192,7 +192,9 @@ export function ScheduleRow({
       ? `next ${date(schedule.nextRun)}`
       : null,
     schedule.timeZone !== dateFormat.timeZone ? schedule.timeZone : null,
-    !schedule.enabled && schedule.skipped.length ? skippedSentence(schedule.skipped) : null,
+    // A schedule from a server that predates this field carries no list, and a row that cannot
+    // read it must not take the page down with it.
+    !schedule.enabled && schedule.skipped?.length ? skippedSentence(schedule.skipped) : null,
   ].filter(Boolean);
   const focusQuestion = () =>
     window.dispatchEvent(
