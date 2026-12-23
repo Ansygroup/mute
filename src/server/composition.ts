@@ -27,6 +27,7 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { isEnterKey } from '../shared/browser-keys.ts';
+import { cardPayload } from '../shared/autonomy.ts';
 import { z } from 'zod';
 import {
   appConfirmation,
@@ -1208,6 +1209,9 @@ async function initializeApplication(
   );
   const analyzeImages =
     adapters.imageCurator && createImageAnalysis(ledger.curator(adapters.imageCurator));
+  // A card that names what a call would carry goes through the same redaction as the command log,
+  // so the approval question is not the one place a key reaches the chat.
+  const redactCommand = createCommandRedactor(secrets);
   const runtime = createAgentRuntime({
     replyGate: () => createReplyGate(),
     pageReader: createPublicPageReader(),
@@ -1237,6 +1241,8 @@ async function initializeApplication(
         const quote = turnId
           ? await originSentence(pool, ownerId, turnId).catch(() => undefined)
           : undefined;
+        // What the call would carry, so the card is a question about the payload and not the name.
+        const payload = cardPayload(args);
         await raiseToolApproval({
           pool,
           ownerId,
@@ -1250,6 +1256,7 @@ async function initializeApplication(
           ttlMinutes: 30,
           reason,
           ...(quote ? { quote } : {}),
+          ...(payload ? { payload: redactCommand(payload) } : {}),
         });
         return true;
       },
@@ -1272,7 +1279,7 @@ async function initializeApplication(
     computer,
     workspace,
     redactError: createErrorRedactor(secrets),
-    redactCommand: createCommandRedactor(secrets),
+    redactCommand,
     keepWarm: async (threadId) =>
       !(await ledger.reachedLimit()) && (await activeThread(pool, ownerId)).id === threadId,
     observe: (turnId, event) => {

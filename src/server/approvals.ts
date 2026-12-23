@@ -17,7 +17,7 @@ import { appConfirmation } from '../ports/agent.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
-import { approvalCardText } from '../shared/autonomy.ts';
+import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
 import { argsDigest } from '../shared/args-digest.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
@@ -1314,15 +1314,22 @@ export async function raiseToolApproval(options: {
   reason?: string;
   /* The owner's own sentence that started this work, quoted on the card. */
   quote?: string;
+  /*
+   * What the call would carry, already redacted by the caller. Without it the card names the tool
+   * and the target only, and the owner is asked to approve a payload he cannot read.
+   */
+  payload?: string;
 }): Promise<{ id: string; messageId: string; expiresAt: Date }> {
   const { pool: target, ownerId: owner, threadId, turnId, initiativeId } = options;
   const expiresAt = new Date(Date.now() + options.ttlMinutes * 60_000);
+  const payload = options.payload ?? cardPayload(options.args);
   const text = approvalCardText({
     tool: options.action,
     target: options.target,
     expiresAt: expiresAt.getTime(),
     timeZone: options.timeZone,
     ...(options.quote ? { quote: options.quote } : {}),
+    ...(payload ? { payload } : {}),
   });
   const messageId = randomUUID();
   const id = randomUUID();

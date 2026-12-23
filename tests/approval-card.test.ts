@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { approvalCardText } from '../src/shared/autonomy.ts';
+import { approvalCardText, cardPayload } from '../src/shared/autonomy.ts';
 
 // The owner answers from the card alone.
 // It has to say what Mute wants to do, to what, and until when, in words he can refuse on.
@@ -72,4 +72,64 @@ test('a card with no sentence to quote reads as it did before', () => {
     timeZone: 'Africa/Cairo',
   });
   assert.doesNotMatch(text, /You asked/);
+});
+
+// A yes is given to a payload, so the card has to carry the payload. The store binds the digest;
+// the owner cannot read a digest, and a card that names only the tool teaches him to press yes.
+test('the card carries what the call would send, not only its name', () => {
+  const text = approvalCardText({
+    tool: 'send_message',
+    target: 'to=telegram:owner',
+    expiresAt: expires,
+    timeZone: 'Africa/Cairo',
+    payload: cardPayload({ to: 'telegram:owner', text: 'the report is ready' }),
+  });
+  assert.match(text, /It would carry text: the report is ready\./);
+});
+
+test('two payloads on one tool and one target do not read as the same card', () => {
+  const card = (args: Record<string, unknown>) =>
+    approvalCardText({
+      tool: 'send_message',
+      target: 'to=telegram:owner',
+      expiresAt: expires,
+      timeZone: 'Africa/Cairo',
+      payload: cardPayload(args),
+    });
+  const shown = card({ to: 'telegram:owner', text: 'the report is ready' });
+  const other = card({ to: 'telegram:owner', text: 'send the invoice instead' });
+  assert.notEqual(shown, other);
+  assert.doesNotMatch(shown, /send the invoice/);
+});
+
+test('a command is on the card, on one line, cut at a word', () => {
+  const payload = cardPayload({ command: `echo one\necho two ${'x'.repeat(200)}` });
+  assert.ok(payload);
+  assert.match(payload, /^command: echo one echo two /);
+  assert.doesNotMatch(payload, /\n/);
+  assert.match(payload, /\.\.\.$/);
+});
+
+test('a call that carries no content reads as it did before', () => {
+  assert.equal(cardPayload({ action: { click: { x: 1, y: 2 } }, pid: 4 }), undefined);
+  const text = approvalCardText({
+    tool: 'desktop_act',
+    target: 'click on your screen, in Safari',
+    expiresAt: expires,
+    timeZone: 'Africa/Cairo',
+  });
+  assert.doesNotMatch(text, /It would carry/);
+});
+
+// A desktop act carries what it types under its one action key, so the search goes one level in:
+// a card that said "type on your screen" without the words would be the same hole again.
+test('a typed step carries the words, even when they sit inside the action', () => {
+  const payload = cardPayload({
+    action: { type: { ref: '@s8f3k2p9:e12', text: 'send the invoice' } },
+  });
+  assert.equal(payload, 'text: send the invoice');
+});
+
+test('a step that carries no words still shows nothing', () => {
+  assert.equal(cardPayload({ action: { click: { x: 0.5, y: 0.25 } } }), undefined);
 });
