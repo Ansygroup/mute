@@ -71,6 +71,17 @@ const fieldSuffixes = [
 ];
 const isFieldName = (name: string) => fieldSuffixes.some((suffix) => name.endsWith(suffix));
 const dottedTool = /^([a-z][a-z0-9]*)\.([a-z][a-z0-9_]*)$/;
+/*
+ * A dotted name is read as `tool.method` unless its suffix is a file extension, because a skill
+ * writes `run.log` and `results.tsv` the same way it writes a tool call. Both directions of that
+ * heuristic are wrong somewhere, and this is where it is wrong today:
+ *
+ * - A skill naming a file whose extension is not listed below is reported as a tool call. False
+ *   positive, and the noisy kind, so the set grows as skills are written.
+ * - An unknown tool whose method name happens to be a listed extension, such as `mute.log`, is
+ *   accepted silently. That is the price of the exemption: without it, every skill that names a log
+ *   file is flagged, and a scanner that cries on every skill is one people stop reading.
+ */
 const fileExtensions = new Set([
   'md',
   'json',
@@ -91,6 +102,8 @@ const fileExtensions = new Set([
   'toml',
   'lock',
   'env',
+  'log',
+  'tsv',
 ]);
 
 function lineOf(text: string, index: number) {
