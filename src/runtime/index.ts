@@ -84,7 +84,7 @@ import { pageTexts, urlsIn } from './page-text.ts';
 import { rejectedToolName } from '../shared/tool-rejection.ts';
 import { resumeCallNote, type CallDecision, type PendingCall } from '../shared/pending-call.ts';
 import { kindOfTool } from '../shared/call-kind.ts';
-import { approvalFor, decideToolCall, targetOf } from '../shared/autonomy.ts';
+import { approvalFor, decideToolCall, readsOnly, targetOf } from '../shared/autonomy.ts';
 import { shorten } from '../shared/text.ts';
 import { logDroppedFinal } from '../shared/final-drop.ts';
 import { currentUserTime, localResultTimes } from './time-context.ts';
@@ -1995,7 +1995,13 @@ export function createAgentRuntime(dependencies: {
                 turnId: context.turnId,
               })
             : { approval: undefined };
-          const gate = decideToolCall({ tool: name, turnKind, target, approval });
+          const gate = decideToolCall({
+            tool: name,
+            turnKind,
+            target,
+            approval,
+            read: readsOnly(name, params),
+          });
           if (!gate.allow) {
             // Kept before the throw, so a refusal is visible after the turn that hit it.
             await dependencies.pendingCalls
