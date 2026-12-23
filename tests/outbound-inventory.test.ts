@@ -12,6 +12,8 @@ import test from 'node:test';
  * to the checked address). This is the review gate, not the check itself.
  */
 const reviewed: Record<string, string> = {
+  'src/frame/use-server.ts':
+    "same-origin request from the page itself: the read, the stream and the writes use relative URLs, and the browser sends the owner's access cookie",
   'src/providers/agent-browser/browser-watch.ts': 'WebSocket to the local DevTools address',
   'src/providers/agent-browser/devtools.ts': 'WebSocket to the local DevTools address',
   'src/providers/agent-browser/downloads.ts':
