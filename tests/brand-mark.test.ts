@@ -47,6 +47,21 @@ test('no brand file draws the ring the mark replaced', async () => {
   assert.ok(!motion.includes('ob-glyph-ring'), 'the working glyph still draws the ring');
 });
 
+// The screen a person sees when the app could not open draws the mark through the same component,
+// not its own artwork. It is the one screen nobody looks at until something has gone wrong, which
+// makes it the easiest place for an old logo to survive a rebrand.
+test('the setup and error screen draws the mark through the component', async () => {
+  const setup = await readFile(join(root, 'src/web/components/setup-progress.tsx'), 'utf8');
+  assert.ok(setup.includes("from './motion'"), 'SetupProgress does not take the mark from motion');
+  assert.ok(setup.includes('<MuteGlyph'), 'SetupProgress does not draw MuteGlyph');
+  assert.ok(!setup.includes('<circle'), 'SetupProgress draws its own circle');
+  for (const file of ['desktop/ui/setup.tsx', 'desktop/ui/index.html']) {
+    const body = await readFile(join(root, file), 'utf8');
+    assert.ok(!body.includes('<circle'), `${file} draws its own circle`);
+    assert.ok(!body.includes('<svg'), `${file} draws its own artwork`);
+  }
+});
+
 test('the icons carry the sizes the platforms ask for', async () => {
   const sizes = async (file: string) => {
     const ico = await readFile(join(root, file));
