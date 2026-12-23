@@ -73,7 +73,7 @@ You can instead set `MUTE_VAULT_KEY` yourself. If encrypted data already exists,
 </TabItem>
 <TabItem label="Windows" icon="seti:windows">
 
-Create a key and add it as `MUTE_VAULT_KEY=<key>` to `.env` in the `nod` folder. Create the file if it doesn't exist.
+Create a key and add it as `MUTE_VAULT_KEY=<key>` to `.env` in the `mute` folder. Create the file if it doesn't exist.
 
 ```powershell title="PowerShell"
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
@@ -88,7 +88,7 @@ Keep the key with your backup; saved credentials can't be read without it. If en
 
 Linking Gmail, Outlook, Calendar, Slack or another app goes through a connection service. Mute ships without one, so the email and calendar steps in the first run say connections aren't available and offer to continue without them.
 
-To turn app connections on, set the service's address in `.env` in the `nod` folder and restart Mute:
+To turn app connections on, set the service's address in `.env` in the `mute` folder and restart Mute:
 
 ```sh title=".env"
 MUTE_COMPOSIO_PROXY_URL=https://your-connection-service.example

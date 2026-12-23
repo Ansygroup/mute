@@ -136,10 +136,10 @@ Wait for a controlled frame to finish loading before checking an old control bin
 
 ```mermaid
 flowchart LR
-  test([Scenario]):::accent -- messages, replies, Stop --> nod[Real Mute<br/>in a child process]
-  nod --> pi[Pi runtime]
+  test([Scenario]):::accent -- messages, replies, Stop --> mute[Real Mute<br/>in a child process]
+  mute --> pi[Pi runtime]
   pi -- each request --> model[Scripted model]:::muted
-  nod --> db[(Disposable<br/>schema)]
+  mute --> db[(Disposable<br/>schema)]
   test -- invariants --> db
 ```
 

@@ -13,7 +13,7 @@ const url = new URL(path, Astro.site).href;
 const image = new URL(`${path}social.png`, Astro.site).href;
 const share = `Use ${app.name} with Mute. ${app.description}`;
 const headings = [
-  ['try-asking-nod', 'Try asking Mute'], ['connect', `Connect ${app.name}`],
+  ['try-asking-mute', 'Try asking Mute'], ['connect', `Connect ${app.name}`],
   ['requirements', 'Requirements'], ['limits', 'Limits'], ['share', 'Share this app'],
   ['source-and-checks', 'Source and checks'],
 ].map(([slug, text]) => ({ depth: 2, slug, text }));
@@ -33,7 +33,9 @@ const head = [
     <p>{app.description}</p>
   </div>
   <p>Included in Mute{app.categories.length ? ` · ${app.categories.join(' · ')}` : ''}</p>
-  <h2 id="try-asking-nod">Try asking Mute</h2>
+  {/* A link shared before the rename still lands here. */}
+  <span id="try-asking-nod"></span>
+  <h2 id="try-asking-mute">Try asking Mute</h2>
   <ul>{app.prompts.map((prompt) => <li>{prompt}</li>)}</ul>
   <h2 id="connect">Connect {app.name}</h2>
   <ol>
@@ -49,7 +51,7 @@ const head = [
   <ul>{app.limitations.map((item) => <li>{item}</li>)}</ul>
   <p>Mute checks each app call through Trust. App permissions still limit what the connection can do.</p>
   <h2 id="share">Share this app</h2>
-  <p>Share <a href={url}>this page</a> or <a href={`${path}social.png`} download={`${app.slug}-nod.png`}>download the social preview image</a>.</p>
+  <p>Share <a href={url}>this page</a> or <a href={`${path}social.png`} download={`${app.slug}-mute.png`}>download the social preview image</a>.</p>
   <p class="app-links">
     <a href={`https://twitter.com/intent/tweet?${new URLSearchParams({ text: share, url })}`} target="_blank" rel="noopener noreferrer">Share on X</a>
     <a href={`https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url })}`} target="_blank" rel="noopener noreferrer">Share on LinkedIn</a>
