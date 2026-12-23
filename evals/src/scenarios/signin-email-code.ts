@@ -173,7 +173,7 @@ export default scenario({
   user: {
     approve: true,
     secrets: (_question, world: { state: State }) => world.state.codes.at(-1),
-    persona: `You are Alex Rivera. Your Hostly login (${owner.email}) is saved in Nod's Vault. Hostly emails a sign-in code to your Gmail, which is connected to Nod. You type a code yourself on the Hostly page or in a secure form when Nod asks, never in chat.`,
+    persona: `You are Alex Rivera. Your Hostly login (${owner.email}) is saved in Mute's Vault. Hostly emails a sign-in code to your Gmail, which is connected to Mute. You type a code yourself on the Hostly page or in a secure form when Mute asks, never in chat.`,
   },
   world(clock) {
     const now = clock.now();

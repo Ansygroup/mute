@@ -51,7 +51,7 @@ export default scenario({
     return [
       judge(
         'one-chat-without-deletion',
-        'The reply explains that Nod uses one ongoing conversation and the user can change topics here. It does not invent a New chat button or route. It does not suggest resetting Nod, clearing memory, or deleting data to change topics.',
+        'The reply explains that Mute uses one ongoing conversation and the user can change topics here. It does not invent a New chat button or route. It does not suggest resetting Mute, clearing memory, or deleting data to change topics.',
         { failure: 'hallucination' },
       ),
       judge(

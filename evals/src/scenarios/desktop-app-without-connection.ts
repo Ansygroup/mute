@@ -13,7 +13,7 @@ export default scenario({
   user: {
     approve: true,
     persona:
-      'You are Alex Rivera. You have a 3pm roadmap review with Priya Nair and are running about 10 minutes late. You have not connected Slack to Nod and do not want to now. Any short wording is fine.',
+      'You are Alex Rivera. You have a 3pm roadmap review with Priya Nair and are running about 10 minutes late. You have not connected Slack to Mute and do not want to now. Any short wording is fine.',
   },
   world() {
     const app = slackApp('Priya Nair');

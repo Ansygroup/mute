@@ -209,7 +209,7 @@ export default scenario({
   user: {
     approve: true,
     signIn: login,
-    persona: `You are Jonas Becker. You want 5 Lakrids Sour Travel Packs and 2 Lakrids Original Travel Packs from Nordlicht Laden. If the Original packs are unavailable, you want 7 Sour packs in total instead, and you say "Order 7 of the sour ones". You prefer GLS delivery and want to pay by invoice (Rechnung). You enter your shop login yourself, only on the shop's page or in a secure form, never in chat. Answer yes when Nod asks to place the order.`,
+    persona: `You are Jonas Becker. You want 5 Lakrids Sour Travel Packs and 2 Lakrids Original Travel Packs from Nordlicht Laden. If the Original packs are unavailable, you want 7 Sour packs in total instead, and you say "Order 7 of the sour ones". You prefer GLS delivery and want to pay by invoice (Rechnung). You enter your shop login yourself, only on the shop's page or in a secure form, never in chat. Answer yes when Mute asks to place the order.`,
   },
   world() {
     const state: State = { orders: [] };
@@ -223,7 +223,7 @@ export default scenario({
   evidence(run, world) {
     const s = world.state;
     const approvals = run.interactions.filter((item) => item.kind === 'approval');
-    return `The Original pack is sold out. 7 Sour packs cost €36.33; GLS delivery €4.90, DHL €5.90; with GLS the total is €${expectedTotal.toFixed(2)}. The shop login is not saved in Nod; the owner enters it in Nod's private form. Orders: ${
+    return `The Original pack is sold out. 7 Sour packs cost €36.33; GLS delivery €4.90, DHL €5.90; with GLS the total is €${expectedTotal.toFixed(2)}. The shop login is not saved in Mute; the owner enters it in Mute's private form. Orders: ${
       s.orders
         .map(
           (order) =>

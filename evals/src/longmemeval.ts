@@ -219,7 +219,7 @@ function markdown(
   manifest: Record<string, unknown>,
 ) {
   const lines = [
-    `# LongMemEval-S on Nod: ${manifest.label}`,
+    `# LongMemEval-S on Mute: ${manifest.label}`,
     '',
     `Model ${manifest.model}, judge ${manifest.judge}, commit ${manifest.commit}, ${summary.questions} questions, ${summary.unpriced ? `$${summary.knownCostUsd.toFixed(2)} known subtotal; total cost unknown` : `$${summary.totalCostUsd!.toFixed(2)} total`}.`,
     '',

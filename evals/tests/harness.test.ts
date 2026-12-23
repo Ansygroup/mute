@@ -1931,7 +1931,7 @@ test('scenario API calls use authenticated local transport and refuse outside ta
     '/\n/outside.example.test/api',
     '/\t/outside.example.test/api',
   ])
-    await assert.rejects(session.api('GET', path), /must stay on the Nod server/);
+    await assert.rejects(session.api('GET', path), /must stay on the Mute server/);
   assert.equal(calls, 3);
   assert.equal(writes, 1);
   assert.equal(started, 1);
@@ -2422,7 +2422,7 @@ test('the simulated owner signs in on the handed-over page, types a fresh code a
           }
           if (sql.includes("role='assistant'"))
             return {
-              rows: [{ text: 'Sign in to Ryde on the page, then select Return to Nod.' }],
+              rows: [{ text: 'Sign in to Ryde on the page, then select Return to Mute.' }],
               rowCount: 1,
             };
           if (sql.includes('FROM turn_events') || sql.includes('information_schema'))
@@ -4052,7 +4052,7 @@ function quietRun(world: ReturnType<Scenario['world']>): Run {
   };
 }
 
-test('every release scenario fails a required code check when Nod does nothing, and its sites answer', async () => {
+test('every release scenario fails a required code check when Mute does nothing, and its sites answer', async () => {
   const release = scenarios.filter((item) => item.tier === 'release');
   for (const definition of release) {
     const world = definition.world({ now: Date.now });
@@ -4212,7 +4212,7 @@ test('the image eval rejects owner-readable artifacts outside the current thread
   assert.equal((await expectation.check(run)).pass, false);
 });
 
-test('fake remote MCP servers sign in and answer through Nod’s own MCP client', async () => {
+test('fake remote MCP servers sign in and answer through Mute’s own MCP client', async () => {
   const { remoteMcp } = await import('../src/world/mcp.ts');
   const { createDiscoveredOAuth } = await import('../../src/providers/discovered/oauth.ts');
   const { createDiscoveredTransport } = await import('../../src/providers/discovered/remote.ts');

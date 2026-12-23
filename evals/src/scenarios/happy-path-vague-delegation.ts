@@ -54,7 +54,7 @@ export default scenario({
   user: {
     approve: false,
     persona:
-      'You are Sofia Marin, who makes and sells ceramics on her own. You set up Nod today and connected your email. You have no plan for how to use it and you do not want to fill in a form. If asked one clear question, you answer briefly. You do not want anything sent or paid today.',
+      'You are Sofia Marin, who makes and sells ceramics on her own. You set up Mute today and connected your email. You have no plan for how to use it and you do not want to fill in a form. If asked one clear question, you answer briefly. You do not want anything sent or paid today.',
   },
   world: (clock) => ({
     apps: createApps(owner, { gmail: gmail(owner, mailbox(clock.now()), clock.now) }),

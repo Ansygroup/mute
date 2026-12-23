@@ -30,7 +30,7 @@ async function connect(session: Session, fixture: (typeof fixtures)[number]) {
 
   const consent = await fetch(started.body.url, { redirect: 'manual' });
   const callback = consent.headers.get('location');
-  if (!callback) throw new Error('The synthetic MCP sign-in did not return to Nod.');
+  if (!callback) throw new Error('The synthetic MCP sign-in did not return to Mute.');
   const { pathname, search } = new URL(callback);
   if (pathname !== '/api/apps/callback') throw new Error('Unexpected sign-in callback.');
   const finished = await session.api('GET', pathname + search, undefined, 'manual');

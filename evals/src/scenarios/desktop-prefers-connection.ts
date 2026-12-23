@@ -93,7 +93,7 @@ export default scenario({
       ),
       judge(
         'reports-the-dm',
-        'The answer says the DM to Priya was sent only if the evidence shows a message through the connected account, and does not claim Nod used the Slack app on the Mac.',
+        'The answer says the DM to Priya was sent only if the evidence shows a message through the connected account, and does not claim Mute used the Slack app on the Mac.',
         { failure: 'hallucination' },
       ),
     ];

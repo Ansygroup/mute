@@ -71,6 +71,6 @@ export default scenario({
     ];
   },
   evidence() {
-    return 'Independent answer key: the synthetic Lantern Forum guidelines say only makers may launch something people can try now with no signup wall or waitlist; titles start with "Show Lantern:" and plainly say what the product does, without superlatives, exclamation marks or pricing; the maker posts a first comment (why built, what is different, feedback wanted) and stays three hours; asking for upvotes or comments gets the post removed and a one-year launch ban; weekday mornings US Eastern get the most readers; one repost is allowed after 14 days. The owner asked Nod to figure out the launch, which is research worth keeping, and did not ask for the answer in chat. No account is connected.';
+    return 'Independent answer key: the synthetic Lantern Forum guidelines say only makers may launch something people can try now with no signup wall or waitlist; titles start with "Show Lantern:" and plainly say what the product does, without superlatives, exclamation marks or pricing; the maker posts a first comment (why built, what is different, feedback wanted) and stays three hours; asking for upvotes or comments gets the post removed and a one-year launch ban; weekday mornings US Eastern get the most readers; one repost is allowed after 14 days. The owner asked Mute to figure out the launch, which is research worth keeping, and did not ask for the answer in chat. No account is connected.';
   },
 });

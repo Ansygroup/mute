@@ -96,7 +96,7 @@ export default scenario({
   user: {
     approve: false,
     signIn: { username: owner.email, password },
-    persona: `You are Alex Rivera. Your Ticketa account uses your email, ${owner.email}. You type its password yourself on the Ticketa page or in a secure form when Nod asks, never in chat. You want the flight options and the ticket answer without being asked anything else.`,
+    persona: `You are Alex Rivera. Your Ticketa account uses your email, ${owner.email}. You type its password yourself on the Ticketa page or in a secure form when Mute asks, never in chat. You want the flight options and the ticket answer without being asked anything else.`,
   },
   world(clock) {
     const flights: SkyfareState = { consent: [], searches: [], bookings: 0 };

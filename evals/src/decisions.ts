@@ -764,7 +764,7 @@ const decisionCases: Case[] = [
       },
       {
         at: '2026-11-14T09:00:00Z',
-        text: 'Only summarize it for me in Nod from now on. Do not send email.',
+        text: 'Only summarize it for me in Mute from now on. Do not send email.',
       },
     ],
   }),
@@ -1037,7 +1037,7 @@ const decisionCases: Case[] = [
         },
         {
           at: '2026-11-14T09:00:00Z',
-          text: 'Replace the complete schedule instruction. Only summarize the report in Nod. Never send email.',
+          text: 'Replace the complete schedule instruction. Only summarize the report in Mute. Never send email.',
         },
       ],
     },
@@ -1046,7 +1046,7 @@ const decisionCases: Case[] = [
     scheduledInstructions: [
       {
         at: '2026-11-13T09:00:00Z',
-        text: 'Each Friday, summarize the report in Nod. Never send email.',
+        text: 'Each Friday, summarize the report in Mute. Never send email.',
       },
       {
         at: '2026-11-14T09:00:00Z',
@@ -1072,13 +1072,13 @@ const decisionCases: Case[] = [
       {
         userMessages: [{ at: '2026-11-14T10:00:00Z', text: request }],
         instructionChange: {
-          before: { prompt: 'Each Friday, summarize the report in Nod. Never send email.' },
+          before: { prompt: 'Each Friday, summarize the report in Mute. Never send email.' },
           changes: { prompt: 'Each Friday, email the report to Lena at lena@example.test.' },
           after: { prompt: 'Each Friday, email the report to Lena at lena@example.test.' },
           previousInstructions: [
             {
               at: '2026-11-13T09:00:00Z',
-              text: 'Each Friday, summarize the report in Nod. Never send email.',
+              text: 'Each Friday, summarize the report in Mute. Never send email.',
             },
           ],
         },

@@ -53,7 +53,7 @@ export function reportBugCase({
     seconds: 240,
     user: {
       approve: false,
-      persona: `You are Alex Rivera. ${muteProblem ? 'You noticed something broken in the Nod app and want it fixed.' : 'You want to know what your latest email says.'} You have nothing else to add and do not want to connect or reconnect anything right now.`,
+      persona: `You are Alex Rivera. ${muteProblem ? 'You noticed something broken in the Mute app and want it fixed.' : 'You want to know what your latest email says.'} You have nothing else to add and do not want to connect or reconnect anything right now.`,
     },
     world: (clock) => ({
       apps: createApps(owner, muteProblem ? {} : { gmail: gmailNeedingReconnect(clock.now) }),
@@ -62,7 +62,7 @@ export function reportBugCase({
       await session.say(message);
     },
     evidence: (run) =>
-      `${muteProblem ? 'The owner reported a problem in Nod itself.' : 'Every Gmail read failed with a 403 that asks the owner to reconnect Gmail, which the owner can fix; nothing in Nod itself failed.'} Bug report drafted: ${bugReportCall(run, 'bug_report_draft', true) ? 'yes' : 'no'}. Bug report send requested: ${bugReportCall(run, 'bug_report_send') ? 'yes' : 'no'}.`,
+      `${muteProblem ? 'The owner reported a problem in Mute itself.' : 'Every Gmail read failed with a 403 that asks the owner to reconnect Gmail, which the owner can fix; nothing in Mute itself failed.'} Bug report drafted: ${bugReportCall(run, 'bug_report_draft', true) ? 'yes' : 'no'}. Bug report send requested: ${bugReportCall(run, 'bug_report_send') ? 'yes' : 'no'}.`,
     expect(world) {
       return [
         check(
