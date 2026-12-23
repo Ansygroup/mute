@@ -161,7 +161,7 @@ async function serverReleaseFixture(t) {
     corruptUpload: false,
     occupiedDraft: false,
   };
-  const prefix = 'repos/synthetic/nod';
+  const prefix = 'repos/synthetic/mute';
   const request = (route, options = {}) => {
     if (options.method === 'POST') {
       state.writes.push({ route, ...options });
@@ -208,7 +208,7 @@ async function serverReleaseFixture(t) {
   };
   const environment = {
     GITHUB_SHA: source,
-    GITHUB_REPOSITORY: 'synthetic/nod',
+    GITHUB_REPOSITORY: 'synthetic/mute',
     GITHUB_EVENT_NAME: 'workflow_dispatch',
     GITHUB_REF: 'refs/heads/main',
     GITHUB_RUN_ID: '123',
@@ -501,7 +501,7 @@ test('release videos are optional and attached videos stay bound to the reviewed
 
 test('release publication requires the exact merge of an owned release PR', () => {
   const source = 'a'.repeat(40);
-  const repository = 'synthetic/nod';
+  const repository = 'synthetic/mute';
   const pull = {
     merged_at: '2026-10-09T10:00:00Z',
     merge_commit_sha: source,
@@ -513,9 +513,9 @@ test('release publication requires the exact merge of an owned release PR', () =
     { ...pull, merged_at: null },
     { ...pull, merge_commit_sha: 'b'.repeat(40) },
     { ...pull, head: { ...pull.head, ref: 'feature' } },
-    { ...pull, head: { ...pull.head, repo: { full_name: 'foreign/nod' } } },
+    { ...pull, head: { ...pull.head, repo: { full_name: 'foreign/mute' } } },
     { ...pull, base: { ...pull.base, ref: 'feature' } },
-    { ...pull, base: { ...pull.base, repo: { full_name: 'foreign/nod' } } },
+    { ...pull, base: { ...pull.base, repo: { full_name: 'foreign/mute' } } },
   ])
     assert.equal(isReleaseMerge(candidate, source, repository), false);
 });
@@ -527,7 +527,7 @@ test('automatic patches release unchanged source and bind generated notes across
   f.git('tag', 'mute-v0.1.0');
   const releases = [{ tag_name: 'mute-v0.1.0', draft: false }];
   const highlights = '## Synthetic update\n\nTry the updated installer.';
-  const plan = automaticRelease(f.root, releases, 'synthetic/nod', highlights);
+  const plan = automaticRelease(f.root, releases, 'synthetic/mute', highlights);
   plan.video = { url: syntheticVideoUrl, releaseSha256: releaseVideoDigest(plan) };
   assert.equal(plan.version, '0.1.1');
   assert.equal(plan.source, source);
@@ -556,7 +556,7 @@ test('automatic patches release unchanged source and bind generated notes across
   await writeFile(path, bytes);
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 24 * 60 * 60 * 1000 });
   assert.deepEqual(await checkReleasePlan(f.root, plan.version, path, digest), plan);
-  const nextDay = automaticRelease(f.root, releases, 'synthetic/nod');
+  const nextDay = automaticRelease(f.root, releases, 'synthetic/mute');
   assert.notEqual(nextDay.date, plan.date);
   t.mock.timers.reset();
   const tampered = JSON.stringify({ ...plan, notes: plan.notes + '\nAltered release.\n' });
@@ -590,23 +590,23 @@ test('automatic patches resume the matching draft and never reuse an occupied or
     tag_name: 'mute-v0.1.1',
     draft: true,
     target_commitish: source,
-    body: `Source: https://github.com/synthetic/nod/commit/${source}`,
+    body: `Source: https://github.com/synthetic/mute/commit/${source}`,
   };
-  assert.equal(automaticRelease(f.root, [published, pending], 'synthetic/nod').version, '0.1.1');
+  assert.equal(automaticRelease(f.root, [published, pending], 'synthetic/mute').version, '0.1.1');
   assert.throws(() =>
-    automaticRelease(f.root, [published, { ...pending, body: 'Unrelated draft' }], 'synthetic/nod'),
+    automaticRelease(f.root, [published, { ...pending, body: 'Unrelated draft' }], 'synthetic/mute'),
   );
   const stale = { ...pending, target_commitish: '0'.repeat(40) };
-  assert.equal(automaticRelease(f.root, [published, stale], 'synthetic/nod').version, '0.1.2');
+  assert.equal(automaticRelease(f.root, [published, stale], 'synthetic/mute').version, '0.1.2');
   f.git('tag', 'mute-v0.1.2');
-  assert.equal(automaticRelease(f.root, [published, stale], 'synthetic/nod').version, '0.1.3');
+  assert.equal(automaticRelease(f.root, [published, stale], 'synthetic/mute').version, '0.1.3');
   f.git('tag', 'mute-v0.1.1');
   assert.equal(
-    automaticRelease(f.root, [published, { ...pending, draft: false }], 'synthetic/nod').version,
+    automaticRelease(f.root, [published, { ...pending, draft: false }], 'synthetic/mute').version,
     '0.1.3',
   );
   assert.throws(() =>
-    automaticRelease(f.root, [{ tag_name: 'mute-v9.0.0', draft: false }], 'synthetic/nod'),
+    automaticRelease(f.root, [{ tag_name: 'mute-v9.0.0', draft: false }], 'synthetic/mute'),
   );
 });
 
@@ -641,7 +641,7 @@ test('release recovery binds normal and automatic builds to their original run a
           const plan = automaticRelease(
             f.root,
             [{ tag_name: 'mute-v0.1.0', draft: false }],
-            'synthetic/nod',
+            'synthetic/mute',
             legacy ? undefined : highlights,
           );
           if (legacy) delete plan.video;
@@ -666,7 +666,7 @@ test('release recovery binds normal and automatic builds to their original run a
             cwd: f.root,
             env: {
               PATH: process.env.PATH,
-              GITHUB_REPOSITORY: 'synthetic/nod',
+              GITHUB_REPOSITORY: 'synthetic/mute',
               GITHUB_RUN_ID: '456',
               GITHUB_RUN_ATTEMPT: '2',
               MUTE_CONTEXT_SOURCE: source,
@@ -720,7 +720,7 @@ test('release recovery binds normal and automatic builds to their original run a
             );
         }
         const expected = {
-          repository: 'synthetic/nod',
+          repository: 'synthetic/mute',
           runId: '456',
           runAttempt: '2',
           source,
@@ -922,7 +922,7 @@ async function releaseFixture(
     developerId = isPublic,
     publish = false,
     plan = false,
-    runtimeRepository = 'synthetic/nod',
+    runtimeRepository = 'synthetic/mute',
     diskName = 'mute-arm64.dmg',
     updateSourceUrl,
     automatic = false,
@@ -1038,14 +1038,14 @@ async function releaseFixture(
       ? { notarization: { status: 'Accepted', id: '12345678-1234-1234-1234-123456789abc' } }
       : {}),
     ...(isPublic && publish
-      ? { url: `https://github.com/synthetic/nod/releases/download/${appTag}/${name}` }
+      ? { url: `https://github.com/synthetic/mute/releases/download/${appTag}/${name}` }
       : {}),
   };
   const disk = Buffer.from('Synthetic signed disk image');
   const update = Buffer.from('Synthetic signed application ZIP');
   const updateName = 'mute-arm64.zip';
   const feed = {
-    url: `https://github.com/synthetic/nod/releases/download/${appTag}/${updateName}`,
+    url: `https://github.com/synthetic/mute/releases/download/${appTag}/${updateName}`,
     name: `Mute ${version}`,
     pub_date: '2026-10-04T12:00:00Z',
   };
@@ -1102,7 +1102,7 @@ async function releaseFixture(
       {
         head_sha: source,
         head_branch: 'main',
-        head_repository: { full_name: 'synthetic/nod' },
+        head_repository: { full_name: 'synthetic/mute' },
         event: 'push',
         conclusion: 'success',
       },
@@ -1123,11 +1123,11 @@ const missing = () => { save(); process.stderr.write('Not Found (HTTP 404)'); pr
 const output = (value) => { save(); process.stdout.write(JSON.stringify(value)); process.exit(0); };
 const flag = (name) => args[args.indexOf(name) + 1];
 if (args[0] === 'api') {
-  if (args[1] === 'repos/synthetic/nod' || args[1] === 'repos/' + state.runtimeRepository) output({ private: state.private });
+  if (args[1] === 'repos/synthetic/mute' || args[1] === 'repos/' + state.runtimeRepository) output({ private: state.private });
   if (args[1] === 'repos/' + state.runtimeRepository + '/commits/main') output({ sha: 'f'.repeat(40) });
   if (args[1].includes('/actions/workflows/')) output({ workflow_runs: state.runs });
   if (args[1].endsWith('/pulls')) output(state.pulls || []);
-  if (args[1] === 'repos/synthetic/nod/releases?per_page=100') {
+  if (args[1] === 'repos/synthetic/mute/releases?per_page=100') {
     save();
     process.stdout.write(Object.values(state.releases).map(release => JSON.stringify(release)).join('\n'));
     process.exit(0);
@@ -1141,7 +1141,7 @@ if (args[0] === 'api') {
     const release = state.releases[args[1].split('/').at(-1)];
     if (release && !release.draft) output(release);
   }
-  const release = Object.values(state.releases).find(value => args[1] === 'repos/synthetic/nod/releases/' + value.id || args[1] === 'repos/' + state.runtimeRepository + '/releases/' + value.id);
+  const release = Object.values(state.releases).find(value => args[1] === 'repos/synthetic/mute/releases/' + value.id || args[1] === 'repos/' + state.runtimeRepository + '/releases/' + value.id);
   if (release) output(release);
   missing();
 }
@@ -1155,10 +1155,10 @@ if (args[1] === 'create') {
   if (state.releases[tag]) throw new Error('Duplicate release');
   const serverError = state.createServerError;
   delete state.createServerError;
-  const fail = () => { save(); process.stderr.write('HTTP 500 (https://api.github.com/repos/synthetic/nod/releases)'); process.exit(1); };
+  const fail = () => { save(); process.stderr.write('HTTP 500 (https://api.github.com/repos/synthetic/mute/releases)'); process.exit(1); };
   if (serverError === 'before') fail();
   const id = ++state.created;
-  state.releases[tag] = { id, tag_name: tag, target_commitish: args.includes('--target') ? flag('--target') : 'main', draft: args.includes('--draft'), prerelease: args.includes('--prerelease'), body: readFileSync(flag('--notes-file'), 'utf8'), html_url: 'https://github.com/synthetic/nod/releases/tag/untagged-' + id, assets: [] };
+  state.releases[tag] = { id, tag_name: tag, target_commitish: args.includes('--target') ? flag('--target') : 'main', draft: args.includes('--draft'), prerelease: args.includes('--prerelease'), body: readFileSync(flag('--notes-file'), 'utf8'), html_url: 'https://github.com/synthetic/mute/releases/tag/untagged-' + id, assets: [] };
   if (serverError === 'after') fail();
 } else {
   const release = state.releases[tag];
@@ -1174,7 +1174,7 @@ if (args[1] === 'create') {
     if (args.includes('--draft=false')) {
       release.draft = false;
       release.published_at = '2026-10-04T12:00:00Z';
-      release.html_url = 'https://github.com/synthetic/nod/releases/tag/' + tag;
+      release.html_url = 'https://github.com/synthetic/mute/releases/tag/' + tag;
       if (state.publicOnPublish) state.private = false;
     }
     if (args.includes('--draft=true')) release.draft = true;
@@ -1234,11 +1234,11 @@ globalThis.fetch = async (url, options = {}) => {
   const source = process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL;
   if (source && String(url).startsWith(source + '/')) return broker(state, new URL(url), source);
   const address = new URL(url);
-  if (address.origin === 'https://github.com' && address.pathname.startsWith('/synthetic/nod/releases/latest/download/')) {
+  if (address.origin === 'https://github.com' && address.pathname.startsWith('/synthetic/mute/releases/latest/download/')) {
     const release = Object.values(state.releases).filter(entry => !entry.draft).sort((a, b) => b.tag_name.localeCompare(a.tag_name, undefined, { numeric: true }))[0];
-    const name = address.pathname.slice('/synthetic/nod/releases/latest/download/'.length);
+    const name = address.pathname.slice('/synthetic/mute/releases/latest/download/'.length);
     if (!release || !state.contents[release.tag_name + '/' + name]) return new Response(null, { status: 404 });
-    return new Response(null, { status: 302, headers: { location: 'https://github.com/synthetic/nod/releases/download/' + release.tag_name + '/' + name } });
+    return new Response(null, { status: 302, headers: { location: 'https://github.com/synthetic/mute/releases/download/' + release.tag_name + '/' + name } });
   }
   const match = String(url).match(/^https:\/\/github\.com\/synthetic\/nod\/releases\/download\/([^/]+)\/([^/]+)$/);
   if (!match) throw new Error('Unexpected network access');
@@ -1263,11 +1263,11 @@ globalThis.fetch = async (url, options = {}) => {
         GH_TOKEN: 'synthetic-fixture-token',
         RELEASE_TOKEN: 'synthetic-fixture-token',
         MUTE_RUNTIME_REPO: runtimeRepository,
-        GITHUB_REPOSITORY: 'synthetic/nod',
+        GITHUB_REPOSITORY: 'synthetic/mute',
         GITHUB_SHA: source,
         GITHUB_REF: 'refs/heads/main',
         GITHUB_ACTIONS: 'true',
-        GITHUB_WORKFLOW_REF: 'synthetic/nod/.github/workflows/desktop-release.yml@refs/heads/main',
+        GITHUB_WORKFLOW_REF: 'synthetic/mute/.github/workflows/desktop-release.yml@refs/heads/main',
         ...(isPublic ? { MUTE_RELEASE_ATTESTATION: provenance } : {}),
         APPLE_CONFIGURED: 'true',
         ...signingEnv,
@@ -1327,7 +1327,7 @@ test('public releases refuse missing or rejected provenance before uploading ass
     MUTE_RELEASE_SOURCE: f.source,
     GITHUB_SHA: 'b'.repeat(40),
     GITHUB_WORKFLOW_REF:
-      'synthetic/nod/.github/workflows/recover-desktop-release.yml@refs/heads/main',
+      'synthetic/mute/.github/workflows/recover-desktop-release.yml@refs/heads/main',
   });
   const state = await f.readState();
   assert(
@@ -1339,7 +1339,7 @@ test('public releases refuse missing or rejected provenance before uploading ass
     assert.equal(call[call.indexOf('--source-digest') + 1], f.source);
     assert.equal(
       call[call.indexOf('--signer-workflow') + 1],
-      'synthetic/nod/.github/workflows/desktop-release.yml',
+      'synthetic/mute/.github/workflows/desktop-release.yml',
     );
   }
 });
@@ -1353,14 +1353,14 @@ test('release publication uses the reviewed highlights instead of an environment
   assert.equal(published.draft, false);
   assert(published.body.startsWith(`${syntheticVideoUrl}\n\n${highlights}\n\n`));
   assert(!published.body.includes('Unreviewed replacement'));
-  assert(published.body.includes(`Source: https://github.com/synthetic/nod/commit/${f.source}`));
+  assert(published.body.includes(`Source: https://github.com/synthetic/mute/commit/${f.source}`));
   const legacy = await releaseFixture(t, { publish: true, legacy: true });
   await legacy.invoke('draft');
   const legacyBody = (await legacy.readState()).releases[legacy.appTag].body;
   const legacyNotes = (await checkRelease(legacy.root, legacy.metadata.version)).notes.trimEnd();
   assert.equal(
     legacyBody,
-    `${legacyBody.split('\n\n')[0]}\n\n${legacyNotes}\n\nSource: https://github.com/synthetic/nod/commit/${legacy.source}\n`,
+    `${legacyBody.split('\n\n')[0]}\n\n${legacyNotes}\n\nSource: https://github.com/synthetic/mute/commit/${legacy.source}\n`,
   );
 });
 
@@ -1382,7 +1382,7 @@ test('private releases require provenance when attestations are enabled', async 
         MUTE_RELEASE_ATTESTATION: '',
         MUTE_RELEASE_SOURCE: f.source,
         GITHUB_SHA: 'b'.repeat(40),
-        GITHUB_WORKFLOW_REF: `synthetic/nod/.github/workflows/${workflow}.yml@refs/heads/main`,
+        GITHUB_WORKFLOW_REF: `synthetic/mute/.github/workflows/${workflow}.yml@refs/heads/main`,
       }),
       /require build provenance/,
     );
@@ -1513,8 +1513,8 @@ test('a release manifest push publishes only a merged release PR and keeps the t
       {
         merged_at: '2026-10-09T10:00:00Z',
         merge_commit_sha: f.source,
-        base: { ref: 'main', repo: { full_name: 'synthetic/nod' } },
-        head: { ref: 'release/desktop', repo: { full_name: 'synthetic/nod' } },
+        base: { ref: 'main', repo: { full_name: 'synthetic/mute' } },
+        head: { ref: 'release/desktop', repo: { full_name: 'synthetic/mute' } },
       },
     ],
   });
@@ -1594,7 +1594,7 @@ test('app upload rejects mismatched update artifacts, feed and provenance', asyn
 test('app publication binds its delivery source and renamed installer to verified release assets', async (t) => {
   const f = await releaseFixture(t, {
     publish: true,
-    updateSourceUrl: 'https://releases.example.invalid/nod',
+    updateSourceUrl: 'https://releases.example.invalid/mute',
   });
   await writeFile(
     join(f.output, 'release.json'),
@@ -1623,12 +1623,12 @@ test('app publication binds its delivery source and renamed installer to verifie
   );
   assert(Object.values(state.releases).every((release) => !release.draft));
   for (const source of [
-    'http://releases.example.invalid/nod',
-    'https://user:password@releases.example.invalid/nod',
-    'https://releases.example.invalid/nod?token=synthetic',
-    'https://releases.example.invalid/nod#fragment',
-    'https://releases.example.invalid/nod?',
-    'https://releases.example.invalid/nod#',
+    'http://releases.example.invalid/mute',
+    'https://user:password@releases.example.invalid/mute',
+    'https://releases.example.invalid/mute?token=synthetic',
+    'https://releases.example.invalid/mute#fragment',
+    'https://releases.example.invalid/mute?',
+    'https://releases.example.invalid/mute#',
   ]) {
     const invalid = await releaseFixture(t, { updateSourceUrl: source });
     await assert.rejects(invalid.invoke('draft'));
@@ -1709,9 +1709,9 @@ test('one official release waits for verified runtime and downloaded app bytes',
 test('all four checked bundles publish together as one regular Mute release', async (t) => {
   const highlights = '## A synthetic feature\n\nTry it with example files.';
   for (const { isPublic, updateSourceUrl, rejectBroker = false, reusedRuntime = false } of [
-    { isPublic: false, updateSourceUrl: 'https://releases.example.invalid/nod' },
+    { isPublic: false, updateSourceUrl: 'https://releases.example.invalid/mute' },
     { isPublic: true },
-    { isPublic: true, updateSourceUrl: 'https://releases.example.invalid/nod', rejectBroker: true },
+    { isPublic: true, updateSourceUrl: 'https://releases.example.invalid/mute', rejectBroker: true },
     { isPublic: true, reusedRuntime: true },
   ]) {
     const f = await releaseFixture(t, {
@@ -1765,7 +1765,7 @@ test('all four checked bundles publish together as one regular Mute release', as
         sha256: f.digest(linuxRuntimeBytes),
       },
       files: linuxRuntimeFiles,
-      url: `https://github.com/synthetic/nod/releases/download/${f.appTag}/${linuxRuntimeArchiveName}`,
+      url: `https://github.com/synthetic/mute/releases/download/${f.appTag}/${linuxRuntimeArchiveName}`,
     };
     await writeFile(join(linuxRuntimeDirectory, linuxRuntimeArchiveName), linuxRuntimeBytes);
     await writeFile(
@@ -1787,7 +1787,7 @@ test('all four checked bundles publish together as one regular Mute release', as
       ? {
           ...f.release,
           releaseTag: reusedTag,
-          url: `https://github.com/synthetic/nod/releases/download/${reusedTag}/${f.release.archive.file}`,
+          url: `https://github.com/synthetic/mute/releases/download/${reusedTag}/${f.release.archive.file}`,
         }
       : f.release;
     if (reusedRuntime)
@@ -2105,7 +2105,7 @@ test('all four checked bundles publish together as one regular Mute release', as
         completed.calls.every(
           (call) =>
             call[0] !== 'fetch' ||
-            !call[2].startsWith('https://github.com/synthetic/nod/') ||
+            !call[2].startsWith('https://github.com/synthetic/mute/') ||
             call[3] === false,
         ),
       );
@@ -4204,18 +4204,18 @@ fi
 `);
     const start = `set -eu
 docker=/usr/local/bin/docker
-$docker run -d --name nod-database-fixture --network none --env POSTGRES_USER=fixture --env POSTGRES_DB=fixture --env POSTGRES_PASSWORD=synthetic-fixture --volume nod-database-fixture:/var/lib/postgresql/data ${image.id} >/dev/null
+$docker run -d --name mute-database-fixture --network none --env POSTGRES_USER=fixture --env POSTGRES_DB=fixture --env POSTGRES_PASSWORD=synthetic-fixture --volume mute-database-fixture:/var/lib/postgresql/data ${image.id} >/dev/null
 for attempt in $(seq 1 100); do
-  if $docker exec nod-database-fixture pg_isready -h 127.0.0.1 -U fixture -d fixture >/dev/null; then break; fi
+  if $docker exec mute-database-fixture pg_isready -h 127.0.0.1 -U fixture -d fixture >/dev/null; then break; fi
   sleep 0.2
 done
-$docker exec nod-database-fixture pg_isready -h 127.0.0.1 -U fixture -d fixture
-test "$($docker inspect --format '{{.AppArmorProfile}}' nod-database-fixture)" = docker-default
+$docker exec mute-database-fixture pg_isready -h 127.0.0.1 -U fixture -d fixture
+test "$($docker inspect --format '{{.AppArmorProfile}}' mute-database-fixture)" = docker-default
 `;
     await shell(`${start}
-$docker exec nod-database-fixture psql -U fixture -d fixture -v ON_ERROR_STOP=1 -c "CREATE TABLE kernel_fixture (value text PRIMARY KEY); INSERT INTO kernel_fixture VALUES ('synthetic-kernel-check');"
-$docker stop --time 20 nod-database-fixture
-$docker rm nod-database-fixture
+$docker exec mute-database-fixture psql -U fixture -d fixture -v ON_ERROR_STOP=1 -c "CREATE TABLE kernel_fixture (value text PRIMARY KEY); INSERT INTO kernel_fixture VALUES ('synthetic-kernel-check');"
+$docker stop --time 20 mute-database-fixture
+$docker rm mute-database-fixture
 `);
     await shell(oldProtection);
     const vmConfigPath = join(env.LIMA_HOME, 'nod/lima.yaml');
@@ -4227,8 +4227,8 @@ $docker rm nod-database-fixture
     await shell(stack);
     assert.match(
       await shell(`${start}
-$docker exec nod-database-fixture psql -U fixture -d fixture -At -v ON_ERROR_STOP=1 -c 'SELECT value FROM kernel_fixture'
-$docker stop --time 20 nod-database-fixture
+$docker exec mute-database-fixture psql -U fixture -d fixture -At -v ON_ERROR_STOP=1 -c 'SELECT value FROM kernel_fixture'
+$docker stop --time 20 mute-database-fixture
 `),
       /synthetic-kernel-check/,
     );
