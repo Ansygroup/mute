@@ -172,17 +172,28 @@ test('a turn that is stopped while running stops the watch', async () => {
   await assert.rejects(() => watching, /was stopped while it was running/);
 });
 
-test('a worker turn is asked as an ordinary task turn, named after the worker', async () => {
+test('a worker turn is asked as an ordinary task turn, in a session of its own', async () => {
   const seen: Array<[string, unknown]> = [];
-  const id = await enqueueWorkerTurn('do the thing', 'orchestrator:run-1:t1:1', async (p, o) => {
-    seen.push([p, o]);
-    return 'turn-9';
-  });
+  const id = await enqueueWorkerTurn(
+    'do the thing',
+    'orchestrator:run-1:t1:1',
+    '3f0a1c62-9d3e-4f6f-8d8f-2b1c4e5a6b70',
+    async (p, o) => {
+      seen.push([p, o]);
+      return 'turn-9';
+    },
+  );
   assert.equal(id, 'turn-9');
   assert.deepEqual(seen, [
     [
       'do the thing',
-      { source: 'task', sourceId: 'orchestrator:run-1:t1:1', channel: 'task', background: true },
+      {
+        source: 'task',
+        sourceId: 'orchestrator:run-1:t1:1',
+        sessionId: '3f0a1c62-9d3e-4f6f-8d8f-2b1c4e5a6b70',
+        channel: 'task',
+        background: true,
+      },
     ],
   ]);
 });
@@ -191,11 +202,24 @@ test('a worker turn without a source id of its own is refused before it is enque
   let called = false;
   await assert.rejects(
     () =>
-      enqueueWorkerTurn('x', '   ', async () => {
+      enqueueWorkerTurn('x', '   ', '3f0a1c62-9d3e-4f6f-8d8f-2b1c4e5a6b70', async () => {
         called = true;
         return 'never';
       }),
     /needs a source id of its own/,
+  );
+  assert.equal(called, false);
+});
+
+test('a worker turn without a session of its own is refused before it is enqueued', async () => {
+  let called = false;
+  await assert.rejects(
+    () =>
+      enqueueWorkerTurn('x', 'orchestrator:run-1:t1:1', '  ', async () => {
+        called = true;
+        return 'never';
+      }),
+    /needs a session of its own/,
   );
   assert.equal(called, false);
 });
