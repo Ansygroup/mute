@@ -2,11 +2,16 @@
 // Wordmark: Thmanyah Sans (خط ثمانية), converted to outlines so the font is never shipped.
 // Licence: commercial use in logos and identity is allowed, redistributing the font is not.
 // Never replace it with a font-family: the face is not installed, and a webfont breaks the licence.
+// The mark is the five-bar waveform: the official artwork's own 134x100 geometry, scaled to 36
+// units wide and centred in the 48-unit box the callers size. Never redraw the bars by hand; the
+// 16 and 32 pixel cuts under public/ and desktop/assets/ are the small-size drawings.
 export function BrandMark({ small = false }: { small?: boolean }) {
   return (
     <span className={`brand-glyph ${small ? 'brand-glyph-small' : ''}`} aria-hidden="true">
-      <svg viewBox="0 0 48 48" fill="none">
-        <circle cx="24" cy="24" r="11" stroke="currentColor" strokeWidth="4.8" />
+      <svg viewBox="0 0 48 48" fill="currentColor">
+        <g transform="translate(6 10.567) scale(0.268657)">
+          <path d="M8.000,37.000 h0.000 a8.000,8.000 0 0 1 8.000,8.000 v10.000 a8.000,8.000 0 0 1 -8.000,8.000 h-0.000 a8.000,8.000 0 0 1 -8.000,-8.000 v-10.000 a8.000,8.000 0 0 1 8.000,-8.000 ZM36.500,21.000 h0.000 a9.000,9.000 0 0 1 9.000,9.000 v40.000 a9.000,9.000 0 0 1 -9.000,9.000 h-0.000 a9.000,9.000 0 0 1 -9.000,-9.000 v-40.000 a9.000,9.000 0 0 1 9.000,-9.000 ZM67.000,0.000 h0.000 a10.000,10.000 0 0 1 10.000,10.000 v80.000 a10.000,10.000 0 0 1 -10.000,10.000 h-0.000 a10.000,10.000 0 0 1 -10.000,-10.000 v-80.000 a10.000,10.000 0 0 1 10.000,-10.000 ZM97.500,21.000 h0.000 a9.000,9.000 0 0 1 9.000,9.000 v40.000 a9.000,9.000 0 0 1 -9.000,9.000 h-0.000 a9.000,9.000 0 0 1 -9.000,-9.000 v-40.000 a9.000,9.000 0 0 1 9.000,-9.000 ZM126.000,37.000 h0.000 a8.000,8.000 0 0 1 8.000,8.000 v10.000 a8.000,8.000 0 0 1 -8.000,8.000 h-0.000 a8.000,8.000 0 0 1 -8.000,-8.000 v-10.000 a8.000,8.000 0 0 1 8.000,-8.000 Z" />
+        </g>
       </svg>
     </span>
   );
