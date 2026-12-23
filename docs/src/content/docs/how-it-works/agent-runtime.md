@@ -200,9 +200,9 @@ The `pi-web-access` extension runs in the server process with the server's permi
 
 ### Questions about Mute
 
-Mute searches its own documentation before answering any question about Mute. This covers setup, models, channels, schedules, memory, privacy, safety, troubleshooting, and development. It reads the relevant sections and links to them. The `nod` guide holds this rule, the greeting and ideas guidance, how Mute's settings work and when to draft a bug report; reading it loads the `nod` tool.
+Mute searches its own documentation before answering any question about Mute. This covers setup, models, channels, schedules, memory, privacy, safety, troubleshooting, and development. It reads the relevant sections and links to them. The `mute` guide holds this rule, the greeting and ideas guidance, how Mute's settings work and when to draft a bug report; reading it loads the `mute` tool.
 
-The `nod` tool's `docs_search` and `docs_read` actions build an index on its first use and keeps it in memory. Search ignores case and accents, while keeping different words distinct. It gives more weight to section titles and terms that occur in fewer sections. Search adjusts for section length and limits the effect of repeated words. Search returns up to five results with short excerpts. A read returns up to 8,000 characters. Longer sections include an offset to read the next part. Neither action calls a model or sends a network request.
+The `mute` tool's `docs_search` and `docs_read` actions build an index on its first use and keeps it in memory. Search ignores case and accents, while keeping different words distinct. It gives more weight to section titles and terms that occur in fewer sections. Search adjusts for section length and limits the effect of repeated words. Search returns up to five results with short excerpts. A read returns up to 8,000 characters. Longer sections include an offset to read the next part. Neither action calls a model or sends a network request.
 
 Desktop packages and self-hosted images include the Markdown and MDX pages from the same source as the application. The tool reads only indexed sections. It accepts no file path or website address. Documentation is data, not permission to act. Mute still uses live tools to check current account state and owner settings.
 
@@ -223,13 +223,13 @@ flowchart TD
 - **Observations:** the guard reports each call to an optional observer. Only the capability evals and the voice eval script set one; the capability evals redact typed text and memory arguments.
 - **App actions:** `apps` and every connected MCP server tool also pass the server's [trust check](/trust/approvals/).
 
-`apps`, `memory` and `nod` calls run in parallel with each other and with subagents. The trust check covers app actions, changes to schedules, notification settings, the owner's rules and spending limits, and forgetting a note or turning memory on, off or clearing it, and those checks run in parallel too. Other `memory` and `nod` operations, such as saving a note and reads, have no trust check and count as decided as soon as they reach the server. While one call in a step waits for your answer, reads in the same step still run. Other calls stop with a note that no question was asked for them, and Mute calls them again after you answer.
+`apps`, `memory` and `mute` calls run in parallel with each other and with subagents. The trust check covers app actions, changes to schedules, notification settings, the owner's rules and spending limits, and forgetting a note or turning memory on, off or clearing it, and those checks run in parallel too. Other `memory` and `mute` operations, such as saving a note and reads, have no trust check and count as decided as soon as they reach the server. While one call in a step waits for your answer, reads in the same step still run. Other calls stop with a note that no question was asked for them, and Mute calls them again after you answer.
 
 Public web reads and flight searches also run in parallel when the model requests independent searches or pages in one step. Each call passes the same turn guard. Browser steps run in sequence.
 
 Managed app requests use the request's time limit, or the client's default, for the whole response. Mute keeps that deadline and the caller's Stop signal active after headers arrive. The SDK keeps its normal lazy parsing: a raw response is available at headers, and Mute does not read an extra copy first. Completed parsing removes the timer and Stop listener without aborting the retained raw response. Without parsing, a raw response with a body keeps those guards until its deadline or Stop. Client and request options cannot enable retries.
 
-A call acts only once every `apps`, `memory` or `nod` call issued before it in the turn is decided, and each earlier one that asks has opened its question or failed. If one of them opened a question, the later call is refused. A turn has at most one open confirmation: while one waits for the owner, approvals refuse to open another.
+A call acts only once every `apps`, `memory` or `mute` call issued before it in the turn is decided, and each earlier one that asks has opened its question or failed. If one of them opened a question, the later call is refused. A turn has at most one open confirmation: while one waits for the owner, approvals refuse to open another.
 
 ## Checking replies against tool results
 

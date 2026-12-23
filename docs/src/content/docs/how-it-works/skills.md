@@ -49,7 +49,7 @@ The library combines task guides in [`src/runtime/skills`](https://github.com/An
 | `privacy-and-accounts`    | `n8n`                   | `visual-replies`         |
 | `restaurant-booking`      |                         |                          |
 | `rideshare`               |                         |                          |
-| `shopping`                | `nod`                   |                          |
+| `shopping`                | `mute`                  |                          |
 | `spoken-replies`          |                         |                          |
 | `subscriptions-and-bills` |                         |                          |
 | `travel`                  |                         |                          |

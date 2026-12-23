@@ -33,7 +33,7 @@ Choose a [cloud server](/deploy/providers/) or prepare a [Mac mini](/deploy/mac-
 
 Download a prebuilt bundle from a successful **Self-host bundle** [workflow run](https://github.com/Ansygroup/mute/actions/workflows/self-host-bundle.yml). Open the run and check that the `mute-server-linux-<architecture>-<commit>` artifact is still listed. Workflow artifacts expire after 14 days. If none is available, [build from source](#build-from-source). The Self-host bundle workflow builds and validates each architecture natively before uploading its artifact. Its private server release job runs only after both architecture jobs succeed. Keep the downloaded bundle with your backups.
 
-The public [Releases](https://github.com/Ansygroup/mute/releases) page lists only desktop `nod-v*` releases, not server bundles. Maintainers can also [prepare a private server release](/deploy/server-operations/#prepare-a-private-server-release), whose files don't expire.
+The public [Releases](https://github.com/Ansygroup/mute/releases) page lists only desktop `mute-v*` releases, not server bundles. Maintainers can also [prepare a private server release](/deploy/server-operations/#prepare-a-private-server-release), whose files don't expire.
 
 Choose `amd64` for Intel or AMD servers, or `arm64` for Apple Silicon and ARM servers. The Docker Engine must use Linux containers.
 
