@@ -363,13 +363,12 @@ export function AccountSettings({
   };
   const keepView = (section: MemoryViewSection, view: MemoryNavigationState) =>
     setMemoryViews((held) => ({ ...held, [section]: { ownerId: account.user.id, view } }));
-  const source =
-    (section: MemoryViewSection) => (messageId: string, view: MemoryNavigationState) =>
-      requestExit(() => {
-        keepView(section, view);
-        if (onOpenSource) onOpenSource(messageId);
-        else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
-      });
+  const source = (section: MemoryViewSection) => (messageId: string, view: MemoryNavigationState) =>
+    requestExit(() => {
+      keepView(section, view);
+      if (onOpenSource) onOpenSource(messageId);
+      else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
+    });
   return (
     <SettingsDraftContext.Provider value={register}>
       <section
