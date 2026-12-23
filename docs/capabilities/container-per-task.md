@@ -155,5 +155,10 @@ modules pass; the first full run of the two lint tools is CI's.
 - The task container still runs as uid 1000 with the image's tools; a kernel bug in the container
   runtime is outside what a container can promise.
 - The owner's thread keeps the shared container, so this isolation applies to tasks only.
+- The self-hosted deployment runs with `MUTE_TASK_CONTAINERS=off`, so its tasks keep the shared
+  workspace. Its runtime proxy allows only exec into the two containers it names and refuses
+  `POST /containers/create`, and a task container's mounts name paths inside the server container
+  that the host daemon cannot see. Turning the capability on there needs both, and neither is a
+  configuration change.
 - Memory and CPU per task (4 GB, 2 CPUs) are chosen numbers, not measured ones, and five concurrent
   tasks now reserve more than the single 8 GB container they replaced.

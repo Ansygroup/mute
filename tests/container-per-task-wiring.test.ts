@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -455,6 +455,19 @@ test('container per task wiring: MUTE_TASK_CONTAINERS=off builds nothing and sta
   };
   assert.deepEqual(taskContainerAdapters({ MUTE_TASK_CONTAINERS: 'off' }, '/data', run), {});
   assert.equal(calls.length, 0);
+});
+
+test('container per task wiring: the self-hosted server turns task containers off', async () => {
+  // Its runtime proxy allows exec into the two containers it names and refuses
+  // POST /containers/create (tests/sandbox.test.ts holds that refusal). A task container would also
+  // mount paths that exist only inside the server container, which the host daemon cannot see, so
+  // it would start against empty folders. Without this line every self-hosted task that runs a
+  // command fails with "Mute could not start this task's container".
+  const compose = await readFile(
+    new URL('../deployment/self-host/compose.yaml', import.meta.url),
+    'utf8',
+  );
+  assert.match(compose, /^ {6}MUTE_TASK_CONTAINERS: 'off'$/m);
 });
 
 test('container per task wiring: the composition factory starts a per-task container from the env', async () => {
