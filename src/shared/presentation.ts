@@ -901,6 +901,13 @@ export type Presentation = z.infer<typeof presentationSchema>;
 
 /** The card type values a model may send, read from the validator that checks the card, so a
  *  compact declaration cannot drift from what Mute accepts. */
+/** The card kind names, written once so the declaration and the classifier cannot disagree. */
+export const cardKind = {
+  presentation: 'NodPresentation',
+  sourceRead: 'NodSourceRead',
+  proactiveIssue: 'NodProactiveIssue',
+} as const;
+
 export function cardTypeValues(): string[] {
   const schema = z.toJSONSchema(presentationInputSchema, { target: 'draft-7', io: 'input' });
   return [

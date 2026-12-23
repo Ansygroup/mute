@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import { answerChoiceInputSchema, answerChoicesSchema } from '../shared/answer-choices.ts';
 import {
+  cardKind,
   cardShape,
   cardTypeValues,
   flightItems,
@@ -402,7 +403,7 @@ export const normalizePresentationInput = (value: unknown) => {
   return record;
 };
 TypeRegistry.Set(
-  'NodPresentation',
+  cardKind.presentation,
   (_schema, value) =>
     presentationInputSchema.safeParse(normalizePresentationInput(value)).success ||
     flightReferences.safeParse(value).success,
@@ -449,7 +450,7 @@ const presentation = Type.Unsafe<Presentation>({
   properties: { type: { type: 'string', enum: cardTypeValues() } },
   required: ['type'],
   additionalProperties: true,
-  [Kind]: 'NodPresentation',
+  [Kind]: cardKind.presentation,
 });
 
 export type MemoryAction = (typeof memoryActions)[number];
@@ -640,7 +641,7 @@ export const toolDefinitions = {
     'read_source',
     'Read current observations from one registered read-only source: pass {sourceId}, {sourceId,ids}, {sourceId,query} or {sourceId,tool,args?}. For a source with tools, query first, then call one with args. The server saves page progress; nextCursor continues.',
     Type.Object(
-      { input: modelInput('NodSourceRead', sourceReadSchema) },
+      { input: modelInput(cardKind.sourceRead, sourceReadSchema) },
       { additionalProperties: false },
     ),
   ),
@@ -649,7 +650,7 @@ export const toolDefinitions = {
     'proactive_issue',
     'List, read, prepare or resolve a private update about one matter: save a complete plain-text draft with its sources, deadline and impact, then resolve it with fresh sources. The server checks evidence and controls notification delivery; it never sends the draft to another person.',
     Type.Object(
-      { input: modelInput('NodProactiveIssue', proactiveUpdateSchema) },
+      { input: modelInput(cardKind.proactiveIssue, proactiveUpdateSchema) },
       { additionalProperties: false },
     ),
   ),

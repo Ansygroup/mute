@@ -10,7 +10,7 @@ import {
   replyTimingLine,
 } from '../shared/reply-timing.ts';
 import { enterTurn } from '../shared/turn-scope.ts';
-import { presentationInputSchema, type Presentation } from '../shared/presentation.ts';
+import { cardKind, presentationInputSchema, type Presentation } from '../shared/presentation.ts';
 import {
   askedToRemember,
   memoryFirstInstruction,
@@ -150,7 +150,7 @@ function toolProgress() {
 function withoutCard(error: { path: string; schema: unknown }, params: unknown) {
   if (
     error.path !== '/presentation' ||
-    (error.schema as Record<symbol, unknown>)[Kind] !== 'MutePresentation'
+    (error.schema as Record<symbol, unknown>)[Kind] !== cardKind.presentation
   )
     return;
   if (!params || typeof params !== 'object' || Array.isArray(params)) return;
@@ -1439,13 +1439,13 @@ export function createAgentRuntime(dependencies: {
                         const schema =
                           error &&
                           {
-                            MutePresentation: presentationInputSchema,
-                            MuteSourceRead: sourceReadSchema,
-                            MuteProactiveIssue: proactiveUpdateSchema,
+                            [cardKind.presentation]: presentationInputSchema,
+                            [cardKind.sourceRead]: sourceReadSchema,
+                            [cardKind.proactiveIssue]: proactiveUpdateSchema,
                           }[error.schema[Kind]];
                         if (schema) {
                           const parsed = schema.safeParse(
-                            error.schema[Kind] === 'MutePresentation'
+                            error.schema[Kind] === cardKind.presentation
                               ? normalizePresentationInput(error.value)
                               : error.value,
                           );
@@ -1467,8 +1467,8 @@ export function createAgentRuntime(dependencies: {
                                 `The message was delivered with the card's content as plain text, because the card was still invalid at ${problem}. Do not send it again. Read visual-replies before the next card.`,
                               );
                             throw rejected(
-                              error.schema[Kind] === 'MutePresentation',
-                              `Invalid ${name} arguments at ${problem}${error.schema[Kind] === 'MutePresentation' ? `. Correct the presentation and call ${name} again; read visual-replies for its current schema.` : ''}`,
+                              error.schema[Kind] === cardKind.presentation,
+                              `Invalid ${name} arguments at ${problem}${error.schema[Kind] === cardKind.presentation ? `. Correct the presentation and call ${name} again; read visual-replies for its current schema.` : ''}`,
                             );
                           }
                         }
