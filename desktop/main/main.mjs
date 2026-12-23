@@ -22,6 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
+import { pastWelcome, shouldOpenChatWindow } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -1210,7 +1211,10 @@ function protectWindow(window, origin) {
 }
 
 function waitForRenderer(window, present, failed) {
-  const timeout = setTimeout(failed, 30_000);
+  const timeout = setTimeout(
+    () => failed(new Error('the renderer did not present within 30 seconds')),
+    30_000,
+  );
   timeout.unref?.();
   pendingRenderers.set(window, () => {
     clearTimeout(timeout);
@@ -1372,11 +1376,17 @@ async function showEngine({ focus = true } = {}) {
     }
     return;
   }
+  // Until the engine is serving, the loading setup window carries the progress. Creating this
+  // window first would hand the renderer a connection refused and turn "still opening" into
+  // "Mute could not open" on the very launches that needed the time.
   if (
-    !enginePreferencesReady ||
-    !engineOrigin ||
-    (onboardingCompleted && !engineReady) ||
-    (!onboardingCompleted && !welcomePassed)
+    !shouldOpenChatWindow({
+      enginePreferencesReady,
+      engineOrigin,
+      engineReady,
+      onboardingCompleted,
+      welcomePassed,
+    })
   ) {
     showSettings('general', true);
     return;
@@ -1438,8 +1448,14 @@ async function showEngine({ focus = true } = {}) {
     update({ windowError: 'Mute’s window stopped unexpectedly. Try again or report the bug.' });
     void showSettings('general', true);
   });
-  const failed = () => {
+  const failed = (cause) => {
     if (quitting || window.isDestroyed() || !pendingRenderers.has(window)) return;
+    // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
+    // the startup log is what tells "still opening" from "could not open" after the fact.
+    void writeDiagnostic(
+      `Chat window did not open: ${cause instanceof Error ? cause.message : 'the window closed before it presented'}.`,
+      { event: 'chat_window_failed' },
+    ).catch(() => {});
     welcomeNavigation ||= initialWelcome;
     replayingProductOnboarding ||= initialReplay;
     window.destroy();
@@ -1451,6 +1467,7 @@ async function showEngine({ focus = true } = {}) {
     window,
     () => {
       if (quitting || window.isDestroyed()) return;
+      void writeDiagnostic('Chat window opened.', { event: 'chat_window_opened' }).catch(() => {});
       const startup = setupWindow;
       if (startup && !startup.isDestroyed()) {
         window.setBounds(startup.getNormalBounds());
@@ -1492,7 +1509,7 @@ async function showEngine({ focus = true } = {}) {
         : engineOrigin;
   welcomeNavigation = false;
   replayingProductOnboarding = false;
-  const loaded = window.loadURL(destination).catch(failed);
+  const loaded = window.loadURL(destination).catch((error) => failed(error));
 }
 
 function showFeedback() {
@@ -2552,7 +2569,9 @@ async function finishEnginePreparation() {
   if (!welcomeTransferError) await transferWelcome().catch(() => {});
   if (welcomeTransferError)
     update({ phase: 'error', error: welcomeTransferError, message: welcomeTransferError });
-  if (onboardingCompleted || welcomePassed) {
+  // The other half of the gate: the window was held back while the engine started, so the one
+  // Place that knows the engine is ready has to open it. Same question, same answer.
+  if (pastWelcome({ onboardingCompleted, welcomePassed })) {
     if (pendingFeedback || foregroundWindow()) showEngine();
     else if (setupWindow && !setupWindow.isDestroyed()) showEngine({ focus: false });
   }
