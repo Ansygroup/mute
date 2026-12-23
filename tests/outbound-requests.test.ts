@@ -40,6 +40,8 @@ const fixed: Record<string, string> = {
   'providers/posthog/analytics.ts': 'operator-configured analytics host',
   'providers/local-tts/models.ts':
     'fixed huggingface.co host, revision pinned by commit, bytes checked against a recorded sha256',
+  'providers/local-voice/offline-stt.ts':
+    'fixed huggingface.co host, with the repository and the commit written as literals in the file rather than built from a base anything can set; three files, each requested once and checked against a recorded byte size and sha256 before use',
   'providers/local-translate/models.ts':
     'fixed huggingface.co host, revision pinned by commit, bytes checked against a recorded sha256',
   'providers/pi/index.ts': 'model provider calls, browser addresses go through the guard',
