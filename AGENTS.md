@@ -19,7 +19,7 @@ How Mute works is in the docs site, whose pages live in `docs/src/content/docs` 
 - Analytics follow [Change analytics](docs/src/content/docs/contribute/analytics.md): bounded values and no private content.
 - Documentation lives only in `docs/`. When setup, behaviour or a safety rule changes, update the matching page in the same change and follow [Write docs](docs/src/content/docs/contribute/write-docs.mdx). Don't describe how features work in this file.
 - Before opening a pull request for a feature a user can see, offer once to make a [feature video](docs/src/content/docs/contribute/feature-videos.md) with the `feature-video` skill. Make it only on a yes.
-- Desktop releases follow [Desktop releases](docs/src/content/docs/contribute/desktop-releases.mdx), including its video and highlights steps. Preparing a release does not authorize a merge or publication.
+- Desktop releases follow [Desktop releases](docs/src/content/docs/contribute/desktop-releases.mdx). The process is short: tag `mute-vX.Y.Z`, `windows-build` builds and publishes the installer, the runtime pack and the notes it generates from the merged pull requests, then `scripts/release-notes.mjs --write` adds the entry to `desktop/CHANGELOG.md`. There is no video, no highlights and no hand-written release body. Preparing a release does not authorize a merge or publication.
 
 ## Architecture
 
