@@ -3313,12 +3313,12 @@ test('hosted app connection bridge keeps browser proof on the configured origin'
       for (const extra of [
         {},
         { origin },
-        { origin: 'https://attacker.example.test', 'x-nod-bridge': bridgeKey },
-        { origin, 'x-nod-bridge': bridgeKey, 'sec-fetch-site': 'cross-site' },
+        { origin: 'https://attacker.example.test', 'x-mute-bridge': bridgeKey },
+        { origin, 'x-mute-bridge': bridgeKey, 'sec-fetch-site': 'cross-site' },
       ] as Array<Record<string, string>>)
         assert.equal((await post(extra)).statusCode, 403);
       assert.equal(calls.length, 0);
-      const started = await post({ origin, 'x-nod-bridge': bridgeKey });
+      const started = await post({ origin, 'x-mute-bridge': bridgeKey });
       assert.equal(started.statusCode, 200, started.body);
       assert.equal(started.json().id, state);
       assert.deepEqual(
@@ -3345,7 +3345,7 @@ test('hosted app connection bridge keeps browser proof on the configured origin'
         brokerOrigin + '/v2/connect/pair?ticket=synthetic-hosted',
       );
       assert.equal((await app.inject({ url: url.pathname, headers })).statusCode, 403);
-      assert.equal((await post({ origin, 'x-nod-bridge': bridgeKey })).statusCode, 403);
+      assert.equal((await post({ origin, 'x-mute-bridge': bridgeKey })).statusCode, 403);
       assert.equal(calls.length, 2);
       const completed = await proxy.parseCallback(
         { state, completion_token: 'synthetic-completion' },
@@ -3360,7 +3360,7 @@ test('hosted app connection bridge keeps browser proof on the configured origin'
       assert.equal(browser.owns(attempt.url), false);
       assert.equal(browser.remote(attempt.url), undefined);
       assert.equal((await app.inject({ url: url.pathname, headers })).statusCode, 403);
-      assert.equal((await post({ origin, 'x-nod-bridge': bridgeKey })).statusCode, 403);
+      assert.equal((await post({ origin, 'x-mute-bridge': bridgeKey })).statusCode, 403);
     });
   }
 });
@@ -3433,7 +3433,7 @@ test('hosted connection attempts fail closed after expiry or invalid startup', a
           app.inject({
             method: 'POST',
             url: url.pathname,
-            headers: { ...headers, origin, 'x-nod-bridge': bridgeKey },
+            headers: { ...headers, origin, 'x-mute-bridge': bridgeKey },
             payload: { browserKey: variant === 'invalid-key' ? { ...key, crv: 'P-384' } : key },
           }),
         );
@@ -3598,7 +3598,7 @@ test('connection bridges record the step where an expired attempt stopped', asyn
           if (reached < 2) return;
           const started = await fetch(`${origin}/start`, {
             method: 'POST',
-            headers: { 'content-type': 'application/json', origin, 'x-nod-bridge': bridgeKey },
+            headers: { 'content-type': 'application/json', origin, 'x-mute-bridge': bridgeKey },
             body: JSON.stringify({ browserKey: key }),
           });
           assert.equal(started.status, 200, await started.text());
@@ -3641,7 +3641,7 @@ test('connection bridges record the step where an expired attempt stopped', asyn
           const started = await app.inject({
             method: 'POST',
             url: path,
-            headers: { ...headers, origin, 'x-nod-bridge': bridgeKey },
+            headers: { ...headers, origin, 'x-mute-bridge': bridgeKey },
             payload: { browserKey: key },
           });
           assert.equal(started.statusCode, 200, started.body);
@@ -3919,7 +3919,7 @@ test('a discarded app sign-in closes its connection browser attempt', async (t) 
         const late = await app.inject({
           method: 'POST',
           url: url.pathname,
-          headers: { host: url.host, origin, 'x-nod-bridge': bridgeKey },
+          headers: { host: url.host, origin, 'x-mute-bridge': bridgeKey },
           payload: { browserKey },
         });
         assert.equal(late.statusCode, 403);
@@ -3931,7 +3931,7 @@ test('a discarded app sign-in closes its connection browser attempt', async (t) 
             headers: {
               'content-type': 'application/json',
               origin: url.origin,
-              'x-nod-bridge': bridgeKey,
+              'x-mute-bridge': bridgeKey,
             },
             body: JSON.stringify({ browserKey }),
           }),
@@ -4000,18 +4000,18 @@ test('connection bridge binds a single browser bootstrap to one installation att
   for (const headers of [
     {},
     { origin },
-    { origin: 'https://attacker.example.test', 'x-nod-bridge': bridgeKey },
-    { origin, 'x-nod-bridge': bridgeKey, 'sec-fetch-site': 'cross-site' },
+    { origin: 'https://attacker.example.test', 'x-mute-bridge': bridgeKey },
+    { origin, 'x-mute-bridge': bridgeKey, 'sec-fetch-site': 'cross-site' },
   ] as Array<Record<string, string>>)
     assert.equal((await post(headers)).status, 403);
   assert.equal(calls, 0);
-  const started = await post({ origin, 'x-nod-bridge': bridgeKey });
+  const started = await post({ origin, 'x-mute-bridge': bridgeKey });
   assert.equal(started.status, 200);
   assert.equal((await started.json()).id, id);
   assert.equal(calls, 1);
   assert.equal(browser.remote(url), `${brokerOrigin}/v2/connect/pair?ticket=fixture`);
   assert.equal((await fetch(url)).status, 403);
-  assert.equal((await post({ origin, 'x-nod-bridge': bridgeKey })).status, 403);
+  assert.equal((await post({ origin, 'x-mute-bridge': bridgeKey })).status, 403);
   assert.equal(
     (await fetch(origin + returnPath, { headers: { origin: 'https://attacker.example.test' } }))
       .status,
@@ -4037,7 +4037,7 @@ test('connection bridge binds a single browser bootstrap to one installation att
     headers: {
       'content-type': 'application/json',
       origin: failedOrigin,
-      'x-nod-bridge': failedKey,
+      'x-mute-bridge': failedKey,
     },
     body: JSON.stringify({ browserKey: key }),
   });
@@ -4069,7 +4069,7 @@ test('connection bridge binds a single browser bootstrap to one installation att
     headers: {
       'content-type': 'application/json',
       origin: abandonedOrigin,
-      'x-nod-bridge': abandonedKey,
+      'x-mute-bridge': abandonedKey,
     },
     body: JSON.stringify({ browserKey: key }),
     signal: leaving.signal,
@@ -7440,7 +7440,7 @@ test(
         headers: {
           'content-type': 'application/json',
           origin: new URL(attempt.url).origin,
-          'x-nod-bridge': bridgeKey,
+          'x-mute-bridge': bridgeKey,
         },
         body: JSON.stringify({ browserKey }),
       });
