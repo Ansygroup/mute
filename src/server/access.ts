@@ -2,6 +2,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmod, link, lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { cspApplies, cspReportOnly, cspReportOnlyHeader } from './csp.ts';
 
 const token = /^[A-Za-z0-9_-]{43}$/;
 
@@ -32,7 +33,14 @@ export const accessCookie = (port: number) => `nod-access-${port}`;
 export function registerLocalAccess(
   app: FastifyInstance,
   port: number,
-  access: { key: string; desktop?: boolean; origin?: string; bearer?: boolean },
+  access: {
+    key: string;
+    desktop?: boolean;
+    origin?: string;
+    bearer?: boolean;
+    /** Off in development, where the bundler's own inline refresh preamble is not the app. */
+    csp?: boolean;
+  },
 ) {
   const desktop = access.desktop === true;
   const origin = access.origin ? new URL(access.origin) : undefined;
@@ -93,6 +101,13 @@ export function registerLocalAccess(
       .header('Referrer-Policy', 'no-referrer')
       .header('Cache-Control', 'no-store')
       .header('Content-Security-Policy', "frame-ancestors 'none'");
+    /*
+     * Measured, not enforced: the browser reports what this policy would block and the page keeps
+     * working, so a directive that is one source short cannot break the interface. Enforcement is a
+     * second change once a real session reports no violations.
+     */
+    if (access.csp !== false && cspApplies(request.method, request.headers))
+      reply.header(cspReportOnlyHeader, cspReportOnly);
     const path = request.url.split('?')[0];
     if (!hosts.has(request.headers.host || ''))
       return reply.code(403).send({ error: 'This host is not permitted.' });
