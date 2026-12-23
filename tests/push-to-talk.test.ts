@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   appendTranscript,
   pushToTalkBlocked,
   pushToTalkError,
   pushToTalkUnavailable,
   pushToTalkWindow,
+  voiceButtonMode,
 } from '../src/web/lib/push-to-talk.ts';
 
 test('a window follows the server window length and never passes the recording', () => {
@@ -28,5 +30,42 @@ test('a refused microphone says the permission is blocked and asks for no retry'
   assert.equal(
     pushToTalkError({ name: 'AbortError' }),
     'Push to talk stopped: the recording could not be sent.',
+  );
+});
+
+test('the one voice control dictates when Mute cannot answer, and records when it can', () => {
+  // Two capabilities, one button: with no model, dictation is the only way to speak at all.
+  assert.equal(voiceButtonMode({ modelReady: false }), 'dictate');
+  assert.equal(voiceButtonMode({ modelReady: true }), 'record');
+});
+
+test('the composer shows one voice control, and it is disabled for both halves of the work', () => {
+  // A render of the whole composer needs the chat page, its data and a model, so the wiring is
+  // Checked where it lives, the way the browser-proxy wiring already is. What this catches is the
+  // Defect the installed Windows run found: a second control gated on the chat model, and a
+  // Recording button that did not know a dictation session was open.
+  const composer = readFileSync(
+    new URL('../src/web/components/composer.tsx', import.meta.url).pathname,
+    'utf8',
+  );
+  assert.doesNotMatch(
+    composer,
+    /<PushToTalk\b/,
+    'a second voice control is rendered beside the recorder',
+  );
+  assert.match(
+    composer,
+    /voiceButtonMode\(\{ modelReady \}\)/,
+    'the mode is not decided by whether Mute can answer',
+  );
+  assert.match(
+    composer,
+    /voiceMode === 'dictate'/,
+    'the dictation half is not rendered from the mode',
+  );
+  assert.match(
+    composer,
+    /const microphoneDisabled =[^;]*dictation\.recording/s,
+    'the recording button does not stop while a dictation session is open',
   );
 });

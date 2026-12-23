@@ -110,6 +110,23 @@ export function AccountSettings({
     settingsSections.find((section) => section.id === 'general') ??
     settingsSections[0];
   const [section, setSection] = useState<string>(selected.id);
+  /*
+   * Says which settings section is on screen, so computer use can refuse the three surfaces Mute
+   * never changes while it drives this page. The page is the only thing that knows, and a driver
+   * working the mouse and the keyboard cannot change what it reports.
+   */
+  useEffect(() => {
+    const report = (shown: string | null) =>
+      fetch('/api/computer-use/self-surface', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ section: shown }),
+      }).catch(() => {});
+    void report(open ? section : null);
+    return () => {
+      void report(null);
+    };
+  }, [open, section]);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [review, setReview] = useState(false);

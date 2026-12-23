@@ -37,3 +37,13 @@ export function pushToTalkError(error: unknown): string {
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return pushToTalkUnavailable;
   return pushToTalkFailed;
 }
+
+/**
+ * The one voice control has two jobs, and which one it does depends on whether Mute can answer.
+ * With a model, the button records a voice message. With none, dictation is the only way to
+ * speak at all, so the same button dictates into the draft. One control, one colour, and the
+ * case where the owner has no key still works.
+ */
+export function voiceButtonMode(input: { modelReady: boolean }): 'record' | 'dictate' {
+  return input.modelReady ? 'record' : 'dictate';
+}

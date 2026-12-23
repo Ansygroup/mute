@@ -6940,6 +6940,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       };
       URL.revokeObjectURL = (url) => revoked.push(url);
       fetch = (url, options) => {
+        if (url === '/api/transcription/status') return Promise.resolve(Response.json({ enabled: true }));
         if (url === '/api/speech') return Promise.resolve(Response.json(speechStatus ?? { transcription: true, transcriptionFormat: speechFormat }));
         if (url === '/api/speech/prepare') return new Promise((resolve, reject) => {
           audioPreparations.push({ options, resolve, reject });
@@ -6980,6 +6981,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         result = { sent: false, restoreText: true },
         currentText,
         changeActive,
+        changeModel,
+        changeReady,
         replaceText,
         workStops = 0;
       const setDrafts = (value) => {
@@ -6988,7 +6991,11 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       function Fixture({ draftKey } = {}) {
         const [text, setText] = useState(draftKey ? '' : 'Synthetic review request');
         const [active, setActive] = useState(true);
+        const [modelReady, setModelReady] = useState(true);
+        const [ready, setReady] = useState(true);
         changeActive = setActive;
+        changeModel = setModelReady;
+        changeReady = setReady;
         currentText = text;
         replaceText = setText;
         return createElement(
@@ -6997,7 +7004,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           createElement(Composer, {
             draftKey,
             active,
-            ready: true,
+            ready,
+            modelReady,
             text,
             setText,
             replyTo: null,
@@ -8057,6 +8065,22 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           assert.equal(microphoneRequests.length, before + 1);
         }
         Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' });
+        // One voice control, and with no model it dictates. The installed Windows run found the
+        // Control missing in exactly this state, because the composer hid it until a model was
+        // Ready; the recorder is the other half of the same button.
+        await act(async () => {
+          changeReady(false);
+          changeModel(false);
+        });
+        await settle(() => document.querySelector('[aria-label="Hold to dictate"]'));
+        assert.ok(document.querySelector('[aria-label="Hold to dictate"]'), 'a fresh install with no model offers no dictation');
+        assert.equal(document.querySelector('[aria-label="Record an audio message"]'), null, 'a fresh install with no model still offers the recorder');
+        await act(async () => {
+          changeReady(true);
+          changeModel(true);
+        });
+        await settle(() => document.querySelector('[aria-label="Record an audio message"]'));
+        assert.equal(document.querySelector('[aria-label="Hold to dictate"]'), null, 'a composer with a model still offers dictation beside the recorder');
         await act(async () => replaceText('Synthetic review request'));
         const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
         const refreshAudio = () => act(async () => pageDataCache.refresh('/api/speech', true));

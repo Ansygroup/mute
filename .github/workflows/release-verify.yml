@@ -236,8 +236,28 @@ jobs:
           } else {
             Write-Host "the check left no folder at $shots"
           }
+          # The artifact outlives the job log, so it says which check drove which build: the run's
+          # commit, the two files the walk reads, and the manifest's own version and source.
+          $manifest = Join-Path $env:RUNNER_TEMP 'release-win32-x64.json'
+          $version = 'manifest not downloaded'
+          $source = 'manifest not downloaded'
+          if (Test-Path $manifest) {
+            try {
+              $release = Get-Content $manifest -Raw | ConvertFrom-Json
+              $version = $release.version
+              $source = $release.source
+            } catch {
+              $version = 'manifest unreadable'
+              $source = 'manifest unreadable'
+            }
+          }
           @(
             "tag=$env:TAG",
+            "release version=$version",
+            "release source=$source",
+            "check commit=$(git rev-parse HEAD)",
+            "driver commit=$(git rev-parse HEAD:scripts/lib/browser-driver.mjs)",
+            "harness commit=$(git rev-parse HEAD:scripts/first-run-chat-windows.mjs)",
             "application=$env:MUTE_APPLICATION",
             "runtime bytes published=$env:RUNTIME_BYTES",
             "first-run folder=$shots"

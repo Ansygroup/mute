@@ -7,6 +7,8 @@ import { addKeepOut, removeKeepOut } from './keep-out.ts';
 import { assertStartedByOwner as startedByOwner, type OwnedTurn } from './owner-started.ts';
 import { redactSecretText } from './redaction.ts';
 import { isSelfApp } from '../shared/app-identity.ts';
+import { selfDriveAllows, selfDriveRefusal, selfDriveRefusedName } from '../shared/self-drive.ts';
+import { selfSessionLive } from './self-session.ts';
 
 type Query = Pick<Pool, 'query'>;
 
@@ -343,6 +345,9 @@ export function createComputerUse(
     app.bundle ? `id:${appKey(app.bundle)}` : app.pid ? `pid:${app.pid}` : '';
   const sameApp = (item: Identity, target: { bundle?: string }) =>
     Boolean(item.bundle) && appKey(item.bundle) === appKey(target.bundle ?? '');
+  /** True when this is Mute's own app, whatever id the platform reported for it. */
+  const self = (app: { bundle?: string; program?: string }) =>
+    isSelfApp(app.bundle ?? '') || isSelfApp(app.program ?? '');
   const isGranted = (root: string, app: Identity) =>
     [...(grants.get(root)?.values() ?? [])].some((ids) => ids.includes(identity(app)));
   const grants = new Map<string, Map<string, string[]>>();
@@ -350,6 +355,12 @@ export function createComputerUse(
   const selecting = new Map<string, Set<string>>();
   let access = new AbortController();
   let listing: { at: number; apps: Promise<App[]> } | undefined;
+  /**
+   * The settings section the page last said it was showing, or null when Settings is closed. The page
+   * reports it and the driver cannot set it: a mouse and a keyboard can only press what the page
+   * already renders, so nothing the driver does changes which section this says.
+   */
+  let selfSurface: string | null = null;
 
   function unavailable() {
     return new IntegrationError('Computer use works only in the Mute desktop app.', 503);
@@ -413,6 +424,14 @@ export function createComputerUse(
   }
 
   function allowed(app: Identity, keptOut: string[], acting: boolean) {
+    // Mute may drive its own settings, and only its settings. The refusal for the three surfaces
+    // that decide what Mute may do lives here rather than in the page, so a driver that finds
+    // another way to the control still meets it.
+    if (self(app)) {
+      if (!selfDriveAllows(selfSurface))
+        throw new IntegrationError(selfDriveRefusal(selfSurface), 403);
+      return;
+    }
     const rule = ruleFor(app, keptOut);
     if (rule.kind === 'blocked')
       throw new IntegrationError(`${app.name} is ${rule.why}, so Mute never uses it.`, 403);
@@ -667,6 +686,8 @@ export function createComputerUse(
     }
     if (targeted.has(action)) {
       const found = targetOf(root, input.ref!, keptOut);
+      const refused = self(found) ? selfDriveRefusedName(found.name) : null;
+      if (refused) throw new IntegrationError(selfDriveRefusal(refused), 403);
       const node = await live(found, input.ref!, signal);
       const app = await appFor(root, found.pid!, keptOut, true, signal);
       const chosen = found.menu ? undefined : (found.windowId ?? shownWindow(app)?.id);
@@ -693,6 +714,11 @@ export function createComputerUse(
         403,
       );
     const app = await appFor(root, input.pid!, keptOut, !observing.has(action), signal);
+    if (action === 'COMPUTER_KEY' && self(app))
+      throw new IntegrationError(
+        'Mute drives its own settings by clicking and typing, never with raw keys, so this step did not run.',
+        403,
+      );
     const base = { ...input, app: { bundle: app.bundle, name: app.name } };
     if (input.ref) {
       const part = shown(root, input.ref);
@@ -1042,6 +1068,24 @@ export function createComputerUse(
 
   function registerRoutes(app: FastifyInstance) {
     app.get('/api/computer-use', status);
+    // The settings page says which section it is showing. Computer use reads it to refuse the three
+    // surfaces Mute never changes, and it is the page's word rather than the driver's. The page's
+    // session is what makes it the page's word: a report that arrives without one did not come from
+    // the page showing Settings, so it is refused rather than believed.
+    app.post('/api/computer-use/self-surface', async (request, reply) => {
+      if (!selfSessionLive(request.headers.cookie))
+        return reply.code(403).send({
+          error: 'That report did not come from the Settings page, so this step did not run.',
+        });
+      const input = z
+        .object({ section: z.string().max(40).nullable() })
+        .strict()
+        .safeParse(request.body);
+      if (!input.success)
+        return reply.code(400).send({ error: 'Send the section Settings is showing, or null.' });
+      selfSurface = input.data.section;
+      return { section: selfSurface };
+    });
     app.patch('/api/computer-use', async (request, reply) => {
       if (!desktop) return reply.code(503).send({ error: unavailable().message });
       const input = z.object({ enabled: z.boolean() }).strict().safeParse(request.body);
