@@ -7,7 +7,13 @@ import { addKeepOut, removeKeepOut } from './keep-out.ts';
 import { assertStartedByOwner as startedByOwner, type OwnedTurn } from './owner-started.ts';
 import { redactSecretText } from './redaction.ts';
 import { isSelfApp } from '../shared/app-identity.ts';
-import { selfDriveAllows, selfDriveRefusal, selfDriveRefusedName } from '../shared/self-drive.ts';
+import {
+  selfDriveAllows,
+  selfDriveControlRefusal,
+  selfDriveRefusal,
+  selfDriveRefusedControl,
+  selfDriveRefusedName,
+} from '../shared/self-drive.ts';
 import { widenDriverRefusal } from '../shared/widen-requests.ts';
 import { selfSessionLive } from './self-session.ts';
 
@@ -721,9 +727,13 @@ export function createComputerUse(
     }
     if (targeted.has(action)) {
       const found = targetOf(root, input.ref!, keptOut);
-      const refused = self(found) ? selfDriveRefusedName(found.name) : null;
-      if (refused && !widened(refused))
-        throw new IntegrationError(widenDriverRefusal(refused), 403);
+      if (self(found)) {
+        const refused = selfDriveRefusedName(found.name);
+        if (refused && !widened(refused))
+          throw new IntegrationError(widenDriverRefusal(refused), 403);
+        const control = selfDriveRefusedControl(found.name);
+        if (control) throw new IntegrationError(selfDriveControlRefusal(control), 403);
+      }
       const node = await live(found, input.ref!, signal);
       const app = await appFor(root, found.pid!, keptOut, true, signal);
       const chosen = found.menu ? undefined : (found.windowId ?? shownWindow(app)?.id);
