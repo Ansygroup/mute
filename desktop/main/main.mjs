@@ -309,6 +309,10 @@ let onboardingCompleted = false;
 let nativePreferencesPending = false;
 let guidedStartup = false;
 let quitting = false;
+// Who asked the app to quit. A quit during setup aborts whatever the runtime was doing, and the
+// abort is what reached the log (code=20 on Windows on 2026-12-23), never the caller. One line in
+// quit() now names it; `unknown` means no call in this file asked, so Electron or the system did.
+let quitReason = 'unknown';
 let installingUpdate = false;
 let macInstallerBusy = false;
 let macInstallerWait;
@@ -493,7 +497,7 @@ const lifecycle = createDesktopLifecycle({
       return prepared;
     } catch (error) {
       await writeDiagnostic(
-        `Local runtime failed. ${diagnosticFields({ phase, step, code: error.code, signal: error.signal, status: error.status, url: error.url, received: error.received, part: error.part, total: error.total, parts: error.parts, ms: Date.now() - started })}`,
+        `Local runtime failed. ${diagnosticFields({ phase, substep: error.step, step, code: error.code, signal: error.signal, status: error.status, url: error.url, received: error.received, part: error.part, total: error.total, parts: error.parts, ms: Date.now() - started })}`,
         { event: 'runtime_failed', stage: phase, error, durationMs: Date.now() - started },
       ).catch(() => {});
       throw error;
@@ -2173,6 +2177,7 @@ async function saveConnection(input) {
   }
   if (!(await confirmRestart())) return;
   await settings.saveConnection(input);
+  quitReason = 'connection-save';
   await quit(() => {
     app.relaunch();
     app.exit();
@@ -2303,6 +2308,7 @@ async function turnOff() {
     });
     if (response !== 0 || quitting) return;
   }
+  quitReason = 'turn-off';
   app.quit();
 }
 
@@ -2317,6 +2323,7 @@ function showStartupError() {
 
 function closeApp() {
   if (quitting) return;
+  quitReason = 'close-app';
   if (!onboardingCompleted) return app.quit();
   for (const window of [setupWindow, ...engineWindows])
     if (window && !window.isDestroyed()) window.close();
@@ -2362,6 +2369,7 @@ async function updateWhenIdle(current) {
     return;
   void updateEvent('idle-restart', { version: updates.ready.version });
   await rememberState(undefined, true);
+  quitReason = 'idle-restart';
   await quit(installUpdate, undefined, true);
 }
 
@@ -3035,6 +3043,7 @@ async function restartForUpdate() {
   if (engineWindow && !engineWindow.isDestroyed()) engineWindow.show();
   else await showSettings('general', true);
   await rememberState(window);
+  quitReason = 'restart-requested';
   await quit(installUpdate, undefined, true);
 }
 
@@ -3188,6 +3197,7 @@ async function quitApp() {
 
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
   quitting = true;
+  void writeDiagnostic(`Mute is quitting. reason=${quitReason}`).catch(() => {});
   startupFeedback.close();
   stayAwake(false);
   systemAwake?.close();
@@ -3222,6 +3232,7 @@ async function removeAllData() {
     noLink: true,
   });
   if (response !== 0 || quitting) return;
+  quitReason = 'remove-all-data';
   await quit(async () => {
     const { removeProfile } = await import(
       pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
@@ -3676,10 +3687,15 @@ else if (process.argv.includes('--quit')) app.exit();
 else if (await openedDuringUpdateRestart()) app.exit();
 else {
   if (macInstallerBusy) void waitForMacInstaller();
-  if (testInstall) process.on('SIGTERM', () => app.quit());
+  if (testInstall)
+    process.on('SIGTERM', () => {
+      quitReason = 'sigterm';
+      app.quit();
+    });
   app.on('second-instance', (_event, argv) => {
     if (argv.includes('--quit')) {
       installUpdateOnQuit = false;
+      quitReason = 'second-instance-quit';
       return void app.quit();
     }
     if (launchedInBackground(argv)) return;
@@ -4342,6 +4358,7 @@ else {
       }
     })
     .catch((error) => {
+      quitReason = 'startup-error';
       void writeDiagnostic(bounded(error.message)).finally(() => app.quit());
     });
 }
