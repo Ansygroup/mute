@@ -114,6 +114,7 @@ test('the store is asked for the exact payload, not only the target', async () =
     },
     raise: async (request) => {
       seen.push(request);
+      return true;
     },
   });
   await approvalFor(store, {
