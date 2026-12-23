@@ -53,7 +53,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Carry the earlier legs forward
         if: inputs.previous != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: soak
           pattern: ${{ inputs.previous == 'soak-1' && 'soak-1' || 'soak-*' }}
