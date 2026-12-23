@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import test from 'node:test';
-import { cspApplies, cspDirectives, cspReportOnly, cspReportOnlyHeader } from '../src/server/csp.ts';
+import {
+  cspApplies,
+  cspDirectives,
+  cspReportOnly,
+  cspReportOnlyHeader,
+} from '../src/server/csp.ts';
 
 /*
  * A report-only policy cannot break the interface, so what it must not do is drift from the app it
@@ -43,7 +48,11 @@ test('every stream the app opens is same-origin', async () => {
   );
   assert.ok(streams.length, 'the chat stream should still be an EventSource');
   for (const { path, target } of streams)
-    assert.match(target, /^[`'"]\//, `${path} opens ${target}, which connect-src 'self' would block`);
+    assert.match(
+      target,
+      /^[`'"]\//,
+      `${path} opens ${target}, which connect-src 'self' would block`,
+    );
 });
 
 test('every frame the app loads is named in frame-src', async () => {
