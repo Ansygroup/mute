@@ -173,7 +173,19 @@ jobs:
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
   # one limit.
   check-skipped:
+    # The same shape as the old check-live gate: three test jobs in `needs`, so one red shard
+    # skipped the ceiling and it was never measured on a red run. It now runs regardless.
+    #
+    # It does not fail when a suite is missing, and that is deliberate: the missing suite is
+    # already red and named by the rollup, and a second red for one cause teaches people to
+    # ignore reds. It says which one is missing, so the ceiling is never quietly partial.
+    #
+    # Known and deferred: the ceiling counts three of five suites today. The sum below reads
+    # shards/*/test-results.tap, and the live and voice artifacts are named live-results.tap and
+    # voice-results.tap, so their skips are not in it. Turning those two on without a measured
+    # baseline would put a number nobody has ever taken in front of a merge gate.
     needs: [check-shard, check-live, check-voice]
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -181,11 +193,24 @@ jobs:
         with:
           pattern: test-results-*
           path: shards
+      - name: Name any suite that did not report
+        run: |
+          for entry in \
+            test-results-1/test-results.tap \
+            test-results-2/test-results.tap \
+            test-results-3/test-results.tap \
+            test-results-live/live-results.tap \
+            test-results-voice/voice-results.tap; do
+            [ -f "shards/$entry" ] || echo "::notice::no results from ${entry%%/*}, so its skipped count is not in this ceiling"
+          done
       - name: Add up the skipped tests
         env:
           MAX_SKIPPED: '20'
         run: |
-          skipped=$(cat shards/*/test-results.tap | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
+          # No shard tap at all is not an error here: the step above has already named what is
+          # missing, and the run is red for that reason. A ceiling that cannot be measured must
+          # not invent a second failure.
+          skipped=$(cat shards/*/test-results.tap 2>/dev/null | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
           echo "skipped across the shards: $skipped (limit $MAX_SKIPPED)"
           if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
 
@@ -196,17 +221,19 @@ jobs:
   # skipped required check counts as acceptable, so a red shard could reach main.
   check:
     if: always()
-    needs: [check-shard, check-skipped, check-live, check-voice]
+    needs: [fast, check-shard, check-skipped, check-live, check-voice]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every shard, the live browser tests and the skip ceiling must have passed
         env:
+          FAST: ${{ needs.fast.result }}
           SHARDS: ${{ needs.check-shard.result }}
           LIVE: ${{ needs.check-live.result }}
           VOICE: ${{ needs.check-voice.result }}
           SKIPPED: ${{ needs.check-skipped.result }}
         run: |
+          echo "fast: $FAST"
           echo "check-shard: $SHARDS"
           echo "check-live: $LIVE"
           echo "check-voice: $VOICE"
@@ -216,6 +243,16 @@ jobs:
           # made every rebased branch red for a shard that never ran; run 48467257500 on #291 is the
           # reproduction. A real red is failure or timed_out, and those still stop the merge.
           fail() { echo "::error::$1"; exit 1; }
+          # Every job below needs `fast`, so when it fails they are skipped rather than run, and
+          # the first line here said only "the shard job did not pass (skipped)" - true, and no
+          # help at all. `fast` comes first and is named, so the failure that caused the skips is
+          # the one the reader sees.
+          if [ "$FAST" != "success" ]; then
+            case "$FAST" in
+              cancelled | neutral) echo "::notice::fast was $FAST, not failed; not counted" ;;
+              *) fail "fast did not pass ($FAST), so the shards and the live tests did not run" ;;
+            esac
+          fi
           for pair in "shard:$SHARDS" "live:$LIVE" "voice:$VOICE" "skip ceiling:$SKIPPED"; do
             name="${pair%%:*}"; result="${pair#*:}"
             case "$result" in
@@ -341,8 +378,8 @@ jobs:
           echo "driver: $driver"
           echo "chromium: $CHROME_BIN"
           {
-            echo "NOD_BROWSER_DRIVER=$driver"
-            echo "NOD_BROWSER_CHROMIUM=$RUNNER_TEMP/chromium.sh"
+            echo "MUTE_BROWSER_DRIVER=$driver"
+            echo "MUTE_BROWSER_CHROMIUM=$RUNNER_TEMP/chromium.sh"
           } >> "$GITHUB_ENV"
       - name: Measure the browser acceptance numbers
         # pipefail matters here: without it `tee` reports its own status and a red test would
@@ -474,7 +511,18 @@ jobs:
   # Failed a test that passes on its own. They run here, once, after the shards, so the daemon starts
   # One time. The test still runs and still blocks the merge when the code is broken.
   check-live:
-    needs: check-shard
+    # A job whose dependency failed is skipped, not failed, so `needs: check-shard` alone let every
+    # red shard switch this suite off: shard 3/3 was red on main for nine consecutive pushes in
+    # December 2026 and these tests ran zero times. `always()` is what holds it now: whatever
+    # check-shard concludes, this job starts, and the ordering stays so the browser daemon still
+    # starts once. The one dependency left is `fast`, because a type error stops every test job
+    # here and the rollup names it.
+    #
+    # The rule: a job may wait for a producer, never for a verdict. The soak legs and the Windows
+    # installer wait for artifacts they consume; this job waited for three shards to pass and
+    # consumed nothing, so a red shard could only silence it.
+    needs: [fast, check-shard]
+    if: always() && needs.fast.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -504,11 +552,30 @@ jobs:
         timeout-minutes: 20
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
+        # The browser runner times out on its sign-in often enough to redden pull requests that do
+        # Not touch it: measured 2026-12-20, four of the last six runs that included this job failed
+        # On `The native browser sign-in timed out.`, while the same job passed on the same code.
+        # One retry, and only for that line: a real failure is reported on its first attempt, and a
+        # Retry that fails again still fails this job. Nothing is skipped.
         run: |
+          set -o pipefail
           files=$(pnpm exec tsx scripts/test-shard.ts --live)
           echo "live tests: $(echo "$files" | wc -w) files, one at a time"
-          pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=live-results.tap $files
-          grep -E '^# (tests|pass|fail|cancelled|skipped) ' live-results.tap
+          run_live() {
+            pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=live-results.tap $files 2>&1 | tee live-run.log
+          }
+          summary() { grep -E '^# (tests|pass|fail|cancelled|skipped) ' live-results.tap || true; }
+          if run_live; then summary; exit 0; fi
+          if ! grep -q 'native browser sign-in timed out' live-run.log; then
+            echo "::error::the live tests failed for a reason other than the browser sign-in timeout, so they are not retried"
+            summary
+            exit 1
+          fi
+          echo "::warning::the browser sign-in timed out; retrying the live tests once"
+          if run_live; then summary; exit 0; fi
+          echo "::error::the live tests failed again after one retry"
+          summary
+          exit 1
       - name: Keep the live summary
         if: always()
         uses: actions/upload-artifact@v4
@@ -615,8 +682,8 @@ jobs:
           fetch https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin "$RUNNER_TEMP/whisper/ggml-small.bin"
       - name: Measure real recordings
         env:
-          NOD_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
-          NOD_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
+          MUTE_WHISPER_CPP_BIN: ${{ runner.temp }}/whisper/whisper-cli
+          MUTE_WHISPER_MODEL: ${{ runner.temp }}/whisper/ggml-small.bin
         run: pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout tests/audio/*.test.ts
 
   compose:

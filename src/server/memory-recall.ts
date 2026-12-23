@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Pool } from 'pg';
 import type { MemoryCurator } from '../ports/memory-curator.ts';
 import type { RuntimeContext } from '../ports/agent.ts';
-import type { MemoryBrief } from '../ports/memory-recall.ts';
+import type { MemoryBrief, MemoryEpisode } from '../ports/memory-recall.ts';
 import type { MemoryService } from './memory.ts';
 import { createHistorySearch } from './history.ts';
 import { unsafe } from './memory-tree.ts';
@@ -33,6 +33,18 @@ export function createMemoryRecall(options: {
   ownerId: string;
   memory: MemoryService;
   curator: MemoryCurator;
+  /**
+   * The record of what Mute did and said before this request. Its lookup is Postgres, not a
+   * model, so an owner turn pays for one search and not for reading the history.
+   */
+  episodes?: {
+    recall(input: { query: string; project?: string }): Promise<{
+      episodes: MemoryEpisode[];
+      matched: 'full-text' | 'words' | 'recent';
+      totalMatches: number;
+      complete: boolean;
+    }>;
+  };
 }) {
   const search = createHistorySearch({
     pool: options.pool,
@@ -83,6 +95,10 @@ export function createMemoryRecall(options: {
       (note) => (!note.expires || note.expires >= today) && !unsafe(note.text),
     );
     const request = selectionText(context.prompt, 4_000);
+    // The record of earlier work is searched before anything else and without a model, so a
+    // Request about yesterday's task reaches yesterday's turn even when no note was saved and
+    // The conversation it happened in was reset.
+    const earlier = await options.episodes?.recall({ query: request }).catch(() => undefined);
     const recent = context.history
       .filter((message) => message.role === 'user' && !unsafe(message.text))
       .slice(-6)
@@ -93,8 +109,21 @@ export function createMemoryRecall(options: {
       });
     // Recall searches saved notes, so with no notes and no earlier conversation there is
     // Nothing to search: a first-time owner would otherwise pay three model calls to be
-    // Told that memory cannot help.
-    if (!notes.length && !context.relatedConversation?.length) return;
+    // Told that memory cannot help. The reach of this gate is main's and stays main's. An episode
+    // Is something to return, not something to search: when episodes are all there is, the brief
+    // Carries them, and the note machinery and the one model call it can make are not reached.
+    if (!notes.length && !context.relatedConversation?.length) {
+      const episodes = earlier?.episodes ?? [];
+      if (!episodes.length) return;
+      return {
+        mode: 'recall' as const,
+        facts: [],
+        messages: [],
+        episodes,
+        searches: [],
+        truncated: earlier ? !earlier.complete : false,
+      };
+    }
     // Recall answers from the notes and the record, never from a model call. A model call here
     // Is a second request on a provider that answers one at a time, so it costs a whole pacing
     // Slot (45 seconds on the free tier) on every turn, and it can still pick the wrong note.
@@ -136,7 +165,13 @@ export function createMemoryRecall(options: {
         if (parsed.data.mode === 'none') return;
       }
     }
-    if (!plan.paths.length && !context.relatedConversation?.length && !notes.length) return;
+    if (
+      !plan.paths.length &&
+      !context.relatedConversation?.length &&
+      !notes.length &&
+      !earlier?.episodes.length
+    )
+      return;
     const selected = new Set(plan.paths.slice(0, 12));
     const noteByPath = new Map(notes.map((note) => [note.path, note]));
     const facts = [...selected]
@@ -191,12 +226,14 @@ export function createMemoryRecall(options: {
     // The best matches only: a question with common words can match a hundred messages, and
     // The brief is meant to carry what answers it, not the whole record.
     const candidates = [...messages.values()].slice(0, 5);
-    if (!facts.length && !candidates.length) return;
+    const episodes = earlier?.episodes ?? [];
+    if (!facts.length && !candidates.length && !episodes.length) return;
     signal.throwIfAborted();
     return {
       mode: plan.mode,
       facts,
       messages: candidates,
+      ...(episodes.length ? { episodes } : {}),
       searches,
       truncated: truncated || searches.length < queries.length,
     };

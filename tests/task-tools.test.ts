@@ -35,7 +35,7 @@ async function runtimeFixture(
   run: (options: AgentSessionOptions, emit: (event: AgentEvent) => void) => Promise<void>,
   overrides: Partial<RuntimeContext> = {},
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-task-tools-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-task-tools-'));
   const context: RuntimeContext = {
     threadId: 'test-' + randomUUID(),
     sessionId: 'test-' + randomUUID(),
@@ -218,7 +218,7 @@ test('a task without a tool list and the main chat see every tool and no limit l
 });
 
 test('a Pi session with a tool list registers only allowed tools and shows them directly', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-task-tools-pi-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-task-tools-pi-'));
   let captured: Parameters<typeof createAgentSession>[0];
   const agent = createPiAgent({
     provider: 'openai',
@@ -275,7 +275,7 @@ test(
   'a tool list given at task start is saved with the task and reaches its turns',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 120_000 },
   async (t) => {
-    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'nod-task-tools-db-')));
+    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'mute-task-tools-db-')));
     const previousDirectory = process.cwd();
     process.chdir(fixtureRoot);
     const suffix = randomUUID().replaceAll('-', '').slice(0, 16);

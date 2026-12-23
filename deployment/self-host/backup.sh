@@ -2,15 +2,15 @@
 set -eu
 cd "$(dirname "$0")"
 umask 077
-[ "${NOD_ENV_FILE:-.env}" = .env ] || { echo 'Backup and restore require the installation .env; unset NOD_ENV_FILE.' >&2; exit 1; }
+[ "${MUTE_ENV_FILE:-.env}" = .env ] || { echo 'Backup and restore require the installation .env; unset MUTE_ENV_FILE.' >&2; exit 1; }
 [ "$#" -eq 1 ] || { echo 'Usage: sh backup.sh /absolute/new-backup-directory' >&2; exit 1; }
 case "$1" in /*) ;; *) echo 'Use an absolute backup path.' >&2; exit 1 ;; esac
 [ -f .env ] || { echo 'This installation has no .env.' >&2; exit 1; }
-if grep -Eq '^[[:space:]]*(export[[:space:]]+)?NOD_ENV_FILE[[:space:]]*=' .env; then
-  echo 'Backup requires the installation .env; remove NOD_ENV_FILE from .env.' >&2
+if grep -Eq '^[[:space:]]*(export[[:space:]]+)?MUTE_ENV_FILE[[:space:]]*=' .env; then
+  echo 'Backup requires the installation .env; remove MUTE_ENV_FILE from .env.' >&2
   exit 1
 fi
-if env | grep -Eq '^(NOD_AUTH_TOKEN|NOD_VAULT_KEY|NOD_POSTGRES_PASSWORD)='; then
+if env | grep -Eq '^(MUTE_AUTH_TOKEN|MUTE_VAULT_KEY|MUTE_POSTGRES_PASSWORD)='; then
   echo 'Keep server secrets in .env and unset shell overrides before backing up.' >&2
   exit 1
 fi

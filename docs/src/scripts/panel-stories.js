@@ -30,7 +30,7 @@ function story(screen) {
 }
 
 export function startPanelStories() {
-  const screens = document.querySelectorAll('.lp-stack .nod-screen');
+  const screens = document.querySelectorAll('.lp-stack .mute-screen');
   if (
     !screens.length ||
     !('IntersectionObserver' in window) ||

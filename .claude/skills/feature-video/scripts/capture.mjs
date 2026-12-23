@@ -51,7 +51,7 @@ function findChrome() {
   throw new Error('No Chrome found. Set CHROME to a Chrome or Chromium binary.');
 }
 
-const vitePort = Number(process.env.NOD_CAPTURE_PORT ?? 4395);
+const vitePort = Number(process.env.MUTE_CAPTURE_PORT ?? 4395);
 const log = join(out, 'api.log');
 writeFileSync(log, '');
 const vite = spawn(
@@ -61,9 +61,9 @@ const vite = spawn(
     cwd: worktree,
     env: {
       ...process.env,
-      NOD_CAPTURE_FIXTURES: fixtures,
-      NOD_CAPTURE_LOG: log,
-      NOD_CAPTURE_PORT: String(vitePort),
+      MUTE_CAPTURE_FIXTURES: fixtures,
+      MUTE_CAPTURE_LOG: log,
+      MUTE_CAPTURE_PORT: String(vitePort),
     },
     stdio: 'ignore',
   },

@@ -1176,18 +1176,18 @@ test('Gmail draft target requires the bound draft and its current message', () =
 test('server configuration refuses remote exposure without a valid token and an exact secure public origin', () => {
   const key = randomBytes(32).toString('base64url');
   for (const environment of [
-    { NOD_HOST: '0.0.0.0' },
-    { NOD_HOST: '::' },
-    { NOD_HOST: '192.0.2.1' },
-    { NOD_PUBLIC_URL: 'https://nod.example' },
-    { NOD_AUTH_TOKEN: '' },
-    { NOD_AUTH_TOKEN: key.slice(1) },
-    { NOD_AUTH_TOKEN: `${key}\n` },
-    { NOD_HOST: 'attacker.example', NOD_AUTH_TOKEN: key },
+    { MUTE_HOST: '0.0.0.0' },
+    { MUTE_HOST: '::' },
+    { MUTE_HOST: '192.0.2.1' },
+    { MUTE_PUBLIC_URL: 'https://nod.example' },
+    { MUTE_AUTH_TOKEN: '' },
+    { MUTE_AUTH_TOKEN: key.slice(1) },
+    { MUTE_AUTH_TOKEN: `${key}\n` },
+    { MUTE_HOST: 'attacker.example', MUTE_AUTH_TOKEN: key },
     ...['0', '-1', '65536', '4310.5', 'not-a-port', ''].map((PORT) => ({ PORT })),
   ])
     assert.throws(() => serverNetwork(environment));
-  for (const NOD_PUBLIC_URL of [
+  for (const MUTE_PUBLIC_URL of [
     '',
     'http://nod.example',
     'http://192.0.2.1:4310',
@@ -1206,42 +1206,42 @@ test('server configuration refuses remote exposure without a valid token and an 
     'https://user:password@nod.example:443',
     'http://nod.example:80',
   ])
-    assert.throws(() => serverNetwork({ NOD_PUBLIC_URL, NOD_AUTH_TOKEN: key }));
+    assert.throws(() => serverNetwork({ MUTE_PUBLIC_URL, MUTE_AUTH_TOKEN: key }));
   const remote = serverNetwork({
     PORT: '8080',
-    NOD_HOST: '0.0.0.0',
-    NOD_PUBLIC_URL: 'https://nod.example:8443/',
-    NOD_AUTH_TOKEN: key,
+    MUTE_HOST: '0.0.0.0',
+    MUTE_PUBLIC_URL: 'https://nod.example:8443/',
+    MUTE_AUTH_TOKEN: key,
   });
   assert.equal(remote.host, '0.0.0.0');
   assert.equal(remote.port, 8080);
   assert.equal(remote.publicOrigin, 'https://nod.example:8443');
   assert.equal(remote.accessOrigin, remote.publicOrigin);
   assert.equal(remote.authToken, key);
-  for (const NOD_PUBLIC_URL of [
+  for (const MUTE_PUBLIC_URL of [
     'http://localhost:4310',
     'http://127.0.0.1:4310',
     'http://[::1]:4310',
   ])
-    assert.equal(serverNetwork({ NOD_PUBLIC_URL }).publicOrigin, NOD_PUBLIC_URL);
-  for (const NOD_PUBLIC_URL of ['https://nod.example:443', 'https://nod.example:443/']) {
-    const defaultPort = serverNetwork({ NOD_PUBLIC_URL, NOD_AUTH_TOKEN: key });
+    assert.equal(serverNetwork({ MUTE_PUBLIC_URL }).publicOrigin, MUTE_PUBLIC_URL);
+  for (const MUTE_PUBLIC_URL of ['https://nod.example:443', 'https://nod.example:443/']) {
+    const defaultPort = serverNetwork({ MUTE_PUBLIC_URL, MUTE_AUTH_TOKEN: key });
     assert.equal(defaultPort.publicOrigin, 'https://nod.example');
     assert.equal(defaultPort.accessOrigin, 'https://nod.example');
   }
-  for (const NOD_PUBLIC_URL of ['http://localhost:80', 'http://127.0.0.1:80', 'http://[::1]:80'])
+  for (const MUTE_PUBLIC_URL of ['http://localhost:80', 'http://127.0.0.1:80', 'http://[::1]:80'])
     assert.equal(
-      serverNetwork({ NOD_PUBLIC_URL }).publicOrigin,
-      NOD_PUBLIC_URL.replace(/:80$/, ''),
+      serverNetwork({ MUTE_PUBLIC_URL }).publicOrigin,
+      MUTE_PUBLIC_URL.replace(/:80$/, ''),
     );
   assert.equal(serverNetwork({}).accessOrigin, undefined);
-  assert.equal(serverNetwork({ NOD_AUTH_TOKEN: key }).accessOrigin, undefined);
-  for (const environment of [{ PORT: '80' }, { PORT: '80', NOD_AUTH_TOKEN: key }]) {
+  assert.equal(serverNetwork({ MUTE_AUTH_TOKEN: key }).accessOrigin, undefined);
+  for (const environment of [{ PORT: '80' }, { PORT: '80', MUTE_AUTH_TOKEN: key }]) {
     const defaultPort = serverNetwork(environment);
     assert.equal(defaultPort.publicOrigin, 'http://localhost');
     assert.equal(defaultPort.accessOrigin, undefined);
   }
-  assert.equal(serverNetwork({ NOD_DESKTOP: 'true', NOD_AUTH_TOKEN: '' }).authToken, undefined);
+  assert.equal(serverNetwork({ MUTE_DESKTOP: 'true', MUTE_AUTH_TOKEN: '' }).authToken, undefined);
 });
 
 test('remote access authenticates cookies and bearer clients only on the configured origin and host', async (t) => {
@@ -1354,7 +1354,7 @@ test('remote access authenticates cookies and bearer clients only on the configu
 
 test('a server token alone keeps every local address and still refuses a foreign Host', async (t) => {
   const key = randomBytes(32).toString('base64url');
-  const network = serverNetwork({ NOD_AUTH_TOKEN: key });
+  const network = serverNetwork({ MUTE_AUTH_TOKEN: key });
   const app = Fastify({ trustProxy: false });
   t.after(() => app.close());
   registerLocalAccess(app, network.port, { key, origin: network.accessOrigin, bearer: true });
@@ -1402,7 +1402,10 @@ test('localhost access requires the owner key and rejects foreign Host, Origin a
     registerLocalAccess(app, 4310, { key });
     app.post('/api/fixture', async () => ({ ok: true }));
     app.get('/api/privacy', async () => ({ content: null }));
-    const settingsPages = ['/settings', '/settings/models', '/settings/apps', '/settings/memory'];
+    // `/settings/apps` was in this list and the page moved to `/apps`: the server stops serving the
+    // old path and the frame already resolves it to not-found. `/settings/rules` is a page that
+    // exists and is served.
+    const settingsPages = ['/settings', '/settings/models', '/settings/rules', '/settings/memory'];
     for (const path of settingsPages) app.get(path, async () => 'nod');
     app.get('/api/settings', async () => ({ private: true }));
     const navigation = {
@@ -1452,7 +1455,7 @@ test('localhost access requires the owner key and rejects foreign Host, Origin a
         cookie: `nod-access-4310=${randomBytes(32).toString('base64url')}`,
       },
       { host: 'localhost:4310', cookie: `nod-access-4311=${key}` },
-      { host: 'localhost:4310', 'x-nod-desktop-token': key },
+      { host: 'localhost:4310', 'x-mute-desktop-token': key },
     ])
       assert.equal(
         (await app.inject({ method: 'POST', url: '/api/fixture', headers })).statusCode,

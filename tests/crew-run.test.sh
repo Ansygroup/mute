@@ -3,7 +3,7 @@
 # /opt/mute/.agents/crews; here the test points at the repository's own folder, which has the same
 # shape: a folder holding content.json.
 D=$(cd "$(dirname "$0")/.." && pwd)
-export NOD_CREWS_DIR="$D/.agents/crews"
+export MUTE_CREWS_DIR="$D/.agents/crews"
 out=$(node "$D/scripts/crew-run.mjs" plan "أخبار التقنية")
 echo "$out" | grep -q 'Crew "content"' || { echo FAIL plan: "$out"; exit 1; }
 echo "$out" | grep -q "3. Reviewer" || { echo FAIL steps: "$out"; exit 1; }

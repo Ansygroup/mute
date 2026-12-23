@@ -1,4 +1,4 @@
-const prefix = 'nod.onboarding.';
+const prefix = 'mute.onboarding.';
 const stepCookie = 'nod_onboarding_step';
 
 export function readStored<T>(key: string): T | undefined {

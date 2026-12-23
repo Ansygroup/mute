@@ -7,7 +7,7 @@ sidebar:
 
 Keep your server configuration and data together, and make a backup before updating Mute.
 
-Run the commands below from your bundle directory or `nod/deployment/self-host` source checkout. If you use the HTTPS profile, include `--profile https` in Compose start, stop, and status commands.
+Run the commands below from your bundle directory or `mute/deployment/self-host` source checkout. If you use the HTTPS profile, include `--profile https` in Compose start, stop, and status commands.
 
 ## Check and stop the server
 
@@ -30,12 +30,12 @@ Start it again with `docker compose up -d --wait`. Don't use `docker compose dow
 
 ## Back up
 
-Wait for active work to finish. Keep your configuration in `.env`, remove shell overrides, and [apply configuration changes](/deploy/configuration/#how-settings-work) before making a backup. Backup and restore refuse `NOD_ENV_FILE` overrides in either the shell or saved configuration; they preserve the installation's `.env` only.
+Wait for active work to finish. Keep your configuration in `.env`, remove shell overrides, and [apply configuration changes](/deploy/configuration/#how-settings-work) before making a backup. Backup and restore refuse `MUTE_ENV_FILE` overrides in either the shell or saved configuration; they preserve the installation's `.env` only.
 
 Choose a new backup directory whose parent already exists:
 
 ```sh title="Terminal"
-sh backup.sh /absolute/path/to/nod-backup-2026-10-23
+sh backup.sh /absolute/path/to/mute-backup-2026-10-23
 ```
 
 The command stops the server, browser, and workspace while it copies data. It resumes only the services that were running beforehand, including if the backup fails.
@@ -68,8 +68,8 @@ Keep the original installation until you have checked the restore. The restore c
    For a source installation, clone Mute into a new folder and check out that commit:
 
    ```sh title="Terminal"
-   git clone https://github.com/Ansygroup/mute.git nod-restored
-   cd nod-restored
+   git clone https://github.com/Ansygroup/mute.git mute-restored
+   cd mute-restored
    git checkout <commit-from-source-commit>
    cd deployment/self-host
    ```
@@ -77,7 +77,7 @@ Keep the original installation until you have checked the restore. The restore c
 2. Restore under a new Compose project name. Don't run `setup.sh` first: the backup supplies the original keys.
 
    ```sh title="Terminal"
-   sh restore.sh /absolute/path/to/nod-backup-2026-10-23 nod-restored
+   sh restore.sh /absolute/path/to/mute-backup-2026-10-23 mute-restored
    ```
 
 3. Review the restored `.env`. Set the new public address if it changed. If the original server still runs on this machine, select another `PORT`.
@@ -112,8 +112,8 @@ A restore returns data to the backup's point in time. It does not undo messages 
 4. From the parent of your installation directory, unpack the new bundle over the existing directory. The bundle doesn't contain `.env` or your data volumes.
 
    ```sh title="Parent of the installation directory"
-   tar -xzf nod-server-linux-<architecture>-<new-commit>.tar.gz
-   cd nod-server-linux-<architecture>
+   tar -xzf mute-server-linux-<architecture>-<new-commit>.tar.gz
+   cd mute-server-linux-<architecture>
    sh install.sh
    ```
 
@@ -160,7 +160,7 @@ Generate a replacement token on the server:
 openssl rand -hex 32
 ```
 
-Replace `NOD_AUTH_TOKEN` in `.env`, then recreate the server:
+Replace `MUTE_AUTH_TOKEN` in `.env`, then recreate the server:
 
 ```sh title="Terminal"
 docker compose up -d --wait server
@@ -168,7 +168,7 @@ docker compose up -d --wait server
 
 Reconnect web and desktop clients with the new token. The previous token no longer grants access. Channel credentials are separate.
 
-Don't replace `NOD_VAULT_KEY` to rotate access. It encrypts saved credentials; changing it without re-encrypting those records makes them unreadable.
+Don't replace `MUTE_VAULT_KEY` to rotate access. It encrypts saved credentials; changing it without re-encrypting those records makes them unreadable.
 
 ## Related resources
 

@@ -194,7 +194,7 @@ export function ScheduleRow({
   ].filter(Boolean);
   const focusQuestion = () =>
     window.dispatchEvent(
-      new CustomEvent('nod:focus-message', { detail: { messageId: questionMessageId } }),
+      new CustomEvent('mute:focus-message', { detail: { messageId: questionMessageId } }),
     );
   return (
     <article
@@ -448,7 +448,7 @@ function ScheduleRunDetail({ run, id }: { run: ScheduleRun; id: string }) {
           className="schedule-run-files"
           onClick={() =>
             window.dispatchEvent(
-              new CustomEvent('nod:focus-message', {
+              new CustomEvent('mute:focus-message', {
                 detail: { messageId: run.attachmentMessageId },
               }),
             )

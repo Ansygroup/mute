@@ -28,16 +28,16 @@ import { runtimeRelease } from '../../desktop/runtime/assets.mjs';
 
 const root = process.cwd();
 const runtimeDirectory = join(root, '.local/desktop-runtime-release');
-const output = process.env.NOD_DESKTOP_OUTPUT || join(root, 'dist/desktop');
-const platform = process.env.NOD_DESKTOP_TARGET || 'darwin-arm64';
+const output = process.env.MUTE_DESKTOP_OUTPUT || join(root, 'dist/desktop');
+const platform = process.env.MUTE_DESKTOP_TARGET || 'darwin-arm64';
 if (!['darwin-arm64', 'darwin-x64'].includes(platform))
   throw new Error('Unsupported Mac release target.');
 const arch = platform.slice(7);
 const sourceRepository = process.env.GITHUB_REPOSITORY;
-const sourceRevision = process.env.NOD_RELEASE_SOURCE || process.env.GITHUB_SHA;
+const sourceRevision = process.env.MUTE_RELEASE_SOURCE || process.env.GITHUB_SHA;
 const releaseRepository = sourceRepository;
 const runtimeRepository = releaseRepository;
-const signingMode = process.env.NOD_SIGNING_MODE || 'self-signed';
+const signingMode = process.env.MUTE_SIGNING_MODE || 'self-signed';
 const shaPattern = /^[a-f0-9]{40}$/;
 const hashPattern = /^[a-f0-9]{64}$/;
 const maximumAssetBytes = 2 * 1024 ** 3;
@@ -167,7 +167,7 @@ async function jsonDownload(url) {
 
 function repositoryName(value) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value))
-    throw new Error('Configure an explicit source repository and NOD_RUNTIME_REPO destination.');
+    throw new Error('Configure an explicit source repository and MUTE_RUNTIME_REPO destination.');
   return value;
 }
 
@@ -183,7 +183,7 @@ function descriptor(value, fingerprint, baseUrl, isPublic) {
     value.archive.bytes <= 0 ||
     value.archive.bytes >= maximumAssetBytes ||
     value.signing?.mode !== signingMode ||
-    value.signing?.certificateSha256 !== process.env.NOD_SIGNING_CERTIFICATE_SHA256 ||
+    value.signing?.certificateSha256 !== process.env.MUTE_SIGNING_CERTIFICATE_SHA256 ||
     (signingMode === 'developer-id' && value.notarization?.status !== 'Accepted') ||
     (value.url !== undefined && (!isPublic || value.url !== `${baseUrl}/${value.archive.file}`))
   )
@@ -224,7 +224,7 @@ async function downloadDescriptor(
 function publishedWindowsRuntime({ latest = false } = {}) {
   const windows = JSON.parse(
     run(process.execPath, ['desktop/scripts/runtime-inputs.mjs'], {
-      env: { ...process.env, NOD_DESKTOP_TARGET: 'win32-x64' },
+      env: { ...process.env, MUTE_DESKTOP_TARGET: 'win32-x64' },
     }),
   ).fingerprint;
   if (!hashPattern.test(windows)) throw new Error('Invalid runtime fingerprint.');
@@ -277,21 +277,21 @@ async function plan() {
       return;
     }
   }
-  if (process.env.NOD_RELEASE_TARGETS === 'all') {
+  if (process.env.MUTE_RELEASE_TARGETS === 'all') {
     const targets = [];
     let first;
     for (const target of ['arm64', 'x64']) {
       const environment = {
         ...process.env,
-        NOD_RELEASE_TARGETS: '',
-        NOD_DESKTOP_TARGET: `darwin-${target}`,
+        MUTE_RELEASE_TARGETS: '',
+        MUTE_DESKTOP_TARGET: `darwin-${target}`,
         GITHUB_OUTPUT: '',
       };
       if (first?.metadata_sha256)
         Object.assign(environment, {
-          NOD_AUTOMATIC_RELEASE: 'false',
-          NOD_RELEASE_PLAN: '.local/desktop-release-plan.json',
-          NOD_RELEASE_PLAN_SHA256: first.metadata_sha256,
+          MUTE_AUTOMATIC_RELEASE: 'false',
+          MUTE_RELEASE_PLAN: '.local/desktop-release-plan.json',
+          MUTE_RELEASE_PLAN_SHA256: first.metadata_sha256,
         });
       const result = JSON.parse(
         run(process.execPath, [fileURLToPath(import.meta.url), 'plan'], { env: environment }),
@@ -331,7 +331,7 @@ async function plan() {
     await outputValues({
       ...first,
       ...windowsRuntime,
-      runtime_refresh: process.env.NOD_RUNTIME_REFRESH || 'local',
+      runtime_refresh: process.env.MUTE_RUNTIME_REFRESH || 'local',
       mac_matrix: JSON.stringify({ include: targets }),
       runtime_matrix: JSON.stringify({
         include: targets.filter((target) => target.runtime_reused !== 'true'),
@@ -340,7 +340,7 @@ async function plan() {
     });
     return;
   }
-  const automatic = process.env.NOD_AUTOMATIC_RELEASE === 'true';
+  const automatic = process.env.MUTE_AUTOMATIC_RELEASE === 'true';
   const release = automatic
     ? automaticRelease(
         root,
@@ -355,8 +355,8 @@ async function plan() {
           .filter(Boolean)
           .map((line) => JSON.parse(line)),
         sourceRepository,
-        releaseHighlights(process.env.NOD_RELEASE_HIGHLIGHTS),
-        process.env.NOD_RELEASE_VIDEO ? JSON.parse(process.env.NOD_RELEASE_VIDEO) : undefined,
+        releaseHighlights(process.env.MUTE_RELEASE_HIGHLIGHTS),
+        process.env.MUTE_RELEASE_VIDEO ? JSON.parse(process.env.MUTE_RELEASE_VIDEO) : undefined,
       )
     : await configuredRelease(root);
   releaseVideo(release);
@@ -550,10 +550,10 @@ async function uploadDraft({ repository, tag, title, notes, marker, files }) {
 }
 
 async function withProvenance(files) {
-  const bundle = process.env.NOD_RELEASE_ATTESTATION;
+  const bundle = process.env.MUTE_RELEASE_ATTESTATION;
   if (!bundle) {
     if (
-      process.env.NOD_PRIVATE_ATTESTATIONS === 'true' ||
+      process.env.MUTE_PRIVATE_ATTESTATIONS === 'true' ||
       api(`repos/${releaseRepository}`)?.private !== true
     )
       throw new Error('Release uploads require build provenance.');
@@ -624,7 +624,7 @@ function publishRelease(repository, tag) {
 }
 
 async function verifyDelivery(tag, version) {
-  const sourceUrl = process.env.NOD_DESKTOP_UPDATE_SOURCE_URL;
+  const sourceUrl = process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL;
   const { createUpdateSource } = await import('../../desktop/main/updates.mjs');
   const get = (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(30_000) });
   const checkPublicAsset = async (url, bytes, name) => {
@@ -711,7 +711,7 @@ async function draftApp({ stageOnly = false } = {}) {
   repositoryName(sourceRepository);
   repositoryName(releaseRepository);
   repositoryName(runtimeRepository);
-  const publish = process.env.NOD_PUBLISH_RELEASE === 'true';
+  const publish = process.env.MUTE_PUBLISH_RELEASE === 'true';
   const prepared = await configuredRelease(root);
   const version = prepared.version;
   const tag = `mute-v${version}`;
@@ -734,12 +734,12 @@ async function draftApp({ stageOnly = false } = {}) {
     metadata.version !== version ||
     metadata.source !== source ||
     metadata.signing?.mode !== signingMode ||
-    metadata.signing?.certificateSha256 !== process.env.NOD_SIGNING_CERTIFICATE_SHA256 ||
+    metadata.signing?.certificateSha256 !== process.env.MUTE_SIGNING_CERTIFICATE_SHA256 ||
     (await hash(join(output, 'signing.cer'))) !== metadata.signing.certificateSha256 ||
     (signingMode === 'developer-id' && metadata.notarized !== true)
   )
     throw new Error('Packaged release metadata does not match the approved source.');
-  if (metadata.updateSourceUrl !== (process.env.NOD_DESKTOP_UPDATE_SOURCE_URL || undefined))
+  if (metadata.updateSourceUrl !== (process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL || undefined))
     throw new Error('The packaged update source does not match the release configuration.');
   if (metadata.updateSourceUrl !== undefined) {
     if (typeof metadata.updateSourceUrl !== 'string' || !URL.canParse(metadata.updateSourceUrl))
@@ -780,7 +780,7 @@ async function draftApp({ stageOnly = false } = {}) {
   if (!/^mute-v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(runtimeTag))
     throw new Error('The runtime must belong to a Mute version release.');
   const baseUrl = `https://github.com/${runtimeRepository}/releases/download/${runtimeTag}`;
-  descriptor(runtime, process.env.NOD_EXPECTED_RUNTIME_FINGERPRINT, baseUrl, !runtimeRepo.private);
+  descriptor(runtime, process.env.MUTE_EXPECTED_RUNTIME_FINGERPRINT, baseUrl, !runtimeRepo.private);
   const runtimeFiles = [];
   if (runtimeTag === tag) {
     const archive = join(runtimeDirectory, arch, runtime.archive.file);
@@ -933,8 +933,8 @@ async function windowsRuntime(fingerprint, manifest, archive, asset) {
 }
 
 async function reuseWindowsRuntime() {
-  const tag = process.env.NOD_WINDOWS_RUNTIME_TAG;
-  const fingerprint = process.env.NOD_WINDOWS_RUNTIME_FINGERPRINT;
+  const tag = process.env.MUTE_WINDOWS_RUNTIME_TAG;
+  const fingerprint = process.env.MUTE_WINDOWS_RUNTIME_FINGERPRINT;
   const assets = join(root, '.local/windows-runtime-assets');
   const name = `runtime-win32-x64-${fingerprint}.json`;
   const release = /^mute-v/.test(tag || '') && releaseByTag(releaseRepository, tag);
@@ -986,10 +986,10 @@ async function draftAll({ stageOnly = false } = {}) {
     run(process.execPath, ['desktop/scripts/runtime-inputs.mjs'], {
       env: {
         ...process.env,
-        NOD_DESKTOP_TARGET: 'linux-x64',
-        NOD_SIGNING_MODE: '',
-        NOD_SIGNING_IDENTITY: '',
-        NOD_SIGNING_CERTIFICATE_SHA256: '',
+        MUTE_DESKTOP_TARGET: 'linux-x64',
+        MUTE_SIGNING_MODE: '',
+        MUTE_SIGNING_IDENTITY: '',
+        MUTE_SIGNING_CERTIFICATE_SHA256: '',
       },
     }),
   );
@@ -1019,7 +1019,7 @@ async function draftAll({ stageOnly = false } = {}) {
     metadata.version !== version ||
     metadata.source !== source ||
     metadata.platform !== 'win32-x64' ||
-    metadata.updateSourceUrl !== (process.env.NOD_DESKTOP_UPDATE_SOURCE_URL || undefined) ||
+    metadata.updateSourceUrl !== (process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL || undefined) ||
     metadata.signing?.mode !== 'artifact-signing' ||
     [
       'installed',
@@ -1055,7 +1055,7 @@ async function draftAll({ stageOnly = false } = {}) {
     throw new Error('The Windows checksums do not match.');
   const windowsFingerprint = JSON.parse(
     run(process.execPath, ['desktop/scripts/runtime-inputs.mjs'], {
-      env: { ...process.env, NOD_DESKTOP_TARGET: 'win32-x64' },
+      env: { ...process.env, MUTE_DESKTOP_TARGET: 'win32-x64' },
     }),
   ).fingerprint;
   const windowsManifest = join(windows, `runtime-win32-x64-${windowsFingerprint}.json`);
@@ -1069,14 +1069,14 @@ async function draftAll({ stageOnly = false } = {}) {
   for (const target of ['arm64', 'x64']) {
     const environment = {
       ...process.env,
-      NOD_DESKTOP_TARGET: `darwin-${target}`,
-      NOD_DESKTOP_OUTPUT: join(root, `dist/desktop/${target}`),
+      MUTE_DESKTOP_TARGET: `darwin-${target}`,
+      MUTE_DESKTOP_OUTPUT: join(root, `dist/desktop/${target}`),
       GITHUB_OUTPUT: '',
     };
     const inputs = JSON.parse(
       run(process.execPath, ['desktop/scripts/runtime-inputs.mjs'], { env: environment }),
     );
-    environment.NOD_EXPECTED_RUNTIME_FINGERPRINT = inputs.fingerprint;
+    environment.MUTE_EXPECTED_RUNTIME_FINGERPRINT = inputs.fingerprint;
     const files = JSON.parse(
       run(process.execPath, [fileURLToPath(import.meta.url), 'stage'], { env: environment }),
     );
@@ -1088,7 +1088,7 @@ async function draftAll({ stageOnly = false } = {}) {
       appFiles.set(name, file);
     }
     const app = JSON.parse(
-      await readFile(join(environment.NOD_DESKTOP_OUTPUT, 'release.json'), 'utf8'),
+      await readFile(join(environment.MUTE_DESKTOP_OUTPUT, 'release.json'), 'utf8'),
     );
     appAssets.push(app.disk, app.update);
   }
@@ -1178,8 +1178,8 @@ async function draftAll({ stageOnly = false } = {}) {
     linuxRuntime.archive,
     linux.bundle,
   ]);
-  if (process.env.NOD_PUBLISH_RELEASE === 'true') {
-    requireUpdateSourceVisibility(process.env.NOD_DESKTOP_UPDATE_SOURCE_URL);
+  if (process.env.MUTE_PUBLISH_RELEASE === 'true') {
+    requireUpdateSourceVisibility(process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL);
     publishRelease(releaseRepository, tag);
     await verifyDelivery(tag, version);
     release = releaseByTag(releaseRepository, tag);

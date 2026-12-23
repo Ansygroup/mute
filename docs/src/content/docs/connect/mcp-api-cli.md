@@ -31,7 +31,7 @@ If n8n doesn't answer, turn on MCP access in n8n under **Settings**, **Instance-
 
 The address can be on Mute's computer or its local network, such as a self-hosted n8n. Inside Docker, `localhost` refers to Mute's container. Only an address you enter or confirm yourself can be local, never one the model proposes. Mute sends that connection's requests and its token only to that address. Browser sign-in can also use a sign-in service at another address when that address is public and uses HTTPS on the standard port. `localhost` and `127.0.0.1` count as the same address when the port matches, because n8n can name itself either way.
 
-Mute loads n8n's tools only when a task needs them and follows n8n's own guide for its tools, plus a short [n8n task guide](/how-it-works/skills/). It writes workflow code to a file in its workspace, checks it with n8n, then creates and tests the workflow with sample data before it reports back. A test doesn't run the steps that send or write to another service, so Mute checks the data each of those steps would have sent. Each n8n action goes through the [trust check](/trust/approvals/), like every app action. See [Build with n8n](/use/n8n/) for what to ask.
+Mute loads n8n's tools only when a task needs them and follows n8n's own guide for its tools, plus a short [n8n task guide](/how-it-works/skills/). It writes workflow code to a file in its workspace, checks it with n8n, then creates and tests the workflow with sample data before it reports back. A test doesn't run the steps that send or write to another service, so Mute checks the data each of those steps would have sent. Each n8n action goes through the [trust check](/trust/approvals/), like every app action.
 
 ## Connect another service
 
@@ -49,7 +49,7 @@ A failed tool request keeps the server's status and reason. Mute does not retry 
 
 Ask Mute to connect a service it can't find in the app catalog. Mute proposes a way in, called an access path, and sends you a link to a private setup page. There, you paste a token or sign in. The model never sees the token.
 
-| Access path | What Mute calls                                                 | How it signs in                                    |
+| Access path | What Mute calls                                                | How it signs in                                    |
 | ----------- | -------------------------------------------------------------- | -------------------------------------------------- |
 | MCP server  | Tools on a public HTTPS MCP server, or a private one you enter | A token in a header, or OAuth sign-in              |
 | HTTP API    | A method and path on the API                                   | A token in a header, or OAuth sign-in              |

@@ -1104,6 +1104,7 @@ test('decision baselines bind only the validator revisions their source invokes'
       () => decisionAuthorization(current, validators, loaded),
       /Unsupported Trust .* validator revision/,
     );
+  // The validator runs in its own vm realm, where instanceof Error is false for the error it throws.
   assert.throws(
     () =>
       decisionAuthorization(
@@ -1113,7 +1114,8 @@ test('decision baselines bind only the validator revisions their source invokes'
       ),
     (error: unknown) =>
       error instanceof Error &&
-      error.message === 'Unsupported Trust basis validator revision.' &&
+      error.message.startsWith('Unsupported Trust basis validator revision') &&
+      error.message.includes('Fixture validator failure.') &&
       String(error.cause).includes('Fixture validator failure.'),
   );
   for (const source of [

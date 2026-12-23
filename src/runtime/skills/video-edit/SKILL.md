@@ -25,7 +25,7 @@ The command never touches the network. Get the source first:
 
 Scratch files go in the output folder, not /tmp (it is a 512 MB memory disk), and are deleted when the run ends.
 
-Disk is the real limit, and the number is an estimate, not a measurement: there is no per-task disk limit in the container, the workspace is on the host disk, so the bound is the host's free space. A run needs the source, one re-encode of it and the output, and a captioned run re-encodes twice, so allow about 3x the source size. A 60 minute 1080p clip is roughly 2.4 GB of source and about 7 GB at the peak (based on a 40 MB, 60 s test clip; real footage differs). Run `nod-ready` before a long source: it prints the free space for the workspace and the home folder, and warns when less than 512 MB is free. To share the result, call share_file on `edited.mp4`; a file over the chat limit needs a shorter cut.
+Disk is the real limit, and the number is an estimate, not a measurement: there is no per-task disk limit in the container, the workspace is on the host disk, so the bound is the host's free space. A run needs the source, one re-encode of it and the output, and a captioned run re-encodes twice, so allow about 3x the source size. A 60 minute 1080p clip is roughly 2.4 GB of source and about 7 GB at the peak (based on a 40 MB, 60 s test clip; real footage differs). Run `mute-ready` before a long source: it prints the free space for the workspace and the home folder, and warns when less than 512 MB is free. To share the result, call share_file on `edited.mp4`; a file over the chat limit needs a shorter cut.
 
 There is no motion graphics, music or sound effects step. Captions use the Noto Sans Arabic font, which also covers Latin text.
 

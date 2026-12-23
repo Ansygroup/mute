@@ -93,7 +93,7 @@ async function prepareDatabase(
     throw new Error('The local .env file must be a regular private file.');
   }
   const saved = parseEnv(source);
-  const configured = environment.NOD_POSTGRES_PASSWORD || saved.NOD_POSTGRES_PASSWORD;
+  const configured = environment.MUTE_POSTGRES_PASSWORD || saved.MUTE_POSTGRES_PASSWORD;
   if (configured && !/^[A-Za-z0-9_-]{43,128}$/.test(configured))
     throw new Error(
       'The local PostgreSQL password must contain at least 43 safe random characters.',
@@ -108,7 +108,7 @@ async function prepareDatabase(
     if (serverUrl.searchParams.has('password')) serverUrl.searchParams.set('password', password);
   }
   const serverDatabaseUrl = local ? serverUrl.href : currentUrl!;
-  let next = replaceSetting(source, 'NOD_POSTGRES_PASSWORD', password);
+  let next = replaceSetting(source, 'MUTE_POSTGRES_PASSWORD', password);
   if (local) next = replaceSetting(next, 'DATABASE_URL', serverDatabaseUrl);
   if (next !== source) {
     const temporary = join(directory, `.env.${randomUUID()}.tmp`);
@@ -211,7 +211,7 @@ export function localDatabaseEnvironment(
 ): NodeJS.ProcessEnv {
   return {
     ...environment,
-    NOD_POSTGRES_PASSWORD: database.password,
+    MUTE_POSTGRES_PASSWORD: database.password,
     DATABASE_URL: database.serverDatabaseUrl,
   };
 }

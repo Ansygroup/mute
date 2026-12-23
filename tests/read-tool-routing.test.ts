@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 import { briefDeclaration } from '../src/shared/tool-declaration.ts';
 
 const turn = {
@@ -24,7 +24,7 @@ const turn = {
 // Measured 2026-12-09: with workspace_read declared, a free-tier turn still asked for bash.
 // The brief declaration keeps only the first sentence, so that sentence carries the route.
 test('the brief declaration of the file reader says to use it instead of bash', () => {
-  const tool = nodTools(turn).find((item) => item.name === 'workspace_read');
+  const tool = muteTools(turn).find((item) => item.name === 'workspace_read');
   assert.ok(tool);
   const brief = briefDeclaration(tool as { description?: string; parameters?: unknown });
   assert.match(brief.description ?? '', /instead of bash/);

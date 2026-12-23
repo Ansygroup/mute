@@ -49,8 +49,17 @@ for (const file of await files(sourceRoot)) {
         const target = relative(sourceRoot, resolve(dirname(file), dependency))
           .replaceAll('\\', '/')
           .split('/')[0];
+        // The frame is the browser layer beside web, not a part of it: it has its own
+        // root, its own tokens and its own primitives, and the shell it replaces was
+        // inside web only because web was the only browser layer there was. So it gets
+        // the same entry web gets and nothing more. It reads shared, which is the leaf
+        // every layer may read, and its own modules. Neither UI layer may import the
+        // other, and this map enforces that by leaving each one out of the other's list.
+        // The frame is inside this rule, not outside it; the map simply had no entry for
+        // the layer the frame occupies.
         const allowed = {
           web: ['web', 'shared'],
+          frame: ['frame', 'shared'],
           shared: ['shared'],
           ports: ['ports', 'shared'],
           runtime: ['runtime', 'ports', 'shared'],
@@ -73,7 +82,7 @@ for (const file of await files(sourceRoot)) {
     if (
       ts.isPropertyAccessExpression(node) &&
       node.getText(source) === 'process.env' &&
-      ['runtime', 'ports', 'shared', 'web'].includes(layer)
+      ['runtime', 'ports', 'shared', 'web', 'frame'].includes(layer)
     )
       problem('Environment configuration belongs in server composition.');
     ts.forEachChild(node, inspect);

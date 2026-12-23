@@ -173,11 +173,11 @@ test(
         space: async (bytes) => {
           needed = bytes;
           throw Object.assign(new Error('Synthetic disk is full.'), {
-            code: 'NOD_DATABASE_STORAGE_FULL',
+            code: 'MUTE_DATABASE_STORAGE_FULL',
           });
         },
       }),
-      { code: 'NOD_DATABASE_STORAGE_FULL' },
+      { code: 'MUTE_DATABASE_STORAGE_FULL' },
     );
     assert.ok(needed > 0);
     assert.deepEqual(await tables(await open(broken)), []);

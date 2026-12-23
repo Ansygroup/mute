@@ -10,7 +10,10 @@ import pg from 'pg';
 import { createChannelSettings } from '../src/server/channel-settings.ts';
 import { createChannelSessionStore } from '../src/server/channel-session.ts';
 import { createChatSdkSetupVerifier } from '../src/providers/chat-sdk/settings.ts';
-import { createWhatsAppLinkedTransport, nodMessageId } from '../src/providers/chat-sdk/whatsapp.ts';
+import {
+  createWhatsAppLinkedTransport,
+  muteMessageId,
+} from '../src/providers/chat-sdk/whatsapp.ts';
 import type { ApplicationAdapters } from '../src/server/composition.ts';
 import type { MessagingTransport } from '../src/ports/messaging.ts';
 import type { SpeechProvider } from '../src/ports/speech.ts';
@@ -576,14 +579,14 @@ test(
         import { randomUUID } from 'node:crypto';
         import { setTimeout as delay } from 'node:timers/promises';
         const repo = process.cwd();
-        const schema = process.env.NOD_TEST_STARTUP_SCHEMA;
-        const bossSchema = process.env.NOD_TEST_STARTUP_BOSS;
+        const schema = process.env.MUTE_TEST_STARTUP_SCHEMA;
+        const bossSchema = process.env.MUTE_TEST_STARTUP_BOSS;
         const url = new URL(process.env.TEST_DATABASE_URL);
         url.searchParams.set('options', '-c search_path=' + schema);
         process.env.DATABASE_URL = url.href;
         process.env.PGBOSS_SCHEMA = bossSchema;
-        const data = process.env.NOD_TEST_STARTUP_ROOT;
-        process.env.NOD_DATA_ROOT = data;
+        const data = process.env.MUTE_TEST_STARTUP_ROOT;
+        process.env.MUTE_DATA_ROOT = data;
         globalThis.fetch = async () => { throw new Error('This check must not call an outside service.'); };
         const { createApplication } = await import(repo + '/src/server/composition.ts');
         const { pool, initializeDatabase } = await import(repo + '/src/server/db.ts');
@@ -668,9 +671,9 @@ test(
         env: {
           DOTENV_CONFIG_PATH: '/dev/null',
           TEST_DATABASE_URL: process.env.TEST_DATABASE_URL,
-          NOD_TEST_STARTUP_SCHEMA: schema,
-          NOD_TEST_STARTUP_BOSS: bossSchema,
-          NOD_TEST_STARTUP_ROOT: data,
+          MUTE_TEST_STARTUP_SCHEMA: schema,
+          MUTE_TEST_STARTUP_BOSS: bossSchema,
+          MUTE_TEST_STARTUP_ROOT: data,
         },
       },
     );
@@ -703,7 +706,7 @@ test(
         process.env.DATABASE_URL = url.href;
         process.env.PGBOSS_SCHEMA = bossSchema;
         const data = await mkdtemp(join(tmpdir(), 'nod-voice-selection-'));
-        process.env.NOD_DATA_ROOT = data;
+        process.env.MUTE_DATA_ROOT = data;
         const { createApplication } = await import(repo + '/src/server/composition.ts');
         const { pool } = await import(repo + '/src/server/db.ts');
         const { port } = await import(repo + '/src/server/config.ts');
@@ -821,13 +824,13 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
     process.env.PGBOSS_SCHEMA = bossSchema;
-    process.env.NOD_DATA_ROOT = join(objects, 'runtime');
+    process.env.MUTE_DATA_ROOT = join(objects, 'runtime');
     const authToken = randomBytes(32).toString('base64url');
-    const previousAuthToken = process.env.NOD_AUTH_TOKEN;
-    process.env.NOD_AUTH_TOKEN = authToken;
+    const previousAuthToken = process.env.MUTE_AUTH_TOKEN;
+    process.env.MUTE_AUTH_TOKEN = authToken;
     t.after(() => {
-      if (previousAuthToken === undefined) delete process.env.NOD_AUTH_TOKEN;
-      else process.env.NOD_AUTH_TOKEN = previousAuthToken;
+      if (previousAuthToken === undefined) delete process.env.MUTE_AUTH_TOKEN;
+      else process.env.MUTE_AUTH_TOKEN = previousAuthToken;
     });
     const { pool, initializeDatabase } = await import('../src/server/db.ts');
     await initializeDatabase();
@@ -929,7 +932,7 @@ test(
       ] as const) {
         const adapters = createDefaultAdapters({
           ...environment,
-          NOD_VAULT_KEY: key.toString('base64'),
+          MUTE_VAULT_KEY: key.toString('base64'),
         });
         await adapters.models!.initialize();
         const speech = createSpeech(adapters.speech);
@@ -953,7 +956,7 @@ test(
       const localChoice = createDefaultAdapters({
         OPENAI_API_KEY: 'fixture-openai',
         OPENROUTER_API_KEY: 'fixture-router',
-        NOD_VAULT_KEY: key.toString('base64'),
+        MUTE_VAULT_KEY: key.toString('base64'),
       });
       await localChoice.models!.initialize();
       localChoice.models!.setRequestBudget(async () => async () => {});
@@ -1039,7 +1042,7 @@ test(
       const reconnect = createDefaultAdapters({
         OPENAI_API_KEY: 'fixture-rejected',
         OPENROUTER_API_KEY: 'fixture-router',
-        NOD_VAULT_KEY: key.toString('base64'),
+        MUTE_VAULT_KEY: key.toString('base64'),
       });
       try {
         await reconnect.models!.initialize();
@@ -1067,19 +1070,37 @@ test(
             : { OPENROUTER_API_KEY: 'fixture-rejected' };
         const unavailable = createDefaultAdapters({
           ...environment,
-          NOD_VAULT_KEY: key.toString('base64'),
+          MUTE_VAULT_KEY: key.toString('base64'),
         });
+        const localProvider = unavailable.localSpeech as typeof unavailable.localSpeech &
+          SpeechProvider & { transcribe: NonNullable<SpeechProvider['transcribe']> };
+        let localCalls = 0;
+        const localTranscribe = t.mock.method(
+          localProvider,
+          'transcribe',
+          async (recording: Parameters<NonNullable<SpeechProvider['transcribe']>>[0]) => {
+            localCalls++;
+            assert.deepEqual(recording, audio);
+            return 'Synthetic local transcription';
+          },
+        );
         try {
           await unavailable.models!.initialize();
-          // A rejected key no longer leaves the app unable to speak: the local
-          // Voice reads the reply without any provider. What a rejected key does
-          // Take away is transcription.
+          // A rejected key no longer leaves the app unable to speak, and it no longer
+          // Takes dictation away either: with no usable provider the on-device model is
+          // What transcribes, and it does it on this machine. The refused provider is
+          // Not asked, which is what the unchanged request count shows.
           assert.equal(unavailable.speech.configured, true);
-          assert.equal(unavailable.speech.transcriptionConfigured, false);
+          assert.equal(unavailable.localSpeech!.transcriptionConfigured, true);
           const before = requests.length;
-          await assert.rejects(createSpeech(unavailable.speech).transcribe(audio));
+          assert.equal(
+            await createSpeech(unavailable.speech).transcribe(audio),
+            'Synthetic local transcription',
+          );
+          assert.equal(localCalls, 1);
           assert.equal(requests.length, before);
         } finally {
+          localTranscribe.mock.restore();
           await unavailable.localSpeech!.close();
           await unavailable.models!.close();
         }
@@ -1087,7 +1108,7 @@ test(
           ...(provider === 'openai'
             ? { OPENAI_API_KEY: 'fixture-openai' }
             : { OPENROUTER_API_KEY: 'fixture-router' }),
-          NOD_VAULT_KEY: key.toString('base64'),
+          MUTE_VAULT_KEY: key.toString('base64'),
         });
         let connection: string | undefined;
         try {
@@ -1146,7 +1167,7 @@ test(
         });
       },
     );
-    const savedSpeech = createDefaultAdapters({ NOD_VAULT_KEY: key.toString('base64') });
+    const savedSpeech = createDefaultAdapters({ MUTE_VAULT_KEY: key.toString('base64') });
     const { createPreferencesStore } = await import('../src/server/preferences.ts');
     const speechPreferences = createPreferencesStore(pool, ownerId);
     let directConnection: string | undefined;
@@ -1159,7 +1180,7 @@ test(
       await speechPreferences.update({ speechVoice: 'elevenlabs-direct:fixture_persisted_voice' });
       await savedSpeech.models!.close();
       for (const explicit of [true, false]) {
-        const restarted = createDefaultAdapters({ NOD_VAULT_KEY: key.toString('base64') });
+        const restarted = createDefaultAdapters({ MUTE_VAULT_KEY: key.toString('base64') });
         try {
           const beforeRestart = directRequests.length;
           await restarted.models!.initialize();
@@ -1980,7 +2001,7 @@ test(
           [lid],
         );
         assert.ok(whatsappReplies.every((item) => item.jid === lid));
-        const sentBeforeRelink = nodMessageId();
+        const sentBeforeRelink = muteMessageId();
         await pool.query(
           `UPDATE channel_outbox SET provider_message_ids=provider_message_ids||$2::text
            WHERE $1=ANY(provider_message_ids)`,
@@ -1993,7 +2014,7 @@ test(
         whatsapp.emit('messages.upsert', {
           type: 'notify',
           messages: [
-            quoting('quotes-other-nod', nodMessageId()),
+            quoting('quotes-other-nod', muteMessageId()),
             quoting('quotes-earlier-reply', sentBeforeRelink),
             quoting('quotes-reply', replied[0].id),
           ],

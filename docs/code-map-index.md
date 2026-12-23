@@ -39,7 +39,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/composition.ts` — the only place that picks providers and builds services and routes. Ask: which provider is selected, and where services are wired? §1
 - `src/server/db.ts` — the pool and the schema. Ask: which table holds a fact? §1
 - `src/server/env.ts` — the one place a process applies the environment namespace, before any setting is read. Ask: which name does a setting answer to? §1
-- `src/shared/env-namespace.mjs` — `MUTE_*` and `NOD_*` as two names for one setting, the supported one winning, one warning per old name. Ask: does `MUTE_VAULT_KEY` set what `NOD_VAULT_KEY` did? §1
+- `src/shared/env-namespace.mjs` — `MUTE_*` and `NOD_*` as two names for one setting, the supported one winning, one warning per old name. Ask: does `MUTE_VAULT_KEY` set what `MUTE_VAULT_KEY` did? §1
 - `src/server/app.ts` — the Fastify app under /api. Ask: where a route lives? §2
 - `src/server/access.ts` — owner key, bootstrap and exempt paths. Ask: how a request is authenticated? §2
 - `src/server/thread.ts` — the turn loop: queue, lease, drain, cancel. Ask: what happens to a message after it arrives? §3
@@ -52,6 +52,7 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/runtime/document-text.ts` — extracts a PDF or Word file text before the request is built. Ask: how a document reaches the model? §4
 - `src/runtime/page-text.ts` — reads up to two public links from the message before the request is built. Ask: how a linked page reaches the model on a tool-less turn? §3
 - `src/runtime/skills/VENDOR.json` — source, upstream commit and folder hash for every vendored skill. Ask: where did this guide come from, and has it drifted? §4
+- `src/runtime/skills/overnight-metric/SKILL.md` — the loop that improves one measured number overnight: one change per commit on its own branch, kept only when the command's number improves. Ask: how does Mute improve a number while the owner sleeps? §6
 - `src/shared/skill-hash.ts` — the published skills-lock-v2 content hash over a skill folder. Ask: how is a skill folder hashed? §4
 - `src/shared/html-text.ts` — the markup-to-text rules: article over body, nav and footer dropped. Ask: what counts as a page's text? §3
 - `src/providers/public-web/page.ts` — fetches one public page as markup over the guarded preview transport. Ask: how is a page fetched without a key or a browser? §3
@@ -79,6 +80,8 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/shared/provider-wait.ts` — the wait a provider names, and whether a retry may ignore it. Ask: why a retry did not happen? §7
 - `src/shared/provider-limit.ts` — the last provider refusal, so a turn can name it. Ask: why the owner was told a rate limit, not the cap? §7
 - `src/shared/turn-budget.ts` — the counter that makes the call cap true, spent on every attempt. Ask: how many model calls a turn has made? §7
+- `src/shared/job-budget.ts` — the pure decision for a saved job's calls, and the error that names the limit. Ask: how many model calls may this job still make, and which limit stopped it? §7
+- `src/server/job-calls.ts` — the count and the reservation for a job's calls, in one statement. Ask: has this job's call been reserved, and what has it spent? §7
 - `src/shared/request-priority.ts` — the answer lane and the internal lane. Ask: why internal work waited behind the answer? §7
 - `src/server/browser-live.ts` — the browser frame stream. Ask: what the owner sees live? §8
 - `src/providers/container-browser` — drives Chromium in its own container. Ask: how the browser is controlled? §8
@@ -120,3 +123,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/providers/local-voice/jarvis/loop.ts` — the hands-free turn: VAD opens it, a silence window closes it, speech to text runs early inside that window. Ask: how long is the silence before Mute answers? §33
 - `skills/explainer-video/` — a vendored renderer that draws an explainer video from code, with its measured cost per rendered minute. Ask: how is a video made without a model call? §36
 - `src/server/versions.ts` — the immutable copy per version and the `current` pointer that moves by one rename. Ask: what is the owner running, and how does a rollback work? §35
+- `src/providers/local-voice/jarvis/stt-worker.mjs` — the recogniser in a worker thread, so a decode cannot stall the turn. Ask: why is speech to text not on the main thread? §41

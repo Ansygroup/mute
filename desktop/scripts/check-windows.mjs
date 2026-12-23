@@ -33,7 +33,7 @@ const receipt = { installed: false, signatures: false, engine: false, wsl: false
 const environment = {
   ...windowsEnvironment(),
   ELECTRON_RUN_AS_NODE: '1',
-  NOD_VAULT_KEY: randomBytes(32).toString('base64'),
+  MUTE_VAULT_KEY: randomBytes(32).toString('base64'),
 };
 try {
   console.log('Checking that installation preserves other files.');
@@ -57,7 +57,7 @@ try {
   const engine = join(installation, 'resources/engine');
   const archive = join(engine, 'windows-runtime/guest.tar.gz');
   await assert.rejects(stat(archive), { code: 'ENOENT' });
-  if (process.env.NOD_RELEASE_BUILD === 'true') {
+  if (process.env.MUTE_RELEASE_BUILD === 'true') {
     console.log('Checking the n8n GmbH signatures.');
     const files = [join(output, WINDOWS_INSTALLER_FILE), ...(await windowsCodeFiles(installation))];
     assert.ok(files.includes(application) && files.includes(join(installation, 'Uninstall.exe')));
@@ -126,7 +126,7 @@ if (process.env.WORKSPACE_CONTAINER) {
     await provider.dispose();
   }
   const { createContainerBrowserComputer } = await import('./src/providers/container-browser/index.ts');
-  const browser = createContainerBrowserComputer({ dataRoot: process.env.NOD_DATA_ROOT, container: process.env.BROWSER_CONTAINER });
+  const browser = createContainerBrowserComputer({ dataRoot: process.env.MUTE_DATA_ROOT, container: process.env.BROWSER_CONTAINER });
   try {
     const page = await browser.act(id, { action: 'open', url: 'https://example.com' }, AbortSignal.timeout(60_000));
     assert.equal(new URL(page.url).hostname, 'example.com');
@@ -141,12 +141,12 @@ if (process.env.WORKSPACE_CONTAINER) {
   const port = listener.address().port;
   await new Promise((accept) => listener.close(accept));
   const token = randomBytes(32).toString('base64url');
-  Object.assign(process.env, { NODE_ENV: 'production', PORT: String(port), NOD_DESKTOP: 'true', NOD_DESKTOP_OWNER_ID: '60000000-0000-4000-8000-000000000001', NOD_DESKTOP_AUTH_TOKEN: token, NOD_WEB_ROOT: resolve('dist/web'), NOD_ANALYTICS_ENABLED: 'false' });
+  Object.assign(process.env, { NODE_ENV: 'production', PORT: String(port), MUTE_DESKTOP: 'true', MUTE_DESKTOP_OWNER_ID: '60000000-0000-4000-8000-000000000001', MUTE_DESKTOP_AUTH_TOKEN: token, MUTE_WEB_ROOT: resolve('dist/web'), MUTE_ANALYTICS_ENABLED: 'false' });
   const { default: pg } = await import('pg');
   const database = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await database.connect();
   try {
-    if (!process.env.NOD_WINDOWS_REOPEN) {
+    if (!process.env.MUTE_WINDOWS_REOPEN) {
       await database.query('CREATE TABLE windows_check (value integer NOT NULL)');
       await database.query('INSERT INTO windows_check VALUES (42)');
     }
@@ -161,7 +161,7 @@ if (process.env.WORKSPACE_CONTAINER) {
   const origin = 'http://127.0.0.1:' + port;
   const denied = await fetch(origin + '/api/configuration');
   assert.equal(denied.status, 401);
-  const headers = { 'x-nod-desktop-token': token };
+  const headers = { 'x-mute-desktop-token': token };
   const response = await fetch(origin + '/api/configuration', { headers });
   assert.equal(response.status, 200);
   assert.equal((await response.json()).llmReady, false);
@@ -206,7 +206,7 @@ if (process.env.WORKSPACE_CONTAINER) {
         ),
         (error) => {
           console.log(error.message);
-          assert.equal(error.code, 'NOD_WSL_REQUIRED');
+          assert.equal(error.code, 'MUTE_WSL_REQUIRED');
           assert.equal(error.step, 'wsl');
           assert.equal(error.wslCode, 'ERROR_SERVICE_DISABLED');
           assert.equal(error.message.includes('\0'), false);
@@ -248,7 +248,7 @@ if (process.env.WORKSPACE_CONTAINER) {
     const computerEnvironment = () => ({
       ...environment,
       ...prepared.environment,
-      NOD_DATA_ROOT: profile,
+      MUTE_DATA_ROOT: profile,
       WORKSPACE_CONTAINER: names.workspace,
       BROWSER_CONTAINER: names.browser,
       DATABASE_URL: database.url,
@@ -262,9 +262,9 @@ if (process.env.WORKSPACE_CONTAINER) {
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          `$ErrorActionPreference = 'Stop'; $key = '${otherRegistration}'; New-Item -Path $key -Force | Out-Null; Set-ItemProperty -Path $key -Name DistributionName -Value '${otherDistribution}'; Set-ItemProperty -Path $key -Name BasePath -Value $env:NOD_OCCUPIED_LOCATION; Set-ItemProperty -Path $key -Name State -Value 1 -Type DWord; Set-ItemProperty -Path $key -Name Version -Value 2 -Type DWord; Set-ItemProperty -Path $key -Name DefaultUid -Value 0 -Type DWord; Set-ItemProperty -Path $key -Name Flags -Value 15 -Type DWord`,
+          `$ErrorActionPreference = 'Stop'; $key = '${otherRegistration}'; New-Item -Path $key -Force | Out-Null; Set-ItemProperty -Path $key -Name DistributionName -Value '${otherDistribution}'; Set-ItemProperty -Path $key -Name BasePath -Value $env:MUTE_OCCUPIED_LOCATION; Set-ItemProperty -Path $key -Name State -Value 1 -Type DWord; Set-ItemProperty -Path $key -Name Version -Value 2 -Type DWord; Set-ItemProperty -Path $key -Name DefaultUid -Value 0 -Type DWord; Set-ItemProperty -Path $key -Name Flags -Value 15 -Type DWord`,
         ],
-        { env: { ...process.env, NOD_OCCUPIED_LOCATION: occupied } },
+        { env: { ...process.env, MUTE_OCCUPIED_LOCATION: occupied } },
       );
       await run(
         system('WindowsPowerShell/v1.0/powershell.exe'),
@@ -272,9 +272,9 @@ if (process.env.WORKSPACE_CONTAINER) {
           '-NoProfile',
           '-NonInteractive',
           '-Command',
-          `$ErrorActionPreference = 'Stop'; $key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{${randomUUID()}}'; New-Item -Path $key -Force | Out-Null; Set-ItemProperty -Path $key -Name DistributionName -Value '${distribution}'; Set-ItemProperty -Path $key -Name BasePath -Value $env:NOD_HALF_INSTALLED; Set-ItemProperty -Path $key -Name State -Value 3 -Type DWord; Set-ItemProperty -Path $key -Name Version -Value 2 -Type DWord; Set-ItemProperty -Path $key -Name DefaultUid -Value 0 -Type DWord; Set-ItemProperty -Path $key -Name Flags -Value 15 -Type DWord`,
+          `$ErrorActionPreference = 'Stop'; $key = 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss\\{${randomUUID()}}'; New-Item -Path $key -Force | Out-Null; Set-ItemProperty -Path $key -Name DistributionName -Value '${distribution}'; Set-ItemProperty -Path $key -Name BasePath -Value $env:MUTE_HALF_INSTALLED; Set-ItemProperty -Path $key -Name State -Value 3 -Type DWord; Set-ItemProperty -Path $key -Name Version -Value 2 -Type DWord; Set-ItemProperty -Path $key -Name DefaultUid -Value 0 -Type DWord; Set-ItemProperty -Path $key -Name Flags -Value 15 -Type DWord`,
         ],
-        { env: { ...process.env, NOD_HALF_INSTALLED: join(profile, 'desktop-runtime', 'wsl') } },
+        { env: { ...process.env, MUTE_HALF_INSTALLED: join(profile, 'desktop-runtime', 'wsl') } },
       );
       assert.match(
         await run(wsl, ['--list', '--verbose', '--all'], {
@@ -350,7 +350,7 @@ if (process.env.WORKSPACE_CONTAINER) {
       console.log(
         'Checking a relaunch without admin rights after the PC went off and WSL lost the computer.',
       );
-      await run(wsl, ['--terminate', prepared.environment.NOD_WSL_DISTRIBUTION]);
+      await run(wsl, ['--terminate', prepared.environment.MUTE_WSL_DISTRIBUTION]);
       await run(wsl, ['--shutdown']);
       const disk = join(saved.computerPath, 'ext4.vhdx');
       const kept = join(elsewhere, 'synthetic-kept-ext4.vhdx');
@@ -387,7 +387,7 @@ if (process.env.WORKSPACE_CONTAINER) {
       assert.match(
         await run(application, [smoke], {
           cwd: engine,
-          env: { ...computerEnvironment(), NOD_WINDOWS_REOPEN: '1' },
+          env: { ...computerEnvironment(), MUTE_WINDOWS_REOPEN: '1' },
           timeout: 300_000,
         }),
         /Windows application and browser verified\./,
@@ -439,7 +439,7 @@ if (process.env.WORKSPACE_CONTAINER) {
           '--name',
           names.postgres,
           '--network',
-          `nod-control-${identity}`,
+          `mute-control-${identity}`,
           '--publish',
           `127.0.0.1:${legacyPort}:5432`,
           '--env',
@@ -503,7 +503,7 @@ if (process.env.WORKSPACE_CONTAINER) {
       assert.match(
         await run(application, [smoke], {
           cwd: engine,
-          env: { ...computerEnvironment(), NOD_WINDOWS_REOPEN: '1' },
+          env: { ...computerEnvironment(), MUTE_WINDOWS_REOPEN: '1' },
           timeout: 300_000,
         }),
         /Windows application and browser verified\./,
@@ -538,9 +538,9 @@ if (process.env.WORKSPACE_CONTAINER) {
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      "Get-CimInstance Win32_Process -Filter \"Name='postgres.exe'\" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:NOD_INSTALLATION + '\\', 'OrdinalIgnoreCase') } | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)\" }",
+      "Get-CimInstance Win32_Process -Filter \"Name='postgres.exe'\" | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($env:MUTE_INSTALLATION + '\\', 'OrdinalIgnoreCase') } | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId) $($_.CommandLine)\" }",
     ],
-    { env: { ...process.env, NOD_INSTALLATION: installation } },
+    { env: { ...process.env, MUTE_INSTALLATION: installation } },
   );
   assert.equal(
     leftover.trim(),

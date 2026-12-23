@@ -8,7 +8,8 @@
     "node": ">=24.21.0"
   },
   "bin": {
-    "mute": "./bin/mute.mjs"
+    "mute": "./bin/mute.mjs",
+    "mute-receipt": "./bin/mute-receipt.mjs"
   },
   "scripts": {
     "dev": "node scripts/start.mjs",
@@ -25,6 +26,7 @@
     "build": "pnpm run typecheck && vite build && node desktop/scripts/build-ui.mjs",
     "check": "pnpm run check:apps && pnpm run typecheck && pnpm run lint && pnpm run format:check",
     "check:local": "node scripts/check-local.mjs",
+    "count:old-name": "node scripts/nod-sweep.mjs",
     "lint": "oxlint && node scripts/check-architecture.mjs && node scripts/check-capabilities.mjs && node scripts/check-guide-scripts.mjs && tsx scripts/skill-catalog.ts --verify",
     "create:app": "tsx scripts/create-app.ts",
     "check:apps": "tsx scripts/check-apps.ts",
@@ -84,6 +86,7 @@
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-stringify": "11.0.0",
+    "sherpa-onnx-node": "2.0.4",
     "tar": "7.5.23",
     "tldts": "7.5.5",
     "tsx": "^4.20.6",

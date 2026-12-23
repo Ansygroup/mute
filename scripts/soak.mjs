@@ -17,7 +17,7 @@ const option = (name, fallback) => {
   return at >= 0 && argv[at + 1] !== undefined ? argv[at + 1] : fallback;
 };
 const base = option('base', 'http://127.0.0.1:4310').replace(/\/$/, '');
-const token = option('token', process.env.NOD_AUTH_TOKEN ?? '');
+const token = option('token', process.env.MUTE_AUTH_TOKEN ?? '');
 const minutes = Number(option('minutes', '345'));
 const every = Number(option('every', '300')) * 1000;
 const out = option('out', 'soak/leg.jsonl');

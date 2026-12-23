@@ -1,6 +1,7 @@
 // Mute's own local Arabic voice (src/providers/local-tts), driven one sentence at
 // A time so the first sentence is audible while the rest is still being made.
 import { loadEngine, type LocalVoiceEngine } from '../../local-tts/engine.ts';
+import { transliterate } from './transliterate.ts';
 
 export class Tts {
   private engine: LocalVoiceEngine;
@@ -28,6 +29,9 @@ export class Tts {
   /** Time from text to the first playable chunk, and the whole reply's chunks. */
   async speak(text: string): Promise<{ firstChunkMs: number; chunks: number; audioMs: number }> {
     const started = performance.now();
+    // The Arabic voice has no English phonemes; a Latin word written in Arabic
+    // Letters is spoken instead of dropped.
+    text = transliterate(text);
     let firstChunkMs = 0;
     let chunks = 0;
     let audioMs = 0;
@@ -41,8 +45,9 @@ export class Tts {
   }
 
   /** The whole reply as one WAV, for building test clips. */
-  async wav(text: string): Promise<Buffer> {
-    return this.engine.synthesize(text);
+  /** The whole reply as one WAV. `raw` skips the Latin-to-Arabic rewrite, for tests. */
+  async wav(text: string, options: { raw?: boolean } = {}): Promise<Buffer> {
+    return this.engine.synthesize(options.raw ? text : transliterate(text));
   }
 
   async close(): Promise<void> {

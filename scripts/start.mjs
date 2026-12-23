@@ -71,19 +71,19 @@ try {
     const appVersion = await sourceAnalyticsVersion(
       process.cwd(),
       production,
-      process.env.NOD_APP_VERSION,
-      settings.NOD_APP_VERSION,
+      process.env.MUTE_APP_VERSION,
+      settings.MUTE_APP_VERSION,
     );
     const environment = {
       ...localDatabaseEnvironment(database),
-      NOD_BROWSER_CPUS: cpuLimit('NOD_BROWSER_CPUS', 6),
-      NOD_WORKSPACE_CPUS: cpuLimit('NOD_WORKSPACE_CPUS', 4),
-      NOD_BROWSER_MEMORY: memoryLimit('NOD_BROWSER_MEMORY', '8g'),
-      NOD_WORKSPACE_MEMORY: memoryLimit('NOD_WORKSPACE_MEMORY', '8g'),
-      NOD_DATA_ROOT: resolve(process.env.NOD_DATA_ROOT || settings.NOD_DATA_ROOT || '.local'),
-      ...(appVersion !== undefined ? { NOD_APP_VERSION: appVersion } : {}),
+      MUTE_BROWSER_CPUS: cpuLimit('MUTE_BROWSER_CPUS', 6),
+      MUTE_WORKSPACE_CPUS: cpuLimit('MUTE_WORKSPACE_CPUS', 4),
+      MUTE_BROWSER_MEMORY: memoryLimit('MUTE_BROWSER_MEMORY', '8g'),
+      MUTE_WORKSPACE_MEMORY: memoryLimit('MUTE_WORKSPACE_MEMORY', '8g'),
+      MUTE_DATA_ROOT: resolve(process.env.MUTE_DATA_ROOT || settings.MUTE_DATA_ROOT || '.local'),
+      ...(appVersion !== undefined ? { MUTE_APP_VERSION: appVersion } : {}),
     };
-    await prepareLocalDirectories(environment.NOD_DATA_ROOT);
+    await prepareLocalDirectories(environment.MUTE_DATA_ROOT);
     await run('docker', ['compose', 'up', '-d', '--wait', 'postgres'], environment);
     await rotateLocalDatabase(database, { environment });
     await verifyLocalDatabase(database);

@@ -25,7 +25,7 @@ test(
     databaseUrl.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = databaseUrl.href;
     process.env.PGBOSS_SCHEMA = bossSchema;
-    process.env.NOD_DATA_ROOT = dataRoot;
+    process.env.MUTE_DATA_ROOT = dataRoot;
     const db = await import('../src/server/db.ts');
     const thread = await import('../src/server/thread.ts');
     const { createApp } = await import('../src/server/app.ts');

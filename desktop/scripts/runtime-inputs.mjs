@@ -137,7 +137,7 @@ async function lockedPackages(names) {
 
 export function runtimePlatform(env = process.env) {
   const target =
-    env.NOD_DESKTOP_TARGET ||
+    env.MUTE_DESKTOP_TARGET ||
     (process.platform === 'linux'
       ? `linux-${process.arch}`
       : `darwin-${process.platform === 'darwin' ? process.arch : 'arm64'}`);
@@ -179,12 +179,13 @@ export async function runtimeInputs(platform = runtimePlatform()) {
     );
     entries.push(['@electron/osx-sign', configuration.devDependencies['@electron/osx-sign']]);
     const signingMode =
-      process.env.NOD_SIGNING_MODE || (process.env.NOD_SIGNING_IDENTITY ? 'self-signed' : 'ad-hoc');
+      process.env.MUTE_SIGNING_MODE ||
+      (process.env.MUTE_SIGNING_IDENTITY ? 'self-signed' : 'ad-hoc');
     if (!['ad-hoc', 'self-signed', 'developer-id'].includes(signingMode))
       throw new Error('Unknown runtime signing mode.');
     if (signingMode !== 'ad-hoc') {
-      const identity = process.env.NOD_SIGNING_IDENTITY?.trim();
-      const certificate = process.env.NOD_SIGNING_CERTIFICATE_SHA256?.toLowerCase();
+      const identity = process.env.MUTE_SIGNING_IDENTITY?.trim();
+      const certificate = process.env.MUTE_SIGNING_CERTIFICATE_SHA256?.toLowerCase();
       if (!identity || /[\r\n\0]/.test(identity) || !/^[a-f0-9]{64}$/.test(certificate || ''))
         throw new Error(
           'Signed runtime inputs require the permanent identity and certificate SHA256.',
@@ -193,7 +194,7 @@ export async function runtimeInputs(platform = runtimePlatform()) {
     }
     entries.push(['signing.mode', signingMode]);
   }
-  const refresh = process.env.NOD_RUNTIME_REFRESH || 'local';
+  const refresh = process.env.MUTE_RUNTIME_REFRESH || 'local';
   if (!/^(?:local|\d{4}-\d{2}-\d{2})$/.test(refresh))
     throw new Error('The runtime refresh must be local or a date.');
   entries.push(['runtime:refresh', refresh]);

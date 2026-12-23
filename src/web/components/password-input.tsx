@@ -8,7 +8,9 @@ import {
 } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { buttonVariants } from './shadcn/button';
 import { Tooltip } from './tooltip';
+import { inputClasses } from './shadcn/input';
 
 export const PasswordInput = forwardRef<
   HTMLInputElement,
@@ -38,7 +40,7 @@ export const PasswordInput = forwardRef<
       <input
         {...props}
         ref={input}
-        className={cn('input', className)}
+        className={inputClasses(className)}
         type={visible ? 'text' : 'password'}
         disabled={disabled}
         data-secret-input
@@ -47,7 +49,10 @@ export const PasswordInput = forwardRef<
       <Tooltip content={`${visible ? 'Hide' : 'Show'} ${label}`}>
         <button
           type="button"
-          className="button button-ghost button-icon password-input-toggle"
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'icon' }),
+            'password-input-toggle',
+          )}
           disabled={disabled}
           aria-label={`${visible ? 'Hide' : 'Show'} ${label}`}
           aria-pressed={visible}

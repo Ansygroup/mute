@@ -94,6 +94,31 @@ Every row is one live-turn run against a real provider, measured from the send t
 | 2026-12-22T16:45Z | 4e947f8d | google   | gemini-2.5-flash | 2447 ms     | 2649 ms  | 3 of 3                |
 | 2026-12-22T17:28Z | 5ed40e77 | google   | gemini-2.5-flash | 6121 ms     | 6325 ms  | 3 of 3                |
 | 2026-12-22T17:57Z | 923cbd28 | google   | gemini-2.5-flash | 10800 ms    | 11004 ms | 3 of 3                |
+| 2026-12-22T18:21Z | 234553c6 | google   | gemini-2.5-flash | 2080 ms     | 2283 ms  | 3 of 3                |
+| 2026-12-22T18:40Z | 75e6c2a7 | google   | gemini-2.5-flash | 2862 ms     | 3064 ms  | 3 of 3                |
+| 2026-12-22T18:53Z | 0678bf5e | google   | gemini-2.5-flash | 4274 ms     | 4477 ms  | 3 of 3                |
+| 2026-12-22T20:44Z | 3ad121f3 | google   | gemini-2.5-flash | 2049 ms     | 2251 ms  | 3 of 3                |
+| 2026-12-22T20:58Z | 4a332f8a | google   | gemini-2.5-flash | 7445 ms     | 7648 ms  | 3 of 3                |
+| 2026-12-22T22:21Z | 6d4d789e | google   | gemini-2.5-flash | 2140 ms     | 2346 ms  | 3 of 3                |
+| 2026-12-22T22:55Z | 2e54c0e3 | google   | gemini-2.5-flash | 6954 ms     | 7157 ms  | 3 of 3                |
+| 2026-12-22T23:22Z | 8e256b7c | google   | gemini-2.5-flash | 1730 ms     | 1931 ms  | 3 of 3                |
+| 2026-12-22T23:42Z | cfc30cfe | google   | gemini-2.5-flash | 6622 ms     | 6825 ms  | 3 of 3                |
+| 2026-12-23T00:39Z | 6baa4428 | google   | gemini-2.5-flash | 2687 ms     | 2891 ms  | 3 of 3                |
+| 2026-12-23T00:52Z | c316c57c | google   | gemini-2.5-flash | 2347 ms     | 2549 ms  | 3 of 3                |
+| 2026-12-23T01:07Z | 8ee2320a | google   | gemini-2.5-flash | 2144 ms     | 2346 ms  | 3 of 3                |
+| 2026-12-23T01:22Z | 0cce8824 | google   | gemini-2.5-flash | 4783 ms     | 4994 ms  | 3 of 3                |
+| 2026-12-23T01:36Z | e6b42385 | google   | gemini-2.5-flash | 2479 ms     | 2684 ms  | 3 of 3                |
+| 2026-12-23T01:54Z | 6dac886c | google   | gemini-2.5-flash | 4939 ms     | 5143 ms  | 3 of 3                |
+| 2026-12-23T02:06Z | 18e13969 | google   | gemini-2.5-flash | 1828 ms     | 2029 ms  | 3 of 3                |
+| 2026-12-23T02:19Z | 4c4773b5 | google   | gemini-2.5-flash | 2676 ms     | 2879 ms  | 3 of 3                |
+| 2026-12-23T02:30Z | 7d4d0c67 | google   | gemini-2.5-flash | 4267 ms     | 4469 ms  | 3 of 3                |
+| 2026-12-23T02:57Z | 0705d764 | google   | gemini-2.5-flash | 3220 ms     | 3423 ms  | 3 of 3                |
+| 2026-12-23T03:15Z | 16904664 | google   | gemini-2.5-flash | 3065 ms     | 3268 ms  | 3 of 3                |
+| 2026-12-23T03:30Z | 287177da | google   | gemini-2.5-flash | 1958 ms     | 2161 ms  | 3 of 3                |
+| 2026-12-23T04:10Z | 79ddcb5f | google   | gemini-2.5-flash | 2183 ms     | 2386 ms  | 3 of 3                |
+| 2026-12-23T04:43Z | 05004d5b | google   | gemini-2.5-flash | 5530 ms     | 5735 ms  | 3 of 3                |
+| 2026-12-23T05:26Z | 20ab3a4b | google   | gemini-2.5-flash | 2153 ms     | 2355 ms  | 3 of 3                |
+| 2026-12-23T05:52Z | 29484273 | google   | gemini-2.5-flash | 2115 ms     | 2317 ms  | 3 of 3                |
 
 ## First-run gaps found by the harness
 
@@ -136,3 +161,7 @@ The job proves the installed build on a clean Windows runner: the window opens, 
 This job never installs WSL. `desktop/runtime/windows.mjs` runs `wsl.exe --install` through `Start-Process -Verb RunAs`, which raises an elevation prompt, and Windows needs a restart before WSL can start (`desktop/main/main.mjs` tells the person to restart their PC). A job has nobody to answer the prompt and it dies with the runner, so the install path cannot be exercised here at all. The GitHub Windows image ships WSL already enabled, which is why the app never asked for it in run 50977195737; the "Record the WSL state of this runner" step writes what the runner really has into the artifact, so a later run cannot be read as proof of the install path.
 
 The browser, computer-use and workspace surfaces therefore stay unverified by CI. They are checked by hand on a real Windows machine, and a row belongs in the table above when that check finds something.
+| 2026-12-23T01:52Z | c316c57c | production | pass | succeeded | 3019 ms | 299452 KB | 419220 | 88.0 | turn_failed= 2 workspace_command_failed= 2 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
+| 2026-12-23T01:52Z | c316c57c | development | fail | succeeded | 3020 ms | 492944 KB | 632588 | 116.0 | failed_lines=1 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
+| 2026-12-23T09:51Z | 9172d097 | production | pass | succeeded | 5044 ms | 298536 KB | 419600 | 88.9 | browser_bridge_failed= 1 turn_failed= 1 | AMD EPYC 7763 64-Core Processor, 4 cores, 15.6 GB |
+| 2026-12-23T09:51Z | 9172d097 | development | pass | succeeded | 4037 ms | 483516 KB | 621448 | 128.0 | failed_lines=1 | AMD EPYC 7763 64-Core Processor, 4 cores, 15.6 GB |

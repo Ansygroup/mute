@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 /*
  * Behaviour 3: every claim has a source. A sentence about an outside condition (a price, a licence,
@@ -29,7 +29,7 @@ function turnThatSends(sent: string[]): Turn {
 }
 
 async function send(turn: Turn, args: Record<string, unknown>) {
-  const tool = nodTools(turn).find((candidate) => candidate.name === 'send_message');
+  const tool = muteTools(turn).find((candidate) => candidate.name === 'send_message');
   assert.ok(tool, 'send_message is offered');
   return tool.execute({ text: claim, ...args });
 }

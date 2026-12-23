@@ -5,12 +5,13 @@
  * new one requires; `tests/self-app-ids.test.ts` fails until it is added.
  */
 export const selfAppIds = [
-  'dev.nod.desktop',
   'dev.mute.desktop',
-  'io.n8n.nod',
+  'dev.mute.desktop',
+  'io.mute.mute',
   'io.mute.mute',
   'mute',
   'nod',
+  'io.n8n.nod',
 ] as const;
 
 /** True when a bundle id names this app, including a helper process under it. */

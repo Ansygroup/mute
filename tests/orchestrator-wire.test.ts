@@ -52,7 +52,7 @@ test('the orchestrator stays off unless the deployment turns it on', async () =>
         awaitTurn: async () => ({ promptTokens: 0, completionTokens: 0, text: '' }),
         env: {},
       }),
-    /set NOD_ORCHESTRATOR=on/,
+    /set MUTE_ORCHESTRATOR=on/,
   );
 });
 
@@ -74,7 +74,7 @@ test('a worker is a turn: it is enqueued with its own source id and its answer i
       completionTokens: 50,
       text: `${turnId} answered`,
     }),
-    env: { NOD_ORCHESTRATOR: 'on' },
+    env: { MUTE_ORCHESTRATOR: 'on' },
   });
   assert.deepEqual(
     enqueued.map((entry) => entry.sourceId),
@@ -105,7 +105,7 @@ test('a run that has spent its ceiling enqueues no further turn', async (t) => {
       return `turn-${task.id}`;
     },
     awaitTurn: async () => ({ promptTokens: 800, completionTokens: 400, text: 'spent it' }),
-    env: { NOD_ORCHESTRATOR: 'on', NOD_ORCHESTRATOR_TOKENS: '1000' },
+    env: { MUTE_ORCHESTRATOR: 'on', MUTE_ORCHESTRATOR_TOKENS: '1000' },
   });
   // Three workers hold the slots and each spends 1,200 of a 1,000-token ceiling, so the two that
   // Were waiting for a slot are refused before their turn is written.

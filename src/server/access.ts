@@ -2,8 +2,35 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { chmod, link, lstat, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { cspApplies, cspReportOnly, cspReportOnlyHeader } from './csp.ts';
+import appPages from '../shared/app-pages.json' with { type: 'json' };
 
 const token = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The pages the app serves as documents.
+ *
+ * The settings pages are read from the same table a chat message links with, so a settings page
+ * cannot be served here and missing there, or the reverse. It used to be a hand-written list, and
+ * it drifted both ways: /settings/rules and /settings/computer-use were real pages that were not
+ * served, and /settings/apps was served and no longer existed.
+ */
+export const pagePaths: ReadonlySet<string> = new Set([
+  '/',
+  '/tasks',
+  '/memory',
+  '/usage',
+  '/vault',
+  '/trust',
+  '/apps',
+  '/onboarding',
+  '/connected.html',
+  '/channels',
+  '/browser',
+  '/privacy',
+  '/privacy/',
+  ...Object.keys(appPages).filter((path) => path === '/settings' || path.startsWith('/settings/')),
+]);
 
 async function localKey(dataRoot: string, name: 'access-key' | 'trace-key') {
   const path = join(dataRoot, name);
@@ -32,7 +59,14 @@ export const accessCookie = (port: number) => `nod-access-${port}`;
 export function registerLocalAccess(
   app: FastifyInstance,
   port: number,
-  access: { key: string; desktop?: boolean; origin?: string; bearer?: boolean },
+  access: {
+    key: string;
+    desktop?: boolean;
+    origin?: string;
+    bearer?: boolean;
+    /** Off in development, where the bundler's own inline refresh preamble is not the app. */
+    csp?: boolean;
+  },
 ) {
   const desktop = access.desktop === true;
   const origin = access.origin ? new URL(access.origin) : undefined;
@@ -49,41 +83,32 @@ export function registerLocalAccess(
     const actual = typeof value === 'string' ? Buffer.from(value) : undefined;
     return !!actual && actual.length === expected.length && timingSafeEqual(actual, expected);
   };
+  const fromCookie = (request: FastifyRequest) =>
+    request.headers.cookie
+      ?.split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${cookie}=`))
+      ?.slice(cookie.length + 1);
   const presented = (request: FastifyRequest) =>
     desktop
-      ? request.headers['x-nod-desktop-token']
+      ? (request.headers['x-mute-desktop-token'] ?? fromCookie(request))
       : access.bearer && request.headers.authorization !== undefined
         ? /^Bearer ([^\s]+)$/i.exec(request.headers.authorization)?.[1]
-        : request.headers.cookie
-            ?.split(';')
-            .map((part) => part.trim())
-            .find((part) => part.startsWith(`${cookie}=`))
-            ?.slice(cookie.length + 1);
-  const pages = new Set([
-    '/',
-    '/tasks',
-    '/memory',
-    '/usage',
-    '/vault',
-    '/trust',
-    '/apps',
-    '/onboarding',
-    '/connected.html',
-    '/channels',
-    '/settings',
-    '/settings/models',
-    '/settings/apps',
-    '/settings/memory',
-    '/browser',
-    '/privacy',
-    '/privacy/',
-  ]);
+        : fromCookie(request);
+  const pages = pagePaths;
   app.addHook('onRequest', async (request, reply) => {
     reply
       .header('X-Content-Type-Options', 'nosniff')
       .header('Referrer-Policy', 'no-referrer')
       .header('Cache-Control', 'no-store')
       .header('Content-Security-Policy', "frame-ancestors 'none'");
+    /*
+     * Measured, not enforced: the browser reports what this policy would block and the page keeps
+     * working, so a directive that is one source short cannot break the interface. Enforcement is a
+     * second change once a real session reports no violations.
+     */
+    if (access.csp !== false && cspApplies(request.method, request.headers))
+      reply.header(cspReportOnlyHeader, cspReportOnly);
     const path = request.url.split('?')[0];
     if (!hosts.has(request.headers.host || ''))
       return reply.code(403).send({ error: 'This host is not permitted.' });
@@ -159,16 +184,19 @@ export function registerLocalAccess(
     )
       return reply.code(403).send({ error: 'Cross-site requests are not permitted.' });
   });
-  if (!desktop)
-    app.post('/api/access', { bodyLimit: 4096 }, async (request, reply) => {
-      if (!matches((request.body as { key?: unknown } | undefined)?.key))
-        return reply.code(401).send({ error: 'This link is no longer valid.' });
-      return reply
-        .header(
-          'Set-Cookie',
-          `${cookie}=${access.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000${origin?.protocol === 'https:' ? '; Secure' : ''}`,
-        )
-        .code(204)
-        .send();
-    });
+  // Registered in desktop mode too, because an EventSource cannot set the header the desktop
+  // normally sends. The hook above has already proven the desktop token by header before this
+  // handler runs, so reaching it at all means the credential was presented; a browser has to
+  // present the key in the body as it always has.
+  app.post('/api/access', { bodyLimit: 4096 }, async (request, reply) => {
+    if (!desktop && !matches((request.body as { key?: unknown } | undefined)?.key))
+      return reply.code(401).send({ error: 'This link is no longer valid.' });
+    return reply
+      .header(
+        'Set-Cookie',
+        `${cookie}=${access.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000${origin?.protocol === 'https:' ? '; Secure' : ''}`,
+      )
+      .code(204)
+      .send();
+  });
 }

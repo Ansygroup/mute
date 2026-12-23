@@ -26,7 +26,7 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
     const dataDirectory = await mkdtemp(join(tmpdir(), 'nod-resume-wiring-'));
-    process.env.NOD_DATA_ROOT = dataDirectory;
+    process.env.MUTE_DATA_ROOT = dataDirectory;
     t.after(() => rm(dataDirectory, { recursive: true, force: true }));
 
     const { pool, initializeDatabase } = await import('../src/server/db.ts');

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { resolve, extname } from 'node:path';
 import { build } from 'esbuild';
 
-const output = resolve(process.argv[2] ?? '.local/nod-media');
+const output = resolve(process.argv[2] ?? '.local/mute-media');
 await mkdir(output, { recursive: true });
 await build({
   entryPoints: ['docs/media/trust-tour.tsx'],
@@ -60,12 +60,12 @@ const server = createServer(async (request, response) => {
   }
 });
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-const profile = await mkdtemp(`${tmpdir()}/nod-media-chrome-`);
+const profile = await mkdtemp(`${tmpdir()}/mute-media-chrome-`);
 let chrome;
 let socket;
 try {
   chrome = spawn(
-    process.env.NOD_MEDIA_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    process.env.MUTE_MEDIA_CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     [
       '--headless=new',
       '--hide-scrollbars',

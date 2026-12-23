@@ -317,7 +317,7 @@ export function createStartupFeedback(options: {
         throw new StartupFeedbackError('report_large');
       const attachment = content
         ? {
-            name: 'nod-diagnostic-report.json',
+            name: 'mute-diagnostic-report.json',
             mimeType: 'application/json',
             data: Buffer.from(content).toString('base64'),
             sha256: hash(content),

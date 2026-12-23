@@ -1,25 +1,15 @@
 import * as React from 'react';
-import { Slot } from '@radix-ui/react-slot';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { cva, type VariantProps } from 'class-variance-authority';
 import { LoaderCircle, Search, X } from './icons';
 import { cn } from '../lib/utils';
 import { PasswordInput } from './password-input';
+import {
+  Button as ButtonPrimitive,
+  buttonVariants,
+  type ButtonVariantProps,
+} from './shadcn/button';
+import { Input as InputPrimitive } from './shadcn/input';
 import { Tooltip, type TooltipProps } from './tooltip';
-
-const buttonVariants = cva('button', {
-  variants: {
-    variant: {
-      default: 'button-primary',
-      secondary: 'button-secondary',
-      ghost: 'button-ghost',
-      outline: 'button-outline',
-      destructive: 'button-destructive',
-    },
-    size: { default: 'button-default', sm: 'button-sm', icon: 'button-icon' },
-  },
-  defaultVariants: { variant: 'default', size: 'default' },
-});
 
 export function Button({
   className,
@@ -32,15 +22,20 @@ export function Button({
   tooltipDelay,
   ...props
 }: React.ComponentProps<'button'> &
-  VariantProps<typeof buttonVariants> & {
+  ButtonVariantProps & {
     asChild?: boolean;
     shortcut?: string;
     tooltipSide?: TooltipProps['side'];
     tooltipDelay?: number;
   }) {
-  const Component = asChild ? Slot : 'button';
   const control = (
-    <Component className={cn(buttonVariants({ variant, size }), className)} {...props} />
+    <ButtonPrimitive
+      className={className}
+      variant={variant}
+      size={size}
+      asChild={asChild}
+      {...props}
+    />
   );
   return (
     <Tooltip content={title} shortcut={shortcut} side={tooltipSide} delay={tooltipDelay}>
@@ -94,7 +89,7 @@ export const Input = React.forwardRef<
       revealLabel={field?.label}
     />
   ) : (
-    <input ref={ref} className={cn('input', className)} {...props} {...attributes} />
+    <InputPrimitive ref={ref} className={className} {...props} {...attributes} />
   );
 });
 Input.displayName = 'Input';
@@ -115,7 +110,7 @@ export function DialogContent({
       <DialogPrimitive.Content className={cn('dialog-content', className)} {...props}>
         {children}
         <DialogPrimitive.Close
-          className="button button-ghost button-icon dialog-close"
+          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'dialog-close')}
           aria-label="Close"
         >
           <X size={16} />

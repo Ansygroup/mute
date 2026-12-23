@@ -28,10 +28,10 @@ This page puts the steps in order and links to the full instructions for each on
 
 4. Choose how you reach the server:
    - **Private:** [open an SSH tunnel](/deploy/self-host/#open-a-remote-server-without-a-domain) from your computer and use `http://localhost:4310`. You don't open any port other than SSH.
-   - **Public with bundled HTTPS:** point a domain at the VM, allow inbound TCP 80 and 443, and [add HTTPS](/deploy/self-host/#add-public-https). Your address looks like `https://nod.example.com`.
-   - **Public with your own proxy:** point a domain at the VM, allow inbound traffic on the proxy's HTTPS port, and [use your own proxy](/deploy/self-host/#use-an-existing-proxy). The address can use a custom port, such as `https://nod.example.com:8443`.
+   - **Public with bundled HTTPS:** point a domain at the VM, allow inbound TCP 80 and 443, and [add HTTPS](/deploy/self-host/#add-public-https). Your address looks like `https://mute.example.com`.
+   - **Public with your own proxy:** point a domain at the VM, allow inbound traffic on the proxy's HTTPS port, and [use your own proxy](/deploy/self-host/#use-an-existing-proxy). The address can use a custom port, such as `https://mute.example.com:8443`.
 
-5. Open the `.env` file in the installation folder on the VM and copy the value of `NOD_AUTH_TOKEN`.
+5. Open the `.env` file in the installation folder on the VM and copy the value of `MUTE_AUTH_TOKEN`.
 
 6. Open your address in a browser and enter the token. Finish onboarding to connect a model.
 

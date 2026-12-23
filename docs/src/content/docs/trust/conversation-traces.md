@@ -22,7 +22,7 @@ Select **How Mute uses your data** beside the heading for a short summary of bot
 
 Turn the switch off to stop sending at once. A trace that was already on its way can still arrive. Traces already sent are deleted when they expire, 14 days after they arrive.
 
-The switch is separate from **Share usage data**, and you can turn either on without the other. It appears for an official local desktop assistant. A source install or self-hosted server needs `NOD_TRACES_TOKEN` and a nonempty receiver URL. `NOD_TRACES_URL` defaults to n8n's service (see [Configuration](/deploy/configuration/#analytics-and-feedback)). A connected desktop client uses the server's trace configuration.
+The switch is separate from **Share usage data**, and you can turn either on without the other. It appears for an official local desktop assistant. A source install or self-hosted server needs `MUTE_TRACES_TOKEN` and a nonempty receiver URL. `MUTE_TRACES_URL` defaults to n8n's service (see [Configuration](/deploy/configuration/#analytics-and-feedback)). A connected desktop client uses the server's trace configuration.
 
 ## What a trace contains
 
@@ -53,7 +53,7 @@ Each trace includes the Mute version as `app_version` metadata when a valid rele
 
 ### IDs, errors, and cost
 
-First desktop release for `user_id`, stable `thread_id`, and the expanded error classes: **v0.9.1**. See [release coverage](/deploy/analytics/#event-properties) for older data and fallback IDs.
+First desktop release for `user_id`, stable `thread_id`, and the expanded error classes: **v0.9.1**. See [Identity](/deploy/analytics/#identity) for how that ID is made and when it can be missing.
 
 A trace can lack `user_id` when Mute cannot load the analytics ID. Mute still sends the trace. Count analytics IDs only where this field exists. Older releases can also omit it.
 
@@ -167,12 +167,12 @@ If the private conversation key cannot load, Mute records `trace_conversation_ke
 
 The receiver accepts at most 20 input metadata keys. Contract checks send the full producer payload through the receiver, accept 20 keys, and reject 21. Keep this check when you add a metadata field.
 
-| Variable           | What it does                                                                                   |
-| ------------------ | ---------------------------------------------------------------------------------------------- |
-| `NOD_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.          |
-| `NOD_TRACES_TOKEN` | The token sent as `x-nod-traces-token`. Without it, Mute sends no traces and hides the switch. |
+| Variable            | What it does                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `MUTE_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.           |
+| `MUTE_TRACES_TOKEN` | The token sent as `x-mute-traces-token`. Without it, Mute sends no traces and hides the switch. |
 
-Official desktop builds take the token from the `NOD_TRACES_TOKEN` secret of the `release` environment, and only the packaging steps can read it. The service is defined in [`deployment/release/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/release/traces.mjs). It uses two n8n credentials: **Mute traces webhook** holds the token and **Mute LangSmith traces** holds the LangSmith tracing key. The tracing key expires after one year. Create a new **Tracing Only** key in LangSmith and update the credential before then. To change the token, update the n8n credential and the release secret together. Desktop builds made with the old token stop sending until people update.
+Official desktop builds take the token from the `MUTE_TRACES_TOKEN` secret of the `release` environment, and only the packaging steps can read it. The service is defined in [`deployment/release/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/release/traces.mjs). It uses two n8n credentials: **Mute traces webhook** holds the token and **Mute LangSmith traces** holds the LangSmith tracing key. The tracing key expires after one year. Create a new **Tracing Only** key in LangSmith and update the credential before then. To change the token, update the n8n credential and the release secret together. Desktop builds made with the old token stop sending until people update.
 
 Before a desktop release with numeric `cost_usd` metadata, update the Mute Traces workflow from the same source revision. Earlier workflow validation accepts only string metadata and rejects traces with numeric cost metadata.
 

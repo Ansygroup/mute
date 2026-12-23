@@ -1,7 +1,7 @@
-name: nod-local
+name: mute-local
 # The defaults below fit a machine of 8 GB or less: the browser gets 1536m, which is the ceiling
-# that turns its two-session mode on, and the workspace gets 2 GB. Raise NOD_BROWSER_MEMORY and
-# NOD_WORKSPACE_MEMORY on a bigger machine. pnpm start works the ceilings out from the Docker
+# that turns its two-session mode on, and the workspace gets 2 GB. Raise MUTE_BROWSER_MEMORY and
+# MUTE_WORKSPACE_MEMORY on a bigger machine. pnpm start works the ceilings out from the Docker
 # daemon instead, at an eighth of its memory and never above 8g.
 services:
   postgres:
@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: nod
-      POSTGRES_PASSWORD: ${NOD_POSTGRES_PASSWORD:?Run pnpm start from the repository root to set up and start Mute.}
+      POSTGRES_PASSWORD: ${MUTE_POSTGRES_PASSWORD:?Run pnpm start from the repository root to set up and start Mute.}
       POSTGRES_DB: nod
     ports:
       - '127.0.0.1:54329:5432'
@@ -24,16 +24,16 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.browser
-    container_name: nod-browser
-    hostname: nod-browser
+    container_name: mute-browser
+    hostname: mute-browser
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
     pids_limit: 4096
-    mem_limit: ${NOD_BROWSER_MEMORY:-1536m}
-    cpus: ${NOD_BROWSER_CPUS:-6}
+    mem_limit: ${MUTE_BROWSER_MEMORY:-1536m}
+    cpus: ${MUTE_BROWSER_CPUS:-6}
     shm_size: 1g
     networks: [browser]
     volumes:
@@ -56,17 +56,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.workspace
-    image: nod-local-workspace
-    container_name: nod-workspace
+    image: mute-local-workspace
+    container_name: mute-workspace
     restart: unless-stopped
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     pids_limit: 4096
-    mem_limit: ${NOD_WORKSPACE_MEMORY:-2048m}
-    cpus: ${NOD_WORKSPACE_CPUS:-4}
+    mem_limit: ${MUTE_WORKSPACE_MEMORY:-2048m}
+    cpus: ${MUTE_WORKSPACE_CPUS:-4}
     volumes:
-      - ${NOD_DATA_ROOT:-./.local}/workspaces:/workspace
+      - ${MUTE_DATA_ROOT:-./.local}/workspaces:/workspace
       - workspace-tools:/home/node
     network_mode: service:workspace-network
     depends_on:
@@ -75,13 +75,13 @@ services:
         restart: true
     command: ['sleep', 'infinity']
   workspace-network:
-    image: nod-local-workspace
+    image: mute-local-workspace
     restart: unless-stopped
     pull_policy: never
     dns: [1.1.1.1, 8.8.8.8]
     user: root
     init: true
-    entrypoint: /usr/local/bin/nod-workspace-network
+    entrypoint: /usr/local/bin/mute-workspace-network
     cap_drop: [ALL]
     cap_add: [NET_ADMIN]
     security_opt: [no-new-privileges:true]
@@ -104,7 +104,7 @@ services:
     # FREELLMAPI_BASE_URL, http://freellmapi:3001/v1 from inside this compose.
     image: ghcr.io/tashfeenahmed/freellmapi:latest
     profiles: [freellmapi]
-    container_name: nod-freellmapi
+    container_name: mute-freellmapi
     restart: unless-stopped
     environment:
       NODE_ENV: production

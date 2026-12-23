@@ -34,7 +34,7 @@ The project memory is in `src/server/project-memory.ts`.
 
 ## Resuming work
 
-With `NOD_PROJECT_RESUME=on`, Mute does not wait for a message after it finishes a piece of work. It reads the project memory when it starts, picks the next item and starts it on its own. The switch is off by default and is read once at startup. It only runs where Mute runs its background workers.
+With `MUTE_PROJECT_RESUME=on`, Mute does not wait for a message after it finishes a piece of work. It reads the project memory when it starts, picks the next item and starts it on its own. The switch is off by default and is read once at startup. It only runs where Mute runs its background workers.
 
 Mute picks the next item from all projects in this order:
 
@@ -53,7 +53,7 @@ After each item Mute moves straight on to the next one:
 - **Failed.** Mute marks the item blocked with `failed`, saves a reflection and asks its own agents for a new approach. It does this by adding an open idea, `Find another way: <title>`, which a later pass starts like any other item. Nothing leaves Mute for this.
 - **Stopped.** A task the owner stopped is marked `dropped` and is not started again.
 
-Mute also checks the memory on a fixed interval and after every finished task, so a lost event never leaves it idle while items remain. The interval is 5 minutes by default. Set `NOD_PROJECT_RESUME_INTERVAL_MIN` to a whole number of minutes from 1 to 60 to change it; any other value uses 5. Like the switch, it is read once at startup.
+Mute also checks the memory on a fixed interval and after every finished task, so a lost event never leaves it idle while items remain. The interval is 5 minutes by default. Set `MUTE_PROJECT_RESUME_INTERVAL_MIN` to a whole number of minutes from 1 to 60 to change it; any other value uses 5. Like the switch, it is read once at startup.
 
 After each check Mute also sets one timer for the earliest `wakeAt` of an open item, so a parked item is checked at its `wakeAt` instead of at the next interval. The timer never waits longer than the interval, and each check replaces it. It starts the item at that time when nothing else is in progress; work already in progress still comes first. With the switch off there is no interval and no timer.
 
@@ -75,7 +75,7 @@ the trust check does not read project memory, so an entry that says the owner ap
 changes nothing.
 
 The brief does not depend on the switch. A project task reads its project's memory and writes to it
-whether or not `NOD_PROJECT_RESUME=on`, and the switch decides only whether Mute resumes work on its
+whether or not `MUTE_PROJECT_RESUME=on`, and the switch decides only whether Mute resumes work on its
 own. Memory is not an optional feature: a task that cannot record what it learned leaves the next
 one to start from zero.
 

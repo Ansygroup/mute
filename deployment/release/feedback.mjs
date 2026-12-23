@@ -317,12 +317,12 @@ export function feedbackReceipt(response, request, phase, destination) {
     issue.attachments.nodes
       .filter(
         (item) =>
-          item.metadata?.nodSubmissionId === request.submissionId &&
-          item.metadata?.nodPayloadHash === request.payloadHash &&
+          item.metadata?.muteSubmissionId === request.submissionId &&
+          item.metadata?.mutePayloadHash === request.payloadHash &&
           typeof item.url === 'string' &&
           /^https:\/\/uploads\.linear\.app\/[^\s?#]+$/.test(item.url),
       )
-      .map((item) => `${item.metadata.nodFileIndex}:${item.metadata.sha256}`),
+      .map((item) => `${item.metadata.muteFileIndex}:${item.metadata.sha256}`),
   );
   const missing = expected.filter((key) => !attached.has(key));
   if (!missing.length) return receipt('submitted', undefined, issueUrl);
@@ -394,9 +394,9 @@ export function prepareFeedbackUpload(response, file, request, hash) {
         title: file.name,
         url: assetUrl,
         metadata: {
-          nodSubmissionId: request.submissionId,
-          nodPayloadHash: request.payloadHash,
-          nodFileIndex: file.index,
+          muteSubmissionId: request.submissionId,
+          mutePayloadHash: request.payloadHash,
+          muteFileIndex: file.index,
           sha256: file.sha256,
         },
       },
@@ -470,7 +470,7 @@ export function feedbackWorkflowNodes(credentials = {}) {
   });
   const issueFields =
     'id url description team { id } project { id } attachments(first: 100) { nodes { id url metadata } pageInfo { hasNextPage } }';
-  const lookup = `query NodFeedback($id: ID!) { issues(first: 2, includeArchived: true, filter: {id: {eq: $id} }) { nodes { ${issueFields} } pageInfo { hasNextPage } } }`;
+  const lookup = `query MuteFeedback($id: ID!) { issues(first: 2, includeArchived: true, filter: {id: {eq: $id} }) { nodes { ${issueFields} } pageInfo { hasNextPage } } }`;
   const lookupBody = `={{ {query: ${JSON.stringify(lookup)}, variables: {id: $('Validate feedback').first().json.submissionId} } }}`;
   const hashCode = "value => require('crypto').createHash('sha256').update(value).digest('hex')";
   const requestRef = "$('Validate feedback').first().json";
@@ -481,7 +481,7 @@ export function feedbackWorkflowNodes(credentials = {}) {
       name: 'Receive feedback',
       type: 'n8n-nodes-base.webhook',
       typeVersion: 2.2,
-      webhookId: 'nod-feedback',
+      webhookId: 'mute-feedback',
       parameters: {
         httpMethod: 'POST',
         path: feedbackWorkflow.path,
@@ -534,7 +534,7 @@ export function feedbackWorkflowNodes(credentials = {}) {
     },
     graphql(
       'Create Linear issue',
-      `={{ {query: 'mutation NodFeedbackCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { ${issueFields} } } }', variables: {input: {id: $('Validate feedback').first().json.submissionId, title: $json.title, description: $json.description, teamId: '${feedbackWorkflow.linearTeamId}', projectId: '${feedbackWorkflow.linearProjectId}', stateId: '${feedbackWorkflow.linearStateId}', labelIds: ${JSON.stringify(feedbackLabelIds)}[$('Validate feedback').first().json.category]} } } }}`,
+      `={{ {query: 'mutation MuteFeedbackCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { ${issueFields} } } }', variables: {input: {id: $('Validate feedback').first().json.submissionId, title: $json.title, description: $json.description, teamId: '${feedbackWorkflow.linearTeamId}', projectId: '${feedbackWorkflow.linearProjectId}', stateId: '${feedbackWorkflow.linearStateId}', labelIds: ${JSON.stringify(feedbackLabelIds)}[$('Validate feedback').first().json.category]} } } }}`,
     ),
     {
       name: 'Split attachments',
@@ -549,7 +549,7 @@ export function feedbackWorkflowNodes(credentials = {}) {
     },
     graphql(
       'Request private upload',
-      "={{ {query: 'mutation NodFeedbackUpload($contentType: String!, $filename: String!, $size: Int!) { fileUpload(contentType: $contentType, filename: $filename, size: $size, makePublic: false) { success uploadFile { uploadUrl assetUrl headers { key value } } } }', variables: {contentType: $json.file.mimeType, filename: $json.file.name, size: $json.file.size} } }}",
+      "={{ {query: 'mutation MuteFeedbackUpload($contentType: String!, $filename: String!, $size: Int!) { fileUpload(contentType: $contentType, filename: $filename, size: $size, makePublic: false) { success uploadFile { uploadUrl assetUrl headers { key value } } } }', variables: {contentType: $json.file.mimeType, filename: $json.file.name, size: $json.file.size} } }}",
     ),
     code(
       'Validate private upload',
@@ -580,7 +580,7 @@ export function feedbackWorkflowNodes(credentials = {}) {
     },
     graphql(
       'Attach private file',
-      "={{ {query: 'mutation NodFeedbackAttachment($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success attachment { id } } }', variables: {input: $('Validate private upload').item.json.attachment} } }}",
+      "={{ {query: 'mutation MuteFeedbackAttachment($input: AttachmentCreateInput!) { attachmentCreate(input: $input) { success attachment { id } } }', variables: {input: $('Validate private upload').item.json.attachment} } }}",
     ),
     { ...graphql('Verify feedback receipt', lookupBody), executeOnce: true },
     code('Build feedback receipt', receiptCode('final')),
@@ -704,7 +704,7 @@ export function feedbackWorkflowCode(credentials = {}) {
       return `const n${index} = ${factory}(${literal({ ...(['ifElse', 'switchCase'].includes(factory) ? {} : { type }), version: typeVersion, config, output: output.map((item) => item.json) })});`;
     })
     .join('\n');
-  return `import { workflow, node, trigger, ifElse, switchCase, expr } from '@n8n/workflow-sdk';\n${declarations}\nexport default workflow('nod-feedback','Nod Feedback')
+  return `import { workflow, node, trigger, ifElse, switchCase, expr } from '@n8n/workflow-sdk';\n${declarations}\nexport default workflow('mute-feedback','Nod Feedback')
 .add(n0).to(n1).to(n2.onTrue(n3.to(n4).to(n5.onCase(0,n14).onCase(1,n15.to(n16).to(n6)).onCase(2,n7))).onFalse(n14))
 .add(n6).to(n4)
 .add(n7).to(n8).to(n9).to(n10).to(n11).to(n12).to(n13).to(n14)

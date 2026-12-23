@@ -55,7 +55,7 @@ test('a port that answers something other than its version is named, not built i
   }
 });
 
-// The app's own page is the setup page at nod-setup://app/index.html, and it stays that page after
+// The app's own page is the setup page at mute-setup://app/index.html, and it stays that page after
 // The runtime is prepared: release-verify run 50691301557 found only that page 24 seconds after
 // "Local runtime prepared.". The page does reload when the engine comes up, which is what killed the
 // Session in run 50688172756, so the driver re-attaches rather than avoiding the page.
@@ -64,13 +64,13 @@ test('the page to drive is the app page, and the setup page is the app page', as
     drivablePage: (targets: { type: string; url: string; targetId: string }[]) => unknown;
   };
   const targets = [
-    { type: 'page', url: 'nod-setup://app/index.html?firstSetup=true', targetId: 'setup' },
+    { type: 'page', url: 'mute-setup://app/index.html?firstSetup=true', targetId: 'setup' },
     { type: 'page', url: 'devtools://devtools/bundled/inspector.html', targetId: 'devtools' },
     { type: 'background_page', url: 'http://127.0.0.1:4310/', targetId: 'worker' },
   ];
   assert.deepEqual(drivablePage(targets), {
     type: 'page',
-    url: 'nod-setup://app/index.html?firstSetup=true',
+    url: 'mute-setup://app/index.html?firstSetup=true',
     targetId: 'setup',
   });
   assert.equal(

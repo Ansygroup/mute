@@ -163,8 +163,8 @@ try {
   let captions: CaptionOutcome = { state: 'not_requested' };
   let finalName = cutName;
   if (options.captions) {
-    const bin = process.env.NOD_WHISPER_CPP_BIN ?? '/usr/local/bin/whisper-cli';
-    const model = process.env.NOD_WHISPER_MODEL ?? '/usr/local/share/whisper/ggml-model.bin';
+    const bin = process.env.MUTE_WHISPER_CPP_BIN ?? '/usr/local/bin/whisper-cli';
+    const model = process.env.MUTE_WHISPER_MODEL ?? '/usr/local/share/whisper/ggml-model.bin';
     const readText = (path: string) => {
       try {
         return readFileSync(path, 'utf8');

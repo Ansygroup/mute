@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="460" viewBox="0 0 860 460" role="img" aria-label="Tool calls in one message, run one after another and run together">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="24" y="40" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="20" font-weight="600" fill="#111827">One message, three tool calls: one after another, then together</text>
+<text x="24" y="64" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#4b5563">Wall time for the whole message, measured on runAgentLoop with a faux stream, median of three runs</text>
+<text x="24" y="122" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#111827">three 800 ms reads, one message</text>
+<rect x="268" y="108" width="501.5" height="22" rx="3" fill="#d1d5db"/>
+<text x="777.5" y="124" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#374151">2,402 ms</text>
+<rect x="268" y="138" width="167.2" height="22" rx="3" fill="#2563eb"/>
+<text x="443.2" y="154" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#1d4ed8" font-weight="600">801 ms</text>
+<text x="268" y="178" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#4b5563">saved 1,601 ms — sum minus the longest call, so (n-1) x t</text>
+<text x="24" y="240" font-family="ui-sans-serif, system-ui, sans-serif" font-size="13" fill="#111827">three 10 ms reads, one message</text>
+<rect x="268" y="226" width="6.5" height="22" rx="3" fill="#d1d5db"/>
+<text x="282.5" y="242" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#374151">31 ms</text>
+<rect x="268" y="256" width="2.3" height="22" rx="3" fill="#2563eb"/>
+<text x="278.3" y="272" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#1d4ed8" font-weight="600">11 ms</text>
+<text x="268" y="296" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" fill="#4b5563">saved 20 ms — sum minus the longest call, so (n-1) x t</text>
+<line x1="268" y1="96" x2="268" y2="322" stroke="#9ca3af" stroke-width="1"/>
+<text x="268" y="350" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#6b7280">grey: the batch before the change (one read made every call in the message wait)</text>
+<text x="268" y="368" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#6b7280">blue: the batch after it (all three calls in flight at once)</text>
+</svg>

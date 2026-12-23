@@ -8,6 +8,8 @@ import {
   mapTileSize,
   type Presentation,
 } from '../../shared/presentation';
+import { cn } from '../lib/utils';
+import { buttonVariants } from './shadcn/button';
 import { copyContent } from '../lib/clipboard';
 import { AlertCircle, Check, ChevronDown, Copy, ExternalLink, LockKeyhole, Send } from './icons';
 
@@ -492,7 +494,10 @@ function List({ visual }: { visual: Visual<'items'> }) {
                   {item.facts && <Facts items={item.facts} />}
                   {link && !(pick?.chosen.length === 1 && pick.chosen[0] === index) && (
                     <a
-                      className="button button-outline button-sm card-open"
+                      className={cn(
+                        buttonVariants({ variant: 'outline', size: 'sm' }),
+                        'card-open',
+                      )}
                       href={link}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -867,7 +872,10 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
       : 'Mute';
     return (
       <div className="card-band card-action-bar">
-        <a className="button button-outline button-sm card-action-link" href={appPath}>
+        <a
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'card-action-link')}
+          href={appPath}
+        >
           <span className="card-action-label">{action.label ?? `Open ${pageName}`}</span>
         </a>
         <span className="card-action-host">{pageName}</span>
@@ -878,7 +886,7 @@ export function FactAction({ action }: { action?: Visual<'facts'>['action'] }) {
   return (
     <div className="card-band card-action-bar">
       <a
-        className="button button-outline button-sm card-action-link"
+        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'card-action-link')}
         href={action.url}
         target="_blank"
         rel="noopener noreferrer"

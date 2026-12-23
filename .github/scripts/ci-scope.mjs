@@ -227,7 +227,7 @@ export function selectDesktopTests(paths, available) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv.includes('--format')) {
-    const files = JSON.parse(process.env.NOD_FORMAT_FILES);
+    const files = JSON.parse(process.env.MUTE_FORMAT_FILES);
     if (files === null || files.length)
       execFileSync(
         'pnpm',
@@ -239,13 +239,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       process.execPath,
       [
         '--test',
-        ...(process.env.NOD_DESKTOP_RELEASE_ACCEPTANCE === 'false'
+        ...(process.env.MUTE_DESKTOP_RELEASE_ACCEPTANCE === 'false'
           ? [
               '--test-skip-pattern',
               '^all four checked bundles publish together as one regular Nod release$',
             ]
           : []),
-        ...JSON.parse(process.env.NOD_DESKTOP_TEST_FILES),
+        ...JSON.parse(process.env.MUTE_DESKTOP_TEST_FILES),
       ],
       {
         stdio: 'inherit',

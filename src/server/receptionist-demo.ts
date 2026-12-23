@@ -64,7 +64,7 @@ export function registerReceptionistDemo(
   const facts = options.facts ?? sampleBusinessFacts;
   const { speech, review } = options;
   if (!options.enabled)
-    console.warn('receptionist demo is off; set NOD_RECEPTIONIST_DEMO=on to enable it');
+    console.warn('receptionist demo is off; set MUTE_RECEPTIONIST_DEMO=on to enable it');
   const view = (): ReceptionistDemoView =>
     options.enabled
       ? {

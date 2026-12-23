@@ -142,7 +142,7 @@
     }
     $application = Join-Path $installed 'nod.exe'
     $package = Get-Content -LiteralPath (Join-Path $installed 'resources\app\package.json') -Raw | ConvertFrom-Json
-    if (-not (Test-Path -LiteralPath $application -PathType Leaf) -or $package.name -ne 'nod-desktop' -or $package.version -ne $version -or $package.nodBuild.source -ne $manifest.source -or $package.nodBuild.updateSourceUrl -ne $manifest.updateSourceUrl) {
+    if (-not (Test-Path -LiteralPath $application -PathType Leaf) -or $package.name -ne 'nod-desktop' -or $package.version -ne $version -or $package.muteBuild.source -ne $manifest.source -or $package.muteBuild.updateSourceUrl -ne $manifest.updateSourceUrl) {
       throw 'The installed app does not match the Mute release.'
     }
   } finally {

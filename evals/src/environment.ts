@@ -6,7 +6,7 @@ import { runProcess } from '../../src/providers/process.ts';
 import { integrationDatabaseUrl } from '../../scripts/local-database.ts';
 import { keyVariables, loadEnvironment, repository } from './stack.ts';
 
-const container = 'nod-evals-pg';
+const container = 'mute-evals-pg';
 const port = 54398;
 
 interface Check {
@@ -19,7 +19,7 @@ interface Check {
 const docker = (...args: string[]) => runProcess('docker', args);
 
 async function passwordFile(root: string) {
-  const path = join(homedir(), '.nod-evals', 'database-password');
+  const path = join(homedir(), '.mute-evals', 'database-password');
   const saved = async (file: string) => (await readFile(file, 'utf8').catch(() => '')).trim();
   const password = (await saved(path)) || (await saved(join(root, 'database-password')));
   if (password) {
@@ -128,13 +128,13 @@ export async function evalImages(environment: Record<string, string | undefined>
   };
   return {
     workspace: await build(
-      environment.NOD_EVAL_WORKSPACE_IMAGE,
-      'nod-eval-workspace',
+      environment.MUTE_EVAL_WORKSPACE_IMAGE,
+      'mute-eval-workspace',
       'Dockerfile.workspace',
     ),
     browser: await build(
-      environment.NOD_EVAL_BROWSER_IMAGE,
-      'nod-eval-browser',
+      environment.MUTE_EVAL_BROWSER_IMAGE,
+      'mute-eval-browser',
       'Dockerfile.browser',
       ['--target', 'eval'],
     ),

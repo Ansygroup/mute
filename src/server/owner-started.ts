@@ -8,6 +8,33 @@ import {
 
 export type OwnedTurn = { turnId: string; threadId: string };
 
+/**
+ * The owner's own sentence that started this work, or nothing when the root turn has none.
+ *
+ * The card quotes it instead of summarising it: a summary is something the owner has to check
+ * against the original, and a quote is the original. A scheduled run carries no message, so it
+ * answers nothing rather than borrowing the wrong words.
+ */
+export async function originSentence(
+  database: Pick<Pool, 'query'>,
+  ownerId: string,
+  turnId: string,
+): Promise<string | undefined> {
+  const { rows } = await database.query<{ text: string | null }>(
+    `WITH RECURSIVE lineage AS (
+       SELECT id,parent_turn_id,message_id,0 AS depth FROM turns WHERE id=$1 AND owner_id=$2
+       UNION ALL
+       SELECT p.id,p.parent_turn_id,p.message_id,c.depth+1 FROM turns p
+         JOIN lineage c ON c.parent_turn_id=p.id WHERE p.owner_id=$2 AND c.depth<100
+     )
+     SELECT m.text FROM lineage l JOIN messages m ON m.id=l.message_id AND m.owner_id=$2
+     ORDER BY l.depth DESC LIMIT 1`,
+    [turnId, ownerId],
+  );
+  const text = rows[0]?.text?.trim();
+  return text ? text : undefined;
+}
+
 export async function assertStartedByOwner(
   database: Pick<Pool, 'query'>,
   ownerId: string,

@@ -28,6 +28,7 @@ import {
   configuration,
   dataRoot,
   desktopAccess,
+  developmentMode,
   ownerId,
   port,
 } from './config.ts';
@@ -271,6 +272,7 @@ export interface AppDependencies {
   admission?: WorkAdmission;
   artifacts?: ArtifactService;
   speech?: SpeechService;
+  pushToTalk?: boolean;
   /** The stored live translator mode, read when a transcription session starts. */
   translatorMode?: () => Promise<TranslatorMode>;
   /**
@@ -457,11 +459,12 @@ export async function createApp(dependencies: AppDependencies = {}) {
     app,
     port,
     desktopAccess
-      ? { key: desktopAccess.token, desktop: true }
+      ? { key: desktopAccess.token, desktop: true, csp: !developmentMode }
       : {
           key: accessKeyValue,
           origin: accessOrigin,
           bearer: authToken !== undefined,
+          csp: !developmentMode,
         },
   );
   app.addHook('preValidation', async (request) => {
@@ -514,7 +517,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
   // A self call goes through the same access check as any other request, so the translator
   // Carries the credential this app is listening with rather than a bypass.
   const translationHeaders = (): Record<string, string> => {
-    if (desktopAccess) return { 'x-nod-desktop-token': desktopAccess.token };
+    if (desktopAccess) return { 'x-mute-desktop-token': desktopAccess.token };
     if (authToken !== undefined) return { authorization: `Bearer ${authToken}` };
     return { cookie: `${accessCookie(port)}=${accessKeyValue}` };
   };
@@ -525,6 +528,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
   const onDevice = dependencies.localTranslation;
   mountLiveTranscription(app, {
     speech: dependencies.speech,
+    pushToTalk: dependencies.pushToTalk,
     translation: dependencies.translatorMode
       ? {
           translator: createTranslator({

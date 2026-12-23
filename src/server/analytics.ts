@@ -46,15 +46,15 @@ export const snapshotAnalytics = (capture?: CaptureAnalytics) => capture?.snapsh
 export type MemoryChange = Extract<AnalyticsEvent, { event: 'memory_changed' }>['properties'];
 
 export function analyticsEnabled(env: Record<string, string | undefined>) {
-  return posthogConfig.configured && env.NOD_ANALYTICS_ENABLED === 'true';
+  return posthogConfig.configured && env.MUTE_ANALYTICS_ENABLED === 'true';
 }
 
 export function analyticsEnvironment(
   env: Record<string, string | undefined>,
 ): AnalyticsConfiguration['environment'] {
-  const explicit = z.enum(['development', 'production']).safeParse(env.NOD_ANALYTICS_ENVIRONMENT);
+  const explicit = z.enum(['development', 'production']).safeParse(env.MUTE_ANALYTICS_ENVIRONMENT);
   if (explicit.success) return explicit.data;
-  return env.NODE_ENV === 'production' && !/^\d+\.\d+\.\d+-/.test(env.NOD_APP_VERSION ?? '')
+  return env.NODE_ENV === 'production' && !/^\d+\.\d+\.\d+-/.test(env.MUTE_APP_VERSION ?? '')
     ? 'production'
     : 'development';
 }

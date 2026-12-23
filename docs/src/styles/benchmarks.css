@@ -27,7 +27,7 @@ html:has(.benchmark-report) main h1#_top {
   gap: 1.5rem;
   margin: 2rem 0;
   padding: 1.25rem 0;
-  border-block: 1px solid var(--nod-divider);
+  border-block: 1px solid var(--mute-divider);
   font-size: 0.8125rem;
   line-height: 1.6;
 }
@@ -44,7 +44,7 @@ html:has(.benchmark-report) main h1#_top {
 }
 
 .benchmark-meta a {
-  color: var(--nod-link);
+  color: var(--mute-link);
   text-underline-offset: 0.2em;
 }
 
@@ -53,7 +53,7 @@ html:has(.benchmark-report) main h1#_top {
   padding: 1.5rem 1.75rem;
   border-inline-start: 3px solid var(--sl-color-accent);
   border-radius: 0 1rem 1rem 0;
-  background: var(--nod-surface-raised);
+  background: var(--mute-surface-raised);
   font-size: 0.9375rem;
 }
 
@@ -114,11 +114,11 @@ html:has(.benchmark-report) main h1#_top {
   margin-top: 3.5rem;
 }
 
-.benchmark-report .nod-table {
+.benchmark-report .mute-table {
   margin-block: 1.5rem;
 }
 
-.benchmark-report .nod-table strong {
+.benchmark-report .mute-table strong {
   color: var(--sl-color-accent);
 }
 

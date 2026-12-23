@@ -5,16 +5,42 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
+import { mkdtemp, readdir, rm, truncate, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
-const bin = process.env.NOD_WHISPER_CPP_BIN;
-const model = process.env.NOD_WHISPER_MODEL;
+const bin = process.env.MUTE_WHISPER_CPP_BIN;
+const model = process.env.MUTE_WHISPER_MODEL;
 
 const recordings = [
   { name: 'en.wav', mimeType: 'audio/wav', language: 'en', letters: /[A-Za-z]/ },
   { name: 'ar.wav', mimeType: 'audio/wav', language: 'ar', letters: /\p{Script=Arabic}/u },
   { name: 'long-en.ogg', mimeType: 'audio/ogg', language: 'en', letters: /[A-Za-z]/ },
 ];
+
+test('a model cache entry of the right size still needs the pinned checksum', async (t) => {
+  const { localTranscriptionSupported } =
+    await import('../../src/providers/local-voice/offline-stt.ts');
+  if (!localTranscriptionSupported()) return t.skip('No bundled recognizer for this platform');
+  const { createLocalVoiceProvider } = await import('../../src/providers/local-voice/index.ts');
+  const root = await mkdtemp(join(tmpdir(), 'mute-voice-cache-'));
+  const encoder = join(root, 'base-encoder.int8.onnx');
+  const provider = createLocalVoiceProvider({ automaticModelDirectory: root });
+  t.after(async () => {
+    await provider.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  await writeFile(encoder, 'wrong weights');
+  await truncate(encoder, 29_120_534);
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('also wrong'));
+  await assert.rejects(
+    provider.prepareTranscription(),
+    /did not match its pinned size and checksum/,
+  );
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.deepEqual(await readdir(root), ['base-encoder.int8.onnx']);
+});
 
 for (const recording of recordings) {
   test(`${recording.name} comes back as text in its own script`, async (t) => {

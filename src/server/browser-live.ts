@@ -12,7 +12,7 @@ import {
 } from '../shared/browser-live.ts';
 
 export const liveBrowserEnabled = (env: NodeJS.ProcessEnv = process.env) =>
-  env.NOD_LIVE_BROWSER === '1';
+  env.MUTE_LIVE_BROWSER === '1';
 
 const paused = 'Browser observations are paused during credential entry.';
 
@@ -49,7 +49,7 @@ export function registerBrowserLive(
       if (counted) viewers -= 1;
       counted = false;
     };
-    const fps = liveFps(env.NOD_LIVE_BROWSER_FPS);
+    const fps = liveFps(env.MUTE_LIVE_BROWSER_FPS);
     const frames = view(browserId, signal, { maskPasswords: true, maxFps: fps })[
       Symbol.asyncIterator
     ]();

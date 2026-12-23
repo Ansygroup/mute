@@ -47,8 +47,8 @@ export function laneCaps(env: Record<string, string | undefined> = process.env):
   return {
     // The browser's own live-session budget is the one number: the lane reads it here.
     browser: browserSessionBudget(env),
-    live_call: laneCap(env.NOD_LANE_LIVE_CALLS, 1, 'NOD_LANE_LIVE_CALLS'),
-    model: laneCap(env.NOD_LANE_MODEL_CONCURRENCY, 4, 'NOD_LANE_MODEL_CONCURRENCY'),
+    live_call: laneCap(env.MUTE_LANE_LIVE_CALLS, 1, 'MUTE_LANE_LIVE_CALLS'),
+    model: laneCap(env.MUTE_LANE_MODEL_CONCURRENCY, 4, 'MUTE_LANE_MODEL_CONCURRENCY'),
   };
 }
 

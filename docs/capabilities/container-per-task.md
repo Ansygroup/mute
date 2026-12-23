@@ -1,10 +1,10 @@
 # A container per task
 
-Today the whole installation shares one workspace container, `nod-workspace`, started by
+Today the whole installation shares one workspace container, `mute-workspace`, started by
 `compose.yaml` with `command: ['sleep', 'infinity']`, and every thread and every task execs into it.
 A thread's tasks therefore share one network namespace and one writable root filesystem. The
 per-task limits added in #171 (`src/shared/task-limits.ts`) reached that container as environment
-variables only, and nothing inside the container enforced them: `NOD_SANDBOX_NETWORK=0` was a value
+variables only, and nothing inside the container enforced them: `MUTE_SANDBOX_NETWORK=0` was a value
 a command could read, not a rule the kernel applied. `src/server/sandbox/sandbox-run.sh` does
 enforce those limits with bubblewrap, but nothing in `src/` calls it.
 
@@ -13,16 +13,16 @@ network already off and the filesystem already mounted the way the task is allow
 container is the boundary, so nothing inside it has to be trusted to respect one.
 
 The owner's own thread keeps the existing shared container. This changes the path a task runs on,
-not the path the main agent runs on, and `NOD_TASK_CONTAINERS=off` keeps the old path available.
+not the path the main agent runs on, and `MUTE_TASK_CONTAINERS=off` keeps the old path available.
 
 ## Inputs
 
 - `threadId` and `taskId`, both validated by `threadIdentity` (`src/ports/thread-identity.ts`).
 - The task's `TaskLimits` from `src/shared/task-limits.ts`: `network`, `paths` and an optional
   `seconds`, carried on `WorkspaceTask` in `src/ports/computer.ts`.
-- Configuration: the workspace image (`nod-local-workspace`), the tools volume
-  (`nod-local_workspace-tools`), the docker network a networked task joins (`nod-local_default`),
-  and the host workspace root (`${NOD_DATA_ROOT}/workspaces`). `WORKSPACE_IMAGE`,
+- Configuration: the workspace image (`mute-local-workspace`), the tools volume
+  (`mute-local_workspace-tools`), the docker network a networked task joins (`mute-local_default`),
+  and the host workspace root (`${MUTE_DATA_ROOT}/workspaces`). `WORKSPACE_IMAGE`,
   `WORKSPACE_TOOLS_VOLUME` and `WORKSPACE_NETWORK` override the first three.
 - The host clock, passed in, so the plan is deterministic and testable.
 
@@ -38,7 +38,7 @@ not the path the main agent runs on, and `NOD_TASK_CONTAINERS=off` keeps the old
 
 ## Rules
 
-1. One container per task, named `nod-task-<thread>-<task>-<hash8>`, where the hash is
+1. One container per task, named `mute-task-<thread>-<task>-<hash8>`, where the hash is
    `sha256(threadId, taskId)` cut to eight hex characters. Two tasks in one thread never share a
    container, and the same task always resolves to the same name.
 2. The network is decided at launch, not by environment. A task whose `TaskLimits.network` is false
@@ -46,8 +46,8 @@ not the path the main agent runs on, and `NOD_TASK_CONTAINERS=off` keeps the old
    configured docker network. Changing the declared tools replaces the container; a running
    container is never widened.
 3. The limits also travel as container environment, so the bubblewrap path and anything reading them
-   agree with the launch: `-e NOD_SANDBOX_NETWORK=1|0`, `-e NOD_SANDBOX_PATHS=<folders>` when the
-   task declares paths, and `-e NOD_SANDBOX_SECONDS=<seconds>` when it declares a limit. A declared
+   agree with the launch: `-e MUTE_SANDBOX_NETWORK=1|0`, `-e MUTE_SANDBOX_PATHS=<folders>` when the
+   task declares paths, and `-e MUTE_SANDBOX_SECONDS=<seconds>` when it declares a limit. A declared
    seconds limit is also enforced inside the container, not only carried: the workspace supervisor
    wraps the command in `timeout -k 5 <seconds>`, so the cap holds even when the caller's own
    timeout is wider.
@@ -87,7 +87,7 @@ not the path the main agent runs on, and `NOD_TASK_CONTAINERS=off` keeps the old
     starting task containers on that daemon. Two Mute processes sharing one daemon can have one
     process's sweep remove a container the other just started, in the moment before its label reads
     back. Running two installations against one daemon is outside what this capability supports.
-13. `NOD_TASK_CONTAINERS=off` builds no task containers at all and leaves the provider on the shared
+13. `MUTE_TASK_CONTAINERS=off` builds no task containers at all and leaves the provider on the shared
     container, so the change can be turned off without a revert.
 
 ## Rejections
@@ -116,12 +116,12 @@ that need no docker, and 7 in `tests/container-per-task-docker.test.ts` that nee
 expects exit 124. Four of the 27 hold the wiring by name: the runtime asks for a task
 workspace with the task's id and limits, the runtime ends that workspace whether the turn succeeds or
 fails, the task-container adapters build containers and start the boot sweep, and
-`NOD_TASK_CONTAINERS=off` builds nothing and starts no sweep. The adapter tests use a fake docker run;
+`MUTE_TASK_CONTAINERS=off` builds nothing and starts no sweep. The adapter tests use a fake docker run;
 nothing proves that `src/server/composition.ts` passes the adapters to the docker provider. The 27 cover the plan (name, network mode, mount table, read-only
 root, workdir, the `-e` flags, the read-only tools volume, the writable task home), the refusals,
 container reuse and replacement, the launch failure message, teardown order, forced teardown, the
-sweep and its failure log, the `NOD_TASK_CONTAINERS=off` fallback, and the wiring itself: a task
-exec lands in `nod-task-…` with the task workdir, a container that is gone is created again and the
+sweep and its failure log, the `MUTE_TASK_CONTAINERS=off` fallback, and the wiring itself: a task
+exec lands in `mute-task-…` with the task workdir, a container that is gone is created again and the
 exec retried, and an ended task refuses more work. The 7 that need docker cover the effects a plan
 cannot prove: a quiet task cannot open a TCP connection or resolve a name, a browsing task can,
 `/etc` and the thread root refuse writes while the task folder, `shared` and `/home/task` accept

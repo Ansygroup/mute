@@ -59,7 +59,7 @@ export function registerArtifactFileHandlers({ isEngine, origin, headers, window
       });
     },
   });
-  ipcMain.handle('nod:file:action', async (event, id, action) => {
+  ipcMain.handle('mute:file:action', async (event, id, action) => {
     if (!isEngine(event) || !['prepare', 'drag', 'save', 'open', 'show'].includes(action))
       throw new Error('This action is unavailable.');
     if (
@@ -93,7 +93,7 @@ export function registerArtifactFileHandlers({ isEngine, origin, headers, window
       if (failure) throw new Error('The file could not be opened.');
     }
   });
-  ipcMain.handle('nod:file:menu', (event, id, image) => {
+  ipcMain.handle('mute:file:menu', (event, id, image) => {
     if (
       !isEngine(event) ||
       typeof id !== 'string' ||

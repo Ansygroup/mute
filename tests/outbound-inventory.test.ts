@@ -12,6 +12,8 @@ import test from 'node:test';
  * to the checked address). This is the review gate, not the check itself.
  */
 const reviewed: Record<string, string> = {
+  'src/frame/use-server.ts':
+    "same-origin request from the page itself: the read, the stream and the writes use relative URLs, and the browser sends the owner's access cookie",
   'src/providers/agent-browser/browser-watch.ts': 'WebSocket to the local DevTools address',
   'src/providers/agent-browser/devtools.ts': 'WebSocket to the local DevTools address',
   'src/providers/agent-browser/downloads.ts':
@@ -20,6 +22,8 @@ const reviewed: Record<string, string> = {
   'src/providers/attribution.ts': 'adds headers; the caller names a fixed provider address',
   'src/providers/local-tts/models.ts':
     'fixed huggingface.co address, revision pinned by commit, bytes checked against a recorded sha256',
+  'src/providers/local-voice/offline-stt.ts':
+    'fixed huggingface.co address, with the repository and the commit written as literals in the file so no environment variable or setting can move them; the three files are requested once, when one is missing or fails its check, and each must match a recorded byte size and sha256 before it is used; that download is the only network access in an otherwise offline path, since recognition itself runs on the machine',
   'src/providers/local-translate/models.ts':
     'fixed huggingface.co address, revision pinned by commit, bytes checked against a recorded sha256',
   'src/providers/decisions.ts': 'fixed OpenRouter address, redirects refused',

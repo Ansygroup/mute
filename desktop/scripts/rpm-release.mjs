@@ -36,7 +36,7 @@ export async function writeRpmManifest({ directory, version, source }) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await writeRpmManifest({
     directory: resolve(process.argv[2] ?? 'dist/desktop/rpm'),
-    version: process.env.NOD_DESKTOP_VERSION,
-    source: process.env.NOD_RELEASE_SOURCE,
+    version: process.env.MUTE_DESKTOP_VERSION,
+    source: process.env.MUTE_RELEASE_SOURCE,
   });
 }

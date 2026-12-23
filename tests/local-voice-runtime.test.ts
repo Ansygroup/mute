@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import test from 'node:test';
 
 // Set before the runtime is chosen, which happens once per process.
-process.env.NOD_ONNX_RUNTIME = 'wasm';
+process.env.MUTE_ONNX_RUNTIME = 'wasm';
 
 test('the voice speaks on the fallback runtime when the native one is absent', async (t) => {
   const directory = process.env.LOCAL_VOICE_DIR ?? '/tmp/voicemodels';

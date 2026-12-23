@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { NoSpeechHeardError } from '../ports/speech.ts';
 import {
   encodeTranscriptEvent,
   liveTranscriptionDefaults,
@@ -58,7 +59,7 @@ const notFound = () =>
 export function liveTranscriptionEnabled(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  return env.NOD_LIVE_TRANSCRIPTION === '1';
+  return env.MUTE_LIVE_TRANSCRIPTION === '1';
 }
 
 export function mountLiveTranscription(
@@ -66,8 +67,10 @@ export function mountLiveTranscription(
   options: Parameters<typeof registerLiveTranscription>[1],
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  if (!liveTranscriptionEnabled(env)) return false;
-  registerLiveTranscription(app, options);
+  const full = liveTranscriptionEnabled(env);
+  if (!full && !options.pushToTalk) return false;
+  const live = registerLiveTranscription(app, { ...options, pushToTalkOnly: !full });
+  app.addHook('preClose', async () => live.stopAll());
   return true;
 }
 
@@ -78,6 +81,8 @@ export function registerLiveTranscription(
     now?: () => Date;
     newId?: () => string;
     maxSessions?: number;
+    pushToTalk?: boolean;
+    pushToTalkOnly?: boolean;
     /**
      * The live translator mode. Without it nothing is translated and every path below is the
      * one that ran before: the mode is off unless the owner turned it on.
@@ -194,6 +199,18 @@ export function registerLiveTranscription(
   app.post('/api/transcription/sessions', async (request, reply) => {
     speech();
     evict();
+    if (options.pushToTalkOnly) {
+      const cutoff = now().getTime() - liveTranscriptionDefaults.maxSessionMs;
+      for (const [id, candidate] of sessions) {
+        if (Date.parse(candidate.startedAt) > cutoff) continue;
+        sessions.delete(id);
+        close(candidate);
+      }
+      if (sessions.size >= maxSessions)
+        return reply
+          .code(429)
+          .send({ error: 'Too many recordings are open. Stop one and try again.' });
+    }
     const input = sessionInput.parse(request.body ?? {});
     const started = now();
     const created: Session = {
@@ -207,7 +224,7 @@ export function registerLiveTranscription(
       direction: 'client',
     };
     sessions.set(created.id, created);
-    await startTranslation(created);
+    if (!options.pushToTalkOnly) await startTranslation(created);
     return reply.send({
       id: created.id,
       title: created.title,
@@ -237,10 +254,15 @@ export function registerLiveTranscription(
         throw Object.assign(new Error('That audio chunk is empty or too large.'), {
           statusCode: 400,
         });
-      const heard = await speech().transcribe(
-        { bytes, mimeType: input.mimeType, name: `window-${input.startMs}.webm` },
-        target.controller.signal,
-      );
+      const heard = await speech()
+        .transcribe(
+          { bytes, mimeType: input.mimeType, name: `window-${input.startMs}.webm` },
+          target.controller.signal,
+        )
+        .catch((error) => {
+          if (error instanceof NoSpeechHeardError) return '';
+          throw error;
+        });
       const previous = target.lines.at(-1)?.text ?? '';
       const text = mergeTranscriptText(previous, heard).trim();
       if (!text) return reply.send({ line: null });
@@ -257,51 +279,6 @@ export function registerLiveTranscription(
     },
   );
 
-  app.get('/api/transcription/sessions/:id/events', async (request, reply) => {
-    const target = session((request.params as { id: string }).id);
-    reply.hijack();
-    const stream = reply.raw;
-    stream.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-store',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    for (const line of target.lines) stream.write(encodeTranscriptEvent({ type: 'line', line }));
-    if (target.stopped) {
-      stream.write(
-        encodeTranscriptEvent({ type: 'status', state: 'stopped', at: target.endedAt! }),
-      );
-      stream.end();
-      return reply;
-    }
-    target.viewers.add(stream);
-    stream.write(
-      encodeTranscriptEvent({ type: 'status', state: 'listening', at: target.startedAt }),
-    );
-    const heartbeat = setInterval(() => {
-      if (!stream.destroyed) stream.write(': listening\n\n');
-    }, liveTranscriptionDefaults.heartbeatMs);
-    heartbeat.unref();
-    stream.on('close', () => {
-      clearInterval(heartbeat);
-      target.viewers.delete(stream);
-    });
-    return reply;
-  });
-
-  app.post('/api/transcription/sessions/:id/turn', async (request, reply) => {
-    const target = session((request.params as { id: string }).id);
-    if (target.stopped)
-      throw Object.assign(new Error('That transcription session already stopped.'), {
-        statusCode: 409,
-      });
-    const input = turnInput.parse(request.body ?? {});
-    target.direction = input.direction;
-    await target.live?.turnTo(input.direction);
-    return reply.send({ direction: target.direction, stats: target.live?.stats() ?? null });
-  });
-
   app.post('/api/transcription/sessions/:id/stop', async (request, reply) => {
     const target = session((request.params as { id: string }).id);
     if (!target.stopped) {
@@ -310,6 +287,7 @@ export function registerLiveTranscription(
       target.endedAt = now().toISOString();
       broadcast(target, { type: 'status', state: 'stopped', at: target.endedAt });
       close(target);
+      if (options.pushToTalkOnly) sessions.delete(target.id);
     }
     return reply.send({
       id: target.id,
@@ -326,18 +304,65 @@ export function registerLiveTranscription(
     });
   });
 
-  app.get('/api/transcription/sessions/:id/notes.md', async (request, reply) => {
-    const target = session((request.params as { id: string }).id);
-    reply.type('text/markdown; charset=utf-8');
-    return reply.send(
-      transcriptMarkdown({
-        title: target.title,
-        startedAt: target.startedAt,
-        endedAt: target.endedAt,
-        lines: target.lines,
-      }),
-    );
-  });
+  if (!options.pushToTalkOnly) {
+    app.get('/api/transcription/sessions/:id/events', async (request, reply) => {
+      const target = session((request.params as { id: string }).id);
+      reply.hijack();
+      const stream = reply.raw;
+      stream.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      for (const line of target.lines) stream.write(encodeTranscriptEvent({ type: 'line', line }));
+      if (target.stopped) {
+        stream.write(
+          encodeTranscriptEvent({ type: 'status', state: 'stopped', at: target.endedAt! }),
+        );
+        stream.end();
+        return reply;
+      }
+      target.viewers.add(stream);
+      stream.write(
+        encodeTranscriptEvent({ type: 'status', state: 'listening', at: target.startedAt }),
+      );
+      const heartbeat = setInterval(() => {
+        if (!stream.destroyed) stream.write(': listening\n\n');
+      }, liveTranscriptionDefaults.heartbeatMs);
+      heartbeat.unref();
+      stream.on('close', () => {
+        clearInterval(heartbeat);
+        target.viewers.delete(stream);
+      });
+      return reply;
+    });
+
+    app.post('/api/transcription/sessions/:id/turn', async (request, reply) => {
+      const target = session((request.params as { id: string }).id);
+      if (target.stopped)
+        throw Object.assign(new Error('That transcription session already stopped.'), {
+          statusCode: 409,
+        });
+      const input = turnInput.parse(request.body ?? {});
+      target.direction = input.direction;
+      await target.live?.turnTo(input.direction);
+      return reply.send({ direction: target.direction, stats: target.live?.stats() ?? null });
+    });
+
+    app.get('/api/transcription/sessions/:id/notes.md', async (request, reply) => {
+      const target = session((request.params as { id: string }).id);
+      reply.type('text/markdown; charset=utf-8');
+      return reply.send(
+        transcriptMarkdown({
+          title: target.title,
+          startedAt: target.startedAt,
+          endedAt: target.endedAt,
+          lines: target.lines,
+        }),
+      );
+    });
+  }
 
   return {
     sessions,

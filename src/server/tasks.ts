@@ -990,11 +990,14 @@ export function createTasks(options: {
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS steps jsonb NOT NULL DEFAULT '[]';
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS step_index integer NOT NULL DEFAULT 0;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS call_budget integer NOT NULL DEFAULT 3;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS applied_revision integer NOT NULL DEFAULT 0;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS wake_check jsonb;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review_count integer NOT NULL DEFAULT 0;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS review_verdict text;
       ALTER TABLE tasks ADD COLUMN IF NOT EXISTS verified_note text;
+      ALTER TABLE tasks ADD COLUMN IF NOT EXISTS farm_run_id uuid;
+      CREATE INDEX IF NOT EXISTS tasks_farm_run ON tasks(owner_id,farm_run_id) WHERE farm_run_id IS NOT NULL;
       ALTER TABLE turns ADD COLUMN IF NOT EXISTS task_revision integer NOT NULL DEFAULT 1;
       CREATE INDEX IF NOT EXISTS tasks_session ON tasks(owner_id,session_id);
       CREATE INDEX IF NOT EXISTS tasks_owner ON tasks(owner_id,state,updated_at DESC);

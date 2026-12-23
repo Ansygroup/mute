@@ -23,7 +23,7 @@ import { logFailure } from './failure-log.ts';
 import { cancelTurnOperations } from './turn-cancellation.ts';
 import { planRestarts, requeueRestartedTurn, type PendingCallReader } from './restart-resume.ts';
 import { capHistory, historyWindowChars } from '../shared/history-cap.ts';
-import { detectReplyLanguage } from '../shared/language.ts';
+import { detectReplyLanguage, type ReplyLanguage } from '../shared/language.ts';
 import {
   modelFailureAdvice,
   modelFailureReason,
@@ -136,14 +136,14 @@ const turnMaxWallClockMs = 30 * 60_000;
 // A transient model failure is retried a few times, with a growing delay between attempts.
 const defaultRetryDelaysMs = [2_000, 6_000, 15_000];
 
-// The delays between attempts, read from NOD_RETRY_DELAYS_MS when the operator set one.
+// The delays between attempts, read from MUTE_RETRY_DELAYS_MS when the operator set one.
 // A test sets it to zero to run the retry path without waiting the real delays out.
 function retryDelaysMs() {
-  const raw = process.env.NOD_RETRY_DELAYS_MS;
+  const raw = process.env.MUTE_RETRY_DELAYS_MS;
   if (raw === undefined || raw.trim() === '') return defaultRetryDelaysMs;
   const parsed = raw.split(',').map((part) => Number(part.trim()));
   if (parsed.some((ms) => !Number.isFinite(ms) || ms < 0))
-    throw new Error('NOD_RETRY_DELAYS_MS must list non-negative milliseconds, comma separated.');
+    throw new Error('MUTE_RETRY_DELAYS_MS must list non-negative milliseconds, comma separated.');
   return parsed;
 }
 
@@ -304,7 +304,7 @@ export function markFirstToken(turnId: string) {
 }
 
 const burstCoalesceMs = (() => {
-  const raw = process.env.NOD_BURST_COALESCE_MS;
+  const raw = process.env.MUTE_BURST_COALESCE_MS;
   if (raw !== undefined) {
     const parsed = Number(raw);
     if (Number.isFinite(parsed) && parsed >= 0) return Math.min(parsed, 5000);
@@ -2431,7 +2431,7 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
       [ownerId, turn.session_id, turn.id],
     ),
     pool.query(
-      'SELECT time_zone,locale,hour_cycle,notification_rule,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use FROM preferences WHERE owner_id=$1',
+      'SELECT time_zone,locale,hour_cycle,notification_rule,rules,quiet_hours_enabled,quiet_start,quiet_end,computer_use,reply_language FROM preferences WHERE owner_id=$1',
       [ownerId],
     ),
     dependencies.accountProfile?.().catch(() => undefined),
@@ -2471,8 +2471,12 @@ async function loadTurnContext(turn: any, dependencies: ThreadDependencies) {
           .catch(() => [])
       : [];
   const timeZone: string | undefined = preference?.time_zone || undefined;
+  // A row that holds a language this build no longer offers is treated as Automatic: the column
+  // Keeps its old value until the next save, and nothing in the prompt path assumes one is set.
+  const pinned: ReplyLanguage | undefined =
+    preference?.reply_language === 'English' ? 'English' : undefined;
   const replyLanguage =
-    turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined;
+    pinned ?? (turn.source === 'user' ? detectReplyLanguage(String(turn.prompt ?? '')) : undefined);
   return {
     sourceMessageId,
     ...source,

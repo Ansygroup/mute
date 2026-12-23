@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { RuntimeContext } from '../src/ports/agent.ts';
 import type { Turn } from '../src/runtime/turn.ts';
 import { hasFileContent } from '../src/shared/no-training.ts';
-import { nodTools } from '../src/runtime/tools.ts';
+import { muteTools } from '../src/runtime/tools.ts';
 
 // A text attachment reaches the model as {name, mimeType, workspaceFile} and nothing read its
 // Text. The tool has to exist on the path the model calls tools through, and it has to cut the
@@ -90,7 +90,7 @@ function turnFor(text: string, prompt: string, reads: string[] = []): Turn {
 }
 
 function workspaceRead(turn: Turn) {
-  const tool = nodTools(turn).find((candidate) => candidate.name === 'workspace_read');
+  const tool = muteTools(turn).find((candidate) => candidate.name === 'workspace_read');
   assert.ok(tool, 'workspace_read is not a tool');
   return tool;
 }

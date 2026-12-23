@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  NoSpeechHeardError,
   SpeechProviderError,
   type GeneratedAudio,
   type LocalSpeechControls,
@@ -16,6 +17,7 @@ import { decodeLocalAudio } from '../pi/audio-decode.ts';
 import { mergeTranscriptText } from '../../shared/live-transcription.ts';
 import { speechChunks, trimSilence } from '../../shared/voice-audio.ts';
 import { collapseRepetition } from './repetition.ts';
+import { createLocalTranscriber, localTranscriptionSupported } from './offline-stt.ts';
 
 function run(
   command: string,
@@ -89,6 +91,21 @@ function run(
 
 const sampleRate = 16_000;
 
+async function joinChunks(
+  samples: Float32Array,
+  read: (chunk: Float32Array) => Promise<string>,
+  signal?: AbortSignal,
+): Promise<string> {
+  let text = '';
+  for (const chunk of speechChunks(samples, { sampleRate })) {
+    signal?.throwIfAborted();
+    const heard = collapseRepetition(await read(chunk));
+    if (heard) text = [text, mergeTranscriptText(text, heard)].filter(Boolean).join(' ');
+  }
+  if (!text) throw new NoSpeechHeardError();
+  return text;
+}
+
 export function createLocalVoiceProvider(options: {
   whisperBin?: string;
   whisperModel?: string;
@@ -96,9 +113,14 @@ export function createLocalVoiceProvider(options: {
   piperVoice?: string;
   piperVoices?: Record<string, { model: string; name: string; language: string }>;
   whisperLanguage?: string;
+  automaticModelDirectory?: string;
   timeoutMs?: number;
 }): SpeechProvider & LocalSpeechControls {
   const timeoutMs = options.timeoutMs ?? 120_000;
+  const automatic =
+    options.automaticModelDirectory && localTranscriptionSupported()
+      ? createLocalTranscriber(options.automaticModelDirectory, timeoutMs)
+      : undefined;
   const voiceMap: Record<string, { model: string; name: string; language: string }> =
     options.piperVoices ??
     (options.piperVoice
@@ -111,6 +133,8 @@ export function createLocalVoiceProvider(options: {
       existsSync(options.whisperBin) &&
       existsSync(options.whisperModel),
     );
+  const manualWhisper = Boolean(options.whisperBin || options.whisperModel);
+  const speechInputReady = () => (manualWhisper ? whisperReady() : Boolean(automatic));
   const piperReady = () =>
     Boolean(
       options.piperBin &&
@@ -135,7 +159,7 @@ export function createLocalVoiceProvider(options: {
       return piperReady();
     },
     get transcriptionConfigured() {
-      return whisperReady();
+      return speechInputReady();
     },
     get voices() {
       return availableVoices();
@@ -151,7 +175,7 @@ export function createLocalVoiceProvider(options: {
     ): Promise<GeneratedAudio> {
       if (!piperReady())
         throw new SpeechProviderError(
-          'Local speech is not set up. Set NOD_PIPER_BIN and NOD_PIPER_VOICE to a piper binary and voice model.',
+          'Local speech is not set up. Set MUTE_PIPER_BIN and MUTE_PIPER_VOICE to a piper binary and voice model.',
         );
       const wanted = _options?.voice?.startsWith('local:') ? _options.voice.slice(6) : undefined;
       const voice = (wanted && voiceMap[wanted]) || Object.values(voiceMap)[0];
@@ -180,14 +204,25 @@ export function createLocalVoiceProvider(options: {
       _report?: (usage: ProviderUsageEvent) => void,
       request?: TranscriptionOptions,
     ): Promise<string> {
-      if (!whisperReady())
+      signal?.throwIfAborted();
+      if (!speechInputReady())
         throw new SpeechProviderError(
-          'Local transcription is not set up. Set NOD_WHISPER_CPP_BIN and NOD_WHISPER_MODEL to a whisper.cpp binary and model.',
+          'Local transcription is not set up. Set MUTE_WHISPER_CPP_BIN and MUTE_WHISPER_MODEL to a whisper.cpp binary and model.',
         );
-      const samples = await decodeLocalAudio(audio.bytes, audio.mimeType);
+      const samples = await decodeLocalAudio(audio.bytes, audio.mimeType).catch((error) => {
+        if (error instanceof Error && error.message === 'silence') throw new NoSpeechHeardError();
+        throw error;
+      });
       const trimmed = trimSilence(samples, sampleRate);
-      if (!trimmed.heard) throw new SpeechProviderError('No speech was heard in that audio.');
+      if (!trimmed.heard) throw new NoSpeechHeardError();
       const language = request?.language ?? options.whisperLanguage;
+      if (!manualWhisper && automatic) {
+        return joinChunks(
+          trimmed.samples,
+          (chunk) => automatic.decode(chunk, language, signal),
+          signal,
+        );
+      }
       let counter = 0;
       const root = await mkdtemp(join(tmpdir(), 'nod-whisper-'));
       try {
@@ -227,31 +262,25 @@ export function createLocalVoiceProvider(options: {
           ];
           if (language) args.push('--language', language);
           await run(options.whisperBin!, args, undefined, signal, timeoutMs);
-          return collapseRepetition(
-            (await readFile(join(root, `out-${counter - 1}.txt`), 'utf8')).trim(),
-          );
+          return (await readFile(join(root, `out-${counter - 1}.txt`), 'utf8')).trim();
         };
-        let text = '';
-        for (const chunk of speechChunks(trimmed.samples, { sampleRate })) {
-          signal?.throwIfAborted();
-          const heard = await read(chunk);
-          if (!heard) continue;
-          text = [text, mergeTranscriptText(text, heard)].filter(Boolean).join(' ');
-        }
-        if (!text) throw new SpeechProviderError('No speech was heard in that audio.');
-        return text;
+        return await joinChunks(trimmed.samples, read, signal);
       } finally {
         await rm(root, { recursive: true, force: true });
       }
     },
     prepare: () => Promise.resolve(),
-    prepareTranscription: () => Promise.resolve(),
+    prepareTranscription: async (signal) => {
+      if (manualWhisper || !automatic) return;
+      await automatic.prepare(signal);
+    },
     status() {
       return { state: piperReady() ? ('ready' as const) : ('not_downloaded' as const) };
     },
     transcriptionStatus() {
-      return { state: whisperReady() ? ('ready' as const) : ('not_downloaded' as const) };
+      if (!manualWhisper && automatic) return automatic.status();
+      return { state: whisperReady() ? 'ready' : 'not_downloaded' };
     },
-    close: () => Promise.resolve(),
+    close: () => automatic?.close() ?? Promise.resolve(),
   };
 }

@@ -114,6 +114,9 @@
   --radius-full: 980px;
   --card-radius: 16px;
   --dialog-radius: 20px;
+  /* Base for shadcn/ui's radius scale (sm .6, md .8, lg 1, xl 1.4): 16px keeps the card
+     radius exactly as approved and lands the control radius at 9.6 and the dialog at 22.4. */
+  --radius: 16px;
   --control-height: 40px;
   --control-height-sm: 32px;
   --input-height: 40px;

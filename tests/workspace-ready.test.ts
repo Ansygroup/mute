@@ -9,7 +9,7 @@ const script = join(import.meta.dirname, '../src/providers/docker/workspace-read
 const core = ['node', 'npm', 'python3', 'git', 'curl', 'jq', 'rg'];
 
 function workspace(tools: string[]) {
-  const root = mkdtempSync(join(tmpdir(), 'nod-ready-'));
+  const root = mkdtempSync(join(tmpdir(), 'mute-ready-'));
   for (const tool of tools) {
     writeFileSync(join(root, tool), '#!/bin/sh\nexit 0\n');
     chmodSync(join(root, tool), 0o755);

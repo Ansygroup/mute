@@ -12,6 +12,7 @@ import {
   Input,
   Notice,
 } from './ui';
+import { inputClasses } from './shadcn/input';
 
 export function ManualMcpDialog({
   onClose,
@@ -99,7 +100,7 @@ export function ManualMcpDialog({
           </Field>
           <Field label="Authentication">
             <select
-              className="input"
+              className={inputClasses()}
               name="auth"
               value={auth}
               onChange={(event) => setAuth(event.target.value)}

@@ -31,9 +31,9 @@ Choose a [cloud server](/deploy/providers/) or prepare a [Mac mini](/deploy/mac-
 
 ## Install a prebuilt bundle
 
-Download a prebuilt bundle from a successful **Self-host bundle** [workflow run](https://github.com/Ansygroup/mute/actions/workflows/self-host-bundle.yml). Open the run and check that the `nod-server-linux-<architecture>-<commit>` artifact is still listed. Workflow artifacts expire after 14 days. If none is available, [build from source](#build-from-source). The Self-host bundle workflow builds and validates each architecture natively before uploading its artifact. Its private server release job runs only after both architecture jobs succeed. Keep the downloaded bundle with your backups.
+Download a prebuilt bundle from a successful **Self-host bundle** [workflow run](https://github.com/Ansygroup/mute/actions/workflows/self-host-bundle.yml). Open the run and check that the `mute-server-linux-<architecture>-<commit>` artifact is still listed. Workflow artifacts expire after 14 days. If none is available, [build from source](#build-from-source). The Self-host bundle workflow builds and validates each architecture natively before uploading its artifact. Its private server release job runs only after both architecture jobs succeed. Keep the downloaded bundle with your backups.
 
-The public [Releases](https://github.com/Ansygroup/mute/releases) page lists only desktop `nod-v*` releases, not server bundles. Maintainers can also [prepare a private server release](/deploy/server-operations/#prepare-a-private-server-release), whose files don't expire.
+The public [Releases](https://github.com/Ansygroup/mute/releases) page lists only desktop `mute-v*` releases, not server bundles. Maintainers can also [prepare a private server release](/deploy/server-operations/#prepare-a-private-server-release), whose files don't expire.
 
 Choose `amd64` for Intel or AMD servers, or `arm64` for Apple Silicon and ARM servers. The Docker Engine must use Linux containers.
 
@@ -41,20 +41,20 @@ Check the full source commit in the workflow run or release tag before downloadi
 
 <Steps>
 
-1. Download the artifact named `nod-server-linux-<architecture>-<commit>` and extract its ZIP to get the `.tar.gz` bundle and its `.sha256` file. From a private server release, download those two files directly.
+1. Download the artifact named `mute-server-linux-<architecture>-<commit>` and extract its ZIP to get the `.tar.gz` bundle and its `.sha256` file. From a private server release, download those two files directly.
 2. Transfer those two files to your server using SCP, SFTP, or your provider's file transfer. On a Mac mini, copy them to the Mac.
 3. Check the archive and unpack it. Replace the placeholders with the downloaded filename.
 
    ```sh title="Server"
-   sha256sum -c nod-server-linux-<architecture>-<commit>.tar.gz.sha256
-   tar -xzf nod-server-linux-<architecture>-<commit>.tar.gz
-   cd nod-server-linux-<architecture>
+   sha256sum -c mute-server-linux-<architecture>-<commit>.tar.gz.sha256
+   tar -xzf mute-server-linux-<architecture>-<commit>.tar.gz
+   cd mute-server-linux-<architecture>
    sh install.sh
    ```
 
    On macOS, use `shasum -a 256 -c` instead of `sha256sum -c`.
 
-4. If the server is on another computer, first [open an SSH tunnel](#open-a-remote-server-without-a-domain). Open the address printed by the installer and enter `NOD_AUTH_TOKEN` from the server's private `.env`. Finish onboarding to connect a model.
+4. If the server is on another computer, first [open an SSH tunnel](#open-a-remote-server-without-a-domain). Open the address printed by the installer and enter `MUTE_AUTH_TOKEN` from the server's private `.env`. Finish onboarding to connect a model.
 
 </Steps>
 
@@ -64,7 +64,7 @@ For another independent assistant on the same computer, use a fresh folder and a
 
 Multiple HTTPS installations on one computer need a [shared reverse proxy](#use-an-existing-proxy) instead of the bundled HTTPS profile. That profile always uses host ports 80 and 443, regardless of `PORT`.
 
-To configure a domain before the first start, run `sh setup.sh`, set `NOD_PUBLIC_URL` in `.env`, then run `sh install.sh --https`. See [Add public HTTPS](#add-public-https) for DNS and firewall setup.
+To configure a domain before the first start, run `sh setup.sh`, set `MUTE_PUBLIC_URL` in `.env`, then run `sh install.sh --https`. See [Add public HTTPS](#add-public-https) for DNS and firewall setup.
 
 ## Build from source
 
@@ -93,7 +93,7 @@ To configure a domain before the first start, run `sh setup.sh`, set `NOD_PUBLIC
 
    The first build downloads dependencies and browser tools. Later starts reuse the images. Keep the terminal open until the command completes.
 
-4. If the server is on another computer, first [open an SSH tunnel](#open-a-remote-server-without-a-domain). Then open `http://localhost:4310` on your computer. For a same-computer install, open that address directly. Copy `NOD_AUTH_TOKEN` from the server's `.env` into the access form. Finish onboarding to connect a model.
+4. If the server is on another computer, first [open an SSH tunnel](#open-a-remote-server-without-a-domain). Then open `http://localhost:4310` on your computer. For a same-computer install, open that address directly. Copy `MUTE_AUTH_TOKEN` from the server's `.env` into the access form. Finish onboarding to connect a model.
 
 </Steps>
 
@@ -107,19 +107,19 @@ On your own computer, open a tunnel to the server:
 ssh -L 4310:127.0.0.1:4310 <user>@<server-address>
 ```
 
-Keep that connection open and visit `http://localhost:4310`. Leave `NOD_PUBLIC_URL` at its local default for this setup. The token is still required.
+Keep that connection open and visit `http://localhost:4310`. Leave `MUTE_PUBLIC_URL` at its local default for this setup. The token is still required.
 
-To use another port, change `PORT` in `.env` and use that port in the tunnel and browser address. The default `NOD_PUBLIC_URL` follows `PORT`.
+To use another port, change `PORT` in `.env` and use that port in the tunnel and browser address. The default `MUTE_PUBLIC_URL` follows `PORT`.
 
 ## Add public HTTPS
 
 <Steps>
 
-1. Point a domain, such as `nod.example.com`, at your server's public address. Allow inbound TCP 80 and 443.
+1. Point a domain, such as `mute.example.com`, at your server's public address. Allow inbound TCP 80 and 443.
 2. Edit the server's `.env`:
 
    ```sh title=".env"
-   NOD_PUBLIC_URL=https://nod.example.com
+   MUTE_PUBLIC_URL=https://mute.example.com
    ```
 
 3. Start the HTTPS profile. For a bundle, run:
@@ -144,9 +144,9 @@ The public URL must be an origin: scheme, hostname, and optional port. Paths, qu
 
 ### Use an existing proxy
 
-You can use your own HTTPS reverse proxy instead of the HTTPS profile, including an origin with a custom port such as `https://nod.example.com:8443`. Forward requests to the stack's loopback port `4310`, or the port you set in `PORT`.
+You can use your own HTTPS reverse proxy instead of the HTTPS profile, including an origin with a custom port such as `https://mute.example.com:8443`. Forward requests to the stack's loopback port `4310`, or the port you set in `PORT`.
 
-Preserve the public `Host` header and support WebSockets and streaming responses. Set `NOD_PUBLIC_URL` to that exact HTTPS origin. Mute does not trust forwarded headers to decide which origin is allowed.
+Preserve the public `Host` header and support WebSockets and streaming responses. Set `MUTE_PUBLIC_URL` to that exact HTTPS origin. Mute does not trust forwarded headers to decide which origin is allowed.
 
 Keep the backend port private. Never expose PostgreSQL, the browser, the workspace, or the Docker connection.
 
@@ -158,8 +158,8 @@ On first launch, the setup screen is already open. If you've already set up Mute
 
 <Tabs syncKey="platform">
   <TabItem label="macOS" icon="apple">
-    Click Mute in the Dock to bring the app to the front. In the macOS menu bar, open **Mute** next to
-    the Apple menu and choose **Replay onboarding…**
+    Click Mute in the Dock to bring the app to the front. In the macOS menu bar, open **Mute** next
+    to the Apple menu and choose **Replay onboarding…**
   </TabItem>
   <TabItem label="Windows" icon="seti:windows">
     Right-click the Mute icon in the system tray and choose **Replay onboarding…**
@@ -169,7 +169,7 @@ On first launch, the setup screen is already open. If you've already set up Mute
   </TabItem>
 </Tabs>
 
-At the bottom of the setup screen, choose **Connect to a server**. If the app already uses a server, the button says **Change server**. Enter the server address and the value of `NOD_AUTH_TOKEN`, then select **Connect and restart app**.
+At the bottom of the setup screen, choose **Connect to a server**. If the app already uses a server, the button says **Change server**. Enter the server address and the value of `MUTE_AUTH_TOKEN`, then select **Connect and restart app**.
 
 Use the server's HTTPS address. Mute accepts HTTP only for loopback addresses such as `localhost`. For an HTTP-only server on another device, [open an SSH tunnel](#open-a-remote-server-without-a-domain) and enter `http://localhost:<port>` using the tunnel's local port (`4310` by default).
 
@@ -183,9 +183,9 @@ Model and app connections run on the server too. Use addresses the server can re
 
 ## Connect apps on the server
 
-Open **Apps** and select **Connect**. For apps connected through Composio, Mute opens a sign-in page at your configured `NOD_PUBLIC_URL`. Select **Continue to** and the app's name, such as **Continue to Gmail**, and finish authorization in the window it opens. Keep the first page open until the connection finishes. Allow popups for Mute if your browser blocks the sign-in window.
+Open **Apps** and select **Connect**. For apps connected through Composio, Mute opens a sign-in page at your configured `MUTE_PUBLIC_URL`. Select **Continue to** and the app's name, such as **Continue to Gmail**, and finish authorization in the window it opens. Keep the first page open until the connection finishes. Allow popups for Mute if your browser blocks the sign-in window.
 
-The sign-in page and callback use Mute's normal address and port. The [SSH tunnel](#open-a-remote-server-without-a-domain) or [HTTPS proxy](#add-public-https) you use to open Mute also carries app sign-in. You don't need to forward another port. With HTTPS, set `NOD_PUBLIC_URL` to the exact address you open, such as `https://nod.example.com`.
+The sign-in page and callback use Mute's normal address and port. The [SSH tunnel](#open-a-remote-server-without-a-domain) or [HTTPS proxy](#add-public-https) you use to open Mute also carries app sign-in. You don't need to forward another port. With HTTPS, set `MUTE_PUBLIC_URL` to the exact address you open, such as `https://mute.example.com`.
 
 After changing that address or restarting the server, start a fresh connection from **Apps**. Old sign-in pages cannot resume it. These steps also apply when your desktop app connects to the server. A desktop app running its own local assistant keeps its local sign-in flow.
 

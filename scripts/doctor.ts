@@ -75,7 +75,7 @@ async function portFree(port: number): Promise<boolean> {
 }
 
 const info = await packageInfo();
-const dataRoot = resolve(process.env.NOD_DATA_ROOT || resolve(root, '.local'));
+const dataRoot = resolve(process.env.MUTE_DATA_ROOT || resolve(root, '.local'));
 const port = Number(process.env.PORT || 4310);
 const facts: DoctorFacts = {
   node: process.versions.node,

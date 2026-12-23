@@ -13,7 +13,7 @@ import { runtimeInputs } from './runtime-inputs.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = resolve(
-  process.env.NOD_RUNTIME_ASSETS || join(root, '.local/windows-runtime-assets'),
+  process.env.MUTE_RUNTIME_ASSETS || join(root, '.local/windows-runtime-assets'),
 );
 const context = join(root, '.local/windows-rootfs-context');
 await mkdir(context, { recursive: true });
@@ -21,7 +21,7 @@ await mkdir(assets, { recursive: true });
 if (!process.argv.includes('--prebuilt-images'))
   await run(process.execPath, ['desktop/scripts/prepare-runtime.mjs', '--images-only'], {
     cwd: root,
-    env: { ...process.env, NOD_RUNTIME_ASSETS: assets, NOD_DESKTOP_TARGET: 'win32-x64' },
+    env: { ...process.env, MUTE_RUNTIME_ASSETS: assets, MUTE_DESKTOP_TARGET: 'win32-x64' },
     stdio: 'inherit',
     timeout: 3_600_000,
   });
@@ -80,7 +80,7 @@ await runWithRegistryRetry(
     '--platform',
     'linux/amd64',
     '--build-arg',
-    'NOD_RUNTIME_REFRESH',
+    'MUTE_RUNTIME_REFRESH',
     '--tag',
     image,
     context,

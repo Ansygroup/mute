@@ -45,12 +45,12 @@ import {
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const desktop = join(root, 'desktop');
-const output = resolve(process.env.NOD_DESKTOP_OUTPUT || join(root, 'dist', 'desktop'));
-const stage = resolve(process.env.NOD_DESKTOP_STAGE || join(root, 'dist', 'desktop-staging'));
+const output = resolve(process.env.MUTE_DESKTOP_OUTPUT || join(root, 'dist', 'desktop'));
+const stage = resolve(process.env.MUTE_DESKTOP_STAGE || join(root, 'dist', 'desktop-staging'));
 const engine = join(stage, 'engine');
 const appSource = join(stage, 'app');
 const runtimeAssets = resolve(
-  process.env.NOD_RUNTIME_ASSETS || join(root, '.local', 'desktop-runtime-assets'),
+  process.env.MUTE_RUNTIME_ASSETS || join(root, '.local', 'desktop-runtime-assets'),
 );
 const runtimeRelease = resolveRuntimeDescriptor(root, process.argv);
 const full = process.argv.includes('--full');
@@ -65,10 +65,10 @@ if (process.platform !== 'darwin' || !['arm64', 'x64'].includes(process.arch))
 
 const signing = signed ? signingConfiguration() : undefined;
 const configuration = JSON.parse(await readFile(join(desktop, 'package.json'), 'utf8'));
-const version = process.env.NOD_DESKTOP_VERSION || configuration.version;
+const version = process.env.MUTE_DESKTOP_VERSION || configuration.version;
 if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))
   throw new Error('The desktop version is invalid.');
-if (signed && process.env.NOD_RELEASE_PLAN) await checkRelease(root, version);
+if (signed && process.env.MUTE_RELEASE_PLAN) await checkRelease(root, version);
 else if (signed && version !== configuration.version)
   throw new Error('Prepare the desktop package version before its signed release.');
 configuration.version = version;
@@ -76,7 +76,7 @@ const repository = process.env.GITHUB_REPOSITORY || 'Ansygroup/mute';
 if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository))
   throw new Error('The desktop release repository is invalid.');
 const buildOptions = desktopBuildOptions();
-const updateSourceUrl = process.env.NOD_DESKTOP_UPDATE_SOURCE_URL;
+const updateSourceUrl = process.env.MUTE_DESKTOP_UPDATE_SOURCE_URL;
 if (updateSourceUrl) {
   if (!URL.canParse(updateSourceUrl))
     throw new Error('The desktop update source must be a credential-free HTTPS URL.');
@@ -98,8 +98,8 @@ if (full) {
     await verifyIdentity(signing);
     const inputs = await runtimeInputs();
     if (
-      process.env.NOD_EXPECTED_RUNTIME_FINGERPRINT &&
-      process.env.NOD_EXPECTED_RUNTIME_FINGERPRINT !== inputs.fingerprint
+      process.env.MUTE_EXPECTED_RUNTIME_FINGERPRINT &&
+      process.env.MUTE_EXPECTED_RUNTIME_FINGERPRINT !== inputs.fingerprint
     )
       throw new Error('The requested runtime fingerprint does not match these inputs.');
     await verifyRuntimeRelease(release, inputs.fingerprint, signing, {
@@ -146,7 +146,7 @@ else {
   if (!(await readRuntimeRelease(engine)))
     throw new Error('The packaged runtime release is missing.');
 }
-configuration.nodBuild = {
+configuration.muteBuild = {
   source: await sourceRevision(),
   builtAt: new Date().toISOString(),
   modified: Boolean(await run('/usr/bin/git', ['-C', root, 'status', '--porcelain'])),
@@ -181,8 +181,8 @@ const paths = await packager({
   dir: appSource,
   out: output,
   name: configuration.productName,
-  executableName: 'nod',
-  appBundleId: 'dev.nod.desktop',
+  executableName: 'mute',
+  appBundleId: 'dev.mute.desktop',
   appVersion: version,
   appCopyright: 'Copyright © 2026 n8n GmbH',
   electronVersion,
@@ -337,7 +337,7 @@ await writeFile(
     {
       url: `https://github.com/${repository}/releases/download/mute-v${version}/${update.file}`,
       name: `Mute ${version}`,
-      pub_date: configuration.nodBuild.builtAt.replace(/\.\d{3}Z$/, 'Z'),
+      pub_date: configuration.muteBuild.builtAt.replace(/\.\d{3}Z$/, 'Z'),
     },
     null,
     2,

@@ -75,7 +75,7 @@ test('a declared read runs with a browserless tier and a clean local-only enviro
     assert.equal(call.env?.API_ANYTHING_LOCAL_ONLY, '1');
     assert.equal(call.env?.API_ANYTHING_HOME, stateDir);
     assert.equal(call.env?.HOME, stateDir);
-    assert.equal(call.env?.NOD_VAULT_KEY, undefined);
+    assert.equal(call.env?.MUTE_VAULT_KEY, undefined);
   } finally {
     await done();
   }

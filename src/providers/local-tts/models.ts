@@ -62,7 +62,7 @@ export class LocalVoiceModelError extends Error {
 }
 
 export function modelDirectory(): string {
-  const configured = process.env.NOD_LOCAL_VOICE_DIR?.trim();
+  const configured = process.env.MUTE_LOCAL_VOICE_DIR?.trim();
   if (configured) return configured;
   return join(homedir(), '.nod', 'models', 'local-voice');
 }

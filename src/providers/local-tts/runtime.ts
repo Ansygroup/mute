@@ -97,13 +97,13 @@ async function wasm(): Promise<OnnxRuntime | undefined> {
 }
 
 /**
- * The runtime to use. `NOD_ONNX_RUNTIME` forces one of them, which is how the
+ * The runtime to use. `MUTE_ONNX_RUNTIME` forces one of them, which is how the
  * Tests prove the fallback runs the same model.
  */
 export function onnxRuntime(): Promise<OnnxRuntime> {
   cached ??= (async () => {
     const configured = process.env.LOCAL_VOICE_RUNTIME?.trim();
-    const forced = process.env.NOD_ONNX_RUNTIME?.trim();
+    const forced = process.env.MUTE_ONNX_RUNTIME?.trim();
     const order =
       forced === 'none'
         ? []

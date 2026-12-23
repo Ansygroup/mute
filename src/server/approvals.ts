@@ -1292,6 +1292,8 @@ export async function raiseToolApproval(options: {
   ttlMinutes: number;
   /* Why the turn could not do this itself, kept on the card's row so the reason survives. */
   reason?: string;
+  /* The owner's own sentence that started this work, quoted on the card. */
+  quote?: string;
 }): Promise<{ id: string; messageId: string; expiresAt: Date }> {
   const { pool: target, ownerId: owner, threadId, turnId, initiativeId } = options;
   const expiresAt = new Date(Date.now() + options.ttlMinutes * 60_000);
@@ -1300,6 +1302,7 @@ export async function raiseToolApproval(options: {
     target: options.target,
     expiresAt: expiresAt.getTime(),
     timeZone: options.timeZone,
+    ...(options.quote ? { quote: options.quote } : {}),
   });
   const messageId = randomUUID();
   const id = randomUUID();

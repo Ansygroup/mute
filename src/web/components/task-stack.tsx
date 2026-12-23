@@ -75,16 +75,16 @@ export function TaskLine({
       event.preventDefault();
       show(id);
     };
-    window.addEventListener('nod:open-task', openTask);
-    return () => window.removeEventListener('nod:open-task', openTask);
+    window.addEventListener('mute:open-task', openTask);
+    return () => window.removeEventListener('mute:open-task', openTask);
   }, [ids]);
   useEffect(() => {
     const hover = (event: Event) => {
       const id = (event as CustomEvent<{ taskId?: unknown }>).detail?.taskId;
       setLinked(typeof id === 'string' && ids.split(' ').includes(id));
     };
-    window.addEventListener('nod:hover-task', hover);
-    return () => window.removeEventListener('nod:hover-task', hover);
+    window.addEventListener('mute:hover-task', hover);
+    return () => window.removeEventListener('mute:hover-task', hover);
   }, [ids]);
   useEffect(() => {
     if (!view) return;
@@ -337,7 +337,7 @@ export function TaskStackCard({
               onClick={() => {
                 captureAnalytics('task_action', { action: 'open_browser' });
                 window.dispatchEvent(
-                  new CustomEvent('nod:focus-message', { detail: { messageId: handoff } }),
+                  new CustomEvent('mute:focus-message', { detail: { messageId: handoff } }),
                 );
                 onClose();
               }}
@@ -430,7 +430,7 @@ export function TaskChip({
       ? 'See answer'
       : null;
   const link = (taskId: string | null) =>
-    window.dispatchEvent(new CustomEvent('nod:hover-task', { detail: { taskId } }));
+    window.dispatchEvent(new CustomEvent('mute:hover-task', { detail: { taskId } }));
   const content = (
     <>
       <span className="task-chip-kicker">{kicker}</span>
@@ -472,12 +472,12 @@ export function TaskChip({
         link(null);
         if (inStack) {
           window.dispatchEvent(
-            new CustomEvent('nod:open-task', { detail: { taskId: task.id }, cancelable: true }),
+            new CustomEvent('mute:open-task', { detail: { taskId: task.id }, cancelable: true }),
           );
           return;
         }
         window.dispatchEvent(
-          new CustomEvent('nod:focus-message', { detail: { messageId: answerId } }),
+          new CustomEvent('mute:focus-message', { detail: { messageId: answerId } }),
         );
       }}
     >

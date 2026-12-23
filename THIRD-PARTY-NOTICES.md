@@ -36,3 +36,9 @@ MODIFIED VERSION: modified fork of n8n-io/nod (Apache-2.0, Copyright n8n GmbH). 
 Reach app: src/apps/reach installs api-anything (https://github.com/goodnight000/api-anything),
 MIT License, Copyright (c) 2026 Tianjun Zheng. See src/apps/reach/THIRD_PARTY.md.
 ```
+
+## Offline speech recognition
+
+[Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) 2.0.4 and its Node bindings are distributed under [Apache-2.0](LICENSES/Apache-2.0.txt). Its platform package includes Microsoft ONNX Runtime under the [MIT License](LICENSES/ONNXRuntime-MIT.txt).
+
+The optional first-use download is [OpenAI Whisper Base](https://github.com/openai/whisper), [converted and quantized to ONNX for Sherpa-ONNX](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base). The original model and tokenizer are under the [MIT License](LICENSES/Whisper-MIT.txt). Mute pins the files and verifies them before use.
