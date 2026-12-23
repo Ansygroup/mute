@@ -1,0 +1,48 @@
+name: gates
+
+# The evidence gate: scripts/pr-evidence.ts reads the pull request body and refuses a change whose
+# claims have no evidence under them. It is a gate and nothing else, so it is cheap: one checkout,
+# one node, no install, about nine seconds.
+#
+# It has its own workflow because of `edited`. A body edit can add the evidence the gate asks for,
+# so the gate has to re-run on one, and a job cannot have its own trigger, so inside `check` that
+# meant the whole suite ran again for those nine seconds. Measured 2026-12-23 between 13:59 and
+# 14:26: two of the 31 check runs were a second run of a commit that was already running, each
+# paying 14 job entries. `check` no longer listens for `edited`; this does.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    # The same paths as `check.yml`, so this gate refuses exactly the pull requests it refused
+    # when it was a job inside that workflow. `check.yml` skips a docs-only change, so its gate
+    # never saw one; a gate that suddenly asks a Markdown-only pull request for a Verification
+    # line would be a new refusal on a path nobody asked to tighten.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!*.md'
+      - '!**/*.md'
+      - 'src/**/*.md'
+      - 'skills/**/*.md'
+
+permissions:
+  contents: read
+
+# A newer event on the same pull request supersedes the older one: the body it reads is the same
+# body either way, so the last event wins and the earlier run is pointless.
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - run: node --experimental-transform-types scripts/pr-evidence.ts
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
