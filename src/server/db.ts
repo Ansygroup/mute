@@ -111,6 +111,10 @@ export async function initializeDatabase() {
     -- Which is not the same as zero: a turn with no usage recorded cannot be priced.
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS prompt_tokens integer;
     ALTER TABLE turns ADD COLUMN IF NOT EXISTS completion_tokens integer;
+    -- The run a farm worker belongs to. A turn with one carries no authority of its own: the run
+    -- holds the owner's permits, and the gate reads those, never the worker.
+    ALTER TABLE turns ADD COLUMN IF NOT EXISTS farm_run_id uuid;
+    CREATE INDEX IF NOT EXISTS turns_farm_run ON turns(owner_id,farm_run_id) WHERE farm_run_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS turns_received ON turns(owner_id,received_at) WHERE received_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS turns_running_lease ON turns(owner_id,lease_expires_at) WHERE status='running';
     CREATE INDEX IF NOT EXISTS turns_withdrawn_message ON turns(message_id) WHERE withdrawn;
