@@ -44,7 +44,10 @@ async function actionNames(): Promise<string[]> {
 
 test('every action name in the product has a human title and no raw app label', async () => {
   const names = await actionNames();
-  assert.ok(names.length > 20, `only ${names.length} action names were read, so this proved little`);
+  assert.ok(
+    names.length > 20,
+    `only ${names.length} action names were read, so this proved little`,
+  );
   const titled = names.map((name) => {
     // The activity list is the other surface that titles an action, and it is the one
     // where a raw name would leak: recordedTitle falls through to actionTitle for
@@ -54,12 +57,12 @@ test('every action name in the product has a human title and no raw app label', 
     assert.doesNotMatch(recorded, /\bNOD\b|\bNod\b/, `${name} is recorded as ${recorded}`);
     const { title, app } = approvalTitle(name);
     assert.ok(title.trim().length > 0, `${name} has no title`);
-    assert.equal(app, '', `${name} is presented with an app label, which means a raw name was used`);
-    assert.doesNotMatch(
-      title,
-      /\bNOD\b|\bNod\b/,
-      `${name} is titled from its raw name: ${title}`,
+    assert.equal(
+      app,
+      '',
+      `${name} is presented with an app label, which means a raw name was used`,
     );
+    assert.doesNotMatch(title, /\bNOD\b|\bNod\b/, `${name} is titled from its raw name: ${title}`);
     assert.notEqual(
       title.toLowerCase(),
       name.toLowerCase().replaceAll('_', ' '),
