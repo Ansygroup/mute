@@ -35,10 +35,12 @@ export interface WorkerCall {
   now?: number;
 }
 
-export interface WorkerCallDecision extends ToolCallDecision {
-  /** What the worker should be told when the run does not hold a permit for this. */
-  needsOwner?: string;
-}
+/*
+ * The gate's decision, plus the line the worker should be told when the run holds no permit.
+ * An intersection rather than an interface: ToolCallDecision is a union of two shapes, and a type
+ * cannot extend a union.
+ */
+export type WorkerCallDecision = ToolCallDecision & { needsOwner?: string };
 
 /**
  * The one decision every worker tool call passes through.
