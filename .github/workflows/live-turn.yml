@@ -152,7 +152,7 @@ jobs:
           node --experimental-transform-types scripts/commit-and-push.ts \
             --message "docs: record the real first reply on $when" \
             docs/measure.md || echo "::warning::the row is in this run, not in docs/measure.md: the push failed after the retries"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.sanitize.outcome == 'success'
         with:
           name: live-turn-evidence

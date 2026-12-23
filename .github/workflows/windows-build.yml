@@ -90,7 +90,7 @@ jobs:
             fi
           done
           ls -l "$assets"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-runtime-assets
           path: .local/windows-runtime-assets
@@ -221,7 +221,7 @@ jobs:
           if (Test-Path $legacy) { throw 'The uninstaller left the old nod uninstall key behind.' }
           Write-Host 'The uninstaller removed the folder and both registry names.'
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
           path: |

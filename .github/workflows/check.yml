@@ -148,7 +148,7 @@ jobs:
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
       - name: Keep this shard's summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.shard }}
           path: test-results.tap
@@ -302,7 +302,7 @@ jobs:
             exit 1
           fi
           echo "evidence carries no access value"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.sanitize.outcome == 'success'
         with:
           name: first-run-evidence
@@ -369,7 +369,7 @@ jobs:
             tests/browser-parallel.acceptance.test.ts 2>&1 | tee acceptance.log
       - name: Keep the log
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: acceptance
           path: |
@@ -470,7 +470,7 @@ jobs:
             exit 1
           fi
           echo "evidence carries no access value"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.sanitize.outcome == 'success'
         with:
           name: first-run-chat-evidence
@@ -542,7 +542,7 @@ jobs:
           exit 1
       - name: Keep the live summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-live
           path: live-results.tap
@@ -596,7 +596,7 @@ jobs:
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' voice-results.tap
       - name: Keep the voice summary
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results-voice
           path: voice-results.tap

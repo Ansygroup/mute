@@ -81,7 +81,7 @@ jobs:
             --log soak/server-leg-${{ inputs.leg }}.log $extra
       - name: Keep the leg
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: soak-${{ inputs.leg }}
           path: soak/
