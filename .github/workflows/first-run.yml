@@ -139,6 +139,25 @@ jobs:
           path: first-run-evidence/
           if-no-files-found: warn
           retention-days: 14
+      # The container-per-task promise - one task cannot see another - has seven cases in
+      # tests/container-per-task-docker.test.ts, and they skip unless MUTE_DOCKER_TESTS=1. No job set
+      # it, so the promise was verified nowhere automatically. They run here because this job has
+      # already built the workspace image and brought up the network and the tools volume the cases
+      # attach to, and because this job runs on every pull request that touches src/**.
+      #
+      # Last, after the acceptance run has finished, because the sweep case removes every labelled
+      # task container with maxAgeMs 0 - that is what the production sweep does - and the first-run
+      # app holds one while it is driving a turn. Ordering, not coupling: run it while something else
+      # is using a task container and it kills that task and fails for a reason that has nothing to
+      # do with isolation.
+      - name: The isolation cases, last, on the stack this job already booted
+        env:
+          MUTE_DOCKER_TESTS: '1'
+          # A shared runner is slower than the owner's machine; the test's budget reads this.
+          CI_TIMEOUT_MULT: '3'
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=180000 --test-reporter=spec \
+            tests/container-per-task-docker.test.ts
       - name: Stop and remove
         if: always()
         run: docker compose down -v
