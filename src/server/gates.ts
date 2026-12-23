@@ -182,8 +182,7 @@ export function privacyGate(action: string, args: Record<string, unknown>): Gate
       : undefined;
   }
   if (action === 'CONNECTED_MCP_CALL' || action === 'CONNECTED_HTTP' || action === 'CONNECTED_CLI')
-    return envelopeReads(action, args) &&
-      !Object.keys(args).some((key) => destinationArg.test(key))
+    return envelopeReads(action, args) && !Object.keys(args).some((key) => destinationArg.test(key))
       ? undefined
       : {
           gate: 'privacy',
@@ -242,7 +241,9 @@ export function isKnownRead(action: string, args: Record<string, unknown>) {
   if (knownReadActions.includes(action)) return true;
   if (action.startsWith('NOD_')) return false;
   if (action === 'CONNECTED_MCP_CALL' || action === 'CONNECTED_HTTP' || action === 'CONNECTED_CLI')
-    return envelopeReads(action, args) && !Object.keys(args).some((key) => destinationArg.test(key));
+    return (
+      envelopeReads(action, args) && !Object.keys(args).some((key) => destinationArg.test(key))
+    );
   if (!isReadName(action)) return false;
   return !Object.keys(args).some((key) => destinationArg.test(key));
 }

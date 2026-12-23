@@ -94,7 +94,11 @@ const actions: Array<{ name: string; effect: Effect; why?: string }> = [
 
 test('every action name the product uses is classified on purpose', () => {
   for (const { name, effect, why } of actions) {
-    assert.equal(Boolean(privacyGate(name, {})), effect === 'outbound', `${name}${why ? ` — ${why}` : ''}`);
+    assert.equal(
+      Boolean(privacyGate(name, {})),
+      effect === 'outbound',
+      `${name}${why ? ` — ${why}` : ''}`,
+    );
     assert.equal(isKnownRead(name, {}), effect === 'read', `${name} knownRead`);
   }
 });
