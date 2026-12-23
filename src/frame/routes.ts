@@ -48,7 +48,9 @@ export const ROUTES: Route[] = [
   { path: '/tasks', label: label('/tasks'), group: 'work', live: false, reads: 'own' },
   { path: '/apps', label: label('/apps'), group: 'work', live: false, reads: 'own' },
   { path: '/channels', label: label('/channels'), group: 'work', live: false, reads: 'own' },
-  { path: '/browser', label: literal('Browser'), group: 'work', live: true, reads: 'own' },
+  // The browser page is the screen itself, with its own live view and its own Stop.
+  // The live region there would be the same screen twice.
+  { path: '/browser', label: literal('Browser'), group: 'work', live: false, reads: 'own' },
 
   { path: '/usage', label: label('/usage'), group: 'system', live: false, reads: 'own' },
   { path: '/vault', label: label('/vault'), group: 'system', live: false, reads: 'own' },
