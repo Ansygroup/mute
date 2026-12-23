@@ -1,0 +1,47 @@
+name: settings-render
+
+# A real picture of the approval card, from the component itself, with the app's own stylesheet.
+#
+# Neither the agent that wrote the card nor the one that wrote the door can render it: the card's
+# import chain needs the app's UI dependencies, and a hand-written mock of a button is worse than no
+# picture. This job mounts the component in jsdom, compiles the real stylesheet the way the app does,
+# screenshots the result with headless Chrome, and uploads the PNG so it can be looked at on every
+# run instead of described in prose.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/web/components/widen-request.tsx'
+      - 'src/web/components/account-settings.tsx'
+      - 'src/web/lib/self-settings-open.ts'
+      - 'scripts/render-widen-card.mjs'
+      - '.github/workflows/settings-render.yml'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: compile the app's stylesheet
+        run: pnpm exec tailwindcss -i src/web/styles.css -o artifacts/app.css
+      - name: render the card
+        run: pnpm exec tsx scripts/render-widen-card.mjs
+      - name: photograph it
+        run: |
+          google-chrome --headless=new --disable-gpu --no-sandbox --hide-scrollbars \
+            --window-size=900,520 \
+            --screenshot=artifacts/widen-request-pending.png \
+            "file://$PWD/artifacts/widen-request-pending.html"
+      - name: the door, asserted in the same run
+        run: pnpm exec tsx --test tests/self-settings-open.test.ts tests/self-settings-open-shell.test.ts tests/widen-request-render.test.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: settings-render
+          path: artifacts/
+          if-no-files-found: error
