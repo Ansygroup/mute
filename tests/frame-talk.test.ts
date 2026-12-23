@@ -106,7 +106,8 @@ test('the work in flight is steps, with what is done above what is happening', (
       title: 'Booking a table',
       step: 'Holding the window table',
       doing: 'tool',
-      recent: [{ summary: 'Read the four menus' }, { summary: 'Checked the times' }],
+      // newest first, which is what the activity query aggregates
+      recent: [{ summary: 'Checked the times' }, { summary: 'Read the four menus' }],
     },
   ];
   assert.deepEqual(talkSteps(turns, activity), {
@@ -131,5 +132,28 @@ test('a turn with no activity line still says it is working', () => {
   assert.deepEqual(
     talkSteps([{ id: 't1', status: 'running' }], [{ turnId: 't1', title: 'Booking' }]),
     { title: 'Booking', steps: [{ text: 'Booking', state: 'now' }] },
+  );
+});
+
+test('the done lines read in the order they were done, not newest first', () => {
+  const turns = [{ id: 't1', status: 'running' }];
+  // What the activity query actually returns: the latest tool call first.
+  const activity = [
+    {
+      turnId: 't1',
+      title: 'Booking a table',
+      step: 'Holding the window table',
+      doing: 'tool',
+      recent: [{ summary: 'Searched the web' }, { summary: 'Read a web page' }],
+    },
+  ];
+  const steps = talkSteps(turns, activity);
+  assert.deepEqual(
+    steps?.steps.map((step) => [step.text, step.state]),
+    [
+      ['Read a web page', 'done'],
+      ['Searched the web', 'done'],
+      ['Holding the window table', 'now'],
+    ],
   );
 });
