@@ -1104,6 +1104,7 @@ test('decision baselines bind only the validator revisions their source invokes'
       () => decisionAuthorization(current, validators, loaded),
       /Unsupported Trust .* validator revision/,
     );
+  // The validator runs in its own vm realm, where instanceof Error is false for the error it throws.
   assert.throws(
     () =>
       decisionAuthorization(
