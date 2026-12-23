@@ -170,7 +170,7 @@ export function applyOps(
       tree.entries = [...tree.entries, entry];
       if (prior) {
         archive(tree, prior, 'superseded', now, pathOf(entry));
-        applied.push({ operation: 'archive', path: prior, text: prior.text });
+        applied.push({ operation: 'archive', path: pathOf(prior), text: prior.text });
       }
     }
     replace(op, pathOf(entry));
