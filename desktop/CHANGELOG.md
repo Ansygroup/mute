@@ -1,10 +1,78 @@
 # Desktop changelog
 
-The entries from 0.10.7 to 0.10.24 were reconstructed after the fact. Those releases were published with a body that named only their source commit, so each entry below is rebuilt from the commits and merged pull requests between that release's tag and the previous one, and says so at the top.
+The entries from 0.10.7 to 0.10.25 were reconstructed after the fact. Those releases were published with a body that named only their source commit, so each entry below is rebuilt from the commits and merged pull requests between that release's tag and the previous one, and says so at the top.
 
-`scripts/release-notes.mjs` writes the entry for a new release in the release workflow, before the release is published, so the release and this file say the same thing.
+`scripts/release-notes.mjs` writes the notes in a new release's body in the release workflow, from the merged pull requests between tags. The entry in this file is written separately, with `--write`, because the workflow publishes the release and does not commit to this file; a release that ships without that step leaves this file one behind, as 0.10.25 did until its entry was reconstructed here.
 
 The entries from 0.10.3 down are the history of the project Mute started from, unchanged; releases from before its rename to Nod are its `desktop-v*` [releases](https://github.com/n8n-io/nod/releases).
+
+## 0.10.25 - 2026-12-22
+
+Reconstructed from the commits and merged pull requests between `mute-v0.10.24` and
+`45d1d2d2952ce4b7b070de9b8991ca723f25adda`, because this release was published with a body that
+named only its source commit: [the range](https://github.com/Ansygroup/mute/compare/mute-v0.10.24...45d1d2d2952ce4b7b070de9b8991ca723f25adda).
+
+### Features
+
+- **onboarding:** A first run that is Mute's own. [#1068](https://github.com/Ansygroup/mute/pull/1068) (d7febca)
+- **config:** MUTE\_BROWSER\_PER\_PROJECT is the supported name. [#1072](https://github.com/Ansygroup/mute/pull/1072) (178b4f8)
+- **browser:** One browser profile per project, on by default. [#1071](https://github.com/Ansygroup/mute/pull/1071) (3c0822b)
+
+### Fixes
+
+- **desktop:** The engine copies the licences where they live now. [#1085](https://github.com/Ansygroup/mute/pull/1085) (45d1d2d)
+- **release:** A check with no key redacts nothing. [#1073](https://github.com/Ansygroup/mute/pull/1073) (83d6833)
+- **backend:** Refuse a craft bridge tool the allowlist leaves out. [#1067](https://github.com/Ansygroup/mute/pull/1067) (c9774fe)
+- **models:** Answering the free-tier question saves the choice. [#1064](https://github.com/Ansygroup/mute/pull/1064) (f1d2f56)
+- **models:** The free-tier question names the provider and what saying no does. [#1063](https://github.com/Ansygroup/mute/pull/1063) (1c06b09)
+
+### Documentation
+
+- Record the real first reply on 2026-12-22T14:59Z. [commit](https://github.com/Ansygroup/mute/commit/0f3ba16f229152ee3c1b9506ccbd08ab933e9556) (0f3ba16)
+- Say Mute started from Nod, and drop the word. [#1080](https://github.com/Ansygroup/mute/pull/1080) (cd563fb)
+- Record the real first reply on 2026-12-22T14:42Z. [commit](https://github.com/Ansygroup/mute/commit/90e50bf736ebd15d52630b14a47f54a44d698d33) (90e50bf)
+- Stop telling visitors there is no desktop build to download. [#1076](https://github.com/Ansygroup/mute/pull/1076) (6da2f61)
+- **measure:** The 0.10.24 failure, the moved rows, and what CI cannot answer. [#1074](https://github.com/Ansygroup/mute/pull/1074) (efc354f)
+- Record the real first reply on 2026-12-22T14:31Z. [commit](https://github.com/Ansygroup/mute/commit/5fec9780ecbce8310e0f041032b73895511cb269) (5fec978)
+- Record the real first reply on 2026-12-22T14:14Z. [commit](https://github.com/Ansygroup/mute/commit/e41187d0f6817e487b80035cfe17283cd3d5a772) (e41187d)
+- Record the real first reply on 2026-12-22T13:22Z. [commit](https://github.com/Ansygroup/mute/commit/f9b480c78eb72915758c919f555bc4646ada14d5) (f9b480c)
+- Record the real first reply on 2026-12-22T13:07Z. [commit](https://github.com/Ansygroup/mute/commit/1f945b81799d21f511ad574f7b245adf07ce633c) (1f945b8)
+- Record the real first reply on 2026-12-22T12:35Z. [commit](https://github.com/Ansygroup/mute/commit/c3f136bc8dce542cf9290640bc478c9160417d8a) (c3f136b)
+- Record the real first reply on 2026-12-22T11:48Z. [commit](https://github.com/Ansygroup/mute/commit/75c8625f2e1a98a0aa938a7264ba38a01e818d5f) (75c8625)
+- Record the real first reply on 2026-12-22T11:30Z. [commit](https://github.com/Ansygroup/mute/commit/fe79040ca91c1f5f286953bdf251c0ed239c99a1) (fe79040)
+- Record the measured numbers on 2026-12-22T09:57Z. [commit](https://github.com/Ansygroup/mute/commit/55c1796885c70215d5305f799487975730f4078d) (55c1796)
+- Record the real first reply on 2026-12-22T05:46Z. [commit](https://github.com/Ansygroup/mute/commit/d3910778d2d67f61d6919bd42fadffa5b11b7179) (d391077)
+- Record the real first reply on 2026-12-22T05:22Z. [commit](https://github.com/Ansygroup/mute/commit/898e00233c8be137ba4df401a814b7a1f9dc052a) (898e002)
+- Record the real first reply on 2026-12-22T04:58Z. [commit](https://github.com/Ansygroup/mute/commit/1381d9496d86781fac65ce941460948f3b5bc983) (1381d94)
+- Record the real first reply on 2026-12-22T04:03Z. [commit](https://github.com/Ansygroup/mute/commit/e5766762b67442351f8e07dd03074b13e36910e1) (e576676)
+
+### Other changes
+
+- Install Mute's own unsigned builds and verify the signature. [#1077](https://github.com/Ansygroup/mute/pull/1077) (83be33a)
+- Say that Mute is a modified version of Nod, and keep its bugs here. [#1078](https://github.com/Ansygroup/mute/pull/1078) (58820af)
+
+<details>
+<summary>Maintenance (7 changes)</summary>
+
+- Keep the format check running on docs-only pull requests. [#1084](https://github.com/Ansygroup/mute/pull/1084) (98b3966)
+- Call the internal tooling Mute, and point at the new docs. [#1081](https://github.com/Ansygroup/mute/pull/1081) (04a3ac3)
+- **release:** The first run keeps its own evidence. [#1075](https://github.com/Ansygroup/mute/pull/1075) (ae5b0a7)
+- **desktop:** Release 0.10.25. [#1065](https://github.com/Ansygroup/mute/pull/1065) (ff42b38)
+- Consolidate third-party attribution into one notices file. [#1070](https://github.com/Ansygroup/mute/pull/1070) (08d016b)
+- Remove Nod from Mute, and fix the Windows update names. [#1066](https://github.com/Ansygroup/mute/pull/1066) (1c92e55)
+- **first-run:** The check takes the free-tier consent and reads the model in use. [#1062](https://github.com/Ansygroup/mute/pull/1062) (e8eaa61)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.24...45d1d2d2952ce4b7b070de9b8991ca723f25adda)
+
+<details>
+<summary>Build details</summary>
+
+Source: `45d1d2d2952ce4b7b070de9b8991ca723f25adda`
+Previous release: `mute-v0.10.24`
+
+</details>
 
 ## 0.10.24 - 2026-12-22
 

@@ -361,3 +361,60 @@ The two rules are different and are easy to confuse:
 
 - Mute's own ceiling, `freeTierPromptTokens('groq')`, is 6,500 prompt tokens for one request. The fit trims a conversation to stay under that request's share.
 - The provider's tokens per minute is a budget for the whole account. A request that fits its own ceiling can still be refused because of what ran in the previous minute. On a free key, space turns about a minute apart, and read a 429 with a retry delay as a normal state, not as a defect in the request.
+
+## Measured 2026-12-14: Groq's own free tier, read in the console and called live
+
+Read on 2026-12-14 between 15:45 and 15:52 EET, on the account the chain already uses
+(`mute-groq-2026-12-09`, organization "the special", Free plan, $0, no card, no billing).
+This section corrects the 30 RPM / 1,000 RPD figures recorded on 2026-12-07.
+
+Limits from `console.groq.com/settings/limits` (organization limits; the project has no
+override and inherits them). Every model carries its own daily pool; they are not shared.
+
+| Model                                        | Requests/min | Requests/day | Tokens/min | Tokens/day |
+| -------------------------------------------- | ------------ | ------------ | ---------- | ---------- |
+| openai/gpt-oss-120b                          | 10           | 100          | 8K         | 200K       |
+| openai/gpt-oss-20b                           | 10           | 100          | 8K         | 200K       |
+| qwen/qwen3.8-27b                             | 10           | 100          | 8K         | 200K       |
+| openai/gpt-oss-safeguard-20b                 | 3            | 100          | 2K         | 200K       |
+| allam-2-7b                                   | 10           | 100          | 6K         | 500K       |
+| meta-llama/llama-prompt-guard-2-22m and -86m | 10           | 100          | 15K        | 500K       |
+
+Speech to text (`whisper-large-v3`, `-turbo`): 10 requests/min, 100/day, 1.8K audio-seconds/hour,
+7.2K/day. Text to speech (`orpheus-arabic-saudi`, `orpheus-v1-english`): 10 requests/min,
+100/day, 1.2K tokens/min, 3.6K/day. Eleven models are enabled on the project; there are no
+Llama chat models left, so `gpt-oss-120b`, `gpt-oss-20b`, `qwen3.8-27b` and
+`gpt-oss-safeguard-20b` are the chat options.
+
+The budget is the account, not the key: Groq's rate-limit page says "Rate limits apply at the
+organization level, not individual users", and the console says the same. A second key on this
+account adds nothing, which matters because the vault holds this one secret under two names.
+
+Calls, one key, clean process, `openai/gpt-oss-120b` unless noted:
+
+| Call                         | Result                          | Time                                                               | Tokens                            |
+| ---------------------------- | ------------------------------- | ------------------------------------------------------------------ | --------------------------------- |
+| `GET /models`                | 200                             | 0.07 s                                                             | n/a                               |
+| gpt-oss-20b, one sentence    | 200                             | 0.259 s                                                            | 149 (62 completion, 44 reasoning) |
+| gpt-oss-120b, one sentence   | 200                             | 0.470 s                                                            | 192                               |
+| five in sequence, 7 s apart  | 5/5 200                         | 0.413 / 0.462 / 0.584 / 0.464 / 0.459 s, median 0.461, worst 0.584 | 188 each                          |
+| streaming, 800 max tokens    | 200, 376 chunks, clean `[DONE]` | 1.05 s total, first chunk ~0.4 s                                   | 383 completion, 1,792 characters  |
+| 12,516-character prompt      | 200                             | 0.35 s                                                             | 2,500 prompt, 69 completion       |
+| immediate follow-up after it | 200, no 429                     | 0.32 s                                                             | 114                               |
+
+Four facts the adapter has to respect, all measured above:
+
+1. **100 requests a day is the wall, not 10 a minute.** One call a turn is 100 turns a day on
+   this provider too, the same arithmetic the keyless host imposes, and a bookkeeping call
+   spends a turn the same way.
+2. **8K tokens a minute is the second wall.** The trimmed turn measured 2,500 prompt tokens, so
+   about three turns a minute fit; two turns and their bookkeeping can cross it.
+3. **Reasoning tokens bill against `max_tokens`.** A one-sentence answer spent 63-84 reasoning
+   tokens, so a `max_tokens` set to the visible-answer size truncates with `finish_reason:
+length`. Budget for reasoning and strip it.
+4. **Cloudflare rejects non-browser user agents.** A plain Python `urllib` call answered HTTP
+   403 `error code: 1010` until a normal `User-Agent` was set; curl and Node/undici need nothing.
+
+Rate-limit headers arrive on every response (`x-ratelimit-limit-requests`, `-remaining-requests`,
+`-reset-requests`, and the token equivalents; `retry-after` only with a 429). The request counter
+behaves as a rolling 24-hour window: its reset slid about 14m24s per call, i.e. 100 calls a day.
