@@ -28,12 +28,28 @@ pub const TOOLS: [&str; 6] = [
 /// One line in, at most one line out. A line that is not JSON, or a notification with no id, gets
 /// no answer at all: a client that answers everything is a client that confuses the caller.
 pub fn handle_line(line: &str) -> Option<String> {
+    let mut sessions = Sessions::new();
+    handle_line_with(&mut sessions, line)
+}
+
+/// One line in, one reply out, against the session manager the process owns.
+///
+/// The manager is not thread-safe and must be held by one owner. Today that owner is the
+/// single-threaded stdin loop in `main.rs`; the first change that wants to touch it from a second
+/// thread adds the lock there rather than here.
+pub fn handle_line_with(sessions: &mut Sessions, line: &str) -> Option<String> {
     let request: Value = serde_json::from_str(line).ok()?;
-    handle(&request).map(|reply| reply.to_string())
+    handle_with(sessions, &request).map(|reply| reply.to_string())
 }
 
 /// One request in, at most one reply out.
 pub fn handle(request: &Value) -> Option<Value> {
+    let mut sessions = Sessions::new();
+    handle_with(&mut sessions, request)
+}
+
+/// One request in, one reply out, answered from the session manager the process owns.
+pub fn handle_with(sessions: &mut Sessions, request: &Value) -> Option<Value> {
     let id = request.get("id").cloned();
     let method = request.get("method").and_then(Value::as_str).unwrap_or("");
     let outcome = match method {
@@ -43,7 +59,7 @@ pub fn handle(request: &Value) -> Option<Value> {
             "serverInfo": { "name": "mute-windows-hand", "version": env!("CARGO_PKG_VERSION") },
         })),
         "tools/list" => Ok(json!({ "tools": tools() })),
-        "tools/call" => Ok(tool_call(request)),
+        "tools/call" => Ok(tool_call_with(sessions, request)),
         other => Err(json!({
             "code": -32601,
             "message": format!("Method not found: {other}"),

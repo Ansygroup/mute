@@ -4,17 +4,21 @@
 
 use std::io::{self, BufRead, Write};
 
-use mute_windows_hand::handle_line;
+use mute_windows_hand::handle_line_with;
+use mute_windows_hand::session::Sessions;
 
 fn main() {
     let stdin = io::stdin();
     let mut stdout = io::stdout();
+    // The one owner of the session manager. It is not thread-safe, and this loop is the only thread
+    // that touches it; a second thread would need a lock around it.
+    let mut sessions = Sessions::new();
     for line in stdin.lock().lines() {
         let Ok(line) = line else { break };
         if line.trim().is_empty() {
             continue;
         }
-        if let Some(reply) = handle_line(&line) {
+        if let Some(reply) = handle_line_with(&mut sessions, &line) {
             if writeln!(stdout, "{reply}").is_err() {
                 break;
             }
