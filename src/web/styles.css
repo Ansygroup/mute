@@ -87,6 +87,12 @@
   --color-ring: var(--ring);
   --color-focus-border: var(--focus-border);
   --color-error: var(--error);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
   --color-error-soft: var(--error-soft);
   --color-placeholder: var(--placeholder);
   --color-chart-1: var(--chart-1);
