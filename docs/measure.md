@@ -148,11 +148,16 @@ check is not still red and what it looked like when it was green.
 | When (UTC)        | Build   | Check commit | Run         | What the app did                                                                                                                                               |
 | ----------------- | ------- | ------------ | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-22T17:32Z | 0.10.25 | 30c19e50     | 51124193703 | opened Settings > Models from "Add a key", took the key, took Gemini 2.5 Flash, answered the free-tier question, and answered "Done. Hello!" in its own window |
+| 2026-12-23T13:59Z | 0.10.25 | 35345a04     | 51350093815 | the same walk on the next day's main: "Add a key", the key, Gemini 2.5 Flash, the free-tier answer, and "Done. Hello!" in its own window                       |
 
 Every step of the job is green, and the artifact `release-verify-mute-v0.10.25` holds `reply.txt` (21 bytes), the
 app's own `startup.log`, `engine.log` and `postgres.log`, and `wsl.txt`. The installer was the published
 0.10.25 build, made from 45d1d2d2; the check and the driver came from 30c19e50, so this is the published
 build driven by the current check, not a build of that commit.
+
+The 2026-12-23 run drove the same installer with main at 35345a04. Its `summary.txt` names the release
+source (45d1d2d2) and the check commit, so the artifact says which check drove which build without a
+job log (#1178).
 
 ## What the failures before it were
 
@@ -180,7 +185,7 @@ Windows works: the WSL install path is still unproven, for the reason in the nex
 
 The job proves the installed build on a clean Windows runner: the window opens, the engine and its database come up, the 3 GB runtime is fetched and joined, the app takes a key, offers a model, and answers a first message. It does not prove the surfaces that need WSL.
 
-This job never installs WSL. `desktop/runtime/windows.mjs` runs `wsl.exe --install` through `Start-Process -Verb RunAs`, which raises an elevation prompt, and Windows needs a restart before WSL can start (`desktop/main/main.mjs` tells the person to restart their PC). A job has nobody to answer the prompt and it dies with the runner, so the install path cannot be exercised here at all. The GitHub Windows image ships WSL already enabled, which is why the app never asked for it in run 50977195737; the "Record the WSL state of this runner" step writes what the runner really has into the artifact, so a later run cannot be read as proof of the install path.
+This job never installs WSL. `desktop/runtime/windows.mjs` runs `wsl.exe --install` through `Start-Process -Verb RunAs`, which raises an elevation prompt, and Windows needs a restart before WSL can start (`desktop/main/main.mjs` tells the person to restart their PC). A job has nobody to answer the prompt and it dies with the runner, so the install path cannot be exercised here at all. The GitHub Windows image ships WSL already enabled, which is why the app never asked for it in run 50977195737; the "Record the WSL state of this runner" step writes what the runner really has into the artifact, so a later run cannot be read as proof of the install path. The 2026-12-23 artifact records what that state is: `wsl --list --verbose` says no installed distributions, both features read Enabled, and the runtime still prepared. The case that stays untested is a machine where the WSL feature itself is off, which is the one that needs `wsl.exe --install` through an elevation prompt and a restart.
 
 The browser, computer-use and workspace surfaces therefore stay unverified by CI. They are checked by hand on a real Windows machine, and a row belongs in the table above when that check finds something.
 | 2026-12-23T01:52Z | c316c57c | production | pass | succeeded | 3019 ms | 299452 KB | 419220 | 88.0 | turn_failed= 2 workspace_command_failed= 2 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
