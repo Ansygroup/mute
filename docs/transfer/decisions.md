@@ -23,8 +23,10 @@ the repository's own text: the spec files, `DEFERRED-WORK.md`, and the comments 
 5. **The environment variables were not renamed with the product.** `DEFERRED-WORK.md`. Reason:
    renaming `NOD_*` breaks an existing `.env`, an existing data folder or an installed protocol
    handler, so it needs its own change with a migration path.
-6. **No desktop release is published.** `DEFERRED-WORK.md`. Reason: there is no signing identity
-   of this project's own, and the upstream release process does not run for this repository.
+6. **Desktop releases are published unsigned.** `DEFERRED-WORK.md`. Reason: there is no signing
+   identity of this project's own, so Windows warns before the installer runs and the in-app updater
+   refuses the build. Each release's notes come from the merged pull requests between tags
+   (`scripts/release-notes.mjs`), not from a body typed by hand.
 7. **A restart picks work up once, and only when nothing outside started.** This change set,
    `src/server/restart-resume.ts` and `src/shared/auto-resume.ts`. Reason: a restart should not
    make the owner reply to work Mute can finish itself, and must not repeat a send, payment or
