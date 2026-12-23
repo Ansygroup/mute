@@ -22,7 +22,7 @@ void startWeb().then(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <Shell transport={subscribeAppEventsForHost} live={<LiveMachine />}>
-        {(route) => (route.path === '/talk' ? <Talk /> : <WebApp />)}
+        {(route) => (route.path === '/talk' ? <Talk /> : <WebApp ownChrome={false} />)}
       </Shell>
     </StrictMode>,
   );
