@@ -102,7 +102,10 @@
   border-left: 0;
 }
 
-/* The voice: the circle and one line under it, never scrolled away. */
+/* The voice: the circle and one line under it, never scrolled away. The region is a
+   fixed 116px, so nothing in it may grow: the transcript is clamped to one line and the
+   line under the circle wraps at most twice, which is the most that fits beside the
+   circle at the narrowest width. */
 .shell > .voice {
   grid-area: voice;
   display: flex;
@@ -111,6 +114,7 @@
   justify-content: center;
   gap: var(--space-2);
   height: var(--voice-height);
+  padding-inline: var(--page-inline);
   border-top: var(--hairline-w) solid var(--border);
   background: var(--canvas);
 }
@@ -132,6 +136,16 @@
   background: var(--accent-soft);
   transform: scale(0.96);
 }
+/* A build that cannot hear: the circle is still the region's shape, but it does not
+   ask to be pressed and it does not look pressable. */
+.shell > .voice .circle[data-state='off'] {
+  color: var(--muted-foreground);
+  border-style: dashed;
+  cursor: default;
+}
+.shell > .voice .circle[data-state='working'] {
+  background: var(--accent-soft);
+}
 .shell > .voice .circle svg {
   width: var(--space-6);
   height: var(--space-6);
@@ -139,11 +153,21 @@
 .shell > .voice .hint {
   font-size: var(--type-12);
   color: var(--muted-foreground);
+  text-align: center;
+  max-width: 100%;
+}
+.shell > .voice .hint[data-tone='error'] {
+  color: var(--warning);
 }
 .shell > .voice .transcript {
   margin: 0;
+  max-width: 100%;
   font-size: var(--type-13);
   color: var(--foreground);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
 }
 
 /* The index: the destinations without a sidebar. */

@@ -14,6 +14,8 @@ import {
 } from 'react';
 import { INDEX_ORDER, ROUTES, routeFor, type Route } from './routes';
 import { SeamContext, useServer, type EventsTransport } from './use-server';
+import { joinHeard, voiceCanHold, voiceHint, voiceSends, voiceUnsentLine } from './voice';
+import { createHear, hearError, type Hear } from './hear';
 
 type LiveSlot = ReactNode | null;
 
@@ -216,46 +218,119 @@ function Index({ onGo, onClose }: { onGo: (path: string) => void; onClose: () =>
 }
 
 /* The voice bar. The circle is the only control on the surface, and this is the
-   one composer every page uses. No page may render its own. */
+   one composer every page uses. No page may render its own.
+
+   It hears through ./hear.ts, which is the frame's own client for the same session
+   protocol the app's composer speaks: the frame is the browser layer beside web, not
+   a part of it, and the architecture map keeps the two from importing each other. What
+   the bar says is worked out in ./voice.ts, so the states can be read without a browser
+   and without a microphone: a build that cannot hear says so, rather than inviting a
+   hold that would send nothing. */
 export function Voice() {
   const seam = useContext(SeamContext);
-  const [state, setState] = useState<'idle' | 'listening' | 'working'>('idle');
-  const [transcript, setTranscript] = useState('');
-  const holdTimer = useRef<number | null>(null);
+  const hear = useRef<Hear | null>(null);
+  const heard = useRef('');
+  const [checked, setChecked] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
 
-  const down = () => {
-    holdTimer.current = window.setTimeout(() => setState('listening'), 120);
+  useEffect(() => {
+    const client = createHear();
+    hear.current = client;
+    let live = true;
+    void client
+      .status()
+      .then((yes) => {
+        if (!live) return;
+        setAvailable(yes);
+        setChecked(true);
+      })
+      .catch(() => {
+        if (!live) return;
+        setAvailable(false);
+        setChecked(true);
+      });
+    return () => {
+      live = false;
+      void client.stop();
+    };
+  }, []);
+
+  const holdable = voiceCanHold({ checked, available, sending });
+  const hint = voiceHint({ checked, available, recording, sending, error, text });
+
+  const hold = () => {
+    const client = hear.current;
+    if (!seam || !client || !holdable) return;
+    heard.current = '';
+    setText('');
+    setError('');
+    client
+      .start((line) => {
+        heard.current = joinHeard(heard.current, line);
+        setText(heard.current);
+      })
+      .then(() => setRecording(true))
+      .catch((cause) => setError(hearError(cause)));
   };
-  const up = () => {
-    if (holdTimer.current) window.clearTimeout(holdTimer.current);
-    if (state === 'listening' && transcript.trim() && seam) {
-      setState('working');
-      void seam.send(transcript.trim()).finally(() => setState('idle'));
-      setTranscript('');
-      return;
+
+  const release = async () => {
+    const client = hear.current;
+    if (client) {
+      await client.stop();
+      setRecording(false);
     }
-    setState('idle');
+    const spoken = heard.current.trim();
+    if (!seam || !voiceSends(spoken)) return;
+    setSending(true);
+    try {
+      await seam.send(spoken);
+      heard.current = '';
+      setText('');
+      setError('');
+    } catch (cause) {
+      setError((cause as Error).message || voiceUnsentLine);
+    } finally {
+      setSending(false);
+    }
   };
+
+  const shape = sending ? 'working' : recording ? 'held' : holdable ? 'idle' : 'off';
 
   return (
     <div className="voice">
-      {transcript && <p className="transcript">{transcript}</p>}
+      {text && <p className="transcript">{text}</p>}
       <span
         className="circle"
-        data-state={state === 'listening' ? 'held' : 'idle'}
-        onPointerDown={down}
-        onPointerUp={up}
-        onPointerCancel={up}
+        data-state={shape}
         role="button"
-        aria-label="Hold to talk"
+        tabIndex={holdable ? 0 : -1}
+        aria-label={holdable ? 'Hold to talk' : 'This build cannot hear'}
+        aria-disabled={!holdable}
+        onPointerDown={hold}
+        onPointerUp={() => void release()}
+        onPointerCancel={() => void release()}
+        onKeyDown={(event) => {
+          if (event.key !== ' ' && event.key !== 'Enter') return;
+          event.preventDefault();
+          hold();
+        }}
+        onKeyUp={(event) => {
+          if (event.key !== ' ' && event.key !== 'Enter') return;
+          event.preventDefault();
+          void release();
+        }}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9}>
           <rect x="9" y="3" width="6" height="11" rx="3" />
           <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
         </svg>
       </span>
-      <span className="hint">
-        {state === 'listening' ? 'Listening' : state === 'working' ? 'Working' : 'Hold to talk'}
+      <span className="hint" data-tone={hint.tone}>
+        {hint.text}
       </span>
     </div>
   );
