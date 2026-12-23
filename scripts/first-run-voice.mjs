@@ -43,7 +43,9 @@ assert.ok(appData, 'The installed app needs its regular profile root.');
 const profile = join(appData, 'Mute', 'profiles', 'local');
 const cache = join(profile, 'models', 'whisper-base-int8');
 const files = ['base-encoder.int8.onnx', 'base-decoder.int8.onnx', 'base-tokens.txt'];
-const ptt = 'button[aria-label="Push to talk"],button[aria-label="Stop push to talk"]';
+// The one voice control, found by its class rather than its name: its accessible name follows
+// Its state now, so waiting for a fixed string would pass on the wrong state.
+const ptt = '.composer-right button.record-button';
 const testEnvironment = { ...process.env, MUTE_DEBUG_PORT: String(port) };
 for (const key of Object.keys(testEnvironment)) {
   if (
@@ -176,8 +178,11 @@ try {
       'A public request from the app succeeded, so this run was not offline and does not prove the offline path.',
     );
   const before = await browser.evaluate(currentDraft);
-  await waitFor('the no-key Push to talk control', 20_000, () =>
-    browser.evaluate(`Boolean(document.querySelector(${JSON.stringify(ptt)}))`),
+  await waitFor('the no-key voice control', 20_000, () =>
+    browser.evaluate(`(() => {
+      const control = document.querySelector(${JSON.stringify(ptt)});
+      return Boolean(control) && !control.disabled;
+    })()`),
   );
   await browser.evaluate(`(async () => {
     const ctx = new AudioContext();
