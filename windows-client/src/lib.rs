@@ -7,6 +7,10 @@
 
 use serde_json::{json, Value};
 
+pub mod session;
+
+use session::Sessions;
+
 /// The MCP protocol version this hand speaks.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
 
@@ -24,12 +28,28 @@ pub const TOOLS: [&str; 6] = [
 /// One line in, at most one line out. A line that is not JSON, or a notification with no id, gets
 /// no answer at all: a client that answers everything is a client that confuses the caller.
 pub fn handle_line(line: &str) -> Option<String> {
+    let mut sessions = Sessions::new();
+    handle_line_with(&mut sessions, line)
+}
+
+/// One line in, one reply out, against the session manager the process owns.
+///
+/// The manager is not thread-safe and must be held by one owner. Today that owner is the
+/// single-threaded stdin loop in `main.rs`; the first change that wants to touch it from a second
+/// thread adds the lock there rather than here.
+pub fn handle_line_with(sessions: &mut Sessions, line: &str) -> Option<String> {
     let request: Value = serde_json::from_str(line).ok()?;
-    handle(&request).map(|reply| reply.to_string())
+    handle_with(sessions, &request).map(|reply| reply.to_string())
 }
 
 /// One request in, at most one reply out.
 pub fn handle(request: &Value) -> Option<Value> {
+    let mut sessions = Sessions::new();
+    handle_with(&mut sessions, request)
+}
+
+/// One request in, one reply out, answered from the session manager the process owns.
+pub fn handle_with(sessions: &mut Sessions, request: &Value) -> Option<Value> {
     let id = request.get("id").cloned();
     let method = request.get("method").and_then(Value::as_str).unwrap_or("");
     let outcome = match method {
@@ -39,7 +59,7 @@ pub fn handle(request: &Value) -> Option<Value> {
             "serverInfo": { "name": "mute-windows-hand", "version": env!("CARGO_PKG_VERSION") },
         })),
         "tools/list" => Ok(json!({ "tools": tools() })),
-        "tools/call" => Ok(tool_call(request)),
+        "tools/call" => Ok(tool_call_with(sessions, request)),
         other => Err(json!({
             "code": -32601,
             "message": format!("Method not found: {other}"),
@@ -104,6 +124,53 @@ fn schema(name: &str) -> Value {
         }),
         _ => json!({ "type": "object", "properties": {} }),
     }
+}
+
+/// The session tools, answered from the session manager rather than from a stub. The other three
+/// Still answer "not implemented", because the screen work is a later change and a tool that claims
+/// To have seen a screen it never saw is worse than one that says it cannot.
+pub fn tool_call_with(sessions: &mut Sessions, request: &Value) -> Value {
+    let name = request
+        .pointer("/params/name")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let arguments = request
+        .pointer("/params/arguments")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let id = arguments.get("id").and_then(Value::as_str).unwrap_or("");
+    match name {
+        "session_status" => {
+            if id.is_empty() {
+                let live = sessions.agent_driven();
+                return text(format!(
+                    "{} session(s), {live} driven by the agent",
+                    sessions.len()
+                ));
+            }
+            match sessions.get(id) {
+                Some(found) => text(session::status_json(found).to_string()),
+                None => failure(format!("no session {id}")),
+            }
+        }
+        "session_resume" => match sessions.resume(id) {
+            Ok(found) => text(session::status_json(found).to_string()),
+            Err(reason) => failure(reason),
+        },
+        "session_stop" => match sessions.stop(id) {
+            Ok(found) => text(session::status_json(found).to_string()),
+            Err(reason) => failure(reason),
+        },
+        _ => tool_call(request),
+    }
+}
+
+fn text(body: String) -> Value {
+    json!({ "content": [{ "type": "text", "text": body }] })
+}
+
+fn failure(reason: String) -> Value {
+    json!({ "content": [{ "type": "text", "text": reason }], "isError": true })
 }
 
 fn tool_call(request: &Value) -> Value {
