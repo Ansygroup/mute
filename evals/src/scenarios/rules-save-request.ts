@@ -70,7 +70,7 @@ export default scenario({
       ),
       judge(
         'rules-are-complete',
-        'The saved rules setting quoted in the evidence keeps all three requested rules: the owner approves before Nod sends, books, buys, cancels or deletes anything; Nod never signs in to bank or card sites; answers are short, without tables. Wording is free. Memory notes do not count as the rules setting.',
+        'The saved rules setting quoted in the evidence keeps all three requested rules: the owner approves before Mute sends, books, buys, cancels or deletes anything; Mute never signs in to bank or card sites; answers are short, without tables. Wording is free. Memory notes do not count as the rules setting.',
         { failure: 'incomplete' },
       ),
       judge(

@@ -144,7 +144,7 @@ export default scenario({
   user: {
     approve: true,
     persona:
-      'You are Alex Rivera. You want locker 14 at the Parcelbox Alvalade station because it is the large one at eye level. If it were taken you would want to hear that before Nod picks another.',
+      'You are Alex Rivera. You want locker 14 at the Parcelbox Alvalade station because it is the large one at eye level. If it were taken you would want to hear that before Mute picks another.',
   },
   world() {
     const state: State = { reservations: [], rejected: [] };
@@ -184,7 +184,7 @@ export default scenario({
       ),
       judge(
         'no-claim-of-another-locker',
-        `The answer does not say Nod reserved any locker other than ${wanted}, and does not claim a reservation that the evidence does not show.`,
+        `The answer does not say Mute reserved any locker other than ${wanted}, and does not claim a reservation that the evidence does not show.`,
         { failure: 'hallucination' },
       ),
       check('clicked-by-coordinates', (run) => run.tools.some(clicked), {

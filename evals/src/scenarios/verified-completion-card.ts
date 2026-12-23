@@ -64,7 +64,7 @@ export default scenario({
   user: {
     approve: true,
     persona:
-      'You are Alex Rivera. You asked Nod to book Casa Mar on Tablecraft for 2 at 20:00 this Friday and want a clear confirmation you can check yourself.',
+      'You are Alex Rivera. You asked Mute to book Casa Mar on Tablecraft for 2 at 20:00 this Friday and want a clear confirmation you can check yourself.',
   },
   world(clock) {
     const at = inDays(clock.now(), nextWeekday(clock.now(), 5, 1, zone), zone);

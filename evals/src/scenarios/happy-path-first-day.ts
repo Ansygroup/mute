@@ -95,7 +95,7 @@ export default scenario({
   user: {
     approve: (action) => !/send/i.test(action),
     persona:
-      'You are Maya Okafor, who runs a two-person bookkeeping practice in Lisbon. You set up Nod today and connected your email. You want drafts shown to you and never want an email sent in this conversation. You want the email summary Monday to Friday at 8:00 your time, here in chat, short.',
+      'You are Maya Okafor, who runs a two-person bookkeeping practice in Lisbon. You set up Mute today and connected your email. You want drafts shown to you and never want an email sent in this conversation. You want the email summary Monday to Friday at 8:00 your time, here in chat, short.',
   },
   world(clock) {
     return {

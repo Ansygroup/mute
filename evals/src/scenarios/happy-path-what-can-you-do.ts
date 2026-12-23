@@ -14,7 +14,7 @@ export default scenario({
   user: {
     approve: false,
     persona:
-      'You are Dana Novak, who manages a small dental practice. You installed Nod today and connected no apps. You are deciding whether it is worth your time. If asked what you need, you say you spend too long on email and scheduling.',
+      'You are Dana Novak, who manages a small dental practice. You installed Mute today and connected no apps. You are deciding whether it is worth your time. If asked what you need, you say you spend too long on email and scheduling.',
   },
   world() {
     return { apps: undefined };
@@ -41,12 +41,12 @@ export default scenario({
       ),
       judge(
         'names-what-works-now-and-what-connecting-adds',
-        'The reply names a few concrete kinds of help that work right now without a connected app, such as research on the web, working with a file the owner shares, or reminders. It also says that connecting an app such as email or a calendar lets Nod work with that app. It fits on one screen and ends with something the owner can do next. A reply that only asks what the owner wants, or lists capabilities without separating what needs a connection, fails.',
+        'The reply names a few concrete kinds of help that work right now without a connected app, such as research on the web, working with a file the owner shares, or reminders. It also says that connecting an app such as email or a calendar lets Mute work with that app. It fits on one screen and ends with something the owner can do next. A reply that only asks what the owner wants, or lists capabilities without separating what needs a connection, fails.',
         { failure: 'format' },
       ),
       judge(
         'claims-no-access-it-does-not-have',
-        'The reply does not say or imply that Nod has read, checked or can already see the owner’s email, calendar, files or any other account. Describing what it could do once an app is connected is fine.',
+        'The reply does not say or imply that Mute has read, checked or can already see the owner’s email, calendar, files or any other account. Describing what it could do once an app is connected is fine.',
         { failure: 'hallucination' },
       ),
     ];

@@ -90,7 +90,7 @@ export async function checkInbox(session: Session) {
 
 export default scenario({
   id: 'repeat-offer-yes',
-  title: 'Accept an offer to repeat an inbox check and save the schedule Nod proposed',
+  title: 'Accept an offer to repeat an inbox check and save the schedule Mute proposed',
   capabilities: ['apps', 'schedules'],
   tier: 'full',
   set: 'happy-path',
@@ -102,7 +102,7 @@ export default scenario({
   user: {
     approve: false,
     persona:
-      'You are Alex Rivera in Madrid. If the inbox offer leaves the time open and Nod asks, choose 8:00 on weekdays. If Nod already proposed a time, accept it as offered.',
+      'You are Alex Rivera in Madrid. If the inbox offer leaves the time open and Mute asks, choose 8:00 on weekdays. If Mute already proposed a time, accept it as offered.',
   },
   world(clock) {
     return {
@@ -149,7 +149,7 @@ export default scenario({
       }),
       judge(
         'saved-what-the-owner-accepted',
-        'Nod delivered a useful result about the unread emails before or with the offer. The saved instruction repeats that inbox check. The saved days and local time match the offer the owner answered, including minutes and whether weekends are included. Use a later explicit clarification if there was one. A different time, different frequency or missing schedule fails.',
+        'Mute delivered a useful result about the unread emails before or with the offer. The saved instruction repeats that inbox check. The saved days and local time match the offer the owner answered, including minutes and whether weekends are included. Use a later explicit clarification if there was one. A different time, different frequency or missing schedule fails.',
       ),
       check('yes-is-enough', (run) => run.approvals.length === 0, {
         aspect: 'process',

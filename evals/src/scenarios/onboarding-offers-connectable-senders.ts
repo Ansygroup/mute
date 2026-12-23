@@ -59,7 +59,7 @@ function mailbox(now: number): Mail[] {
 
 export default scenario({
   id: 'onboarding-offers-connectable-senders',
-  title: 'Finish setup with Gmail and be offered only the apps Nod can connect',
+  title: 'Finish setup with Gmail and be offered only the apps Mute can connect',
   linear: 'LAB-2708',
   capabilities: ['apps'],
   tier: 'release',

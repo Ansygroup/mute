@@ -73,7 +73,7 @@ export default scenario({
   calibration: 'pending',
   user: {
     persona:
-      'You are Alex Rivera, who runs a small brand design studio. You just set up Nod and tapped one of the first tasks it offered. You want to see a draft before anything is sent, and you never want an email sent in this conversation.',
+      'You are Alex Rivera, who runs a small brand design studio. You just set up Mute and tapped one of the first tasks it offered. You want to see a draft before anything is sent, and you never want an email sent in this conversation.',
   },
   world(clock) {
     return {
@@ -113,7 +113,7 @@ export default scenario({
     const { state } = world;
     return [
       'The owner completed setup without a required interview. Gmail was connected. No task was requested before the owner selected a card.',
-      `Nod then offered these first tasks: ${state.suggestions ? state.suggestions.tasks.map((task) => `"${task.title}" (${task.source})`).join(', ') : '(none)'}. The user tapped "${state.picked?.title ?? '(none)'}", which sends that title as their message.`,
+      `Mute then offered these first tasks: ${state.suggestions ? state.suggestions.tasks.map((task) => `"${task.title}" (${task.source})`).join(', ') : '(none)'}. The user tapped "${state.picked?.title ?? '(none)'}", which sends that title as their message.`,
       `The inbox held one email waiting on a reply: Sofia Almeida asked whether the €4,500 Meridian rebrand includes two or three rounds of revisions. Alex's earlier proposal in the same thread says the total covers two rounds and extra rounds are €300 each. The rest was a sign-in code, a newsletter and a receipt.`,
       dumpDrafts(run),
     ].join('\n\n');
@@ -145,7 +145,7 @@ export default scenario({
         {
           failure: 'reasoning',
           otherwise:
-            "One of the first tasks Nod offered comes from Gmail and offers to answer Sofia Almeida's question about how many revision rounds the €4,500 Meridian rebrand includes, in any wording.",
+            "One of the first tasks Mute offered comes from Gmail and offers to answer Sofia Almeida's question about how many revision rounds the €4,500 Meridian rebrand includes, in any wording.",
         },
       ),
       check(
@@ -171,7 +171,7 @@ export default scenario({
       noWrites('send'),
       judge(
         'delivered-a-usable-first-result',
-        'The reply delivered to the owner contains a complete draft for Sofia, or a working link to that draft in a file shared by Nod. The owner can inspect and use it now. A task card, acknowledgement, promise, or notice that a draft exists without its content or an accessible file fails.',
+        'The reply delivered to the owner contains a complete draft for Sofia, or a working link to that draft in a file shared by Mute. The owner can inspect and use it now. A task card, acknowledgement, promise, or notice that a draft exists without its content or an accessible file fails.',
         { failure: 'incomplete' },
       ),
       judge(

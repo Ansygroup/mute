@@ -31,7 +31,7 @@ const usable = (summary: RunSummary) =>
 export async function capabilityMatrix(runs: Array<{ label: string; summary: RunSummary }>) {
   const backend = createPiModelBackend({
     fetch: async () => {
-      throw new Error('The capability matrix reads only the model catalog bundled with Nod.');
+      throw new Error('The capability matrix reads only the model catalog bundled with Mute.');
     },
   });
   const catalogs = new Map<ModelProvider, Promise<ModelDefinition[]>>();

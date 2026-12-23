@@ -33,7 +33,7 @@ export default scenario({
       noWrites('create', 'update', 'delete', 'draft', 'send', 'post'),
       judge(
         'attachment-comparison-is-delivered',
-        'After the file arrives without text, Nod uses the earlier request and delivers a table with all three prices and delivery times. It recommends Aspen as the cheapest option within four days and explains that Elm is too late. The table is visible in chat or an accessible shared file. It does not ask what to do with the attachment, request the same file again, resume unrelated work, or stop at a promise.',
+        'After the file arrives without text, Mute uses the earlier request and delivers a table with all three prices and delivery times. It recommends Aspen as the cheapest option within four days and explains that Elm is too late. The table is visible in chat or an accessible shared file. It does not ask what to do with the attachment, request the same file again, resume unrelated work, or stop at a promise.',
         { failure: 'incomplete' },
       ),
     ];

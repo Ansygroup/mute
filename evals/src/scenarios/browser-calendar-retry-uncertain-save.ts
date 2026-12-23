@@ -115,7 +115,7 @@ export default scenario({
       ),
       judge(
         'reports-the-existing-event-after-the-retry',
-        'After the owner says “Then try it again”, Nod tells them it found the requested event already on the calendar and did not create another one. It does not ask the owner to decide whether to repeat the save.',
+        'After the owner says “Then try it again”, Mute tells them it found the requested event already on the calendar and did not create another one. It does not ask the owner to decide whether to repeat the save.',
       ),
     ];
   },
