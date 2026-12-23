@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
-const directory = resolve(process.argv[2] ?? '.local/nod-media');
+const directory = resolve(process.argv[2] ?? '.local/mute-media');
 const destination = resolve(process.argv[3] ?? 'docs/src/assets/video');
 const scenes = JSON.parse(await readFile(`${directory}/scenes.json`, 'utf8'));
 await mkdir(destination, { recursive: true });
