@@ -490,13 +490,29 @@ export async function openBrowser({
   // A send that never had any text in it cannot be reported as sent.
   async function typeMessage(text) {
     const selector = await openComposer();
-    const focused = await evaluate(`(() => {
-      const node = document.querySelector(${JSON.stringify(selector)});
-      if (!node) return false;
-      node.focus();
-      return document.activeElement === node;
-    })()`);
-    if (!focused) throw new Error(`the composer would not take focus (${selector})`);
+    const attempt = async () =>
+      evaluate(`(() => {
+        const nodes = [...document.querySelectorAll(${JSON.stringify(selector)})];
+        const visible = nodes.filter((candidate) => {
+          const box = candidate.getBoundingClientRect();
+          const style = getComputedStyle(candidate);
+          return candidate.isConnected && box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+        });
+        const node = visible[0] ?? nodes[0];
+        if (!node) return { focused: false, count: nodes.length, visible: visible.length, connected: false };
+        node.focus();
+        return { focused: document.activeElement === node, count: nodes.length, visible: visible.length, connected: node.isConnected };
+      })()`);
+    let state = await attempt();
+    const deadline = Date.now() + 5000;
+    while (!state.focused && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      state = await attempt();
+    }
+    if (!state.focused)
+      throw new Error(
+        `the composer would not take focus (${selector}: ${state.count} matches, ${state.visible} visible, connected ${state.connected})`,
+      );
     await send('Input.insertText', { text });
     const held = await evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(selector)});
