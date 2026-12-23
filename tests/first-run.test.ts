@@ -9,6 +9,8 @@ import {
   dockerInstalled,
   dockerPreflight,
   dockerReason,
+  nodeMinimum,
+  nodeTooOld,
 } from '../scripts/first-run.ts';
 
 const exists = (path: string) =>
@@ -118,4 +120,32 @@ test('dockerInstalled reads the binary off PATH and nothing else', async () => {
   const missing = await dockerInstalled('/nowhere', ['docker'], async () => false);
   assert.equal(missing, false);
   assert.equal(await dockerInstalled('', ['docker'], async () => true), false);
+});
+
+test('a Node too old for Mute names the version this machine has and where a newer one comes from', () => {
+  const line = nodeTooOld('20.11.1') ?? '';
+  assert.match(line, /24\.21\.0 or newer/);
+  assert.match(line, /20\.11\.1/);
+  assert.match(line, /https:\/\/nodejs\.org\/en\/download/);
+  assert.match(line, /pnpm start again/);
+});
+
+test('the floor and anything above it runs', () => {
+  for (const version of ['24.21.0', 'v24.21.0', '24.22.3', '25.0.0', '100.0.0'])
+    assert.equal(nodeTooOld(version), undefined, version);
+});
+
+test('a minor below the floor is too old inside the same major', () => {
+  assert.match(nodeTooOld('24.9.0') ?? '', /24\.9\.0/);
+  assert.match(nodeTooOld('23.99.99') ?? '', /23\.99\.99/);
+});
+
+test('a version that cannot be read does not refuse the machine', () => {
+  assert.equal(nodeTooOld(''), undefined);
+  assert.equal(nodeTooOld('not-a-version'), undefined);
+});
+
+test('the floor the start script enforces is the one package.json declares', async () => {
+  const manifest = JSON.parse(await readFile(join(process.cwd(), 'package.json'), 'utf8'));
+  assert.equal(manifest.engines.node, `>=${nodeMinimum}`);
 });
