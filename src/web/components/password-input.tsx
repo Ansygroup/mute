@@ -10,6 +10,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { buttonVariants } from './shadcn/button';
 import { Tooltip } from './tooltip';
+import { inputClasses } from './shadcn/input';
 
 export const PasswordInput = forwardRef<
   HTMLInputElement,
@@ -39,7 +40,7 @@ export const PasswordInput = forwardRef<
       <input
         {...props}
         ref={input}
-        className={cn('input', className)}
+        className={inputClasses(className)}
         type={visible ? 'text' : 'password'}
         disabled={disabled}
         data-secret-input

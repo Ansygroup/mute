@@ -516,7 +516,7 @@ function NoteDetail({
         >
           <Field label="Note">
             <textarea
-              className="input"
+              className={inputClasses()}
               value={text}
               maxLength={noteChars}
               rows={4}
@@ -526,7 +526,7 @@ function NoteDetail({
           </Field>
           <Field label="Keep until">
             <input
-              className="input"
+              className={inputClasses()}
               type="date"
               value={expires}
               min={expires === (note.expires ?? '') ? undefined : dayKey(Date.now(), format)}
@@ -842,7 +842,7 @@ function SkillDetail({
         >
           <Field label="When to use it">
             <input
-              className="input"
+              className={inputClasses()}
               value={description}
               maxLength={skillDescriptionChars}
               required
@@ -852,7 +852,7 @@ function SkillDetail({
           </Field>
           <Field label="Steps">
             <textarea
-              className="input memory-skill-body"
+              className={inputClasses('memory-skill-body')}
               value={body}
               maxLength={skillChars}
               rows={12}
@@ -969,7 +969,7 @@ function AddNote({
         <DialogTitle>Add a note</DialogTitle>
         <form className="memory-form" onSubmit={submit}>
           <textarea
-            className="input"
+            className={inputClasses()}
             value={text}
             maxLength={noteChars}
             rows={3}
@@ -981,7 +981,7 @@ function AddNote({
           <div className="memory-dialog-row">
             <Field label="Kind">
               <select
-                className="input"
+                className={inputClasses()}
                 value={area}
                 onChange={(event) => setArea(event.target.value as MemoryArea)}
               >
@@ -994,7 +994,7 @@ function AddNote({
             </Field>
             <Field label="Keep until">
               <input
-                className="input"
+                className={inputClasses()}
                 type="date"
                 value={expires}
                 min={dayKey(Date.now(), format)}
@@ -1176,7 +1176,7 @@ function ImportNotes({
                 </div>
                 <textarea
                   ref={answer}
-                  className="input"
+                  className={inputClasses()}
                   value={text}
                   rows={4}
                   placeholder="Paste the answer here"
@@ -1738,3 +1738,4 @@ export function Memory({
     </div>
   );
 }
+import { inputClasses } from '../components/shadcn/input';

@@ -8,6 +8,7 @@ import {
 import { BrandMark } from './brand';
 import { X } from './icons';
 import { Button } from './ui';
+import { inputClasses } from './shadcn/input';
 
 function withBrand(text: string) {
   return text.split(/\b(Mute)\b/).map((part, index) =>
@@ -161,7 +162,7 @@ function SurveyForm({ survey, onClose }: { survey: AnalyticsSurvey; onClose(): v
             <span id={title}>{withBrand(question.text)}</span>
             <textarea
               ref={input}
-              className="input"
+              className={inputClasses()}
               rows={3}
               maxLength={2000}
               value={text}
