@@ -6,24 +6,31 @@
 # and records the provider, the model and the `[call]` lines that name the host that answered, so
 # The number cannot be read as the stub's and a keyless fallback cannot be read as a keyed run.
 #
-# Every merge to main measures, because the question this job answers is whether a real turn is
-# Stable, and one sample cannot answer it. Each run sends the same message three times and writes
-# Down three times to a painted bubble and the model calls behind each one. A dispatch runs it
-# Without a merge; this repository's token has no Actions permission, so a dispatch needs a token
-# That does.
+# It measured on every merge until 2026-12-23, on the argument that one sample cannot answer
+# Whether a real turn is stable. What that produced was a red on every push to main that nobody
+# Acted on: 8 runs between 14:46 and 15:56 UTC, none green, each failing at "Reach a chat thread
+# And read the reply", the same step that also reddens `first-run-chat`. A check that is red on
+# Every push trains everyone to ignore red, which is worse than no check. It measures on the
+# Nightly now, with the other end-to-end jobs, and its red opens one issue that the next green
+# Closes. A dispatch still runs it on demand, without a merge.
 name: live turn
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
+  schedule:
+    # The slot the repository's other end-to-end nightlies use, off the top of the hour.
+    - cron: '17 2 * * *'
 
 permissions:
   contents: write
+  # For scripts/nightly-red.ts: a red nightly leaves an issue behind, and the next green closes it.
+  issues: write
 
 concurrency:
-  group: live-turn
+  # Keyed on the commit, not the workflow: a dispatch and the nightly are two runs of different
+  # Commits and neither should cancel the other. A pull request never runs this, so nothing here
+  # Supersedes anything.
+  group: live-turn-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -162,3 +169,20 @@ jobs:
       - name: Stop and remove
         if: always()
         run: docker compose down -v
+
+      # A run summary is read by whoever opens the run, and at 04:17 nobody does. An issue outlives
+      # The run and the agent that would have read it, so the failure is still there when someone
+      # Looks. It closes itself on the next green nightly, because an issue nobody closes is the
+      # Same as no issue after a week.
+      - name: Make a red nightly outlive this run
+        if: always() && github.event_name == 'schedule'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: >
+          node --experimental-transform-types scripts/nightly-red.ts
+          --workflow "${{ github.workflow }}"
+          --job "${{ github.job }}"
+          --status "${{ job.status }}"
+          --sha "${{ github.sha }}"
+          --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
