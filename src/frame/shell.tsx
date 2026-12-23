@@ -22,6 +22,22 @@ type LiveSlot = ReactNode | null;
 
 const LiveContext = createContext<{ setLive: (node: LiveSlot) => void }>({ setLive: () => {} });
 
+/* The mark: five bars, from the official artwork's own 134x100 geometry, in the same 48-unit box
+   and with the same transform as `src/web/components/brand.tsx`. The frame may not import web -
+   the architecture check refuses it in both directions - so the geometry is duplicated rather
+   than shared, and brand.tsx is the source of truth: if the artwork moves, that file moves first
+   and this one follows. The viewBox crops the 48-unit box to the artwork's own bounds, so the
+   height CSS sets is the height of the bars rather than of the padding around them. */
+function Mark() {
+  return (
+    <svg viewBox="6 10.567 36 26.866" fill="currentColor" aria-hidden focusable="false">
+      <g transform="translate(6 10.567) scale(0.268657)">
+        <path d="M8.000,37.000 h0.000 a8.000,8.000 0 0 1 8.000,8.000 v10.000 a8.000,8.000 0 0 1 -8.000,8.000 h-0.000 a8.000,8.000 0 0 1 -8.000,-8.000 v-10.000 a8.000,8.000 0 0 1 8.000,-8.000 ZM36.500,21.000 h0.000 a9.000,9.000 0 0 1 9.000,9.000 v40.000 a9.000,9.000 0 0 1 -9.000,9.000 h-0.000 a9.000,9.000 0 0 1 -9.000,-9.000 v-40.000 a9.000,9.000 0 0 1 9.000,-9.000 ZM67.000,0.000 h0.000 a10.000,10.000 0 0 1 10.000,10.000 v80.000 a10.000,10.000 0 0 1 -10.000,10.000 h-0.000 a10.000,10.000 0 0 1 -10.000,-10.000 v-80.000 a10.000,10.000 0 0 1 10.000,-10.000 ZM97.500,21.000 h0.000 a9.000,9.000 0 0 1 9.000,9.000 v40.000 a9.000,9.000 0 0 1 -9.000,9.000 h-0.000 a9.000,9.000 0 0 1 -9.000,-9.000 v-40.000 a9.000,9.000 0 0 1 9.000,-9.000 ZM126.000,37.000 h0.000 a8.000,8.000 0 0 1 8.000,8.000 v10.000 a8.000,8.000 0 0 1 -8.000,8.000 h-0.000 a8.000,8.000 0 0 1 -8.000,-8.000 v-10.000 a8.000,8.000 0 0 1 8.000,-8.000 Z" />
+      </g>
+    </svg>
+  );
+}
+
 /** A page claims the live region while it is mounted. Only one page at a time may. */
 export function useLiveRegion(node: LiveSlot) {
   const { setLive } = useContext(LiveContext);
@@ -111,8 +127,7 @@ export function Shell({
       <div className="shell">
         <header className="mark" role="button" tabIndex={0} onClick={() => setIndexOpen(true)}>
           <span className="glyph">
-            <i />
-            <i />
+            <Mark />
           </span>
           <span className="word">Mute</span>
         </header>
@@ -144,8 +159,7 @@ export function Shell({
               onKeyDown={(event) => event.key === 'Enter' && setIndexOpen(true)}
             >
               <span className="glyph">
-                <i />
-                <i />
+                <Mark />
               </span>
               <span className="word">Mute</span>
             </header>
