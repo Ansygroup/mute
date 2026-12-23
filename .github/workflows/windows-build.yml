@@ -1,5 +1,11 @@
 name: windows-build
 
+# A dispatch runs the installed voice check instead of the launch smoke: fresh profile, no key,
+# A real Arabic clip into the app's own push-to-talk control, then the same again with every
+# Firewall profile set to block outbound. Read a green against scripts/first-run-voice.mjs: it
+# Proves the installed package dictated on this runner with the network off, and nothing about
+# A signed installer or about another platform.
+
 # Builds the Windows installer for a person who wants to click once and run it, without a terminal
 # or a toolchain. Two machines are needed and only one of them is Windows: the runtime guest is a
 # Linux image set, so it is built on Ubuntu with Docker, and the app, the Go transport and the NSIS
@@ -106,7 +112,7 @@ jobs:
       # tag and this one, so a tag build needs the tags and the history behind them. A pull
       # request build never reads them.
       - name: Fetch the history the release notes read
-        if: github.ref_type == 'tag'
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         shell: bash
         run: git fetch --unshallow --tags origin
       - uses: pnpm/action-setup@v4
@@ -166,6 +172,8 @@ jobs:
         run: Get-ChildItem dist/windows | Select-Object Name, Length
       - name: Install it, launch it, quit it and remove it, the way a person would
         shell: pwsh
+        env:
+          VOICE_SMOKE_OUT: ${{ runner.temp }}/first-run-voice
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = Join-Path $PWD 'dist/windows/mute-Setup-x64.exe'
@@ -184,33 +192,71 @@ jobs:
           if ($values.Publisher -ne 'Ansy Group') { throw "The publisher reads '$($values.Publisher)'." }
           if (Test-Path $legacy) { throw 'The installer left the old nod uninstall key behind.' }
           Write-Host "Installed $($values.DisplayName) $($values.DisplayVersion) by $($values.Publisher) at $install."
-          Write-Host 'Starting it and waiting for its window.'
-          $running = Start-Process -FilePath $application -PassThru
-          $deadline = (Get-Date).AddMinutes(10)
-          while ((Get-Date) -lt $deadline) {
-            Start-Sleep -Seconds 5
-            if ($running.HasExited) { break }
-            $running.Refresh()
-            if ($running.MainWindowHandle -ne 0) { break }
-          }
-          $window = -not $running.HasExited -and $running.MainWindowHandle -ne 0
-          if (-not $window) {
-            Write-Host 'No window appeared. What the app left behind:'
-            if (Test-Path (Join-Path $env:APPDATA 'Mute')) {
-              Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -File -ErrorAction SilentlyContinue |
-                Select-Object -First 20 FullName, Length | Format-Table -AutoSize | Out-String | Write-Host
-              Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -Filter *.log -ErrorAction SilentlyContinue |
-                ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $env:MUTE_APPLICATION = $application
+            node scripts/first-run-voice.mjs fresh
+            if ($LASTEXITCODE -ne 0) { throw 'Fresh no-key voice check failed.' }
+            $fw = Get-NetFirewallProfile -PolicyStore ActiveStore
+            if ($fw | Where-Object { $_.Enabled -ne 'True' }) {
+              throw 'Windows Firewall is not enabled for all profiles; the offline check would not prove anything.'
             }
-            if ($running.HasExited) { throw "mute.exe exited with $($running.ExitCode) and never showed a window." }
-            throw 'mute.exe ran for 10 minutes without showing a window.'
+            # The app is one process among several: the engine runs as a child, and on this
+            # Installer the guest runs in a container behind the host. A rule scoped to
+            # mute.exe would leave the engine's own egress open, so the whole host goes to
+            # DefaultOutboundAction Block and every profile is checked before the run.
+            $restore = Get-NetFirewallProfile | Select-Object Name, DefaultOutboundAction
+            $rule = "MuteVoiceSmoke-$env:GITHUB_RUN_ID-$PID"
+            try {
+              New-NetFirewallRule -Name $rule -DisplayName $rule -Direction Outbound -Action Block `
+                -Program $application -RemoteAddress Any -Profile Any | Out-Null
+              Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultOutboundAction Block
+              $open = Get-NetFirewallProfile -PolicyStore ActiveStore |
+                Where-Object { $_.DefaultOutboundAction -ne 'Block' }
+              if ($open) {
+                throw "Outbound is still allowed on $($open.Name -join ', '); the offline check would not prove anything."
+              }
+              $active = Get-NetFirewallRule -Name $rule -PolicyStore ActiveStore
+              if ($active.Action -ne 'Block' -or $active.Enabled -ne 'True') {
+                throw 'The app rule is not active; the offline check would not prove anything.'
+              }
+              $env:VOICE_WINDOWS_FIREWALL = '1'
+              node scripts/first-run-voice.mjs cached
+              if ($LASTEXITCODE -ne 0) { throw 'Cached offline voice check failed.' }
+            } finally {
+              Remove-NetFirewallRule -Name $rule -ErrorAction SilentlyContinue
+              foreach ($profile in $restore) {
+                Set-NetFirewallProfile -Name $profile.Name -DefaultOutboundAction $profile.DefaultOutboundAction
+              }
+            }
+          } else {
+            Write-Host 'Starting it and waiting for its window.'
+            $running = Start-Process -FilePath $application -PassThru
+            $deadline = (Get-Date).AddMinutes(10)
+            while ((Get-Date) -lt $deadline) {
+              Start-Sleep -Seconds 5
+              if ($running.HasExited) { break }
+              $running.Refresh()
+              if ($running.MainWindowHandle -ne 0) { break }
+            }
+            $window = -not $running.HasExited -and $running.MainWindowHandle -ne 0
+            if (-not $window) {
+              Write-Host 'No window appeared. What the app left behind:'
+              if (Test-Path (Join-Path $env:APPDATA 'Mute')) {
+                Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -File -ErrorAction SilentlyContinue |
+                  Select-Object -First 20 FullName, Length | Format-Table -AutoSize | Out-String | Write-Host
+                Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -Filter *.log -ErrorAction SilentlyContinue |
+                  ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+              }
+              if ($running.HasExited) { throw "mute.exe exited with $($running.ExitCode) and never showed a window." }
+              throw 'mute.exe ran for 10 minutes without showing a window.'
+            }
+            $elapsed = [int](((Get-Date) - $running.StartTime).TotalSeconds)
+            Write-Host "The window appeared after $elapsed seconds."
+            $quit = Start-Process -FilePath $application -ArgumentList '--quit' -Wait -PassThru
+            $running.WaitForExit(120000) | Out-Null
+            if (-not $running.HasExited) { Stop-Process -Id $running.Id -Force; throw 'mute.exe did not quit when asked.' }
+            Write-Host 'Quit cleanly.'
           }
-          $elapsed = [int](((Get-Date) - $running.StartTime).TotalSeconds)
-          Write-Host "The window appeared after $elapsed seconds."
-          $quit = Start-Process -FilePath $application -ArgumentList '--quit' -Wait -PassThru
-          $running.WaitForExit(120000) | Out-Null
-          if (-not $running.HasExited) { Stop-Process -Id $running.Id -Force; throw 'mute.exe did not quit when asked.' }
-          Write-Host 'Quit cleanly.'
           Write-Host 'Uninstalling.'
           $removed = Start-Process -FilePath (Join-Path $install 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
           if ($removed.ExitCode -ne 0) { throw "The uninstaller exited $($removed.ExitCode)." }
@@ -220,6 +266,15 @@ jobs:
           if (Test-Path $entry) { throw 'The uninstaller left its uninstall entry behind.' }
           if (Test-Path $legacy) { throw 'The uninstaller left the old nod uninstall key behind.' }
           Write-Host 'The uninstaller removed the folder and both registry names.'
+
+      - name: Keep the installed voice check evidence
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-first-run-voice
+          path: ${{ runner.temp }}/first-run-voice
+          retention-days: 5
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:
