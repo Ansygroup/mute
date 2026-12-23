@@ -57,16 +57,18 @@ export function registerLocalAccess(
     const actual = typeof value === 'string' ? Buffer.from(value) : undefined;
     return !!actual && actual.length === expected.length && timingSafeEqual(actual, expected);
   };
+  const fromCookie = (request: FastifyRequest) =>
+    request.headers.cookie
+      ?.split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${cookie}=`))
+      ?.slice(cookie.length + 1);
   const presented = (request: FastifyRequest) =>
     desktop
-      ? request.headers['x-mute-desktop-token']
+      ? (request.headers['x-mute-desktop-token'] ?? fromCookie(request))
       : access.bearer && request.headers.authorization !== undefined
         ? /^Bearer ([^\s]+)$/i.exec(request.headers.authorization)?.[1]
-        : request.headers.cookie
-            ?.split(';')
-            .map((part) => part.trim())
-            .find((part) => part.startsWith(`${cookie}=`))
-            ?.slice(cookie.length + 1);
+        : fromCookie(request);
   const pages = new Set([
     '/',
     '/tasks',
