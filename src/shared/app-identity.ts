@@ -11,6 +11,7 @@ export const selfAppIds = [
   'io.mute.mute',
   'mute',
   'nod',
+  'io.n8n.nod',
 ] as const;
 
 /** True when a bundle id names this app, including a helper process under it. */
