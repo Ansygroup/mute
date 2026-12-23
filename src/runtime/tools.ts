@@ -190,7 +190,7 @@ function defineTool<const N extends string, P extends TSchema>(
   eager = false,
   companions: readonly string[] = [],
 ) {
-  return {
+  const tool = {
     classification,
     name,
     description,
@@ -200,6 +200,14 @@ function defineTool<const N extends string, P extends TSchema>(
     eager,
     companions,
   };
+  // The routing flags are the runtime's own: which surface a tool reaches, and whether its calls
+  // may run beside each other. The model cannot read them and they are in no schema, so they must
+  // not ride into a declaration or a request body. A spread or a JSON.stringify carries only
+  // enumerable properties, so hiding this one keeps it out of both without every declaration
+  // path having to remember to delete it — which is how it reached the brief declaration and cost
+  // about a hundred characters per tool until a sixth flag pushed `task` past its per-tool cap.
+  Object.defineProperty(tool, 'classification', { enumerable: false });
+  return tool;
 }
 
 const scheduleObservation = Type.Union([
