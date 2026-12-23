@@ -14,7 +14,6 @@ import { api, errorMessage, requestAccountVersion } from '../lib/api';
 import { pageDataCache } from '../lib/page-data-cache';
 import { schedulesPath, uncertainScheduleMutation } from '../lib/schedule-reconciliation';
 import { scheduleDate, scheduleLabel } from '../lib/schedules';
-import { lateness, ranLate, skippedSentence } from '../lib/schedule-runs';
 import { useDateFormat } from '../lib/date-format';
 import { DeletePlan } from '../components/delete-plan';
 import { LiveLine } from '../components/live-line';
@@ -192,9 +191,6 @@ export function ScheduleRow({
       ? `next ${date(schedule.nextRun)}`
       : null,
     schedule.timeZone !== dateFormat.timeZone ? schedule.timeZone : null,
-    // A schedule from a server that predates this field carries no list, and a row that cannot
-    // read it must not take the page down with it.
-    !schedule.enabled && schedule.skipped?.length ? skippedSentence(schedule.skipped) : null,
   ].filter(Boolean);
   const focusQuestion = () =>
     window.dispatchEvent(
@@ -381,10 +377,9 @@ function ScheduleRunLine({
         <span className="schedule-run-preview">
           {(() => {
             const failure = run.error ? describeModelFailure(run.error) : undefined;
-            const summary = failure
+            return failure
               ? `${failure.title} — ${failure.guidance}`
               : (run.error ?? run.messagePreview ?? run.observation?.summary ?? '');
-            return [summary, skippedSentence(run.skipped)].filter(Boolean).join(' ');
           })()}
         </span>
         <span className="schedule-run-cost">
@@ -419,17 +414,6 @@ function ScheduleRunDetail({ run, id }: { run: ScheduleRun; id: string }) {
         </span>
       </div>
       {facts.length > 0 && <p className="saved-plan-note">{facts.join(' · ')}</p>}
-      {(() => {
-        const missed = [
-          ranLate(run.createdAt, run.scheduledFor)
-            ? `Started ${lateness(run.createdAt, run.scheduledFor)} late.`
-            : '',
-          skippedSentence(run.skipped),
-        ]
-          .filter(Boolean)
-          .join(' ');
-        return missed ? <p className="saved-plan-note">{missed}</p> : null;
-      })()}
       {run.error &&
         (() => {
           const failure = describeModelFailure(run.error);

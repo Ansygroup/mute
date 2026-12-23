@@ -91,10 +91,6 @@ export function hasOwnerInstructions(
   );
 }
 
-export function needsInstruction(evidence: OwnerInstructions | null | undefined) {
-  return Boolean(evidence?.requiresReplacement) || !hasOwnerInstructions(evidence);
-}
-
 export function validateScheduledInstructions(evidence: OwnerInstructions | null | undefined) {
   if (evidence) validateSavedInstructions(evidence);
   if (!hasOwnerInstructions(evidence))
