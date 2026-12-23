@@ -4,6 +4,7 @@ import test, { describe } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import Fastify from 'fastify';
 import {
+  mountLiveTranscription,
   registerLiveTranscription,
   type LiveTranscriptionSpeech,
 } from '../src/server/live-transcription.ts';
@@ -15,6 +16,7 @@ import {
   transcriptWindows,
   type TranscriptEvent,
 } from '../src/shared/live-transcription.ts';
+import { NoSpeechHeardError } from '../src/ports/speech.ts';
 
 const audio = Buffer.from('not really audio').toString('base64');
 
@@ -104,6 +106,47 @@ describe('live transcription windows', () => {
 });
 
 describe('live transcription route', () => {
+  test('push to talk works with the meeting feature off and does not retain the draft', async () => {
+    const app = Fastify();
+    let chunks = 0;
+    mountLiveTranscription(
+      app,
+      {
+        pushToTalk: true,
+        speech: {
+          transcriptionConfigured: true,
+          async transcribe() {
+            if (chunks++ === 0) throw new NoSpeechHeardError();
+            return 'Short draft';
+          },
+        },
+      },
+      {},
+    );
+    try {
+      const prefix = '/api/transcription/sessions';
+      const created = await app.inject({ method: 'POST', url: prefix });
+      assert.equal(created.statusCode, 200);
+      const path = `${prefix}/${created.json().id}`;
+      const first = await app.inject({
+        method: 'POST',
+        url: `${path}/chunks`,
+        payload: { audio, mimeType: 'audio/webm', startMs: 0, endMs: 4000 },
+      });
+      assert.deepEqual(first.json(), { line: null });
+      const last = await app.inject({
+        method: 'POST',
+        url: `${path}/chunks`,
+        payload: { audio, mimeType: 'audio/webm', startMs: 4000, endMs: 5000 },
+      });
+      assert.equal(last.json().line.text, 'Short draft');
+      assert.equal((await app.inject(`${path}/notes.md`)).statusCode, 404);
+      assert.equal((await app.inject({ method: 'POST', url: `${path}/stop` })).statusCode, 200);
+      assert.equal((await app.inject({ method: 'POST', url: `${path}/stop` })).statusCode, 404);
+    } finally {
+      await app.close();
+    }
+  });
   test('a session collects lines, merges the overlap and exports markdown', async () => {
     const provider = speech([
       'the quarterly numbers look good',

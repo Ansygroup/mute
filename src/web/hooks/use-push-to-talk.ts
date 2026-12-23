@@ -11,6 +11,7 @@ interface Session {
   stream: MediaStream;
   sent: number;
   sending: Promise<void>;
+  windowEnded: Promise<void>;
   stopped: boolean;
 }
 
@@ -66,13 +67,14 @@ export function usePushToTalk({ onText }: { onText(text: string): void }) {
     if (!current || current.stopped) return;
     current.stopped = true;
     setState('stopping');
-    current.recorder.stop();
+    if (current.recorder.state !== 'inactive') current.recorder.stop();
+    await current.windowEnded;
     for (const track of current.stream.getTracks()) track.stop();
-    session.current = null;
     await current.sending.catch(() => {});
     await fetch(`/api/transcription/sessions/${current.id}/stop`, { method: 'POST' }).catch(
       () => {},
     );
+    session.current = null;
     setSeconds(0);
     setState('idle');
   }, []);
@@ -95,15 +97,16 @@ export function usePushToTalk({ onText }: { onText(text: string): void }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!response.ok) throw new Error('chunk');
-      const result = (await response.json()) as { line?: { text?: string } | null };
+      const result = (await response.json()) as { line?: { text?: string } | null; error?: string };
+      if (!response.ok) {
+        const detail = typeof result.error === 'string' ? result.error : '';
+        setError(detail || pushToTalkFailed);
+        return;
+      }
       const text = result.line?.text?.trim();
       if (text) heard.current(text);
     } catch {
-      if (!current.stopped) {
-        setError(pushToTalkFailed);
-        setState('failed');
-      }
+      setError(pushToTalkFailed);
     }
   }, []);
 
@@ -143,6 +146,7 @@ export function usePushToTalk({ onText }: { onText(text: string): void }) {
       stream,
       sent: 0,
       sending: Promise.resolve(),
+      windowEnded: Promise.resolve(),
       stopped: false,
     };
     // One recorder per window. A timeslice blob after the first lacks the file header.
@@ -152,9 +156,13 @@ export function usePushToTalk({ onText }: { onText(text: string): void }) {
       recorder.ondataavailable = (event) => {
         current.sending = current.sending.then(() => send(current, event.data));
       };
-      recorder.onstop = () => {
-        if (!current.stopped) window_();
-      };
+      // MediaRecorder dispatches its last data event before stop, not when stop() returns.
+      current.windowEnded = new Promise<void>((resolve) => {
+        recorder.onstop = () => {
+          resolve();
+          if (!current.stopped) window_();
+        };
+      });
       recorder.start();
       window.setTimeout(() => {
         if (recorder.state === 'recording') recorder.stop();
