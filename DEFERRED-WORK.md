@@ -166,6 +166,7 @@ renders `Live` only when the fact says live and a frame came with it. And "which
 the turn's own session, not from the most-recent-tool-call query.
 
 Until then the region stays empty, and a page that wants to claim it has to find this entry first.
+
 ## The spoken voice, set by asking
 
 The Settings page lets the owner pick the voice Mute speaks in, and the choice is a stored
