@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Pool, PoolClient } from 'pg';
 import { isSpeechVoiceId } from '../shared/speech.ts';
 import { snapshotAnalytics, type CaptureAnalytics } from './analytics.ts';
-import { captureSettingChanges, type SettingActor } from './analytics-settings.ts';
+import { captureSettingChanges, type SettingActor, type SettingKey } from './analytics-settings.ts';
 import { afterCommit, transaction } from './transaction.ts';
 
 const hourCycles = ['auto', 'h12', 'h23'] as const;
@@ -78,6 +78,29 @@ function canonicalLocale(value: string) {
   } catch {}
   return null;
 }
+/**
+ * Every stored preference and the setting name a change to it is reported under.
+ *
+ * This map is exhaustive on purpose: adding a field to the schema above without adding it here does
+ * not compile, and a name that is not in the analytics enum does not compile either. A partial map
+ * let a new preference reach the database while its change silently went unreported.
+ */
+const settingColumns: Record<keyof Preferences, SettingKey> = {
+  replyLanguage: 'reply_language',
+  speechVoice: 'speech_voice',
+  speechReply: 'speech_reply',
+  notificationRule: 'notification_rule',
+  rules: 'rules',
+  timeZone: 'time_zone',
+  locale: 'locale',
+  hourCycle: 'hour_cycle',
+  quietHoursEnabled: 'quiet_hours',
+  quietStart: 'quiet_start',
+  quietEnd: 'quiet_end',
+  proactivePaused: 'proactivity_paused',
+  localFilesEnabled: 'local_files_access',
+};
+
 const columns =
   'reply_language AS "replyLanguage",speech_voice AS "speechVoice",speech_reply AS "speechReply",notification_rule AS "notificationRule",rules,time_zone AS "timeZone",locale,hour_cycle AS "hourCycle",quiet_hours_enabled AS "quietHoursEnabled",quiet_start AS "quietStart",quiet_end AS "quietEnd",proactive_paused AS "proactivePaused",local_files_enabled AS "localFilesEnabled"';
 export function ianaTimeZone(value: string) {
@@ -186,21 +209,7 @@ export function createPreferencesStore(pool: Pool, ownerId: string, analytics?: 
         const before: Preferences = previous.rows[0] ?? { ...defaultPreferences };
         const after = await save(client);
         afterCommit(client, () =>
-          captureSettingChanges(capture, actor, before, after, {
-            replyLanguage: 'reply_language',
-            speechVoice: 'speech_voice',
-            speechReply: 'speech_reply',
-            notificationRule: 'notification_rule',
-            rules: 'rules',
-            timeZone: 'time_zone',
-            locale: 'locale',
-            hourCycle: 'hour_cycle',
-            quietHoursEnabled: 'quiet_hours',
-            quietStart: 'quiet_start',
-            quietEnd: 'quiet_end',
-            proactivePaused: 'proactivity_paused',
-            localFilesEnabled: 'local_files_access',
-          }),
+          captureSettingChanges(capture, actor, before, after, settingColumns),
         );
         return after;
       };
