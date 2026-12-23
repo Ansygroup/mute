@@ -183,16 +183,19 @@ export function registerLocalAccess(
     )
       return reply.code(403).send({ error: 'Cross-site requests are not permitted.' });
   });
-  if (!desktop)
-    app.post('/api/access', { bodyLimit: 4096 }, async (request, reply) => {
-      if (!matches((request.body as { key?: unknown } | undefined)?.key))
-        return reply.code(401).send({ error: 'This link is no longer valid.' });
-      return reply
-        .header(
-          'Set-Cookie',
-          `${cookie}=${access.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000${origin?.protocol === 'https:' ? '; Secure' : ''}`,
-        )
-        .code(204)
-        .send();
-    });
+  // Registered in desktop mode too, because an EventSource cannot set the header the desktop
+  // normally sends. The hook above has already proven the desktop token by header before this
+  // handler runs, so reaching it at all means the credential was presented; a browser has to
+  // present the key in the body as it always has.
+  app.post('/api/access', { bodyLimit: 4096 }, async (request, reply) => {
+    if (!desktop && !matches((request.body as { key?: unknown } | undefined)?.key))
+      return reply.code(401).send({ error: 'This link is no longer valid.' });
+    return reply
+      .header(
+        'Set-Cookie',
+        `${cookie}=${access.key}; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000${origin?.protocol === 'https:' ? '; Secure' : ''}`,
+      )
+      .code(204)
+      .send();
+  });
 }
