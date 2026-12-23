@@ -4,6 +4,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { isSelfApp, selfAppIds } from '../src/shared/app-identity.ts';
 import { computerAppRule } from '../src/server/computer-use.ts';
+import {
+  selfDriveAllows,
+  selfDriveRefusal,
+  selfDriveRefused,
+  selfDriveRefusedLabels,
+  selfDriveRefusedName,
+} from '../src/shared/self-drive.ts';
 
 const root = new URL('../', import.meta.url).pathname;
 
@@ -91,4 +98,32 @@ test('every io.x.y the code mentions is either an app id or a named exception', 
   assert.deepEqual(unaccounted, [], 'name these in notAppIds with the reason they are not app ids');
   for (const id of Object.keys(notAppIds))
     assert.equal(found.has(id), true, `${id} is listed as an exception but no longer appears`);
+});
+
+/**
+ * The boundary of the self-touch the owner approved. Mute may drive its own settings, and the three
+ * surfaces that decide what Mute may do are refused inside it. Both halves are asserted here: a test
+ * that only asserted the allowance would pass just as well if the block had been lifted everywhere.
+ */
+test('Mute may drive its own settings, and not the three surfaces that decide what it may do', () => {
+  for (const id of selfAppIds)
+    assert.equal(computerAppRule(id).kind, 'blocked', `${id} is not blocked`);
+  for (const section of [
+    'agents',
+    'skills',
+    'general',
+    'notifications',
+    'models',
+    'voice',
+    'memory',
+    'connections',
+    'about',
+  ])
+    assert.equal(selfDriveAllows(section), true, `${section} is refused`);
+  for (const section of selfDriveRefused) {
+    assert.equal(selfDriveAllows(section), false, `${section} is allowed`);
+    assert.match(selfDriveRefusal(section), /never changes/);
+    assert.equal(selfDriveRefusedName(selfDriveRefusedLabels[section]), section);
+  }
+  assert.equal(selfDriveAllows(null), false, 'a closed Settings page is not something to drive');
 });
