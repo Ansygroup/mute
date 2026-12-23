@@ -5,6 +5,7 @@ import { AppRoot } from './components/app-boundary';
 import { initializeTheme } from './lib/theme';
 import { initializeFocusVisibility } from './lib/focus';
 import { claimAccess, sessionStore } from './lib/session';
+import { subscribeAppEvents } from './lib/app-events';
 import { recordFeedbackError } from './lib/feedback-errors';
 import './components/dialog.css';
 import './components/workspace-command.css';
@@ -92,6 +93,16 @@ if (window.location.pathname === '/trust')
 window.addEventListener('hashchange', async () => {
   if (await claimAccess()) await sessionStore.refresh();
 });
+/* The app's event stream, for a composition root that needs one stream rather than a second
+   socket beside this one. Structural on purpose: nothing here knows who is listening. */
+export function subscribeAppEventsForHost(handlers: {
+  open(): void;
+  error(): void;
+  message(event: MessageEvent<string>): void;
+}) {
+  return subscribeAppEvents(undefined, handlers);
+}
+
 void claimAccess().finally(() =>
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
