@@ -3695,7 +3695,10 @@ else {
   app.on('second-instance', (_event, argv) => {
     if (argv.includes('--quit')) {
       installUpdateOnQuit = false;
-      quitReason = 'second-instance-quit';
+      // Which launch asked. The voice check's own teardown spawns mute.exe with a bare --quit
+      // (scripts/first-run-voice.mjs), so the argv separates that from anything else that asks the
+      // running app to quit. Electron does not pass the second process's pid on this event.
+      quitReason = `second-instance-quit argv=${JSON.stringify(argv.slice(1))}`;
       return void app.quit();
     }
     if (launchedInBackground(argv)) return;
