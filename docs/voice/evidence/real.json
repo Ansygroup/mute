@@ -1,0 +1,47 @@
+[
+  {
+    "id": "clip0",
+    "seconds": 5.9,
+    "reference": "MISTER QUILTER IS THE APOSTLE OF THE MIDDLE CLASSES AND WE ARE GLAD TO WELCOME HIS GOSPEL",
+    "heardDirect": "Mr. Quilter is the apostle of the middle classes and we are glad to welcome his gospel.",
+    "wer": 0.06,
+    "turns": 1,
+    "vadSpeechMs": 5376,
+    "vadMissedTailMs": 479,
+    "wake": false,
+    "transcript": "Mr. Quilter is the apostle of the middle classes, and we are glad to welcome his gospel.",
+    "sttReadyMs": 759,
+    "firstAudioMs": 759,
+    "maxFrameGapMs": 260
+  },
+  {
+    "id": "clip1",
+    "seconds": 4.8,
+    "reference": "NOR IS MISTER QUILTER'S MANNER LESS INTERESTING THAN HIS MATTER",
+    "heardDirect": "Nor is Mr. Quilters' manner less interesting than his matter.",
+    "wer": 0.2,
+    "turns": 1,
+    "vadSpeechMs": 4384,
+    "vadMissedTailMs": 431,
+    "wake": false,
+    "transcript": "Nor is Mr. Quilter's manner less interesting than his matter.",
+    "sttReadyMs": 689,
+    "firstAudioMs": 689,
+    "maxFrameGapMs": 189
+  },
+  {
+    "id": "clip2",
+    "seconds": 12.5,
+    "reference": "HE TELLS US THAT AT THIS FESTIVE SEASON OF THE YEAR WITH CHRISTMAS AND ROAST BEEF LOOMING BEFORE US SIMILES DRAWN FROM EATING AND ITS RESULTS OCCUR MOST READILY TO THE MIND",
+    "heardDirect": "He tells us that at this festive season of the year with Christmas and roast beef looming before us, similarly, during the evening and its results occur most readily to the mind.",
+    "wer": 0.13,
+    "turns": 2,
+    "vadSpeechMs": 6880,
+    "vadMissedTailMs": 5605,
+    "wake": false,
+    "transcript": "He tells us that at this festive season of the year with Christmas and roast beef looming before us.",
+    "sttReadyMs": 872,
+    "firstAudioMs": 872,
+    "maxFrameGapMs": 373
+  }
+]

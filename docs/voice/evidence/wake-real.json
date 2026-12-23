@@ -1,0 +1,2 @@
+{"clip":"wake","heard":"Hey mute, what is the weather like today?","wake":{"heard":true,"word":"mute","distance":0}}
+{"clip":"neg","heard":"I think the mute button is broken on this remote.","wake":{"heard":false}}

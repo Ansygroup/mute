@@ -122,3 +122,4 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/providers/local-voice/jarvis/loop.ts` — the hands-free turn: VAD opens it, a silence window closes it, speech to text runs early inside that window. Ask: how long is the silence before Mute answers? §33
 - `skills/explainer-video/` — a vendored renderer that draws an explainer video from code, with its measured cost per rendered minute. Ask: how is a video made without a model call? §36
 - `src/server/versions.ts` — the immutable copy per version and the `current` pointer that moves by one rename. Ask: what is the owner running, and how does a rollback work? §35
+- `src/providers/local-voice/jarvis/stt-worker.mjs` — the recogniser in a worker thread, so a decode cannot stall the turn. Ask: why is speech to text not on the main thread? §41
