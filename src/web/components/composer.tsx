@@ -82,8 +82,13 @@ interface ComposerProps {
   privateReply?: boolean;
   restoreReply?(reply: Message['replyTo']): void;
   ready: boolean;
-  /** Whether Mute can answer: decides whether the one voice control records or dictates. */
-  modelReady: boolean;
+  /**
+   * Whether Mute can answer: decides whether the one voice control records or dictates.
+   * Defaults to `ready`, so a composer that does not say keeps the recorder, and only a caller
+   * That knows the difference - the chat page, which passes the model's own flag - gets
+   * Dictation in a composer that cannot answer.
+   */
+  modelReady?: boolean;
   /** Called when a send is refused because Mute has no model to answer with. */
   onBlockedSend?(): void;
   busy?: boolean;
@@ -107,7 +112,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   {
     active = true,
     ready,
-    modelReady,
+    modelReady = ready,
     onBlockedSend,
     busy = false,
     text,
