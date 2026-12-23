@@ -194,80 +194,82 @@
   color: var(--success);
 }
 
-/* 3. Live: one machine. A screen, a pointer, one line above it saying whose it is. */
-.frame-page .live-pane {
+/* 3. Live: one machine. A screen, a pointer, one line above it saying whose it is.
+   This one is drawn in the shell's live region as often as inside a page, so it is scoped
+   to both: a page that claims the region and a page that draws it inline get the same shape. */
+:is(.frame-page, .shell > .live) .live-pane {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
-.frame-page .live-status {
+:is(.frame-page, .shell > .live) .live-status {
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
   font-size: var(--type-13);
 }
-.frame-page .live-status .owner {
+:is(.frame-page, .shell > .live) .live-status .owner {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   color: var(--muted-foreground);
   font-size: var(--type-12);
 }
-.frame-page .live-status .owner i {
+:is(.frame-page, .shell > .live) .live-status .owner i {
   display: block;
   width: var(--space-1);
   height: var(--space-1);
   border-radius: var(--radius-full);
   background: var(--success);
 }
-.frame-page .live-pane .screen {
+:is(.frame-page, .shell > .live) .live-pane .screen {
   position: relative;
   border-radius: var(--card-radius);
   background: var(--surface-inset);
   padding: var(--space-2);
 }
-.frame-page .live-pane .win {
+:is(.frame-page, .shell > .live) .live-pane .win {
   border-radius: var(--control-radius);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
-.frame-page .live-pane .win-bar {
+:is(.frame-page, .shell > .live) .live-pane .win-bar {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
   border-bottom: var(--hairline-w) solid var(--border);
 }
-.frame-page .live-pane .win-bar .dots {
+:is(.frame-page, .shell > .live) .live-pane .win-bar .dots {
   display: flex;
   gap: var(--space-1);
 }
-.frame-page .live-pane .win-bar .dots i {
+:is(.frame-page, .shell > .live) .live-pane .win-bar .dots i {
   display: block;
   width: var(--space-2);
   height: var(--space-2);
   border-radius: var(--radius-full);
   background: var(--border-strong);
 }
-.frame-page .live-pane .win-bar .addr {
+:is(.frame-page, .shell > .live) .live-pane .win-bar .addr {
   font-size: var(--type-12);
   color: var(--muted-foreground);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.frame-page .live-pane .win-body {
+:is(.frame-page, .shell > .live) .live-pane .win-body {
   min-height: var(--space-12);
 }
-.frame-page .live-pane .cursor {
+:is(.frame-page, .shell > .live) .live-pane .cursor {
   position: absolute;
   display: inline-flex;
   align-items: flex-start;
   gap: var(--space-1);
   color: var(--foreground);
 }
-.frame-page .live-pane .cursor .tag {
+:is(.frame-page, .shell > .live) .live-pane .cursor .tag {
   padding: var(--space-0) var(--space-1);
   border-radius: var(--menu-item-radius);
   background: var(--foreground);
