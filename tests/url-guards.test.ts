@@ -112,7 +112,7 @@ test(
         `<body><script>const messages=[],blocked=new Set();addEventListener('message',event=>{if(typeof event.data!=='string')return;messages.push(event.data);document.body.dataset.messages=JSON.stringify(messages);const index=[...document.querySelectorAll('iframe')].findIndex(frame=>frame.contentWindow===event.source);if(index<0)return;if(event.data==='mute:leave'){blocked.add(index);document.body.dataset.navigationBlocked=JSON.stringify([...blocked].sort((a,b)=>a-b))}if(event.data==='mute:close')document.body.dataset.closed='yes'});addEventListener('load',()=>{document.querySelectorAll('iframe')[${attempts.length + 1}].contentWindow[0].location=${target}})</script>${previews.join('')}</body>`,
       );
     });
-    const profile = await mkdtemp(join(tmpdir(), 'nod-preview-browser-'));
+    const profile = await mkdtemp(join(tmpdir(), 'mute-preview-browser-'));
     const computer = createAgentBrowserComputer({
       dataRoot: profile,
       browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,

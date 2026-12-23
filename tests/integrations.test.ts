@@ -423,7 +423,7 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
   t.mock.method(globalThis, 'fetch', async () =>
     assert.fail('Community contracts must stay offline.'),
   );
-  const directory = await mkdtemp(join(tmpdir(), 'nod-community-contracts-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-community-contracts-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const editor = Compile(appSchemaFiles['app.schema.json'] as Parameters<typeof Compile>[0]);
   const editorContract = Compile(
@@ -483,7 +483,7 @@ test('API and CLI app scaffolds pass real transport and process contracts and re
 });
 
 test('an empty environment is accepted only when the contract declares no credential', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-community-credentials-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-community-credentials-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const fixture = communityAccessCases.find((item) => item.options.type === 'cli')!;
   await completedCommunityApp(directory, fixture);
@@ -589,7 +589,7 @@ test(
         await withFailureLog(
           (event, error, context) => diagnostics.push({ event, error, context }),
           async () => {
-            const directory = await mkdtemp(join(tmpdir(), 'nod-community-lifecycle-'));
+            const directory = await mkdtemp(join(tmpdir(), 'mute-community-lifecycle-'));
             t.after(() => rm(directory, { recursive: true, force: true }));
             const definition = await completedCommunityApp(directory, fixture);
             const apps = loadAppCatalog(directory);
@@ -869,7 +869,7 @@ test(
   async (t) => {
     for (const registered of [false, true])
       await t.test(registered ? 'owner client ID' : 'dynamic registration', async (t) => {
-        const directory = await mkdtemp(join(tmpdir(), 'nod-community-oauth-'));
+        const directory = await mkdtemp(join(tmpdir(), 'mute-community-oauth-'));
         t.after(() => rm(directory, { recursive: true, force: true }));
         const fixture = {
           ...communityAccessCases[0],
@@ -1173,7 +1173,7 @@ test(
 );
 
 test('app skills cannot shadow core guides or load without a trusted root', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-app-skills-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-app-skills-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   assert.throws(() => createSkillLibrary([]), /At least one skill directory/);
   const builtin = join(directory, 'builtin');
@@ -1312,7 +1312,7 @@ for (const authentication of ['oauth2', 'bearer', 'x-api-key'] as const)
       t.mock.method(globalThis, 'fetch', async () =>
         assert.fail('App setup must use the synthetic provider.'),
       );
-      const directory = await mkdtemp(join(tmpdir(), 'nod-app-connection-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-app-connection-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       await cp(
         fileURLToPath(new URL('../src/apps/linear', import.meta.url)),
@@ -1839,7 +1839,7 @@ test(
       connectionString: process.env.TEST_DATABASE_URL,
       options: `-c search_path=${schema}`,
     });
-    const root = await mkdtemp(join(tmpdir(), 'nod-identity-checkpoint-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-identity-checkpoint-'));
     t.after(async () => {
       await pool.end();
       await admin.query(`DROP SCHEMA ${schema} CASCADE`);
@@ -1925,7 +1925,7 @@ test(
   { timeout: 45_000 },
   async (t) => {
     const { createServer } = await import('node:http');
-    const root = await mkdtemp(join(tmpdir(), 'nod-integration-response-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-integration-response-'));
     let receiving = () => {};
     let release = () => {};
     let requests = 0;
@@ -2378,7 +2378,7 @@ test('managed integration requests bind SDK calls to a private persisted install
   t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('Unexpected external request in the managed integration fixture.');
   });
-  const root = await mkdtemp(join(tmpdir(), 'nod-integration-proxy-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-integration-proxy-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const calls: Array<{ path: string; body: Record<string, unknown>; key: string }> = [];
   let failExecution = false;
@@ -3100,7 +3100,7 @@ test('a refused broker request keeps the broker status and only known codes', as
     );
   });
   await t.test('enrollment during an app catalog request', async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-enroll-refusal-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-enroll-refusal-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const proxy = createComposioProxy({
       dataRoot: root,
@@ -3130,7 +3130,7 @@ test('a refused broker request keeps the broker status and only known codes', as
     await t.test(
       `a computer clock ${Math.abs(skew / 1000)}s ${skew < 0 ? 'fast' : 'slow'} ${accepted ? 'connects' : 'keeps a repeated refusal'}`,
       async (t) => {
-        const root = await mkdtemp(join(tmpdir(), 'nod-clock-skew-'));
+        const root = await mkdtemp(join(tmpdir(), 'mute-clock-skew-'));
         t.after(() => rm(root, { recursive: true, force: true }));
         const signed: Array<{ path: string; current: boolean }> = [];
         const requestIds: string[] = [];
@@ -3202,7 +3202,7 @@ test('hosted app connection bridge keeps browser proof on the configured origin'
     ['http://localhost:7310', 'outlook'],
   ]) {
     await t.test(origin, async (t) => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-hosted-bridge-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-hosted-bridge-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const browser = createIntegrationBrowser({ origin });
       t.after(() => browser.close());
@@ -3871,7 +3871,7 @@ test('a discarded app sign-in closes its connection browser attempt', async (t) 
         registerLocalAccess(app, 4310, { key: 'synthetic-owner-key', origin });
         browser.registerRoutes(app);
       }
-      const root = await mkdtemp(join(tmpdir(), 'nod-discarded-attempt-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-discarded-attempt-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       let requests = 0;
       const proxy = createComposioProxy({
@@ -4166,7 +4166,7 @@ test(
   async (t) => {
     const executable = process.env.MUTE_TEST_BROWSER_EXECUTABLE;
     assert.ok(executable, 'Set MUTE_TEST_BROWSER_EXECUTABLE to Microsoft Edge on Windows.');
-    const profile = await mkdtemp(join(tmpdir(), 'nod-native-connection-'));
+    const profile = await mkdtemp(join(tmpdir(), 'mute-native-connection-'));
     const browser = createIntegrationBrowser();
     const state = randomBytes(32).toString('base64url');
     const completionToken = randomBytes(32).toString('base64url');
@@ -4602,7 +4602,7 @@ for (const desktop of [false, true]) {
     `default proxy routing preserves encrypted identity and account access after ${desktop ? 'desktop' : 'server'} restart`,
     { skip: !process.env.TEST_DATABASE_URL },
     async (t) => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-default-proxy-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-default-proxy-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const db = await hostedDatabase();
       t.after(() => db.close());
@@ -4658,7 +4658,7 @@ for (const desktop of [false, true]) {
 }
 
 test('managed authorization bounds streamed response bytes before parsing and cancels oversized bodies', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-integration-limit-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-integration-limit-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const variant of ['streamed', 'declared', 'misreported', 'utf8-overflow']) {
     await t.test(variant, async () => {
@@ -7345,7 +7345,7 @@ test(
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async (t) => {
     const f = await appsFixture(t);
-    const root = await mkdtemp(join(tmpdir(), 'nod-native-sign-in-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-native-sign-in-'));
     const browser = createIntegrationBrowser();
     t.after(async () => {
       await browser.close();
@@ -8088,7 +8088,7 @@ test(
       `INSERT INTO app_connections(owner_id,slug,account_id,provider_id,account_email)
        VALUES('foreign-owner','gmail','foreign-account','fixture','foreign@example.test')`,
     );
-    const directory = await mkdtemp(join(tmpdir(), 'nod-add-account-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-add-account-'));
     const threadId = randomUUID();
     const turnId = randomUUID();
     const replies: string[] = [];
@@ -9179,7 +9179,7 @@ async function searchFixture(
     execute?: IntegrationSession['execute'];
   } = {},
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-integration-search-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-integration-search-recovery-'));
   const schema = `test_search_recovery_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
   const pool = new pg.Pool({
@@ -13348,7 +13348,7 @@ async function connectionServiceFixture(t: TestContext) {
   t.mock.method(globalThis, 'fetch', async () => {
     throw new Error('Unexpected external request in the connection service fixture.');
   });
-  const root = await mkdtemp(join(tmpdir(), 'nod-connection-wait-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-connection-wait-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const calls: string[] = [];
   let userId = '';
@@ -13646,7 +13646,7 @@ for (const [status, code] of [
       t.mock.method(globalThis, 'fetch', async () => {
         throw new Error('Unexpected external request in the session refusal test.');
       });
-      const root = await mkdtemp(join(tmpdir(), 'nod-session-refusal-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-session-refusal-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       let userId = '';
       const paths: string[] = [];
@@ -14845,7 +14845,7 @@ test(
 );
 
 test('managed uploads retain the selected account across separate operation sessions', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-integration-uploads-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-integration-uploads-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const uploads: Array<Record<string, unknown>> = [];
   const proxy = createComposioProxy({
@@ -16403,7 +16403,7 @@ test(
 );
 
 test('an unconfigured connection provider names the missing setting instead of failing vaguely', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-unconfigured-provider-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-unconfigured-provider-'));
   try {
     const proxy = createComposioProxy({
       dataRoot: join(root, 'owner'),

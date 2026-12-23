@@ -415,7 +415,7 @@ export async function startNod(
   const database = new URL(base);
   database.searchParams.set('options', `-c search_path=${schema}`);
   const pool = new pg.Pool({ connectionString: database.href, max: 3 });
-  const directory = await realpath(await mkdtemp(join(tmpdir(), 'nod-e2e-')));
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'mute-e2e-')));
   await mkdir(join(directory, 'gates'), { recursive: true });
   const port = await freePort();
   const url = `http://localhost:${port}`;

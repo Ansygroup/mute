@@ -1390,7 +1390,7 @@ test('a server token alone keeps every local address and still refuses a foreign
   );
 });
 test('localhost access requires the owner key and rejects foreign Host, Origin and cross-site requests', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-access-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-access-'));
   const app = Fastify();
   try {
     const key = await accessKey(root);
@@ -1599,7 +1599,7 @@ test(
   'approvals preserve explicit-request authority, execute confirmed snapshots once and fence owners',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 180_000 },
   async (t) => {
-    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'nod-approvals-')));
+    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'mute-approvals-')));
     const previousDirectory = process.cwd();
     process.chdir(fixtureRoot);
     t.after(async () => {
@@ -5779,7 +5779,7 @@ test(
       await t.test('artifacts are owned and published only from inside the workspace', async () => {
         const { threadId: id } = await newTurn('succeeded');
         const workspace = join(dataRoot, 'workspaces', id);
-        const privateDir = await mkdtemp(join(tmpdir(), 'nod-artifact-test-'));
+        const privateDir = await mkdtemp(join(tmpdir(), 'mute-artifact-test-'));
         directories.push(workspace, privateDir);
         await mkdir(workspace, { recursive: true });
         await writeFile(join(privateDir, 'private.txt'), 'private fixture');

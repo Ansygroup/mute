@@ -767,7 +767,7 @@ test('a command Mute stops at its output limit names the limit, and a Stop stays
 });
 
 test('the workspace stays fenced when a live process cannot be read', async () => {
-  const proc = await mkdtemp(join(tmpdir(), 'nod-proc-'));
+  const proc = await mkdtemp(join(tmpdir(), 'mute-proc-'));
   await mkdir(join(proc, '1'));
   await writeFile(join(proc, '1', 'stat'), `1 (docker-init) S 0 1 1${' 0'.repeat(16)} 5`);
   await writeFile(join(proc, '1', 'cmdline'), '/sbin/docker-init\0--\0/usr/bin/sleep\0');
@@ -1060,7 +1060,7 @@ test('self-hosted runtime limits Docker access to unprivileged execution in its 
   const { createRuntimeProxy } = await import(
     new URL('../deployment/self-host/docker-proxy.mjs', import.meta.url).href
   );
-  const root = await mkdtemp(join(tmpdir(), 'nod-runtime-proxy-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-runtime-proxy-'));
   const socket = join(root, 'docker.sock');
   const forwarded: Array<{ path: string; body: Record<string, unknown> }> = [];
   const executionId = 'a'.repeat(64);
@@ -1375,7 +1375,7 @@ test('local files require owner evidence for a schedule, including approval-only
 });
 
 test('local file reads refuse a write that occurs before the read completes', async (t) => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'nod-read-race-')));
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'mute-read-race-')));
   t.after(() => rm(home, { recursive: true, force: true }));
   const path = join(home, 'note.txt');
   await writeFile(path, 'old');
@@ -1434,7 +1434,7 @@ test('local file reads refuse a write that occurs before the read completes', as
 });
 
 test('local file opening failures return no bytes and permit a fresh read', async (t) => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'nod-read-open-race-')));
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'mute-read-open-race-')));
   t.after(() => rm(home, { recursive: true, force: true }));
   const path = join(home, 'note.txt');
   const target = join(home, 'other.txt');
@@ -1571,7 +1571,7 @@ test('local file opening failures return no bytes and permit a fresh read', asyn
 });
 
 test('local file reads refuse a parent folder replacement after opening', async (t) => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'nod-read-path-race-')));
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'mute-read-path-race-')));
   t.after(() => rm(home, { recursive: true, force: true }));
   const pool = {
     query: async () => ({ rows: [{ local_files_enabled: true, local_keep_out: [] }] }),
@@ -1640,7 +1640,7 @@ test('local file reads refuse a parent folder replacement after opening', async 
 });
 
 test('local file version checks keep the cause of a failed path check', async (t) => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'nod-read-path-error-')));
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'mute-read-path-error-')));
   t.after(() => rm(home, { recursive: true, force: true }));
   const path = join(home, 'note.txt');
   await writeFile(path, 'synthetic text');
@@ -1717,7 +1717,7 @@ test('local file version checks keep the cause of a failed path check', async (t
 });
 
 test('a folder moved to another drive keeps a file that arrives during the copy', async (t) => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'nod-cross-drive-')));
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'mute-cross-drive-')));
   t.after(() => rm(home, { recursive: true, force: true }));
   const source = join(home, 'box');
   await mkdir(join(source, 'inner'), { recursive: true });
@@ -1758,7 +1758,7 @@ test('a folder moved to another drive keeps a file that arrives during the copy'
 });
 
 test('local imports reject changed and oversized files before reading bytes', async (t) => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'nod-import-size-')));
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'mute-import-size-')));
   t.after(() => rm(home, { recursive: true, force: true }));
   const path = join(home, 'note.txt');
   await writeFile(path, 'old');

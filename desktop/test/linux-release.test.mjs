@@ -21,7 +21,7 @@ test('desktop release metadata keeps the trace token and release flag together',
 });
 
 test('Linux release bundle is checked and rejects changed or unrelated files', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-linux-release-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-linux-release-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bundle = join(root, 'synthetic.flatpak');
   const bytes = Buffer.from('Synthetic Flatpak bundle.');
@@ -55,7 +55,7 @@ test('Linux release bundle is checked and rejects changed or unrelated files', a
 });
 
 test('RPM release manifest matches the bytes on disk and the fields the desktop updater requires', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-rpm-release-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-rpm-release-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const bytes = Buffer.from('Synthetic RPM payload.');
   await writeFile(join(directory, 'nod-linux-x64.rpm'), bytes);

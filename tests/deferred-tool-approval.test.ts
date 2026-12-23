@@ -65,7 +65,7 @@ async function runScripted(
   rounds: Round[],
   extra: Partial<RuntimeContext> = {},
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-deferred-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-deferred-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: Request[] = [];
   const events: string[] = [];

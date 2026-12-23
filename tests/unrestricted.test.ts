@@ -342,7 +342,7 @@ test(
   'unrestricted trust, task admission and self-updates against a disposable database',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 180_000 },
   async (t) => {
-    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'nod-unrestricted-')));
+    const fixtureRoot = await realpath(await mkdtemp(join(tmpdir(), 'mute-unrestricted-')));
     const previousDirectory = process.cwd();
     process.chdir(fixtureRoot);
     const suffix = randomUUID().replaceAll('-', '').slice(0, 16);

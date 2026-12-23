@@ -56,8 +56,8 @@ if (enabled)
       assert.ok(address && typeof address !== 'string');
       const origin = `http://127.0.0.1:${address.port}`;
       // A fresh directory per batch, so neither batch inherits a warm browser.
-      const twoDirectory = await mkdtemp(join(tmpdir(), 'nod-acceptance-two-'));
-      const tenDirectory = await mkdtemp(join(tmpdir(), 'nod-acceptance-ten-'));
+      const twoDirectory = await mkdtemp(join(tmpdir(), 'mute-acceptance-two-'));
+      const tenDirectory = await mkdtemp(join(tmpdir(), 'mute-acceptance-ten-'));
       try {
         const two = await batch(projects(2), origin, twoDirectory);
         let ten: number;
@@ -108,7 +108,7 @@ if (enabled)
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
     const origin = `http://127.0.0.1:${address.port}`;
-    const directory = await mkdtemp(join(tmpdir(), 'nod-acceptance-isolation-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-acceptance-isolation-'));
     const owner = new Map([
       ['alpha-thread', 'alpha'],
       ['beta-thread', 'beta'],

@@ -127,7 +127,7 @@ test('models and routers complete tool discovery inside the endpoint context', a
     { provider: 'compatible', id: 'fixture-background', window: 8192, limit: 8192 },
   ] as const)
     await t.test(id, async (test) => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-small-context-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-small-context-'));
       test.after(() => rm(directory, { recursive: true, force: true }));
       await writeFile(join(directory, 'report.txt'), 'Synthetic report bytes');
       if (id.startsWith('fixture-vision')) {
@@ -765,7 +765,7 @@ test('streamed content part arrays reach the answer as text', async (t) => {
 
 test('small Pi sessions save full output and keep nested results available to scripts', async (t) => {
   const { workspace, prefix, root } = await hostSandbox(t);
-  const directory = await mkdtemp(join(tmpdir(), 'nod-small-output-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-small-output-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { untrustedBlock } = await import('../src/shared/untrusted.ts');
   const full = untrustedBlock('fixture_external', 'Synthetic output nívél π 🙂\n'.repeat(2000));
@@ -1104,7 +1104,7 @@ test('send_message declares the card by reference everywhere and leaves card che
 
 test('direct image results save over-budget images in the workspace', async (t) => {
   const { workspace, prefix, root } = await hostSandbox(t);
-  const directory = await mkdtemp(join(tmpdir(), 'nod-image-output-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-image-output-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAlklEQVRoge2SwQkAMBCD3H9pO0QfchBwACNBOA25gRtAXtFdiLuQG7gB5BXdhbgLuYEbQF7RXYi7kBu4AeQV3YW4C7mBG0Be0V2Iu5AbuAHkFd2FuAu5gRtAXtFdiLuQG7gB5BXdhbgLuYEbQF7RXYi7kBu4AeQV3YW4C7mBG0Be0V2Iu5AbuAHkFd2FuAu5gRtAXvGHB6nc8OJ57m0sAAAAAElFTkSuQmCC',
@@ -1237,7 +1237,7 @@ test('codemode app calls keep untrusted output and stop after an approval', asyn
   for (const mode of ['read', 'approval', 'parallel', 'parallel-read'] as const)
     await t.test(mode, async () => {
       const held = mode !== 'read';
-      const directory = await mkdtemp(join(tmpdir(), 'nod-script-app-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-script-app-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       const calls: string[] = [];
       const requests: string[] = [];
@@ -1348,7 +1348,7 @@ test('codemode app calls keep untrusted output and stop after an approval', asyn
 });
 
 test('a codemode script parses a large app result that a direct call only previews', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-script-large-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-script-large-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const prose = Array.from(
     { length: 600 },
@@ -1445,7 +1445,7 @@ test('a codemode script parses a large app result that a direct call only previe
 test('a failed Codemode script keeps the outcomes of calls it already started', async (t) => {
   for (const mode of ['write', 'approval', 'rejection', 'stop'] as const)
     await t.test(mode, { timeout: 10_000 }, async (t) => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-script-outcomes-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-script-outcomes-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       let entered!: () => void;
       const started = new Promise<void>((resolve) => (entered = resolve));
@@ -2856,7 +2856,7 @@ exit($? >> 8);
 `;
 
 async function hostSandbox(t: test.TestContext) {
-  const host = await mkdtemp(join(tmpdir(), 'nod-sandbox-'));
+  const host = await mkdtemp(join(tmpdir(), 'mute-sandbox-'));
   const bin = join(host, 'bin');
   const root = join(host, 'root');
   const cwd = join(root, 'workspace');
@@ -3000,7 +3000,7 @@ test('bash output larger than Pi limits stays in the sandbox and never creates h
 
 test('the owner command stream records exit status, output and an outcome for every tool, without known secrets', async (t) => {
   const { workspace } = await hostSandbox(t);
-  const directory = await mkdtemp(join(tmpdir(), 'nod-command-stream-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-command-stream-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const secret = 'synthetic-workspace-secret-4417';
   const calls: Array<Record<string, string | number>> = [
@@ -3142,7 +3142,7 @@ function context(directory: string): RuntimeContext {
 }
 
 test('a turn posts its opening line and final reply, shows the lines between as live steps and answers a message sent mid-turn', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-narration-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-narration-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let continued: string[] = [];
   const runtime = createAgentRuntime({
@@ -3304,7 +3304,7 @@ test('a turn posts its opening line and final reply, shows the lines between as 
 });
 
 test('a question waits until a message sent mid-turn has its answer', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-answer-first-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-answer-first-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const steeredId = randomUUID();
   const asks: string[] = [];
@@ -3363,7 +3363,7 @@ test('a question waits until a message sent mid-turn has its answer', async (t) 
 });
 
 test('a question waits until messages queued during the step are read', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-read-first-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-read-first-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const steeredId = randomUUID();
   const asks: string[] = [];
@@ -3408,7 +3408,7 @@ test('a question waits until messages queued during the step are read', async (t
 });
 
 test('a task reads a newer conversation language at its next step, not as an owner message and never to restart an ending turn', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-language-refresh-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-language-refresh-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const german = {
     at: '2026-01-05T10:00:00.000Z',
@@ -3475,7 +3475,7 @@ test('a task reads a newer conversation language at its next step, not as an own
 });
 
 test('a task that ends without sending anything is asked once for its result', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-silent-task-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-silent-task-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let instructions: string[] = [];
   const runtime = createAgentRuntime({
@@ -3628,7 +3628,7 @@ test("a task checks the owner's latest language once before its final message", 
 });
 
 test('sign-in and payment approvals wait until queued messages are read', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-read-first-sign-in-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-read-first-sign-in-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const outputs: string[] = [];
   const steered: string[] = [];
@@ -3707,7 +3707,7 @@ test('sign-in and payment approvals wait until queued messages are read', async 
 });
 
 test('a reply quotes only the owner message it names, never a guessed one', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-own-answer-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-own-answer-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const steeredId = randomUUID();
   const runtime = createAgentRuntime({
@@ -3925,7 +3925,7 @@ test('task handoff shows only the start message unless a steered request needs a
 });
 
 test('a paused turn cannot start a subagent still preparing and failed children return errors', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-delegate-stop-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-delegate-stop-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let started = 0;
   let preparing = 0;
@@ -3999,7 +3999,7 @@ test('a paused turn cannot start a subagent still preparing and failed children 
 });
 
 test('a subagent returns partial findings when capped at its step limit', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-delegate-cap-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-delegate-cap-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let delegated = '';
   const runtime = createAgentRuntime({
@@ -4051,7 +4051,7 @@ test('a subagent returns partial findings when capped at its step limit', async 
 });
 
 test('runtime shutdown drains tasks and releases every capability after adapter failures', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-disposal-failure-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-disposal-failure-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   let entered!: () => void;
   const started = new Promise<void>((resolve) => {
@@ -4343,7 +4343,7 @@ test('trust mode selects available Jev, Decider and OpenAI before the small LLM'
 test('checked workspace command arguments and both cancellation signals reach the native executor', async (t) => {
   for (const cancel of ['original', 'checked'] as const)
     await t.test(cancel, async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-command-dispatch-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-command-dispatch-'));
       const command = { command: 'printf synthetic-checked-command' };
       const checked = new AbortController();
       const original = new AbortController();
@@ -4410,7 +4410,7 @@ test('codemode heldout output preserves UTF-8 bytes and fails closed through the
     ).join('') + 'END-OF-HELDOUT-OUTPUT';
   for (const mode of ['success', 'guard-refused', 'transfer-cleanup-failed'] as const)
     await t.test(mode, { timeout: 20_000 }, async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-codemode-holdout-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-codemode-holdout-'));
       const sdkTemporary = join(directory, 'sdk-temporary');
       const workspacePath = join(directory, 'workspace');
       await mkdir(sdkTemporary);
@@ -4546,7 +4546,7 @@ test('send_message validates structured visuals and delivers each distinct prese
   const { Compile } = await import('typebox/compile');
   const { createSkillLibrary } = await import('../src/providers/pi/skills.ts');
   const { coreSkills } = await import('../src/runtime/prompt.ts');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-presentations-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-presentations-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const presentation: Presentation = {
     version: 1,
@@ -6186,7 +6186,7 @@ test('agent and curator traces share analytics IDs across parallel turns and sep
   }> = [];
   const events: Parameters<import('../src/ports/analytics.ts').ProductAnalytics['capture']>[0][] =
     [];
-  const root = await mkdtemp(join(tmpdir(), 'nod-trace-identity-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-trace-identity-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const analytics = await createAnalytics({
     provider: { capture: (event) => events.push(event), shutdown: async () => {} },
@@ -9085,7 +9085,7 @@ test('Anthropic continues a rebased Pi session with incomplete assistant blocks'
     api: 'anthropic-messages',
     baseUrl: url,
   };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-anthropic-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-anthropic-recovery-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const execution = fakeExecution(randomUUID());
   const saved = join(directory, execution.sessionId);
@@ -9246,7 +9246,7 @@ test('a connected tool schema outside draft 2020-12 neither fails nor sticks to 
     baseUrl: url,
     compat: { supportsMidConvoSystemMessages: true, supportsMidConvoToolChanges: true },
   };
-  const directory = await mkdtemp(join(tmpdir(), 'nod-anthropic-schema-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-anthropic-schema-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const agent = createPiAgent({
     provider: 'anthropic',
@@ -11745,7 +11745,7 @@ test('the Pi transcript keeps model changes for the next turn and leaves backgro
   const codex = (await backend.catalog('openai', 'subscription')).find(
     (item) => item.choice.id === 'gpt-6.1-sol',
   )!;
-  const directory = await mkdtemp(join(tmpdir(), 'nod-model-switch-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-model-switch-'));
   const requests: Array<{ provider: string; effort: string; history: string }> = [];
   const errors: string[] = [];
   let selected: import('../src/ports/models.ts').ModelAccess = {
@@ -11880,7 +11880,7 @@ test('each session opens on its work model and the observer starts fresh after a
   const luna = catalog.find((item) => item.choice.id === 'gpt-6-luna')!;
   const signatures: Array<string | undefined> = [];
   const auxiliary: ProviderUsageEvent[] = [];
-  const directory = await mkdtemp(join(tmpdir(), 'nod-work-model-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-work-model-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const chosen: Array<string | undefined> = [];
   const requests: Array<{ model: string; history: string }> = [];
@@ -12011,7 +12011,7 @@ test('each session opens on its work model and the observer starts fresh after a
 });
 
 test('a new request after the cache went cold now leaves large earlier tool results out via a reference', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-earlier-results-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-earlier-results-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[][] = [];
   const script: string[] = [];
@@ -12117,7 +12117,7 @@ test('a new request after the cache went cold now leaves large earlier tool resu
 });
 
 test('a failed model request leaves none of its unanswered input for later turns', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-failed-request-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-failed-request-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[] = [];
   const replies: Array<'error' | 'tool' | 'text'> = ['error', 'tool', 'error', 'text', 'text'];
@@ -12530,7 +12530,7 @@ async function fallbackServer(t: TestContext, answer: (model: string) => number)
 
 test('a busy work model gets one retry, then the same request continues on a backup, and a running helper follows', async (t) => {
   const { modelPricingSignature } = await import('../src/shared/models.ts');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-fallback-turn-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-fallback-turn-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { requests, access } = await fallbackServer(t, (model) =>
     model === 'fixture-backup' ? 200 : 503,
@@ -12858,7 +12858,7 @@ test('a turn fallback moves a text-only request off a native-audio model and pri
 });
 
 test('an automatic turn starts on the first model that takes automatic requests, or fails with the first reason', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-fallback-paused-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-fallback-paused-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { requests, access } = await fallbackServer(t, () => 200);
   const turn = async (refused: string[]) => {
@@ -13468,7 +13468,7 @@ test('native audio reaches the selected Pi model with tools and survives a reope
   const definition = catalog[0];
   assert.equal(definition.choice.audio, true);
   assert.equal(definition.spec.api, 'openai-completions');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-native-audio-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-native-audio-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const traces: import('../src/ports/traces.ts').ModelTrace[] = [];
   const events: import('../src/ports/agent.ts').AgentEvent[] = [];
@@ -13921,7 +13921,7 @@ test('native audio reaches the selected Pi model with tools and survives a reope
 });
 
 test('the runtime sends a recording caption natively while retaining its trusted transcript and text-only fallback', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-native-context-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-native-context-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   for (const [native, compact] of [
     [false, true],
@@ -14943,7 +14943,7 @@ test('invalid tool calls stop before another model request and a valid repair re
     [true, 'skills'],
   ] as const)
     await t.test(`${toolName} ${repair ? 'repair' : 'stop'}`, async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-tool-recovery-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-tool-recovery-'));
       t.after(() => rm(directory, { recursive: true, force: true }));
       let requests = 0;
       let writes = 0;
@@ -15374,7 +15374,7 @@ test('a Gemini quota 429 fails the setup check while a busy 429 stays retryable'
 test('outgoing tool schemas replace const with single-value enum and infer missing types for strict providers', async (t) => {
   const { createSkillLibrary } = await import('../src/providers/pi/skills.ts');
   const { coreSkills } = await import('../src/runtime/prompt.ts');
-  const directory = await mkdtemp(join(tmpdir(), 'nod-strict-tool-schemas-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-strict-tool-schemas-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const access = smallContextAccess('compatible', 'moonshotai/Kimi-K3', 131_072);
   const bodies: Array<{
