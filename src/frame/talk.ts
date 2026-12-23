@@ -123,7 +123,9 @@ export function talkSteps(turns: unknown, activity: unknown): TalkSteps | null {
     items.find((item) => string(item.doing) === 'model' || string(item.doing) === 'tool') ??
     items[0];
   if (!current) return null;
-  const recent = Array.isArray(current.recent) ? current.recent : [];
+  // The activity query aggregates these newest-first, and a step list reads oldest-first: the
+  // lines above the current one are the ones it has already done, in the order it did them.
+  const recent = Array.isArray(current.recent) ? [...current.recent].reverse() : [];
   const done = recent.flatMap((value) => {
     const step = asRaw(value);
     const summary = string(step?.summary).trim();
