@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, Mic, Paperclip } from './icons';
-import { BrandMark } from './brand';
 import { cn } from '../lib/utils';
 import { buttonVariants } from './shadcn/button';
 import { Skeleton } from './ui';
@@ -66,7 +65,6 @@ export function ChatSkeleton({
             </div>
           ) : (
             <div className="welcome ghost-welcome">
-              <BrandMark />
               <h2>What’s on your mind?</h2>
             </div>
           )}
