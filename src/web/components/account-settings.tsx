@@ -56,6 +56,8 @@ import { guardNavigation } from '../lib/navigation';
 import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
 
+const JUMP_GIVE_UP_MS = 500;
+
 const sectionIcons: Record<SettingsSectionId, typeof Settings> = {
   agents: Bot,
   skills: Sparkles,
@@ -116,6 +118,7 @@ export function AccountSettings({
   const [removing, setRemoving] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const jumped = useRef<{ target: string; top: number } | null>(null);
+  const jumpTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const reviewTitle = useRef<HTMLHeadingElement>(null);
   const exitAction = useRef<(() => void) | null>(null);
@@ -247,6 +250,11 @@ export function AccountSettings({
       ),
     );
     jumped.current = { target, top };
+    if (jumpTimer.current) clearTimeout(jumpTimer.current);
+    jumpTimer.current = setTimeout(() => {
+      jumpTimer.current = null;
+      jumped.current = null;
+    }, JUMP_GIVE_UP_MS);
     scroller.scrollTo({
       top,
       behavior:
@@ -271,6 +279,8 @@ export function AccountSettings({
     const scroller = content.current;
     if (!open || !scroller) return;
     const release = () => {
+      if (jumpTimer.current) clearTimeout(jumpTimer.current);
+      jumpTimer.current = null;
       jumped.current = null;
     };
     const resized =
@@ -285,6 +295,8 @@ export function AccountSettings({
     for (const name of events)
       settings.addEventListener(name, release, { passive: true, capture: true });
     return () => {
+      if (jumpTimer.current) clearTimeout(jumpTimer.current);
+      jumpTimer.current = null;
       resized?.disconnect();
       for (const name of events) settings.removeEventListener(name, release, { capture: true });
     };
