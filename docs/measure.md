@@ -156,8 +156,8 @@ build driven by the current check, not a build of that commit.
 
 ## What the failures before it were
 
-Fifty of this workflow's fifty-one runs have failed, all of them before 2026-12-22T17:32Z, and a
-red run in that window was being read as "the installed build cannot answer". It was not. The
+Fifty of this workflow's first fifty-one runs have failed, all of them before 2026-12-22T17:32Z,
+and a red run in that window was being read as "the installed build cannot answer". It was not. The
 earliest runs failed in the workflow's own install-and-start and send steps, which the driver
 replaced (#983), and run 51101418187 failed at "Record the WSL state of this runner", which gated
 the check until #1087 made the probe report-only. The rest are the rows above. Of those eleven
