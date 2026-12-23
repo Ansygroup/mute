@@ -21,34 +21,28 @@ function desktopApp() {
   return app;
 }
 
-type InjectOptions = Parameters<ReturnType<typeof desktopApp>['inject']>[0];
-
-const inject = (app: ReturnType<typeof desktopApp>, options: InjectOptions) =>
-  app.inject({ ...options, headers: { host, ...options.headers } });
-
 test('the desktop token buys the access cookie', async () => {
   const app = desktopApp();
-  const response = await inject(app, {
+  const response = await app.inject({
     method: 'POST',
     url: '/api/access',
-    headers: { 'x-mute-desktop-token': token, 'content-type': 'application/json' },
+    headers: { host, 'x-mute-desktop-token': token, 'content-type': 'application/json' },
     payload: {},
   });
   assert.equal(response.statusCode, 204);
-  const header = response.headers['set-cookie'];
-  const line = Array.isArray(header) ? header[0] : header;
-  assert.match(String(line), new RegExp(`^${cookieName}=A{43};`));
-  assert.match(String(line), /HttpOnly/);
-  assert.match(String(line), /SameSite=Strict/);
+  const line = String(response.headers['set-cookie']);
+  assert.match(line, new RegExp(`^${cookieName}=A{43};`));
+  assert.match(line, /HttpOnly/);
+  assert.match(line, /SameSite=Strict/);
   await app.close();
 });
 
 test('the cookie is not handed out to a request that has not proven the desktop token', async () => {
   const app = desktopApp();
-  const response = await inject(app, {
+  const response = await app.inject({
     method: 'POST',
     url: '/api/access',
-    headers: { 'content-type': 'application/json' },
+    headers: { host, 'content-type': 'application/json' },
     payload: {},
   });
   assert.equal(response.statusCode, 401);
@@ -59,7 +53,7 @@ test('the cookie is not handed out to a request that has not proven the desktop 
 test('without the header or the cookie, no route answers', async () => {
   const app = desktopApp();
   for (const url of ['/api/events', '/api/threads']) {
-    const response = await inject(app, { method: 'GET', url });
+    const response = await app.inject({ method: 'GET', url, headers: { host } });
     assert.equal(response.statusCode, 401, url);
   }
   await app.close();
@@ -67,16 +61,16 @@ test('without the header or the cookie, no route answers', async () => {
 
 test('the cookie opens the stream route, and a wrong cookie opens nothing', async () => {
   const app = desktopApp();
-  const response = await inject(app, {
+  const response = await app.inject({
     method: 'GET',
     url: '/api/events',
-    headers: { cookie: `${cookieName}=${token}` },
+    headers: { host, cookie: `${cookieName}=${token}` },
   });
   assert.equal(response.statusCode, 200);
-  const wrong = await inject(app, {
+  const wrong = await app.inject({
     method: 'GET',
     url: '/api/events',
-    headers: { cookie: `${cookieName}=${'B'.repeat(43)}` },
+    headers: { host, cookie: `${cookieName}=${'B'.repeat(43)}` },
   });
   assert.equal(wrong.statusCode, 401);
   await app.close();
