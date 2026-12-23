@@ -117,13 +117,15 @@ export function AccountSettings({
   const exitAction = useRef<(() => void) | null>(null);
   /*
    * The Memory view belongs to the page, not to the panel: the search, the stage and the selection
-   * outlive a close, and the panel is handed them again when it mounts. It is stored with the owner
-   * it belongs to, so the one comparison below is the whole rule for a different account.
+   * outlive a close, and the panel is handed them again when it mounts. It is stored per section,
+   * with the owner it belongs to, so the one comparison in `heldView` is the whole rule for a
+   * different account.
    */
-  const [memoryView, setMemoryView] = useState<{
-    ownerId: string;
-    view: MemoryNavigationState;
-  } | null>(null);
+  type MemoryViewSection = 'memory' | 'skills';
+  const [memoryViews, setMemoryViews] = useState<{
+    memory?: { ownerId: string; view: MemoryNavigationState };
+    skills?: { ownerId: string; view: MemoryNavigationState };
+  }>({});
   const allowExit = useRef(false);
   const active = useRef(true);
   const current = useRef({ drafts, busy: false });
@@ -349,12 +351,25 @@ export function AccountSettings({
       runExit(action);
     }
   }
-  const source = (messageId: string, view: MemoryNavigationState) =>
-    requestExit(() => {
-      setMemoryView({ ownerId: account.user.id, view });
-      if (onOpenSource) onOpenSource(messageId);
-      else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
-    });
+  /*
+   * Two panels are on this page, Skills and Memory, and each keeps a view of its own. They search
+   * different lists and show different stages, so one shared slot would let the panel that reports
+   * last overwrite the other: the Skills panel would lose its search every time the Memory panel
+   * published, and a source opened from one would leave its view where the other would read it.
+   */
+  const heldView = (section: MemoryViewSection) => {
+    const held = memoryViews[section];
+    return held?.ownerId === account.user.id ? held.view : undefined;
+  };
+  const keepView = (section: MemoryViewSection, view: MemoryNavigationState) =>
+    setMemoryViews((held) => ({ ...held, [section]: { ownerId: account.user.id, view } }));
+  const source =
+    (section: MemoryViewSection) => (messageId: string, view: MemoryNavigationState) =>
+      requestExit(() => {
+        keepView(section, view);
+        if (onOpenSource) onOpenSource(messageId);
+        else window.dispatchEvent(new CustomEvent('mute:focus-message', { detail: { messageId } }));
+      });
   return (
     <SettingsDraftContext.Provider value={register}>
       <section
@@ -448,7 +463,9 @@ export function AccountSettings({
                     </h2>
                     <SkillsSettings
                       onDone={() => requestExit(() => onOpenChange(false))}
-                      onOpenSource={source}
+                      onOpenSource={source('skills')}
+                      onViewChange={(view) => keepView('skills', view)}
+                      initialView={heldView('skills')}
                     />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-general`}>
@@ -519,12 +536,10 @@ export function AccountSettings({
                     </h2>
                     <Memory
                       onDone={() => requestExit(() => onOpenChange(false))}
-                      onOpenSource={source}
-                      onViewChange={(view) => setMemoryView({ ownerId: account.user.id, view })}
+                      onOpenSource={source('memory')}
+                      onViewChange={(view) => keepView('memory', view)}
                       stages={['tentative', 'observed', 'stated', 'archive']}
-                      initialView={
-                        memoryView?.ownerId === account.user.id ? memoryView.view : undefined
-                      }
+                      initialView={heldView('memory')}
                     />
                   </section>
                   <section className="settings-category" aria-labelledby={`${id}-rules`}>

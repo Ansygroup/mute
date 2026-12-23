@@ -10,16 +10,26 @@ import { Memory, type MemoryNavigationState } from '../pages/memory';
 export function SkillsSettings({
   onDone,
   onOpenSource,
+  onViewChange,
+  initialView,
 }: {
   onDone(): void;
   onOpenSource?(messageId: string, view: MemoryNavigationState): void;
+  onViewChange?(view: MemoryNavigationState): void;
+  initialView?: MemoryNavigationState;
 }) {
   return (
     <Memory
       onDone={onDone}
       onOpenSource={onOpenSource}
+      onViewChange={onViewChange}
       stages={['skills']}
-      initialView={{ stage: 'skills', query: '', selection: null, detailsOpen: false }}
+      initialView={{
+        stage: 'skills',
+        query: initialView?.query ?? '',
+        selection: initialView?.selection ?? null,
+        detailsOpen: initialView?.detailsOpen ?? false,
+      }}
     />
   );
 }
