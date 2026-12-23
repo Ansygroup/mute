@@ -65,7 +65,7 @@ Changing `MUTE_AUTH_TOKEN` and [applying the configuration](#apply-configuration
 For a remote server, set both values before starting:
 
 ```sh title=".env"
-MUTE_PUBLIC_URL=https://nod.example.com
+MUTE_PUBLIC_URL=https://mute.example.com
 MUTE_AUTH_TOKEN=<your-generated-token>
 ```
 
@@ -190,7 +190,7 @@ See [Analytics](/deploy/analytics/) for what's collected.
 
 When `MUTE_ANALYTICS_ENABLED=true`, analytics go to the Mute team's n8n-owned EU PostHog project, even in independent installations. There is no runtime override for that project. An onboarding email submitted with consent to updates about Mute and other n8n products is stored there as a person property only when **Share usage data** is on as it is submitted. The server also sends the address and consent record through the configured n8n workflow to the n8n-labs Customer.io workspace in the US. Fixed About you choices are included only after they were shared successfully; typed **Something else** answers are excluded. n8n records its receipt time for the Customer.io consent record, and Customer.io identifies by email to update an existing profile or create one for a new address. Both destinations must accept the submission before Mute reports success. If sharing is turned off while the email is being saved, it may still be stored; write to privacy@n8n.io to ask for deletion. Submission creates or updates an unverified profile and sends no email. Do not send updates until a double opt-in flow confirms the address. Feedback, conversation traces and contact signup have no built-in address; each stays off until its URL is set, and the feedback dialog identifies the configured recipient before submission. Analytics, contact signup and feedback are off when `MUTE_ANALYTICS_ENABLED` is not `true` and `MUTE_ONBOARDING_EMAIL_URL` and `MUTE_FEEDBACK_URL` are unset; after changing them, [apply the configuration](#apply-configuration-changes). These settings apply to source installs and the desktop process environment. They do not disable model, app or update traffic.
 
-For an operator-owned collector, set `MUTE_FEEDBACK_URL=https://feedback.example.com/intake` and `MUTE_FEEDBACK_RECEIPT_URL_PREFIX=https://issues.example.com/projects/nod/issues/`. A submitted receipt can then link to `https://issues.example.com/projects/nod/issues/123`, but not another project or origin. Receipt URLs cannot contain credentials, queries, fragments or encoded path separators. The collector uses Mute's existing feedback envelope and receipt contract; setting an endpoint alone does not create a compatible service. `MUTE_FEEDBACK_TOKEN`, when set, supplies the server-only `x-mute-feedback-token` header. It never goes to the browser or sandbox.
+For an operator-owned collector, set `MUTE_FEEDBACK_URL=https://feedback.example.com/intake` and `MUTE_FEEDBACK_RECEIPT_URL_PREFIX=https://issues.example.com/projects/mute/issues/`. A submitted receipt can then link to `https://issues.example.com/projects/mute/issues/123`, but not another project or origin. Receipt URLs cannot contain credentials, queries, fragments or encoded path separators. The collector uses Mute's existing feedback envelope and receipt contract; setting an endpoint alone does not create a compatible service. `MUTE_FEEDBACK_TOKEN`, when set, supplies the server-only `x-mute-feedback-token` header. It never goes to the browser or sandbox.
 
 ## OpenTelemetry
 

@@ -87,7 +87,7 @@ If it keeps failing, [report a bug with a diagnostic report](/deploy/troubleshoo
 
 Update the server to a version with [remote app sign-in](/deploy/self-host/#connect-apps-on-the-server). Set `MUTE_PUBLIC_URL` to the exact address you open Mute at, then [apply the configuration](/deploy/configuration/#apply-configuration-changes).
 
-For HTTPS, use your public origin, such as `https://nod.example.com`. For an SSH tunnel, keep the tunnel open and use its local Mute address, such as `http://localhost:4310`. App sign-in uses that same port.
+For HTTPS, use your public origin, such as `https://mute.example.com`. For an SSH tunnel, keep the tunnel open and use its local Mute address, such as `http://localhost:4310`. App sign-in uses that same port.
 
 Start a fresh connection from **Apps**. Keep its first page open and select **Continue to** and the app's name, such as **Continue to Gmail**. Allow popups for Mute if no sign-in window opens. A page opened before a server restart or URL change cannot complete the connection.
 

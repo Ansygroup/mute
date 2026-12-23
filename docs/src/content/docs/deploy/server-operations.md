@@ -7,7 +7,7 @@ sidebar:
 
 Keep your server configuration and data together, and make a backup before updating Mute.
 
-Run the commands below from your bundle directory or `nod/deployment/self-host` source checkout. If you use the HTTPS profile, include `--profile https` in Compose start, stop, and status commands.
+Run the commands below from your bundle directory or `mute/deployment/self-host` source checkout. If you use the HTTPS profile, include `--profile https` in Compose start, stop, and status commands.
 
 ## Check and stop the server
 
@@ -35,7 +35,7 @@ Wait for active work to finish. Keep your configuration in `.env`, remove shell 
 Choose a new backup directory whose parent already exists:
 
 ```sh title="Terminal"
-sh backup.sh /absolute/path/to/nod-backup-2026-10-23
+sh backup.sh /absolute/path/to/mute-backup-2026-10-23
 ```
 
 The command stops the server, browser, and workspace while it copies data. It resumes only the services that were running beforehand, including if the backup fails.
@@ -68,8 +68,8 @@ Keep the original installation until you have checked the restore. The restore c
    For a source installation, clone Mute into a new folder and check out that commit:
 
    ```sh title="Terminal"
-   git clone https://github.com/Ansygroup/mute.git nod-restored
-   cd nod-restored
+   git clone https://github.com/Ansygroup/mute.git mute-restored
+   cd mute-restored
    git checkout <commit-from-source-commit>
    cd deployment/self-host
    ```
@@ -77,7 +77,7 @@ Keep the original installation until you have checked the restore. The restore c
 2. Restore under a new Compose project name. Don't run `setup.sh` first: the backup supplies the original keys.
 
    ```sh title="Terminal"
-   sh restore.sh /absolute/path/to/nod-backup-2026-10-23 nod-restored
+   sh restore.sh /absolute/path/to/mute-backup-2026-10-23 mute-restored
    ```
 
 3. Review the restored `.env`. Set the new public address if it changed. If the original server still runs on this machine, select another `PORT`.

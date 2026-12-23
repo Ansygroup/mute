@@ -115,11 +115,11 @@ To use another port, change `PORT` in `.env` and use that port in the tunnel and
 
 <Steps>
 
-1. Point a domain, such as `nod.example.com`, at your server's public address. Allow inbound TCP 80 and 443.
+1. Point a domain, such as `mute.example.com`, at your server's public address. Allow inbound TCP 80 and 443.
 2. Edit the server's `.env`:
 
    ```sh title=".env"
-   MUTE_PUBLIC_URL=https://nod.example.com
+   MUTE_PUBLIC_URL=https://mute.example.com
    ```
 
 3. Start the HTTPS profile. For a bundle, run:
@@ -144,7 +144,7 @@ The public URL must be an origin: scheme, hostname, and optional port. Paths, qu
 
 ### Use an existing proxy
 
-You can use your own HTTPS reverse proxy instead of the HTTPS profile, including an origin with a custom port such as `https://nod.example.com:8443`. Forward requests to the stack's loopback port `4310`, or the port you set in `PORT`.
+You can use your own HTTPS reverse proxy instead of the HTTPS profile, including an origin with a custom port such as `https://mute.example.com:8443`. Forward requests to the stack's loopback port `4310`, or the port you set in `PORT`.
 
 Preserve the public `Host` header and support WebSockets and streaming responses. Set `MUTE_PUBLIC_URL` to that exact HTTPS origin. Mute does not trust forwarded headers to decide which origin is allowed.
 
@@ -185,7 +185,7 @@ Model and app connections run on the server too. Use addresses the server can re
 
 Open **Apps** and select **Connect**. For apps connected through Composio, Mute opens a sign-in page at your configured `MUTE_PUBLIC_URL`. Select **Continue to** and the app's name, such as **Continue to Gmail**, and finish authorization in the window it opens. Keep the first page open until the connection finishes. Allow popups for Mute if your browser blocks the sign-in window.
 
-The sign-in page and callback use Mute's normal address and port. The [SSH tunnel](#open-a-remote-server-without-a-domain) or [HTTPS proxy](#add-public-https) you use to open Mute also carries app sign-in. You don't need to forward another port. With HTTPS, set `MUTE_PUBLIC_URL` to the exact address you open, such as `https://nod.example.com`.
+The sign-in page and callback use Mute's normal address and port. The [SSH tunnel](#open-a-remote-server-without-a-domain) or [HTTPS proxy](#add-public-https) you use to open Mute also carries app sign-in. You don't need to forward another port. With HTTPS, set `MUTE_PUBLIC_URL` to the exact address you open, such as `https://mute.example.com`.
 
 After changing that address or restarting the server, start a fresh connection from **Apps**. Old sign-in pages cannot resume it. These steps also apply when your desktop app connects to the server. A desktop app running its own local assistant keeps its local sign-in flow.
 

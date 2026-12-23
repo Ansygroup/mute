@@ -115,9 +115,9 @@ Each attempt starts an isolated Mute with its own database schema, workspace, an
 ```mermaid
 flowchart TD
   request[Task and starting state] --> user[Simulated user]
-  user --> nod[Full Mute system]:::accent
-  nod --> world[Stateful test apps and websites]:::muted
-  nod --> files[Workspace files and activity]
+  user --> mute[Full Mute system]:::accent
+  mute --> world[Stateful test apps and websites]:::muted
+  mute --> files[Workspace files and activity]
   world --> checks[Code checks]
   files --> checks
   files --> judge[Separate model judge]
