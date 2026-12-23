@@ -2,6 +2,8 @@ import type { AnalyticsEvent, CaptureAnalytics } from './analytics.ts';
 
 type SettingChange = Extract<AnalyticsEvent, { event: 'setting_changed' }>['properties'];
 export type SettingActor = SettingChange['actor'];
+/** Every setting the analytics schema knows how to report a change for. */
+export type SettingKey = SettingChange['setting'];
 
 function state(setting: SettingChange['setting'], value: unknown): SettingChange['state'] {
   if (typeof value === 'boolean') return value ? 'on' : 'off';

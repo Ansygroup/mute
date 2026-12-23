@@ -3,8 +3,34 @@ import { chmod, link, lstat, mkdir, readFile, rm, writeFile } from 'node:fs/prom
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { cspApplies, cspReportOnly, cspReportOnlyHeader } from './csp.ts';
+import appPages from '../shared/app-pages.json' with { type: 'json' };
 
 const token = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The pages the app serves as documents.
+ *
+ * The settings pages are read from the same table a chat message links with, so a settings page
+ * cannot be served here and missing there, or the reverse. It used to be a hand-written list, and
+ * it drifted both ways: /settings/rules and /settings/computer-use were real pages that were not
+ * served, and /settings/apps was served and no longer existed.
+ */
+export const pagePaths: ReadonlySet<string> = new Set([
+  '/',
+  '/tasks',
+  '/memory',
+  '/usage',
+  '/vault',
+  '/trust',
+  '/apps',
+  '/onboarding',
+  '/connected.html',
+  '/channels',
+  '/browser',
+  '/privacy',
+  '/privacy/',
+  ...Object.keys(appPages).filter((path) => path === '/settings' || path.startsWith('/settings/')),
+]);
 
 async function localKey(dataRoot: string, name: 'access-key' | 'trace-key') {
   const path = join(dataRoot, name);
@@ -69,34 +95,7 @@ export function registerLocalAccess(
       : access.bearer && request.headers.authorization !== undefined
         ? /^Bearer ([^\s]+)$/i.exec(request.headers.authorization)?.[1]
         : fromCookie(request);
-  const pages = new Set([
-    '/',
-    '/tasks',
-    '/memory',
-    '/usage',
-    '/vault',
-    '/trust',
-    '/apps',
-    '/onboarding',
-    '/connected.html',
-    '/channels',
-    '/settings',
-    '/settings/agents',
-    '/settings/skills',
-    '/settings/models',
-    '/settings/apps',
-    '/settings/memory',
-    '/settings/notifications',
-    '/settings/voice',
-    '/settings/rules',
-    '/settings/computer-use',
-    '/settings/connections',
-    '/settings/privacy',
-    '/settings/about',
-    '/browser',
-    '/privacy',
-    '/privacy/',
-  ]);
+  const pages = pagePaths;
   app.addHook('onRequest', async (request, reply) => {
     reply
       .header('X-Content-Type-Options', 'nosniff')

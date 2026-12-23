@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
+  settingsSections as sections,
+  type SettingsSectionId,
+} from '../../shared/settings-sections';
+import {
   ArrowLeft,
   ArrowUpRight,
   Bell,
@@ -52,25 +56,25 @@ import { guardNavigation } from '../lib/navigation';
 import { captureAnalytics, type AnalyticsProperties } from '../lib/analytics';
 import { errorMessage } from '../lib/api';
 
-export const settingsSections = [
-  { id: 'agents', label: 'Agents', path: '/settings/agents', icon: Bot },
-  { id: 'skills', label: 'Skills', path: '/settings/skills', icon: Sparkles },
-  { id: 'general', label: 'General', path: '/settings', icon: Settings },
-  { id: 'notifications', label: 'Notifications', path: '/settings/notifications', icon: Bell },
-  { id: 'models', label: 'Models', path: '/settings/models', icon: KeyRound },
-  { id: 'voice', label: 'Voice & audio', path: '/settings/voice', icon: Mic },
-  { id: 'memory', label: 'Memory', path: '/settings/memory', icon: Brain },
-  { id: 'rules', label: 'Rules', path: '/settings/rules', icon: ListChecks },
-  {
-    id: 'computer',
-    label: 'Computer use',
-    path: '/settings/computer-use',
-    icon: Monitor,
-  },
-  { id: 'connections', label: 'Connections', path: '/settings/connections', icon: Globe },
-  { id: 'privacy', label: 'Privacy & data', path: '/settings/privacy', icon: ShieldCheck },
-  { id: 'about', label: 'About', path: '/settings/about', icon: CircleHelp },
-] as const;
+const sectionIcons: Record<SettingsSectionId, typeof Settings> = {
+  agents: Bot,
+  skills: Sparkles,
+  general: Settings,
+  notifications: Bell,
+  models: KeyRound,
+  voice: Mic,
+  memory: Brain,
+  rules: ListChecks,
+  computer: Monitor,
+  connections: Globe,
+  privacy: ShieldCheck,
+  about: CircleHelp,
+};
+
+export const settingsSections = sections.map((section) => ({
+  ...section,
+  icon: sectionIcons[section.id],
+}));
 
 export function isSettingsPage(path: string) {
   return settingsSections.some((section) => section.path === path);

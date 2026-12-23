@@ -1402,7 +1402,10 @@ test('localhost access requires the owner key and rejects foreign Host, Origin a
     registerLocalAccess(app, 4310, { key });
     app.post('/api/fixture', async () => ({ ok: true }));
     app.get('/api/privacy', async () => ({ content: null }));
-    const settingsPages = ['/settings', '/settings/models', '/settings/apps', '/settings/memory'];
+    // `/settings/apps` was in this list and the page moved to `/apps`: the server stops serving the
+    // old path and the frame already resolves it to not-found. `/settings/rules` is a page that
+    // exists and is served.
+    const settingsPages = ['/settings', '/settings/models', '/settings/rules', '/settings/memory'];
     for (const path of settingsPages) app.get(path, async () => 'nod');
     app.get('/api/settings', async () => ({ private: true }));
     const navigation = {
