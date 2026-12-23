@@ -5448,6 +5448,19 @@ test(
       await t.test('a queued turn with no drain job runs after the queued-turn sweep', async () => {
         const stranded = randomUUID();
         const active = await thread.activeThread();
+        const liveDrainJobs = async () =>
+          (
+            await db.pool.query(
+              `SELECT 1 FROM ${bossSchema}.job WHERE name='thread-drain' AND data->>'threadId'=$1
+               AND state IN ('created','retry','active')`,
+              [active.id],
+            )
+          ).rowCount ?? 0;
+        // A drain job deleted here does not stop the worker that already fetched it: it still holds
+        // the payload and claims the thread when it gets to it. That is the background drain that
+        // made this test red on a loaded runner, so the delete waits until no drain is in flight and
+        // no turn is running, which is the state where the sweep is the only thing left to act.
+        await waitFor(async () => (await settledThread()) && (await liveDrainJobs()) === 0, 30_000);
         await db.pool.query(
           `DELETE FROM ${bossSchema}.job WHERE name='thread-drain' AND data->>'threadId'=$1`,
           [active.id],
@@ -5464,6 +5477,7 @@ test(
             )
           ).rowCount,
           0,
+          'the stranded turn still has a drain job, so a drain and not the sweep would run it',
         );
         const swept = await createTriage({
           signal: async () => {},
@@ -5477,6 +5491,13 @@ test(
         );
         await waitFor(settled(stranded));
         assert.equal(await turnStatus(stranded), 'succeeded');
+        // A second drain for the same turn would run it twice, which is the failure a sweep that
+        // reports the thread but does not fence its claim would hide.
+        assert.equal(
+          runs.filter((context) => context.turnId === stranded).length,
+          1,
+          'the stranded turn ran more than once',
+        );
       });
 
       await t.test(
