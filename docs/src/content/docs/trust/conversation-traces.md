@@ -167,9 +167,9 @@ If the private conversation key cannot load, Mute records `trace_conversation_ke
 
 The receiver accepts at most 20 input metadata keys. Contract checks send the full producer payload through the receiver, accept 20 keys, and reject 21. Keep this check when you add a metadata field.
 
-| Variable            | What it does                                                                                   |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `MUTE_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.          |
+| Variable            | What it does                                                                                    |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `MUTE_TRACES_URL`   | The HTTPS address that receives traces. An empty value turns traces off for everyone.           |
 | `MUTE_TRACES_TOKEN` | The token sent as `x-mute-traces-token`. Without it, Mute sends no traces and hides the switch. |
 
 Official desktop builds take the token from the `MUTE_TRACES_TOKEN` secret of the `release` environment, and only the packaging steps can read it. The service is defined in [`deployment/release/traces.mjs`](https://github.com/Ansygroup/mute/blob/main/deployment/release/traces.mjs). It uses two n8n credentials: **Mute traces webhook** holds the token and **Mute LangSmith traces** holds the LangSmith tracing key. The tracing key expires after one year. Create a new **Tracing Only** key in LangSmith and update the credential before then. To change the token, update the n8n credential and the release secret together. Desktop builds made with the old token stop sending until people update.
