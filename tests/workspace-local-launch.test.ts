@@ -10,6 +10,7 @@ import {
   localWorkspaceProcess,
   type WorkspaceTarget,
 } from '../src/providers/docker/command.ts';
+import { containerUser } from '../src/shared/container-per-task.ts';
 
 const captured: { command: string; args: string[]; cwd: string | undefined }[] = [];
 
@@ -73,9 +74,12 @@ test('the container launcher still goes through docker exec', () => {
   assert.throws(() => processes.launch(target())(), /stops before a process starts/);
   const [call] = captured;
   assert.equal(call?.command, 'docker', JSON.stringify(captured));
+  // The user is the one the task container was created with, which is the host process's own.
+  // Pinning a literal here would pass on a runner whose uid happens to match and fail on the
+  // host this fix exists for, which is the assumption the sandbox carried.
   assert.deepEqual(
     call?.args.slice(0, 4),
-    ['exec', '-i', '--user', 'node'],
+    ['exec', '-i', '--user', containerUser()],
     JSON.stringify(captured),
   );
   assert.equal(call?.args.includes('mute-workspace'), true, JSON.stringify(captured));
