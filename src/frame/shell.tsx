@@ -116,7 +116,7 @@ export function Shell({
           <span className="word">Mute</span>
         </header>
         <main className="page" data-align="center">
-          <div className="page-body">
+          <div className="page-body frame-page">
             <section className="empty">
               <h1>There is nothing at this address.</h1>
               <p className="lead">The mark opens everything there is.</p>
@@ -183,13 +183,15 @@ export function Shell({
    An empty page or a 404 breaks the promise; "not built yet" keeps it. */
 function NotYet({ route }: { route: Route }) {
   return (
-    <section className="empty">
-      <h1>Not built yet.</h1>
-      <p className="lead">
-        {route.label.replace(' > ', ' in ')} is in the route table and has no page yet. Everything
-        else is where it was, and the mark still opens all of it.
-      </p>
-    </section>
+    <div className="frame-page">
+      <section className="empty">
+        <h1>Not built yet.</h1>
+        <p className="lead">
+          {route.label.replace(' > ', ' in ')} is in the route table and has no page yet. Everything
+          else is where it was, and the mark still opens all of it.
+        </p>
+      </section>
+    </div>
   );
 }
 

@@ -1,0 +1,428 @@
+/* The seven primitives' shape. shell.css places the four regions and this file draws
+   what goes inside one, and nothing here is a number that is not a token.
+
+   Every rule is scoped under .frame-page, which is the class a frame page puts on its
+   root. That is not decoration: the legacy app is mounted inside the same shell until
+   its pages are rebuilt, and it has its own .empty and .screen. A primitive may only
+   style the page that asked for it. */
+
+/* A frame page is box-sizing: border-box, and only a frame page: the legacy app's own reset
+   is what the shell has been borrowing, and a page that is rebuilt here may not depend on it. */
+.frame-page,
+.frame-page *,
+.frame-page *::before,
+.frame-page *::after {
+  box-sizing: border-box;
+}
+
+/* 1. Say: yours is a quiet bubble, Mute's is plain on the page with the two-bar mark. */
+.frame-page .say {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.frame-page .say + .say {
+  margin-top: var(--space-4);
+}
+.frame-page .say[data-from='you'] {
+  justify-content: flex-end;
+}
+.frame-page .say-bubble {
+  max-width: 72%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  border: var(--hairline-w) solid var(--border);
+  font-size: var(--type-17);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  overflow-wrap: anywhere;
+}
+.frame-page .say-wave {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  color: var(--muted-foreground);
+  font-size: var(--type-12);
+}
+.frame-page .say-wave .play {
+  font-size: var(--type-11);
+}
+.frame-page .say-wave .bars {
+  display: flex;
+  align-items: center;
+  gap: var(--hairline-w);
+  height: var(--space-4);
+}
+.frame-page .say-wave .bars i {
+  display: block;
+  width: var(--hairline-w);
+  background: currentColor;
+  border-radius: var(--radius-full);
+}
+.frame-page .say-wave .time {
+  margin-left: var(--space-1);
+}
+.frame-page .say[data-from='mute'] {
+  max-width: 72%;
+}
+.frame-page .say-mark {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  height: var(--type-17);
+  flex: none;
+}
+.frame-page .say-mark b {
+  display: block;
+  width: var(--space-4);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--foreground);
+}
+.frame-page .say-mark b + b {
+  width: var(--space-3);
+}
+.frame-page .say-text {
+  font-size: var(--type-17);
+  line-height: var(--leading-body);
+  letter-spacing: var(--tracking-body);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* 1b. Steps: the work, as lines that appear as they start. No bar, no card. */
+.frame-page .steps {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--hairline-w) solid var(--border);
+}
+.frame-page .steps .head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  font-size: var(--type-13);
+}
+.frame-page .steps .head b,
+.frame-page .hold-label b,
+.frame-page .live-status b {
+  font-weight: 500;
+}
+.frame-page .steps .head .count {
+  color: var(--muted-foreground);
+  font-size: var(--type-12);
+}
+.frame-page .steps .step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-top: var(--hairline-w) solid var(--border);
+  font-size: var(--type-15);
+  color: var(--text-secondary);
+}
+.frame-page .steps .step[data-now='true'] {
+  color: var(--foreground);
+}
+.frame-page .steps .step .tick,
+.frame-page .steps .step .ring {
+  display: grid;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  flex: none;
+  border-radius: var(--radius-full);
+  font-size: var(--type-11);
+  color: var(--muted-foreground);
+}
+.frame-page .steps .step .ring {
+  border: var(--hairline-w) solid var(--accent);
+  background: var(--accent-soft);
+}
+.frame-page .steps .step .t {
+  margin-left: auto;
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+}
+
+/* 2. Line / Lines: one row in any list. The only shape a list has. */
+.frame-page .lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.frame-page .line-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  border-top: var(--hairline-w) solid var(--border);
+  font-size: var(--type-15);
+}
+.frame-page .line-row[role='link'] {
+  cursor: pointer;
+}
+.frame-page .line-row[role='link']:hover {
+  background: var(--hover);
+}
+.frame-page .line-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.frame-page .line-row .label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.frame-page .line-row .detail {
+  display: block;
+  font-size: var(--type-13);
+  color: var(--muted-foreground);
+}
+.frame-page .line-row .state {
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+}
+.frame-page .line-row[data-state='now'] .state {
+  color: var(--accent);
+}
+.frame-page .line-row[data-state='done'] .state {
+  color: var(--success);
+}
+
+/* 3. Live: one machine. A screen, a pointer, one line above it saying whose it is. */
+.frame-page .live-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.frame-page .live-status {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--type-13);
+}
+.frame-page .live-status .owner {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted-foreground);
+  font-size: var(--type-12);
+}
+.frame-page .live-status .owner i {
+  display: block;
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--success);
+}
+.frame-page .live-pane .screen {
+  position: relative;
+  border-radius: var(--card-radius);
+  background: var(--surface-inset);
+  padding: var(--space-2);
+}
+.frame-page .live-pane .win {
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.frame-page .live-pane .win-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--hairline-w) solid var(--border);
+}
+.frame-page .live-pane .win-bar .dots {
+  display: flex;
+  gap: var(--space-1);
+}
+.frame-page .live-pane .win-bar .dots i {
+  display: block;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.frame-page .live-pane .win-bar .addr {
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.frame-page .live-pane .win-body {
+  min-height: var(--space-12);
+}
+.frame-page .live-pane .cursor {
+  position: absolute;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  color: var(--foreground);
+}
+.frame-page .live-pane .cursor .tag {
+  padding: var(--space-0) var(--space-1);
+  border-radius: var(--menu-item-radius);
+  background: var(--foreground);
+  color: var(--canvas);
+  font-size: var(--type-11);
+}
+
+/* 4. Ask: the gate. The question, what it touches, and the circle held to say yes. */
+.frame-page .ask {
+  margin-top: var(--space-4);
+  padding: var(--space-5);
+  border: var(--hairline-w) solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.frame-page .ask > .label {
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+}
+.frame-page .ask h1 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-22);
+  font-weight: 500;
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-tight);
+}
+.frame-page .ask .touches {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-13);
+  color: var(--text-secondary);
+}
+.frame-page .ask .touches li {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: var(--hairline-w) solid var(--border);
+}
+.frame-page .ask .touches em {
+  color: var(--muted-foreground);
+  font-style: normal;
+}
+.frame-page .hold-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+.frame-page .hold-stack {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--space-12);
+  height: var(--space-12);
+  cursor: pointer;
+  user-select: none;
+}
+.frame-page .hold-stack .hold {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-full);
+  background: conic-gradient(var(--accent) var(--hold, 0deg), var(--border) var(--hold, 0deg));
+}
+.frame-page .hold-stack .hold-core {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  border: var(--hairline-w) solid var(--border);
+  color: var(--foreground);
+}
+.frame-page .hold-stack .hold-core svg {
+  width: var(--space-6);
+  height: var(--space-6);
+}
+.frame-page .hold-label {
+  font-size: var(--type-13);
+}
+.frame-page .hold-safe {
+  font-size: var(--type-12);
+  color: var(--muted-foreground);
+}
+
+/* 5. Empty: one sentence about what this page is for, and what can be said here. */
+.frame-page .empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8) 0;
+}
+.frame-page .empty h1 {
+  margin: 0;
+  font-size: var(--type-30);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+}
+.frame-page .empty .lead {
+  margin: 0;
+  font-size: var(--type-17);
+  color: var(--text-secondary);
+  line-height: var(--leading-body);
+}
+.frame-page .empty .says {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.frame-page .empty .says q {
+  font-size: var(--type-15);
+  color: var(--foreground);
+}
+
+/* 6. Quiet: loading, reconnecting, failed. One line where the thing would be. */
+.frame-page .quiet {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  font-size: var(--type-13);
+  color: var(--muted-foreground);
+}
+.frame-page .quiet[data-kind='error'] {
+  color: var(--warning);
+}
+.frame-page .quiet .dots3 {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.frame-page .quiet .dots3 i {
+  display: block;
+  width: var(--space-1);
+  height: var(--space-1);
+  border-radius: var(--radius-full);
+  background: currentColor;
+  opacity: 0.4;
+}
+.frame-page .quiet .dots3 i:nth-child(2) {
+  opacity: 0.7;
+}
+
+/* The page's own arrangement: a column of primitives, in the order they happened. */
+.frame-page.talk {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--space-6);
+  padding-bottom: var(--space-6);
+}
