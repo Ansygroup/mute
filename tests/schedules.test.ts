@@ -1928,6 +1928,39 @@ test(
         clock = before;
       });
       await t.test(
+        'a due run whose saved instruction needs replacing stops the schedule instead of starting it',
+        async () => {
+          const before = clock;
+          const schedule = await create({ cron: '0 8 * * *' });
+          await db.pool.query(
+            `UPDATE schedules SET authority=jsonb_set(authority,'{requiresReplacement}','true')
+             WHERE id=$1 AND owner_id=$2`,
+            [schedule.id, ownerId],
+          );
+          clock = new Date(schedule.nextRun!);
+          await deliver([await jobFor(schedule.id)]);
+          assert.deepEqual(await runs(schedule.id), []);
+          const row = (
+            await db.pool.query(
+              'SELECT enabled,next_run_at,job_id,skipped,revision FROM schedules WHERE id=$1 AND owner_id=$2',
+              [schedule.id, ownerId],
+            )
+          ).rows[0];
+          assert.equal(row.enabled, false);
+          assert.equal(row.next_run_at, null);
+          assert.equal(row.job_id, null);
+          assert.equal(row.revision, schedule.revision + 1);
+          assert.deepEqual(
+            row.skipped.map((skip: { reason: string }) => skip.reason),
+            ['instruction'],
+          );
+          const manual = await runNow(await saved(schedule.id));
+          assert.equal(manual.statusCode, 400, manual.body);
+          assert.match(manual.json().error, /complete work instruction/);
+          clock = before;
+        },
+      );
+      await t.test(
         'a resumed scheduled run records its observation on the original run',
         async () => {
           const before = clock;
