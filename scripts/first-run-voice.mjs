@@ -153,6 +153,22 @@ try {
     timeoutMs: 420_000,
   });
   assert.ok(walk.reached, `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)}.`);
+  // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
+  // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
+  // That never reaches this line leaves no marker, which is the failure the verdict step reports.
+  await writeFile(
+    join(outDir, `${phase}-reached-chat.txt`),
+    `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}\n`,
+  );
+  // The composer is only in the chat window, so reaching it means chat opened. Say it in the
+  // app's own words as well: the startup log is the record a failed run is read from, and a
+  // window that opened without one having been written is a different bug worth a red.
+  const startupLog = join(profile, 'logs', 'startup.log');
+  await waitFor('the app to record that chat opened', 30_000, async () =>
+    readFile(startupLog, 'utf8')
+      .then((record) => /Chat window opened\./.test(record))
+      .catch(() => false),
+  );
   if (phase === 'fresh') {
     assert.ok(
       walk.presses.some(({ label }) => /continue without a model/i.test(label)),
