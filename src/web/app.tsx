@@ -570,9 +570,9 @@ function AuthenticatedApp({
     });
   }, [onboarding]);
   useEffect(() => {
-    if (path !== '/memory' || !session.settings!.onboardingCompleted) return;
+    if (path !== '/memory' || !session.settings?.onboardingCompleted) return;
     replaceNavigation('/settings/memory');
-  }, [path, session.settings!.onboardingCompleted]);
+  }, [path, session.settings?.onboardingCompleted]);
   useEffect(() => {
     const openAppLink = (event: MouseEvent) => {
       const link =
