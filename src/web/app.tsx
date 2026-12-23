@@ -863,6 +863,20 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
     return subscribeNavigation(() => setPath(currentPath()));
   }, []);
   const sessionReady = !sessionState.loading && Boolean(sessionState.session?.user);
+  /*
+   * Mute asks for Settings and the app shows it, the same thing the gear does. Opening it this way
+   * means the driver never has to click across the chat surface to find the gear, and the gate stays
+   * shut until the page reports the section it opened.
+   */
+  useEffect(() => {
+    if (!sessionReady) return;
+    const source = new EventSource('/api/computer-use/self-open');
+    source.onmessage = () => {
+      window.history.replaceState(null, '', '/settings');
+      setPath('/settings');
+    };
+    return () => source.close();
+  }, [sessionReady]);
   useEffect(() => {
     if (!sessionReady) return;
     return onFeedbackRequested(() => {

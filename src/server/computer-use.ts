@@ -361,6 +361,13 @@ export function createComputerUse(
    * already renders, so nothing the driver does changes which section this says.
    */
   let selfSurface: string | null = null;
+  /**
+   * The pages waiting to hear that Mute asked for Settings. Mute opens Settings the way the gear
+   * does rather than clicking its way across the chat surface to find it, so the driver never needs
+   * the composer or a thread control to get there, and the gate stays shut until the page reports
+   * the section it opened.
+   */
+  const selfOpen = new Set<(section: string) => void>();
 
   function unavailable() {
     return new IntegrationError('Computer use works only in the Mute desktop app.', 503);
@@ -1085,6 +1092,28 @@ export function createComputerUse(
         return reply.code(400).send({ error: 'Send the section Settings is showing, or null.' });
       selfSurface = input.data.section;
       return { section: selfSurface };
+    });
+    app.get('/api/computer-use/self-open', async (request, reply) => {
+      reply.hijack();
+      const waiting = (section: string) =>
+        reply.raw.write(`data: ${JSON.stringify({ section })}\n\n`);
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      selfOpen.add(waiting);
+      request.raw.on('close', () => selfOpen.delete(waiting));
+    });
+    app.post('/api/computer-use/self-open', async (request, reply) => {
+      const input = z.object({ section: z.string().max(40) }).strict().safeParse(request.body);
+      if (!input.success)
+        return reply.code(400).send({ error: 'Name the settings section to open.' });
+      if (!selfDriveAllows(input.data.section))
+        return reply.code(403).send({ error: selfDriveRefusal(input.data.section) });
+      for (const waiting of selfOpen) waiting(input.data.section);
+      return { opening: input.data.section };
     });
     app.patch('/api/computer-use', async (request, reply) => {
       if (!desktop) return reply.code(503).send({ error: unavailable().message });

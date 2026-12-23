@@ -61,7 +61,20 @@ function harness() {
     return handler({ body: { section: value }, headers: cookie ? { cookie } : {} }, reply);
   };
   const section = (value: string | null) => report(value, `${selfSessionCookie}=${session}`);
-  return { open, section, report };
+  const openSettings = async (value: string) => {
+    const handler = routes.get('/api/computer-use/self-open')!;
+    const reply = {
+      code: (status: number) => ({
+        send: (body: { error?: string }) => {
+          const refused = new Error(body?.error ?? 'refused');
+          (refused as Error & { statusCode?: number }).statusCode = status;
+          throw refused;
+        },
+      }),
+    };
+    return handler({ body: { section: value }, headers: {} }, reply);
+  };
+  return { open, section, report, openSettings };
 }
 
 test('Mute cannot drive its own window until the page says Settings is open', async () => {
@@ -124,4 +137,17 @@ test('a session lives only for one the server minted', () => {
   assert.equal(selfSessionLive(`nod-access-1=x; ${selfSessionCookie}=${session}`), true);
   assert.equal(selfSessionLive(`${selfSessionCookie}=guessed`), false);
   assert.equal(selfSessionLive(undefined), false);
+});
+
+test('Mute asks for Settings and gets it without clicking across its own chat', async () => {
+  const { openSettings } = harness();
+  const answer = (await openSettings('general')) as { opening?: string };
+  assert.equal(answer.opening, 'general');
+});
+
+test('Mute cannot ask the app to open a surface it may not change', async () => {
+  const { openSettings } = harness();
+  await assert.rejects(openSettings('rules'), /Rules is one of the three surfaces/);
+  await assert.rejects(openSettings('computer'), /Computer use is one of the three/);
+  await assert.rejects(openSettings('a-section-added-later'), /not a settings section/);
 });
