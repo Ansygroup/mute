@@ -125,6 +125,18 @@ Rules the frame enforces: one `EventSource`, owned by the shell; `refresh` trigg
 re-read (a read in flight absorbs the next); `delta` appends by `streamId` and closes on `done`;
 `trimmed` re-reads; every failure surfaces through `Quiet`, never a dialog.
 
+One stream, not two. A browser allows six connections per host on HTTP/1.1 and a long-lived stream
+holds one for the life of the page, so a second stream is not free. `Shell` therefore takes an
+optional `transport`: a function that hands the shell a subscription and returns its release. The
+frame opens its own `EventSource` when it is given nothing, which keeps it standalone; a
+composition root that already reads this endpoint - the app does, for the same events - passes its
+own subscription instead, and the page holds one connection.
+
+Two things that do not change. The read stays the frame's: `GET /api/state` is a plain request
+that holds no connection, and the shell still makes it on mount. And the seam sees no events
+before sign-in, because a stream that belongs to an account only exists while there is one; the
+shell's first read is what the surface draws from until then.
+
 ## What the frame does not decide
 
 The engine, the loop and the tool policy. The routes stay as they are; the loop is being rewritten

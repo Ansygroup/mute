@@ -41,6 +41,15 @@ type Seam = {
   reload: () => void;
 };
 
+/* Where the shell's events come from. The frame opens its own stream when it is given nothing,
+   so it still runs on its own; a composition root that already has a stream to the same endpoint
+   hands one in and the page holds one connection instead of two. */
+export type EventsTransport = (handlers: {
+  open(): void;
+  error(): void;
+  message(event: MessageEvent<string>): void;
+}) => () => void;
+
 export const SeamContext = createContext<Seam | null>(null);
 export const useSeam = (): Seam => {
   const seam = useContext(SeamContext);
@@ -61,7 +70,7 @@ async function post(url: string, body?: unknown) {
   return response.json();
 }
 
-export function useServer(): Seam {
+export function useServer(transport?: EventsTransport): Seam {
   const [state, setState] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [streams, setStreams] = useState<Record<string, string>>({});
@@ -81,10 +90,12 @@ export function useServer(): Seam {
     return reading.current;
   };
 
+  const handed = useRef(transport);
+  handed.current = transport;
+
   useEffect(() => {
     void read();
-    const source = new EventSource('/api/events');
-    source.onmessage = (message) => {
+    const receive = (message: MessageEvent<string>) => {
       const event = JSON.parse(message.data) as ServerEvent;
       if (event.type === 'refresh') void read();
       if (event.type === 'delta') {
@@ -100,7 +111,11 @@ export function useServer(): Seam {
       }
       if (event.type === 'trimmed') void read();
     };
-    source.onerror = () => setError('The connection to Mute dropped. It reconnects on its own.');
+    const dropped = () => setError('The connection to Mute dropped. It reconnects on its own.');
+    if (handed.current) return handed.current({ open: () => {}, error: dropped, message: receive });
+    const source = new EventSource('/api/events');
+    source.onmessage = receive;
+    source.onerror = dropped;
     return () => source.close();
   }, []);
 

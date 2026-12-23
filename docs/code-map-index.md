@@ -92,7 +92,8 @@ A change that adds a file, or moves a responsibility from one file to another, u
 - `src/server/lanes.ts` — concurrency by lane. Ask: what may run at once? §10
 - `desktop/main/engine-log.mjs` — keeps the engine's provider lines in `logs/engine.log`, redacted and bounded, where they used to be drained. Ask: which provider answered, and with what status? §11
 - `desktop/main/main.mjs` — the Electron main process. Ask: what the desktop shell starts? §11
-- `src/web/main.tsx` — the React entry. Ask: where the UI starts? §12
+- `src/host/main.tsx` — the composition root above both browser layers: it decides which one draws inside which. Ask: where the UI starts? §12
+- `src/web/main.tsx` — the web layer's own surface: the element it draws and what it starts. Ask: what the web layer is, apart from where it sits? §12
 - `src/web/components/conversation-frame.tsx` — the chat route's only chrome: brand line, conversation, Settings line, and the list of things it deliberately does not have. Ask: what surrounds the conversation now? §36
 - `src/web/components/request-panel.tsx` — one request as the steps the task actually took, opening narrow and expanding in place. Ask: what did this request do, in order? §36
 - `src/web/components/work-panel.tsx` — what Mute is doing, what it waits on, and how much it remembers, all from the app's own records. Ask: what is happening right now? §36

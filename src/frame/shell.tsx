@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { INDEX_ORDER, ROUTES, routeFor, type Route } from './routes';
-import { SeamContext, useServer } from './use-server';
+import { SeamContext, useServer, type EventsTransport } from './use-server';
 
 type LiveSlot = ReactNode | null;
 
@@ -46,8 +46,14 @@ function navigate(path: string) {
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 
-export function Shell({ children }: { children: (route: Route) => ReactNode }) {
-  const seam = useServer();
+export function Shell({
+  children,
+  transport,
+}: {
+  children: (route: Route) => ReactNode;
+  transport?: EventsTransport;
+}) {
+  const seam = useServer(transport);
   const [path, setPath] = useState(() => window.location.pathname);
   const [indexOpen, setIndexOpen] = useState(false);
   const [live, setLive] = useState<LiveSlot>(null);
