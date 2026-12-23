@@ -2,6 +2,7 @@ import { logFailure } from './failure-log.ts';
 import pg from 'pg';
 import { databaseUrl, ownerId } from './config.ts';
 import { locksTable } from './locks.ts';
+import { preferencesTableSql, preferencesUpgradeSql } from './schema.ts';
 import { transaction } from './transaction.ts';
 
 export function poolSize(value: string | undefined, fallback: number) {
@@ -255,21 +256,12 @@ export async function initializeDatabase() {
       fingerprint text NOT NULL, response jsonb, created_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY(owner_id,message_id)
     );
-    CREATE TABLE IF NOT EXISTS preferences (
-      owner_id text PRIMARY KEY, notification_rule text NOT NULL DEFAULT '', time_zone text,
-      quiet_start text NOT NULL DEFAULT '22:00', quiet_end text NOT NULL DEFAULT '08:00',
-      quiet_hours_enabled boolean NOT NULL DEFAULT true, locale text,
-      hour_cycle text NOT NULL DEFAULT 'auto' CHECK (hour_cycle IN ('auto','h12','h23'))
-    );
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS rules text NOT NULL DEFAULT '';
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS speech_voice text;
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS speech_reply text NOT NULL DEFAULT 'auto' CHECK (speech_reply IN ('auto','voice','always','never'));
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS proactive_paused boolean NOT NULL DEFAULT true;
+    ${preferencesTableSql()};
+    ${preferencesUpgradeSql()};
+    -- proactive_paused shipped with a default of false and was changed to true. ADD COLUMN IF NOT
+    -- EXISTS cannot change the default of a column that already exists, so the change is its own
+    -- statement and an upgraded database ends up with the same default as a fresh one.
     ALTER TABLE preferences ALTER COLUMN proactive_paused SET DEFAULT true;
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS local_keep_out text[] NOT NULL DEFAULT '{}';
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS local_files_enabled boolean NOT NULL DEFAULT false;
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS reply_language text;
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS translator_mode text;
     CREATE TABLE IF NOT EXISTS permission_rules (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), owner_id text NOT NULL,
       effect text NOT NULL CHECK (effect IN ('allow','ask')),
@@ -278,10 +270,6 @@ export async function initializeDatabase() {
       revoked_at timestamptz, use_count integer NOT NULL DEFAULT 0, last_used_at timestamptz
     );
     CREATE INDEX IF NOT EXISTS permission_rules_active ON permission_rules(owner_id) WHERE revoked_at IS NULL;
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS computer_use boolean NOT NULL DEFAULT false;
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS computer_keep_out text[] NOT NULL DEFAULT '{}';
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS phone_offer_dismissed boolean NOT NULL DEFAULT false;
-    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS phone_offer_turn uuid REFERENCES turns(id) ON DELETE SET NULL;
     CREATE INDEX IF NOT EXISTS messages_owner_time ON messages(owner_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_thread_time ON messages(thread_id,created_at);
     CREATE INDEX IF NOT EXISTS messages_thread_visible_owner ON messages(owner_id,thread_id) WHERE hidden_at IS NULL;
