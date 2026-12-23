@@ -258,8 +258,8 @@ export interface ApprovalPort {
 
 /*
  * What an initiative turn carries into the gate for one call: a granted approval, or a card just
- * raised so the owner can answer. Interactive and owner-scheduled turns ask nothing, and a tool
- * that no approval can buy raises nothing.
+ * raised so the owner can answer. Interactive and owner-scheduled turns ask nothing, a tool that
+ * no approval can buy raises nothing, and a call that only reads asks nothing either.
  */
 export async function approvalFor(
   port: ApprovalPort,
@@ -276,6 +276,12 @@ export async function approvalFor(
   const classification = classificationOf(request.tool);
   if (classification === 'unattended') return {};
   if (classification === 'never') return {};
+  /*
+   * A read the gate lets through needs no yes, so it gets no card. Asking anyway would put a card
+   * in front of the owner for something that happens whether he answers or not, and a card that
+   * does not matter teaches him that the ones that do are advisory.
+   */
+  if (readsOnly(request.tool, request.args)) return {};
   const granted = await port.grant({
     action: request.tool,
     target: request.target,
