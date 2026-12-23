@@ -51,7 +51,7 @@ const head = [
   <ul>{app.limitations.map((item) => <li>{item}</li>)}</ul>
   <p>Mute checks each app call through Trust. App permissions still limit what the connection can do.</p>
   <h2 id="share">Share this app</h2>
-  <p>Share <a href={url}>this page</a> or <a href={`${path}social.png`} download={`${app.slug}-nod.png`}>download the social preview image</a>.</p>
+  <p>Share <a href={url}>this page</a> or <a href={`${path}social.png`} download={`${app.slug}-mute.png`}>download the social preview image</a>.</p>
   <p class="app-links">
     <a href={`https://twitter.com/intent/tweet?${new URLSearchParams({ text: share, url })}`} target="_blank" rel="noopener noreferrer">Share on X</a>
     <a href={`https://www.linkedin.com/sharing/share-offsite/?${new URLSearchParams({ url })}`} target="_blank" rel="noopener noreferrer">Share on LinkedIn</a>
