@@ -109,8 +109,21 @@ export function createMemoryRecall(options: {
       });
     // Recall searches saved notes, so with no notes and no earlier conversation there is
     // Nothing to search: a first-time owner would otherwise pay three model calls to be
-    // Told that memory cannot help.
-    if (!notes.length && !context.relatedConversation?.length && !earlier?.episodes.length) return;
+    // Told that memory cannot help. The reach of this gate is main's and stays main's. An episode
+    // Is something to return, not something to search: when episodes are all there is, the brief
+    // Carries them, and the note machinery and the one model call it can make are not reached.
+    if (!notes.length && !context.relatedConversation?.length) {
+      const episodes = earlier?.episodes ?? [];
+      if (!episodes.length) return;
+      return {
+        mode: 'recall' as const,
+        facts: [],
+        messages: [],
+        episodes,
+        searches: [],
+        truncated: earlier ? !earlier.complete : false,
+      };
+    }
     // Recall answers from the notes and the record, never from a model call. A model call here
     // Is a second request on a provider that answers one at a time, so it costs a whole pacing
     // Slot (45 seconds on the free tier) on every turn, and it can still pick the wrong note.
