@@ -115,16 +115,26 @@ export function Line({
 }
 
 /* 3. Live: one machine. A screen, a pointer, and one line above it saying whose
-   it is and what it is doing. Never a card with controls under it. */
+   it is and what it is doing. Never a card with controls under it: the one control
+   it may carry sits in that line, not under the screen. */
 export function Live({
   title,
   note,
   address,
+  action,
+  pointer = true,
+  said,
   children,
 }: {
   title: string;
   note: string;
   address?: string;
+  /** The one control, in the status line. A real screen brings its own pointer. */
+  action?: ReactNode;
+  /** The frame's own pointer, for a shape drawn before there was a screen to draw. */
+  pointer?: boolean;
+  /** One line under the screen, for the promise the panel makes. */
+  said?: string;
   children?: ReactNode;
 }) {
   return (
@@ -135,6 +145,7 @@ export function Live({
           <i />
           {note}
         </span>
+        {action && <span className="live-action">{action}</span>}
       </div>
       <div className="screen">
         <div className="win">
@@ -150,18 +161,21 @@ export function Live({
           )}
           <div className="win-body">{children}</div>
         </div>
-        <span className="cursor" style={{ left: '58%', top: '64%' }}>
-          <svg width="16" height="20" viewBox="0 0 16 20" aria-hidden>
-            <path
-              d="M1 1l12 9-5.5.8L11 18l-2.6 1-3.3-7L1 15z"
-              fill="currentColor"
-              stroke="#fff"
-              strokeWidth="1"
-            />
-          </svg>
-          <span className="tag">Mute</span>
-        </span>
+        {pointer && (
+          <span className="cursor" style={{ left: '58%', top: '64%' }}>
+            <svg width="16" height="20" viewBox="0 0 16 20" aria-hidden>
+              <path
+                d="M1 1l12 9-5.5.8L11 18l-2.6 1-3.3-7L1 15z"
+                fill="currentColor"
+                stroke="#fff"
+                strokeWidth="1"
+              />
+            </svg>
+            <span className="tag">Mute</span>
+          </span>
+        )}
       </div>
+      {said && <p className="live-said">{said}</p>}
     </div>
   );
 }

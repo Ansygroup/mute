@@ -1,5 +1,8 @@
 import { logFailure, safeFailureReason } from '../../ports/failure-log.ts';
 import { isWorkspaceContainerName } from '../../shared/container-per-task.ts';
+
+/** The user the shared workspace container runs as: the image's own, set by compose and the image. */
+const sharedUser = 'node';
 import {
   spawn,
   type ChildProcessWithoutNullStreams,
@@ -412,7 +415,7 @@ export interface WorkspaceProcesses {
 /** The supervisor started by docker exec inside the workspace container. */
 export function containerWorkspaceProcess(
   launch: WorkspaceCommandLauncher,
-  options: { container: string; cli?: ConnectedCli },
+  options: { container: string; cli?: ConnectedCli; user?: string },
 ): WorkspaceProcesses {
   return {
     launch: (target) => () =>
@@ -422,7 +425,7 @@ export function containerWorkspaceProcess(
           'exec',
           '-i',
           '--user',
-          options.cli ? `${connectedUser(options.cli)}:1002` : 'node',
+          options.cli ? `${connectedUser(options.cli)}:1002` : (options.user ?? sharedUser),
           '--workdir',
           target.install ? '/var/tmp' : target.directory,
           options.container,
@@ -502,6 +505,8 @@ export async function runWorkspaceCommand(options: {
   drainTimeoutMs?: number;
   workdir?: string;
   sandboxSeconds?: number;
+  /** The user the container runs as; the shared container keeps the image's user. */
+  user?: string;
   processes?: WorkspaceProcesses;
 }): Promise<{ stdout: Buffer; stderr: Buffer; exitCode: number }> {
   if (!options.processes) {
@@ -519,6 +524,7 @@ export async function runWorkspaceCommand(options: {
     containerWorkspaceProcess(options.spawn ?? spawn, {
       container: options.container ?? '',
       cli: options.cli,
+      ...(options.user !== undefined && { user: options.user }),
     });
   const target: WorkspaceTarget = {
     id,

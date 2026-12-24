@@ -226,9 +226,13 @@ test(
       assert.equal(failed.statusCode, 500);
       assert.equal(failed.body.includes('synthetic-private-provider-detail'), false);
       const nextTurnId = await insertTurn(next.id, ownerId, 'Next browser');
+      // The panel needs the machine whose screen it shows and the open handoff, if any. Both are
+      // part of the payload this route returns, so the shape is pinned here with them.
       assert.deepEqual((await request('/api/browser')).json(), {
         currentBrowser: null,
         live: false,
+        machine: { name: 'mute-browser', kind: 'container' },
+        handoff: null,
       });
       await db.pool.query(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
@@ -238,9 +242,13 @@ test(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
         [randomUUID(), foreignTurnId],
       );
+      // The panel needs the machine whose screen it shows and the open handoff, if any. Both are
+      // part of the payload this route returns, so the shape is pinned here with them.
       assert.deepEqual((await request('/api/browser')).json(), {
         currentBrowser: null,
         live: false,
+        machine: { name: 'mute-browser', kind: 'container' },
+        handoff: null,
       });
       await db.pool.query(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",

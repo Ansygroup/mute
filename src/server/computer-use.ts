@@ -85,11 +85,14 @@ export const computerInternalArgs = ['pid', 'ref', 'window', 'windowBinding'];
 export const computerRequestArgs = [
   ...computerInternalArgs,
   'windowContext',
-  'typedKey',
-  'typedInApp',
-  'typedInAppIncomplete',
-  'replacesText',
   'windowContextIncomplete',
+  /*
+   * Derived by the executor from the live window while it prepares the step, never proposed by the
+   * model, so it is not part of what the card named. The three typed* keys that used to sit here
+   * were set nowhere in the repository: an approval that ignores a key nothing sends covers
+   * nothing extra, and a key that came back would be silently outside the owner's yes.
+   */
+  'replacesText',
 ];
 const systemKeys = new Set([
   'cmd+shift+esc',

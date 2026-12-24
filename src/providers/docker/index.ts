@@ -270,7 +270,11 @@ export function createDockerWorkspace(options: {
       const lifetime = new AbortController();
       const pending = new Set<Promise<unknown>>();
       let closed = false;
-      const session = base.open(input, { container: planned.name, workdir: planned.workdir });
+      const session = base.open(input, {
+        container: planned.name,
+        workdir: planned.workdir,
+        user: planned.user,
+      });
       const ensure = (recreate = false) =>
         containers.ensure(
           { threadId: input.threadId, taskId: task.id, limits: task.limits },
@@ -342,7 +346,7 @@ type CommandResult = { stdout: Buffer; stderr: Buffer; exitCode: number };
 export type CommandWorkspace = Workspace & {
   open(
     input: Parameters<Workspace['open']>[0],
-    target?: { container?: string; workdir?: string },
+    target?: { container?: string; workdir?: string; user?: string },
   ): ReturnType<Workspace['open']>;
 };
 
@@ -531,7 +535,7 @@ export function createCommandWorkspace(options: {
       );
       return parseWorkspaceList(stdout.toString('utf8'), maxFiles, maxBytes);
     },
-    open(input, target?: { container?: string; workdir?: string }) {
+    open(input, target?: { container?: string; workdir?: string; user?: string }) {
       const id = threadIdentity(input.threadId);
       if (resolve(input.workspacePath) !== resolve(options.workspaceRoot, id))
         throw new Error('The task workspace does not match its configured root.');

@@ -6,6 +6,11 @@
 
 <!-- Steps a reviewer can follow, with synthetic data. Say which checks you ran. -->
 
+Two lines in this section are required, and `gates` refuses the pull request without them:
+
+- `Verification:` what you ran and what it printed. The command and the line it printed, in backticks — not "the tests pass".
+- `Adversarial:` what would have to be true for this change to be wrong, and what you did to try to break it. If you tried and found nothing, say that and say what you tried.
+
 ## Related issues
 
 <!-- Link the GitHub issue or Linear ticket. Use "Fixes #123" to close an issue on merge. -->
