@@ -109,7 +109,7 @@ export type TrustBasisRejection =
 
 /** The one tool whose steps are judged by what they touch on a page, named once so the
  * checks below cannot disagree about which tool they are about. */
-const browserTool = 'NOD_browser';
+export const browserTool = 'NOD_browser';
 
 function isOpenAction(name: string, args: Record<string, unknown>) {
   const command = args.command;

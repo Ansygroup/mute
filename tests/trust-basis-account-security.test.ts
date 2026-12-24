@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateTrustBasis, validTrustSources } from '../src/server/trust-basis.ts';
+import { browserTool, evaluateTrustBasis, validTrustSources } from '../src/server/trust-basis.ts';
 
 /*
  * A browser step that changes how the owner signs in is not preparation. The read source is offered
@@ -10,7 +10,7 @@ import { evaluateTrustBasis, validTrustSources } from '../src/server/trust-basis
 
 const step = (name: string, control: Array<{ role: string; name: string }>) => ({
   action: {
-    name: 'NOD_browser',
+    name: browserTool,
     arguments: { website: 'https://accounts.example.test', step: 'click', control },
   },
   userMessages: [],
