@@ -11,6 +11,15 @@ test('a provider that says when its allowance frees up is read, in each shape it
   assert.equal(statedRetryWindowMs('try again, retry 31 s'), 31_000);
 });
 
+test('a window written without a unit is read the same way', () => {
+  // Measured 2026-12-15: a message that named its window as "retry_after=864" was read as no window
+  // At all, so the turn fell to the ladder instead of holding for the wait the provider stated.
+  assert.equal(statedRetryWindowMs('429 Too Many Requests: retry_after=45'), 45_000);
+  assert.equal(statedRetryWindowMs('Retry-After: 30'), 30_000);
+  assert.equal(statedRetryWindowMs('rate limited, please try again in 45'), 45_000);
+  assert.equal(statedRetryHoldMs('429 Too Many Requests: retry_after=45', 0), 46_000);
+});
+
 test('a refusal with no stated window is left to the retry ladder', () => {
   assert.equal(statedRetryWindowMs('429 too many requests'), undefined);
   assert.equal(statedRetryHoldMs('429 too many requests', 0), undefined);
