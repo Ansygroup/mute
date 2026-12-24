@@ -320,3 +320,34 @@ test('the done lines read in the order they were done, not newest first', () => 
     ],
   );
 });
+
+test('each step carries the time the row says, and nothing when the row says nothing', () => {
+  const turns = [{ id: 't1', status: 'running' }];
+  const timed = [
+    {
+      turnId: 't1',
+      title: 'Booking a table',
+      step: 'Holding the window table',
+      doing: 'tool',
+      quietSince: '2026-12-23T18:12:00Z',
+      recent: [
+        { summary: 'Checked the times', at: '2026-12-23T18:09:00Z' },
+        { summary: 'Read the four menus', at: '2026-12-23T18:07:00Z' },
+      ],
+    },
+  ];
+  const steps = talkSteps(turns, timed)?.steps ?? [];
+  assert.equal(steps.length, 3);
+  for (const step of steps) assert.match(step.at ?? '', /\d{1,2}:\d{2}/);
+
+  const untimed = [
+    {
+      turnId: 't1',
+      title: 'Booking a table',
+      step: 'Holding the window table',
+      doing: 'tool',
+      recent: [{ summary: 'Checked the times' }],
+    },
+  ];
+  for (const step of talkSteps(turns, untimed)?.steps ?? []) assert.equal(step.at, undefined);
+});
