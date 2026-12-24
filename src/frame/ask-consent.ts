@@ -22,9 +22,13 @@ const refusal =
  * A question is not a yes. "sure?", "ok?" and "are you ok" all contain a word that is a yes on its
  * own, and taking any of them as consent is the defect this file exists to remove: an approval
  * taken from someone who was told he had not given one.
+ *
+ * The word list is question openers only. Bare auxiliaries were here first and withheld a real yes:
+ * "do it", "yes, do it", "ok, I can do that" and "yes, that will work" are answers, not questions.
+ * A guard that withholds a yes is the same defect from the other side.
  */
 const question =
-  /[?؟]|(^|[\s.,!?])(are|is|do|does|did|can|could|should|would|will|was|were|have|has|may|might|what|why|how|when|where|who)([\s.,!?]|$)|(هل|إيه|ايه|ماذا|لماذا|ليش|كيف|امتى|إمتى|فين|أين|اين)/iu;
+  /[?؟]|(^|[\s.,!?])(are|should|could|would|did|does|what|why|how|when|where|who)([\s.,!?]|$)|(هل|إيه|ايه|ماذا|لماذا|ليش|كيف|امتى|إمتى|فين|أين|اين)/iu;
 
 export function isAffirmative(heard: string) {
   if (refusal.test(heard)) return false;
