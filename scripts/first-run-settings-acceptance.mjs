@@ -99,7 +99,7 @@ const browser = await openBrowser({ outDir, redact, carries, width, height });
 try {
   // Land on General first, so the ask has somewhere to move from and the frame proves the move
   // rather than a page that happened to open on Voice & audio.
-  await browser.navigate(`${origin}/settings/general#access=${key}`);
+  await browser.navigate(`${origin}/settings#access=${key}`);
   await waitForHeading(browser, 'Date & time', undefined);
   await requireSize(browser);
 
