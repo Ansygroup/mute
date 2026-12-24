@@ -32,6 +32,7 @@ import {
 } from './permission-rules.ts';
 import { targetOf } from '../shared/autonomy.ts';
 import { relaxedAnswer } from './unrestricted.ts';
+import { needsOwner } from '../shared/tool-authority.ts';
 
 export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule' | 'irreversible';
 
@@ -73,6 +74,12 @@ export function createTrust(options: {
     change?: Pick<InstructionChange, 'before' | 'changes' | 'after'> & {
       evidence?: OwnerInstructions;
     },
+    /**
+     * The tool asking, when the tool does one kind of act. The tables are per tool, so a tool with
+     * both reads and writes (mute, memory, apps) does not pass this: its action-level check is the
+     * authority, and a tool-level ask would fire on its reads too.
+     */
+    tool?: string,
   ): Promise<
     | {
         confirm: false;
@@ -377,6 +384,14 @@ export function createTrust(options: {
           confirm: true,
           reason: 'irreversible',
           irreversible: true,
+          basis,
+          ...revision,
+          ...instructionChange,
+        };
+      if (needsOwner(false, tool))
+        return {
+          confirm: true,
+          reason: 'unrequested',
           basis,
           ...revision,
           ...instructionChange,

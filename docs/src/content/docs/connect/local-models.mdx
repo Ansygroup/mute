@@ -22,7 +22,7 @@ By default, Mute's [trust check](/trust/approvals/) uses your local model at its
 You need two things from the model server:
 
 - **A model that supports tool calls.** Mute does all its work through tools, so a model without them can only chat.
-- **At least 64,000 tokens of context.** Mute's instructions and tools take about 20,000 tokens before your first message. Most servers start with 4,096, and some cut Mute's instructions off without an error.
+- **At least 64,000 tokens of context.** Mute's instructions and tools take about 20,000 tokens before your first message. Most servers start with 4,096, and some cut Mute's instructions off without an error. (The model Mute installs itself, below, is started with 16,384 tokens and the compact tool declarations.)
 
 ## Set up your server
 
@@ -116,6 +116,55 @@ Mute checks the address by listing the server's models. The connection shows the
 If the server rejects the model list request, Mute shows its HTTP status and available reason. When both address forms return HTTP errors or invalid model lists, it shows both results. A network or timeout failure keeps its transport reason and stops discovery. Submitted keys and the server address are masked in these errors. An invalid model list is reported without its response body.
 
 After you pull or load another model, or to change a server’s key, open **Manage** beside **OpenAI-compatible** and add the same address again. Mute updates that connection instead of adding a second one.
+
+## Mute's own model
+
+Mute can install a model on your computer itself, so an install with no key can still answer a turn. Without it, a keyless first run has nothing that can carry a conversation: the shared free endpoint answers only very short messages.
+
+This road is **on by default for an install with no key**: it is the only thing that can answer a turn there. An install that has a model of its own never downloads it. To turn it off, start Mute with `MUTE_LOCAL_MODEL=0`.
+
+### What it installs
+
+| Piece  | What it is                                                                                                            | Size     | Licence    |
+| ------ | --------------------------------------------------------------------------------------------------------------------- | -------- | ---------- |
+| Server | [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` for your system, release b13691                   | 16-28 MB | MIT        |
+| Model  | [Qwen3 4B Instruct 2507](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF), 4-bit (Q4_K_M), 4.0B parameters | 2.3 GB   | Apache-2.0 |
+
+Both files are pinned to an address, a length and a sha256. The download resumes where it stopped, and a file that does not match its checksum is deleted rather than installed. It runs in the background after the app opens, so a slow connection never holds up the window.
+
+They live in `~/.nod/local-model`, or in the directory `MUTE_LOCAL_MODEL_DIR` names.
+
+The server listens on `127.0.0.1` only, and nothing in this road sends anything off the machine.
+
+### What it needs
+
+- 8 GB of memory. The model is about 5 GB once its context is allocated: 2.3 GB of weights and 1.3 GB of cache.
+- 4 GB of free disk space for the download and the unpacking.
+- A 64-bit x64 or arm64 build for macOS, Windows or Linux. There is no build for an Intel Mac.
+
+Mute checks the memory, the disk and the platform before it downloads anything, and says what it found instead of showing a spinner: for example, that this computer has 4 GB of memory and the model needs about 6 GB. When the model cannot run, a key in [Models](/connect/models/) or a server you run yourself still works, and Mute keeps using them.
+
+### Context
+
+Mute starts the server with 16,384 tokens of context and sends its compact tool declarations, which is smaller than the 64,000 tokens a server you set up yourself needs. Measured on 2026-12-24, the 24 compact declarations are 6,958 characters and the instructions are 5,505, so a turn starts at about 3,100 tokens and leaves 13,000 for the conversation. The measurement below prints the real prompt size it sent, so you can check that number against the model you run.
+
+### Does it actually work here?
+
+A 4B model is only worth installing if it picks the right tool and writes a call Mute can run. Measure it:
+
+```sh title="Terminal"
+pnpm run eval:local-model
+```
+
+It sends Mute's own tool declarations and instructions to the running server, one case per kind of work (a message, a memory, a schedule, a file, a page, a task), and prints what came back for each. Exit code 0 means every case produced the call Mute needed. Point it elsewhere with `--base-url http://127.0.0.1:8080/v1`.
+
+### Remove it
+
+To stop using it, start Mute with `MUTE_LOCAL_MODEL=0`. To give the space back as well, remove the directory by hand. There is no row in **Settings** for either yet:
+
+```sh title="Terminal"
+rm -rf ~/.nod/local-model
+```
 
 ## Set the server in `.env`
 

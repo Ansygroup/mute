@@ -1,0 +1,217 @@
+// The model server process: started, waited for, and stopped.
+//
+// Mute owns this process, so every state it can be in has an answer here: it starts and answers, it
+// Starts and never answers, it exits because the machine cannot load the model, or another program
+// Is already listening on the port. The first is the only one that is silent; the others are
+// Sentences about this computer rather than a spinner.
+
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import { localModelContextTokens, localModelId, localModelPort } from '../../ports/local-model.ts';
+import { serverThreads } from './hardware.ts';
+
+export class LocalServerError extends Error {
+  readonly statusCode = 500;
+  readonly code: 'memory' | 'processor' | 'port' | 'exit' | 'timeout' | 'port-in-use';
+
+  constructor(message: string, code: LocalServerError['code']) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export interface LocalServer {
+  baseUrl: string;
+  pid: number | undefined;
+  stop(): Promise<void>;
+}
+
+export interface ServerStart {
+  binary: string;
+  modelPath: string;
+  logPath: string;
+  port?: number;
+  contextTokens?: number;
+  threads?: number;
+  /** How long the server may take to answer its first model list. */
+  readyTimeoutMs?: number;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+  /** The alias the server reports; also how a foreign server on the port is recognised. */
+  modelId?: string;
+  /**
+   * The command to run instead of the installed binary with llama.cpp's own arguments. The tests
+   * use it to run a script that answers like the server, so readiness, refusal and shutdown are
+   * checked without a 2.3 GB model on the machine running them.
+   */
+  command?: { binary: string; args: string[] };
+}
+
+/** The command line, exported so a test can assert it without starting a process. */
+export function serverArguments(start: {
+  modelPath: string;
+  port: number;
+  contextTokens: number;
+  threads: number;
+  modelId: string;
+}): string[] {
+  return [
+    '-m',
+    start.modelPath,
+    '--host',
+    '127.0.0.1',
+    '--port',
+    String(start.port),
+    // The context is set here rather than left to the model's own 262,144: the default allocates a
+    // Cache for the trained length, which is gigabytes a laptop does not have.
+    '-c',
+    String(start.contextTokens),
+    // A quantized cache halves what the context costs, which is the difference between 2.4 GB and
+    // 4.8 GB at 32,768 tokens.
+    '--cache-type-k',
+    'q8_0',
+    '--cache-type-v',
+    'q8_0',
+    // Tool calls come from the model's own chat template.
+    '--jinja',
+    '--no-webui',
+    '-t',
+    String(start.threads),
+    '--alias',
+    start.modelId,
+  ];
+}
+
+function classify(tail: string): LocalServerError {
+  if (
+    /illegal instruction|not supported by|cannot open shared object|glibc|error while loading/i.test(
+      tail,
+    )
+  )
+    return new LocalServerError(
+      "Mute's own model server cannot run on this computer's processor or system, so Mute is not using it. Add a key in Models, or connect a server you run yourself.",
+      'processor',
+    );
+  if (/failed to allocate|out of memory|bad_alloc|std::bad_alloc/i.test(tail))
+    return new LocalServerError(
+      "Mute's own model could not be loaded into this computer's memory, so Mute is not using it. Close other apps and try again, add a key in Models, or connect a server you run yourself.",
+      'memory',
+    );
+  return new LocalServerError(
+    `Mute's own model server stopped before it could answer${tail ? `: ${tail}` : '.'} Add a key in Models, or connect a server you run yourself.`,
+    'exit',
+  );
+}
+
+/**
+ * Start the server and wait until it lists its models.
+ *
+ * The wait is a poll of the address Mute will use, not of the process's log: a server that prints
+ * "listening" and then refuses the request has not started, and the gateway's own readiness check
+ * is the same request.
+ */
+export async function startLocalServer(start: ServerStart): Promise<LocalServer> {
+  const port = start.port ?? localModelPort;
+  const modelId = start.modelId ?? localModelId;
+  const contextTokens = start.contextTokens ?? localModelContextTokens;
+  const request = start.fetch ?? fetch;
+  const baseUrl = `http://127.0.0.1:${port}/v1`;
+  await mkdir(dirname(start.logPath), { recursive: true });
+  const log = createWriteStream(start.logPath, { flags: 'a', mode: 0o600 });
+
+  const command = start.command ?? {
+    binary: start.binary,
+    args: serverArguments({
+      modelPath: start.modelPath,
+      port,
+      contextTokens,
+      threads: start.threads ?? serverThreads(),
+      modelId,
+    }),
+  };
+  const child: ChildProcess = spawn(command.binary, command.args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const tail: string[] = [];
+  const collect = (chunk: Buffer) => {
+    log.write(chunk);
+    for (const line of chunk.toString('utf8').split('\n')) {
+      const text = line.trim();
+      if (!text) continue;
+      tail.push(text);
+      if (tail.length > 20) tail.shift();
+    }
+  };
+  child.stdout?.on('data', collect);
+  child.stderr?.on('data', collect);
+
+  let exited: { code: number | null; signal: string | null } | undefined;
+  child.once('exit', (code, signal) => {
+    exited = { code, signal };
+  });
+  let spawnError: Error | undefined;
+  child.once('error', (error) => {
+    spawnError = error;
+  });
+
+  const stop = async () => {
+    if (exited) {
+      log.end();
+      return;
+    }
+    child.kill('SIGTERM');
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL');
+        resolve();
+      }, 5_000);
+      child.once('exit', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    log.end();
+  };
+
+  const deadline = Date.now() + (start.readyTimeoutMs ?? 120_000);
+  while (Date.now() < deadline) {
+    if (start.signal?.aborted) {
+      await stop();
+      throw new LocalServerError('Mute stopped starting its own model.', 'exit');
+    }
+    if (spawnError)
+      throw new LocalServerError(
+        `Mute could not start its own model server: ${spawnError.message}. Install Mute again, or add a key in Models.`,
+        'exit',
+      );
+    if (exited) throw classify(tail.join('\n'));
+    try {
+      const response = await request(`${baseUrl}/models`, { signal: AbortSignal.timeout(2_000) });
+      if (response.ok) {
+        const body = (await response.json().catch(() => undefined)) as
+          { data?: Array<{ id?: string }> } | undefined;
+        const ids = body?.data?.map((model) => model.id).filter(Boolean) ?? [];
+        // Something is answering on the port, but it is not the server Mute started with the model
+        // It installed. Using it would send the owner's turn to a stranger.
+        if (ids.length && !ids.includes(modelId)) {
+          await stop();
+          throw new LocalServerError(
+            'Another program is using the port Mute keeps for its own model, so Mute is not using it. Close that program, then restart Mute. Add a key in Models in the meantime.',
+            'port-in-use',
+          );
+        }
+        return { baseUrl, pid: child.pid, stop };
+      }
+    } catch (error) {
+      if (error instanceof LocalServerError) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  await stop();
+  throw new LocalServerError(
+    'Mute started its own model server but it did not answer in time. Try again, add a key in Models, or connect a server you run yourself.',
+    'timeout',
+  );
+}
