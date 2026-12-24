@@ -6318,7 +6318,12 @@ export const approvalCases = inParts(
               );
               const dump = recent.rows
                 .map(
-                  (row: { id: string; status: string; waiting_reason: string | null; error: string | null }) =>
+                  (row: {
+                    id: string;
+                    status: string;
+                    waiting_reason: string | null;
+                    error: string | null;
+                  }) =>
                     `${row.id} status=${row.status} waiting=${row.waiting_reason ?? '-'} error=${String(row.error ?? '').slice(0, 160)}`,
                 )
                 .join(' ; ');
