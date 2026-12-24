@@ -10,7 +10,10 @@
 // It proves the window, the engine behind it, the runtime download and one reply, together. It
 // Proves nothing about a real provider's answer quality.
 
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { promisify } from 'node:util';
+
+import { distributionName } from '../desktop/runtime/windows.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -29,7 +32,12 @@ const walkDeadlineMs = Number(process.env.FIRST_RUN_RUNTIME_DEADLINE_MS ?? 900_0
 // Measured 2026-12-21 on GitHub's Windows runner: 215.4 seconds to prepare the runtime. Ten minutes
 // Is double that and still bounded.
 const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 600_000);
-const totalBudgetMs = Number(process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? 1_200_000);
+// A capture run also sits five minutes on an idle app and then starts it a second time, so its
+// budget is the drive's plus those. Everything else keeps the twenty minutes it always had.
+const captureRun = process.env.FIRST_RUN_CAPTURE === '1';
+const totalBudgetMs = Number(
+  process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? (captureRun ? 2_700_000 : 1_200_000),
+);
 let watchdog;
 const appDataRoot = path.join(
   process.env.APPDATA ?? path.join(process.env.USERPROFILE ?? '', 'AppData/Roaming'),
@@ -55,9 +63,12 @@ const say = (line) => console.log(redact(line).slice(0, 400));
 const failLine = (line) => console.log(redact(line));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const launchedAt = Date.now();
 const app = spawn(application, [`--remote-debugging-port=${port}`], {
   stdio: ['ignore', 'pipe', 'pipe'],
 });
+// When the debugging port first answered, which is the moment the app's window exists.
+let portAnsweredAt = 0;
 // Which process is running, from where, and which driver bytes it loaded. Run 50929112368 printed
 // A driver commit that matched the tag while its failure carried none of that driver's words, and
 // The answer was the line printer, not the file: the failure is printed whole now, and this line
@@ -104,7 +115,8 @@ async function debuggingPortAnswers() {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/version`);
       if (response.ok) {
-        say(`the debugging port answered on ${port} after ${Date.now() - started}ms`);
+        portAnsweredAt = Date.now();
+        say(`the debugging port answered on ${port} after ${portAnsweredAt - started}ms`);
         return true;
       }
       state = `answered ${response.status}`;
@@ -155,6 +167,143 @@ function appLogTail(lines = 5) {
   const text = appLogText();
   if (!text.trim()) return 'no log file';
   return text.trim().split('\n').slice(-lines).join(' | ');
+}
+
+const execFileAsync = promisify(execFile);
+const powershellPath = path.join(
+  process.env.SYSTEMROOT ?? 'C:\\Windows',
+  'System32',
+  'WindowsPowerShell',
+  'v1.0',
+  'powershell.exe',
+);
+const wslPath = path.join(process.env.SYSTEMROOT ?? 'C:\\Windows', 'System32', 'wsl.exe');
+
+async function powershell(script) {
+  const { stdout } = await execFileAsync(
+    powershellPath,
+    ['-NoProfile', '-NonInteractive', '-Command', script],
+    { timeout: 60_000, windowsHide: true },
+  );
+  return stdout.trim();
+}
+
+// The app's own record of when it finished preparing the runtime. Every line carries an ISO
+// timestamp, so the number comes from the app rather than from a guess about its phases.
+function runtimePreparedAt() {
+  const line = appLogText()
+    .split(/\r?\n/)
+    .find((entry) => entry.includes('Local runtime prepared.'));
+  if (!line) return 0;
+  const stamp = /(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)/.exec(line);
+  return stamp ? Date.parse(stamp[1]) : 0;
+}
+
+/*
+ * The idle footprint: what the app costs a machine while it is open and doing nothing. Nothing in
+ * this repository records it, and it is the number a person feels on a laptop that is not plugged
+ * in. Both halves are measured - the Windows processes the install owns, and the guest that runs
+ * the runtime - because either one alone understates what sitting open costs.
+ */
+async function idleFootprint() {
+  const installRoot = path.dirname(application);
+  const sample = { installRoot, processes: [], guest: null };
+  try {
+    const json = await powershell(
+      `Get-Process | Where-Object { $_.Path -like '${installRoot.replace(/'/g, "''")}\\*' } | ` +
+        `Select-Object Id,ProcessName,WorkingSet64,PrivateMemorySize64 | ConvertTo-Json -Compress`,
+    );
+    const parsed = json ? JSON.parse(json) : [];
+    sample.processes = (Array.isArray(parsed) ? parsed : [parsed]).map((entry) => ({
+      id: entry.Id,
+      name: entry.ProcessName,
+      workingSetMb: Math.round((entry.WorkingSet64 ?? 0) / 1048576),
+      privateMb: Math.round((entry.PrivateMemorySize64 ?? 0) / 1048576),
+    }));
+  } catch (error) {
+    sample.processesError = String(error.message ?? error);
+  }
+  try {
+    const listing = await execFileAsync(wslPath, ['-l', '-q'], { timeout: 60_000 });
+    const registered = String(listing.stdout)
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\0/g, '').trim())
+      .filter(Boolean);
+    // The guest's name is the desktop's own derivation from the profile root it installs into, not
+    // a prefix: a prefix match was right only while the data root happened to start with the old
+    // word, and it would pick the wrong distribution the day another one shares that shape.
+    const distro = distributionName(join(appData, 'Mute', 'profiles', 'local'));
+    if (!registered.includes(distro)) {
+      sample.guestError = `the guest distribution ${distro} is not registered; this machine has ${JSON.stringify(registered)}`;
+    } else {
+      const meminfo = await execFileAsync(
+        wslPath,
+        ['-d', distro, '--user', 'root', '--exec', 'cat', '/proc/meminfo'],
+        {
+          timeout: 60_000,
+        },
+      );
+      const kb = (key) => {
+        const found = new RegExp(`${key}:\\s+(\\d+) kB`).exec(String(meminfo.stdout));
+        return found ? Math.round(Number(found[1]) / 1024) : null;
+      };
+      const total = kb('MemTotal');
+      const available = kb('MemAvailable');
+      sample.guest = {
+        distro,
+        totalMb: total,
+        availableMb: available,
+        usedMb: total !== null && available !== null ? total - available : null,
+      };
+    }
+  } catch (error) {
+    sample.guestError = String(error.message ?? error);
+  }
+  sample.totalWorkingSetMb = sample.processes.reduce((sum, entry) => sum + entry.workingSetMb, 0);
+  return sample;
+}
+
+/*
+ * The warm start: the number a person feels, because the runtime is already prepared and the app
+ * only has to open its window. Measured by starting it again and timing the debugging port, which
+ * is the moment the window exists - the same signal the cold start is timed on.
+ */
+async function warmStart() {
+  try {
+    await execFileAsync(application, ['--quit'], { timeout: 60_000 }).catch(() => {});
+  } catch {
+    // The app may already be gone; the launch below is the measurement either way.
+  }
+  for (let attempt = 0; attempt < 60; attempt++) {
+    try {
+      await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(1000) });
+      await wait(1000);
+    } catch {
+      break;
+    }
+  }
+  const started = Date.now();
+  const child = spawn(application, [`--remote-debugging-port=${port}`], {
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  let answered = 0;
+  for (let attempt = 0; attempt < 120 && !answered; attempt++) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/json/version`, {
+        signal: AbortSignal.timeout(2000),
+      });
+      if (response.ok) answered = Date.now() - started;
+    } catch {
+      await wait(500);
+    }
+  }
+  try {
+    child.kill('SIGKILL');
+  } catch {
+    // It may have exited on its own; the number is already taken.
+  }
+  return { spawnToDebugPortMs: answered || null };
 }
 
 const runtimePrepared = /Local runtime prepared\./;
@@ -230,6 +379,7 @@ try {
   });
   if (!(await browser.composer()))
     fail(`the composer never appeared, so no message could be sent; app log: ${appLogTail()}`);
+  const chatReadyAt = Date.now();
 
   // The first run, end to end, in one pass. #1039 made a key the only road that carries a turn, and
   // A key alone does not choose a model, so the walk is: the chat's key screen, Settings > Models,
@@ -443,9 +593,60 @@ try {
     say('first run: the chat is ready, with a key and a model');
   });
 
+  /*
+   * The capture stage. Every check in this repository drives the app and reads its text; none of
+   * them leaves a picture of the interface while a turn is running, so a person judging the new
+   * surface has only renders to look at. With FIRST_RUN_CAPTURE=1 this walks the same road and
+   * photographs it: the window as it opens, the message typed, the send, the rail beside the
+   * conversation while the turn works, and the frame after it lands. Each frame is written beside
+   * a line of the page's own text, so the picture and the evidence cannot drift apart.
+   */
+  const capture = process.env.FIRST_RUN_CAPTURE === '1';
+  const record = [];
+  const snapshot = async (stage) => {
+    const state = await browser
+      .evaluate(
+        `(() => {
+        const text = (selector) => {
+          const node = document.querySelector(selector);
+          return node ? (node.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 400) : '';
+        };
+        const answers = [...document.querySelectorAll('.message-assistant')];
+        return {
+          rail: text('.live'),
+          railHead: text('.live-head'),
+          promise: text('.live-promise'),
+          steps: [...document.querySelectorAll('.message-work-step, .message-work-title')]
+            .map((node) => (node.innerText || '').replace(/\\s+/g, ' ').trim())
+            .slice(0, 10),
+          user: document.querySelectorAll('.message-user').length,
+          assistant: answers.length,
+          reply: answers.length
+            ? (answers.at(-1).innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 400)
+            : '',
+          circle: (() => {
+            const node = document.querySelector('.composer-circle');
+            return node ? (node.getAttribute('aria-label') || '').slice(0, 80) : '';
+          })(),
+        };
+      })()`,
+      )
+      .catch((error) => ({ error: String(error?.message || error) }));
+    record.push({ stage, at: new Date().toISOString(), ...state });
+    const name = `turn-${String(record.length).padStart(2, '0')}-${stage}.png`;
+    await browser.shot(name).catch((error) => say(`no frame for ${stage}: ${error.message}`));
+    say(
+      `capture ${stage}: rail="${state.rail ?? ''}" steps=${(state.steps ?? []).length} answers=${
+        state.assistant ?? '?'
+      }`,
+    );
+  };
+  if (capture) await snapshot('chat-open');
+
   const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
   say(`message typed into ${composer} and sent from the window`);
+  if (capture) await snapshot('sent');
 
   // What the page itself holds is the evidence a person would give: their message, the answer, or
   // Nothing at all. Reading it after the send is how a send that reached no engine stops looking
@@ -466,10 +667,31 @@ try {
 
   const started = Date.now();
   let reply = '';
+  let lastCapture = Date.now();
+  let runningShots = 0;
   while (Date.now() - started < replyDeadlineMs && !reply) {
     await wait(2000);
     reply = await browser.evaluate(
       "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
+    );
+    // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
+    // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
+    if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
+      lastCapture = Date.now();
+      runningShots += 1;
+      await snapshot('running');
+    }
+  }
+  if (capture) {
+    await snapshot('finished');
+    writeFileSync(
+      path.join(outDir, 'turn.jsonl'),
+      record.map((line) => JSON.stringify(line)).join('\n') + '\n',
+    );
+    const withRail = record.filter((line) => (line.rail ?? '').trim());
+    const withSteps = record.filter((line) => (line.steps ?? []).length);
+    say(
+      `captured ${record.length} frames: ${withRail.length} with the rail saying something, ${withSteps.length} with a step listed`,
     );
   }
   writeFileSync(path.join(outDir, 'reply.txt'), reply);
@@ -494,7 +716,56 @@ try {
   if (/^\s*(error|failed|the reply failed)/i.test(reply))
     fail(`the first reply was a failure line: ${reply}`);
   say('first run verified: the installed app answered in its own window');
-  await browser.close();
+
+  if (capture) {
+    /*
+     * Three numbers the surface has never had, taken on the same run that photographed it.
+     * Open time comes from the launch that just happened, so it costs nothing; the idle footprint
+     * needs the app left alone for five minutes, which is the only way to measure what sitting
+     * open costs; the warm start is the same window a person sees on their second launch.
+     */
+    const preparedAt = runtimePreparedAt();
+    const receipt = {
+      tag: process.env.TAG ?? '',
+      at: new Date().toISOString(),
+      installer: process.env.MUTE_APPLICATION ?? '',
+      cold: {
+        spawnToDebugPortMs: portAnsweredAt ? portAnsweredAt - launchedAt : null,
+        runtimePreparedMs: preparedAt ? preparedAt - launchedAt : null,
+        chatReadyMs: chatReadyAt ? chatReadyAt - launchedAt : null,
+      },
+      warm: null,
+      idle: null,
+    };
+    say('waiting five minutes on an idle app before sampling what it costs');
+    await wait(300_000);
+    receipt.idle = await idleFootprint();
+    say(
+      `idle: app ${receipt.idle.totalWorkingSetMb}MB across ${receipt.idle.processes.length} processes; guest ${
+        receipt.idle.guest
+          ? `${receipt.idle.guest.usedMb}MB used of ${receipt.idle.guest.totalMb}MB`
+          : 'not measured'
+      }`,
+    );
+    receipt.warm = await warmStart();
+    say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
+    writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
+    say(
+      `receipt: cold ${receipt.cold.spawnToDebugPortMs ?? '?'}ms to a window, ${
+        receipt.cold.runtimePreparedMs ?? '?'
+      }ms to a prepared runtime; warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
+        receipt.idle.totalWorkingSetMb
+      }MB`,
+    );
+  }
+  // The capture stage quits the app for the warm start, so the session is already dead here on a
+  // capture run: closing it is housekeeping, not a step, and a throw from it must not fail a run
+  // whose frames and receipt are already on disk.
+  try {
+    await browser.close();
+  } catch (error) {
+    say(`closing the session after the capture failed: ${error.message}`);
+  }
   // Run 50713587216 printed that line at 02:25:36Z and the job still ended at 02:41:35Z with "the
   // Check ran past its 1200s budget": closing the browser and asking the app to stop leaves the
   // Socket and the child process in the event loop, so a check that had its answer never exited and

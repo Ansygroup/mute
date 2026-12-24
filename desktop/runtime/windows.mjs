@@ -23,7 +23,10 @@ import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
 
 const holders = new Map();
-const distributionName = (root) =>
+/** The WSL distribution the guest is installed under, derived from the data root the desktop
+ * passes. Exported because the first-run capture reads the guest's memory by this name: a second
+ * definition of it in a script would drift the moment this one changed. */
+export const distributionName = (root) =>
   `nod-${createHash('sha256').update(resolve(root).toLowerCase()).digest('hex').slice(0, 12)}`;
 const generatedComputerPath = (path, distribution) =>
   typeof path === 'string' &&

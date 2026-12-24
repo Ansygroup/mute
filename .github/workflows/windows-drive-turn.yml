@@ -1,0 +1,136 @@
+name: windows-drive-turn
+# The interface, driven: one real task on the published build, photographed as it happens.
+#
+# Every other Windows job asks a question about a moment. `windows-no-key-open` asks whether the
+# installed app reaches chat; release-verify asks whether the first reply arrives. Neither leaves a
+# picture of the surface while a turn is working, so the new interface - the conversation, the rail
+# beside it, a step appearing in the list - has only ever been looked at as a render or as a frame
+# taken before any turn ran.
+#
+# This job drives it and photographs it: the window as it opens, the message typed, the send, the
+# rail while the turn works, and the frame after it lands. The frames and the page's own text beside
+# them land in the artifact, so a person judging the surface has both the picture and the words.
+#
+# The same run answers two numbers that nothing in this repository records. Open time: the cold
+# launch is the one the drive already makes, timed to the debugging port and to the app's own
+# "Local runtime prepared." line, and the warm launch afterwards is the number a person feels on
+# their second start. Idle footprint: after five minutes with the app open and doing nothing, the
+# Windows processes the install owns and the guest that runs the runtime, both recorded.
+#
+# It needs a key: the installed app has no keyless road that carries a turn. It takes the same free
+# Google AI Studio key release-verify uses for its first reply, and it says so in the log.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to install, for example mute-v0.10.26'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  drive-turn:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve the release tag
+        id: tag
+        shell: pwsh
+        run: |
+          $tag = '${{ inputs.tag }}'
+          if (-not $tag) { throw 'No tag to install.' }
+          Write-Host "installing release $tag"
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "artifact=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Download the published installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download $env:TAG --repo '${{ github.repository }}' --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
+          Write-Host "installer bytes=$((Get-Item $installer).Length) sha256=$hash"
+      - name: Install it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
+          $appData = Join-Path $env:APPDATA 'Mute'
+          if (Test-Path $appData) { Remove-Item -Path $appData -Recurse -Force }
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
+          Write-Host "installer exited with $($setup.ExitCode)"
+          $application = Join-Path $install 'mute.exe'
+          if (-not (Test-Path $application)) { throw "The installer wrote no $application." }
+          "MUTE_APPLICATION=$application" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Drive one task and photograph the interface while it runs
+        shell: pwsh
+        env:
+          FIRST_RUN_OUT: ${{ runner.temp }}/drive-turn
+          MUTE_DEBUG_PORT: '9222'
+          # A turn needs a provider: the installed app has no keyless road that carries one.
+          MUTE_VERIFY_KEY: ${{ secrets.GOOGLE_AI_STUDIO_API_KEY }}
+          FIRST_RUN_CAPTURE: '1'
+          FIRST_RUN_PROMPT: 'In one short sentence, tell me what you can do for me today.'
+        run: |
+          node scripts/first-run-chat-windows.mjs
+          Write-Host "drive exited with $LASTEXITCODE"
+      - name: Say what the frames show, and what the app costs
+        if: always()
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'drive-turn'
+          $receipt = Join-Path $out 'receipt.json'
+          if (Test-Path $receipt) {
+            Write-Host 'receipt:'
+            Get-Content -Path $receipt | Write-Host
+            $r = Get-Content -Path $receipt -Raw | ConvertFrom-Json
+            Write-Host ("open: cold {0}ms to a window, {1}ms to a prepared runtime, {2}ms to chat; warm {3}ms" -f `
+              $r.cold.spawnToDebugPortMs, $r.cold.runtimePreparedMs, $r.cold.chatReadyMs, $r.warm.spawnToDebugPortMs)
+            Write-Host ("idle after five minutes: app {0}MB across {1} processes; guest {2}MB used of {3}MB" -f `
+              $r.idle.totalWorkingSetMb, @($r.idle.processes).Count, $r.idle.guest.usedMb, $r.idle.guest.totalMb)
+          } else {
+            Write-Host 'no receipt.json: the run never reached the measurement stage'
+          }
+          $record = Join-Path $out 'turn.jsonl'
+          $frames = @(Get-ChildItem -Path $out -Filter 'turn-*.png' -ErrorAction SilentlyContinue)
+          Write-Host "frames: $($frames.Count)"
+          foreach ($frame in $frames) { Write-Host ("  {0,10} {1}" -f $frame.Length, $frame.Name) }
+          if (-not (Test-Path $record)) {
+            Write-Host 'The run wrote no turn.jsonl, so it never reached the capture stage.'
+            exit 0
+          }
+          $lines = @(Get-Content -Path $record | ForEach-Object { $_ | ConvertFrom-Json })
+          $withRail = @($lines | Where-Object { $_.rail -and $_.rail.Trim() })
+          $withSteps = @($lines | Where-Object { $_.steps -and $_.steps.Count -gt 0 })
+          $answered = @($lines | Where-Object { $_.assistant -gt 0 })
+          Write-Host "stages: $($lines.Count); rail said something in $($withRail.Count); a step was listed in $($withSteps.Count); an answer existed in $($answered.Count)"
+          foreach ($line in $lines) {
+            Write-Host "== $($line.stage) at $($line.at)"
+            Write-Host "   rail: $($line.rail)"
+            Write-Host "   steps: $($line.steps -join ' / ')"
+            Write-Host "   answers: $($line.assistant) circle: $($line.circle)"
+          }
+          # The verdict this job exists to produce. A run that answered but never showed the rail
+          # working has not photographed the interface doing anything, and saying so here is the
+          # difference between "the app replied" and "the surface was watched working".
+          if ($withRail.Count -eq 0) {
+            Write-Host '::warning::no frame shows the rail saying anything, so the live region was never seen working'
+          }
+          if ($withSteps.Count -eq 0) {
+            Write-Host '::warning::no frame lists a step, so a step was never seen appearing'
+          }
+      - name: Keep the frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drive-turn-${{ steps.tag.outputs.artifact }}
+          path: ${{ runner.temp }}/drive-turn
+          if-no-files-found: warn
