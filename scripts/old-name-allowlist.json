@@ -330,8 +330,8 @@
   },
   {
     "path": "desktop/runtime/index.mjs",
-    "count": 26,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
+    "count": 27,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
   },
   {
     "path": "desktop/runtime/windows.mjs",
@@ -450,7 +450,7 @@
   },
   {
     "path": "desktop/test/linux-release.test.mjs",
-    "count": 6,
+    "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
@@ -616,16 +616,6 @@
   {
     "path": "docs/src/pages/waitlist.astro",
     "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "docs/src/styles/mute.css",
-    "count": 8,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "docs/src/styles/waitlist.css",
-    "count": 13,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
@@ -877,13 +867,18 @@
   },
   {
     "path": "scripts/old-name-allowlist.json",
-    "count": 1,
+    "count": 3,
     "reason": "the allowlist names the files it permits, and one permitted path carries the old name"
   },
   {
     "path": "scripts/old-name-ceiling.mjs",
     "count": 1,
     "reason": "the gate itself: it imports the counter, whose filename is the rule"
+  },
+  {
+    "path": "scripts/old-name-escaped.mjs",
+    "count": 2,
+    "reason": "paths, not copy: the module it imports and the ceiling test it skips are both named for the old name"
   },
   {
     "path": "scripts/prepush.sh",
@@ -1814,6 +1809,16 @@
     "path": "tests/wire-names.test.ts",
     "count": 14,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
+  },
+  {
+    "path": "src/server/activity.ts",
+    "count": 1,
+    "reason": "the stored tool name an activity row from before the rename carries; the label match has to compare against the name the row holds"
+  },
+  {
+    "path": "tests/activity-label.test.ts",
+    "count": 1,
+    "reason": "the case feeds the stored tool name an older activity row carries, so the label match is exercised against the name the row actually holds"
   },
   {
     "path": "tests/irreversible-gate.test.ts",

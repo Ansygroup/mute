@@ -772,6 +772,25 @@ export function computerNetworks(identity) {
   };
 }
 
+// The workspace container's own budget, and the same numbers the engine gives a task container, so
+// a task on the desktop never claims more memory or CPU than the workspace it replaces.
+export function workspaceBudget(memoryBytes = totalmem()) {
+  const lowMemory = memoryBytes <= 8 * 1024 ** 3;
+  return { memory: lowMemory ? '1g' : '2g', cpus: '2' };
+}
+
+// The networks a build before the rename created: the same three names under the old prefix. They
+// hold the subnets the new networks need, so docker refuses to create mute-<role>-<id> while one of
+// these is still around ("Pool overlaps with other one on this address space"). The cleanup runs
+// before the creation for that reason. A removal that fails because a container from that build is
+// still on the network is ignored: that container goes on the next start, and the network with it.
+export function legacyComputerNetworks(identity) {
+  const networks = computerNetworks(identity);
+  return Object.fromEntries(
+    Object.entries(networks).map(([role, name]) => [role, name.replace(/^mute-/, 'nod-')]),
+  );
+}
+
 export function computerNames(dataRoot) {
   const root = resolve(dataRoot);
   const identity = createHash('sha256')
@@ -920,6 +939,7 @@ export async function finishRuntime({
   swap = false,
 }) {
   const lowMemory = memoryBytes <= 8 * 1024 ** 3;
+  const budget = workspaceBudget(memoryBytes);
   status('starting', 'Preparing secure storage and tools…', 'storage');
   const images = {};
   const loadImage = (name) => {
@@ -930,6 +950,17 @@ export async function finishRuntime({
   if (moving) loadImage('postgres');
   const names = computerNames(dataRoot);
   const networks = computerNetworks(identity);
+  const legacy = legacyComputerNetworks(identity);
+  // A container from a build before the rename still holds an endpoint on a legacy network, and a
+  // stopped container keeps its endpoint: quitting stops the containers and leaves them attached.
+  // Removing the network first fails, and the create below then fails on the subnet the old network
+  // still holds, before the replaceContainer calls that would have removed these containers are
+  // reached. So the containers go first. The pre-rename build named its workspace and browser
+  // containers after the networks, and kept the postgres container name, so this list is both sets.
+  for (const name of new Set([...Object.values(names), legacy.workspace, legacy.browser]))
+    await runDocker(['rm', '--force', name]).catch(() => {});
+  for (const name of Object.values(legacy))
+    await runDocker(['network', 'rm', name]).catch(() => {});
   for (const [role, subnet, bridge] of [
     ['control', '172.31.80.0/24', 'mute-control'],
     ['workspace', '172.31.81.0/24', 'mute-workspace'],
@@ -1012,6 +1043,8 @@ exec "$docker" "$@"
       DOCKER_HOST: dockerEnvironment.DOCKER_HOST,
       DOCKER_CONFIG: dockerEnvironment.DOCKER_CONFIG,
       DOCKER_CONTEXT: '',
+      MUTE_WORKSPACE_MEMORY: budget.memory,
+      MUTE_WORKSPACE_CPUS: budget.cpus,
     },
     close: () => stopRuntime({ dataRoot, resourcesPath }),
   };
@@ -1036,10 +1069,10 @@ exec "$docker" "$@"
         '--pids-limit',
         '1024',
         '--memory',
-        lowMemory ? '1g' : '2g',
+        budget.memory,
         ...(lowMemory ? ['--memory-swap', '2g'] : []),
         '--cpus',
-        '2',
+        budget.cpus,
         '--volume',
         `${volumes.workspace}:/workspace`,
         '--volume',

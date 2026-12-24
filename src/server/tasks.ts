@@ -137,6 +137,7 @@ type Row = {
   work: WorkKind | null;
   schedule_model: ModelSelection | null;
   handoff_brief: Task['handoff'] | null;
+  tools: string[] | null;
 };
 
 function failure(message: string, statusCode = 400) {
@@ -219,7 +220,7 @@ export function createTasks(options: {
              AND ($4::uuid IS NULL OR u.thread_id=$4)
          )
          SELECT t.id,t.title,t.done_when,t.now_text,t.result,t.state,t.waiting_for,t.next_check,t.handoff_brief,
-           t.message_id,t.steps,t.step_index,t.revision,t.applied_revision,
+           t.message_id,t.steps,t.step_index,t.revision,t.applied_revision,t.tools,
            t.created_at,t.updated_at,t.closed_at,COALESCE((SELECT r.status FROM turns r WHERE r.owner_id=t.owner_id AND r.session_id=t.session_id AND r.status='running'),u.status) AS turn_status,
            EXISTS(SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.thread_id=u.thread_id
              AND n.session_id=u.session_id AND n.parent_turn_id=u.id) AS answered,
@@ -277,6 +278,7 @@ export function createTasks(options: {
         updatedAt: row.updated_at.toISOString(),
         closedAt: row.closed_at?.toISOString() ?? null,
         ...(row.handoff_brief ? { handoff: row.handoff_brief } : {}),
+        ...(Array.isArray(row.tools) ? { tools: row.tools as string[] } : {}),
         ...(row.work
           ? {
               model: row.model,

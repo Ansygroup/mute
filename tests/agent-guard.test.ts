@@ -2559,7 +2559,15 @@ test('an app sign-in pauses only at a valid link', async () => {
       },
       { connections: async () => ({ name: 'Gmail', url, message: 'Continue to Gmail.' }) },
     );
-    assert.deepEqual(result.replies, []);
+    // This case now speaks where it used to say nothing, and the reason is the whole point of the
+    // change: an unusable link with no reply is the dead turn, the owner clicks Connect and watches
+    // nothing happen. The security property this test pins is untouched, because the URL is still
+    // never rendered in any form, and the sentence names no tool, no model and no error text.
+    assert.equal(result.replies.length, 1);
+    assert.match(result.replies[0]!, /sign-in/);
+    assert.match(result.replies[0]!, /Try connecting again/);
+    assert.doesNotMatch(result.replies[0]!, /manage_apps|tool|model|link is unavailable/i);
+    assert.ok(!result.replies[0]!.includes(url), 'the unusable link stays out of the reply');
     assert.equal(result.result.message, undefined);
   }
 });

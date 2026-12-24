@@ -57,6 +57,9 @@ jobs:
       # The old name's count is a ceiling only when something refuses to raise it. This needs no
       # dependencies, only git and node, so it runs before the install and fails in seconds.
       - run: node scripts/old-name-ceiling.mjs
+      # The shape the ceiling cannot see: an escape that renders the whitespace in front of the
+      # word. Its own list, so widening this rule never moves the ceiling's number.
+      - run: node scripts/old-name-escaped.mjs
       - uses: pnpm/action-setup@v4
       - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4

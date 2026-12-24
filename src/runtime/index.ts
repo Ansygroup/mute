@@ -348,6 +348,8 @@ export interface ReplyGate {
 const MEMORY_SELECT_BOX_MS = 2_000;
 
 export function createAgentRuntime(dependencies: {
+  /** How long one subagent may work before it is stopped and its part reported unfinished. */
+  childTimeoutMs?: number;
   agent: Agent;
   computer: Computer;
   workspace: Workspace;
@@ -500,9 +502,10 @@ export function createAgentRuntime(dependencies: {
     let waitingMessage: string | undefined;
     let answerChoices: RuntimeResult['answerChoices'];
     /*
-     * Where the browser provider said it last visited, per browser. Nothing publishes it: it is the
-     * provider's own record, waiting for the page fact that will make it publishable. Do not delete
-     * it as unused, and do not read it as the page on screen.
+     * Where the browser provider said it last visited, per browser. It is published as the activity
+     * row's page fact, with the host as the provider gave it (including www.) and the www. stripped
+     * at display, so a browser row reads "Browsing example.com" rather than "Using the browser".
+     * Do not read it as the page on screen: it is where the provider last went, not where it is.
      */
     const sites = new Map<string, string>();
     let stopped = false;
@@ -578,11 +581,16 @@ export function createAgentRuntime(dependencies: {
     let finalText = '';
     let toolsOk = 0;
     let toolsFailed = 0;
+    let lastToolFailure: { name: string; error: string } | undefined;
     let reported = false;
     let taskRecorded = false;
     let scheduleObserved = false;
     let languageChecked = false;
     let finalDelivered = false;
+    // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
+    // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
+    // a line of text is a visible outcome, and silence beside it is the turn working as designed.
+    let deliveredToOwner = false;
     let requestRevision = 0;
     let taskStartRevision: number | undefined;
     const activeToolCalls = new Set<Promise<unknown>>();
@@ -652,6 +660,7 @@ export function createAgentRuntime(dependencies: {
       lastReplyTo = replyToMessageId;
       if (id) persistedStreams.add(id);
       lastReply = trimmed;
+      deliveredToOwner = true;
       return { delivered: true, presentation: outcome };
     };
     const reply = deliverReply;
@@ -1182,7 +1191,10 @@ export function createAgentRuntime(dependencies: {
                   browserFailure ?? (error instanceof Error ? error.message : String(error)),
                 ),
               );
-          if (!signal.aborted) toolsFailed += 1;
+          if (!signal.aborted) {
+            toolsFailed += 1;
+            lastToolFailure = { name, error: failure };
+          }
           end({
             status: signal.aborted ? 'cancelled' : 'failed',
             error: failure,
@@ -1638,8 +1650,8 @@ export function createAgentRuntime(dependencies: {
         },
         claims: () => claimsByThread.get(context.threadId) ?? [],
         visited: (browserId: string, url: string) => {
-          /* One host format for the owner to read: the same shape a fetched page gets. */
-          const host = URL.parse(url)?.host?.replace(/^www\./, '');
+          /* What the browser was actually on. The screen drops the www., the row keeps it. */
+          const host = URL.parse(url)?.host;
           if (host) sites.set(browserId, host);
         },
       };
@@ -1694,7 +1706,7 @@ export function createAgentRuntime(dependencies: {
           partialAnswer.trim() ||
           draftText.trim();
         const childTool = sandboxTool(source, childPath);
-        const childTimeoutMs = 45_000;
+        const childTimeoutMs = dependencies.childTimeoutMs ?? 45_000;
         let childTimedOut = false;
         const childTimer = setTimeout(() => {
           childTimedOut = true;
@@ -1789,10 +1801,15 @@ export function createAgentRuntime(dependencies: {
           if (childFailure) throw childFailure;
           if (childTimedOut && !stopped) {
             completed = true;
-            return (
-              collectedAnswer() ||
-              `Timed out after ${Math.round(childTimeoutMs / 1000)}s while working on "${title}". Use what other subagents found or try one quick lookup.`
-            );
+            /*
+             * The part is unfinished, not the job: the parent still finishes with the other parts
+             * and says which one is short. The answer is labelled where it appears, because a
+             * parent that quotes it would otherwise hand the owner a draft as a conclusion.
+             */
+            const partial = collectedAnswer();
+            return partial
+              ? `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. What it had so far, not a conclusion:\n\n${partial}`
+              : `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. Use what other subagents found or try one quick lookup.`;
           }
           if (failure) throw new Error(`The subagent model request failed: ${failure}`);
           if (incomplete) throw new Error('The subagent response was incomplete.');
@@ -2417,7 +2434,34 @@ export function createAgentRuntime(dependencies: {
         waitingMessage = paused();
         waitingReplyTo = undefined;
       }
-      if (
+      // What the owner is told when the model leaves a failed turn without a word. No tool name, no
+      // model, no raw error: a name reads as machinery and an error can carry a path or a link. The
+      // sentence says what he was doing and what he can do next, and the sign-in case is the one
+      // where that is worth naming, because he asked to connect an account and got nothing.
+      const failureNotice = (failure: { name: string; error: string }) =>
+        failure.name === 'manage_apps'
+          ? "I couldn't open that sign-in this time. Try connecting again, and if it still won't open, tell me what you see on the screen."
+          : "That didn't go through and the turn stopped there. Ask me to try again, or tell me another way you'd like it done.";
+      // A conversation turn that ends after a failed tool with nothing to say is the same silence
+      // the task below is rescued from: the model read the tool's error and then answered with an
+      // empty step, so the owner sees a turn that produced nothing. It gets one prompt for the
+      // failure in the model's own words, and if it still says nothing the failure is delivered as
+      // it was recorded. A turn with no tool failure is a different question and stays as it is.
+      const silentAfterFailure =
+        !context.taskContext &&
+        !context.automatic &&
+        status === 'succeeded' &&
+        !stopped &&
+        !reported &&
+        !answered &&
+        !lastNote &&
+        !finalText.trim() &&
+        // Nothing reached the owner: no reply, no card, no pause. A turn that paused has already
+        // given him something to act on, which is why this asks what was delivered rather than how
+        // many times the model was prompted.
+        !deliveredToOwner &&
+        lastToolFailure !== undefined;
+      const taskSilent =
         context.taskContext &&
         !context.automatic &&
         status === 'succeeded' &&
@@ -2426,12 +2470,14 @@ export function createAgentRuntime(dependencies: {
         !taskRecorded &&
         !scheduleObserved &&
         !lastNote &&
-        !finalText.trim()
-      ) {
+        !finalText.trim();
+      if (taskSilent || silentAfterFailure) {
         try {
           await session!.prompt(
             instruct(
-              'You ended this task without sending anything, so the owner has no result. Call send_message {intent:"final"} now with the result of the task, or with what blocked it and the closest next step. Use ask_user only when blocked on a necessary question.',
+              taskSilent
+                ? 'You ended this task without sending anything, so the owner has no result. Call send_message {intent:"final"} now with the result of the task, or with what blocked it and the closest next step. Use ask_user only when blocked on a necessary question.'
+                : `The ${lastToolFailure!.name} tool failed and you ended the turn without a word to the owner. Tell them what failed, in one or two sentences, and the closest next step.`,
             ),
             [],
             undefined,
@@ -2447,6 +2493,17 @@ export function createAgentRuntime(dependencies: {
       }
       if (!context.proactivity && status === 'succeeded' && !answered && !reported && lastNote)
         await deliverReply(lastNote);
+      // The model was given the failure and still ended with an empty step. The owner is owed the
+      // failure itself, not a turn that produced nothing.
+      if (
+        silentAfterFailure &&
+        !answered &&
+        !lastNote &&
+        !finalText.trim() &&
+        status === 'succeeded' &&
+        !stopped
+      )
+        await deliverReply(failureNotice(lastToolFailure!));
       const claimText = (context.taskContext && taskResult ? taskResult : '') || lastReply;
       const judged = judgeReply(claimText, [
         ...Array.from({ length: toolsOk }, () => ({ name: 'tool', ok: true })),

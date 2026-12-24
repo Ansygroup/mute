@@ -264,9 +264,9 @@ body.lp {
   transform-origin: 9px 12px;
 }
 .lp-glyph-dot.mute-bounce {
-  animation: lp-nod-bounce 0.95s cubic-bezier(0.65, 0, 0.35, 1);
+  animation: lp-mute-bounce 0.95s cubic-bezier(0.65, 0, 0.35, 1);
 }
-@keyframes lp-nod-bounce {
+@keyframes lp-mute-bounce {
   0% {
     transform: rotate(0deg);
   }
@@ -1277,7 +1277,7 @@ body.lp {
       background-color 160ms ease-out;
   }
   .mute-screen[data-story='play'] .mute-cursor.is-in {
-    animation: nod-story-cursor 1.5s both;
+    animation: mute-story-cursor 1.5s both;
   }
   .mute-screen[data-story='play'] .mute-emoji {
     transition:
@@ -1295,13 +1295,13 @@ body.lp {
       --mute-mark 500ms ease;
   }
   .mute-screen[data-story='play'] .mute-working.is-in:not(.is-out) .mute-orbit {
-    animation: nod-story-spin 1.1s linear infinite;
+    animation: mute-story-spin 1.1s linear infinite;
   }
   .mute-screen[data-story='play'] .mute-working.is-in:not(.is-out) .mute-working-steps > span {
-    animation: nod-story-shine 2.4s linear infinite;
+    animation: mute-story-shine 2.4s linear infinite;
   }
 }
-@keyframes nod-story-cursor {
+@keyframes mute-story-cursor {
   0% {
     opacity: 0;
     transform: translate(130px, 110px);
@@ -1331,12 +1331,12 @@ body.lp {
     transform: none;
   }
 }
-@keyframes nod-story-spin {
+@keyframes mute-story-spin {
   to {
     transform: rotate(360deg);
   }
 }
-@keyframes nod-story-shine {
+@keyframes mute-story-shine {
   to {
     background-position: -120% 0;
   }

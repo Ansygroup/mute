@@ -18,7 +18,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import { assetHash, downloadVerified } from './assets.mjs';
-import { execute, finishRuntime } from './index.mjs';
+import { computerNames, execute, finishRuntime } from './index.mjs';
 import { startupWslCode } from '../../src/shared/startup-feedback-facts.mjs';
 import { WINDOWS_INSTALLER_FILE, WINDOWS_RUNTIME_FILE } from '../../src/shared/windows-release.mjs';
 
@@ -548,9 +548,10 @@ export async function stopWindowsRuntime(options) {
           'stop',
           '--time',
           '20',
-          ...['workspace', 'browser', 'postgres'].map(
-            (role) => `nod-${role}-${distribution.slice(4)}`,
-          ),
+          // The names the containers were started under. This list was left on the old prefix and
+          // on the distribution suffix, so the graceful stop named containers that never existed
+          // and only the WSL terminate ended them.
+          ...Object.values(computerNames(dataRoot)),
         ],
         { env, timeout: 90_000 },
       ).catch(() => {});

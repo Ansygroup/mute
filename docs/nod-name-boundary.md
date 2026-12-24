@@ -4,6 +4,12 @@
 ceiling, not a work queue. This page is the work queue. It classifies every occurrence the counter still finds, so
 the next person does not spend a night rediscovering that "movable" and "safe to rename" are different sets.
 
+The counter sees the word only where the source gives it a boundary. One shape escapes that: an escape that
+renders as whitespace in front of the word, as in a string that opens with an escaped newline, where the character
+before the word is the escape's own letter. `scripts/old-name-escaped.mjs` counts that shape on its own list, so the
+ceiling's number does not move when that rule widens. Neither counter can see a name assembled at run time from
+data: an environment variable, a config file, a release manifest or a database row.
+
 Measured with the counter's own rule, no other counting method:
 
 | tree                               | count | required | action names | movable |
@@ -76,6 +82,10 @@ turns a passing test into a test of nothing.
 
 "Rename" here means no structural reason was found for the occurrence to stay. It does not mean proven safe: run the
 suite for the files a batch touches, and put the counter's before and after in the pull request.
+
+## Telling copy from a key
+
+A copy occurrence is safe when nothing outside its own file reads it and no person is meant to believe it; attribution sentences and upstream URLs fail the second test, keys and fixtures fail the first.
 
 ## How this was classified
 

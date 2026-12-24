@@ -321,6 +321,8 @@ export interface Task {
   work?: WorkKind;
   scheduleModel?: ModelSelection;
   handoff?: TaskHandoff;
+  /* The tools the task declared when it was created; absent means it declared none. */
+  tools?: string[];
 }
 export interface TaskDetail {
   task: Task;
