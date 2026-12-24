@@ -45,3 +45,20 @@ test('every page it names is a skill with a frontmatter name and a short body', 
     assert.ok(body < 80, `${path} has ${body} lines of body; a page that long is not read`);
   }
 });
+
+/*
+ * Claude Code reads CLAUDE.md and Gemini CLI reads GEMINI.md; neither reads AGENTS.md. An entry
+ * file exists only to point at AGENTS.md, so it is one line and never a second copy: two copies
+ * drift, and the one an agent reads is the one nobody edits.
+ */
+const entryFiles = ['CLAUDE.md', 'GEMINI.md'];
+
+test('an agent entry file points at AGENTS.md and does not repeat it', async () => {
+  for (const name of entryFiles) {
+    const text = await readFile(join(root, name), 'utf8').catch(() => undefined);
+    if (text === undefined) continue;
+    assert.match(text, /^@(?:\.\/)?AGENTS\.md$/m, `${name} points at AGENTS.md`);
+    const rest = text.replace(/^@(?:\.\/)?AGENTS\.md$/gm, '').trim();
+    assert.equal(rest, '', `${name} is a pointer, not a second copy of AGENTS.md`);
+  }
+});
