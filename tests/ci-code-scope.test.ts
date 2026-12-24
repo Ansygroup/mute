@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+// @ts-expect-error the classifier is plain .mjs with no declarations; the tests below pin its shape.
 import { isCode } from '../scripts/ci-code-scope.mjs';
 
 // The classifier is the only thing between a misclassified change and main: when it says a change
