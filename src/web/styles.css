@@ -1321,6 +1321,10 @@ input[type='range']:disabled {
 }
 .step-time {
   flex: none;
+  /* The column keeps its width as the number changes: equal digits, a floor in ch, and the number
+     sitting against that floor's right edge, so a second passing never moves the row. */
+  min-width: 5ch;
+  text-align: right;
   color: var(--muted-foreground);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
