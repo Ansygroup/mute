@@ -97,7 +97,7 @@ export async function connectFlatpakPortal() {
   };
 }
 
-/** Mute's own flatpak id, which does not exist yet. */
+/** Mute's own flatpak id, the one every artifact here carries. */
 // The id every artifact this repository builds actually carries: desktop/flatpak/io.mute.mute.desktop,
 // its metainfo, and the login item. With the wrong case here, flatpakUpdatesEnabled() compared
 // FLATPAK_ID against an id nothing ships and could never turn on.
