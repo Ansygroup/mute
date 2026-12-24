@@ -578,11 +578,16 @@ export function createAgentRuntime(dependencies: {
     let finalText = '';
     let toolsOk = 0;
     let toolsFailed = 0;
+    let lastToolFailure: { name: string; error: string } | undefined;
     let reported = false;
     let taskRecorded = false;
     let scheduleObserved = false;
     let languageChecked = false;
     let finalDelivered = false;
+    // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
+    // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
+    // a line of text is a visible outcome, and silence beside it is the turn working as designed.
+    let deliveredToOwner = false;
     let requestRevision = 0;
     let taskStartRevision: number | undefined;
     const activeToolCalls = new Set<Promise<unknown>>();
@@ -652,6 +657,7 @@ export function createAgentRuntime(dependencies: {
       lastReplyTo = replyToMessageId;
       if (id) persistedStreams.add(id);
       lastReply = trimmed;
+      deliveredToOwner = true;
       return { delivered: true, presentation: outcome };
     };
     const reply = deliverReply;
@@ -1182,7 +1188,10 @@ export function createAgentRuntime(dependencies: {
                   browserFailure ?? (error instanceof Error ? error.message : String(error)),
                 ),
               );
-          if (!signal.aborted) toolsFailed += 1;
+          if (!signal.aborted) {
+            toolsFailed += 1;
+            lastToolFailure = { name, error: failure };
+          }
           end({
             status: signal.aborted ? 'cancelled' : 'failed',
             error: failure,
@@ -2417,7 +2426,34 @@ export function createAgentRuntime(dependencies: {
         waitingMessage = paused();
         waitingReplyTo = undefined;
       }
-      if (
+      // What the owner is told when the model leaves a failed turn without a word. No tool name, no
+      // model, no raw error: a name reads as machinery and an error can carry a path or a link. The
+      // sentence says what he was doing and what he can do next, and the sign-in case is the one
+      // where that is worth naming, because he asked to connect an account and got nothing.
+      const failureNotice = (failure: { name: string; error: string }) =>
+        failure.name === 'manage_apps'
+          ? "I couldn't open that sign-in this time. Try connecting again, and if it still won't open, tell me what you see on the screen."
+          : "That didn't go through and the turn stopped there. Ask me to try again, or tell me another way you'd like it done.";
+      // A conversation turn that ends after a failed tool with nothing to say is the same silence
+      // the task below is rescued from: the model read the tool's error and then answered with an
+      // empty step, so the owner sees a turn that produced nothing. It gets one prompt for the
+      // failure in the model's own words, and if it still says nothing the failure is delivered as
+      // it was recorded. A turn with no tool failure is a different question and stays as it is.
+      const silentAfterFailure =
+        !context.taskContext &&
+        !context.automatic &&
+        status === 'succeeded' &&
+        !stopped &&
+        !reported &&
+        !answered &&
+        !lastNote &&
+        !finalText.trim() &&
+        // Nothing reached the owner: no reply, no card, no pause. A turn that paused has already
+        // given him something to act on, which is why this asks what was delivered rather than how
+        // many times the model was prompted.
+        !deliveredToOwner &&
+        lastToolFailure !== undefined;
+      const taskSilent =
         context.taskContext &&
         !context.automatic &&
         status === 'succeeded' &&
@@ -2426,12 +2462,14 @@ export function createAgentRuntime(dependencies: {
         !taskRecorded &&
         !scheduleObserved &&
         !lastNote &&
-        !finalText.trim()
-      ) {
+        !finalText.trim();
+      if (taskSilent || silentAfterFailure) {
         try {
           await session!.prompt(
             instruct(
-              'You ended this task without sending anything, so the owner has no result. Call send_message {intent:"final"} now with the result of the task, or with what blocked it and the closest next step. Use ask_user only when blocked on a necessary question.',
+              taskSilent
+                ? 'You ended this task without sending anything, so the owner has no result. Call send_message {intent:"final"} now with the result of the task, or with what blocked it and the closest next step. Use ask_user only when blocked on a necessary question.'
+                : `The ${lastToolFailure!.name} tool failed and you ended the turn without a word to the owner. Tell them what failed, in one or two sentences, and the closest next step.`,
             ),
             [],
             undefined,
@@ -2447,6 +2485,17 @@ export function createAgentRuntime(dependencies: {
       }
       if (!context.proactivity && status === 'succeeded' && !answered && !reported && lastNote)
         await deliverReply(lastNote);
+      // The model was given the failure and still ended with an empty step. The owner is owed the
+      // failure itself, not a turn that produced nothing.
+      if (
+        silentAfterFailure &&
+        !answered &&
+        !lastNote &&
+        !finalText.trim() &&
+        status === 'succeeded' &&
+        !stopped
+      )
+        await deliverReply(failureNotice(lastToolFailure!));
       const claimText = (context.taskContext && taskResult ? taskResult : '') || lastReply;
       const judged = judgeReply(claimText, [
         ...Array.from({ length: toolsOk }, () => ({ name: 'tool', ok: true })),

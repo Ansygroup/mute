@@ -397,3 +397,85 @@ test('a browser visit is never published as the app a call ran in', async (t) =>
     'the page belongs in the detail, which is where a reader looks for where the call went',
   );
 });
+
+/*
+ * A tool that throws is caught, recorded and handed back to the model, so the model reads the
+ * failure and answers next. When that next answer is completely empty, the turn used to end
+ * "succeeded" with nothing delivered: the owner saw a turn that produced nothing, and the failure
+ * line never ran because the turn had not thrown. The two tests below pin the rescue and its limit.
+ */
+
+test('a turn that ends empty after a failed tool delivers the failure, not nothing', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-silent-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const note = join(directory, 'notes.txt');
+  await writeFile(note, 'hello world\n', 'utf8');
+  const replies: string[] = [];
+  const { result } = await runScripted(
+    t,
+    'Edit the notes file.',
+    [
+      // The edit fails: the text it replaces is not there, so the tool throws.
+      {
+        tool: {
+          name: 'edit',
+          arguments: { path: note, edits: [{ oldText: 'absent text', newText: 'x' }] },
+        },
+      },
+      // The model's next step is completely empty, and so is its answer to the rescue prompt.
+      { text: '' },
+      { text: '' },
+    ],
+    {
+      reply: async (text: string) => {
+        replies.push(text);
+      },
+    },
+  );
+  assert.equal(result.status, 'succeeded');
+  assert.equal(
+    replies.length,
+    1,
+    'a turn that produced nothing must not end with nothing delivered',
+  );
+  // The owner is told the turn stopped and what to do next, in words about his own request. The
+  // tool's name, the model and the raw error stay inside: a name reads as machinery, and an error
+  // can carry a path or a link that belongs in the workspace, not in a message.
+  assert.match(replies[0]!, /didn't go through/);
+  assert.match(replies[0]!, /try again/i);
+  assert.doesNotMatch(replies[0]!, /edit|tool|model/i);
+  assert.doesNotMatch(replies[0]!, /Could not find the exact text/);
+});
+
+test('a failure followed by the model’s own sentence delivers that sentence, not the failure', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-spoke-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const note = join(directory, 'notes.txt');
+  await writeFile(note, 'hello world\n', 'utf8');
+  const replies: string[] = [];
+  await runScripted(
+    t,
+    'Edit the notes file.',
+    [
+      {
+        tool: {
+          name: 'edit',
+          arguments: { path: note, edits: [{ oldText: 'absent text', newText: 'x' }] },
+        },
+      },
+      { text: 'I could not edit the notes file because that text is not in it.' },
+    ],
+    {
+      reply: async (text: string) => {
+        replies.push(text);
+      },
+    },
+  );
+  assert.equal(replies.length, 1);
+  assert.match(replies[0]!, /could not edit the notes file/);
+  assert.doesNotMatch(
+    replies[0]!,
+    /did not answer/,
+    'the failure text must never shadow a sentence the model did say',
+  );
+});
