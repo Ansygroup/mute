@@ -179,7 +179,7 @@
       "test": "container-per-task",
       "measurement": "27 tests without docker, 7 with; each docker run prints its cold start, budget 2 s",
       "spec": "container-per-task.md",
-      "testCount": 45
+      "testCount": 46
     },
     {
       "name": "Per-task tool allowlist",

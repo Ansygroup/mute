@@ -330,8 +330,8 @@
   },
   {
     "path": "desktop/runtime/index.mjs",
-    "count": 26,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
+    "count": 27,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
   },
   {
     "path": "desktop/runtime/windows.mjs",
@@ -616,16 +616,6 @@
   {
     "path": "docs/src/pages/waitlist.astro",
     "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "docs/src/styles/mute.css",
-    "count": 8,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "docs/src/styles/waitlist.css",
-    "count": 13,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {

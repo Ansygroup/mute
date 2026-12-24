@@ -5516,11 +5516,24 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
         'DOCKER_CONFIG',
         'DOCKER_CONTEXT',
         'DOCKER_HOST',
+        'MUTE_WORKSPACE_CPUS',
+        'MUTE_WORKSPACE_MEMORY',
         'PATH',
       ]);
+      // A task container takes the workspace's own budget; if these drift apart, a desktop task
+      // silently gets more memory than the workspace it replaced, and nothing fails.
+      assert.equal(runtime.environment.MUTE_WORKSPACE_MEMORY, memoryOf(names.workspace));
+      assert.equal(runtime.environment.MUTE_WORKSPACE_CPUS, '2');
       if (process.platform !== 'win32') assert.ok((await stat(join(root, 'bin/docker'))).isFile());
     });
   }
+});
+
+test('the workspace budget the engine reads is the one its workspace container gets', async () => {
+  const { workspaceBudget } = await import('../runtime/index.mjs');
+  // The same ceiling the runtime uses to call a machine small: 8 GB.
+  assert.deepEqual(workspaceBudget(8 * 1024 ** 3), { memory: '1g', cpus: '2' });
+  assert.deepEqual(workspaceBudget(16 * 1024 ** 3), { memory: '2g', cpus: '2' });
 });
 
 test('runtime fingerprints cover the locked packages and every source the images use, and reject symlinked input roots', async (t) => {
