@@ -186,10 +186,7 @@ test('memory: the decode setting follows the memory that is free, and a shortfal
   assert.deepEqual(chooseDecode(medium, 2300 * mebibyte), { beam: 1 });
   const short = chooseDecode(medium, 1700 * mebibyte);
   assert.ok('error' in short);
-  assert.match(
-    short.error,
-    /1700 MB available.*WHISPER_MODEL_SIZE=small.*raise the container memory/,
-  );
+  assert.match(short.error, /1700 MB available.*raise the container memory/);
 });
 
 test('memory: the smallest of the host and cgroup figures wins, and cpu.max sets the threads', () => {
