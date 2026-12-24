@@ -2,6 +2,22 @@
 
 How Mute works is in the docs site, whose pages live in `docs/src/content/docs` (start with [architecture](docs/src/content/docs/how-it-works/architecture.mdx) and [Trust and Vault](docs/src/content/docs/trust/index.mdx)). Development and checks are in [CONTRIBUTING](CONTRIBUTING.md). This file holds only the rules every change follows.
 
+## Before you write
+
+Mute is written by models that were not trained on it. The shape of four areas is not guessable,
+and a plausible file in any of them is wrong in a way no type check catches: read the page first.
+
+| To write                                                                          | Read                                                                                 |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| A server module, a route, a SQL query or a schema change                          | [.agents/skills/mute-server-data/SKILL.md](.agents/skills/mute-server-data/SKILL.md) |
+| Anything that creates, queues, runs, resumes, settles or cancels a turn or a task | [.agents/skills/mute-turns/SKILL.md](.agents/skills/mute-turns/SKILL.md)             |
+| A tool the model can call, or a change to what a tool may do                      | [.agents/skills/mute-tools/SKILL.md](.agents/skills/mute-tools/SKILL.md)             |
+| A screen, a card or a component the owner sees                                    | [.agents/skills/mute-web/SKILL.md](.agents/skills/mute-web/SKILL.md)                 |
+| A provider, a port, or which implementation is chosen                             | Architecture, below: three lines and the whole rule                                  |
+| A Mute app folder                                                                 | [.agents/skills/create-mute-app/SKILL.md](.agents/skills/create-mute-app/SKILL.md)   |
+
+The rest of this file is the rules every change follows, in every area.
+
 ## Rules
 
 - Do not push, deploy or publish without explicit authorization.
