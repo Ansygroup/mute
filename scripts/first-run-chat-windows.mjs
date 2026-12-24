@@ -733,6 +733,14 @@ try {
         `(() => { location.assign(${JSON.stringify(route)}); return location.pathname; })()`,
       );
       await wait(2500);
+      // A slow or refused navigation would otherwise produce a frame of whatever was on screen,
+      // labelled with the page that was asked for. The frame is written only if the window is
+      // actually there.
+      const landed = await browser.evaluate('location.pathname');
+      if (!String(landed ?? '').startsWith(route)) {
+        say(`page ${route}: no frame, the window is at ${landed}`);
+        continue;
+      }
       const words = await browser.evaluate(
         "String(document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 200)",
       );
