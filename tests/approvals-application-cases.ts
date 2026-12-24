@@ -4421,26 +4421,18 @@ export const approvalCases = inParts(
            * run prints nothing.
            */
           if (said.length !== 1) {
-            const turnRow = (
-              await pool.query(
-                'SELECT thread_id, error, latest_user_message_id FROM turns WHERE id=$1',
-                [resumed],
-              )
-            ).rows[0] as {
-              thread_id: string;
-              error: string | null;
-              latest_user_message_id: string | null;
-            };
+            const turnRow = (await pool.query('SELECT * FROM turns WHERE id=$1', [resumed]))
+              .rows[0] as Record<string, unknown>;
             const recent = (
               await pool.query(
                 `SELECT turn_id, role, left(text, 80) AS text FROM messages WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 5`,
-                [turnRow.thread_id],
+                [turnRow.thread_id as string],
               )
             ).rows;
             const newestUser = (
               await pool.query(
                 `SELECT id FROM messages WHERE thread_id=$1 AND role='user' ORDER BY created_at DESC LIMIT 1`,
-                [turnRow.thread_id],
+                [turnRow.thread_id as string],
               )
             ).rows[0] as { id: string } | undefined;
             throw new Error(
@@ -4448,8 +4440,8 @@ export const approvalCases = inParts(
                 `The resumed turn posted ${said.length} assistant messages, expected 1.`,
                 `resumed=${resumed}`,
                 `thread=${turnRow.thread_id}`,
-                `turn.error=${turnRow.error}`,
-                `turn.latest_user_message_id=${turnRow.latest_user_message_id}`,
+                `turn.error=${String(turnRow.error)}`,
+                `turn=${JSON.stringify(turnRow)}`,
                 `thread.newest_user_message=${newestUser?.id ?? 'none'}`,
                 `recent=${JSON.stringify(recent)}`,
               ].join('\n'),
