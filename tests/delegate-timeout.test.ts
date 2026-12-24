@@ -69,7 +69,7 @@ function context(directory: string, prompt: string): RuntimeContext {
  * injected so the test does not wait the real 45 seconds.
  */
 test('a subagent stopped at its deadline says so, and its draft is labelled', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-delegate-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-delegate-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[] = [];
   let sessions = 0;
