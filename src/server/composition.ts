@@ -3120,7 +3120,7 @@ async function initializeApplication(
       },
       browserStep: async (turn, request, signal, admit) => {
         const args = browserStepArgs(request);
-        const verdict = await trust.check(turn, 'NOD_browser', args, signal, undefined, 'browser');
+        const verdict = await trust.check(turn, 'NOD_browser', args, signal);
         const prepareConfirmation = async () => {
           const control = request.page.controls?.[0];
           const namedControl =
@@ -3592,8 +3592,6 @@ async function initializeApplication(
             action,
             computerUse.checked(action, prepared),
             options.signal,
-            undefined,
-            'computer',
           );
           await options.admit?.(verdict.confirm);
           return approvals.request(turn, action, prepared, {
