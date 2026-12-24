@@ -240,10 +240,14 @@ function main() {
   );
 }
 
-try {
-  main();
-} catch (error) {
-  // A counter that fails quietly is worse than no counter: a broken run must never read as zero.
-  console.error(`nod-sweep: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(1);
+// Imported by the gates beside it, which print their own report; printing this one on import would
+// put the counter's numbers in the middle of every report that reads them.
+if (process.argv[1]?.endsWith('nod-sweep.mjs')) {
+  try {
+    main();
+  } catch (error) {
+    // A counter that fails quietly is worse than no counter: a broken run must never read as zero.
+    console.error(`nod-sweep: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
 }

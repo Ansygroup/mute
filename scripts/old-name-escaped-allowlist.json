@@ -1,0 +1,12 @@
+[
+  {
+    "path": "src/providers/pi/sandbox.ts",
+    "count": 1,
+    "reason": "a timeout marker the sandbox writes and the host reads; renaming it is a wire-name change on both sides"
+  },
+  {
+    "path": "tests/agent-guard.test.ts",
+    "count": 1,
+    "reason": "fixture content: the guard is fed old-name text on purpose, and a fixture that leaks into a message is the case this gate exists to see"
+  }
+]
