@@ -187,3 +187,5 @@ The browser, computer-use and workspace surfaces therefore stay unverified by CI
 | 2026-12-23T01:52Z | c316c57c | development | fail | succeeded | 3020 ms | 492944 KB | 632588 | 116.0 | failed_lines=1 | Intel(R) Xeon(R) 6975P-C, 4 cores, 15.3 GB |
 | 2026-12-23T09:51Z | 9172d097 | production | pass | succeeded | 5044 ms | 298536 KB | 419600 | 88.9 | browser_bridge_failed= 1 turn_failed= 1 | AMD EPYC 7763 64-Core Processor, 4 cores, 15.6 GB |
 | 2026-12-23T09:51Z | 9172d097 | development | pass | succeeded | 4037 ms | 483516 KB | 621448 | 128.0 | failed_lines=1 | AMD EPYC 7763 64-Core Processor, 4 cores, 15.6 GB |
+| 2026-12-24T06:54Z | 581260d7 | production | pass | succeeded | 5037 ms | 308352 KB | 411500 | 68.9 | browser_bridge_failed= 1 | AMD EPYC 9V74 80-Core Processor, 4 cores, 15.6 GB |
+| 2026-12-24T06:54Z | 581260d7 | development | pass | succeeded | 3027 ms | 474128 KB | 614568 | 126.0 | failed_lines=1 | AMD EPYC 9V74 80-Core Processor, 4 cores, 15.6 GB |
