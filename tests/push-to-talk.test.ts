@@ -93,6 +93,33 @@ test('the on-device model is fetched before the first press, and only once per s
   assert.equal(shouldPrepareOnDeviceInput({ mode: 'dictate' }), false);
 });
 
+test('the composer imports every voice helper it uses from the lib', () => {
+  // A name used but not imported is invisible to node --test and to prettier, and only typecheck
+  // catches it. It caught exactly this on the honest-failures branch: dictationUnavailable was
+  // added to the lib and used in the composer, and the import line was never widened.
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url).pathname, 'utf8');
+  const composer = read('../src/web/components/composer.tsx');
+  const lib = read('../src/web/lib/push-to-talk.ts');
+  // `[^}]*` rather than a lazy any-character run: a lazy run would start at the file's first
+  // import and swallow every statement up to this one.
+  const statement = composer.match(/import \{([^}]*)\} from '\.\.\/lib\/push-to-talk';/);
+  assert.ok(statement, 'the composer no longer imports from the voice lib at all');
+  const imported = new Set(
+    (statement[1] ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  );
+  const body = composer.replace(statement[0], '');
+  const exported = [...lib.matchAll(/export (?:const|function|interface|type) (\w+)/g)].map(
+    (match) => match[1]!,
+  );
+  for (const name of exported) {
+    if (!new RegExp(`\\b${name}\\b`).test(body)) continue;
+    assert.ok(imported.has(name), `${name} is used in the composer but not imported`);
+  }
+});
+
 test('the composer shows one voice control, and it is disabled for both halves of the work', () => {
   // A render of the whole composer needs the chat page, its data and a model, so the wiring is
   // Checked where it lives, the way the browser-proxy wiring already is. What this catches is the

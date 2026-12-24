@@ -50,7 +50,12 @@ import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
-import { appendTranscript, shouldPrepareOnDeviceInput, voiceButtonMode } from '../lib/push-to-talk';
+import {
+  appendTranscript,
+  dictationUnavailable,
+  shouldPrepareOnDeviceInput,
+  voiceButtonMode,
+} from '../lib/push-to-talk';
 import { MessageQuote } from './message';
 
 interface DraftAttachment {
