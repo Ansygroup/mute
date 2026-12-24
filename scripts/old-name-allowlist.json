@@ -1,5 +1,10 @@
 [
   {
+    "path": ".agents/skills/mute-tools/SKILL.md",
+    "count": 1,
+    "reason": "names the provider's declared tool id so the skill can warn that the registry name and the provider name differ (src/providers/pi/index.ts:1149); renaming it would delete the warning"
+  },
+  {
     "path": ".claude/skills/feature-video/SKILL.md",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
