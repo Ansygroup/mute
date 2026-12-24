@@ -6383,7 +6383,7 @@ export const approvalCases = inParts(
           assert.match(
             text(opening) ??
               (await pool.query('SELECT error FROM turns WHERE id=$1', [opening])).rows[0].error,
-            /turns it on in Settings/,
+            /in Settings, Privacy and data[\s\S]*cannot be changed from a conversation/,
           );
           assert.doesNotMatch(text(opening), /Synthetic contract/);
           assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
