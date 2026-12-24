@@ -686,7 +686,9 @@ try {
     // A bubble that says the turn has started is not an answer either: the frame from run
     // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
     // talking about the work, not the work. Keep waiting through it.
-    const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(latest ?? '');
+    const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(
+      latest ?? '',
+    );
     reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
     // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
     // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
@@ -718,6 +720,28 @@ try {
     );
   }
   say(`reply: ${reply}`);
+  // The inside of the app, not only the chat: each route is opened in the same window and shot with
+  // the page's own first words beside it, so a frame cannot be labelled with a page it is not.
+  const pageRoutes = (process.env.FIRST_RUN_PAGES ?? '')
+    .split(',')
+    .map((route) => route.trim())
+    .filter(Boolean);
+  for (const route of pageRoutes) {
+    const name = `page${route.replace(/[^a-z0-9]+/gi, '-')}`;
+    try {
+      await browser.evaluate(
+        `(() => { location.assign(${JSON.stringify(route)}); return location.pathname; })()`,
+      );
+      await wait(2500);
+      const words = await browser.evaluate(
+        "String(document.body.innerText || '').replace(/\\s+/g, ' ').slice(0, 200)",
+      );
+      await browser.shot(`${name}.png`);
+      say(`page ${route}: ${String(words ?? '').slice(0, 140)}`);
+    } catch (error) {
+      say(`page ${route}: no frame, ${error.message}`);
+    }
+  }
   // The app's own words for a turn that did not answer are not an answer. They live in
   // `src/shared/failure-text.ts`: the unanswered note, the busy line, the tool-rejection line and the
   // Connection line, and the page prints the last one under the reply. Run 50713587216 was called
