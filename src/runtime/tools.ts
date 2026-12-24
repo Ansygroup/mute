@@ -1760,7 +1760,12 @@ export function muteTools(
     );
     checkSignal.throwIfAborted();
     const control = page.controls?.length === 1 ? page.controls[0]! : undefined;
+    // A step that names an element the tree can see, and that does nothing but follow it,
+    // runs without asking: there is nothing to decide. A step by point is not that step, even
+    // when the point happens to land on a link — the tree did not name it, so it asks. This is
+    // the rule Skyfall states as "a point found on the screenshot always needs a confirmation".
     if (
+      step.selector &&
       control &&
       inputRoles.has(control.role) &&
       (!page.submits || (control.role === 'link' && page.submits === 'unknown')) &&

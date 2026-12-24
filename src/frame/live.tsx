@@ -13,6 +13,7 @@ import {
   liveFrameKind,
   type LiveBrowserEvent,
   type LivePoint,
+  type LiveTarget,
 } from '../shared/browser-live';
 import { Live } from './primitives';
 import { useSeam } from './use-server';
@@ -105,23 +106,32 @@ function FrameScreen({ browserId, onFail }: { browserId: string; onFail(): void 
       node.style.top = `${point.y * 100}%`;
       node.hidden = false;
     };
+    // The step in the snapshot's own words: the role, the name, and the id the model used.
+    const named = (event: LiveBrowserEvent) => {
+      const target = (event as { target?: LiveTarget }).target;
+      return target ? ` · ${target.role} “${target.name}” · ${target.ref}` : '';
+    };
     const handle = (event: LiveBrowserEvent) => {
       switch (event.type) {
         case 'pointer':
         case 'drag':
         case 'click':
           place(event.points[0]);
-          if (event.type === 'click') setNote('Mute clicked.');
+          if (event.type === 'click') setNote(`Mute clicked${named(event)}.`);
           return;
         case 'typing':
           place(event.point);
-          setNote('Mute is typing.');
+          setNote(`Mute is typing${named(event)}.`);
           return;
         case 'scroll':
-          setNote(`Mute scrolled ${event.direction}.`);
+          setNote(`Mute scrolled ${event.direction}${named(event)}.`);
           return;
         case 'key':
-          setNote(event.key ? `Mute pressed ${event.key}.` : 'Mute pressed a key.');
+          setNote(
+            event.key
+              ? `Mute pressed ${event.key}${named(event)}.`
+              : `Mute pressed a key${named(event)}.`,
+          );
           return;
         case 'navigate':
           setNote('Mute opened a page.');
@@ -201,6 +211,7 @@ function FrameScreen({ browserId, onFail }: { browserId: string; onFail(): void 
           <path d="M2 1l11 7-5 1-2 5z" fill="currentColor" stroke="var(--background)" />
         </svg>
       </div>
+      {note && <p className="frame-note">{note}</p>}
       <p className="sr-only" aria-live="polite">
         {note}
       </p>

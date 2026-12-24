@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { currentRef, noRefMemory, rememberRefs, type RefMemory } from './ref-identity.ts';
 import {
   cp,
   mkdir,
@@ -88,6 +89,8 @@ interface BrowserState {
   secrets: Set<string>;
   refs: Map<string, BrowserControl>;
   refVersions: Map<string, number>;
+  /** What each id handed to the model pointed at, so it survives a re-read. */
+  refMemory: RefMemory;
   typed?: { value: string; origin: string; field: number; fresh: boolean; at: number };
   accounts?: { value: string; origin: string; at: number }[];
   pageSize?: [number, number];
@@ -454,6 +457,7 @@ export function createAgentBrowserComputer(options: {
         secrets: new Set(),
         refs: new Map(),
         refVersions: new Map(),
+        refMemory: noRefMemory(),
         uploads: new Set(),
         seenTabs: new Set(),
         started: false,
@@ -563,6 +567,12 @@ export function createAgentBrowserComputer(options: {
 
   const referenceOf = (value: string | undefined) =>
     /^@?(?:ref=)?(e\d+)$/.exec(value?.trim() ?? '')?.[1];
+
+  /** The selector as the driver should hear it now: an old id follows to the current ref. */
+  const followRef = (state: BrowserState, selector: string) => {
+    const ref = referenceOf(selector);
+    return ref ? selector.replace(ref, currentRef(state.refMemory, ref)) : selector;
+  };
 
   async function shutDown(state: BrowserState) {
     const socket = state.socket ?? (await daemonSocket(state).catch(() => undefined));
@@ -1359,6 +1369,20 @@ export function createAgentBrowserComputer(options: {
       state.refs.delete(String(ref));
       state.refVersions.delete(String(ref));
     }
+    const named = Object.entries(incoming).flatMap(([ref, control]) => {
+      if (!control || typeof control !== 'object') return [];
+      const value = control as { role?: unknown; name?: unknown };
+      return [
+        [
+          ref,
+          {
+            role: String(value.role ?? ''),
+            name: redactBrowserText(String(value.name ?? ''), state.secrets).slice(0, 300),
+          },
+        ] as [string, { role: string; name: string }],
+      ];
+    });
+    state.refMemory = rememberRefs(state.refMemory, named);
     for (const [ref, control] of Object.entries(incoming))
       if (control && typeof control === 'object') {
         if (!state.refVersions.has(ref)) state.refVersions.set(ref, ++refSequence);
@@ -1430,7 +1454,16 @@ export function createAgentBrowserComputer(options: {
     signal?: AbortSignal,
   ) {
     const target = points ?? (await liveTarget(state, input, signal));
-    const event = liveEventFromAction(input, target);
+    // The id the model acted on, when the step named one: the live screen shows it, so the
+    // person watching sees the same element the model saw rather than a bare pointer.
+    const ref = input.selector ? referenceOf(input.selector) : undefined;
+    const control = ref ? state.refs.get(ref) : undefined;
+    const event = liveEventFromAction(
+      input,
+      target,
+      Date.now(),
+      ref && control ? { ref, role: control.role, name: control.name } : undefined,
+    );
     if (event) live.publish(state.id, event);
   }
 
@@ -1514,6 +1547,14 @@ export function createAgentBrowserComputer(options: {
       await closeBrowser(id, dead);
     if (input.action !== 'open') await reopen(id, signal);
     const state = stateFor(id);
+    // A step may name an id from an earlier snapshot. The element keeps its meaning across a
+    // re-read, so the step is rewritten to the ref that holds that element now; if the element
+    // is gone, the rewrite changes nothing and the existing refusal names the change.
+    input = {
+      ...input,
+      ...(input.selector ? { selector: followRef(state, input.selector) } : {}),
+      ...(input.targetSelector ? { targetSelector: followRef(state, input.targetSelector) } : {}),
+    };
     if (input.action !== 'open' && !state.started) {
       const saved = await screens.load(id);
       if (saved?.navigationFailed) state.saved = saved;
