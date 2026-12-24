@@ -3,7 +3,9 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
   appendTranscript,
+  dictationUnavailable,
   pushToTalkBlocked,
+  pushToTalkBusy,
   pushToTalkError,
   pushToTalkUnavailable,
   pushToTalkWindow,
@@ -32,6 +34,28 @@ test('a refused microphone says the permission is blocked and asks for no retry'
     pushToTalkError({ name: 'AbortError' }),
     'Push to talk stopped: the recording could not be sent.',
   );
+});
+
+test('a microphone another app holds is named as that, not as a failed send', () => {
+  // The browser does not say which app, so the message says what is known and what to try.
+  assert.equal(pushToTalkError({ name: 'NotReadableError' }), pushToTalkBusy);
+  assert.equal(pushToTalkError({ name: 'TrackStartError' }), pushToTalkBusy);
+  assert.match(pushToTalkBusy, /another app may be using it/);
+  assert.match(pushToTalkBusy, /Close the app that is recording/);
+  assert.doesNotMatch(
+    pushToTalkBusy,
+    /could not be sent/,
+    'the busy message names a send that never happened',
+  );
+});
+
+test('a dictate control this machine cannot use says why, and does not blame the person', () => {
+  // The server not mounting the transcription route is not a permission and not a missing model
+  // the person can fetch; it is the engine, and the message names it.
+  assert.match(dictationUnavailable, /on-device speech engine/);
+  assert.match(dictationUnavailable, /cannot run here/);
+  assert.match(dictationUnavailable, /Type your message instead/);
+  assert.doesNotMatch(dictationUnavailable, /microphone|Allow|permission/);
 });
 
 test('the one voice control dictates when Mute cannot answer, and records when it can', () => {
@@ -67,6 +91,33 @@ test('the on-device model is fetched before the first press, and only once per s
     'with a model the recorder prepares its own audio, as it already did',
   );
   assert.equal(shouldPrepareOnDeviceInput({ mode: 'dictate' }), false);
+});
+
+test('the composer imports every voice helper it uses from the lib', () => {
+  // A name used but not imported is invisible to node --test and to prettier, and only typecheck
+  // catches it. It caught exactly this on the honest-failures branch: dictationUnavailable was
+  // added to the lib and used in the composer, and the import line was never widened.
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url).pathname, 'utf8');
+  const composer = read('../src/web/components/composer.tsx');
+  const lib = read('../src/web/lib/push-to-talk.ts');
+  // `[^}]*` rather than a lazy any-character run: a lazy run would start at the file's first
+  // import and swallow every statement up to this one.
+  const statement = composer.match(/import \{([^}]*)\} from '\.\.\/lib\/push-to-talk';/);
+  assert.ok(statement, 'the composer no longer imports from the voice lib at all');
+  const imported = new Set(
+    (statement[1] ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  );
+  const body = composer.replace(statement[0], '');
+  const exported = [...lib.matchAll(/export (?:const|function|interface|type) (\w+)/g)].map(
+    (match) => match[1]!,
+  );
+  for (const name of exported) {
+    if (!new RegExp(`\\b${name}\\b`).test(body)) continue;
+    assert.ok(imported.has(name), `${name} is used in the composer but not imported`);
+  }
 });
 
 test('the composer shows one voice control, and it is disabled for both halves of the work', () => {
@@ -108,4 +159,12 @@ test('the composer shows one voice control, and it is disabled for both halves o
     /preparingOnDeviceSpeech \? 'Preparing on-device speech'/,
     'a download the person did not ask for is not described as their audio message',
   );
+  // A disabled dictate control carries its reason where a person meets it: the description screen
+  // readers announce, and the title a mouse rests on. Silence is the defect this holds shut.
+  assert.match(
+    composer,
+    /dictation\.availability === 'unavailable'[\s\S]{0,120}dictationUnavailable/,
+    'the disabled dictate control does not say why it is disabled',
+  );
+  assert.match(composer, /title=\{[\s\S]{0,80}dictationUnavailable/);
 });

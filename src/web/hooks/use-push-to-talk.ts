@@ -27,8 +27,13 @@ function encode(bytes: ArrayBuffer): string {
  * Push to talk: hold the button, speak, and the words land in the draft as they are heard.
  * One session at a time; the button reports the session it already has instead of opening another.
  */
+export type PushToTalkAvailability = 'checking' | 'available' | 'unavailable';
+
 export function usePushToTalk({ onText }: { onText(text: string): void }) {
-  const [available, setAvailable] = useState(false);
+  // `checking` is not `unavailable`: the button is disabled in both, but only one of them means
+  // this machine cannot dictate, and a person who meets a disabled control is owed that difference.
+  const [availability, setAvailability] = useState<PushToTalkAvailability>('checking');
+  const available = availability === 'available';
   const [state, setState] = useState<PushToTalkState>('idle');
   const [error, setError] = useState('');
   const [seconds, setSeconds] = useState(0);
@@ -43,10 +48,10 @@ export function usePushToTalk({ onText }: { onText(text: string): void }) {
         response.ok ? ((await response.json()) as { enabled?: boolean }) : {},
       )
       .then((body) => {
-        if (live) setAvailable(Boolean(body.enabled));
+        if (live) setAvailability(body.enabled ? 'available' : 'unavailable');
       })
       .catch(() => {
-        if (live) setAvailable(false);
+        if (live) setAvailability('unavailable');
       });
     return () => {
       live = false;
@@ -190,6 +195,7 @@ export function usePushToTalk({ onText }: { onText(text: string): void }) {
 
   return {
     available,
+    availability,
     state,
     error,
     seconds,
