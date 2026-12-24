@@ -19,6 +19,28 @@ test('the wait a provider names is read from the shapes providers actually use',
   assert.equal(namedWaitMs('Rate limit reached, try again in 2 minutes'), 120_000);
 });
 
+test('a wait written without a unit is still a wait', () => {
+  // Measured 2026-12-15: the message named its window as "retry_after=864", the guard read that as
+  // No wait at all, and the retries landed inside the window the provider had just named.
+  assert.equal(namedWaitMs('429 Too Many Requests: retry_after=864'), 864_000);
+  assert.equal(namedWaitMs('Retry-After: 120'), 120_000);
+  assert.equal(namedWaitMs('Rate limit reached, please try again in 864'), 864_000);
+});
+
+test('a bare number outside the wait phrase is not a wait', () => {
+  // The number a provider reports about the request itself must not stop a retry that deserves one.
+  assert.equal(namedWaitMs('Requested 12913 tokens, limit 7000 per minute'), undefined);
+  assert.equal(
+    mayRetryAfterFailure({
+      enabled: true,
+      attempt: 0,
+      maxRetries: 1,
+      failure: 'Requested 12913 tokens, limit 7000 per minute',
+    }),
+    true,
+  );
+});
+
 test('a message with no wait in it names none', () => {
   assert.equal(namedWaitMs('Invalid model or alias: "x".'), undefined);
   assert.equal(namedWaitMs(''), undefined);
