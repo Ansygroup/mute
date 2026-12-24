@@ -4487,6 +4487,26 @@ test('stopping a runtime command reports cancellation and timeouts', async () =>
   });
 });
 
+test('every network a container attaches to is one the computer creates', async () => {
+  const source = await readFile(new URL('../runtime/index.mjs', import.meta.url), 'utf8');
+  // Two assertions on the source, because the gap was that nothing looked at what the network is
+  // Called when it is created: the creation loop made nod-<role>-<id> while all three containers
+  // Asked for mute-<role>-<id>, and green CI sat on top of an install that could not start on a
+  // Clean machine.
+  assert.equal(/`nod-\$\{role\}/.test(source), false, 'a network is created under the old name');
+  assert.equal(
+    /'--network',\s*\n\s*`/.test(source),
+    false,
+    'a container attaches to a network named by a literal instead of computerNetworks()',
+  );
+  const { computerNetworks } = await import('../runtime/index.mjs');
+  assert.deepEqual(computerNetworks('abc123'), {
+    control: 'mute-control-abc123',
+    workspace: 'mute-workspace-abc123',
+    browser: 'mute-browser-abc123',
+  });
+});
+
 test('runtime networks parse docker output that arrives with WSL diagnostics', async (t) => {
   const { execute, ensureNetwork } = await import('../runtime/index.mjs');
   const directory = await mkdtemp(join(tmpdir(), 'mute-docker-'));

@@ -759,6 +759,19 @@ export async function replaceContainer(
   }
 }
 
+// The three networks the computer runs its containers on. The creation loop and every --network
+// argument read them from here, because they did not: the loop created nod-<role>-<id> while all
+// three containers asked for mute-<role>-<id>, and a machine that already had the mute- network from
+// an older build hid it. The only machine that failed was a clean one, which is the shape of bug
+// that reaches a person and never reaches CI.
+export function computerNetworks(identity) {
+  return {
+    control: `mute-control-${identity}`,
+    workspace: `mute-workspace-${identity}`,
+    browser: `mute-browser-${identity}`,
+  };
+}
+
 export function computerNames(dataRoot) {
   const root = resolve(dataRoot);
   const identity = createHash('sha256')
@@ -794,7 +807,7 @@ async function moveComputerDatabase({
     image('postgres'),
     [
       '--network',
-      `mute-control-${identity}`,
+      computerNetworks(identity).control,
       '--publish',
       `127.0.0.1:${process.platform === 'win32' ? port : 54329}:5432`,
       '--memory',
@@ -916,13 +929,13 @@ export async function finishRuntime({
   const moving = database?.pendingMove === true;
   if (moving) loadImage('postgres');
   const names = computerNames(dataRoot);
+  const networks = computerNetworks(identity);
   for (const [role, subnet, bridge] of [
     ['control', '172.31.80.0/24', 'mute-control'],
     ['workspace', '172.31.81.0/24', 'mute-workspace'],
     ['browser', '172.31.82.0/24', 'mute-browser'],
   ]) {
-    const name = `nod-${role}-${identity}`;
-    await ensureNetwork(runDocker, { name, subnet, bridge });
+    await ensureNetwork(runDocker, { name: networks[role], subnet, bridge });
   }
   await runGuest(protectNetworks);
   const volumes = {
@@ -1014,7 +1027,7 @@ exec "$docker" "$@"
         '--restart',
         'unless-stopped',
         '--network',
-        `mute-workspace-${identity}`,
+        networks.workspace,
         '--init',
         '--cap-drop',
         'ALL',
@@ -1042,7 +1055,7 @@ exec "$docker" "$@"
       '--restart',
       'unless-stopped',
       '--network',
-      `mute-browser-${identity}`,
+      networks.browser,
       '--init',
       '--cap-drop',
       'ALL',
