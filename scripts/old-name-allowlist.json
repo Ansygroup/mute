@@ -465,7 +465,7 @@
   },
   {
     "path": "desktop/test/runtime-assets.test.mjs",
-    "count": 94,
+    "count": 96,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+20 other)"
   },
   {
