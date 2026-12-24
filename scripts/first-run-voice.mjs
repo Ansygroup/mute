@@ -31,7 +31,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { openBrowser } from './lib/browser-driver.mjs';
 
 const phase = process.argv[2];
-assert.ok(['fresh', 'cached'].includes(phase), 'Use fresh or cached.');
+assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
 const mac = process.platform === 'darwin';
 assert.ok(mac || process.platform === 'win32', 'This smoke needs installed Windows or macOS Mute.');
 const application = process.env.MUTE_APPLICATION;
@@ -59,7 +59,7 @@ await access(application);
 await mkdir(outDir, { recursive: true });
 if (phase === 'fresh') {
   await assert.rejects(access(profile), { code: 'ENOENT' }, 'The installed profile is not fresh.');
-} else {
+} else if (phase === 'cached') {
   for (const file of files) await access(join(cache, file));
   if (!mac)
     assert.equal(
@@ -106,8 +106,33 @@ async function waitFor(message, ms, check) {
   throw new Error(`Timed out waiting for ${message}.`);
 }
 
+// The app prepares its runtime on its first launch, and that install writes into the profile: the
+// guest image is imported and then extracted under `profiles/local`. A quit that lands in the middle
+// of it aborts the install - the app's own startup log records `reason=second-instance-quit` - and
+// leaves a profile the next phase inherits and fails in. So the teardown waits for the app's own
+// record to say the install settled before it asks, and says so when it did not settle in time.
+const runtimeSettling = (record) =>
+  record.includes('Preparing local runtime.') && !/Local runtime (prepared|failed)\./.test(record);
+
+async function waitForRuntimeToSettle(limitMs = 300_000) {
+  const until = Date.now() + limitMs;
+  while (Date.now() < until) {
+    if (app?.exitCode !== null || app?.signalCode !== null) return 'gone';
+    const record = await readFile(join(profile, 'logs', 'startup.log'), 'utf8').catch(() => '');
+    if (!runtimeSettling(record)) return 'settled';
+    await delay(2_000);
+  }
+  return 'timed out';
+}
+
 async function quit() {
   if (!app || app.exitCode !== null || app.signalCode !== null) return;
+  const settled = await waitForRuntimeToSettle();
+  if (settled === 'timed out')
+    console.log(
+      'Teardown: the runtime install did not settle in 5 minutes; asking the app to quit anyway.',
+    );
+  else if (settled === 'settled') console.log('Teardown: the runtime install settled.');
   const closed = once(app, 'exit');
   const request = spawn(application, ['--quit'], { env: testEnvironment, stdio: 'ignore' });
   request.on('error', console.error);
@@ -122,6 +147,7 @@ async function quit() {
 }
 
 try {
+  const launchedAt = Date.now();
   app = spawn(command, appArgs, { env: testEnvironment, stdio: ['ignore', 'ignore', 'pipe'] });
   app.on('error', (error) => {
     terminal = error.message;
@@ -148,10 +174,14 @@ try {
       carries: () => false,
     }).catch(() => null),
   );
+  // The window is on screen once its page exists: the moment a renderer target answered, not the
+  // moment a process had a handle, which the setup window supplies long before chat exists.
+  const windowMs = Date.now() - launchedAt;
   const walk = await browser.walkSteps({
     until: () => browser.composer().then(Boolean),
     timeoutMs: 420_000,
   });
+  const chatMs = Date.now() - launchedAt;
   assert.ok(walk.reached, `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)}.`);
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
@@ -175,88 +205,114 @@ try {
       'Did not exercise the first-run model skip.',
     );
   }
-  const editor = await browser.openComposer();
-  const modelReady = await browser.evaluate(`fetch('/api/configuration').then(async (response) => {
-    if (!response.ok) throw new Error('could not read the chat configuration');
-    return (await response.json()).llmReady;
-  })`);
-  assert.equal(modelReady, false, 'Expected no chat model configured.');
-  const currentDraft = `(() => { const field = document.querySelector(${JSON.stringify(editor)}); return (field?.value ?? field?.innerText ?? '').trim(); })()`;
-  const reachable = await browser.evaluate(
-    `fetch('https://huggingface.co/', { mode: 'no-cors', cache: 'no-store' })
-      .then(() => true)
-      .catch(() => false)`,
-  );
-  if (phase === 'cached')
-    assert.equal(
-      reachable,
-      false,
-      'A public request from the app succeeded, so this run was not offline and does not prove the offline path.',
+  // The open phase exists for the launch step, which used to time a window handle and call that
+  // chat. It stops here on purpose: the composer was reached and the app wrote its own record that
+  // the chat window opened, with no key. Everything in the else branch is voice, which has its own
+  // run, so a flake there cannot turn the open check red.
+  if (phase === 'open') {
+    await browser.shot('open.png');
+    await writeFile(
+      join(outDir, 'open.json'),
+      JSON.stringify(
+        {
+          phase,
+          platform: process.platform,
+          arch: process.arch,
+          msToWindow: windowMs,
+          msToChat: chatMs,
+        },
+        null,
+        2,
+      ),
     );
-  const before = await browser.evaluate(currentDraft);
-  await waitFor('the no-key voice control', 20_000, () =>
-    browser.evaluate(`(() => {
-      const control = document.querySelector(${JSON.stringify(ptt)});
-      return Boolean(control) && !control.disabled;
-    })()`),
-  );
-  await browser.evaluate(`(async () => {
-    const ctx = new AudioContext();
-    await ctx.resume();
-    const bytes = Uint8Array.from(atob(${JSON.stringify(audio)}), (ch) => ch.charCodeAt(0));
-    const fixture = await ctx.decodeAudioData(bytes.buffer);
-    const mic = ctx.createMediaStreamDestination();
-    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => mic.stream });
-    const find = () => document.querySelector(${JSON.stringify(ptt)});
-    find().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
-    const deadline = performance.now() + 12000;
-    while (find()?.getAttribute('aria-pressed') !== 'true') {
-      if (performance.now() > deadline) throw new Error('Push to talk never started recording.');
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-    const source = ctx.createBufferSource();
-    source.buffer = fixture;
-    source.connect(mic);
-    source.onended = () => {
-      performance.mark('voice-smoke-finished-speaking');
-      find()?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
-    };
-    source.start(0, 0.83, 2.87);
-  })()`);
-  const phrase = /ك[أا]س\s+العرب/u;
-  const text = await waitFor(
-    'new Arabic words in the composer',
-    phase === 'fresh' ? 330_000 : 35_000,
-    async () => {
-      const draft = await browser.evaluate(currentDraft);
-      const appended = draft.startsWith(before) ? draft.slice(before.length) : '';
-      return phrase.test(appended) && appended.trim();
-    },
-  );
-  const latencyMs = await browser.evaluate(
-    `Math.round(performance.now() - performance.getEntriesByName('voice-smoke-finished-speaking')[0].startTime)`,
-  );
-  for (const file of files) await access(join(cache, file));
-  assert.ok(Number.isFinite(latencyMs), 'The app did not finish the fixture recording.');
-  await browser.shot(`${phase}.png`);
-  await writeFile(
-    join(outDir, `${phase}.json`),
-    JSON.stringify(
-      {
-        phase,
-        platform: process.platform,
-        arch: process.arch,
-        text,
-        latencyMs,
-        networkReachable: reachable,
+    console.log(
+      `open: chat reached with no key; window ${(windowMs / 1000).toFixed(1)} s, chat ${(chatMs / 1000).toFixed(1)} s after launch.`,
+    );
+  } else {
+    const editor = await browser.openComposer();
+    const modelReady =
+      await browser.evaluate(`fetch('/api/configuration').then(async (response) => {
+      if (!response.ok) throw new Error('could not read the chat configuration');
+      return (await response.json()).llmReady;
+    })`);
+    assert.equal(modelReady, false, 'Expected no chat model configured.');
+    const currentDraft = `(() => { const field = document.querySelector(${JSON.stringify(editor)}); return (field?.value ?? field?.innerText ?? '').trim(); })()`;
+    const reachable = await browser.evaluate(
+      `fetch('https://huggingface.co/', { mode: 'no-cors', cache: 'no-store' })
+        .then(() => true)
+        .catch(() => false)`,
+    );
+    if (phase === 'cached')
+      assert.equal(
+        reachable,
+        false,
+        'A public request from the app succeeded, so this run was not offline and does not prove the offline path.',
+      );
+    const before = await browser.evaluate(currentDraft);
+    await waitFor('the no-key voice control', 20_000, () =>
+      browser.evaluate(`(() => {
+        const control = document.querySelector(${JSON.stringify(ptt)});
+        return Boolean(control) && !control.disabled;
+      })()`),
+    );
+    await browser.evaluate(`(async () => {
+      const ctx = new AudioContext();
+      await ctx.resume();
+      const bytes = Uint8Array.from(atob(${JSON.stringify(audio)}), (ch) => ch.charCodeAt(0));
+      const fixture = await ctx.decodeAudioData(bytes.buffer);
+      const mic = ctx.createMediaStreamDestination();
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => mic.stream });
+      const find = () => document.querySelector(${JSON.stringify(ptt)});
+      find().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', button: 0, buttons: 1 }));
+      const deadline = performance.now() + 12000;
+      while (find()?.getAttribute('aria-pressed') !== 'true') {
+        if (performance.now() > deadline) throw new Error('Push to talk never started recording.');
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = fixture;
+      source.connect(mic);
+      source.onended = () => {
+        performance.mark('voice-smoke-finished-speaking');
+        find()?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse', button: 0 }));
+      };
+      source.start(0, 0.83, 2.87);
+    })()`);
+    const phrase = /ك[أا]س\s+العرب/u;
+    const text = await waitFor(
+      'new Arabic words in the composer',
+      phase === 'fresh' ? 330_000 : 35_000,
+      async () => {
+        const draft = await browser.evaluate(currentDraft);
+        const appended = draft.startsWith(before) ? draft.slice(before.length) : '';
+        return phrase.test(appended) && appended.trim();
       },
-      null,
-      2,
-    ),
-  );
-  console.log(
-    `${phase}: Arabic words appeared with no key; end of audio to observed draft ${latencyMs} ms.`,
-  );
+    );
+    const latencyMs = await browser.evaluate(
+      `Math.round(performance.now() - performance.getEntriesByName('voice-smoke-finished-speaking')[0].startTime)`,
+    );
+    for (const file of files) await access(join(cache, file));
+    assert.ok(Number.isFinite(latencyMs), 'The app did not finish the fixture recording.');
+    await browser.shot(`${phase}.png`);
+    await writeFile(
+      join(outDir, `${phase}.json`),
+      JSON.stringify(
+        {
+          phase,
+          platform: process.platform,
+          arch: process.arch,
+          text,
+          latencyMs,
+          networkReachable: reachable,
+        },
+        null,
+        2,
+      ),
+    );
+    console.log(
+      `${phase}: Arabic words appeared with no key; end of audio to observed draft ${latencyMs} ms.`,
+    );
+  }
 } catch (error) {
   const detail = `${error.message}\n${terminal}\n`;
   await writeFile(join(outDir, `${phase}-failure.txt`), detail);
