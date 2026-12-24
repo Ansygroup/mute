@@ -44,6 +44,39 @@ The title matters beyond the check. Desktop release notes group merged changes b
 
 The template's checklist asks you to review the change, take responsibility for it, and list the checks that apply. That applies whether you or a coding agent wrote it. Documentation and media changes do not need application tests or builds. See [Checks and tests](/contribute/checks-and-tests/) to choose the checks.
 
+## The receipt the gate checks
+
+`gates` refuses a body with no evidence, and it compares the evidence with the tree it is about to merge. Two lines say what you ran and what you tried. A `receipt` block says what the evidence rests on:
+
+```receipt
+{
+  "tree": "83f0459ade40283c63c35478b69600ae0464351c",
+  "platform": "linux-x64",
+  "evidence": { "from": "source" },
+  "files": [{ "path": "scripts/release-notes.mjs", "sha256": "6f1c…" }],
+  "tests": ["tests/release-notes.test.ts"]
+}
+```
+
+- `tree` is the commit you had checked out when the numbers were produced.
+- `platform` is where they were produced: `linux-x64`, `win32-x64`, `darwin-arm64`, `darwin-x64`, or `any` for evidence that holds everywhere.
+- `evidence.from` is `source` for a run on a checkout, or `release` with the tag the number was read from, such as `mute-v0.10.26`.
+- `files` is every file the evidence rests on, each with its sha256.
+- `tests` is the test files the evidence rests on.
+- `stampedBy` is `lane` for the lane that produced the evidence. The queue stamps only a pull request whose lane is gone, and then it writes `queue`, which the gate prints in the log.
+
+The gate recomputes those digests in the tree being merged. A file that moved since is refused by name, with both digests in the log, because a receipt from another tree is the failure the gate exists for.
+
+Print the block from the tree you measured on, and paste it into the body:
+
+```sh title="Terminal"
+node --experimental-transform-types scripts/pr-evidence.ts write \
+  --files scripts/release-notes.mjs \
+  --tests tests/release-notes.test.ts
+```
+
+A number read off a published build adds `--from release --release mute-v0.10.26`. The gate prints the receipt's assumptions in the job log, so a person reading it sees which tree, platform and source the numbers rest on. A Dependabot update carries no receipt: its evidence is its lockfile diff and the checks that run on it.
+
 ## Review and merge
 
 ```mermaid
