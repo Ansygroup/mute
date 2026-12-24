@@ -4414,6 +4414,47 @@ export const approvalCases = inParts(
               resumed,
             ])
           ).rows;
+          /*
+           * A red here has to say where the sentence went, not only that it is missing: the rows
+           * live only inside this run, and the four values below are the ones that tell a dropped
+           * message apart from a message written under another turn. Failure path only, so a green
+           * run prints nothing.
+           */
+          if (said.length !== 1) {
+            const turnRow = (
+              await pool.query(
+                'SELECT thread_id, error, latest_user_message_id FROM turns WHERE id=$1',
+                [resumed],
+              )
+            ).rows[0] as {
+              thread_id: string;
+              error: string | null;
+              latest_user_message_id: string | null;
+            };
+            const recent = (
+              await pool.query(
+                `SELECT turn_id, role, left(text, 80) AS text FROM messages WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 5`,
+                [turnRow.thread_id],
+              )
+            ).rows;
+            const newestUser = (
+              await pool.query(
+                `SELECT id FROM messages WHERE thread_id=$1 AND role='user' ORDER BY created_at DESC LIMIT 1`,
+                [turnRow.thread_id],
+              )
+            ).rows[0] as { id: string } | undefined;
+            throw new Error(
+              [
+                `The resumed turn posted ${said.length} assistant messages, expected 1.`,
+                `resumed=${resumed}`,
+                `thread=${turnRow.thread_id}`,
+                `turn.error=${turnRow.error}`,
+                `turn.latest_user_message_id=${turnRow.latest_user_message_id}`,
+                `thread.newest_user_message=${newestUser?.id ?? 'none'}`,
+                `recent=${JSON.stringify(recent)}`,
+              ].join('\n'),
+            );
+          }
           assert.equal(said.length, 1);
           assert.match(
             said[0]!.text,
