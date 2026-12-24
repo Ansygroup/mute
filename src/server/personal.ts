@@ -8,6 +8,7 @@ import { controlInput, forgetInput, forgetReview, type MemoryService } from './m
 import type { LearnedSkills } from './learned-skills.ts';
 import type { MemoryUpdate, MemoryView } from '../shared/memory.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
+import { speechVoices } from '../shared/speech.ts';
 import { activeThreadSql, createHistorySearch } from './history.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { createSchedules, type ScheduleDependencies } from './schedules.ts';
@@ -213,7 +214,16 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     },
     options?: { expectedRules?: string; expectedNotificationRule?: string; client?: PoolClient },
   ) {
-    if (action === 'notification_preferences_get') return preferences.get();
+    if (action === 'notification_preferences_get')
+      return {
+        ...(await preferences.get()),
+        // The voice the owner hears is a preference Mute may set, so the read names the voices that
+        // exist: a picker an agent cannot set is a page you can open and not use, and an agent that
+        // is never told the list can only invent a name, which the preference's own validator
+        // refuses. Ids and names only, because the catalog the page needs is far larger than the
+        // rest of these preferences together.
+        voices: speechVoices.map(({ id, name }) => ({ id, name })),
+      };
     if (action === 'models_get') {
       if (!dependencies.models) throw new Error('Model settings are unavailable.');
       const { connections, selection, routes, light } = dependencies.models.view();
