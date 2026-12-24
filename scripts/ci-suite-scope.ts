@@ -216,11 +216,13 @@ export function suiteScope(
   });
 
   for (const path of changed) {
-    // The workflow that runs this selector is the one file no job can check from the outside: a
-    // change to it forces every suite, the same way the lockfile does. A mistake there turns the
-    // whole gate off quietly, and "a reviewer will notice" is not a rule.
-    if (/^\.github\/workflows\/check\.yml$/.test(path))
-      return everything(`${path} is the workflow that runs this selector`);
+    // Any change to the machinery that decides what runs forces every suite, the same way the
+    // lockfile does: the directory, not just the file that runs this selector, because gates.yml and
+    // format.yml are workflows too and a change to one of them alone would otherwise run nothing.
+    // No suite tests a workflow, so this does not catch a bad workflow edit; what it buys is that
+    // editing the machinery is expensive and visible rather than free.
+    if (/^\.github\/workflows\//.test(path))
+      return everything(`${path} is the machinery that decides what runs`);
     const rule = READS.find((candidate) => candidate.match.test(path));
     if (rule) {
       for (const job of rule.jobs) forced.add(job);
