@@ -11,7 +11,15 @@ import {
   type SetStateAction,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Mic, Repeat } from '../components/icons';
+import {
+  ArrowDown,
+  Check,
+  CornerUpLeft,
+  LoaderCircle,
+  MessageSquareText,
+  Mic,
+  Repeat,
+} from '../components/icons';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -401,6 +409,10 @@ export function Chat({
     writeUiPreference('mute.trace-open', String(open));
   }
   const { data: connections } = usePageData<Connection[]>('/api/apps');
+  // The same read the frame's voice bar makes, so the page and the bar cannot disagree about
+  // whether this build can hear: one fact, one endpoint.
+  const { data: hearing } = usePageData<{ enabled?: boolean }>('/api/transcription/status');
+  const canHear = hearing?.enabled !== false;
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
   const trustRefreshKey = state.turns.map((turn) => `${turn.id}:${turn.status}`).join(',');
   const spendingPaused = trust?.limit?.reached === true;
@@ -471,6 +483,14 @@ export function Chat({
   // The composer's resting state is the circle; the bar is the expanded state. The owner talks to
   // The circle and asks for the bar by voice or by a tap, and it collapses back when he is done.
   const [composerOpen, setComposerOpen] = useState(false);
+  /* A build that cannot hear has one way in, and it is this bar. The circle cannot open it for
+     someone who reads a microphone and a line saying the microphone is deaf, so on that build the
+     bar is open from the start - including on a conversation that already has a message in it,
+     which is exactly the first run that produced a failure card. An explicit no only: a read that
+     has not landed, or one without the field, changes nothing. */
+  useEffect(() => {
+    if (hearing?.enabled === false) setComposerOpen(true);
+  }, [hearing]);
   const firstArrival = useRef(true);
   useEffect(() => {
     if (!composerOpen) return;
@@ -2982,10 +3002,15 @@ export function Chat({
                 <button
                   type="button"
                   className="composer-circle"
-                  aria-label="Talk to Mute"
+                  // A circle that cannot hear is not a microphone: it opens the bar, so it says so.
+                  aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
                   onClick={() => setComposerOpen(true)}
                 >
-                  <Mic size={22} aria-hidden="true" />
+                  {canHear ? (
+                    <Mic size={22} aria-hidden="true" />
+                  ) : (
+                    <MessageSquareText size={22} aria-hidden="true" />
+                  )}
                 </button>
               </div>
             )}
