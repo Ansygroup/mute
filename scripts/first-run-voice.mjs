@@ -177,9 +177,21 @@ try {
   // The window is on screen once its page exists: the moment a renderer target answered, not the
   // moment a process had a handle, which the setup window supplies long before chat exists.
   const windowMs = Date.now() - launchedAt;
+  // The app's own record of whether it is still starting, which is the fact behind the setup
+  // screen's copy. `Preparing local runtime.` with no `Local runtime prepared.` or `Local runtime
+  // failed.` after it means the import is still running, whatever the screen happens to say.
+  const startupRecord = join(profile, 'logs', 'startup.log');
+  const appIsPreparing = async () => {
+    const record = await readFile(startupRecord, 'utf8').catch(() => '');
+    return (
+      record.includes('Preparing local runtime.') &&
+      !/Local runtime (prepared|failed)\./.test(record)
+    );
+  };
   const walk = await browser.walkSteps({
     until: () => browser.composer().then(Boolean),
     timeoutMs: 420_000,
+    settling: appIsPreparing,
   });
   const chatMs = Date.now() - launchedAt;
   // The presses matter as much as the steps when this fails. A run that stopped on a screen with

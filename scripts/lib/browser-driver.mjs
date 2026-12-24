@@ -494,7 +494,7 @@ export async function openBrowser({
       const shell = document.querySelector('.ob-screen');
       const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
       const busy = shell?.getAttribute('aria-busy') === 'true';
-      const preparing = /Preparing your workspace and browser|will prepare in the background/i.test(text);
+      const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
       return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
     })()`).catch(() => ({ preparing: false, marker: '' }));
   }
@@ -525,7 +525,12 @@ export async function openBrowser({
   // Every read and every press is written to the job log as it happens, because a walk that hangs
   // inside one CDP call otherwise reports nothing at all: run 51378616849 spent forty seconds on
   // the welcome step and the log could not say whether it had pressed anything or where it stuck.
-  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20 }) {
+  // `settling` answers from the app's own record whether it is still starting, and it outranks
+  // everything the page says: the setup screen's copy changed twice in one day ("Preparing your
+  // workspace and browser", then "Starting Mute..."), and a walk that reads the words is a walk
+  // that stops when the words change. The copy is the fallback for the seconds before the record
+  // exists at all.
+  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20, settling }) {
     let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
@@ -553,7 +558,8 @@ export async function openBrowser({
         // own budget and the walk's clock does not run during it: a slow import has to read as a
         // slow import, not as a walk that could not find chat.
         const preparation = await preparationScreen();
-        if (preparation.preparing) {
+        const stillSettling = settling ? await settling().catch(() => false) : false;
+        if (preparation.preparing || stillSettling) {
           preparationDeadline ||= Date.now() + preparationBudgetMs;
           if (Date.now() > preparationDeadline)
             return {
@@ -563,7 +569,13 @@ export async function openBrowser({
               page: await describePage(),
               preparationTimedOutMs: preparationBudgetMs,
             };
-          note(`the app is preparing its computer (${preparation.marker}); waiting`);
+          // The app is working, so the unnamed budget is not the thing to measure: it is there to
+          // catch a walk that is lost, not an app that is preparing. It starts counting again the
+          // moment the record says the runtime is settled and the page still cannot name a step.
+          unnamedSince = 0;
+          note(
+            `the app is preparing its computer (${stillSettling ? 'its own startup record says so' : preparation.marker}); waiting`,
+          );
           const waited = 1_000;
           await new Promise((resolve) => setTimeout(resolve, waited));
           deadline += waited;
