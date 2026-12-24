@@ -99,7 +99,7 @@ import {
 import { attachmentKind } from '../shared/attachment-kind.ts';
 import { inlineAppResult, noMailCheck, type MailCheck } from './integration-result.ts';
 import { createReplyGate } from './reply-gate.ts';
-import { deferredReply, unfinishedReply } from '../shared/deferred-reply.ts';
+import { deferredReply } from '../shared/deferred-reply.ts';
 import { saveIntegrationFiles } from './integration-files.ts';
 import {
   runCeilingCalls,
@@ -1766,6 +1766,27 @@ async function finishTurn(
           : (fields.error ?? status),
     );
   return Boolean(updated.rowCount);
+}
+
+/**
+ * The outcome a turn's own row records, for a turn whose ending could not be written.
+ *
+ * `finishTurn` only updates a running row, so a Stop or a lost lease that ended the turn first
+ * leaves the row as the only record of how it ended. Reading it back keeps a turn the database
+ * cancelled out of the succeeded count.
+ */
+async function storedTurnOutcome(
+  turnId: string,
+): Promise<Extract<AnalyticsEvent, { event: 'turn_completed' }>['properties']['outcome']> {
+  const status = (
+    await pool.query<{ status: string }>('SELECT status FROM turns WHERE id=$1 AND owner_id=$2', [
+      turnId,
+      ownerId,
+    ])
+  ).rows[0]?.status;
+  if (status === 'succeeded' || status === 'cancelled' || status === 'interrupted') return status;
+  if (status === 'waiting') return 'waiting_user';
+  return 'failed';
 }
 
 const interrupted = 'Interrupted.';
@@ -3602,6 +3623,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (!['succeeded', 'waiting_credentials', 'waiting_user'].includes(result.status))
       throw new Error('Invalid turn result.');
+    // A turn that stopped before the work was done is not a result, whatever its reply says. The
+    // Runtime names the cause it stopped for (the session ceiling, a model-call cap), so the record
+    // Keeps that cause instead of reading one out of the reply's words.
+    if (result.status === 'succeeded' && result.incomplete)
+      throw Object.assign(new Error(`The turn ended unfinished: ${result.incomplete}`), {
+        deferred: true,
+      });
     // A reply that only promises the work is not a result: the turn is recorded as failed with
     // The phrase that gave it away, so no later measurement counts it as a capability that worked.
     if (result.status === 'succeeded' && !result.toolsRan) {
@@ -3611,15 +3639,6 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           new Error(`The turn ended with a promise instead of a result: ${deferred}`),
           { deferred: true },
         );
-    }
-    // A turn that stopped at the model-call cap ran tools, so it passes the check above, and it
-    // Still ended with the work open: the reply says so, and the record must say it too.
-    if (result.status === 'succeeded') {
-      const unfinished = unfinishedReply(result.spokenReply ?? '');
-      if (unfinished)
-        throw Object.assign(new Error(`The turn ended unfinished: ${unfinished}`), {
-          deferred: true,
-        });
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
@@ -3732,7 +3751,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         logFailure('speech_reply_failed', error, { threadId, turnId });
       }
     }
-    await current(async (client) => {
+    const written = await current(async (client) => {
       if (result.status === 'succeeded') {
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
@@ -3789,6 +3808,7 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
         if (result.status === 'waiting_credentials' || result.waitingFor === 'credentials')
           await dependencies.bindVerificationQuestion?.(turnId, messageId, client);
       }
+      return waiting;
     }).catch((error) => {
       if (!signal.aborted || timedOut) throw error;
     });
@@ -3802,7 +3822,14 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
       );
       return;
     }
-    outcome = signal.aborted ? 'cancelled' : result.status;
+    // The row is the record, not the runtime's own status: the write that finishes a turn only
+    // Matches a running row, so a turn a Stop or a lost lease ended first is reported as what it is.
+    outcome =
+      written === false
+        ? await storedTurnOutcome(turnId)
+        : signal.aborted
+          ? 'cancelled'
+          : result.status;
     if (outcome === 'waiting_credentials') waitingReason = 'credentials';
     else if (outcome === 'waiting_user') waitingReason = result.waitingFor ?? 'question';
   } catch (error) {

@@ -530,6 +530,7 @@ export function createAgentRuntime(dependencies: {
     let announcedTokenAlerts: BudgetAlert[] = [];
     let sessionCalls = 0;
     let ceilingStopped = false;
+    let capStopped: string | undefined;
     const overBudget = () =>
       context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
     const countUsage = (event: AgentEvent) => {
@@ -2242,6 +2243,7 @@ export function createAgentRuntime(dependencies: {
             modelIncomplete = undefined;
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
+            capStopped ??= event.incomplete;
             answered ||= Boolean(event.text.trim());
             reportTiming();
           }
@@ -2554,8 +2556,12 @@ export function createAgentRuntime(dependencies: {
       waitingForUser = status !== 'succeeded';
       completed = true;
       if (!compactedDuringTurn) preparedMemory?.commit();
+      // The ceiling is checked before every tool call, so it is the reason no further work
+      // Happened whenever it stopped the turn; a capped provider call is the reason otherwise.
+      const incomplete = ceilingStopped ? 'stopped at the session ceiling' : capStopped;
       return {
         status,
+        ...(incomplete ? { incomplete } : {}),
         ...(result ? { result } : {}),
         ...(spokenReply ? { spokenReply } : {}),
         ...(answer ? { completed: answer } : {}),

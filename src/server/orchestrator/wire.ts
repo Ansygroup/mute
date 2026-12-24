@@ -13,6 +13,11 @@ import { orchestrate, type OrchestratedRun } from './run.ts';
  * runtime here.
  */
 export interface TurnOutcome {
+  /**
+   * The status the turn's row ended on. Only `succeeded` is a worker that did its task; the words
+   * Of a turn that failed, was stopped or is waiting for the owner are not a result.
+   */
+  status: string;
   promptTokens: number;
   completionTokens: number;
   /** What the turn answered, which is the worker's report. */
@@ -55,6 +60,7 @@ export async function runOrchestrated(options: WireOptions): Promise<Orchestrate
     const outcome = await options.awaitTurn(turnId, signal);
     return {
       wallMs: Date.now() - started,
+      status: outcome.status,
       promptTokens: outcome.promptTokens,
       completionTokens: outcome.completionTokens,
       summary: outcome.text,
