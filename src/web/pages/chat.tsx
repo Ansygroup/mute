@@ -36,6 +36,7 @@ import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
+import { modelNotice, type LocalModelPhase } from '../../shared/model-notice';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
 import { integrationMetadata, integrationServices } from '../../shared/integrations';
@@ -2590,6 +2591,7 @@ export function Chat({
                   ) : (
                     <MessageBubble
                       message={message}
+                      modelConfigured={state.configuration.llmReady}
                       work={startedTask(message) ? undefined : workOf(message)}
                       task={chipOf(message)}
                       onStopTask={
@@ -2992,6 +2994,38 @@ export function Chat({
               remove it in <a href="/usage">Usage</a>, or ask Mute here.
             </Notice>
           )}
+          {(() => {
+            /* The model, where the person is about to type rather than in place of the
+               conversation. On a first run this is the whole difference between "not set up" and
+               "broken": the failure card below is suppressed while no model is configured, and
+               this line says what is happening instead. */
+            const localModel = (
+              state.configuration as { localModel?: { phase?: LocalModelPhase; message?: string } }
+            ).localModel;
+            const notice = modelNotice({
+              phase: localModel?.phase,
+              message: localModel?.message,
+              ready: state.configuration.llmReady,
+            });
+            if (!notice) return null;
+            return (
+              <Notice kind="info">
+                {notice.text}
+                {notice.action === 'reload' && (
+                  <span className="notice-actions">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => window.location.reload()}
+                    >
+                      Try again
+                    </Button>
+                  </span>
+                )}
+              </Notice>
+            );
+          })()}
           <div
             onInputCapture={() => {
               unreadPositioned.current = currentUnreadVisit.current;
@@ -3002,7 +3036,6 @@ export function Chat({
                 <button
                   type="button"
                   className="composer-circle"
-                  // A circle that cannot hear is not a microphone: it opens the bar, so it says so.
                   aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
                   onClick={() => setComposerOpen(true)}
                 >
