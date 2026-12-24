@@ -68,9 +68,11 @@ test('a live widening is read on the way into every driven step', () => {
     computer,
     /!selfDriveAllows\(input\.data\.section\) && !widened\(input\.data\.section\)/,
   );
+  // The lease and the predicate that reads it live in one place: the settings page asks the same
+  // question the server answers here, and two spellings of it would drift.
   assert.match(
     computer,
-    /selfDrivenRecently: \(now = Date\.now\(\)\) => now - drivenAt < drivenLease/,
+    /selfDrivenRecently: \(now = Date\.now\(\)\) => selfDriveDriving\(drivenAt, now\)/,
   );
   assert.match(computer, /drivenAt = Date\.now\(\)/);
   const composition = read('src/server/composition.ts');
