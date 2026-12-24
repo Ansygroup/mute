@@ -231,3 +231,28 @@ export function toolsWithoutAuthority(
   const named = new Set(Object.values(source).flat());
   return catalog.filter((tool) => !named.has(tool));
 }
+
+/**
+ * Whether a tool may be started before the model has had its first turn.
+ *
+ * The fast path is the one place Mute acts before it has thought, so its permission is not a list of
+ * its own: it is these tables, read here and nowhere else. A tool qualifies only when every table
+ * that names it is the read-only table or the local-state table, which is the same verdict
+ * `authorityOf` already gives, read rather than repeated. A second list would be a second place to
+ * forget a tool, and the tables are the only thing that cannot drift from themselves.
+ *
+ * A tool in no table is refused, and so is every strict tool: money, speaking for the owner, and an
+ * account change always wait for the model and the owner. So does a conversation tool, because the
+ * rule names two tables and not four; widening it is the owner's decision, not a caller's.
+ *
+ * False is not a reason to run a narrower version of the act. A caller that gets false hands the
+ * turn to the model.
+ */
+export function fastPathAllowed(tool: string, source: AuthorityTables = tables): boolean {
+  const authority = authorityOf(tool, source);
+  if (authority.mustAsk) return false;
+  return (
+    authority.tables.length > 0 &&
+    authority.tables.every((name) => name === 'readOnly' || name === 'localState')
+  );
+}

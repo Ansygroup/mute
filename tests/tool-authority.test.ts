@@ -9,6 +9,7 @@ import {
   needsOwner,
   authorityOf,
   conversationTools,
+  fastPathAllowed,
   localStateTools,
   moneyTools,
   readOnlyTools,
@@ -140,4 +141,48 @@ test('the tables can add a question and can never remove one', () => {
   assert.equal(needsOwner(false, 'read_source'), false);
   // A tool that is not named leaves the decision where it was.
   assert.equal(needsOwner(false, undefined), false);
+});
+
+test('the fast path allows exactly the read-only and local-state tools', () => {
+  // Not "nothing strict gets through": the point is that nothing else does either, so the allowed
+  // set is compared to the two permissive tables rather than to a sample of refusals.
+  const allowed = Object.keys(toolSources).filter((tool) => fastPathAllowed(tool));
+  assert.deepEqual(allowed.sort(), [...readOnlyTools, ...localStateTools].sort());
+});
+
+test('no tool a strict table claims may start before the model', () => {
+  for (const tool of moneyTools) assert.equal(fastPathAllowed(tool), false, tool);
+  for (const tool of speaksForOwnerTools) assert.equal(fastPathAllowed(tool), false, tool);
+  for (const tool of accountChangeTools) assert.equal(fastPathAllowed(tool), false, tool);
+  // A conversation tool is not refused for what it does but because the rule names two tables.
+  for (const tool of conversationTools) assert.equal(fastPathAllowed(tool), false, tool);
+  for (const tool of unclassifiedTools) assert.equal(fastPathAllowed(tool), false, tool);
+});
+
+test('a tool nothing names may not start before the model', () => {
+  for (const tool of ['a_tool_nobody_listed', '', 'toString', 'constructor', '__proto__'])
+    assert.equal(fastPathAllowed(tool), false, JSON.stringify(tool));
+});
+
+test('the fast path reads the tables and holds no list of its own', () => {
+  // The same tool, decided the other way by the tables alone: a predicate with its own list would
+  // answer the same both times.
+  const strict: AuthorityTables = {
+    money: ['pay'],
+    speaks: [],
+    account: [],
+    readOnly: [],
+    conversation: [],
+    localState: [],
+  };
+  const permissive: AuthorityTables = {
+    money: [],
+    speaks: [],
+    account: [],
+    readOnly: ['pay'],
+    conversation: [],
+    localState: [],
+  };
+  assert.equal(fastPathAllowed('pay', strict), false);
+  assert.equal(fastPathAllowed('pay', permissive), true);
 });
