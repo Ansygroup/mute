@@ -674,10 +674,28 @@ export async function openBrowser({
       await new Promise((resolve) => setTimeout(resolve, 100));
       state = await attempt();
     }
-    if (!state.focused)
+    if (!state.focused) {
+      /*
+       * "Would not take focus" has three causes and the counts above cannot tell them apart: the page
+       * lost the foreground, the rig's viewport is zero, or the page is fine and the editor really
+       * will not focus. The five values below separate them in one shot, and they cost nothing on a
+       * run that passes because this only runs on the failure path.
+       */
+      const environment = await evaluate(`(() => {
+        const node = document.querySelector(${JSON.stringify(selector)});
+        const box = node?.getBoundingClientRect();
+        return {
+          visibilityState: document.visibilityState,
+          hidden: document.hidden,
+          viewport: [window.innerWidth, window.innerHeight],
+          hasFocus: document.hasFocus(),
+          composerBox: box ? [box.x, box.y, box.width, box.height] : null,
+        };
+      })()`).catch((error) => ({ error: String(error?.message || error) }));
       throw new Error(
-        `the composer would not take focus (${selector}: ${state.count} matches, ${state.visible} visible, connected ${state.connected})`,
+        `the composer would not take focus (${selector}: ${state.count} matches, ${state.visible} visible, connected ${state.connected}; ${JSON.stringify(environment)})`,
       );
+    }
     await send('Input.insertText', { text });
     const held = await evaluate(`(() => {
       const node = document.querySelector(${JSON.stringify(selector)});
