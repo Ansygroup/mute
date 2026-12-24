@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   selfDriveAllows,
+  selfDriveControlRefusal,
   selfDriveRefusal,
   selfDriveRefused,
+  selfDriveRefusedControl,
   selfDriveRefusedLabels,
   selfDriveRefusedName,
 } from '../src/shared/self-drive.ts';
