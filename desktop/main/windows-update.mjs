@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { readdir, rm } from 'node:fs/promises';
 import { join, win32 } from 'node:path';
+import { WINDOWS_EXECUTABLE, WINDOWS_INSTALLER_FILE } from '../../src/shared/windows-release.mjs';
 
 export async function clearInstalledWindowsUpdates(directory, version) {
   const names = await readdir(directory).catch((error) => {
@@ -22,9 +23,12 @@ export function windowsInstallCommand({
   const script = [
     "$ErrorActionPreference = 'Stop'",
     'Wait-Process -Id ([int]$env:MUTE_UPDATE_PID) -Timeout 300 -ErrorAction SilentlyContinue',
-    `$installer = Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_DIRECTORY 'mute-Setup-x64.exe') -ArgumentList ('/S /D=' + $env:MUTE_UPDATE_TARGET) -Wait -PassThru`,
+    `$installer = Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_DIRECTORY '${WINDOWS_INSTALLER_FILE}') -ArgumentList ('/S /D=' + $env:MUTE_UPDATE_TARGET) -Wait -PassThru`,
     'if ($installer.ExitCode -ne 0) { exit $installer.ExitCode }',
-    "if ($env:MUTE_UPDATE_RELAUNCH -eq '1') { Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_TARGET 'nod.exe') }",
+    // The executable the packager writes, not the one this project used to write: the updater
+    // started `nod.exe` after installing `mute.exe`, in a detached process nobody watches, so a
+    // successful update closed the app and never opened it again.
+    `if ($env:MUTE_UPDATE_RELAUNCH -eq '1') { Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_TARGET '${WINDOWS_EXECUTABLE}') }`,
   ].join('\n');
   return {
     command: win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
