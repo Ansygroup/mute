@@ -38,5 +38,7 @@ export const liveMachineSaid = 'Its own mouse and keyboard. Yours is never taken
 export const liveMachineSaidOwnMachine =
   'Its own machine, with its own mouse and keyboard. Yours is never taken.';
 export const liveMachineEmpty = 'The screen appears when Mute uses it.';
+/** A machine is in use, but its screen is not coming back: paused for a sign-in, or gone. */
+export const liveMachineScreenMissing = 'The screen is not showing right now.';
 export const liveMachineHandoffEmpty = 'You are on it. Mute waits until you give it back.';
 export const liveMachineStillRunning = 'Mute is still working on it. Nothing was stopped.';

@@ -21,6 +21,7 @@ import {
   liveMachineHandoffEmpty,
   liveMachineSaid,
   liveMachineSaidOwnMachine,
+  liveMachineScreenMissing,
   liveMachineStillRunning,
   machineState,
   running,
@@ -55,6 +56,7 @@ export function LiveMachinePanel({
   screen,
   stopping,
   said = liveMachineSaid,
+  empty = liveMachineEmpty,
   onStop,
   onGiveBack,
 }: {
@@ -62,6 +64,8 @@ export function LiveMachinePanel({
   screen?: ReactNode;
   stopping?: boolean;
   said?: string;
+  /** What the window says when there is no picture to put in it. */
+  empty?: string;
   onStop?: () => void;
   onGiveBack?: () => void;
 }) {
@@ -76,9 +80,7 @@ export function LiveMachinePanel({
   ) : undefined;
   return (
     <Live title={state.name} note={state.note} action={action} pointer={false} said={said}>
-      {screen ?? (
-        <p className="live-empty">{state.handoff ? liveMachineHandoffEmpty : liveMachineEmpty}</p>
-      )}
+      {screen ?? <p className="live-empty">{state.handoff ? liveMachineHandoffEmpty : empty}</p>}
     </Live>
   );
 }
@@ -213,6 +215,7 @@ export function LiveMachine() {
   const [stopping, setStopping] = useState(false);
   const [error, setError] = useState('');
   const [liveFailed, setLiveFailed] = useState(false);
+  const [shotFailed, setShotFailed] = useState(false);
   const [shot, setShot] = useState(0);
   const browser = view?.currentBrowser ?? null;
   const browserId = browser?.browserId;
@@ -240,8 +243,13 @@ export function LiveMachine() {
 
   useEffect(() => {
     setLiveFailed(false);
+    setShotFailed(false);
     setShot(0);
   }, [browserId]);
+
+  // A picture that does not come back is retried on the next tick, and until one does
+  // the window says so in words rather than showing a broken image.
+  useEffect(() => setShotFailed(false), [shot]);
 
   // Without a live stream the panel shows the last picture the server took, at a
   // rate the capture keeps up with. If none comes back the window keeps its
@@ -281,12 +289,13 @@ export function LiveMachine() {
   const screen =
     browserId && view?.live && !liveFailed ? (
       <FrameScreen browserId={browserId} onFail={() => setLiveFailed(true)} />
-    ) : browserId && browser?.status !== 'cancelled' ? (
+    ) : browserId && browser?.status !== 'cancelled' && !shotFailed ? (
       <img
         className="live-shot"
         src={`/api/browser/screen?at=${shot}`}
         alt="The screen of the machine running this work"
         draggable={false}
+        onError={() => setShotFailed(true)}
       />
     ) : undefined;
 
@@ -297,6 +306,7 @@ export function LiveMachine() {
         screen={screen}
         stopping={stopping}
         said={view?.machine?.kind === 'container' ? liveMachineSaidOwnMachine : liveMachineSaid}
+        empty={browserId && shotFailed ? liveMachineScreenMissing : liveMachineEmpty}
         onStop={() => void stop()}
         onGiveBack={() => void giveBack()}
       />
