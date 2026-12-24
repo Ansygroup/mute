@@ -2608,7 +2608,15 @@ test(
             release.resolve();
             const result = await outcome;
             assert.ok('result' in result);
-            assert.equal(calls.length, before + 1);
+            /*
+             * The review has run; the send cannot be undone, so it is asked about rather than run.
+             * The assertion above is the point of this case and it is unchanged: the concurrent
+             * message never reached the review. What changed is only that no call ran.
+             */
+            const held = await proposal(turn.turnId);
+            assert.ok(held);
+            assert.equal(held.action, 'GMAIL_SEND_EMAIL');
+            assert.equal(calls.length, before);
             assert.equal(
               reviews
                 .at(-1)!
@@ -2618,6 +2626,16 @@ test(
               false,
             );
             await finish(update.turnId, 'cancelled');
+            /*
+             * The next request is the same send again, and a pending row in the same running turn
+             * would be a conflict rather than a second question, so this one is expired first. The
+             * count is asserted so the line cannot quietly match nothing.
+             */
+            const closed = await db.pool.query(
+              "UPDATE approvals SET status='expired' WHERE turn_id=$1 AND status='pending'",
+              [turn.turnId],
+            );
+            assert.equal(closed.rowCount, 1);
           }
           aligned = false;
           let described: ApprovalDescription | undefined;
