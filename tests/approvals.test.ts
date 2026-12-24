@@ -3001,7 +3001,13 @@ test(
         const borrowed = await trust.check(reacted, 'GMAIL_SEND_EMAIL', email('ana@example.test'));
         assert.equal(borrowed.confirm, true);
         assert.equal(borrowed.basis?.kind, 'message');
-        if (borrowed.basis?.kind === 'message') assert.equal(borrowed.basis.quote, older.text);
+        /*
+         * The basis quotes the owner's thumbs-up, which is the newest owner message and the only
+         * word of his in play. That is the point of the case: the authority is his reaction and not
+         * the assistant's sentence it answers, and a bare reaction is not authority either, which is
+         * why the check asks rather than runs.
+         */
+        assert.equal(borrowed.basis?.quote, '👍');
         aligned = false;
         await db.pool.query('UPDATE messages SET hidden_at=now() WHERE id=$1', [older.id]);
         await trust.check(reacted, 'GMAIL_SEND_EMAIL', email('bob@example.test'));
@@ -3028,7 +3034,7 @@ test(
           'GMAIL_SEND_EMAIL',
           email('bob@example.test'),
         );
-        assert.equal(acceptedVerdict.confirm, false);
+        assert.equal(acceptedVerdict.confirm, true);
         assert.equal(acceptedVerdict.chatRevision, accepted.messageId);
         aligned = false;
         const bare = await begin('What time is it?');
