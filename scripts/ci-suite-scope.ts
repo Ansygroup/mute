@@ -21,7 +21,8 @@ import { appendFileSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.js', '.mjs', '.cjs'];
-const IMPORT = /(?:from\s*['"]([^'"]+)['"])|(?:import\s*\(\s*['"]([^'"]+)['"]\s*\))|(?:require\(\s*['"]([^'"]+)['"]\s*\))/g;
+const IMPORT =
+  /(?:from\s*['"]([^'"]+)['"])|(?:import\s*\(\s*['"]([^'"]+)['"]\s*\))|(?:require\(\s*['"]([^'"]+)['"]\s*\))/g;
 
 /** The suites that are not shard work, as `scripts/test-shard.ts` names them. */
 const LIVE = [
@@ -77,27 +78,64 @@ function isTestFile(rel: string): boolean {
  * Anything not in this list and not a TS or JS source file runs every suite. That is the default
  * that matters: an unclassifiable input costs 8.3 minutes, and being wrong about one costs main.
  */
-const READS: { match: RegExp; jobs: ('shard' | 'live' | 'voice' | 'extras')[]; why: string }[] = [
-  { match: /^tests\/fixtures\//, jobs: ['shard', 'live'], why: 'fixtures the tests read by path' },
-  { match: /^tests\/.*\.test\.sh$/, jobs: ['extras'], why: 'shell tests run by scripts/test-parallel.sh' },
+const READS: {
+  match: RegExp;
+  jobs: ('shard' | 'live' | 'voice' | 'extras')[];
+  why: string;
+}[] = [
+  {
+    match: /^tests\/fixtures\//,
+    jobs: ['shard', 'live'],
+    why: 'fixtures the tests read by path',
+  },
+  {
+    match: /^tests\/.*\.test\.sh$/,
+    jobs: ['extras'],
+    why: 'shell tests run by scripts/test-parallel.sh',
+  },
   {
     match: /^(package\.json|pnpm-lock\.yaml|tsconfig(\.[\w-]+)?\.json|\.npmrc)$/,
     jobs: ['shard', 'live', 'voice', 'extras'],
     why: 'installed or compiled by every job',
   },
-  { match: /^scripts\/(fixtures\/|.*\.sh$)/, jobs: ['extras'], why: 'shell suite inputs' },
-  { match: /^scripts\/.*\.mjs$/, jobs: ['extras'], why: 'scripts the extras suite runs' },
-  { match: /^evals\//, jobs: ['extras'], why: 'the extras suite typechecks and tests evals' },
-  { match: /^deployment\//, jobs: ['extras'], why: 'deployment/release tests' },
-  { match: /^desktop\//, jobs: ['extras'], why: 'desktop/test, which the extras job runs' },
-  { match: /^\.github\/(fixtures|scripts|measure)\//, jobs: ['extras'], why: 'measurement workflow inputs' },
   {
-    match: /^(compose\.yaml|Dockerfile\.browser|Dockerfile\.workspace|index\.html|vite\.config\.ts)$/,
+    match: /^scripts\/(fixtures\/|.*\.sh$)/,
+    jobs: ['extras'],
+    why: 'shell suite inputs',
+  },
+  {
+    match: /^scripts\/.*\.mjs$/,
+    jobs: ['extras'],
+    why: 'scripts the extras suite runs',
+  },
+  {
+    match: /^evals\//,
+    jobs: ['extras'],
+    why: 'the extras suite typechecks and tests evals',
+  },
+  { match: /^deployment\//, jobs: ['extras'], why: 'deployment/release tests' },
+  {
+    match: /^desktop\//,
+    jobs: ['extras'],
+    why: 'desktop/test, which the extras job runs',
+  },
+  {
+    match: /^\.github\/(fixtures|scripts|measure)\//,
+    jobs: ['extras'],
+    why: 'measurement workflow inputs',
+  },
+  {
+    match:
+      /^(compose\.yaml|Dockerfile\.browser|Dockerfile\.workspace|index\.html|vite\.config\.ts)$/,
     jobs: ['live'],
     why: 'what the browser boots',
   },
   { match: /^public\//, jobs: ['live'], why: 'served to the browser' },
-  { match: /^src\/(frame|web)\//, jobs: ['live'], why: 'the surfaces the browser drives' },
+  {
+    match: /^src\/(frame|web)\//,
+    jobs: ['live'],
+    why: 'the surfaces the browser drives',
+  },
 ];
 
 /** Paths no suite reads at all. A change confined to these skips every heavy job. */
@@ -138,7 +176,11 @@ export function sourceFiles(root: string): string[] {
   return found;
 }
 
-export function resolveSpecifier(from: string, specifier: string, fileset?: Set<string>): string | null {
+export function resolveSpecifier(
+  from: string,
+  specifier: string,
+  fileset?: Set<string>,
+): string | null {
   if (!specifier.startsWith('.')) return null;
   const base = normalize(join(dirname(from), specifier));
   const candidates = [base, ...EXTENSIONS.map((extension) => base + extension)];
@@ -238,7 +280,8 @@ export function suiteScope(
     if (isSource) {
       // A source file nothing imports is a new file, and a new file may be imported dynamically by
       // anything. This is the arm that keeps a classifier bug from becoming a silent un-gate.
-      if (!rule && !known.has(resolve(root, path))) return everything(`${path} is not in the import graph`);
+      if (!rule && !known.has(resolve(root, path)))
+        return everything(`${path} is not in the import graph`);
       sources.push(path);
       continue;
     }
@@ -260,9 +303,12 @@ export function suiteScope(
   }
 
   const tests = [...reached].sort();
-  const shard: Verdict = forced.has('shard') || tests.length > 8 ? 'run' : tests.length > 0 ? 'files' : 'skip';
-  const live: Verdict = forced.has('live') || tests.some((file) => LIVE.includes(file)) ? 'run' : 'skip';
-  const voice: Verdict = forced.has('voice') || tests.some((file) => VOICE.includes(file)) ? 'run' : 'skip';
+  const shard: Verdict =
+    forced.has('shard') || tests.length > 8 ? 'run' : tests.length > 0 ? 'files' : 'skip';
+  const live: Verdict =
+    forced.has('live') || tests.some((file) => LIVE.includes(file)) ? 'run' : 'skip';
+  const voice: Verdict =
+    forced.has('voice') || tests.some((file) => VOICE.includes(file)) ? 'run' : 'skip';
   // Extras runs when something forces it or when the graph reaches one of its own tests, the way
   // live and voice do for theirs. Before this it was forced-only, so a change to src/runtime/index.ts
   // skipped the eval harness tests that import it and run on every pull request today.
@@ -270,7 +316,10 @@ export function suiteScope(
     forced.has('extras') || tests.some((file) => EXTRAS.test(file) || EVALS_TEST.test(file))
       ? 'run'
       : 'skip';
-  const graphNote = tests.length === 0 ? 'no test file imports this change' : `${tests.length} test files import this change`;
+  const graphNote =
+    tests.length === 0
+      ? 'no test file imports this change'
+      : `${tests.length} test files import this change`;
   return {
     shard,
     live,
@@ -285,11 +334,15 @@ export function suiteScope(
 export function changedFiles(base: string | undefined): string[] | null {
   if (!base) return null;
   try {
-    execFileSync('git', ['cat-file', '-e', `${base}^{commit}`], { stdio: 'ignore' });
+    execFileSync('git', ['cat-file', '-e', `${base}^{commit}`], {
+      stdio: 'ignore',
+    });
   } catch {
     return null;
   }
-  return execFileSync('git', ['diff', '--name-only', base, 'HEAD'], { encoding: 'utf8' })
+  return execFileSync('git', ['diff', '--name-only', base, 'HEAD'], {
+    encoding: 'utf8',
+  })
     .split('\n')
     .filter(Boolean);
 }
@@ -300,13 +353,22 @@ if (process.argv[1]?.endsWith('ci-suite-scope.ts')) {
   // No base is not "nothing changed": it is a checkout this cannot reason about, so everything runs.
   const verdict: SuiteVerdict = changed
     ? suiteScope(changed, process.cwd())
-    : { shard: 'run', live: 'run', voice: 'run', extras: 'run', selected: [], reason: 'no base commit to diff against' };
-  for (const key of ['shard', 'live', 'voice', 'extras'] as const) process.stdout.write(`${key}=${verdict[key]}\n`);
+    : {
+        shard: 'run',
+        live: 'run',
+        voice: 'run',
+        extras: 'run',
+        selected: [],
+        reason: 'no base commit to diff against',
+      };
+  for (const key of ['shard', 'live', 'voice', 'extras'] as const)
+    process.stdout.write(`${key}=${verdict[key]}\n`);
   process.stdout.write(`selected=${verdict.selected.join(' ')}\n`);
   process.stdout.write(`reason=${verdict.reason}\n`);
   const out = process.env.GITHUB_OUTPUT;
   if (out) {
-    for (const key of ['shard', 'live', 'voice', 'extras'] as const) appendFileSync(out, `${key}=${verdict[key]}\n`);
+    for (const key of ['shard', 'live', 'voice', 'extras'] as const)
+      appendFileSync(out, `${key}=${verdict[key]}\n`);
     appendFileSync(out, `selected=${verdict.selected.join(' ')}\n`);
     appendFileSync(out, `reason=${verdict.reason}\n`);
   }

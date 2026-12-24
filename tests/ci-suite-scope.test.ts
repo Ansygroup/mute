@@ -23,7 +23,8 @@ test('a workflow-only change runs every suite', () => {
 test('a change under .github/actions runs no suite', () => {
   // Nothing references it, so it stays inert rather than joining the workflows above.
   const verdict = suiteScope(['.github/actions/thing/action.yml'], process.cwd(), graph);
-  for (const job of ['shard', 'live', 'voice', 'extras'] as const) assert.equal(verdict[job], 'skip');
+  for (const job of ['shard', 'live', 'voice', 'extras'] as const)
+    assert.equal(verdict[job], 'skip');
 });
 
 test("a change to the selector runs the selector's own test", () => {
@@ -53,7 +54,8 @@ test('a change under src/shared reaches enough tests to be a full split', () => 
 
 test('a source file the graph has never seen runs everything', () => {
   const verdict = suiteScope(['src/shared/a-file-that-does-not-exist.ts'], process.cwd(), graph);
-  for (const job of ['shard', 'live', 'voice', 'extras'] as const) assert.equal(verdict[job], 'run');
+  for (const job of ['shard', 'live', 'voice', 'extras'] as const)
+    assert.equal(verdict[job], 'run');
   assert.match(verdict.reason, /not in the import graph/);
 });
 
@@ -78,7 +80,8 @@ test('a fixture the tests read by path runs the database suite', () => {
 
 test('a migration nothing imports runs every suite', () => {
   const verdict = suiteScope(['db/migrations/0001-add-column.sql'], process.cwd(), graph);
-  for (const job of ['shard', 'live', 'voice', 'extras'] as const) assert.equal(verdict[job], 'run');
+  for (const job of ['shard', 'live', 'voice', 'extras'] as const)
+    assert.equal(verdict[job], 'run');
   assert.match(verdict.reason, /not a source file and no rule names it/);
 });
 
@@ -89,7 +92,8 @@ test('a shell test runs the suite that runs shell tests', () => {
 
 test('the lockfile runs every suite', () => {
   const verdict = suiteScope(['pnpm-lock.yaml'], process.cwd(), graph);
-  for (const job of ['shard', 'live', 'voice', 'extras'] as const) assert.equal(verdict[job], 'run');
+  for (const job of ['shard', 'live', 'voice', 'extras'] as const)
+    assert.equal(verdict[job], 'run');
 });
 
 test('a stylesheet the browser loads runs the live suite', () => {
