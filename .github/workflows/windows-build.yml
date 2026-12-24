@@ -54,51 +54,6 @@ jobs:
         run: pnpm run desktop:windows:prepare
       - name: Show what was built
         run: ls -l .local/windows-runtime-assets && cat .local/windows-runtime-assets/manifest.json
-      # The pack is also published one file at a time, so a first run can fetch the ~0.25 GB it
-      # needs and leave the two big images to arrive behind the window. A release asset name
-      # cannot contain a slash, so `images/workspace.tar.zst` ships as
-      # `images-workspace.tar.zst`, and a file over the 2 GiB cap is split, which is why the
-      # workspace image is `.part1` and `.part2`. The descriptor's own addresses name these
-      # files, so the client never builds one.
-      # Written but unrun: only a release proves this step.
-      - name: Stage the runtime files as separate assets
-        if: github.ref_type == 'tag'
-        shell: bash
-        run: |
-          set -euo pipefail
-          out=dist/windows/runtime-assets
-          assets=dist/windows/assets
-          rm -rf "$assets"; mkdir -p "$assets"
-          if [ ! -f dist/windows/runtime-release.json ]; then
-            # The archive fields stay in the descriptor, so a release without these files is
-            # still a working release: clients fall back to the tarball. Skip rather than fail.
-            echo 'No runtime-release.json: publishing the pack as one archive only.' >&2
-            exit 0
-          fi
-          node -e '
-            const release = require("./dist/windows/runtime-release.json").runtime ?? {};
-            for (const file of release.files ?? []) {
-              const name = file.path.replaceAll("/", "-");
-              const parts = file.parts?.length ? file.parts.map((part) => part.bytes) : [];
-              console.log(JSON.stringify({ path: file.path, name, parts }));
-            }
-          ' | while read -r line; do
-            path=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).path)' "$line")
-            name=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).name)' "$line")
-            parts=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).parts.join(" "))' "$line")
-            if [ -z "$parts" ]; then
-              cp "$out/$path" "$assets/$name"
-            else
-              index=1
-              offset=0
-              for bytes in $parts; do
-                tail -c +$((offset + 1)) "$out/$path" | head -c "$bytes" > "$assets/$name.part$index"
-                offset=$((offset + bytes))
-                index=$((index + 1))
-              done
-            fi
-          done
-          ls -l "$assets"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-runtime-assets
@@ -316,17 +271,63 @@ jobs:
           retention-days: 5
           if-no-files-found: warn
 
+      # What the release publishes is decided by the build that produced the files, and written
+      # down once. The release step reads this instead of keeping its own list: a hand-kept list
+      # beside the step that produces the files is a list that stops being true the first time the
+      # build changes shape, which is how a release failed on a pattern nothing would ever write.
+      - name: Describe what this release publishes
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const root = "dist/windows";
+            const release = JSON.parse(fs.readFileSync(path.join(root, "release-win32-x64.json"), "utf8"));
+            const parts = fs
+              .readdirSync(root)
+              .filter((name) => /^mute-Runtime-win32-x64\.tar\.gz\.part\d+$/.test(name))
+              .sort((a, b) => Number(a.split(".part")[1]) - Number(b.split(".part")[1]))
+              .map((name) => ({ path: name, bytes: fs.statSync(path.join(root, name)).size }));
+            const total = parts.reduce((sum, part) => sum + part.bytes, 0);
+            if (parts.length && total !== release.runtime.bytes)
+              throw new Error(`The runtime parts are ${total} bytes and the pack is ${release.runtime.bytes}, so the parts are not the pack.`);
+            const descriptor = {
+              version: 1,
+              platform: "win32-x64",
+              form: "single-archive",
+              archive: { file: release.runtime.file, bytes: release.runtime.bytes, sha256: release.runtime.sha256 },
+              installer: { file: release.installer.file, bytes: release.installer.bytes, sha256: release.installer.sha256 },
+              parts,
+            };
+            fs.writeFileSync(path.join(root, "runtime-release.json"), JSON.stringify(descriptor, null, 2) + "\n");
+            console.log(`runtime-release.json: form=${descriptor.form} pack=${descriptor.archive.bytes} parts=${parts.length}`);
+          '
+          cat dist/windows/runtime-release.json
+      - name: Name the files this release publishes
+        id: release-files
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            "dist/windows/$(node -p 'require("./dist/windows/release-win32-x64.json").installer.file')"
+            dist/windows/SHA256SUMS
+            dist/windows/release-win32-x64.json
+            dist/windows/runtime-release.json
+          )
+          while read -r part; do
+            [ -n "$part" ] && files+=("dist/windows/$part")
+          done < <(node -p 'require("./dist/windows/runtime-release.json").parts.map((part) => part.path).join("\n")')
+          {
+            echo 'files<<RELEASE_FILES'
+            printf '%s\n' "${files[@]}"
+            echo 'RELEASE_FILES'
+          } >> "$GITHUB_OUTPUT"
+          printf 'This release publishes:\n'
+          printf '  %s\n' "${files[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: |
-            dist/windows/mute-Setup-x64.exe
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part1
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part2
-            dist/windows/SHA256SUMS
-            dist/windows/release-win32-x64.json
-            dist/windows/assets/*
-            dist/windows/runtime-release.json
+          path: ${{ steps.release-files.outputs.files }}
           retention-days: 14
       - name: Write the release body from what changed since the last tag
         if: github.ref_type == 'tag'
@@ -348,12 +349,5 @@ jobs:
         if: github.ref_type == 'tag'
         with:
           body_path: release-body.md
-          files: |
-            dist/windows/mute-Setup-x64.exe
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part1
-            dist/windows/mute-Runtime-win32-x64.tar.gz.part2
-            dist/windows/SHA256SUMS
-            dist/windows/release-win32-x64.json
-            dist/windows/runtime-release.json
-            dist/windows/assets/*
+          files: ${{ steps.release-files.outputs.files }}
           fail_on_unmatched_files: true
