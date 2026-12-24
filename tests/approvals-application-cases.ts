@@ -4429,6 +4429,12 @@ export const approvalCases = inParts(
                 [turnRow.thread_id as string],
               )
             ).rows;
+            const newestUser = (
+              await pool.query(
+                `SELECT id FROM messages WHERE thread_id=$1 AND role='user' ORDER BY created_at DESC LIMIT 1`,
+                [turnRow.thread_id as string],
+              )
+            ).rows[0] as { id: string } | undefined;
             /*
              * The loader's own computation, not the raw row: the chain restriction is the point, and
              * the one-level chain here stands in for `turnChainSql()`, which is server-internal. The
@@ -4457,12 +4463,6 @@ export const approvalCases = inParts(
                 [resumed, turnRow.owner_id as string, turnRow.thread_id as string, newestUser?.id],
               )
             ).rows[0] as Record<string, unknown>;
-            const newestUser = (
-              await pool.query(
-                `SELECT id FROM messages WHERE thread_id=$1 AND role='user' ORDER BY created_at DESC LIMIT 1`,
-                [turnRow.thread_id as string],
-              )
-            ).rows[0] as { id: string } | undefined;
             throw new Error(
               [
                 `The resumed turn posted ${said.length} assistant messages, expected 1.`,
