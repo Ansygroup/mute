@@ -789,11 +789,6 @@
     "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
-    "path": "scripts/first-run-chat-windows.mjs",
-    "count": 2,
-    "reason": "reads the WSL distribution the desktop installs, which is named with the old word, and says so in the error when it is missing; renaming it here would stop the guest being found on machines that already have it"
-  },
-  {
     "path": "scripts/first-run-voice.mjs",
     "count": 1,
     "reason": "legacy environment variable name: the pattern accepts the old prefix beside the new one so an existing deployment keeps working"
