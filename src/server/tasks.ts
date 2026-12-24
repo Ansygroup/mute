@@ -500,19 +500,32 @@ export function createTasks(options: {
   ) {
     const task = (
       await client.query(
-        `SELECT t.session_id FROM tasks t JOIN turns u ON u.id=t.turn_id
+        `SELECT t.session_id,t.farm_run_id FROM tasks t JOIN turns u ON u.id=t.turn_id
        WHERE t.id=$1 AND t.owner_id=$2 AND u.thread_id=$3 FOR NO KEY UPDATE OF t`,
         [id, ownerId, threadId],
       )
     ).rows[0];
     if (!task) throw failure('Task not found.', 404);
-    const cancelled = await cancelTurns(
-      client,
-      threadId,
-      { sessionId: task.session_id },
-      capture,
-      actor,
-    );
+    const own = await cancelTurns(client, threadId, { sessionId: task.session_id }, capture, actor);
+    /*
+     * A run's workers are turns in sessions of their own, so the task's session does not reach
+     * them: they are found by the run that started them. Stopping twice is not an error, because a
+     * turn that is already cancelled is not a candidate.
+     */
+    const workers = task.farm_run_id
+      ? await cancelTurns(
+          client,
+          threadId,
+          { sourcePrefix: `orchestrator:${task.farm_run_id}:`, background: true },
+          capture,
+          actor,
+        )
+      : { tasks: [], ids: [], browsers: [] };
+    const cancelled = {
+      tasks: [...own.tasks, ...workers.tasks],
+      ids: [...new Set([...own.ids, ...workers.ids])],
+      browsers: [...new Set([...own.browsers, ...workers.browsers])],
+    };
     const updated = await client.query(
       "UPDATE tasks SET state='cancelled',closed_at=now(),updated_at=now() WHERE id=$1 AND owner_id=$2 AND state='open'",
       [id, ownerId],
