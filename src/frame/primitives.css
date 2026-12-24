@@ -314,6 +314,29 @@
   color: var(--muted-foreground);
   font-style: normal;
 }
+.frame-page .ask .ask-outcome {
+  margin: var(--space-4) 0 0;
+  font-size: var(--type-13);
+  color: var(--muted-foreground);
+}
+.frame-page .ask .ask-outcome[data-state='working'] {
+  color: var(--accent);
+}
+.frame-page .ask .ask-outcome[data-state='done'] {
+  color: var(--success);
+}
+.frame-page .ask .ask-outcome[data-state='uncertain'] {
+  color: var(--warning);
+}
+.frame-page .ask .ask-note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-13);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.frame-page .ask .ask-note[data-kind='failure'] {
+  color: var(--warning);
+}
 .frame-page .hold-wrap {
   display: flex;
   flex-direction: column;
