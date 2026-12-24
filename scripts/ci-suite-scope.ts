@@ -36,7 +36,21 @@ const LIVE = [
   'tests/initiative-queue-live.test.ts',
 ];
 const VOICE = ['tests/local-voice.test.ts'];
-const EXTRAS = /^(deployment\/release\/|desktop\/test\/).*\.test\.mjs$/;
+const EXTRAS = /^(deployment\/release\/|desktop\/test\/|evals\/tests\/).*\.test\.(mjs|ts)$/;
+/** An evals test. The extras job runs these; the shard job collects `tests/`. */
+const EVALS_TEST = /^evals\/tests\/.*\.test\.ts$/;
+
+/**
+ * A file a suite runs as a test, wherever it lives.
+ *
+ * The shard job collects `tests/*.test.ts` and the extras job runs the evals tests, so a change that
+ * reaches either has a suite that can fail it. `scripts/ci-suite-scope.test.ts` used to live under
+ * `scripts/`, which meant a change to the selector skipped every job: the one file that decides what
+ * runs was the one file whose change ran nothing. It lives in `tests/` now and the graph reaches it.
+ */
+function isTestFile(rel: string): boolean {
+  return (rel.startsWith('tests/') && rel.endsWith('.test.ts')) || EVALS_TEST.test(rel);
+}
 
 /**
  * Every input a suite reads that is not a TypeScript module, and which suite reads it.
@@ -202,6 +216,11 @@ export function suiteScope(
   });
 
   for (const path of changed) {
+    // The workflow that runs this selector is the one file no job can check from the outside: a
+    // change to it forces every suite, the same way the lockfile does. A mistake there turns the
+    // whole gate off quietly, and "a reviewer will notice" is not a rule.
+    if (/^\.github\/workflows\/check\.yml$/.test(path))
+      return everything(`${path} is the workflow that runs this selector`);
     const rule = READS.find((candidate) => candidate.match.test(path));
     if (rule) {
       for (const job of rule.jobs) forced.add(job);
@@ -209,7 +228,7 @@ export function suiteScope(
     }
     if (inert(path)) continue;
     // A changed test file runs itself: nothing imports a test.
-    if (path.startsWith('tests/') && path.endsWith('.test.ts')) {
+    if (isTestFile(path)) {
       reachedNow.add(path);
       continue;
     }
@@ -234,7 +253,7 @@ export function suiteScope(
     if (seen.has(file)) continue;
     seen.add(file);
     const rel = relative(root, file).split(sep).join('/');
-    if (rel.startsWith('tests/') && rel.endsWith('.test.ts')) reached.add(rel);
+    if (isTestFile(rel)) reached.add(rel);
     for (const importer of graph.get(file) ?? []) queue.push(importer);
   }
 
@@ -242,7 +261,13 @@ export function suiteScope(
   const shard: Verdict = forced.has('shard') || tests.length > 8 ? 'run' : tests.length > 0 ? 'files' : 'skip';
   const live: Verdict = forced.has('live') || tests.some((file) => LIVE.includes(file)) ? 'run' : 'skip';
   const voice: Verdict = forced.has('voice') || tests.some((file) => VOICE.includes(file)) ? 'run' : 'skip';
-  const extras: Verdict = forced.has('extras') ? 'run' : 'skip';
+  // Extras runs when something forces it or when the graph reaches one of its own tests, the way
+  // live and voice do for theirs. Before this it was forced-only, so a change to src/runtime/index.ts
+  // skipped the eval harness tests that import it and run on every pull request today.
+  const extras: Verdict =
+    forced.has('extras') || tests.some((file) => EXTRAS.test(file) || EVALS_TEST.test(file))
+      ? 'run'
+      : 'skip';
   const graphNote = tests.length === 0 ? 'no test file imports this change' : `${tests.length} test files import this change`;
   return {
     shard,
