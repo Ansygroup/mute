@@ -232,7 +232,7 @@ async function idleFootprint() {
     // The guest's name is the desktop's own derivation from the profile root it installs into, not
     // a prefix: a prefix match was right only while the data root happened to start with the old
     // word, and it would pick the wrong distribution the day another one shares that shape.
-    const distro = distributionName(join(appData, 'Mute', 'profiles', 'local'));
+    const distro = distributionName(path.join(appData, 'Mute', 'profiles', 'local'));
     if (!registered.includes(distro)) {
       sample.guestError = `the guest distribution ${distro} is not registered; this machine has ${JSON.stringify(registered)}`;
     } else {
@@ -643,6 +643,15 @@ try {
   };
   if (capture) await snapshot('chat-open');
 
+  // The welcome message is an assistant bubble too, so "the last bubble has text" was already true
+  // before the turn began: run 51602321161 stopped 2.1 s after the send, called the welcome text the
+  // reply, and shipped three frames of a turn that had not answered. What the loop waits for is a
+  // bubble whose text is not the one that was on screen when the message was sent.
+  const baselineReply = await browser
+    .evaluate(
+      "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; return bubbles.length ? bubbles.at(-1).innerText.trim() : ''; })()",
+    )
+    .catch(() => '');
   const composer = await browser.typeMessage(prompt);
   await browser.submitMessage();
   say(`message typed into ${composer} and sent from the window`);
@@ -671,9 +680,14 @@ try {
   let runningShots = 0;
   while (Date.now() - started < replyDeadlineMs && !reply) {
     await wait(2000);
-    reply = await browser.evaluate(
+    const latest = await browser.evaluate(
       "(() => { const bubbles = [...document.querySelectorAll('.message-assistant')]; const last = bubbles.at(-1); return last ? last.innerText.trim() : ''; })()",
     );
+    // A bubble that says the turn has started is not an answer either: the frame from run
+    // 51602321161 shows "Chasing a hunch... Got your message. Starting now." and that is the app
+    // talking about the work, not the work. Keep waiting through it.
+    const stillStarting = /^(Chasing a hunch|Got your message\. Starting now\.)/i.test(latest ?? '');
+    reply = latest && latest !== baselineReply && !stillStarting ? latest : '';
     // A turn is a few seconds to a few minutes; one frame every four seconds while it works is
     // enough to show the rail filling and a step appearing, and it stays inside the run's budget.
     if (capture && !reply && runningShots < 30 && Date.now() - lastCapture >= 4000) {
