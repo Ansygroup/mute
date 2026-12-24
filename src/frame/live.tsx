@@ -217,11 +217,21 @@ export function LiveMachine() {
   const [liveFailed, setLiveFailed] = useState(false);
   const [shotFailed, setShotFailed] = useState(false);
   const [shot, setShot] = useState(0);
+  const [visible, setVisible] = useState(() => !document.hidden);
   const browser = view?.currentBrowser ?? null;
   const browserId = browser?.browserId;
   const handoff = view?.handoff ?? null;
 
   useEffect(() => {
+    const change = () => setVisible(!document.hidden);
+    document.addEventListener('visibilitychange', change);
+    return () => document.removeEventListener('visibilitychange', change);
+  }, []);
+
+  // A hidden tab asks for nothing: the panel keeps what it last knew, and reads again
+  // the moment it is looked at.
+  useEffect(() => {
+    if (!visible) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
@@ -239,7 +249,7 @@ export function LiveMachine() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, []);
+  }, [visible]);
 
   useEffect(() => {
     setLiveFailed(false);
@@ -251,14 +261,14 @@ export function LiveMachine() {
   // the window says so in words rather than showing a broken image.
   useEffect(() => setShotFailed(false), [shot]);
 
-  // Without a live stream the panel shows the last picture the server took, at a
-  // rate the capture keeps up with. If none comes back the window keeps its
-  // sentence rather than inventing one.
+  // Without a live stream — turned off, or failed — the panel shows the last picture the
+  // server took, at a rate the capture keeps up with. If none comes back the window keeps
+  // its sentence rather than inventing one.
   useEffect(() => {
-    if (!browserId || view?.live) return;
+    if (!browserId || (view?.live && !liveFailed) || !visible) return;
     const timer = setInterval(() => setShot((count) => count + 1), 2_000);
     return () => clearInterval(timer);
-  }, [browserId, view?.live]);
+  }, [browserId, view?.live, liveFailed, visible]);
 
   const state = machineState(browser?.status, view?.machine?.name ?? '', Boolean(handoff));
 
