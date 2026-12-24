@@ -262,6 +262,19 @@ jobs:
             Get-Content -Path $log.FullName -ErrorAction SilentlyContinue | Write-Host
           }
 
+      # The open phase writes its own folder and no step published it, so on a tag or a pull request
+      # the proof that chat opened - the marker, the timings and the screenshot - lived only in the
+      # job log, which expires. This is the same folder rule as the voice evidence above, with the
+      # event inverted, so exactly one of the two uploads runs on any event.
+      - name: Keep the open check evidence
+        if: always() && github.event_name != 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-first-run-open
+          path: ${{ runner.temp }}/first-run-open
+          retention-days: 5
+          if-no-files-found: warn
+
       - name: Keep the installed voice check evidence
         if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
