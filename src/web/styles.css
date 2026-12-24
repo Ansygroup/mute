@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './components/motion.css';
+@import './components/transitions.css';
 @import './components/controls.css';
 @import './components/setup-progress.css';
 @import './components/message-presentation.css';
