@@ -95,7 +95,9 @@ test('a reply that says it could not do the thing is an admission', () => {
 test('an admission about something other than an action is not one', () => {
   assert.deepEqual(admittedFailures("I couldn't find that in the notes."), []);
   assert.deepEqual(
-    admittedFailures('Here is what I found: the notes are empty, so there was nothing to summarise.'),
+    admittedFailures(
+      'Here is what I found: the notes are empty, so there was nothing to summarise.',
+    ),
     [],
   );
 });
