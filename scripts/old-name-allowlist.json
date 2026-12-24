@@ -55,16 +55,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": ".github/scripts/ci-scope.mjs",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": ".github/scripts/ci-scope.test.mjs",
-    "count": 2,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": ".github/scripts/desktop-release.mjs",
     "count": 6,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
