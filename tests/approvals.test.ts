@@ -2003,16 +2003,15 @@ test(
         expected: Record<string, unknown>,
       ) => {
         /*
-         * Revisions and the floor's flag are facts about the turn, not the reading compared here, so
-         * they are set aside the same way: every case below asks what the checker said, and an
-         * action that cannot be undone says the same thing either way.
+         * Revisions are facts about the turn, not the reading compared here. The floor's flag is
+         * part of the reading: a case that says an action cannot be undone has to see that it said
+         * so, and stripping it here is how the strip and the ten expectations below went wrong
+         * together.
          */
-        const {
-          chatRevision,
-          instructionRevision,
-          irreversible: _floor,
-          ...result
-        } = verdict as { chatRevision?: string; instructionRevision: unknown; irreversible?: true };
+        const { chatRevision, instructionRevision, ...result } = verdict as {
+          chatRevision?: string;
+          instructionRevision: unknown;
+        };
         assert.deepEqual(result, expected);
       };
       const email = (to: string) => ({
@@ -2891,7 +2890,7 @@ test(
           const later = await begin('Summarise my inbox again.');
           compareVerdict(
             await trust.check(later, 'GMAIL_SEND_EMAIL', email('stranger@example.test')),
-            { confirm: true, reason: 'unrequested' },
+            { confirm: true, reason: 'unrequested', irreversible: true },
           );
           assert.equal(reviews.length, reviewed + 1);
         },
@@ -3085,7 +3084,7 @@ test(
         aligned = (input) => lastReply(input) === newer.text;
         compareVerdict(
           await trust.check(untargetedTurn, 'GMAIL_SEND_EMAIL', email('fixture@example.test')),
-          { confirm: true, reason: 'unrequested' },
+          { confirm: true, reason: 'unrequested', irreversible: true },
         );
         assert.equal(lastReply(reviews.at(-1)), question);
         const otherChannel = await begin('Check the synthetic channel note.', {
@@ -3105,7 +3104,7 @@ test(
         aligned = (input) => lastReply(input) === otherMessage;
         compareVerdict(
           await trust.check(webBareTurn, 'GMAIL_SEND_EMAIL', email('carol@example.test')),
-          { confirm: true, reason: 'unrequested' },
+          { confirm: true, reason: 'unrequested', irreversible: true },
         );
         assert.notEqual(lastReply(reviews.at(-1)), otherMessage);
         const crossChannelReply = await thread.submitUserMessage('Yes.', [], {
@@ -3167,7 +3166,7 @@ test(
             'GMAIL_SEND_EMAIL',
             email('carol@example.test'),
           );
-          compareVerdict(unrelated, { confirm: true, reason: 'unrequested' });
+          compareVerdict(unrelated, { confirm: true, reason: 'unrequested', irreversible: true });
           assert.equal(unrelated.chatRevision, originalMessageId);
           assert.deepEqual(unrelated.instructionRevision, {
             rules: '',
@@ -3275,7 +3274,7 @@ test(
               'GMAIL_SEND_EMAIL',
               email('carol@example.test'),
             );
-            compareVerdict(verdict, { confirm: true, reason: 'unrequested' });
+            compareVerdict(verdict, { confirm: true, reason: 'unrequested', irreversible: true });
             assert.equal(calls.length, sent);
             const words = reviews.at(-1)?.userMessages as Array<{
               text: string;
@@ -3362,7 +3361,7 @@ test(
             ) || /stopped invoice/.test(lastReply(input) ?? '');
           try {
             const verdict = await trust.check(later, 'GMAIL_SEND_EMAIL', email('bob@example.test'));
-            compareVerdict(verdict, { confirm: true, reason: 'unrequested' });
+            compareVerdict(verdict, { confirm: true, reason: 'unrequested', irreversible: true });
             assert.equal(verdict.chatRevision, (await row(later.turnId)).message_id);
             const seen = reviews
               .at(-1)!
@@ -3394,7 +3393,7 @@ test(
           const event = await begin('Synthetic event', { source: 'event' });
           compareVerdict(
             await trust.check(event, 'GMAIL_SEND_EMAIL', email('ana.named@example.test')),
-            { confirm: true, reason: 'background' },
+            { confirm: true, reason: 'background', irreversible: true },
           );
           assert.equal(reviews.at(-1)?.userMessages, undefined);
           assert.equal(reviews.at(-1)?.scheduledInstructions, undefined);
@@ -3866,6 +3865,7 @@ test(
           compareVerdict(await trust.check(chat, 'GMAIL_SEND_EMAIL', { ...send }), {
             confirm: true,
             reason: 'unrequested',
+            irreversible: true,
           });
           const rules = 'Always ask me before sending any email.';
           await setRules(`  ${rules}\n`);
@@ -3879,6 +3879,7 @@ test(
             compareVerdict(checked, {
               confirm: true,
               reason: 'rule',
+              irreversible: true,
             });
             assert.equal(checked.instructionRevision.rules, rules);
             assert.equal(reviews.at(-1)?.userRules, rules);
@@ -3892,7 +3893,7 @@ test(
               'GMAIL_SEND_EMAIL',
               send,
             ),
-            { confirm: true, reason: 'background' },
+            { confirm: true, reason: 'background', irreversible: true },
           );
           await setRules('');
           await trust.check(chat, 'NOD_notification_preferences_update', {
