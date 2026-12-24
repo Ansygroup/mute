@@ -76,13 +76,22 @@ export function useServer(transport?: EventsTransport): Seam {
   const [streams, setStreams] = useState<Record<string, string>>({});
   const reading = useRef<Promise<void> | null>(null);
 
+  // A drop is said while it is true and not after. Every way the connection can prove itself
+  // again clears the sentence: a read that comes back, and the stream reopening. Without this
+  // the frame kept "The connection to Mute dropped" on screen long after it had reconnected,
+  // which is the same lie as a status that never came from a row.
+  const connected = () => setError(null);
+
   const read = () => {
     // 'refresh' can arrive several times in a second. One read at a time, and
     // The newest request wins: the stream never queues reads.
     if (reading.current) return reading.current;
     reading.current = fetch('/api/state')
       .then((r) => r.json())
-      .then((next: AppState) => setState(next))
+      .then((next: AppState) => {
+        connected();
+        setState(next);
+      })
       .catch((cause: Error) => setError(cause.message))
       .finally(() => {
         reading.current = null;
@@ -112,9 +121,11 @@ export function useServer(transport?: EventsTransport): Seam {
       if (event.type === 'trimmed') void read();
     };
     const dropped = () => setError('The connection to Mute dropped. It reconnects on its own.');
-    if (handed.current) return handed.current({ open: () => {}, error: dropped, message: receive });
+    if (handed.current)
+      return handed.current({ open: connected, error: dropped, message: receive });
     const source = new EventSource('/api/events');
     source.onmessage = receive;
+    source.onopen = connected;
     source.onerror = dropped;
     return () => source.close();
   }, []);
