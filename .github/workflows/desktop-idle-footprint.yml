@@ -4,8 +4,11 @@ name: desktop-idle-footprint
 # that step with "the hosted runner lost communication with the server", and the five-minute idle
 # hold was the largest piece of exposure in it that had nothing to do with the question it asked.
 #
-# Dispatch only, and on the same `verify/mute-v*` tag that release-verify runs off, so any published
-# release can be measured again without rebuilding it.
+# Dispatch only, and it takes the tag to measure, so any published release can be measured again
+# without rebuilding it. It does not start on the `verify/mute-v*` tag even though release-verify
+# does: tests/verify-release-tag.test.ts pins that tag to exactly two workflows, and a third
+# hour-long Windows job on every verification is the release lane's decision to make, not a side
+# effect of pulling the idle hold out of it. Dispatch it with the tag a release published.
 on:
   workflow_dispatch:
     inputs:
@@ -13,9 +16,6 @@ on:
         description: 'Release tag to install, for example mute-v0.10.26'
         required: true
         type: string
-  push:
-    tags:
-      - 'verify/mute-v*'
 permissions:
   contents: read
 jobs:
@@ -30,10 +30,9 @@ jobs:
         id: tag
         shell: pwsh
         run: |
-          $event = '${{ github.event_name }}'
-          $tag = if ($event -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' -replace '^verify/', '' }
+          $tag = '${{ inputs.tag }}'
           if (-not $tag) { throw 'No tag to install.' }
-          Write-Host "installing release $tag from a $event"
+          Write-Host "installing release $tag"
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "artifact=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Download the published installer
