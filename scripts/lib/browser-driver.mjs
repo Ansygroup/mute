@@ -656,20 +656,44 @@ export async function openBrowser({
       console: spoken.slice(-25),
     }),
     async navigate(url) {
+      const target = new URL(url);
+      const startedAt = await evaluate('location.pathname').catch(() => '');
+      // A lost answer is not a failed navigation. The app swaps the frame under a run, and the
+      // session that asked dies with it: Page.navigate then answers nothing while the page it asked
+      // for is up and healthy. The first-run-chat run on 2026-12-24 hung on exactly that: the
+      // renderer answered five seconds before, no crash, no dialog, and the answer never came.
+      // So the command is issued, its answer kept if it arrives, and the page itself decides.
       lastNavigation = { url: redact(url), answered: false };
-      const answer = await send('Page.navigate', { url });
-      lastNavigation = {
-        url: redact(url),
-        answered: true,
-        frameId: answer?.frameId,
-        loaderId: answer?.loaderId,
-        errorText: answer?.errorText || '',
-      };
+      await send('Page.navigate', { url })
+        .then((answer) => {
+          lastNavigation = {
+            url: redact(url),
+            answered: true,
+            frameId: answer?.frameId,
+            loaderId: answer?.loaderId,
+            errorText: answer?.errorText || '',
+          };
+        })
+        .catch((error) => {
+          lastNavigation = { ...lastNavigation, error: String(error?.message ?? error) };
+        });
       for (let attempt = 0; attempt < 150; attempt++) {
-        if (await evaluate("document.readyState === 'complete'")) return;
+        const landed = await evaluate(
+          '({ readyState: document.readyState, path: location.pathname })',
+        ).catch(() => undefined);
+        // A path that changed is the navigation, including the app's own redirect from /memory to
+        // /settings/memory. A path that stayed the same after the wait is a navigation that did not
+        // happen, and saying so is the point.
+        if (
+          landed?.readyState === 'complete' &&
+          (landed.path === target.pathname || landed.path !== startedAt)
+        )
+          return;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      throw new Error(`the page never finished loading: ${redact(url)}`);
+      throw new Error(
+        `the page never finished loading: ${redact(url)} (navigation ${JSON.stringify(lastNavigation)})`,
+      );
     },
     evaluate,
     // The account is one PATCH away, which is the same write the free-endpoint button makes. A run
