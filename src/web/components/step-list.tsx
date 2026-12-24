@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Markdown from 'react-markdown';
 import type { Activity } from '../../shared/contracts';
-import { CircleCheck, LoaderCircle } from './icons';
+import { Circle, CircleCheck } from './icons';
 import { formatClockTime, useDateFormat } from '../lib/date-format';
 
 /*
@@ -74,6 +74,9 @@ export function StepList({ activity }: { activity: Activity }) {
   const format = useDateFormat();
   const step = activity.step?.trim();
   const running = Boolean(step) && activity.doing !== 'queued';
+  /* The clock starts when this step did: quietSince is the last thing that happened, which is when
+     the step began. The turn's own start is the run's total, not this row's. */
+  const startedAt = activity.quietSince ?? activity.since;
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -81,7 +84,7 @@ export function StepList({ activity }: { activity: Activity }) {
     setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [running, step, activity.since]);
+  }, [running, step, startedAt]);
 
   const rows = useMemo(() => {
     /* The server returns the newest step first (src/server/activity.ts orders by created_at
@@ -112,7 +115,16 @@ export function StepList({ activity }: { activity: Activity }) {
     for (const row of rows) seen.current.add(row.entry.id);
   }, [rows]);
 
-  const elapsed = running ? Math.max(0, now - Date.parse(activity.since)) : null;
+  const elapsed = running ? Math.max(0, now - Date.parse(startedAt)) : null;
+
+  /* The running row arrives mid-turn more often than any other, so it enters the same way the rest
+     do rather than around them: the step that is running now is new when its text is not the text
+     that was running a render ago. Null on the first render, like the rows' own baseline. */
+  const wasRunning = useRef<string | null>(null);
+  const runningIsNew = step ? wasRunning.current !== null && wasRunning.current !== step : false;
+  useEffect(() => {
+    wasRunning.current = step ?? null;
+  }, [step]);
 
   return (
     <ol className="live-line-steps" aria-label="Steps">
@@ -134,15 +146,21 @@ export function StepList({ activity }: { activity: Activity }) {
         </li>
       ))}
       {running && step && (
-        <li className="step-row">
-          <LoaderCircle className="step-mark step-mark-live" aria-hidden="true" />
-          <span className="step-text">
-            <Markdown allowedElements={[]} unwrapDisallowed>
-              {step}
-            </Markdown>
-            {activity.app && <span className="step-app"> · {activity.app}</span>}
-          </span>
-          <Time value={elapsed} />
+        <li>
+          <Row fresh={runningIsNew}>
+            <div className="t-row-inner step-row">
+              {/* A plain circle: a spinner beside a clock is two ways of saying one thing, and the
+                  clock is the one that says something. */}
+              <Circle className="step-mark step-mark-live" aria-hidden="true" />
+              <span className="step-text">
+                <Markdown allowedElements={[]} unwrapDisallowed>
+                  {step}
+                </Markdown>
+                {activity.app && <span className="step-app"> · {activity.app}</span>}
+              </span>
+              <Time value={elapsed} />
+            </div>
+          </Row>
         </li>
       )}
     </ol>
