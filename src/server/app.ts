@@ -1339,6 +1339,28 @@ export async function createApp(dependencies: AppDependencies = {}) {
   app.get('/api/browser/screen', (request, reply) =>
     readBrowserScreen(reply, (request.query as { browserId?: string } | undefined)?.browserId),
   );
+  // The post-screenshot choice, recorded where the conversation can use it: the screen the owner
+  // is looking at becomes an artifact in the open thread, and the frame attaches it to the next
+  // message. Nothing is stored when there is no screen to take.
+  app.post('/api/browser/screenshot', async (_request, reply) => {
+    const thread = await activeThread(pool);
+    const browserId = (await readCurrentBrowser())?.browserId;
+    if (!browserId) return reply.code(404).send({ error: 'No machine is running this work.' });
+    if (await credentialEntryOpen(thread.id, browserId))
+      return reply
+        .code(423)
+        .send({ error: 'Browser observations are paused during credential entry.' });
+    const bytes = await dependencies.computer?.screenshot(browserId);
+    if (!bytes) return reply.code(404).send({ error: 'There is no screen to attach yet.' });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const artifact = await artifacts.storeArtifact(
+      bytes,
+      `screen-${stamp}.png`,
+      'image/png',
+      thread.id,
+    );
+    return { artifactId: artifact.id, name: artifact.name, url: artifact.url };
+  });
   registerBrowserLive(app, {
     computer: dependencies.computer,
     streams,
