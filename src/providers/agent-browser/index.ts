@@ -2232,18 +2232,39 @@ export function createAgentBrowserComputer(options: {
   }
 
   const currency = String.raw`(?:\p{Sc}|\b(?:${Intl.supportedValuesOf('currency').join('|')})\b)`;
-  const digits = String.raw`\d(?:[\d.,'\s\u00a0\u202f]*\d)?`;
+  /*
+   * Every digit system, not ASCII only. A total written ٥٠٠٫٠٠ is a total: `\d` is ASCII, so the
+   * Arabic-Indic page the owner actually reads produced no amount at all, the guard compared two
+   * empty maps and the card was filled against nothing. `\p{Nd}` covers every decimal script, and
+   * the separators are the ones those scripts use beside the ASCII ones.
+   */
+  const digits = String.raw`\p{Nd}(?:[\p{Nd}.,'٬٫\s\u00a0\u202f]*\p{Nd})?`;
   const moneyAmounts = new RegExp(
     String.raw`[-−]?${currency}[\s\u00a0\u202f]?${digits}|[-−]?${digits}[\s\u00a0\u202f]?${currency}`,
     'gu',
   );
+  /*
+   * The same number in one alphabet, so ٥٠٠ and 500 are one amount rather than two. Only the digits
+   * are folded: the separators stay as the page wrote them, because a locale that moves the decimal
+   * point is a different reading of the total and the guard should refuse it, not translate it.
+   */
+  const asciiDigits = (token: string) =>
+    token.replace(/\p{Nd}/gu, (digit) => {
+      const code = digit.codePointAt(0)!;
+      // A decimal block is ten consecutive code points, so the zero is the first of the run the
+      // digit belongs to, and its distance from that zero is its value.
+      let zero = code;
+      while (zero > 0 && code - zero < 9 && /\p{Nd}/u.test(String.fromCodePoint(zero - 1)))
+        zero -= 1;
+      return String.fromCharCode(48 + (code - zero));
+    });
 
   async function pageAmounts(devtools: Awaited<ReturnType<typeof openDevtools>>) {
     const read = await devtools.readOnly('document.body ? document.body.innerText : ""');
     if (typeof read?.value !== 'string') throw new BrowserActionError('browser_card_unread');
     const amounts = new Map<string, number>();
     for (const [token] of read.value.matchAll(moneyAmounts)) {
-      const amount = token.replace(/[\s\u00a0\u202f]/g, '');
+      const amount = asciiDigits(token.replace(/[\s\u00a0\u202f]/g, ''));
       amounts.set(amount, (amounts.get(amount) ?? 0) + 1);
     }
     return amounts;
@@ -2273,6 +2294,13 @@ export function createAgentBrowserComputer(options: {
         const amounts = await pageAmounts(devtools);
         if ((await devtools.document()) !== document)
           throw new BrowserActionError('browser_card_changed');
+        /*
+         * No readable total is not a total of zero. A page whose total sits in a frame this read
+         * cannot cross, or writes it in a shape nothing here recognises, used to approve with an
+         * empty map and then fill against an empty map: the comparison passed because there was
+         * nothing to compare. The card is not offered a total nobody could read.
+         */
+        if (!amounts.size) throw new BrowserActionError('browser_card_unread');
         state.checkoutAmounts = { document, amounts };
         return { document, destinations };
       } finally {
@@ -2365,7 +2393,15 @@ export function createAgentBrowserComputer(options: {
     const sameAmounts = async (devtools: Awaited<ReturnType<typeof openDevtools>>) => {
       const approved = state.checkoutAmounts;
       if (approved?.document !== input.document) throw new BrowserActionError('browser_card_total');
-      for (const [amount, count] of await pageAmounts(devtools))
+      const current = await pageAmounts(devtools);
+      /*
+       * Fail closed. Two empty maps are not agreement: if the approved side or the page now has
+       * nothing readable, the guard cannot say the total is the one the owner approved, and the
+       * card is not filled.
+       */
+      if (!approved.amounts.size || !current.size)
+        throw new BrowserActionError('browser_card_total');
+      for (const [amount, count] of current)
         if (count > (approved.amounts.get(amount) ?? 0))
           throw new BrowserActionError('browser_card_total');
     };
