@@ -8,15 +8,19 @@ name: local-model-gate
 # a tool at Mute's prompt size turns every keyless turn into a turn that does nothing, and the owner
 # would find that out instead of this runner.
 #
-# It is a dispatch and a tag, never a pull request: the run downloads about 2.9 GB and spends ten
-# minutes of CPU on a model, which is not a trade anyone wants on every push. As a dispatch it costs
-# nothing per pull request, and the tag run records the answer next to the release it shipped with.
+# It is a dispatch and nothing else: the run downloads about 2.9 GB and spends ten minutes of CPU on
+# A model, which is not a trade anyone wants on every push. A release tag starts exactly one build in
+# This repository, and `tests/verify-release-tag.test.ts` pins that, so a measurement nobody dispatched
+# Cannot ride along with a release. Run it against the tag after publishing, with the tag as the
+# Input below, and the answer lands beside the release it belongs to.
 
 on:
-  push:
-    tags:
-      - 'mute-v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to measure, for example mute-v0.9.4. Empty measures the branch.
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -36,6 +40,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
