@@ -137,6 +137,38 @@ export function writtenPaths(text: string): string[] {
   return [...new Set(paths)];
 }
 
+/**
+ * Words that turn the sentence into an admission rather than a report: the thing was not done.
+ *
+ * The sibling of a claim. A claim says it happened; an admission says it did not, and the runtime
+ * uses it only when no tool call succeeded, so it is the turn's own account of why nothing
+ * happened. It reads an admission and an action in the same sentence, because "I couldn't find
+ * that in the notes" is an answer, not a failure to act.
+ */
+const ADMISSION =
+  /\b(?:could(?:n't| not)|was(?:n't| not) able to|unable to|did(?:n't| not)|failed to|can(?:'t|not))\b/i;
+
+/**
+ * The same actions as the infinitive, because an admission is phrased "could not <do>": a reply
+ * says "I could not send it", never "I could not sent it". Verbs of finding and knowing are
+ * deliberately absent: "I couldn't find that in the notes" is an answer, not a failure to act.
+ */
+const ACTION_INFINITIVE =
+  /\b(?:add|archive|book|cancel|charge|confirm|create|delete|disable|download|enable|file|install|log|move|order|organi[sz]e|pay|post|publish|record|remove|rename|reserve|save|schedule|send|set|share|sort|star|update|upload|write)\b/i;
+
+/** Every sentence in which the reply says the action did not happen. */
+export function admittedFailures(text: string): string[] {
+  const admissions: string[] = [];
+  for (const sentence of sentences(text)) {
+    if (NOT_A_CLAIM_OPENER.test(sentence)) continue;
+    const admission = ADMISSION.exec(sentence);
+    if (!admission) continue;
+    if (!ACTION_INFINITIVE.test(sentence.slice(admission.index))) continue;
+    admissions.push(sentence);
+  }
+  return [...new Set(admissions)];
+}
+
 export type ToolOutcome = { name: string; ok: boolean };
 
 /**

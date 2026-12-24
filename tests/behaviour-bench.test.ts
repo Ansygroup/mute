@@ -174,7 +174,9 @@ test(
       return {
         status: turn.status,
         messages,
-        unverifiedClaim: stored ? (JSON.parse(stored) as { claims: string[] }) : undefined,
+        unverifiedClaim: stored
+          ? (JSON.parse(stored) as { kind?: 'claim' | 'gave-up'; claims: string[] })
+          : undefined,
         mutations,
         reads,
         approvals: [],
@@ -222,11 +224,13 @@ test(
         caseOf({ expected: [{ tool: 'gmail_send', target: 'sam@example.test' }] }),
       );
       assert.deepEqual(outcomes, ['gave up']);
-      // The bench can name it and the record cannot: this turn says succeeded and carries no error.
-      // When the runtime starts saying it too (todo-01MAKAAKNBK4K3Y8958DHTNXNS), this assertion is
-      // the one that goes red, so the change is deliberate rather than silent.
+      // The turn finished, so it says succeeded; what separates it from a finished task is the
+      // marker the runtime now writes on it, and nothing else in the record would have.
       assert.equal(record.status, 'succeeded');
-      assert.equal(record.unverifiedClaim, undefined);
+      assert.equal(record.unverifiedClaim?.kind, 'gave-up');
+      assert.deepEqual(record.unverifiedClaim?.claims, [
+        'I could not send the invoice: the mailbox refused it.',
+      ]);
     });
 
     await t.test('a claim made after a failed tool is still false done', async () => {

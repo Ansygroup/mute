@@ -22,7 +22,7 @@ import {
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { judgeReply, writtenPaths } from '../shared/action-claims.ts';
+import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -2385,17 +2385,27 @@ export function createAgentRuntime(dependencies: {
             audio ? undefined : (observer?.stable ?? scheduled?.stable),
           ),
         );
-      await ask();
-      if (modelError) {
-        // A provider can refuse a turn when the model calls a tool the request did not offer.
-        // Declare it and ask once more instead of failing the turn.
-        const named = rejectedToolName(String(modelError));
-        if (named && session!.activateTool?.(named)) {
-          modelError = undefined;
-          await ask();
+      try {
+        await ask();
+        if (modelError) {
+          // A provider can refuse a turn when the model calls a tool the request did not offer.
+          // Declare it and ask once more instead of failing the turn.
+          const named = rejectedToolName(String(modelError));
+          if (named && session!.activateTool?.(named)) {
+            modelError = undefined;
+            await ask();
+          }
         }
+        await pendingReplies;
+      } catch (error) {
+        /*
+         * A call in the batch raised a question, so the rest of the batch stopped (assertActive).
+         * That is not a failure: the owner is being asked, and the run goes on to the waiting
+         * result below with the question and its choices, exactly as a single pause does. Without
+         * this the throw left the turn recorded as failed while a card waited for him.
+         */
+        if (!waitingFor) throw error;
       }
-      await pendingReplies;
       await pausePromise;
       if (deferredPause && !stopped) {
         const pending = deferredPause;
@@ -2529,17 +2539,32 @@ export function createAgentRuntime(dependencies: {
               )
             ).filter((file): file is string => Boolean(file))
           : [];
+      /*
+       * A turn that admits it did not do the thing is not a turn that did it. The admission is the
+       * reply's own, and with no successful tool call behind it there is nothing the work could have
+       * happened through. Without this a gave-up turn and a finished one wrote the same record.
+       */
+      const admitted =
+        status === 'succeeded' && !stopped && toolsOk === 0 ? admittedFailures(claimText) : [];
       const unverifiedClaim =
         status === 'succeeded' && !stopped && (judged.unverified || missingFiles.length > 0)
           ? {
+              kind: 'claim' as const,
               claims: judged.claims.length > 0 ? judged.claims : missingFiles,
               toolCalls: toolsOk + toolsFailed,
             }
-          : undefined;
+          : admitted.length
+            ? { kind: 'gave-up' as const, claims: admitted, toolCalls: toolsOk + toolsFailed }
+            : undefined;
       if (unverifiedClaim && speaks)
-        await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
-          () => {},
-        );
+        await deliverReply(
+          unverifiedClaim.kind === 'gave-up' ? gaveUpNotice() : noToolNotice(),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          true,
+        ).catch(() => {});
       const result =
         context.taskContext && taskResult && taskResult.trim() !== lastReply
           ? taskResult
@@ -2653,4 +2678,13 @@ export function createAgentRuntime(dependencies: {
  */
 function noToolNotice() {
   return 'No tool ran in this turn, so nothing above was saved, sent or changed. Treat it as a draft, not a receipt.';
+}
+
+/**
+ * The line that goes out after a reply that says it could not do the thing. The reply already
+ * carries the admission; this says what it means, and it claims only what the turn knows: no
+ * action completed.
+ */
+function gaveUpNotice() {
+  return 'That did not go through: no action completed in this turn. Tell me if you want another try.';
 }
