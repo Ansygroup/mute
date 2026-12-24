@@ -342,7 +342,13 @@ test(
     const validated = deferred();
     const enabled = deferred();
     const server = createHttpServer(async (request, response) => {
-      response.setHeader('content-type', 'text/html');
+      /*
+       * The charset is part of the fixture: with a bare text/html Chrome decodes the page as
+       * windows-1252, the euro sign arrives as mojibake, and a total of 12.00 euros stops being a
+       * currency amount at all - so the amount guard refuses the fill before the case can reach the
+       * submit wait it exists to interrupt.
+       */
+      response.setHeader('content-type', 'text/html; charset=utf-8');
       if (request.url === '/submit') {
         submissions++;
         response.end('<h1>Unexpected submission</h1>');
@@ -353,7 +359,14 @@ test(
         enabled.resolve();
         response.end();
       } else
-        response.end(`<form action="/submit" method="post"><input id="password" type="password"><button id="submit" disabled>Continue</button></form><script>
+        /*
+         * The total is on the page because this case is about the cancellation, not the amount
+         * guard: a submission whose page shows no total is refused before the wait below starts
+         * (browser_card_no_total), and then nothing ever polls the control and this test hangs on
+         * its own 20-second limit. A page with a total both reads agree on lets the fill reach the
+         * wait this test exists to interrupt.
+         */
+        response.end(`<form action="/submit" method="post"><p>Total €12.00</p><input id="password" type="password"><button id="submit" disabled>Continue</button></form><script>
         document.querySelector('input').oninput=()=>{window.validation??=fetch('/validated').then(()=>{document.querySelector('button').disabled=false;fetch('/enabled')})};
       </script>`);
     });
@@ -399,7 +412,19 @@ test(
           () => true,
           () => false,
         );
-      await waiting;
+      /*
+       * Wait for the poll, but never longer than the fill lasts. The only signal this case had was
+       * a successful isenabled that reported the control disabled; every way the fill can end
+       * first - a refusal from the amount guard, a transport error from the daemon - left that
+       * promise pending forever, so the test died at its own 20-second limit instead of reporting
+       * what ended the fill, and the finally below never ran, leaving a browser daemon behind that
+       * held the whole job open to its 20-minute step cap.
+       */
+      const stopped = await Promise.race([
+        waiting.then(() => 'waiting' as const),
+        outcome.then(() => 'ended' as const),
+      ]);
+      assert.equal(stopped, 'waiting', 'the fill ended before it reached the submit control');
       controller.abort();
       const submitted = await outcome;
       validated.resolve();
