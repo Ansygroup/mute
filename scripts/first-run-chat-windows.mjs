@@ -12,6 +12,8 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
+
+import { distributionName } from '../desktop/runtime/windows.mjs';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -223,12 +225,16 @@ async function idleFootprint() {
   }
   try {
     const listing = await execFileAsync(wslPath, ['-l', '-q'], { timeout: 60_000 });
-    const distro = String(listing.stdout)
+    const registered = String(listing.stdout)
       .split(/\r?\n/)
       .map((line) => line.replace(/\0/g, '').trim())
-      .find((line) => line.startsWith('nod-'));
-    if (!distro) {
-      sample.guestError = 'no nod- distribution is registered on this machine';
+      .filter(Boolean);
+    // The guest's name is the desktop's own derivation from the profile root it installs into, not
+    // a prefix: a prefix match was right only while the data root happened to start with the old
+    // word, and it would pick the wrong distribution the day another one shares that shape.
+    const distro = distributionName(join(appData, 'Mute', 'profiles', 'local'));
+    if (!registered.includes(distro)) {
+      sample.guestError = `the guest distribution ${distro} is not registered; this machine has ${JSON.stringify(registered)}`;
     } else {
       const meminfo = await execFileAsync(
         wslPath,
