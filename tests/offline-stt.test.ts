@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mkdir, mkdtemp, readdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   modelDownloadBytes,
   modelDownloadDeadlineMs,
   modelDownloadPercent,
+  modelFailureMessage,
+  modelStorageMessage,
+  sweepStaleDownloads,
 } from '../src/providers/local-voice/offline-stt.ts';
 
 test('the download reports how far it is, and never past either end', () => {
@@ -31,4 +37,48 @@ test('a slow connection finishes the first download inside its deadline', () => 
   );
   // And it stays a deadline: the decode's own timeout is what bounds a slow transcription.
   assert.ok(modelDownloadDeadlineMs >= 10 * 60_000);
+});
+
+test('a disk that cannot hold the model is not reported as a connection problem', () => {
+  assert.match(modelStorageMessage('ENOSPC') ?? '', /disk is full/);
+  for (const code of ['EACCES', 'EPERM', 'EROFS']) {
+    const message = modelStorageMessage(code) ?? '';
+    assert.match(message, /cannot be written to/);
+    assert.doesNotMatch(message, /connection/, `${code} sends the person to their network`);
+  }
+  // Everything else keeps the download's own explanation.
+  assert.equal(modelStorageMessage('ENOENT'), undefined);
+  assert.equal(modelStorageMessage('ETIMEDOUT'), undefined);
+  assert.equal(modelStorageMessage(undefined), undefined);
+});
+
+test('a staging directory left by a killed download is swept at the next start', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'mute-staging-'));
+  await mkdir(join(directory, '.download-a1b2c3'), { recursive: true });
+  await mkdir(join(directory, '.download-d4e5f6'), { recursive: true });
+  await writeFile(join(directory, 'base-tokens.txt'), 'kept');
+  assert.equal(await sweepStaleDownloads(directory), 2);
+  assert.deepEqual((await readdir(directory)).sort(), ['base-tokens.txt']);
+  // A folder that does not exist yet is not a failure: the model is fetched there later.
+  assert.equal(await sweepStaleDownloads(join(directory, 'missing')), 0);
+});
+
+test('a damaged model is named as damaged, not as a connection the person got wrong', () => {
+  const damaged = modelFailureMessage({ damaged: true });
+  assert.match(damaged, /speech model on this machine is damaged/);
+  assert.match(damaged, /Connect once and Mute will replace it/);
+  assert.match(damaged, /press the voice control again/);
+  assert.doesNotMatch(damaged, /Check the connection/, 'the damage is not the person mistake');
+
+  // A first download that never arrived is still a connection, and still says which error.
+  const offline = modelFailureMessage({ damaged: false, detail: ' fetch failed' });
+  assert.match(offline, /fetch failed/);
+  assert.match(offline, /Check the connection/);
+
+  // A disk that cannot hold the replacement is the disk sentence, not the model one.
+  assert.match(modelFailureMessage({ code: 'ENOSPC', damaged: true }), /disk is full/);
+  assert.equal(
+    modelFailureMessage({ code: 'MODULE_NOT_FOUND', damaged: true }),
+    'On-device transcription is not included in this build.',
+  );
 });

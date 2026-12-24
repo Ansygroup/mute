@@ -3,7 +3,9 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
   appendTranscript,
+  dictationUnavailable,
   pushToTalkBlocked,
+  pushToTalkBusy,
   pushToTalkError,
   pushToTalkUnavailable,
   pushToTalkWindow,
@@ -32,6 +34,28 @@ test('a refused microphone says the permission is blocked and asks for no retry'
     pushToTalkError({ name: 'AbortError' }),
     'Push to talk stopped: the recording could not be sent.',
   );
+});
+
+test('a microphone another app holds is named as that, not as a failed send', () => {
+  // The browser does not say which app, so the message says what is known and what to try.
+  assert.equal(pushToTalkError({ name: 'NotReadableError' }), pushToTalkBusy);
+  assert.equal(pushToTalkError({ name: 'TrackStartError' }), pushToTalkBusy);
+  assert.match(pushToTalkBusy, /another app may be using it/);
+  assert.match(pushToTalkBusy, /Close the app that is recording/);
+  assert.doesNotMatch(
+    pushToTalkBusy,
+    /could not be sent/,
+    'the busy message names a send that never happened',
+  );
+});
+
+test('a dictate control this machine cannot use says why, and does not blame the person', () => {
+  // The server not mounting the transcription route is not a permission and not a missing model
+  // the person can fetch; it is the engine, and the message names it.
+  assert.match(dictationUnavailable, /on-device speech engine/);
+  assert.match(dictationUnavailable, /cannot run here/);
+  assert.match(dictationUnavailable, /Type your message instead/);
+  assert.doesNotMatch(dictationUnavailable, /microphone|Allow|permission/);
 });
 
 test('the one voice control dictates when Mute cannot answer, and records when it can', () => {
@@ -108,4 +132,12 @@ test('the composer shows one voice control, and it is disabled for both halves o
     /preparingOnDeviceSpeech \? 'Preparing on-device speech'/,
     'a download the person did not ask for is not described as their audio message',
   );
+  // A disabled dictate control carries its reason where a person meets it: the description screen
+  // readers announce, and the title a mouse rests on. Silence is the defect this holds shut.
+  assert.match(
+    composer,
+    /dictation\.availability === 'unavailable'[\s\S]{0,120}dictationUnavailable/,
+    'the disabled dictate control does not say why it is disabled',
+  );
+  assert.match(composer, /title=\{[\s\S]{0,80}dictationUnavailable/);
 });

@@ -1185,8 +1185,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 aria-label={dictation.recording ? 'Stop dictating' : 'Hold to dictate'}
                 aria-description={
                   dictation.error ||
-                  'Hold the button and speak. The words appear in the draft and nothing is sent.'
+                  (dictation.availability === 'unavailable'
+                    ? dictationUnavailable
+                    : 'Hold the button and speak. The words appear in the draft and nothing is sent.')
                 }
+                // The reason a disabled control is disabled has to be somewhere a person meets it.
+                title={dictation.availability === 'unavailable' ? dictationUnavailable : undefined}
                 aria-pressed={dictation.recording}
                 disabled={!active || !dictation.available || hasRecording || sendingAudio}
                 onPointerDown={(event) => {
