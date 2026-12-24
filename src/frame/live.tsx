@@ -87,7 +87,16 @@ export function LiveMachinePanel({
 }
 
 /** The screen itself: the same live frames the browser page shows, read here. */
-function FrameScreen({ browserId, onFail }: { browserId: string; onFail(): void }) {
+export function FrameScreen({
+  browserId,
+  onFail,
+  onPointer,
+}: {
+  browserId: string;
+  onFail(): void;
+  /** Called the first time the stream places a pointer, so a panel can stop saying it has none. */
+  onPointer?(): void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const pointer = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState('');
@@ -105,6 +114,7 @@ function FrameScreen({ browserId, onFail }: { browserId: string; onFail(): void 
       node.style.left = `${point.x * 100}%`;
       node.style.top = `${point.y * 100}%`;
       node.hidden = false;
+      onPointer?.();
     };
     // The step in the snapshot's own words: the role, the name, and the id the model used.
     const named = (event: LiveBrowserEvent) => {
@@ -169,11 +179,16 @@ function FrameScreen({ browserId, onFail }: { browserId: string; onFail(): void 
     };
     void (async () => {
       try {
-        const response = await fetch('/api/browser/live', {
-          cache: 'no-store',
-          credentials: 'same-origin',
-          signal: controller.signal,
-        });
+        // One stream per panel: a numbered panel watches its own machine, not whichever one
+        // the thread happens to be on.
+        const response = await fetch(
+          `/api/browser/live?browserId=${encodeURIComponent(browserId)}`,
+          {
+            cache: 'no-store',
+            credentials: 'same-origin',
+            signal: controller.signal,
+          },
+        );
         if (!response.ok || !response.body) return fail.current();
         const reader = response.body.getReader();
         const messages = new LiveMessageReader();
