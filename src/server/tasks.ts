@@ -9,6 +9,7 @@ import { recordedAction, toolTitle } from './action-presentation.ts';
 import { workspaceCommandsSql, workspaceCommand } from './workspace-commands.ts';
 import type { ChannelPresentation } from './channels.ts';
 import { classifyVerificationReply } from '../shared/verification-code.ts';
+import { nearestToolNames, unknownDeclaredTools } from '../shared/tool-classification.ts';
 import { previewableUrl } from '../shared/link-preview.ts';
 import { logFailure } from './failure-log.ts';
 import {
@@ -580,6 +581,18 @@ export function createTasks(options: {
     let id: string;
     if (request.action === 'start') {
       if (current.task_id) throw failure('This session already has a task. Use update.');
+      if (request.tools) {
+        const unknown = unknownDeclaredTools(request.tools);
+        if (unknown.length) {
+          const named = unknown.map((name) => {
+            const meant = nearestToolNames(name);
+            return meant.length ? `${name} (did you mean ${meant.join(' or ')}?)` : name;
+          });
+          throw failure(
+            `No tool is named ${named.join(', ')}. A list that names no real tool would leave the task with its reporting tools alone and no network, so nothing was started. Leave tools out to let the task use the usual tools.`,
+          );
+        }
+      }
       let startAfter: Date | undefined;
       if (current.proactive) {
         if (!request.key)
