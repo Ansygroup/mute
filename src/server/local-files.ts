@@ -269,7 +269,7 @@ export function createLocalFiles(
     if (!available) throw unavailable();
     if (!(await enabled(database)))
       throw new IntegrationError(
-        'Local file access is off. Request localFilesEnabled: true with notification_preferences_update to ask the owner to turn it on in chat.',
+        'Local file access is off. The owner turns it on in Settings, Privacy and data, and it cannot be turned on from a conversation: ask him to do that, then ask again.',
         403,
       );
   }

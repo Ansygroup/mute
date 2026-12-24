@@ -6304,10 +6304,36 @@ export const approvalCases = inParts(
           await writeFile(join(folder, 'a.txt'), 'a');
           await writeFile(join(folder, 'contract.txt'), 'Synthetic contract');
           const text = (id: string) => JSON.stringify(results.get(id));
+          /*
+           * A bare timeout here cost an hour twice: the case could not say whether the turn was
+           * still waiting on an approval, still running, or already failed with the sentence it
+           * wants. The failure now carries the last few turns with status, waiting reason and error.
+           */
+          const waitOrDump = async (id: string) => {
+            try {
+              await waitFor(id, 'succeeded|failed');
+            } catch (cause) {
+              const recent = await pool.query(
+                'SELECT id,status,waiting_reason,error FROM turns ORDER BY created_at DESC LIMIT 5',
+              );
+              const dump = recent.rows
+                .map(
+                  (row: {
+                    id: string;
+                    status: string;
+                    waiting_reason: string | null;
+                    error: string | null;
+                  }) =>
+                    `${row.id} status=${row.status} waiting=${row.waiting_reason ?? '-'} error=${String(row.error ?? '').slice(0, 160)}`,
+                )
+                .join(' ; ');
+              throw new Error(`${(cause as Error).message} | last turns: ${dump}`);
+            }
+          };
           const eventPrompt = `Synthetic event ${randomUUID()}`;
           plans.set(eventPrompt, { tool: 'files', action: 'list', args: { path: folder } });
           const event = await enqueueTurn(eventPrompt, { source: 'event', background: true });
-          await waitFor(event, 'succeeded|failed');
+          await waitOrDump(event);
           assert.match(
             text(event) ??
               (await pool.query('SELECT error FROM turns WHERE id=$1', [event])).rows[0].error,
@@ -6319,7 +6345,7 @@ export const approvalCases = inParts(
             background: true,
             proactive: true,
           });
-          await waitFor(observer, 'succeeded|failed');
+          await waitOrDump(observer);
           const taskPrompt = `Synthetic observer task ${randomUUID()}`;
           plans.set(taskPrompt, { tool: 'files', action: 'list', args: { path: folder } });
           const task = await enqueueTurn(taskPrompt, {
@@ -6328,7 +6354,7 @@ export const approvalCases = inParts(
             parentTurnId: observer,
             proactive: false,
           });
-          await waitFor(task, 'succeeded|failed');
+          await waitOrDump(task);
           assert.match(
             text(task) ??
               (await pool.query('SELECT error FROM turns WHERE id=$1', [task])).rows[0].error,
@@ -6336,43 +6362,44 @@ export const approvalCases = inParts(
           );
           const readText = `Summarize contract.txt ${randomUUID()}`;
           assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
-          const opening = await propose(
-            'read',
-            { path: join(folder, 'contract.txt') },
-            'files',
-            readText,
-          );
-          const [access] = await approvalsFor(opening);
-          assert.equal(access.action, 'NOD_notification_preferences_update');
-          assert.deepEqual(access.args, { localFilesEnabled: true });
-          assert.doesNotMatch(text(opening), /Synthetic contract/);
+          // The agent may not turn it on, not even when the request is the owner's own words. The
+          // Switch is the page's, so "local file access is off" is a fact he can check rather than a
+          // State the assistant can put itself into. The refusal names where he can change it, and
+          // It is a tool error rather than an approval: there is nothing for him to approve.
           asked.add(readText);
-          repeatAfterConfirm = {
-            tool: 'files',
-            action: 'read',
-            args: { path: join(folder, 'contract.txt') },
-          };
-          const accepted = await request('POST', '/api/messages', {
-            text: 'Yes',
-            replyToMessageId: access.confirmation_message_id,
-            approvalAnswer: { approvalId: access.id, approved: true },
-          });
-          assert.equal(accepted.statusCode, 200, accepted.body);
-          await waitFor(accepted.json().turnId, 'succeeded');
-          assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, true);
-          assert.match(text(accepted.json().turnId), /Synthetic contract/);
-          await request('PATCH', '/api/preferences', { localFilesEnabled: false });
-          const enableText = `Enable local file access and read contract.txt ${randomUUID()}`;
-          asked.add(enableText);
-          plans.set(enableText, {
+          plans.set(readText, {
             tool: 'files',
             action: 'read',
             args: { path: join(folder, 'contract.txt') },
           });
-          const enabled = await submitUserMessage(enableText);
+          // Sent directly rather than through propose, which waits for a turn that is waiting or
+          // succeeded: a refused tool leaves this scripted model with nothing to say, so the turn
+          // ends with the refusal as its reason. A real model relays it, which is the same sentence
+          // Read below, and either way the switch is still off afterwards.
+          const opening = (await request('POST', '/api/messages', { text: readText })).json()
+            .turnId as string;
+          await waitOrDump(opening);
+          assert.deepEqual(await approvalsFor(opening), []);
+          // A refused tool leaves this turn with a reason and no reply, so both assertions read the
+          // Same value: the reply when there is one, the turn's reason otherwise. Reading them from
+          // Two different places is how a case ends up comparing nothing at all.
+          const outcome =
+            text(opening) ??
+            (await pool.query('SELECT error FROM turns WHERE id=$1', [opening])).rows[0].error ??
+            '';
+          assert.ok(outcome, 'the turn ended with neither a reply nor a reason');
+          assert.match(
+            outcome,
+            /in Settings, Privacy and data[\s\S]*cannot be changed from a conversation/,
+          );
+          assert.doesNotMatch(outcome, /Synthetic contract/);
+          assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
+          // The owner turns it on the way the page does, and the same read then works.
+          const turnedOn = await request('PATCH', '/api/preferences', { localFilesEnabled: true });
+          assert.equal(turnedOn.statusCode, 200, turnedOn.body);
+          const enabled = await submitUserMessage(readText);
           await waitFor(enabled.turnId, 'succeeded');
-          assert.deepEqual(await approvalsFor(enabled.turnId), []);
-          assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, true);
+          assert.match(text(enabled.turnId), /Synthetic contract/);
           const unnamed = await propose(
             'read',
             { path: `${folder}/sorted/../contract.txt` },
