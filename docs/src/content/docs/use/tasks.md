@@ -9,7 +9,7 @@ In chat, a chip under Mute's message and one tasks line at the end of the chat s
 
 Mute keeps quick answers, simple lookups such as flight searches, status questions and short work in your connected apps, such as reading, drafting, sending, forwarding or deleting a few emails, in chat. It starts a saved task for substantial work, including multi-step work it can finish in one sitting, such as research across sources, checked comparisons or report creation, and for an outside wait, such as a person, a reply or an action elsewhere, or work you ask it to track. You never pick an execution mode: Mute starts the task itself and lets it finish the assigned work.
 
-| You write                              | What Mute does                    |
+| You write                              | What Mute does                   |
 | -------------------------------------- | -------------------------------- |
 | "What time is my next meeting?"        | Answers in chat.                 |
 | "Compare hotels in Copenhagen."        | Starts task A.                   |
@@ -31,15 +31,15 @@ Select **Rules** to ask Mute in chat to show the rules that apply to every task.
 
 ## What a card shows
 
-| Part           | What it tells you                                                                 |
-| -------------- | --------------------------------------------------------------------------------- |
-| Title          | The task in a few words                                                           |
-| Status         | Where the task stands, such as **Working** or **Needs you**                       |
+| Part           | What it tells you                                                                  |
+| -------------- | ---------------------------------------------------------------------------------- |
+| Title          | The task in a few words                                                            |
+| Status         | Where the task stands, such as **Working** or **Needs you**                        |
 | Now line       | What Mute is doing, with the website it's working in, or the question it asked you |
 | **Waiting on** | Who Mute is waiting for, and how, such as an email reply                           |
 | **Next check** | When Mute will look again                                                          |
-| **Done when**  | What finished looks like                                                          |
-| **Model**      | The model the task uses. Select **Change** to give this task its own model        |
+| **Done when**  | What finished looks like                                                           |
+| **Model**      | The model the task uses. Select **Change** to give this task its own model         |
 
 When Mute starts a task, a chip under its message says **Task started** with the task's title. The chip follows the task's [status](#statuses), such as **Needs you**, **Finishing**, **Task done**, **Task failed** or **Task stopped**. Select it while the task is active to open the task or, once it's done and has an answer, to jump to that answer. A task that is waiting, checking back, failed or finished keeps its chip in chat, and its card with every control is on **Scheduled**.
 
@@ -99,7 +99,7 @@ Mute previews Markdown files up to 4 MB. For a larger file, select **Download**.
 
 ![A task result open in the panel next to the chat, showing a Markdown document with a comparison table and assumptions.](../../../assets/screens/task-sessions-document.png)
 
-On **Scheduled**, the card of a task that is done has **Schedule task**, which turns the same work into a [schedule](/use/schedules/). Open [Usage](/use/spending/) to review the task's cost and recorded app actions.
+On **Scheduled**, the card of a task that is done has **Schedule task**, which turns the same work into a [schedule](/use/schedules/). Open [Usage](/use/spending/) to review the task's cost and recorded app actions. You can also ask Mute what a task cost, and it reports each worker's turns, time, tokens by kind (input, cache read, cache write, output) and cost.
 
 ## Use tasks on mobile
 
@@ -128,16 +128,16 @@ Telegram, WhatsApp and web use the same task record and saved session. Task comm
 
 ## Statuses
 
-| Status            | Meaning                                                              |
-| ----------------- | -------------------------------------------------------------------- |
-| **Queued**        | The task is waiting for its session to run.                          |
-| **Failed**        | The run failed. Reply to its message to continue.                    |
+| Status            | Meaning                                                               |
+| ----------------- | --------------------------------------------------------------------- |
+| **Queued**        | The task is waiting for its session to run.                           |
+| **Failed**        | The run failed. Reply to its message to continue.                     |
 | **Working**       | Mute is on it right now.                                              |
 | **Needs you**     | Mute asked you a question or needs an approval. Reply to its message. |
 | **Waiting**       | Mute is waiting on someone else.                                      |
 | **Checking back** | Mute has a check planned and resumes the task at that time.           |
-| **Done**          | Finished, with the result on the card.                               |
-| **Stopped**       | Closed before it finished.                                           |
+| **Done**          | Finished, with the result on the card.                                |
+| **Stopped**       | Closed before it finished.                                            |
 
 ```mermaid
 stateDiagram-v2
