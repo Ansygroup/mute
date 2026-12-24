@@ -72,11 +72,20 @@ test('a question is not a yes', () => {
     assert.equal(consentFrom({ heard: [heard], listening: true }), 'said-other');
 });
 
+/** A microphone that answers the way a build that can hear does, and has nothing to fetch. */
+function hearing(): Pick<Hear, 'status' | 'input' | 'prepare'> {
+  return {
+    status: async () => 'yes' as const,
+    input: async () => ({ state: 'ready' as const }),
+    prepare: async () => undefined,
+  };
+}
+
 /** A microphone whose last line lands while stop() is awaited, the way the real one does. */
 function hearThatSpeaksOnStop(line: string, heard: string[]): Hear {
   let emit: (text: string) => void = () => {};
   return {
-    status: async () => true,
+    ...hearing(),
     start: async (onLine) => {
       emit = onLine;
     },
@@ -103,7 +112,7 @@ test('a spoken yes that lands while stop() is awaited still approves', async () 
 test('a microphone that fails on release sends nothing and reports the failure', async () => {
   const heard: string[] = [];
   const blocked = {
-    status: async () => true,
+    ...hearing(),
     start: async () => undefined,
     stop: async () => {
       throw Object.assign(new Error('blocked'), { name: 'NotAllowedError' });
@@ -137,7 +146,7 @@ for (const row of rows)
   test(`the consent table: ${row.hold}`, async () => {
     const heard: string[] = [];
     const hear = {
-      status: async () => true,
+      ...hearing(),
       start: async () => undefined,
       stop: async () => {
         if (row.said) heard.push(row.said);
