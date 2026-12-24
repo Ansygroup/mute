@@ -112,7 +112,7 @@ export async function downloadVerified(
         ...(start > 0 ? { range: `bytes=${start}-` } : {}),
       },
     });
-  } catch (error) {
+  } catch {
     throw new LocalModelDownloadError(
       `Mute could not reach the server that hosts its model${start ? `, with ${gib(start)} GB already downloaded` : ''}. Check the connection, then try again; the download resumes where it stopped.`,
     );
@@ -147,7 +147,7 @@ export async function downloadVerified(
       if (received > job.bytes) break;
       options.onProgress?.(received, job.bytes);
     }
-  } catch (error) {
+  } catch {
     // The partial file stays, so the next attempt continues from here rather than from zero.
     throw new LocalModelDownloadError(
       `Mute's model download stopped at ${gib(received)} of ${gib(job.bytes)} GB. Try again and it resumes from there.`,

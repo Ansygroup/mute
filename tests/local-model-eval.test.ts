@@ -112,7 +112,7 @@ test('the request carries the tools and the instruction, and the run reports its
     request.on('data', (chunk: Buffer) => chunks.push(chunk));
     request.on('end', () => {
       seen.push(JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>);
-      const asked = (seen.at(-1)?.messages as Array<{ content: string }>)[1].content;
+      const asked = (seen.at(-1)!.messages as Array<{ content: string }>)[1].content;
       response.setHeader('content-type', 'application/json');
       response.end(
         JSON.stringify(
