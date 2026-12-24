@@ -23,10 +23,12 @@ function lateness(run: ScheduleRunPresentation) {
 
 function skippedText(run: ScheduleRunPresentation) {
   const stopped = run.skipped.filter((skip) => skip.reason === 'stopped').length;
-  const paused = run.skipped.length - stopped;
+  const paused = run.skipped.filter((skip) => skip.reason === 'paused').length;
+  const running = run.skipped.filter((skip) => skip.reason === 'running').length;
   return [
     stopped ? `${runs(stopped)} skipped while Mute was off or this computer was asleep.` : '',
     paused ? `${runs(paused)} skipped while the model was paused after failed requests.` : '',
+    running ? `${runs(running)} skipped while the previous run was still going.` : '',
   ]
     .filter(Boolean)
     .join(' ');
