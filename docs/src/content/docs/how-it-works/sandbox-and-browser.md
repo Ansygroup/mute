@@ -41,6 +41,8 @@ flowchart LR
 | Browser profiles      | Through the bridge               | No                        | No                        | Yes                                              |
 | Internet              | Yes                              | Yes, see the limits below | Yes, with the same limits | Public addresses only, signed-in pages included. |
 
+A delegated coding task reaches the internet through the workspace container's network, not through the task's tool list; the tool list decides what the task's own commands may reach.
+
 ## The workspace container
 
 Pi's native tools (`read`, `bash`, `edit` and `write`) run inside the workspace through `WorkspaceSession.exec`. Each thread works in `/workspace/<thread ID>`. A source install mounts `MUTE_DATA_ROOT/workspaces`; self-hosted and desktop runtimes use a persistent workspace volume. `/home/node` is a separate volume, so tools Pi installs persist.
