@@ -350,6 +350,12 @@ export async function openBrowser({
     ),
   );
   cdp.on('Log.entryAdded', (params) => say(`${params.entry?.level}: ${params.entry?.text ?? ''}`));
+  // A dialog stops the page and stops every command sent to it, so a navigation that meets one
+  // Hangs until the driver gives up rather than reporting what it met.
+  cdp.on('Page.javascriptDialogOpening', (params) => {
+    say(`dialog: ${params.type}: ${params.message ?? ''}`);
+    void send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+  });
   cdp.on('Network.requestWillBeSent', (params) =>
     requests.set(params.requestId, {
       method: params.request.method,
@@ -366,6 +372,22 @@ export async function openBrowser({
     const entry = requests.get(params.requestId);
     if (entry) entry.failure = params.errorText;
   });
+  // What is in flight right now, from the driver's own bookkeeping rather than from the page: a
+  // Snapshot taken through the page would hang on the same blocked renderer the navigation met.
+  const inFlight = () => {
+    const pending = [...requests.values()].filter(
+      (entry) => entry.status === undefined && entry.failure === undefined,
+    );
+    return {
+      count: pending.length,
+      total: requests.size,
+      urls: pending.slice(0, 40).map((entry) => redact(entry.url).slice(0, 120)),
+    };
+  };
+  // A navigation is measured at both ends: the moment it is issued and the moment it gives up.
+  // The same requests pending at both ends never left; pending at the start and gone at the end
+  // Means they arrived late, which is a slow page rather than a stuck one.
+  let navigation = null;
   await send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
@@ -575,6 +597,16 @@ export async function openBrowser({
       step: await ask("document.querySelector('.ob')?.dataset.step ?? ''"),
       html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
       console: spoken.slice(-25),
+      // A request queued for a connection is still a request the browser knows about, and the
+      // Count with neither a status nor a failure is the number in flight when the run stopped.
+      inFlight: [...requests.values()].filter(
+        (entry) => entry.status === undefined && entry.failure === undefined,
+      ).length,
+      inFlightUrls: [...requests.values()]
+        .filter((entry) => entry.status === undefined && entry.failure === undefined)
+        .map((entry) => redact(entry.url).slice(0, 120)),
+      totalRequests: requests.size,
+      navigation,
       network: [...requests.values()].slice(-25).map((entry) => ({
         method: entry.method,
         url: redact(entry.url).slice(0, 200),
@@ -586,11 +618,21 @@ export async function openBrowser({
 
   return {
     async navigate(url) {
-      await send('Page.navigate', { url });
+      navigation = { url: redact(url), atIssue: inFlight(), atEnd: undefined };
+      try {
+        await send('Page.navigate', { url });
+      } catch (error) {
+        navigation.atEnd = inFlight();
+        throw error;
+      }
       for (let attempt = 0; attempt < 150; attempt++) {
-        if (await evaluate("document.readyState === 'complete'")) return;
+        if (await evaluate("document.readyState === 'complete'")) {
+          navigation.atEnd = inFlight();
+          return;
+        }
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
+      navigation.atEnd = inFlight();
       throw new Error(`the page never finished loading: ${redact(url)}`);
     },
     evaluate,

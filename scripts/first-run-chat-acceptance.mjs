@@ -52,6 +52,7 @@ const record = (step, detail) => {
   console.log(JSON.stringify({ step, ...detail }));
 };
 
+let failure;
 try {
   await browser.navigate(`${origin}/#access=${key}`);
 
@@ -352,7 +353,22 @@ try {
     throw new Error(
       `turn${notAnswers.length === 1 ? '' : 's'} ${notAnswers.map((entry) => entry.turn).join(', ')} did not answer the greeting: ${notAnswers.map((entry) => `turn ${entry.turn} ${entry.why}`).join('; ')}`,
     );
+} catch (cause) {
+  failure = cause;
+  throw cause;
 } finally {
+  // A failed run is the one whose evidence matters most, and the last version threw on the way to
+  // The next page and wrote nothing about what the page was doing when it stopped. So a failure
+  // Takes a picture of the screen it stopped on and keeps the console lines and the requests the
+  // Driver collected, redacted the same way everything else here is.
+  if (failure) {
+    try {
+      await browser.shot('99-stopped-here.png');
+      steps.push({ step: 'diagnostics', ...(await browser.diagnostics()) });
+    } catch (cause) {
+      steps.push({ step: 'diagnostics-failed', error: String(cause) });
+    }
+  }
   browser.close();
   const report = JSON.stringify({ steps }, null, 2);
   if (report.includes(key) || report.includes(encoded))
