@@ -580,3 +580,21 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* What Mute just did, in the snapshot's own words, on the screen it did it on: the role,
+   the name and the id, so the person watching reads the same element the model used. */
+.frame-note {
+  position: absolute;
+  left: var(--space-2);
+  bottom: var(--space-2);
+  max-width: calc(100% - var(--space-4));
+  margin: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--foreground) 80%, transparent);
+  color: var(--background);
+  font-size: var(--type-11);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
