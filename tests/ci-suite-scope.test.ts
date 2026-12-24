@@ -9,11 +9,34 @@ const graph = importersOf(process.cwd());
 // These run against this repository's own tree, because the question they answer is what this suite
 // would have done with a real diff. A fixture would answer a question about the fixture.
 
-test('a workflow-only change runs no suite at all', () => {
-  const verdict = suiteScope(['.github/workflows/gates.yml'], process.cwd(), graph);
-  assert.equal(verdict.shard, 'skip');
-  assert.equal(verdict.live, 'skip');
-  assert.equal(verdict.voice, 'skip');
+test('a workflow-only change runs every suite', () => {
+  // The machinery that decides what runs is not covered by any test, so a change to it is made
+  // expensive and visible rather than free: every suite runs, whatever the file.
+  for (const path of ['.github/workflows/gates.yml', '.github/workflows/format.yml']) {
+    const verdict = suiteScope([path], process.cwd(), graph);
+    for (const job of ['shard', 'live', 'voice', 'extras'] as const)
+      assert.equal(verdict[job], 'run', `${path} should run ${job}`);
+    assert.match(verdict.reason, /machinery that decides what runs/);
+  }
+});
+
+test('a change under .github/actions runs no suite', () => {
+  // Nothing references it, so it stays inert rather than joining the workflows above.
+  const verdict = suiteScope(['.github/actions/thing/action.yml'], process.cwd(), graph);
+  for (const job of ['shard', 'live', 'voice', 'extras'] as const) assert.equal(verdict[job], 'skip');
+});
+
+test("a change to the selector runs the selector's own test", () => {
+  // It lived under scripts/, where nothing collects tests, so this change used to skip every job.
+  const verdict = suiteScope(['scripts/ci-suite-scope.ts'], process.cwd(), graph);
+  assert.equal(verdict.shard, 'files');
+  assert.deepEqual(verdict.selected, ['tests/ci-suite-scope.test.ts']);
+});
+
+test('a change the eval harness imports runs the extras suite', () => {
+  const verdict = suiteScope(['src/runtime/index.ts'], process.cwd(), graph);
+  assert.equal(verdict.extras, 'run');
+  assert.ok(verdict.selected.some((file) => file.startsWith('evals/tests/')));
 });
 
 test('a change to a script one test imports runs that test and nothing else', () => {
