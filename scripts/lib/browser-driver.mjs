@@ -701,6 +701,40 @@ export async function openBrowser({
       if (found) return found;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
+    /*
+     * This failure has two very different causes and the message cannot tell them apart: the composer
+     * is not open, or the page is in a state where a composer cannot open. Measured 2026-12-24: this
+     * throw fired 65.5s after a reply was painted, with the composer plainly open in the screenshot,
+     * the circle reading "Working. Hold the circle to stop it." and the pill reading "Reconnecting...".
+     * Dump what separates them before throwing, so the next run answers it instead of repeating it.
+     */
+    let state;
+    try {
+      state = await evaluate(`(() => {
+        const boxOf = (node) => {
+          const box = node.getBoundingClientRect();
+          return [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)];
+        };
+        const text = (node) => (node?.textContent ?? '').replace(/\\s+/g, ' ').trim().slice(0, 120);
+        const editors = [...document.querySelectorAll('[contenteditable="true"]')];
+        const areas = [...document.querySelectorAll('textarea')];
+        const circle = document.querySelector('.composer-circle');
+        const pills = [...document.querySelectorAll('body *')]
+          .filter((node) => node.children.length === 0 && /reconnect|offline|disconnected/i.test(node.textContent ?? ''))
+          .map(text);
+        return {
+          circle: circle ? { text: text(circle), box: boxOf(circle) } : null,
+          editors: editors.map((node) => ({ box: boxOf(node), ariaDisabled: node.getAttribute('aria-disabled'), editable: node.isContentEditable })),
+          areas: areas.map((node) => ({ box: boxOf(node), disabled: node.disabled, readOnly: node.readOnly })),
+          pills,
+          working: /working|stop it/i.test(document.body.innerText ?? ''),
+          active: document.activeElement ? document.activeElement.tagName + '.' + String(document.activeElement.className ?? '') : null,
+        };
+      })()`);
+    } catch (error) {
+      state = { error: String(error && error.message ? error.message : error) };
+    }
+    console.log(JSON.stringify({ step: 'composer-unopened', ...state }));
     throw new Error('the composer circle opened no editor to type into');
   }
 
