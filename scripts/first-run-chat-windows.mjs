@@ -35,6 +35,15 @@ const prepareDeadlineMs = Number(process.env.FIRST_RUN_PREPARE_DEADLINE_MS ?? 60
 // A capture run also sits five minutes on an idle app and then starts it a second time, so its
 // budget is the drive's plus those. Everything else keeps the twenty minutes it always had.
 const captureRun = process.env.FIRST_RUN_CAPTURE === '1';
+// The keyed drive step used to pull and unpack a 3 GB runtime and then sit five minutes on an idle
+// app, all inside the step that answers the one question it exists for. On a 2-core hosted runner
+// that is the heaviest thing in the run, and it died there (run 51623458703, "the hosted runner lost
+// communication with the server"). Three modes share this script instead:
+//   prepare - pull and unpack the runtime, then quit, so the measured step does not compete with it
+//   drive   - the keyed turn and its frames, assuming the runtime is already on disk
+//   idle    - the idle footprint, which needs no key and runs on its own dispatch
+const mode = process.env.FIRST_RUN_MODE ?? 'drive';
+const runtimeAlreadyPrepared = process.env.FIRST_RUN_RUNTIME_PREPARED === '1';
 const totalBudgetMs = Number(
   process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? (captureRun ? 2_700_000 : 1_200_000),
 );
@@ -330,10 +339,17 @@ async function waitForRuntimePrepared() {
     if (runtimePrepared.test(log)) return { ready: true };
     const failure = runtimeFailed.exec(log);
     if (failure) return { ready: false, why: failure[0] };
-    if (Date.now() - started >= prepareDeadlineMs)
+    // A step before this one prepares the runtime, so this wait checks that it happened rather than
+    // waiting on a download. A minute is enough to see the marker, and a failure names which half.
+    const deadline = runtimeAlreadyPrepared
+      ? Math.min(prepareDeadlineMs, 60_000)
+      : prepareDeadlineMs;
+    if (Date.now() - started >= deadline)
       return {
         ready: false,
-        why: `the app never logged "Local runtime prepared." within ${prepareDeadlineMs}ms`,
+        why: runtimeAlreadyPrepared
+          ? `the runtime was supposed to be prepared by the step before this one and the app has not logged "Local runtime prepared." within ${deadline}ms`
+          : `the app never logged "Local runtime prepared." within ${deadline}ms`,
       };
     if (Date.now() - reported > 15_000) {
       reported = Date.now();
@@ -369,6 +385,57 @@ say(`the debugging port answered on ${port}`);
 const runtime = await waitForRuntimePrepared();
 if (!runtime.ready) fail(`${runtime.why}; app log: ${appLogTail()}`);
 say('the app says its runtime is prepared, so its window can be walked');
+
+if (mode === 'prepare') {
+  // The runtime is on disk now. Quitting here is the whole point: the next step starts an app whose
+  // runtime is already unpacked, so the run that answers the question is not competing with 3 GB.
+  say(`runtime prepared in ${Date.now() - launchedAt}ms; this mode measures nothing else`);
+  writeFileSync(
+    path.join(outDir, 'prepare.json'),
+    `${JSON.stringify(
+      {
+        tag: process.env.TAG ?? '',
+        at: new Date().toISOString(),
+        installer: process.env.MUTE_APPLICATION ?? '',
+        runtimePreparedMs: runtimePreparedAt() ? runtimePreparedAt() - launchedAt : null,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  try {
+    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+  } catch {
+    // The receipt is the deliverable; the log is the explanation.
+  }
+  app.kill('SIGKILL');
+  clearTimeout(watchdog);
+  process.exit(0);
+}
+
+if (mode === 'idle') {
+  // What sitting open costs. It needs no key and no turn, which is why it is not in the keyed job.
+  say('idle mode: leaving the app alone for five minutes, then sampling what it costs');
+  await wait(300_000);
+  const idle = await idleFootprint();
+  writeFileSync(
+    path.join(outDir, 'idle.json'),
+    `${JSON.stringify({ tag: process.env.TAG ?? '', at: new Date().toISOString(), idle }, null, 2)}\n`,
+  );
+  say(
+    `idle: app ${idle.totalWorkingSetMb}MB across ${idle.processes.length} processes; guest ${
+      idle.guest ? `${idle.guest.usedMb}MB used of ${idle.guest.totalMb}MB` : 'not measured'
+    }`,
+  );
+  try {
+    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+  } catch {
+    // The receipt is the deliverable; the log is the explanation.
+  }
+  app.kill('SIGKILL');
+  clearTimeout(watchdog);
+  process.exit(0);
+}
 
 let browser;
 try {
@@ -790,16 +857,9 @@ try {
       warm: null,
       idle: null,
     };
-    say('waiting five minutes on an idle app before sampling what it costs');
-    await wait(300_000);
-    receipt.idle = await idleFootprint();
-    say(
-      `idle: app ${receipt.idle.totalWorkingSetMb}MB across ${receipt.idle.processes.length} processes; guest ${
-        receipt.idle.guest
-          ? `${receipt.idle.guest.usedMb}MB used of ${receipt.idle.guest.totalMb}MB`
-          : 'not measured'
-      }`,
-    );
+    // The idle sample used to run here: five minutes holding a prepared runtime open inside the step
+    // that answers the keyed question. It needs no key, so it is `FIRST_RUN_MODE=idle` on its own
+    // dispatch, and this receipt carries `idle: null` rather than a number nobody waited for.
     receipt.warm = await warmStart();
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
     writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
@@ -811,9 +871,7 @@ try {
     say(
       `receipt: cold ${receipt.cold.spawnToDebugPortMs ?? '?'}ms to a window, ${
         receipt.cold.runtimePreparedMs ?? '?'
-      }ms to a prepared runtime; warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
-        receipt.idle.totalWorkingSetMb
-      }MB`,
+      }ms to a prepared runtime; warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms`,
     );
   }
   // The capture stage quits the app for the warm start, so the session is already dead here on a
