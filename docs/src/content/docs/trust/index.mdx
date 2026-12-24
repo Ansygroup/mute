@@ -66,13 +66,13 @@ flowchart LR
   site -- result, secrets masked --> model
 ```
 
-|                  | Trust                                                   | Vault                                                  |
-| ---------------- | ------------------------------------------------------- | ------------------------------------------------------ |
-| Protects         | Actions in your connected apps                          | Saved logins, verification codes and cards             |
-| Checks           | The action and its arguments as Mute sends them          | The task, the saved account and the exact website      |
+|                  | Trust                                                   | Vault                                                   |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------- |
+| Protects         | Actions in your connected apps                          | Saved logins, verification codes and cards              |
+| Checks           | The action and its arguments as Mute sends them         | The task, the saved account and the exact website       |
 | Asks you when    | Your words don't cover an action beyond a read or draft | Mute wants an account you haven't allowed for this task |
-| The model sees   | The action and its result                               | Account names and status, never the secret             |
-| You review it in | The confirmation in chat and **Usage**                  | **Usage**                                              |
+| The model sees   | The action and its result                               | Account names and status, never the secret              |
+| You review it in | The confirmation in chat and **Usage**                  | **Usage**                                               |
 
 ## Three rules behind everything
 
@@ -92,14 +92,14 @@ flowchart LR
 
 ## What Mute does in common cases
 
-| You ask Mute to                                         | What happens                                                                                                                                                                                                                                                                        |
+| You ask Mute to                                        | What happens                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Read your calendar or inbox                            | It runs.                                                                                                                                                                                                                                                                            |
 | Draft a reply                                          | It runs.                                                                                                                                                                                                                                                                            |
-| Add an event, send an email or delete files            | A review checks it matches your request, then it runs. If it doesn't match, Mute asks.                                                                                                                                                                                               |
-| Email a recipient you didn't ask it to contact         | The review finds no permission for that recipient, so Mute asks.                                                                                                                                                                                                                     |
+| Add an event, send an email or delete files            | A review checks it matches your request, then it runs. If it doesn't match, Mute asks.                                                                                                                                                                                              |
+| Email a recipient you didn't ask it to contact         | The review finds no permission for that recipient, so Mute asks.                                                                                                                                                                                                                    |
 | Sign in to a site with a saved login                   | Vault checks the account and website, then fills in the password privately.                                                                                                                                                                                                         |
-| Pay at a checkout                                      | You approve that one payment with your card's security code, which Mute never saves.                                                                                                                                                                                                 |
+| Pay at a checkout                                      | You approve that one payment with your card's security code, which Mute never saves.                                                                                                                                                                                                |
 | Do something while it reacts to a new email on its own | It does what you told it to do on its own, such as forwarding Ana's invoices to accounting@acme.com, unless a rule says to ask first. Anything else waits for you unless a rule allows it. Separately, it reads your apps and can nudge you about work it prepared, without acting. |
 
 :::note[Asked once]
@@ -126,3 +126,4 @@ Mute doesn't add its own confirmation on top of these checks, which ask you when
 - [Your data and privacy](/trust/privacy/): where your assistant stores data and what it sends to other services.
 - [Conversation traces](/trust/conversation-traces/): what the optional traces contain, what Mute removes first, and how their IDs link to usage data.
 - [Security model and limits](/trust/security-model/): the exact boundaries, and what they don't cover.
+- [What isolation covers](/trust/isolation/): the sandbox guarantees, what they assume, and where they stop.
