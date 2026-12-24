@@ -76,20 +76,26 @@ is not treated as a page navigation and both the deep link and the chat link bre
 
 ## The primitives
 
-| Primitive                | What it is                                           | What it replaces                                         |
-| ------------------------ | ---------------------------------------------------- | -------------------------------------------------------- |
-| `Voice` (in `shell.tsx`) | The circle, the transcript, and the one composer     | The composer, the send button, the mic button            |
-| `Say`                    | A message, yours or Mute's                           | The message bubble with avatar, name and timestamp       |
-| `Steps`                  | The work, as lines that appear as they start         | The progress bar, the task card, the plan list           |
-| `Line` / `Lines`         | One row in any list                                  | Table rows, cards, tiles, chips                          |
-| `Live`                   | One machine: a screen, a pointer, one line above     | The browser panel, the screenshot card, the handoff pill |
-| `Ask`                    | The gate: question, what it touches, hold to say yes | The approval card with Allow and Deny                    |
-| `Empty`                  | A page with nothing in it yet                        | The empty-state illustration, the tour, the arrows       |
-| `Quiet`                  | Loading, reconnecting, failed                        | The spinner, the error dialog, the toast                 |
+| Primitive                | What it is                                                                                                  | What it replaces                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `Voice` (in `shell.tsx`) | The circle, the transcript, and the one composer                                                            | The composer, the send button, the mic button            |
+| `Say`                    | A message, yours or Mute's                                                                                  | The message bubble with avatar, name and timestamp       |
+| `Steps`                  | The work, as lines that appear as they start                                                                | The progress bar, the task card, the plan list           |
+| `Line` / `Lines`         | One row in any list                                                                                         | Table rows, cards, tiles, chips                          |
+| `Live`                   | One machine: a screen, a pointer, one line above                                                            | The browser panel, the screenshot card, the handoff pill |
+| `Ask`                    | The gate: question, what it touches, hold to say yes; answered, it stays as one line saying where it got to | The approval card with Allow and Deny                    |
+| `Empty`                  | A page with nothing in it yet                                                                               | The empty-state illustration, the tour, the arrows       |
+| `Quiet`                  | Loading, reconnecting, failed                                                                               | The spinner, the error dialog, the toast                 |
 
 Seven plus the voice. The list is short on purpose: every primitive is a thing a page cannot change,
 so the list is the frame's whole surface area. A panel is deliberately absent: there is no panel, and
 a page that wants one uses `Lines` under a group heading.
+
+A choice card is `Lines` of `Line`s, not a shape of its own: a row is the only shape a list has, and a
+row that acts is a row with a link role. A card is drawn in every state it can be in, including the one
+it was answered in, because the question and what it touched are the record of the turn. A message whose
+whole content is a card is still a row on the page: a card that draws nothing is a bug in the page, not
+something for a test to bless.
 
 ## A button was here
 

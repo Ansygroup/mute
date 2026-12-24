@@ -65,8 +65,8 @@ export function Steps({
         <b>{title}</b>
         {count && <span className="count">{count}</span>}
       </li>
-      {steps.map((step) => (
-        <li className="step" key={step.text} data-now={step.state === 'now'}>
+      {steps.map((step, index) => (
+        <li className="step" key={`${index}:${step.text}`} data-now={step.state === 'now'}>
           {step.state === 'now' ? (
             <span className="ring" />
           ) : (
@@ -181,16 +181,32 @@ export function Live({
 }
 
 /* 4. Ask: the gate. The question, what it touches, and the circle held to say
-   yes. Letting go or saying nothing is no, and no is never a loss. */
+   yes. Letting go or saying nothing is no, and no is never a loss.
+   Once it is answered the card stays, because what was asked is the record of the
+   turn: one line says where it got to, and the hold is gone. */
+export type AskState = 'pending' | 'working' | 'done' | 'declined' | 'expired' | 'uncertain';
+
+const settled: Record<Exclude<AskState, 'pending'>, string> = {
+  working: 'Working on it.',
+  done: 'Done.',
+  declined: 'Cancelled.',
+  expired: 'Expired.',
+  uncertain: 'May have run.',
+};
+
 export function Ask({
   label,
   question,
   touches,
+  state = 'pending',
+  failure,
   onAnswer,
 }: {
   label: string;
   question: string;
   touches: string[];
+  state?: AskState;
+  failure?: string;
   onAnswer: (approved: boolean) => void;
 }) {
   const [progress, setProgress] = useState(0);
@@ -221,40 +237,53 @@ export function Ask({
       <h1>{question}</h1>
       <ul className="touches">
         {touches.map((touch, index) => (
-          <li key={touch}>
+          <li key={`${index}:${touch}`}>
             <em>{index + 1}</em>
             {touch}
           </li>
         ))}
       </ul>
-      <div className="hold-wrap">
-        <div
-          className="hold-stack"
-          onPointerDown={start}
-          onPointerUp={cancel}
-          onPointerCancel={cancel}
-          role="button"
-          aria-label="Hold to say yes"
-        >
-          <span className="hold" style={{ ['--hold' as string]: `${progress * 128}deg` }} />
-          <span className="hold-core">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.9}
-              aria-hidden
-            >
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
+      {state !== 'pending' ? (
+        <>
+          <p className="ask-outcome" data-state={state} role="status">
+            {settled[state]}
+          </p>
+          {failure && (
+            <p className="ask-note" data-kind="failure">
+              {failure}
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="hold-wrap">
+          <div
+            className="hold-stack"
+            onPointerDown={start}
+            onPointerUp={cancel}
+            onPointerCancel={cancel}
+            role="button"
+            aria-label="Hold to say yes"
+          >
+            <span className="hold" style={{ ['--hold' as string]: `${progress * 128}deg` }} />
+            <span className="hold-core">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.9}
+                aria-hidden
+              >
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+              </svg>
+            </span>
+          </div>
+          <span className="hold-label">
+            <b>Hold the circle and say yes</b>
           </span>
+          <span className="hold-safe">Let go, or say nothing, and nothing sends.</span>
         </div>
-        <span className="hold-label">
-          <b>Hold the circle and say yes</b>
-        </span>
-        <span className="hold-safe">Let go, or say nothing, and nothing sends.</span>
-      </div>
+      )}
     </section>
   );
 }
