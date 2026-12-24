@@ -86,11 +86,11 @@ suite for the files a batch touches, and put the counter's before and after in t
 ## The Windows update path: what the names cost, and what checks the bytes
 
 The release artifacts row above is the one that had already gone wrong. The updater looked for
-`nod-Setup-x64.exe` while every release published `mute-Setup-x64.exe`, so no published release could
-be staged; both names now come from `src/shared/windows-release.mjs`, and so does the executable the
+the installer under the old name while every release published `mute-Setup-x64.exe`, so no published
+release could be staged; both names now come from `src/shared/windows-release.mjs`, and so does the executable the
 updater starts after installing. That last one was a live defect: it installed `mute.exe` and then
-started `nod.exe`, in a detached PowerShell nobody watches, so a successful update closed the app
-and never opened it again.
+started the executable under the old name, in a detached PowerShell nobody watches, so a successful
+update closed the app and never opened it again.
 
 Every published Windows build is also unsigned. `desktop/scripts/build-windows.mjs` signs only when
 `MUTE_RELEASE_BUILD=true`, and nothing in `windows-build.yml`, the package scripts or the release
