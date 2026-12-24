@@ -55,3 +55,19 @@ jobs:
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - run: pnpm --dir docs install --frozen-lockfile
+      # No other job builds docs/, so a page whose links stopped resolving could reach main and
+      # only be found by whoever opened the site. starlight-links-validator fails this build on a
+      # broken internal link, which is the whole gate.
+      - name: Build the docs
+        run: pnpm --dir docs run build
