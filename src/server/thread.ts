@@ -1333,7 +1333,13 @@ async function withdraw(client: PoolClient, turnIds: string[], wholeRequest: boo
 export async function cancelTurns(
   client: PoolClient,
   threadId: string,
-  scope: { sessionId?: string; background?: boolean; withdrawRequest?: boolean } = {},
+  scope: {
+    sessionId?: string;
+    background?: boolean;
+    withdrawRequest?: boolean;
+    /* The turns a run started, named by the prefix of their source id. */
+    sourcePrefix?: string;
+  } = {},
   analytics?: CaptureAnalytics,
   actor: 'owner' | 'agent' = 'owner',
 ) {
@@ -1342,17 +1348,25 @@ export async function cancelTurns(
     nextStop.abort();
     nextStop = new AbortController();
   }
-  const values = [threadId, ownerId, scope.sessionId ?? null, scope.background ?? false];
+  const values = [
+    threadId,
+    ownerId,
+    scope.sessionId ?? null,
+    scope.background ?? false,
+    scope.sourcePrefix ?? null,
+  ];
   const candidates = await client.query<{ id: string; live: boolean }>(
     `SELECT u.id,u.status<>'waiting' OR NOT ${laterSupersedingTurnSql} AS live FROM turns u
-     WHERE u.thread_id=$1 AND u.owner_id=$2 AND ($3::uuid IS NULL OR u.session_id=$3) AND (NOT $4 OR u.session_id<>$1) AND u.status IN ('queued','running','waiting')`,
+     WHERE u.thread_id=$1 AND u.owner_id=$2 AND ($3::uuid IS NULL OR u.session_id=$3) AND (NOT $4 OR u.session_id<>$1)
+       AND ($5::text IS NULL OR u.source_id LIKE $5 || '%') AND u.status IN ('queued','running','waiting')`,
     values,
   );
   const cancelledIds = candidates.rows.map(({ id }) => id);
   abortTurns(cancelledIds);
   afterCommit(client, () => abortTurns(cancelledIds));
   const current = await client.query(
-    "UPDATE turns SET status='cancelled',finished_at=now() WHERE thread_id=$1 AND owner_id=$2 AND ($3::uuid IS NULL OR session_id=$3) AND (NOT $4 OR session_id<>$1) AND status IN ('queued','running','waiting') RETURNING id,session_id",
+    `UPDATE turns SET status='cancelled',finished_at=now() WHERE thread_id=$1 AND owner_id=$2 AND ($3::uuid IS NULL OR session_id=$3) AND (NOT $4 OR session_id<>$1)
+       AND ($5::text IS NULL OR source_id LIKE $5 || '%') AND status IN ('queued','running','waiting') RETURNING id,session_id`,
     values,
   );
   if (actor === 'owner' && scope.withdrawRequest !== false) {
@@ -1367,6 +1381,7 @@ export async function cancelTurns(
     await client.query(
       `SELECT DISTINCT to_jsonb(u)->>'task_id' AS id FROM turns u
        WHERE u.thread_id=$1 AND u.owner_id=$2 AND ($3::uuid IS NULL OR u.session_id=$3) AND (NOT $4 OR u.session_id<>$1)
+         AND ($5::text IS NULL OR u.source_id LIKE $5 || '%')
          AND to_jsonb(u)->>'task_id' IS NOT NULL`,
       values,
     )
