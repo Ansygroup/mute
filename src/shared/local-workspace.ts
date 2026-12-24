@@ -5,9 +5,11 @@
    repository or the compose files sets it, but "nothing sets it" is not a safety property, because
    the variable is read by code that ships and anyone can set an environment variable.
 
-   So it takes two: the mode, an explicit development flag, and a build that is not production. A
-   packaged app cannot reach the path at all, and a source build that asks for it is told what it is
-   giving up rather than told "not available". */
+   So it takes two: the mode, an explicit development flag, and a build that is not production. The
+   app as it launches itself cannot reach the path, and a source build that asks for it is told what
+   it is giving up rather than told "not available". NODE_ENV is an environment variable like the
+   other two, so a process started with all three set does reach it; what this buys is that the
+   shipped app never sets them, not that a process cannot. */
 
 /** What the local path gives up, in the words the refusal uses and the comment above states. */
 export const localWorkspaceCost =
