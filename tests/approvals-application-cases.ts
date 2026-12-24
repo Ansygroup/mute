@@ -6380,12 +6380,19 @@ export const approvalCases = inParts(
             .turnId as string;
           await waitOrDump(opening);
           assert.deepEqual(await approvalsFor(opening), []);
-          assert.match(
+          // A refused tool leaves this turn with a reason and no reply, so both assertions read the
+          // Same value: the reply when there is one, the turn's reason otherwise. Reading them from
+          // Two different places is how a case ends up comparing nothing at all.
+          const outcome =
             text(opening) ??
-              (await pool.query('SELECT error FROM turns WHERE id=$1', [opening])).rows[0].error,
+            (await pool.query('SELECT error FROM turns WHERE id=$1', [opening])).rows[0].error ??
+            '';
+          assert.ok(outcome, 'the turn ended with neither a reply nor a reason');
+          assert.match(
+            outcome,
             /in Settings, Privacy and data[\s\S]*cannot be changed from a conversation/,
           );
-          assert.doesNotMatch(text(opening), /Synthetic contract/);
+          assert.doesNotMatch(outcome, /Synthetic contract/);
           assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
           // The owner turns it on the way the page does, and the same read then works.
           const turnedOn = await request('PATCH', '/api/preferences', { localFilesEnabled: true });
