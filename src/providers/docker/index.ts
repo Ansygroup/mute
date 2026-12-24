@@ -223,7 +223,13 @@ export function createDockerWorkspace(options: {
   container: string;
   workspaceRoot: string;
   containers?: TaskContainers;
-  taskDefaults?: { image: string; toolsVolume: string; networkName: string };
+  taskDefaults?: {
+    image: string;
+    toolsVolume: string;
+    networkName: string;
+    memory?: string;
+    cpus?: string;
+  };
   spawn?: WorkspaceCommandLauncher;
   ready?(signal?: AbortSignal): Promise<void>;
   available?(): boolean;
@@ -265,6 +271,8 @@ export function createDockerWorkspace(options: {
         image: defaults.image,
         toolsVolume: defaults.toolsVolume,
         networkName: defaults.networkName,
+        ...(defaults.memory ? { memory: defaults.memory } : {}),
+        ...(defaults.cpus ? { cpus: defaults.cpus } : {}),
         now: Date.now(),
       });
       const lifetime = new AbortController();

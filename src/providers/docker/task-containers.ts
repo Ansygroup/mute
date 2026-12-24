@@ -18,6 +18,9 @@ export interface TaskContainerOptions {
   workspaceRoot: string;
   toolsVolume: string;
   networkName: string;
+  /** The deployment's workspace budget, carried to the container the task runs in. */
+  memory?: string;
+  cpus?: string;
   now?: () => number;
   makeDir?: (path: string) => void;
 }
@@ -49,6 +52,8 @@ export function createTaskContainers(options: TaskContainerOptions): TaskContain
         image: options.image,
         toolsVolume: options.toolsVolume,
         networkName: options.networkName,
+        ...(options.memory ? { memory: options.memory } : {}),
+        ...(options.cpus ? { cpus: options.cpus } : {}),
         now: now(),
       });
       const action = settings.recreate
