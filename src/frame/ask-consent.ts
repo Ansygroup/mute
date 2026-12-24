@@ -1,3 +1,5 @@
+import type { Hear } from './hear';
+
 /* Consent at the approval card, as one decision with one source.
 
    The card said "Hold the circle and say yes" and "Let go, or say nothing, and nothing sends",
@@ -16,8 +18,21 @@ const affirmative =
 const refusal =
   /(^|[\s.,!?])(no|not|nope|never|stop|don't|do not|cancel|wait)([\s.,!?]|$)|(لا|مش|بلاش|استنى|إلغاء)/iu;
 
+/**
+ * A question is not a yes. "sure?", "ok?" and "are you ok" all contain a word that is a yes on its
+ * own, and taking any of them as consent is the defect this file exists to remove: an approval
+ * taken from someone who was told he had not given one.
+ *
+ * The word list is question openers only. Bare auxiliaries were here first and withheld a real yes:
+ * "do it", "yes, do it", "ok, I can do that" and "yes, that will work" are answers, not questions.
+ * A guard that withholds a yes is the same defect from the other side.
+ */
+const question =
+  /[?؟]|(^|[\s.,!?])(are|should|could|would|did|does|what|why|how|when|where|who)([\s.,!?]|$)|(هل|إيه|ايه|ماذا|لماذا|ليش|كيف|امتى|إمتى|فين|أين|اين)/iu;
+
 export function isAffirmative(heard: string) {
   if (refusal.test(heard)) return false;
+  if (question.test(heard)) return false;
   return affirmative.test(heard);
 }
 
@@ -60,4 +75,28 @@ export function askCopy(listening: boolean) {
         hold: 'Hold the circle to confirm',
         safe: 'Let go and nothing sends. This build cannot hear, so the hold is the yes.',
       };
+}
+
+/**
+ * What a released hold decided.
+ *
+ * `stop()` waits for the last transcription window on purpose, so the final line lands while it is
+ * awaited. The decision therefore reads the array after the await: reading it first, or copying it,
+ * loses the spoken yes of every hold shorter than one window, which is most of them.
+ */
+export async function releaseHold({
+  hear,
+  listening,
+  heard,
+}: {
+  hear?: Hear;
+  listening: boolean;
+  /** The array the microphone pushes into. Read after stop(), never copied before it. */
+  heard: string[];
+}): Promise<{ consent: AskConsent; failure: unknown }> {
+  const failure = await hear?.stop().then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  return { consent: consentFrom({ heard, listening }), failure };
 }

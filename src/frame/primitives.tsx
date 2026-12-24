@@ -3,8 +3,8 @@
    callbacks. If a page needs a new shape, the shape is added here and named in
    the frame's README, not drawn privately in the page. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { approvedBy, askCopy, consentFrom } from './ask-consent';
-import type { Hear } from './hear';
+import { approvedBy, askCopy, releaseHold } from './ask-consent';
+import { hearError, type Hear } from './hear';
 import './primitives.css';
 
 /* 1. Say: a message, yours or Mute's. Yours is a quiet bubble; Mute's words are
@@ -264,14 +264,18 @@ export function Ask({
   const finish = () => {
     if (timer.current) window.clearInterval(timer.current);
     timer.current = null;
-    const lines = heard.current;
-    heard.current = [];
     const settle = async () => {
-      await hear?.stop().catch(() => undefined);
-      const consent = consentFrom({ heard: lines, listening: listening !== false });
+      // The decision is made inside releaseHold, after stop() has landed the last window. Reading
+      // the lines here first loses the spoken yes of every hold shorter than one window.
+      const { consent, failure } = await releaseHold({
+        hear,
+        listening: listening !== false,
+        heard: heard.current,
+      });
+      heard.current = [];
       setProgress(0);
       if (approvedBy(consent)) return onAnswer(true);
-      setNote('Nothing was sent.');
+      setNote(failure ? hearError(failure) : 'Nothing was sent.');
     };
     void settle();
   };
