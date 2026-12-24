@@ -247,7 +247,7 @@ export function webTarget(name: string, params: unknown, redact: (text: string) 
   if (name !== 'fetch_content') return {};
   const url = first(input.url, input.urls);
   if (!url || !URL.canParse(url)) return {};
-  return { site: new URL(url).hostname.replace(/^www\./, '') };
+  return { detail: new URL(url).hostname.replace(/^www\./, '') };
 }
 
 function textResult(value: unknown): AgentToolResult {
@@ -499,6 +499,11 @@ export function createAgentRuntime(dependencies: {
     let waitingFor: RuntimeResult['waitingFor'];
     let waitingMessage: string | undefined;
     let answerChoices: RuntimeResult['answerChoices'];
+    /*
+     * Where the browser provider said it last visited, per browser. Nothing publishes it: it is the
+     * provider's own record, waiting for the page fact that will make it publishable. Do not delete
+     * it as unused, and do not read it as the page on screen.
+     */
     const sites = new Map<string, string>();
     let stopped = false;
     let modelError: string | undefined;
@@ -947,14 +952,11 @@ export function createAgentRuntime(dependencies: {
             : undefined;
         const event = (record?: WorkspaceCommandRecord, outcome?: string) => {
           const web = webTarget(name, params, dependencies.redactError ?? String);
-          const site =
-            browserTools.has(name) && sites.has(source.browserId)
-              ? sites.get(source.browserId)
-              : (appName(name, params) ?? web.site);
+          const app = appName(name, params);
           return {
             execution: source,
             callId: id,
-            ...(site ? { site } : {}),
+            ...(app ? { app } : {}),
             ...(web.detail ? { detail: web.detail } : {}),
             ...(record && command !== undefined ? { command: record } : {}),
             ...(outcome ? { outcome } : {}),

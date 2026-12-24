@@ -50,7 +50,7 @@ function TaskActivity({ id }: { id: string }) {
       event.type !== 'step' &&
       last.type === event.type &&
       last.summary === event.summary &&
-      last.site === event.site &&
+      last.app === event.app &&
       last.parentRunId === event.parentRunId
     )
       last.count++;
@@ -75,7 +75,7 @@ function TaskActivity({ id }: { id: string }) {
               )}
               {event.parentRunId ? 'Helper · ' : ''}
               {event.summary}
-              {event.site ? ` · ${event.site}` : ''}
+              {event.app ? ` · ${event.app}` : ''}
               {event.count > 1 ? ` ×${event.count}` : ''}
             </span>
           )}

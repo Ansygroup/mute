@@ -9107,7 +9107,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const awaitedRefresh = app.refresh().then(() => { refreshed = true; });
         assert.equal(refreshed, false);
         const activity = [{ turnId: 'synthetic-work', taskId: null, title: null,
-          step: null, site: null, since: '2026-11-19T12:00:00Z' }];
+          step: null, app: null, since: '2026-11-19T12:00:00Z' }];
         await act(async () => event({ type: 'activity', items: activity }));
         const approval = { ...message('pending-approval', 'Synthetic pending change'),
           approval: { id: 'synthetic-approval', state: 'pending', title: 'Save change', app: 'Nod', slug: 'nod' } };
@@ -9264,7 +9264,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(check(), 'Expected activity transition to settle');
       };
       const activity = {
-        turnId: 'synthetic-turn', taskId: null, title: null, step: null, site: null,
+        turnId: 'synthetic-turn', taskId: null, title: null, step: null, app: null,
         since: '2026-10-26T12:00:00Z',
       };
       try {
@@ -9286,7 +9286,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await act(async () => stop.click());
         assert.equal(stops, 1);
         const quiet = new Date(Date.now() - 150_000).toISOString();
-        for (const [detail, line] of [[{ site: 'example.test', doing: 'tool' }, 'example.test'], [{ site: 'example.test', doing: 'model' }, null], [{ step: '   ' }, null], [{ doing: 'model' }, null],
+        for (const [detail, line] of [[{ app: 'example.test', doing: 'tool' }, 'example.test'], [{ app: 'example.test', doing: 'model' }, null], [{ step: '   ' }, null], [{ doing: 'model' }, null],
           [{ doing: 'tool', tool: 'Synthetic tool label' }, 'Synthetic tool label'], [{ doing: 'model', model: 'Synthetic Model' }, null],
           [{ doing: 'model', model: 'Synthetic Model', quietSince: quiet }, 'Synthetic Model']]) {
           state = { ...state, activity: [{ ...activity, ...detail }] };
@@ -9308,7 +9308,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await render();
         assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
         assert.ok(!document.querySelector('.thinking').textContent.includes('hotel'));
-        state = { ...state, activity: [{ ...activity, doing: 'tool', site: 'example.test', step: 'Comparing prices',
+        state = { ...state, activity: [{ ...activity, doing: 'tool', app: 'example.test', step: 'Comparing prices',
           quietSince: new Date(Date.now() - 150_000).toISOString(), received: true }] };
         await render();
         assert.equal(document.querySelector('.thinking .working-text')?.textContent, 'Comparing prices · example.test · 2 min');
@@ -9317,7 +9317,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await render();
         assert.equal(Boolean(document.querySelector('.thinking')), false);
         assert.equal(Boolean(document.querySelector('[aria-label="Stop all work"]')), false);
-        const recent = [{ id: 'synthetic-completed', summary: 'Read the synthetic report', site: null }];
+        const recent = [{ id: 'synthetic-completed', summary: 'Read the synthetic report', app: null }];
         state = { ...state, activity: [{ ...activity, step: 'Comparing **flight prices**', recent }, task] };
         await render();
         assert.equal(document.querySelectorAll('.thinking .working-text').length, 1);
@@ -9569,9 +9569,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { setRequestAccount } = await import('./src/web/lib/api.ts');
       setRequestAccount('synthetic-owner');
       const activity = [
-        { turnId: 'turn-t', taskId: 't-new', title: 'Synthetic newer task', step: null, site: null, since: at(-3), doing: 'tool', quietSince: at(-1) },
-        { turnId: 'turn-c', taskId: null, title: null, step: null, site: null, since: at(-45), doing: 'model', quietSince: at(-1) },
-        { turnId: 'turn-b', taskId: null, title: null, step: null, site: null, since: at(-10), doing: 'model', quietSince: at(-1), background: true },
+        { turnId: 'turn-t', taskId: 't-new', title: 'Synthetic newer task', step: null, app: null, since: at(-3), doing: 'tool', quietSince: at(-1) },
+        { turnId: 'turn-c', taskId: null, title: null, step: null, app: null, since: at(-45), doing: 'model', quietSince: at(-1) },
+        { turnId: 'turn-b', taskId: null, title: null, step: null, app: null, since: at(-10), doing: 'model', quietSince: at(-1), background: true },
       ];
       const root = createRoot(document.querySelector('#root'));
       const settle = async check => {

@@ -152,6 +152,7 @@ export async function initializeDatabase() {
     ALTER TABLE turn_events ADD COLUMN IF NOT EXISTS outcome text;
     ALTER TABLE turn_events ADD COLUMN IF NOT EXISTS call_id uuid;
     ALTER TABLE turn_events ADD COLUMN IF NOT EXISTS site text;
+    ALTER TABLE turn_events ADD COLUMN IF NOT EXISTS app text;
     ALTER TABLE turn_events ADD COLUMN IF NOT EXISTS command jsonb;
     CREATE INDEX IF NOT EXISTS turn_events_call ON turn_events(turn_id,call_id) WHERE call_id IS NOT NULL;
     CREATE TABLE IF NOT EXISTS model_call_traces (
