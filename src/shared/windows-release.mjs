@@ -1,8 +1,9 @@
 // The Windows desktop build and the in-app updater name the same release assets, and the updater
 // also has to name the executable the build produces. The names live here once because the two
 // sides drifted: the build wrote `mute-*` and the updater refused anything that was not `nod-*`, so
-// no published release could be staged, and the updater then relaunched `nod.exe` after installing
-// `mute.exe`, so a successful update left the owner with no app at all.
+// no published release could be staged, and the updater then relaunched the executable under the
+// old name after installing the one the build writes, so a successful update left the owner with
+// no app at all.
 
 export const WINDOWS_INSTALLER_FILE = 'mute-Setup-x64.exe';
 export const WINDOWS_RUNTIME_FILE = 'mute-Runtime-win32-x64.tar.gz';

@@ -26,8 +26,9 @@ export function windowsInstallCommand({
     `$installer = Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_DIRECTORY '${WINDOWS_INSTALLER_FILE}') -ArgumentList ('/S /D=' + $env:MUTE_UPDATE_TARGET) -Wait -PassThru`,
     'if ($installer.ExitCode -ne 0) { exit $installer.ExitCode }',
     // The executable the packager writes, not the one this project used to write: the updater
-    // started `nod.exe` after installing `mute.exe`, in a detached process nobody watches, so a
-    // successful update closed the app and never opened it again.
+    // started the executable under the old name after installing the one the build writes, in a
+    // detached process nobody watches, so a successful update closed the app and never opened it
+    // again.
     `if ($env:MUTE_UPDATE_RELAUNCH -eq '1') { Start-Process -FilePath (Join-Path $env:MUTE_UPDATE_TARGET '${WINDOWS_EXECUTABLE}') }`,
   ].join('\n');
   return {

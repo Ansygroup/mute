@@ -7,8 +7,8 @@ import { WINDOWS_EXECUTABLE, WINDOWS_INSTALLER_FILE } from '../../src/shared/win
 
 // The updater hands a detached PowerShell the work of installing and starting the app again, so
 // nothing the person sees reports what it did. Both names it uses have to be the ones the build
-// actually writes: the updater once installed `mute.exe` and then started `nod.exe`, which left a
-// successful update with the app closed and no error anywhere.
+// actually writes: the updater once installed the executable the build writes and then started the
+// one under the old name, which left a successful update with the app closed and no error anywhere.
 
 const script = (options = {}) => {
   const { args } = windowsInstallCommand({
