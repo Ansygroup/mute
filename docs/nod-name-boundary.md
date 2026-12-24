@@ -83,6 +83,30 @@ turns a passing test into a test of nothing.
 "Rename" here means no structural reason was found for the occurrence to stay. It does not mean proven safe: run the
 suite for the files a batch touches, and put the counter's before and after in the pull request.
 
+## The Windows update path: what the names cost, and what checks the bytes
+
+The release artifacts row above is the one that had already gone wrong. The updater looked for
+`nod-Setup-x64.exe` while every release published `mute-Setup-x64.exe`, so no published release could
+be staged; both names now come from `src/shared/windows-release.mjs`, and so does the executable the
+updater starts after installing. That last one was a live defect: it installed `mute.exe` and then
+started `nod.exe`, in a detached PowerShell nobody watches, so a successful update closed the app
+and never opened it again.
+
+Every published Windows build is also unsigned. `desktop/scripts/build-windows.mjs` signs only when
+`MUTE_RELEASE_BUILD=true`, and nothing in `windows-build.yml`, the package scripts or the release
+path sets it, so the manifest each release publishes carries `"signing": { "mode": "unsigned" }`.
+The updater used to require a signature by `n8n GmbH` regardless, which rejected every release this
+project has ever published: staging deleted the verified installer and threw, and the app offered an
+update it could never install.
+
+The manifest now says how a release is signed and the updater follows it. `artifact-signing` means
+the installer must carry the publisher certificate and is checked as before. `unsigned` means there
+is no publisher to check, and what integrity rests on is exactly this: the installer's sha256 and
+size must match the manifest, and that manifest arrived over TLS from the release in the pinned
+repository, `Ansygroup/mute`. Nothing binds those bytes to a publisher, so a compromised release
+account can publish anything. A build that says neither is refused rather than falling through to a
+check that can never pass.
+
 ## Telling copy from a key
 
 A copy occurrence is safe when nothing outside its own file reads it and no person is meant to believe it; attribution sentences and upstream URLs fail the second test, keys and fixtures fail the first.
