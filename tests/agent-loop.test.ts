@@ -393,7 +393,7 @@ test('a browser visit is never published as the app a call ran in', async (t) =>
   );
   assert.deepEqual(
     [...new Set(pages)],
-    ['example.com'],
+    ['www.example.com'],
     'the page belongs in the detail, which is where a reader looks for where the call went',
   );
 });

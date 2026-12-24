@@ -16,6 +16,7 @@ import type {
   WorkspaceCommand,
 } from '../../shared/contracts';
 import { taskHeadline, taskLabels } from '../../shared/task-status';
+import { taskHasNoNetwork } from '../../shared/task-limits';
 import { WorkspaceCommandDialog, WorkspaceCommandLine } from '../components/workspace-command';
 import { pageDataCache } from '../lib/page-data-cache';
 import { api } from '../lib/api';
@@ -132,6 +133,9 @@ export function TaskCard({ task, live, number }: { task: Task; live?: Activity; 
   const when = (value: string) => formatDateTime(value, format, { weekday: true });
   const handoffMessage = task.browserHandoff ? task.questionMessageId : null;
   const startMessage = task.questionMessageId ?? task.messageId;
+  const facts =
+    !closed(task) &&
+    (task.waitingFor.length > 0 || task.nextCheck || task.doneWhen || taskHasNoNetwork(task.tools));
 
   const body = (
     <>
@@ -145,7 +149,7 @@ export function TaskCard({ task, live, number }: { task: Task; live?: Activity; 
           <MessageText text={task.result} />
         </div>
       )}
-      {!closed(task) && (task.waitingFor.length > 0 || task.nextCheck || task.doneWhen) && (
+      {facts && (
         <ul className="task-facts">
           {task.waitingFor.map((wait) => (
             <li key={`${wait.who}:${wait.via}`}>
@@ -163,6 +167,12 @@ export function TaskCard({ task, live, number }: { task: Task; live?: Activity; 
             <li>
               <span>Done when</span>
               {task.doneWhen}
+            </li>
+          )}
+          {taskHasNoNetwork(task.tools) && (
+            <li>
+              <span>No network</span>
+              this task declared no tool that reaches out
             </li>
           )}
         </ul>

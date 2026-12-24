@@ -118,15 +118,23 @@ const toolLabels = new Map([
   ['share file', 'Preparing a file'],
 ]);
 
-/*
- * What a call is doing, and the app it names when it names one. The page a browser is on is not
- * here: it is the provider's to publish, and the last visit it reported is not the page on screen.
+/**
+ * The host as the owner reads it. The row keeps what the browser was actually on, with its www.;
+ * the screen is where the www. is dropped, so the record stays the fact and the label stays short.
  */
-function labelTool(tool: string, app: string | null, detail: string | null, done: boolean) {
+export const shownHost = (host: string) => host.replace(/^www\./, '');
+
+/*
+ * What a call is doing, and the app it names when it names one. A page is never the app: it goes
+ * into the label as the place the call went, which is where a reader looks for it.
+ */
+export function labelTool(tool: string, app: string | null, detail: string | null, done: boolean) {
   if (tool === 'web search' && detail)
     return { tool: `${done ? 'Searched' : 'Searching'} “${detail}”`, app: null };
   if (tool === 'fetch content' && detail)
-    return { tool: `${done ? 'Read' : 'Reading'} ${detail}`, app: null };
+    return { tool: `${done ? 'Read' : 'Reading'} ${shownHost(detail)}`, app: null };
+  if ((tool === 'nod browser' || tool === 'browser' || tool === 'browser run') && detail)
+    return { tool: `${done ? 'Browsed' : 'Browsing'} ${shownHost(detail)}`, app: null };
   const label = done ? toolTitle(tool) : !app ? toolLabels.get(tool) : undefined;
   return { ...(label ? { tool: label } : {}), app };
 }
