@@ -10762,13 +10762,14 @@ test(
     try {
       await db.initializeDatabase();
       await initializeThreads(db.pool);
-      // Typed like the handoff helper above: an optional payload makes app.inject resolve to its
-      // callback overload, whose return type carries no statusCode, and the assertions below read it.
-      const post = (path: string, payload: object = {}) =>
+      // Typed exactly like the handoff helper above, payload required: an optional one makes
+      // app.inject resolve to an overload whose return type carries no statusCode, and the
+      // assertions below read it.
+      const post = (path: string, payload: object) =>
         app.inject({ method: 'POST', url: path, payload: { ...payload }, headers });
 
       // 1. Nothing is running, so there is nothing to keep.
-      const none = await post('/api/browser/screenshot');
+      const none = await post('/api/browser/screenshot', {});
       assert.equal(none.statusCode, 404);
       assert.match(none.json().error, /No machine is running this work/);
       assert.deepEqual(shots, []);
@@ -10780,7 +10781,7 @@ test(
         "INSERT INTO turns(id,owner_id,thread_id,source,prompt,status) VALUES($1,$2,$3,'event','Synthetic screen','running')",
         [turnId, ownerId, thread.id],
       );
-      const kept = await post('/api/browser/screenshot');
+      const kept = await post('/api/browser/screenshot', {});
       assert.equal(kept.statusCode, 200);
       const artifactId = kept.json().artifactId as string;
       assert.match(artifactId, /^[0-9a-f-]{36}$/);
@@ -10799,7 +10800,7 @@ test(
         "UPDATE turns SET status='waiting',waiting_reason='credentials' WHERE id=$1",
         [turnId],
       );
-      const paused = await post('/api/browser/screenshot');
+      const paused = await post('/api/browser/screenshot', {});
       assert.equal(paused.statusCode, 423);
       assert.match(paused.json().error, /paused during credential entry/);
       assert.deepEqual(shots, [thread.id]);
