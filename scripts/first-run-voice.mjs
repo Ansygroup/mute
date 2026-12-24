@@ -190,6 +190,10 @@ try {
     walk.reached,
     `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}${
       walk.page ? ` page=${JSON.stringify(walk.page)}` : ''
+    }${
+      walk.preparationTimedOutMs
+        ? ` preparation=the setup screen was still preparing after ${walk.preparationTimedOutMs / 60_000} minutes`
+        : ''
     }.`,
   );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser

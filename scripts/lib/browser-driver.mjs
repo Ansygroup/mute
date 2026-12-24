@@ -483,6 +483,22 @@ export async function openBrowser({
     })()`).catch((error) => ({ error: String(error?.message || error) }));
   }
 
+  // The setup window's own working screen, the one it shows while the runtime imports. It has no
+  // onboarding root, so a reader looking for a step name sees nothing at all and used to spend its
+  // whole timeout there (run 07:37 on 2026-12-24: 1633 empty reads, then a give-up that named
+  // nothing). It is recognised by what it carries, not by what it is missing: the setup shell marks
+  // itself busy while it works, and the copy says it is preparing. A screen the walk has never
+  // seen still reads as unnamed rather than as this.
+  async function preparationScreen() {
+    return evaluate(`(() => {
+      const shell = document.querySelector('.ob-screen');
+      const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
+      const busy = shell?.getAttribute('aria-busy') === 'true';
+      const preparing = /Preparing your workspace and browser|will prepare in the background/i.test(text);
+      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
+    })()`).catch(() => ({ preparing: false, marker: '' }));
+  }
+
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
   // Every step and recording what each press produced: the footer's primary control, then the
   // Footer's other control (`Continue without email`, `Not now`), then the step's own secondary
@@ -510,7 +526,7 @@ export async function openBrowser({
   // inside one CDP call otherwise reports nothing at all: run 51378616849 spent forty seconds on
   // the welcome step and the log could not say whether it had pressed anything or where it stuck.
   async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20 }) {
-    const deadline = Date.now() + timeoutMs;
+    let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
     const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
@@ -519,6 +535,11 @@ export async function openBrowser({
     // answers empty for ever, and waiting the whole timeout for that is what made a two second
     // finding take seven and a half minutes.
     let unnamedSince = 0;
+    // The runtime import is the slow part of a first run and it is expected to take minutes on a
+    // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
+    // that expires here says so by name.
+    const preparationBudgetMs = 8 * 60_000;
+    let preparationDeadline = 0;
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
@@ -528,6 +549,26 @@ export async function openBrowser({
       }
       if (step) unnamedSince = 0;
       else {
+        // The preparation screen is expected to sit there while the runtime imports, so it gets its
+        // own budget and the walk's clock does not run during it: a slow import has to read as a
+        // slow import, not as a walk that could not find chat.
+        const preparation = await preparationScreen();
+        if (preparation.preparing) {
+          preparationDeadline ||= Date.now() + preparationBudgetMs;
+          if (Date.now() > preparationDeadline)
+            return {
+              reached: false,
+              steps,
+              presses,
+              page: await describePage(),
+              preparationTimedOutMs: preparationBudgetMs,
+            };
+          note(`the app is preparing its computer (${preparation.marker}); waiting`);
+          const waited = 1_000;
+          await new Promise((resolve) => setTimeout(resolve, waited));
+          deadline += waited;
+          continue;
+        }
         unnamedSince ||= Date.now();
         if (Date.now() - unnamedSince > 5_000) {
           const page = await describePage();
