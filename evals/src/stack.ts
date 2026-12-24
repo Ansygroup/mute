@@ -456,7 +456,7 @@ export async function startStack(options: {
               throw new ChannelSetupFailure('invalid_input');
             },
           },
-          create: () => ({
+          create: async () => ({
             channels: (['telegram', 'whatsapp'] as const).map((id) => ({
               id,
               status: 'disabled' as const,

@@ -214,6 +214,12 @@ jobs:
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=tap --test-reporter-destination=eval-results.tap evals/tests/*.test.ts
           grep -E '^# (tests|pass|fail|cancelled|skipped) ' eval-results.tap
+      - name: Eval typecheck
+        # The step above runs the evals tests, and running a test is not typechecking the package:
+        # two type errors from #1232 (freeTier missing from an AccountSettings fixture, and a
+        # messaging transport returned without its promise) sat on main from that merge until
+        # 2026-12-24, because nothing ran `pnpm --dir evals run check`. This does.
+        run: pnpm --dir evals run check
       - name: Shell tests
         env:
           JOBS: '2'
