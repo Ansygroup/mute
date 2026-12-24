@@ -6341,12 +6341,18 @@ export const approvalCases = inParts(
           // State the assistant can put itself into. The refusal names where he can change it, and
           // It is a tool error rather than an approval: there is nothing for him to approve.
           asked.add(readText);
-          const opening = await propose(
-            'read',
-            { path: join(folder, 'contract.txt') },
-            'files',
-            readText,
-          );
+          plans.set(readText, {
+            tool: 'files',
+            action: 'read',
+            args: { path: join(folder, 'contract.txt') },
+          });
+          // Sent directly rather than through propose, which waits for a turn that is waiting or
+          // succeeded: a refused tool leaves this scripted model with nothing to say, so the turn
+          // ends with the refusal as its reason. A real model relays it, which is the same sentence
+          // Read below, and either way the switch is still off afterwards.
+          const opening = (await request('POST', '/api/messages', { text: readText })).json()
+            .turnId as string;
+          await waitFor(opening, 'succeeded|failed');
           assert.deepEqual(await approvalsFor(opening), []);
           assert.match(
             text(opening) ??
