@@ -499,6 +499,23 @@ export const azureDeploymentPattern = /^[\w.-]{1,64}$/;
 export const cloudflareAccountPattern = /^[a-f0-9]{32}$/i;
 export const cloudflareGatewayPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
+/**
+ * Whether a model can carry a conversation at all, as the rest of the product already decides it.
+ *
+ * The Models page leaves a provider that only speaks audio out of the pickable list
+ * (`src/web/components/models.tsx`), and the backup chain refuses a choice that is audio-only or
+ * has no effort levels (`usableBackups` in `src/server/models.ts`). A model the product offers as
+ * the stand-in has to pass both, or the owner picks it and gets nothing back.
+ */
+export function answersText(
+  provider: ModelProvider,
+  choice: Pick<ModelChoice, 'audio' | 'efforts'>,
+) {
+  return (
+    modelProviderInfo[provider]?.speechOnly !== true && !choice.audio && choice.efforts.length > 0
+  );
+}
+
 export function modelSource(connection: Pick<ModelConnection, 'provider' | 'method'>) {
   return connection.method === 'subscription'
     ? 'ChatGPT plan'

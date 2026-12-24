@@ -36,6 +36,7 @@ import {
   type RuntimeObservation,
 } from '../ports/agent.ts';
 import {
+  answersText,
   apiKeyConnectionProviders,
   checkEffort,
   modelProviderInfo,
@@ -908,7 +909,7 @@ export function alternativeModel(models: ApplicationAdapters['models']) {
     const connection = view?.connections.find((item) => item.id === backup.connectionId);
     if (!connection || connection.status !== 'connected') continue;
     const choice = connection.models.find((item) => item.id === backup.modelId);
-    if (!choice) continue;
+    if (!choice || !answersText(connection.provider, choice)) continue;
     if (models?.issue({ connectionId: connection.id, modelId: choice.id })) continue;
     return {
       connectionId: connection.id,
@@ -917,22 +918,21 @@ export function alternativeModel(models: ApplicationAdapters['models']) {
       label: `${modelProviderNames[connection.provider]} · ${choice.name}`,
     };
   }
-  const other = view?.connections.find(
-    (item) =>
-      item.id !== view.selection?.connectionId &&
-      item.status === 'connected' &&
-      item.models.length > 0,
-  );
-  const choice =
-    other && (defaultModel(other.provider, other.models, other.method) ?? other.models[0]);
-  return other && choice && !models?.issue({ connectionId: other.id, modelId: choice.id })
-    ? {
-        connectionId: other.id,
-        modelId: choice.id,
-        effort: defaultEffort(choice),
-        label: `${modelProviderNames[other.provider]} · ${choice.name}`,
-      }
-    : undefined;
+  // A connection that only speaks audio cannot stand in for a model that answers text, and neither
+  // Can a model the chain itself would skip, so the first connection that can answer wins.
+  for (const other of view?.connections ?? []) {
+    if (other.id === view?.selection?.connectionId || other.status !== 'connected') continue;
+    const choice = defaultModel(other.provider, other.models, other.method) ?? other.models[0];
+    if (!choice || !answersText(other.provider, choice)) continue;
+    if (models?.issue({ connectionId: other.id, modelId: choice.id })) continue;
+    return {
+      connectionId: other.id,
+      modelId: choice.id,
+      effort: defaultEffort(choice),
+      label: `${modelProviderNames[other.provider]} · ${choice.name}`,
+    };
+  }
+  return undefined;
 }
 
 export async function createApplication(
