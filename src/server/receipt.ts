@@ -505,11 +505,31 @@ export function verifyReceipt(
   };
 }
 
-const zeroDecimal = new Set(['JPY', 'KRW', 'VND', 'CLP', 'ISK', 'HUF', 'XOF', 'XAF']);
 const deadlineKinds = new Set<ReceiptDeadlineKind>(['cancellation', 'delivery', 'validity']);
 
+/**
+ * How many decimals this currency has, asked of the currency itself.
+ *
+ * This was a hand-kept set of zero-decimal currencies and two for everything else, so a Kuwaiti,
+ * Bahraini, Jordanian, Omani, Tunisian or Libyan dinar printed three decimals as two, and an Iraqi
+ * dinar printed two it does not have: a receipt telling the owner a wrong number in his own money.
+ * The payment path asks Intl for the same number when it builds the card, and the receipt's whole
+ * job is to match the card, so it asks the same source. A code Intl refuses keeps the old two
+ * rather than throwing in the middle of rendering a receipt that is already stored.
+ */
+function currencyDecimals(currency: string): number {
+  try {
+    return (
+      new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+        .maximumFractionDigits ?? 2
+    );
+  } catch {
+    return 2;
+  }
+}
+
 export function moneyText(amount: ReceiptMoney) {
-  const digits = zeroDecimal.has(amount.currency) ? 0 : 2;
+  const digits = currencyDecimals(amount.currency);
   const value = amount.minor / 10 ** digits;
   return `${value.toLocaleString('en-US', {
     minimumFractionDigits: digits,
