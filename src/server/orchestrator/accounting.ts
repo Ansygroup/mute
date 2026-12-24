@@ -15,6 +15,7 @@ export interface WorkerReport {
 export interface RunTotals {
   workers: number;
   done: number;
+  failed: number;
   dropped: number;
   wallMs: number;
   longestWorkerMs: number;
@@ -30,6 +31,7 @@ export function runTotals(reports: readonly WorkerReport[]): RunTotals {
   let promptTokens = 0;
   let completionTokens = 0;
   let done = 0;
+  let failed = 0;
   let dropped = 0;
   for (const report of reports) {
     wallMs += report.wallMs;
@@ -37,11 +39,13 @@ export function runTotals(reports: readonly WorkerReport[]): RunTotals {
     promptTokens += report.promptTokens;
     completionTokens += report.completionTokens;
     if (report.status === 'done') done++;
+    if (report.status === 'failed') failed++;
     if (report.status === 'dropped') dropped++;
   }
   return {
     workers: reports.length,
     done,
+    failed,
     dropped,
     wallMs,
     longestWorkerMs,

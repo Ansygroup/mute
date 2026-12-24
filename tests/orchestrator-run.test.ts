@@ -38,6 +38,7 @@ test('each worker leaves its result in a file under its own directory', async ()
     slots,
     run: async (task) => ({
       wallMs: 5,
+      status: 'succeeded',
       promptTokens: 10,
       completionTokens: 3,
       summary: `${task.title} finished.`,

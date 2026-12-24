@@ -398,6 +398,12 @@ export interface RuntimeResult {
    * behind that claim is confirmed. The reply is still delivered, with a marker after it.
    */
   unverifiedClaim?: { claims: string[]; toolCalls: number };
+  /**
+   * The turn stopped before the work was done, with the cause. The runtime knows it stopped (a
+   * Ceiling that refused a tool, a model-call cap), so a reply that reads like a result cannot
+   * Turn it into one, and no reply text has to be matched to find out.
+   */
+  incomplete?: string;
 }
 export interface AgentImage {
   type: 'image';
@@ -465,7 +471,15 @@ export type AgentEvent =
       /** The kept part could not reach half the budget, so the reply ran on little context. */
       starved: boolean;
     }
-  | { type: 'final'; text: string }
+  | {
+      type: 'final';
+      text: string;
+      /**
+       * The provider stopped this turn before the work was done, with the cause. The closing text
+       * Reads like an answer, so the cause travels beside it instead of being read out of it.
+       */
+      incomplete?: string;
+    }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
 type Fits<T extends true> = T;
