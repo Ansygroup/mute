@@ -44,7 +44,7 @@ if (!width || !height) {
 mkdirSync(outDir, { recursive: true });
 
 const key = accessKeyFrom(logPath);
-const redact = redactor(key);
+const { redact } = redactor(key);
 const carries = (text) =>
   Boolean(text) && (text.includes(key) || text.includes(encodeURIComponent(key)));
 
