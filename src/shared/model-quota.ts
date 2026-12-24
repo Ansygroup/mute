@@ -293,9 +293,14 @@ export function modelFailureReason(text: string): string {
 export function statedRetryWindowMs(text: string) {
   const normalized = text.replace(/["']/g, '');
   for (const pattern of [
+    // A header-shaped window: "retry_after=864" and "Retry-After: 120" carry the number with no
+    // Unit at all, so a pattern that expects "s" reads the window as none.
+    /\bretry[-_ ]?after\s*[:=]\s*(\d+(?:\.\d+)?)\b/i,
     /\bretryDelay:\s*(\d+(?:\.\d+)?)s\b/i,
     /\bretry(?:\s+after)?\s*:?\s*(\d+(?:\.\d+)?)\s*s\b/i,
     /\btry again in\s+(\d+(?:\.\d+)?)\s*s\b/i,
+    // The same sentence without a unit, where the number ends it: "please try again in 864".
+    /\btry again in\s+(\d+(?:\.\d+)?)\s*(?:[.,;)]|$)/i,
   ]) {
     const found = pattern.exec(normalized);
     if (!found) continue;
