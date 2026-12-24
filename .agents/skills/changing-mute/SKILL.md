@@ -37,22 +37,10 @@ description: Change Mute and hand the change over. Use to cut a patch against cu
   prove.
 - No command, no receipt.
 
-## Check the commit against the patch, every time
-
-- A commit made through the API can carry fewer files than the patch you applied, and every tool
-  involved will report success. Compare the commit's file list against the patch's own list, because
-  that is the only list not derived from the thing being checked:
-  `grep '^+++ b/' name.patch | sed 's|^+++ b/||' | sort` against
-  `gh api repos/Ansygroup/mute/commits/<sha> --jq '.files[].filename' | sort`.
-- Do not build the expected list from `git diff --name-only` or `git status --short` in the tree you
-  made the commit from. Neither can see a new file the commit failed to add, so the comparison
-  reports a match it has not made. That has cost merges tonight; the patch is the source of truth
-  for what the change is.
-
 ## Tests that need a database, and tests that do not
 
 - A test file that reads `TEST_DATABASE_URL` needs a database; without the variable it skips, and a
-  skip is not a pass. Today that is 56 of the 462 files in `tests/`; ask rather than trust the number:
+  skip is not a pass. Today that is 56 of the 463 files in `tests/`; ask rather than trust the number:
   `rg -l TEST_DATABASE_URL tests | wc -l`.
 - A disposable database in one command: `scripts/sandbox-check.sh --db tests/<file>.test.ts`. Never
   point it at a normal local database (AGENTS.md, Rules).
