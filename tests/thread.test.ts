@@ -15422,8 +15422,8 @@ test(
         "INSERT INTO turn_events(turn_id,type,summary,run_id,call_id) VALUES($1,'tool_start','read',$2,$3)",
         [chat, mainRun, recentCall],
       );
-      const completed = await pool.query<{ id: string }>(
-        "INSERT INTO turn_events(turn_id,type,summary,run_id,call_id) VALUES($1,'tool_complete','read',$2,$3) RETURNING id",
+      const completed = await pool.query<{ id: string; created_at: Date }>(
+        "INSERT INTO turn_events(turn_id,type,summary,run_id,call_id) VALUES($1,'tool_complete','read',$2,$3) RETURNING id,created_at",
         [chat, mainRun, recentCall],
       );
       await pool.query(
@@ -15432,11 +15432,18 @@ test(
       );
       item = await live();
       assert.equal(item.recent?.length, 3);
-      assert.deepEqual(item.recent?.[0], {
+      // A finished step says when it finished. This expectation used to be the entry with no time
+      // at all, which was the shape the mapping produced while it dropped created_at; the row's
+      // own time is what the frame's step list shows, so the entry carries it now. The rest of the
+      // entry is compared as before, and the time is compared as a time: the query hands it back
+      // inside jsonb as text, the row hands it back as a Date, and both are the same instant.
+      const { at, ...rest } = item.recent![0]!;
+      assert.deepEqual(rest, {
         id: completed.rows[0]!.id,
         summary: 'Checking the synthetic report',
         app: null,
       });
+      assert.equal(new Date(String(at)).getTime(), completed.rows[0]!.created_at.getTime());
       assert.equal(
         item.recent?.some((entry) => entry.summary.includes('failed')),
         false,

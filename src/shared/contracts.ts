@@ -105,7 +105,15 @@ export interface Activity {
   background?: true;
   runId?: string;
   scheduleId?: string;
-  recent?: Array<{ id: string; summary: string; app: string | null; outcome?: string }>;
+  // `at` is when the step finished, as the event row recorded it. The frame's step list shows it;
+  // a step the row has no time for leaves it out rather than guessing one.
+  recent?: Array<{
+    id: string;
+    summary: string;
+    app: string | null;
+    outcome?: string;
+    at?: string;
+  }>;
 }
 export interface VaultLoginEntry {
   kind: 'login';
