@@ -6,31 +6,9 @@ import { ModelFailureInline } from './model-failure';
 import { api, errorMessage } from '../lib/api';
 import { formatDateTime, formatTime, useDateFormat } from '../lib/date-format';
 import { schedulesPath, uncertainScheduleMutation } from '../lib/schedule-reconciliation';
+import { lateness, ranLate, skippedSentence } from '../lib/schedule-runs';
 import { Check, CircleAlert, Play, Repeat, Server } from './icons';
 import { Button } from './ui';
-
-const lateAfterMs = 10 * 60_000;
-
-function runs(count: number) {
-  return `${count >= 100 ? '100 or more' : count} ${count === 1 ? 'run' : 'runs'}`;
-}
-
-function lateness(run: ScheduleRunPresentation) {
-  const minutes = Math.round((Date.parse(run.startedAt) - Date.parse(run.dueAt)) / 60_000);
-  const hours = Math.floor(minutes / 60);
-  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
-}
-
-function skippedText(run: ScheduleRunPresentation) {
-  const stopped = run.skipped.filter((skip) => skip.reason === 'stopped').length;
-  const paused = run.skipped.length - stopped;
-  return [
-    stopped ? `${runs(stopped)} skipped while Mute was off or this computer was asleep.` : '',
-    paused ? `${runs(paused)} skipped while the model was paused after failed requests.` : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
-}
 
 function RunNow({ run }: { run: ScheduleRunPresentation }) {
   const [state, setState] = useState<'idle' | 'busy' | 'started'>('idle');
@@ -94,7 +72,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
   const format = useDateFormat();
   const zoned = { ...format, timeZone: run.timeZone };
   const failed = run.outcome === 'failed';
-  const late = Date.parse(run.startedAt) - Date.parse(run.dueAt) > lateAfterMs;
+  const late = ranLate(run.startedAt, run.dueAt);
   const final = {
     at: late ? run.startedAt : run.dueAt,
     state: failed ? 'failed' : 'ran',
@@ -107,7 +85,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
       ? formatTime(value, zoned)
       : formatDateTime(value, format, { timeZone: run.timeZone, weekday: true });
   const earlier = [
-    ...run.skipped.map((skip) => ({ at: skip.at, state: 'missed', label: '' })),
+    ...(run.skipped ?? []).map((skip) => ({ at: skip.at, state: 'missed', label: '' })),
     ...(late ? [{ at: run.dueAt, state: 'due', label: 'Due' }] : []),
   ].sort((first, second) => Date.parse(first.at) - Date.parse(second.at));
   const latest = earlier.findLastIndex((mark) => mark.state !== 'due');
@@ -121,7 +99,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
     hidden = 0;
     marks.push(mark);
   });
-  const skipped = skippedText(run);
+  const skipped = skippedSentence(run.skipped);
   return (
     <section
       className="schedule-run-track"
@@ -213,7 +191,7 @@ export function ScheduleRunTrack({ run }: { run: ScheduleRunPresentation }) {
         </div>
       ) : (
         <p className="schedule-run-sentence schedule-run-sentence-quiet">
-          {late && `Started ${time(run.startedAt)}, ${lateness(run)} late. `}
+          {late && `Started ${time(run.startedAt)}, ${lateness(run.startedAt, run.dueAt)} late. `}
           {skipped}
         </p>
       )}

@@ -4359,6 +4359,70 @@ export const approvalCases = inParts(
       );
 
       await inPart(
+        'a schedule run whose saved instruction is gone says so instead of dying silently',
+        async () => {
+          // This exists to prove the one link a code read could not: a schedule turn that is already
+          // running, whose saved instruction becomes unusable underneath it, reaches the failure path
+          // and posts the sentence from owner-instructions.ts rather than ending with no message.
+          const schedule = await reminder({ kind: 'recurring', cron: '0 0 * * 0', runAt: null });
+          const prompt = `Synthetic scheduled review ${randomUUID()}`;
+          plans.set(prompt, { action: 'schedule_pause', args: { id: schedule.id } });
+          const turn = await transaction(async (client) => {
+            const turnId = await enqueueTurn(prompt, {
+              source: 'schedule',
+              sourceId: `schedule-fixture:${randomUUID()}`,
+              background: true,
+              client,
+            });
+            await client.query(
+              `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority)
+               VALUES($1,$2,$3,0,$4,$5,$6,$7,'UTC',jsonb_build_object('messages',jsonb_build_array(jsonb_build_object('id',null,'at',now(),'text',$8::text))))`,
+              [
+                randomUUID(),
+                ownerId,
+                schedule.id,
+                randomUUID(),
+                'Synthetic scheduled review',
+                turnId,
+                new Date().toISOString(),
+                'Check the synthetic schedule status.',
+              ],
+            );
+            return turnId;
+          }, pool);
+          await waitFor(turn, 'waiting');
+          const [approval] = await approvalsFor(turn);
+          assert.equal(approval.status, 'pending');
+          await pool.query('UPDATE schedule_runs SET authority=NULL WHERE turn_id=$1', [turn]);
+          const answered = await request('POST', '/api/messages', {
+            text: 'Yes',
+            replyToMessageId: approval.confirmation_message_id,
+            approvalAnswer: { approvalId: approval.id, approved: true },
+          });
+          assert.equal(answered.statusCode, 200, answered.body);
+          const resumed = answered.json().turnId as string;
+          await waitFor(resumed, 'failed');
+          assert.equal(
+            (await pool.query('SELECT status FROM turns WHERE id=$1', [resumed])).rows[0].status,
+            'failed',
+          );
+          // Scoped to the resumed turn: the conversation already holds the same sentence from the
+          // unusable-evidence case earlier in this file, and what this case proves is that this run
+          // says it once, not that the thread only ever said it once.
+          const said = (
+            await pool.query("SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'", [
+              resumed,
+            ])
+          ).rows;
+          assert.equal(said.length, 1);
+          assert.match(
+            said[0]!.text,
+            /The schedule has no saved owner instruction\. Supply a complete replacement instruction\./,
+          );
+        },
+      );
+
+      await inPart(
         'legacy approval does not call a completed one-time schedule paused',
         async () => {
           const schedule = await reminder();
