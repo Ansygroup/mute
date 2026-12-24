@@ -870,6 +870,9 @@ export function App({ sessionState }: { sessionState: ReturnType<typeof useSessi
     return openSettingsWhenAsked((path) => {
       window.history.replaceState(null, '', path);
       setPath(path);
+      // The page may already be open on that section, in which case nothing mounts and nothing is
+      // read again. The event is how it hears the ask and goes back to look at the value.
+      window.dispatchEvent(new Event('mute:settings-refresh'));
     });
   }, [sessionReady]);
   useEffect(() => {
