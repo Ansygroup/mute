@@ -14,18 +14,10 @@ on:
     # two of the 31 check runs were a second run of a commit that was already running, and each
     # one paid 14 job entries for a body edit.
     types: [opened, synchronize, reopened]
-    # A docs-only change cannot break the build; it should not take a runner slot.
-    # Markdown under src/ is not docs: a skill's SKILL.md is product content, gated by
-    # tests/skill-compat.test.ts, so it has to run the checks it is tested by.
-    paths:
-      - '**'
-      - '!docs/**'
-      - '!*.md'
-      - '!**/*.md'
-      - 'src/**/*.md'
-      # A skill's SKILL.md is product content wherever it lives: the runtime loads it into a
-      # request when the skill is chosen, so it runs the checks that validate skills.
-      - 'skills/**/*.md'
+    # No `paths:` filter here. A filter at this level does not skip the heavy jobs, it makes the
+    # whole workflow absent - including the `check` job a ruleset has to require. So the filter
+    # moved into the jobs: `scope` decides whether a change is code, and every heavy job asks it.
+    # A docs-only pull request still costs one small job and one rollup, and now it reports `check`.
 
 # A new push to a pull request makes the previous run pointless: cancel it, one group per branch.
 # A push to main is not that: two merges that land seconds apart are two different commits, and the
@@ -45,9 +37,45 @@ env:
   CI_TIMEOUT_MULT: '3'
 
 jobs:
+  # Whether this change can break the build at all. The rules the old `paths:` filter used, in one
+  # place: a change confined to docs/, to *.md, or to **/*.md is not code - except src/**/*.md and
+  # skills/**/*.md, which are product content the runtime loads into a request.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.changed.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "no base commit to diff against, so everything runs"
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+          echo "changed files:"; echo "$files"
+          code=false
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            case "$file" in
+              src/*.md|src/**/*.md|skills/*.md|skills/**/*.md) code=true ;;
+              docs/*|*.md) ;;
+              *) code=true ;;
+            esac
+          done <<< "$files"
+          echo "code=$code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
   # Types and lint are the two fastest, most common failures. They get their own job so
   # a broken type is reported in minutes instead of after the full database suite.
   fast:
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -94,7 +122,8 @@ jobs:
   # jobs side by side. Each shard gets its own postgres service, so no two shards share a database,
   # and each shard keeps --test-concurrency=1 inside it.
   check-shard:
-    needs: fast
+    needs: [scope, fast]
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -185,7 +214,8 @@ jobs:
   # nothing here proves it does not reach for the default, so the service stays rather than finding
   # out in CI.
   check-extras-suite:
-    needs: fast
+    needs: [scope, fast]
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -241,7 +271,8 @@ jobs:
   # desktop/scripts/rpm-release.mjs writes). Gating on them today would redden every pull request
   # before either is fixed, so they are tracked in #1196 and this step lands with that fix.
   check-extras:
-    needs: fast
+    needs: [scope, fast]
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     name: check-extras (deployment)
@@ -283,7 +314,7 @@ jobs:
   # without a measured baseline would put a number nobody has ever taken in front of a merge gate.
   check:
     if: always()
-    needs: [fast, check-shard, check-extras, check-extras-suite, check-live, check-voice]
+    needs: [scope, fast, check-shard, check-extras, check-extras-suite, check-live, check-voice]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -317,6 +348,8 @@ jobs:
       - name: Every shard, the live browser tests and the skip ceiling must have passed
         if: always()
         env:
+          SCOPE: ${{ needs.scope.result }}
+          CODE: ${{ needs.scope.outputs.code }}
           FAST: ${{ needs.fast.result }}
           SHARDS: ${{ needs.check-shard.result }}
           EXTRAS: ${{ needs.check-extras.result }}
@@ -324,6 +357,7 @@ jobs:
           LIVE: ${{ needs.check-live.result }}
           VOICE: ${{ needs.check-voice.result }}
         run: |
+          echo "scope: $SCOPE (code=$CODE)"
           echo "fast: $FAST"
           echo "check-shard: $SHARDS"
           echo "check-extras: $EXTRAS"
@@ -335,6 +369,12 @@ jobs:
           # made every rebased branch red for a shard that never ran; run 48467257500 on #291 is the
           # reproduction. A real red is failure or timed_out, and those still stop the merge.
           fail() { echo "::error::$1"; exit 1; }
+          # The job that decides what runs must itself have run. A selector that failed would
+          # otherwise leave every heavy job skipped, and this rollup would call that a pass.
+          [ "$SCOPE" = "success" ] || fail "the scope job did not pass ($SCOPE), so nothing here measured anything"
+          if [ "$CODE" = "false" ]; then
+            echo "not code: docs and Markdown only, so the heavy jobs were skipped on purpose"
+          fi
           # Every job below needs `fast`, so when it fails they are skipped rather than run, and
           # the first line here said only "the shard job did not pass (skipped)" - true, and no
           # help at all. `fast` comes first and is named, so the failure that caused the skips is
@@ -342,6 +382,7 @@ jobs:
           if [ "$FAST" != "success" ]; then
             case "$FAST" in
               cancelled | neutral) echo "::notice::fast was $FAST, not failed; not counted" ;;
+              skipped) echo "::notice::fast was skipped because the change is not code; not counted" ;;
               *) fail "fast did not pass ($FAST), so the shards and the live tests did not run" ;;
             esac
           fi
@@ -350,6 +391,7 @@ jobs:
             case "$result" in
               success) ;;
               cancelled | neutral) echo "::notice::the $name job was $result, not failed; not counted" ;;
+              skipped) echo "::notice::the $name job was skipped because the change is not code; not counted" ;;
               *) fail "the $name job did not pass ($result)" ;;
             esac
           done
@@ -365,8 +407,8 @@ jobs:
     # The rule: a job may wait for a producer, never for a verdict. The soak legs and the Windows
     # installer wait for artifacts they consume; this job waited for three shards to pass and
     # consumed nothing, so a red shard could only silence it.
-    needs: [fast, check-shard]
-    if: always() && needs.fast.result == 'success'
+    needs: [scope, fast, check-shard]
+    if: always() && needs.fast.result == 'success' && needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -434,7 +476,8 @@ jobs:
     # `node::InternalCallbackScope::Close()` right after this file ran its model, and a shard of
     # 1,247 tests went red with one failure that was not the test's. Isolated, the same abort is one
     # Red job that names the file, and the test keeps running on every check.
-    needs: fast
+    needs: [scope, fast]
+    if: needs.scope.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
