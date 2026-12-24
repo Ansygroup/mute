@@ -483,10 +483,10 @@ test(
         assert.equal(reviews.filter((entry) => entry.startsWith('You decide whether')).length, 1);
         /*
          * With the flag off the model decides, and the floor still asks about an action that cannot
-         * be undone: the send and the command that uploads a file ask, and the browser step runs.
-         * Unrestricted mode never lifted this floor, so neither does its absence.
+         * be undone: the browser step labelled "Place order", the send and the command that uploads
+         * a file all ask. Unrestricted mode never lifted this floor, so neither does its absence.
          */
-        assert.deepEqual(await gated(strictTrust, owned), [false, true, true]);
+        assert.deepEqual(await gated(strictTrust, owned), [true, true, true]);
       },
     );
 

@@ -119,6 +119,23 @@ test('a browser click is judged by the control it presses, not by the word click
   );
 });
 
+// A control arrives as an array of {role, name}: the label is what says what the click does.
+test('a click is judged by the label recorded on its control, not by the word click', () => {
+  const step = (name: string) => ({
+    website: 'https://shop.example.test',
+    page: 'https://shop.example.test/cart',
+    step: 'click',
+    control: [{ role: 'button', name }],
+    command: { action: 'click', selector: '#synthetic-control' },
+  });
+  assert.equal(irreversibleGate('NOD_browser', step('Place order'))?.gate, 'irreversible');
+  assert.equal(irreversibleGate('NOD_browser', step('Delete this message'))?.gate, 'irreversible');
+  assert.equal(irreversibleGate('NOD_browser', step('Pay now'))?.gate, 'irreversible');
+  // A gate that fires on every click is one people turn off: a label that names no risk is preparation.
+  assert.equal(irreversibleGate('NOD_browser', step('Close')), undefined);
+  assert.equal(irreversibleGate('NOD_browser', step('Next')), undefined);
+});
+
 test('a script, a keystroke and a dialog are commitments even when nothing else names one', () => {
   assert.equal(
     irreversibleGate('browser', { action: 'evaluate', script: 'document.body' })?.gate,

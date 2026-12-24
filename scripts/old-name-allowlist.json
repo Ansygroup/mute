@@ -1822,7 +1822,7 @@
   },
   {
     "path": "tests/irreversible-gate.test.ts",
-    "count": 12,
+    "count": 17,
     "reason": "the gate test names the old action names because the gate reads them: each case asserts the refusal fires on a stored action name, so the test has to spell the name the runtime stores"
   }
 ]

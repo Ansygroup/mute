@@ -451,9 +451,25 @@ function carriedReads(carried: string) {
  * label of the control it presses, which is often the only thing that says what the click does.
  */
 function namedWords(args: Record<string, unknown>) {
-  return [args.control, args.dialog, args.text, args.script, args.command]
-    .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-    .join(' ');
+  /*
+   * A recorded control is `{role, name}` and arrives in an array, and a dialog can arrive the same
+   * way. Reading only the string fields dropped them, so a click labelled "Place order" was judged
+   * by the word "click" and passed as preparation (todo-01MAKKX735GDMSZF2EH659EMBQ). The label is
+   * the one thing that says what a click does, so it is read here.
+   */
+  const label = (value: unknown): string[] => {
+    if (typeof value === 'string') return value.trim() ? [value] : [];
+    if (Array.isArray(value)) return value.flatMap(label);
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return [...label(record.name), ...label(record.role)];
+    }
+    return [];
+  };
+  const plain = [args.text, args.script, args.command].filter(
+    (value): value is string => typeof value === 'string' && value.trim().length > 0,
+  );
+  return [...label(args.control), ...label(args.dialog), ...plain].join(' ');
 }
 
 export function irreversibleGate(
