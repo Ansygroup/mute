@@ -206,6 +206,8 @@ export interface ApprovalCard {
   quote?: string;
   /** What the call would carry, so the yes is given to the payload and not to the tool's name. */
   payload?: string;
+  /** True when the call cannot be undone, so the card says so and only then. */
+  irreversible?: boolean;
 }
 
 /*
@@ -267,7 +269,10 @@ export function approvalCardText(card: ApprovalCard): string {
   }).format(new Date(card.expiresAt));
   const asked = card.quote ? ` You asked: "${clip(card.quote)}" Is this inside that?` : '';
   const payload = card.payload ? ` It would carry ${card.payload}.` : '';
-  return `Mute wants to use ${card.tool} on ${card.target}.${payload}${asked} It can do that until ${until}. If you refuse, nothing runs.`;
+  // Said once, on the cards that earn it: a warning on every card is decoration, and decoration is
+  // what people learn to click through.
+  const undone = card.irreversible ? ' This cannot be undone.' : '';
+  return `Mute wants to use ${card.tool} on ${card.target}.${payload}${undone}${asked} It can do that until ${until}. If you refuse, nothing runs.`;
 }
 
 /*

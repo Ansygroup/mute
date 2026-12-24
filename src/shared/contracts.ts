@@ -161,7 +161,9 @@ export type VaultActivityReason =
   | 'payment'
   | 'code_typed'
   | 'said_yes'
-  | 'owner';
+  | 'owner'
+  /* A call the gate held because it cannot be undone; the counterpart of the trust reason. */
+  | 'irreversible';
 export interface VaultActivityEntry {
   id: string;
   at: string;

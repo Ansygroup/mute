@@ -867,7 +867,7 @@
   },
   {
     "path": "scripts/old-name-allowlist.json",
-    "count": 1,
+    "count": 3,
     "reason": "the allowlist names the files it permits, and one permitted path carries the old name"
   },
   {
@@ -1819,5 +1819,10 @@
     "path": "tests/activity-label.test.ts",
     "count": 1,
     "reason": "the case feeds the stored tool name an older activity row carries, so the label match is exercised against the name the row actually holds"
+  },
+  {
+    "path": "tests/irreversible-gate.test.ts",
+    "count": 17,
+    "reason": "the gate test names the old action names because the gate reads them: each case asserts the refusal fires on a stored action name, so the test has to spell the name the runtime stores"
   }
 ]
