@@ -18,7 +18,7 @@ test(
     const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
     const schema = `test_channel_stream_${suffix}`;
     const bossSchema = `test_channel_stream_boss_${suffix}`;
-    const dataRoot = await mkdtemp(join(tmpdir(), 'nod-channel-stream-'));
+    const dataRoot = await mkdtemp(join(tmpdir(), 'mute-channel-stream-'));
     const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
     await admin.query(`CREATE SCHEMA ${schema}`);
     const databaseUrl = new URL(process.env.TEST_DATABASE_URL!);

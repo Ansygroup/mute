@@ -40,7 +40,7 @@ const tasks = [
 ];
 
 test('the orchestrator stays off unless the deployment turns it on', async () => {
-  const runRoot = await mkdtemp(join(tmpdir(), 'nod-orch-off-'));
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-off-'));
   await assert.rejects(
     () =>
       runOrchestrated({
@@ -57,7 +57,7 @@ test('the orchestrator stays off unless the deployment turns it on', async () =>
 });
 
 test('a worker is a turn: it is enqueued with its own source id and its answer is the report', async (t) => {
-  const runRoot = await mkdtemp(join(tmpdir(), 'nod-orch-wire-'));
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-wire-'));
   t.after(() => rm(runRoot, { recursive: true, force: true }));
   const enqueued: Array<{ task: string; attempt: number; sourceId: string }> = [];
   const result = await runOrchestrated({
@@ -87,7 +87,7 @@ test('a worker is a turn: it is enqueued with its own source id and its answer i
 });
 
 test('a run that has spent its ceiling enqueues no further turn', async (t) => {
-  const runRoot = await mkdtemp(join(tmpdir(), 'nod-orch-budget-'));
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-budget-'));
   t.after(() => rm(runRoot, { recursive: true, force: true }));
   const many = Array.from({ length: 5 }, (_, index) => ({
     id: `task-${index + 1}`,

@@ -16,7 +16,7 @@ async function launchedProfiles(
   threads: Array<{ id: string; project?: string }>,
   options: { perProject?: boolean } = {},
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-project-profile-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-project-profile-'));
   const browser = stagedLoginBrowser();
   const projects = new Map(
     threads.filter((one) => one.project).map((one) => [one.id, one.project!]),
@@ -46,7 +46,7 @@ async function launchedProfiles(
 
 /** A data root that already holds what an install had before projects had profiles of their own. */
 async function installedDataRoot() {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-project-seed-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-project-seed-'));
   const owner = resolve(directory, 'runtime/profiles/owner');
   await mkdir(resolve(owner, 'Default'), { recursive: true });
   await writeFile(resolve(owner, 'Default/Cookies'), 'signed-in');

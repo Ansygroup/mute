@@ -17,7 +17,7 @@ function fakeRun(revParseStdout) {
 }
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), 'nod-linux-repo-src-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-linux-repo-src-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bundle = join(root, 'synthetic.flatpak');
   await writeFile(bundle, Buffer.from('Synthetic Flatpak bundle.'));

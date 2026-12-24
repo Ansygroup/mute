@@ -98,7 +98,7 @@ test('server release helpers load without desktop build dependencies', async (t)
 });
 
 async function releaseRepository(t) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'nod-release-history-')));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'mute-release-history-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const git = (...args) =>
     execFileSync('git', args, {
@@ -227,7 +227,7 @@ async function serverReleaseFixture(t) {
 }
 
 async function imageArchive(t, change = () => {}) {
-  const root = await mkdtemp(join(tmpdir(), 'nod-image-archive-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-image-archive-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const contents = join(root, 'contents');
   await mkdir(join(contents, 'blobs', 'sha256'), { recursive: true });
@@ -830,7 +830,7 @@ test('release recovery binds normal and automatic builds to their original run a
 });
 
 test('signing discovery preserves native bundles and skips symlinks under a low file limit', async (t) => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'nod-signing-discovery-')));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'mute-signing-discovery-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const application = join(root, 'Synthetic.app');
   const framework = join(application, 'Contents/Frameworks/Synthetic.framework');
@@ -888,7 +888,7 @@ test(
     skip: process.platform !== 'darwin',
   },
   async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-disk-fixture-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-disk-fixture-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const contents = join(root, 'source', 'Synthetic.app', 'Contents');
     await mkdir(join(contents, 'MacOS'), { recursive: true });
@@ -2197,7 +2197,7 @@ test('a reused Windows runtime must match its published manifest and asset diges
 });
 
 test('bundle copy includes explicit release assets under .local while excluding private descendants', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-bundle-copy-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-bundle-copy-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, '.local', 'release');
   const target = join(root, 'bundle');
@@ -2219,7 +2219,7 @@ test('bundle copy includes explicit release assets under .local while excluding 
 });
 
 test('engine source includes startup reporting and documentation without site dependencies or media', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-engine-docs-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-engine-docs-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, 'source');
   const target = join(root, 'engine');
@@ -2301,7 +2301,7 @@ test('engine source imports only production dependencies outside the development
 });
 
 test('packaged engine loads dynamic dependencies and binary links outside the checkout and excludes other platforms', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-packaged-dependencies-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-packaged-dependencies-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, 'checkout');
   const target = join(root, 'application');
@@ -2479,7 +2479,7 @@ test('packaged engine loads dynamic dependencies and binary links outside the ch
 });
 
 async function fixture(t, extra) {
-  const root = await mkdtemp(join(tmpdir(), 'nod-runtime-assets-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-runtime-assets-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, 'source');
   const resourcesPath = join(root, 'resources');
@@ -2635,7 +2635,7 @@ test(
   { skip: process.platform === 'linux' && !process.env.DISPLAY },
   async (t) => {
     const { createServer: createHttpServer } = await import('node:http');
-    const directory = await mkdtemp(join(tmpdir(), 'nod-chromium-fetch-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-chromium-fetch-'));
     const body = Buffer.alloc(1024 * 1024, 'synthetic runtime bytes ');
     let followed = 0;
     let slowClosed;
@@ -3277,7 +3277,7 @@ test(
     const { execFile } = await import('node:child_process');
     const { promisify } = await import('node:util');
     const { protectNetworks } = await import('../runtime/guest-config.mjs');
-    const root = await mkdtemp(join(tmpdir(), 'nod-firewall-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-firewall-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     await writeFile(join(root, 'firewall'), protectNetworks);
     await writeFile(
@@ -3462,7 +3462,7 @@ async function macRuntimePrepare(home, assets, overrides = {}) {
 
 test('guest images publish only verified complete bytes and keep the previous image after a failed or cancelled copy', async (t) => {
   const { stageGuestImage } = await import('../runtime/index.mjs');
-  const root = await mkdtemp(join(tmpdir(), 'nod-stage-guest-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-stage-guest-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, 'guest.img');
   const target = join(root, 'image');
@@ -3500,7 +3500,7 @@ test('guest images publish only verified complete bytes and keep the previous im
 
 test('empty guest disk recovery checks all bytes and refuses links, absent disks and cancelled checks', async (t) => {
   const { guestDiskIsEmpty } = await import('../runtime/index.mjs');
-  const root = await mkdtemp(join(tmpdir(), 'nod-empty-disk-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-empty-disk-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const disk = join(root, 'disk');
   const bytes = Buffer.alloc(2 * 1024 * 1024 + 17);
@@ -3533,7 +3533,7 @@ test('Linux first starts use verified stream copies, repair old empty disks and 
     { name: 'failed guest protection', protectionFails: true },
   ]) {
     await t.test(scenario.name, async (t) => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-linux-first-start-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-linux-first-start-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const assets = join(root, 'assets');
       const dataRoot = join(root, 'profile');
@@ -3699,7 +3699,7 @@ test('Mac startup repairs existing guests before Docker, turns on low-memory swa
   const { guestSwap, protectGuest } = await import('../runtime/guest-config.mjs');
   for (const outcome of ['ready', 'no-module', 'failed', 'aborted', 'swap-failed', 'high-memory']) {
     await t.test(outcome, async () => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-guest-start-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-guest-start-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const assets = join(root, 'assets');
       const dataRoot = join(root, 'profile');
@@ -3805,7 +3805,7 @@ test('first-start recovery survives failed starts, cancellation, interrupted cre
     { name: 'existing owner data', existing: true },
   ]) {
     await t.test(scenario.name, async () => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-guest-first-start-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-guest-first-start-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const assets = join(root, 'assets');
       const dataRoot = join(root, 'profile');
@@ -3924,7 +3924,7 @@ test('Mac runtime updates stop the old guest before changing its assets mount or
     'aborted',
   ]) {
     await t.test(initial, async (t) => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-guest-update-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-guest-update-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const assets = join(root, 'assets');
       const dataRoot = join(root, 'profile');
@@ -4628,7 +4628,7 @@ test('runtime replaces owned containers even with unchanged images and retains t
 
 test('native runtime can stop after the streaming runtime pack is removed', async (t) => {
   if (process.platform === 'win32') return t.skip('This fixture uses a Mac shell program.');
-  const root = await mkdtemp(join(tmpdir(), 'nod-stop-runtime-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-stop-runtime-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const dataRoot = join(root, 'profile');
   const controlRoot = join(dataRoot, 'desktop-runtime');
@@ -4788,7 +4788,7 @@ test(
     const { prepareWindowsRuntime, removeWindowsComputer, stopWindowsRuntime } =
       await import('../runtime/windows.mjs');
     const { startupErrorFacts } = await import('../../src/shared/startup-feedback-facts.mjs');
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'nod-windows-setup-')));
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'mute-windows-setup-')));
     const system = join(root, 'Windows');
     const resources = join(root, 'engine');
     const profile = join(root, 'profile');
@@ -5126,7 +5126,7 @@ process.exit(code);
 );
 
 async function windowsImageFixture(t) {
-  const root = await mkdtemp(join(tmpdir(), 'nod-windows-image-order-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-windows-image-order-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'images'));
   const images = await Promise.all(
@@ -5247,7 +5247,7 @@ test('the computer starts without PostgreSQL unless a data move is pending, a fa
     'stopped',
   ]) {
     await t.test(outcome, async (t) => {
-      const root = await mkdtemp(join(tmpdir(), 'nod-computer-ready-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-computer-ready-'));
       t.after(() => rm(root, { recursive: true, force: true }));
       const names = computerNames(root);
       const identity = names.workspace.slice('mute-workspace-'.length);
@@ -5541,7 +5541,7 @@ test('runtime fingerprints cover the locked packages and every source the images
   const { build } = await import('esbuild');
   const { browserEntries, browserInputs, browserTools, runtimeInputs } =
     await import('../scripts/runtime-inputs.mjs');
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'nod-runtime-inputs-')));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'mute-runtime-inputs-')));
   t.after(() => rm(root, { recursive: true, force: true }));
   const repository = fileURLToPath(new URL('../../', import.meta.url));
   const bundle = await build({
@@ -5894,7 +5894,7 @@ test('a different verified runtime downloads into its own cache, survives corrup
 
 test('runtime cleanup removes only old unmounted packs and leftovers inside the managed cache', async (t) => {
   const { removeUnusedRuntimes } = await import('../runtime/assets.mjs');
-  const cacheRoot = await realpath(await mkdtemp(join(tmpdir(), 'nod-runtime-cleanup-')));
+  const cacheRoot = await realpath(await mkdtemp(join(tmpdir(), 'mute-runtime-cleanup-')));
   t.after(() => rm(cacheRoot, { recursive: true, force: true }));
   const id = (letter) => letter.repeat(64);
   const names = {
@@ -5958,7 +5958,7 @@ test(
   { skip: process.platform === 'win32' },
   async (t) => {
     const { removeProfile } = await import('../runtime/index.mjs');
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'nod-remove-profile-')));
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'mute-remove-profile-')));
     const home = process.env.HOME;
     process.env.HOME = join(root, 'home');
     t.after(async () => {
@@ -6047,7 +6047,7 @@ test(
 
 test('local test installs refuse normal apps and cannot reuse or follow foreign profiles', async (t) => {
   const { testProfile, validateTestApplication } = await import('../scripts/test-install.mjs');
-  const temporary = await realpath(await mkdtemp(join(tmpdir(), 'nod-test-install-')));
+  const temporary = await realpath(await mkdtemp(join(tmpdir(), 'mute-test-install-')));
   t.after(() => rm(temporary, { recursive: true, force: true }));
   const application = join(temporary, 'nod.app');
   const packagePath = join(application, 'Contents', 'Resources', 'app', 'package.json');
@@ -6090,7 +6090,7 @@ test(
   { skip: process.platform === 'win32' },
   async (t) => {
     const { spawn } = await import('node:child_process');
-    const root = await mkdtemp(join(tmpdir(), 'nod-holder-kill-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-holder-kill-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const fakeWsl = join(root, 'fake-wsl.sh');
     const holderPidFile = join(root, 'holder.pid');

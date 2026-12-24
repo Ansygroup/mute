@@ -78,7 +78,7 @@ async function runScripted(
   rounds: Round[],
   extra: Partial<RuntimeContext> = {},
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-loop-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const requests: string[] = [];
   let index = 0;
@@ -159,7 +159,7 @@ async function runScripted(
 }
 
 test('a scripted model calls one tool, reads its result, and replies', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-loop-file-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-file-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const note = join(directory, 'notes.txt');
   await writeFile(note, 'hello world\n', 'utf8');
@@ -179,7 +179,7 @@ test('a scripted model calls one tool, reads its result, and replies', async (t)
 });
 
 test('a tool error reaches the model, which corrects and tries again', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-loop-retry-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-retry-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const note = join(directory, 'notes.txt');
   await writeFile(note, 'hello world\n', 'utf8');
@@ -210,7 +210,7 @@ test('a tool error reaches the model, which corrects and tries again', async (t)
 });
 
 test('a file call without the desktop app answers instead of vanishing', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-loop-files-off-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-files-off-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { result, requests, toolResults } = await runScripted(t, 'List my notes.', [
     { tool: { name: 'files', arguments: { action: 'list', path: directory } } },
@@ -224,7 +224,7 @@ test('a file call without the desktop app answers instead of vanishing', async (
 });
 
 test('the real file tool replaces the answer when local files are available', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-loop-files-on-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-loop-files-on-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const { result, toolResults } = await runScripted(
     t,
@@ -309,7 +309,7 @@ test('a browser visit is never published as the app a call ran in', async (t) =>
    * told the page. Two calls, because the second one's event is where a visit recorded by the first
    * would surface.
    */
-  const directory = await mkdtemp(join(tmpdir(), 'nod-visit-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-visit-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const acted: string[] = [];
   const carried: ExecutionEvent[] = [];

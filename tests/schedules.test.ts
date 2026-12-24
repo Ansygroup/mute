@@ -2610,7 +2610,7 @@ test(
 test('scheduled controls reconcile pause and delete after a client timeout', async (t) => {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/',
+    url: 'https://mute.example.test/',
     pretendToBeVisual: true,
   });
   const globals = {
@@ -2982,7 +2982,7 @@ test('scheduled controls reconcile pause and delete after a client timeout', asy
 test('waiting scheduled runs open their pending question without starting another run (LAB-1215)', async (t) => {
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/tasks',
+    url: 'https://mute.example.test/tasks',
     pretendToBeVisual: true,
   });
   const globals = {

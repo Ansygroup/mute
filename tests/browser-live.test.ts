@@ -320,7 +320,7 @@ test(
   'live view frames stay at most 960 px wide and well under 100 KB on a typical page',
   { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 90_000 },
   async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'nod-live-size-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-live-size-'));
     const server = createHttpServer((_request, response) => {
       response.setHeader('content-type', 'text/html');
       response.end(typicalPage);

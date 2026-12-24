@@ -215,6 +215,9 @@ try {
     join(outDir, `${phase}-reached-chat.txt`),
     `${new Date().toISOString()} reached the composer after steps=${JSON.stringify(walk.steps)}\n`,
   );
+  // The frames the walk took, in the order it took them, so the evidence folder can be read as a
+  // sequence without opening the job log to find out which screen each file is.
+  await writeFile(join(outDir, `${phase}-frames.txt`), `${walk.frames.join('\n')}\n`);
   // The composer is only in the chat window, so reaching it means chat opened. Say it in the
   // app's own words as well: the startup log is the record a failed run is read from, and a
   // window that opened without one having been written is a different bug worth a red.

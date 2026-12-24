@@ -155,7 +155,7 @@ function artifactDownload(overrides = {}) {
 }
 
 async function artifactDownloads(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-artifact-downloads-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-artifact-downloads-'));
   t.after(() => rm(directory, { recursive: true, force: true, maxRetries: 10 }));
   const errors = [];
   return {
@@ -2061,7 +2061,7 @@ test('native Welcome waits for local selection and the database before system-ke
 });
 
 test('local selection shows startup progress and hands off to app onboarding before workspace readiness', async (t) => {
-  const output = await mkdtemp(join(tmpdir(), 'nod-native-storage-gate-'));
+  const output = await mkdtemp(join(tmpdir(), 'mute-native-storage-gate-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await buildDesktopUI(output);
   const html = await readFile(join(output, 'index.html'), 'utf8');
@@ -2217,7 +2217,7 @@ test('local selection shows startup progress and hands off to app onboarding bef
 test('native startup recovery keeps current status and serializes retry, prerequisite installation, and runtime import', async (t) => {
   for (const initialResult of ['stale response', 'stale failure']) {
     await t.test(initialResult, async (t) => {
-      const output = await mkdtemp(join(tmpdir(), 'nod-native-recovery-'));
+      const output = await mkdtemp(join(tmpdir(), 'mute-native-recovery-'));
       t.after(() => rm(output, { recursive: true, force: true }));
       await buildDesktopUI(output);
       const page = new JSDOM(await readFile(join(output, 'index.html'), 'utf8'), {
@@ -2332,7 +2332,7 @@ test('native startup recovery keeps current status and serializes retry, prerequ
 test('native startup preserves saved metadata failures until retry without replaying acknowledged consent', async (t) => {
   for (const failedMethod of ['getSettings', 'getPreferences']) {
     await t.test(failedMethod, async (t) => {
-      const output = await mkdtemp(join(tmpdir(), 'nod-native-metadata-'));
+      const output = await mkdtemp(join(tmpdir(), 'mute-native-metadata-'));
       t.after(() => rm(output, { recursive: true, force: true }));
       await buildDesktopUI(output);
       const page = new JSDOM(await readFile(join(output, 'index.html'), 'utf8'), {
@@ -5297,7 +5297,7 @@ test('a ready update installs by itself only when Mute is idle, closed and no ru
 });
 
 async function fixture(t, platform = 'win32') {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-desktop-settings-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-desktop-settings-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, 'profile', 'settings.json');
   const key = randomBytes(32);
@@ -5972,7 +5972,7 @@ commonName = supplied
 });
 
 test('expired system certificates do not replace a valid chain the server sends', async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-expired-system-ca-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-expired-system-ca-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const defaults = getCACertificates('default');
   t.after(() => setDefaultCACertificates(defaults));
@@ -6096,7 +6096,7 @@ commonName = supplied
 });
 
 test('remote setup remains visible and navigable while the encrypted server token waits for macOS storage', async (t) => {
-  const output = await mkdtemp(join(tmpdir(), 'nod-native-remote-unlock-'));
+  const output = await mkdtemp(join(tmpdir(), 'mute-native-remote-unlock-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await buildDesktopUI(output);
   const html = await readFile(join(output, 'index.html'), 'utf8');
@@ -6369,7 +6369,7 @@ test(
   'Windows DPAPI keeps the Vault and completed setup across real Electron restarts behind private ACLs that reapply without admin privileges',
   { skip: process.platform !== 'win32', timeout: 300_000 },
   async (t) => {
-    const directory = await mkdtemp(join(tmpdir(), 'nod-dpapi-restart-'));
+    const directory = await mkdtemp(join(tmpdir(), 'mute-dpapi-restart-'));
     t.after(() => rm(directory, { recursive: true, force: true }));
     const profile = join(directory, 'profile');
     await mkdir(join(directory, 'electron'));
@@ -6725,7 +6725,7 @@ test('macOS settings reject async decryption through a key other than the OS key
 });
 
 test('native onboarding replay keeps server recovery reachable without restarting or resetting either profile', async (t) => {
-  const output = await mkdtemp(join(tmpdir(), 'nod-native-replay-'));
+  const output = await mkdtemp(join(tmpdir(), 'mute-native-replay-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await buildDesktopUI(output);
   const html = await readFile(join(output, 'index.html'), 'utf8');
@@ -7308,7 +7308,7 @@ test('native chat read positions reject cross-owner and malformed metadata witho
 });
 
 async function preferencesFixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-native-preferences-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-native-preferences-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, 'profile', 'preferences.json');
   const state = {
@@ -9372,7 +9372,7 @@ test('Mac app updates prepare local runtime assets only after choosing this comp
 });
 
 test('Windows downloads stage the verified installer and fetch the runtime pack only when it changed', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-windows-update-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-windows-update-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const base = 'https://updates.example.invalid/nod-desktop';
   const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
@@ -9795,7 +9795,7 @@ test('native readiness notification follows the engine without waiting for the c
 
 test('artifact exports keep owned bytes, safe names, separate saves and restricted opening, and remove failed downloads', async () => {
   const { createArtifactFiles, canOpenArtifact } = await import('../main/artifact-files.mjs');
-  const root = await mkdtemp(join(tmpdir(), 'nod-artifact-contract-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-artifact-contract-'));
   let requests = 0;
   let filename = '../report.pdf';
   const files = createArtifactFiles({
@@ -10711,7 +10711,7 @@ test('legacy account completion migrates to device progress without changing key
 });
 
 async function fakeDesktop(t, answers, options = {}) {
-  const root = await mkdtemp(join(tmpdir(), 'nod-desktop-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-desktop-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const log = join(root, 'log.jsonl');
   const binary = join(root, 'agent-desktop');
@@ -11849,7 +11849,7 @@ test('computer use pastes with ctrl+v on Linux and Windows, and types from the f
 });
 
 test('computer use on Linux opens only installed desktop apps that do not run in a terminal', async (t) => {
-  const data = await mkdtemp(join(tmpdir(), 'nod-desktop-entries-'));
+  const data = await mkdtemp(join(tmpdir(), 'mute-desktop-entries-'));
   t.after(() => rm(data, { recursive: true, force: true }));
   await mkdir(join(data, 'applications'));
   await writeFile(
@@ -11919,7 +11919,7 @@ test('computer use on Linux opens only installed desktop apps that do not run in
 });
 
 test('computer use on Windows starts only windowed programs', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-windows-root-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-windows-root-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'System32'));
   const program = (subsystem) => {
@@ -11998,7 +11998,7 @@ test('computer use keeps no focus session when the window cannot come to the fro
 });
 
 async function updateDownloadFixture(t) {
-  const root = await mkdtemp(join(tmpdir(), 'nod-update-download-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-update-download-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const bytes = {
     'mute-Setup-x64.exe': Buffer.from('Synthetic Windows installer bytes'),
@@ -12358,7 +12358,7 @@ test('startup report helper exits refuse unfinished work and ignore old replies 
 });
 
 test('the built startup report form requires exact review and keeps uncertain sends from repeating', async (t) => {
-  const output = await mkdtemp(join(tmpdir(), 'nod-native-report-'));
+  const output = await mkdtemp(join(tmpdir(), 'mute-native-report-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await buildDesktopUI(output);
   const page = new JSDOM(await readFile(join(output, 'index.html'), 'utf8'), {
@@ -12788,7 +12788,7 @@ test('a closed startup helper timer cannot stop its replacement', async (t) => {
 
 test('startup report helper keeps prose out of facts and returns bounded local failures', async (t) => {
   const { createStartupFeedback } = await import('../../src/server/startup-feedback.ts');
-  const root = await mkdtemp(join(tmpdir(), 'nod-fact-helper-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-fact-helper-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const secret = 'synthetic-private-helper-value';
   const port = new EventEmitter();

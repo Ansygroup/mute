@@ -347,7 +347,7 @@ export async function verifySignature(path, configuration, { executable = false 
     throw new Error(
       'Release native code requires hardened runtime and Developer ID code requires a secure timestamp.',
     );
-  const temporary = await mkdtemp(join(tmpdir(), 'nod-signature-'));
+  const temporary = await mkdtemp(join(tmpdir(), 'mute-signature-'));
   try {
     const prefix = join(temporary, 'certificate');
     await run('/usr/bin/codesign', ['-d', `--extract-certificates=${prefix}`, path]);
@@ -388,7 +388,7 @@ export async function signApplication(application, electronVersion, configuratio
   const files = await nativeFiles(application);
   await verifyCompatibility(files);
   const { sign } = await import('@electron/osx-sign');
-  const temporary = await mkdtemp(join(tmpdir(), 'nod-entitlements-'));
+  const temporary = await mkdtemp(join(tmpdir(), 'mute-entitlements-'));
   const entitlements = new Map();
   try {
     if (configuration.mode === 'self-signed') {
@@ -528,7 +528,7 @@ export async function assess(path, type) {
 }
 
 export async function verifyDiskImage(diskImage, productName) {
-  const temporary = await mkdtemp(join(tmpdir(), 'nod-disk-check-'));
+  const temporary = await mkdtemp(join(tmpdir(), 'mute-disk-check-'));
   const mount = join(temporary, 'mount');
   let mounted = false;
   try {

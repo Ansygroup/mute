@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const bundle = process.argv[2] && resolve(process.argv[2]);
-const scratch = await mkdtemp(join(tmpdir(), 'nod-host-check-'));
+const scratch = await mkdtemp(join(tmpdir(), 'mute-host-check-'));
 let directory = bundle
   ? join(scratch, 'installation')
   : fileURLToPath(new URL('.', import.meta.url));

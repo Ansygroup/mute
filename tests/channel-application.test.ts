@@ -563,7 +563,7 @@ test(
     const suffix = randomUUID().replaceAll('-', '').slice(0, 16);
     const schema = 'test_channel_startup_' + suffix;
     const bossSchema = 'test_channel_startup_boss_' + suffix;
-    const data = await mkdtemp(join(tmpdir(), 'nod-channel-startup-'));
+    const data = await mkdtemp(join(tmpdir(), 'mute-channel-startup-'));
     const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
     t.after(async () => {
       await admin.query(
@@ -705,7 +705,7 @@ test(
         url.searchParams.set('options', '-c search_path=' + schema);
         process.env.DATABASE_URL = url.href;
         process.env.PGBOSS_SCHEMA = bossSchema;
-        const data = await mkdtemp(join(tmpdir(), 'nod-voice-selection-'));
+        const data = await mkdtemp(join(tmpdir(), 'mute-voice-selection-'));
         process.env.MUTE_DATA_ROOT = data;
         const { createApplication } = await import(repo + '/src/server/composition.ts');
         const { pool } = await import(repo + '/src/server/db.ts');

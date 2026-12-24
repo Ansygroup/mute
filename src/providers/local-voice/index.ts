@@ -181,7 +181,7 @@ export function createLocalVoiceProvider(options: {
       const voice = (wanted && voiceMap[wanted]) || Object.values(voiceMap)[0];
       if (!voice || !existsSync(voice.model))
         throw new SpeechProviderError('That local voice is not installed.');
-      const root = await mkdtemp(join(tmpdir(), 'nod-piper-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-piper-'));
       try {
         const out = join(root, 'speech.wav');
         await run(
@@ -224,7 +224,7 @@ export function createLocalVoiceProvider(options: {
         );
       }
       let counter = 0;
-      const root = await mkdtemp(join(tmpdir(), 'nod-whisper-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-whisper-'));
       try {
         const read = async (chunk: Float32Array): Promise<string> => {
           const wav = join(root, `chunk-${counter}.wav`);

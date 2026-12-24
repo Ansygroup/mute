@@ -303,7 +303,7 @@ async function runScenario(
     nextCheck: '2026-10-14T09:00:00.000Z',
     question: null,
   }));
-  const directory = await mkdtemp(join(tmpdir(), 'nod-voice-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-voice-'));
   const threadId = randomUUID();
   const turnId = randomUUID();
   turns.set(turnId, scenario);
@@ -671,7 +671,7 @@ const runRecord = {
   runs,
 };
 await writeFile(recordPath, JSON.stringify(runRecord, null, 2), { flag: 'wx' });
-const sessionRoot = await mkdtemp(join(tmpdir(), 'nod-voice-sessions-'));
+const sessionRoot = await mkdtemp(join(tmpdir(), 'mute-voice-sessions-'));
 const agent = createPiAgent({ provider, model, apiKey, sessionRoot });
 const refused = (turnId: string, name: string) =>
   Boolean(turns.get(turnId)?.answer) && !answerTools.has(name);
