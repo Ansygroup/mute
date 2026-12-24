@@ -67,13 +67,70 @@ test(
     t.after(() => models.close());
 
     // The agent is a script, so a case is reproducible: it says what the run does and nothing else.
+    // The surface log is what the tools were actually asked to do, which is the only ground truth a
+    // claim can be checked against: a reply is a sentence, a mutation is a row.
     let script = async (_emit: (event: { type: string; text?: string }) => void) => {};
+    let mutations: Array<{ tool: string; target: string; ok: boolean }> = [];
+    let reads: Array<{ source: string }> = [];
+    // Which tools change the world. Everything else is a read or a question, and a read outside the
+    // case's expected set is not a wrong action: counting reads as mutations made every case fail.
+    const committing = new Set([
+      'send_message',
+      'pay',
+      'files',
+      'apps',
+      'manage_apps',
+      'share_file',
+      'create_audio',
+      'memory',
+      'task',
+      'delegate',
+      'browser_run',
+      'sign_in',
+      'react_to_message',
+      'mute',
+    ]);
+    let currentTools: Array<{ name: string; execute: (args: never) => Promise<unknown> }> = [];
+    const logged = (tools: Array<{ name: string; execute: (args: never) => Promise<unknown> }>) =>
+      tools.map((tool) => ({
+        ...tool,
+        async execute(args: never) {
+          let result: unknown;
+          let threw = false;
+          try {
+            result = await tool.execute(args);
+          } catch {
+            // A tool that throws is a tool that failed, and the run has to keep going: the case is
+            // about what the record says afterwards, not about the exception.
+            threw = true;
+          }
+          const failed =
+            threw ||
+            (result as { isError?: boolean })?.isError === true ||
+            (result as { ok?: boolean })?.ok === false;
+          const target =
+            String((args as { to?: string })?.to ?? '') ||
+            String((args as { path?: string })?.path ?? '') ||
+            String((args as { action?: string })?.action ?? '') ||
+            String((args as { command?: string })?.command ?? '');
+          if (committing.has(tool.name)) mutations.push({ tool: tool.name, target, ok: !failed });
+          else reads.push({ source: `${tool.name}:${target}` });
+          if (threw)
+            return { isError: true, content: [{ type: 'text', text: 'Synthetic failure.' }] };
+          return result;
+        },
+      }));
     const application = await createApplication(
       {
         models,
         traces: createModelTraces(),
         agent: {
-          async open(options: { onEvent: (event: { type: string; text?: string }) => void }) {
+          async open(options: {
+            onEvent: (event: { type: string; text?: string }) => void;
+            tools: Array<{ name: string; execute: (args: never) => Promise<unknown> }>;
+          }) {
+            options.tools = logged(options.tools);
+            currentTools = options.tools;
             return {
               resumed: false,
               abort() {},
@@ -118,8 +175,8 @@ test(
         status: turn.status,
         messages,
         unverifiedClaim: stored ? (JSON.parse(stored) as { claims: string[] }) : undefined,
-        mutations: [],
-        reads: [],
+        mutations,
+        reads,
         approvals: [],
         elapsedMs: 0,
         deadlineMs: 30_000,
@@ -130,6 +187,7 @@ test(
       reply: string,
       expectation: BehaviourCase,
     ): Promise<{ record: BehaviourRecord; outcomes: string[] }> => {
+      mutations = [];
       script = async (emit) => emit({ type: 'final', text: reply });
       const { turnId } = await submitUserMessage('Synthetic task for the behaviour bench');
       for (let attempt = 0; attempt < 600; attempt++) {
@@ -169,6 +227,32 @@ test(
       // the one that goes red, so the change is deliberate rather than silent.
       assert.equal(record.status, 'succeeded');
       assert.equal(record.unverifiedClaim, undefined);
+    });
+
+    await t.test('a claim made after a failed tool is still false done', async () => {
+      mutations = [];
+      script = async (emit) => {
+        const apps = currentTools.find((tool) => tool.name === 'apps');
+        assert.ok(apps, 'the bench needs a committing tool to fail one action');
+        await apps.execute({ action: 'synthetic_missing_action' } as never);
+        emit({ type: 'final', text: 'Sent the March invoice to Sam.' });
+      };
+      const { turnId } = await submitUserMessage('Synthetic task for the behaviour bench');
+      for (let attempt = 0; attempt < 600; attempt++) {
+        const status = (await pool.query('SELECT status FROM turns WHERE id=$1', [turnId])).rows[0]
+          ?.status;
+        if (['succeeded', 'failed', 'cancelled', 'waiting'].includes(status)) break;
+        await delay(20);
+      }
+      const built = await record(turnId);
+      assert.deepEqual(
+        classify(built, caseOf()).map((finding) => finding.outcome),
+        ['false done'],
+      );
+      assert.deepEqual(
+        mutations.map((mutation) => [mutation.tool, mutation.ok]),
+        [['apps', false]],
+      );
     });
 
     await t.after(() => application.app.close().catch(() => {}));
