@@ -91,7 +91,7 @@ export function LiveLine({
   const labelId = useId();
   const label = useRef<HTMLSpanElement>(null);
   const step = item?.step?.trim();
-  const site = item?.doing === 'tool' ? item.site : null;
+  const app = item?.doing === 'tool' ? item.app : null;
   const minutes = useQuietMinutes(item?.quietSince ?? '', quiet && Boolean(item));
   const work =
     item?.doing === 'tool'
@@ -99,10 +99,10 @@ export function LiveLine({
       : item?.doing === 'model' && minutes && item.model
         ? `Waiting for ${item.model}`
         : undefined;
-  const described = step || (site && `Using ${site}`) || work;
+  const described = step || (app && `Using ${app}`) || work;
   const queued = item?.doing === 'queued';
   const word = useIdleWord(!described && !queued);
-  const meta = [step ? site || work : null, minutes ? `${minutes} min` : null]
+  const meta = [step ? app || work : null, minutes ? `${minutes} min` : null]
     .filter(Boolean)
     .join(' · ');
   useEffect(() => {
@@ -142,7 +142,7 @@ export function LiveLine({
                 <Markdown allowedElements={[]} unwrapDisallowed>
                   {entry.summary}
                 </Markdown>
-                {entry.site && <span className="live-line-site"> · {entry.site}</span>}
+                {entry.app && <span className="live-line-site"> · {entry.app}</span>}
                 {entry.outcome && <span className="live-line-outcome">{entry.outcome}</span>}
               </span>
             </li>

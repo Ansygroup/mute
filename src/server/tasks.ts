@@ -1101,7 +1101,7 @@ export function createTasks(options: {
       if (!task) throw failure('Task not found.', 404);
       const events = (
         await pool.query<TaskDetail['events'][number]>(
-          `SELECT e.id,e.type,e.summary,e.site,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.created_at AS "createdAt"
+          `SELECT e.id,e.type,e.summary,e.app,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.created_at AS "createdAt"
          FROM turn_events e JOIN turns u ON u.id=e.turn_id
          WHERE u.task_id=$1 AND u.owner_id=$2 AND e.type IN ('step','tool_complete','tool_failed')
            AND NOT (e.type='tool_complete' AND e.summary='apps')
@@ -1118,8 +1118,8 @@ export function createTasks(options: {
         )
       ).rows.map((event) => {
         if (event.type === 'action') {
-          const { label, target } = recordedAction(event.summary, event.site);
-          return { ...event, type: 'tool_complete', summary: label, site: target ?? null };
+          const { label, target } = recordedAction(event.summary, event.app);
+          return { ...event, type: 'tool_complete', summary: label, app: target ?? null };
         }
         return event.type === 'message' || event.type === 'step'
           ? event

@@ -642,7 +642,7 @@ async function insertEvent(
   event?: ExecutionEvent,
 ) {
   await client.query(
-    'INSERT INTO turn_events(id,turn_id,type,summary,run_id,parent_run_id,session_id,browser_id,call_id,site,command,detail,outcome) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
+    'INSERT INTO turn_events(id,turn_id,type,summary,run_id,parent_run_id,session_id,browser_id,call_id,app,command,detail,outcome) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)',
     [
       randomUUID(),
       turnId,
@@ -653,7 +653,7 @@ async function insertEvent(
       event?.execution.sessionId ?? null,
       event?.execution.browserId ?? null,
       event?.callId ?? null,
-      event?.site ?? null,
+      event?.app ?? null,
       event?.command ?? null,
       event?.detail ?? null,
       event?.outcome ?? null,

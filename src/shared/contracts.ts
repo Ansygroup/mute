@@ -95,7 +95,7 @@ export interface Activity {
   taskId: string | null;
   title: string | null;
   step: string | null;
-  site: string | null;
+  app: string | null;
   since: string;
   doing: 'queued' | 'model' | 'tool';
   quietSince: string;
@@ -105,7 +105,7 @@ export interface Activity {
   background?: true;
   runId?: string;
   scheduleId?: string;
-  recent?: Array<{ id: string; summary: string; site: string | null; outcome?: string }>;
+  recent?: Array<{ id: string; summary: string; app: string | null; outcome?: string }>;
 }
 export interface VaultLoginEntry {
   kind: 'login';
@@ -326,7 +326,7 @@ export interface TaskDetail {
     id: string;
     type: string;
     summary: string;
-    site: string | null;
+    app: string | null;
     runId: string | null;
     parentRunId: string | null;
     createdAt: string;

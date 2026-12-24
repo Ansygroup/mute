@@ -15258,6 +15258,19 @@ test('a web search label keeps a known secret out even when operators or quotes 
     );
 });
 
+test('a browser visit and a fetched page never reach the app field', () => {
+  /*
+   * The field names the app a call ran in, so nothing about a page belongs in it: a browser's last
+   * visit is the provider's own record of where it was, and a fetched URL's host is the call's
+   * detail. Either one here would put a guess where the reader expects a fact.
+   */
+  assert.deepEqual(webTarget('browser', { url: 'https://www.example.com/a' }, String), {});
+  assert.deepEqual(webTarget('browser_run', { url: 'https://example.com' }, String), {});
+  const fetched = webTarget('fetch_content', { url: 'https://www.example.com/report' }, String);
+  assert.deepEqual(fetched, { detail: 'example.com' });
+  assert.equal('app' in fetched, false);
+});
+
 test(
   'the live line uses an active tool label, drops old steps, and keeps work Nod started apart',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
@@ -15275,7 +15288,7 @@ test(
         CREATE TABLE tasks(id uuid PRIMARY KEY, owner_id text NOT NULL, session_id uuid, title text, now_text text,
           message_id uuid, created_at timestamptz DEFAULT now());
         CREATE TABLE turn_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), turn_id uuid, type text, summary text DEFAULT '',
-          site text, detail text, outcome text, call_id uuid, run_id uuid, created_at timestamptz DEFAULT now());
+          app text, detail text, outcome text, call_id uuid, run_id uuid, created_at timestamptz DEFAULT now());
         CREATE INDEX turn_events_progress ON turn_events(turn_id,created_at,id) WHERE type IN ('step','steered');
         CREATE TABLE messages(id uuid PRIMARY KEY, owner_id text, turn_id uuid, role text, created_at timestamptz DEFAULT now())`);
       const { createActivity } = await import('../src/server/activity.ts');
@@ -15310,39 +15323,39 @@ test(
       assert.ok(Date.parse(item.quietSince) <= Date.now() - 3 * 60_000);
       const firstCall = randomUUID();
       await pool.query(
-        "INSERT INTO turn_events(turn_id,type,summary,site,call_id,created_at) VALUES($1,'tool_start','Open page','example.test',$2,now()-interval '3 seconds')",
+        "INSERT INTO turn_events(turn_id,type,summary,app,call_id,created_at) VALUES($1,'tool_start','Open page','example.test',$2,now()-interval '3 seconds')",
         [chat, firstCall],
       );
       item = await live();
       assert.equal(item.doing, 'tool');
-      assert.equal(item.site, 'example.test');
+      assert.equal(item.app, 'example.test');
       assert.ok(Date.parse(item.quietSince) > Date.now() - 60_000);
       const secondCall = randomUUID();
       await pool.query(
-        "INSERT INTO turn_events(turn_id,type,summary,site,call_id,created_at) VALUES($1,'tool_start','Read app','another.example',$2,now()-interval '2 seconds')",
+        "INSERT INTO turn_events(turn_id,type,summary,app,call_id,created_at) VALUES($1,'tool_start','Read app','another.example',$2,now()-interval '2 seconds')",
         [chat, secondCall],
       );
-      assert.equal((await live()).site, 'another.example');
+      assert.equal((await live()).app, 'another.example');
       await pool.query(
-        "INSERT INTO turn_events(turn_id,type,summary,site,call_id,created_at) VALUES($1,'tool_complete','Read app','another.example',$2,now()-interval '1 second')",
+        "INSERT INTO turn_events(turn_id,type,summary,app,call_id,created_at) VALUES($1,'tool_complete','Read app','another.example',$2,now()-interval '1 second')",
         [chat, secondCall],
       );
       item = await live();
       assert.equal(item.doing, 'tool');
-      assert.equal(item.site, 'example.test');
+      assert.equal(item.app, 'example.test');
       const unlabeledCall = randomUUID();
       await pool.query(
         "INSERT INTO turn_events(turn_id,type,summary,call_id) VALUES($1,'tool_start','Wait for result',$2)",
         [chat, unlabeledCall],
       );
-      assert.equal((await live()).site, 'example.test');
+      assert.equal((await live()).app, 'example.test');
       await pool.query(
-        "INSERT INTO turn_events(turn_id,type,summary,site,call_id) VALUES($1,'tool_complete','Open page','example.test',$2)",
+        "INSERT INTO turn_events(turn_id,type,summary,app,call_id) VALUES($1,'tool_complete','Open page','example.test',$2)",
         [chat, firstCall],
       );
       item = await live();
       assert.equal(item.doing, 'tool');
-      assert.equal(item.site, null);
+      assert.equal(item.app, null);
       assert.equal(item.tool, undefined);
       assert.equal(item.model, 'Synthetic Model');
       const codeCall = randomUUID();
@@ -15361,7 +15374,7 @@ test(
       );
       item = await live();
       assert.equal(item.doing, 'model');
-      assert.equal(item.site, null);
+      assert.equal(item.app, null);
       await pool.query("UPDATE turns SET status='succeeded' WHERE id=$1", [followUp]);
       await pool.query("INSERT INTO turn_events(turn_id,type) VALUES($1,'steered')", [chat]);
       item = await live();
@@ -15380,18 +15393,18 @@ test(
       assert.equal(item.step, null);
       assert.ok(item.tool);
       await pool.query(
-        "INSERT INTO turn_events(turn_id,type,summary,site) VALUES($1,'tool_complete','apps','Gmail'),($1,'tool_complete','files','Local files')",
+        "INSERT INTO turn_events(turn_id,type,summary,app) VALUES($1,'tool_complete','apps','Gmail'),($1,'tool_complete','files','Local files')",
         [chat],
       );
       const recentActions = (await live()).recent;
       assert.ok(
         recentActions?.some(
-          (entry) => entry.summary === 'Used a connected app' && entry.site === 'Gmail',
+          (entry) => entry.summary === 'Used a connected app' && entry.app === 'Gmail',
         ),
       );
       assert.ok(
         recentActions?.some(
-          (entry) => entry.summary === 'Handled local files' && entry.site === 'Local files',
+          (entry) => entry.summary === 'Handled local files' && entry.app === 'Local files',
         ),
       );
       const mainRun = randomUUID();
@@ -15422,7 +15435,7 @@ test(
       assert.deepEqual(item.recent?.[0], {
         id: completed.rows[0]!.id,
         summary: 'Checking the synthetic report',
-        site: null,
+        app: null,
       });
       assert.equal(
         item.recent?.some((entry) => entry.summary.includes('failed')),
@@ -15482,11 +15495,11 @@ test(
       const record = async (
         type: string,
         callId: string | null,
-        site: string | null,
+        app: string | null,
         runId = mainRun,
       ) => {
         const result = await pool.query<{ id: string }>(
-          `INSERT INTO turn_events(turn_id,type,summary,run_id,call_id,site,created_at)
+          `INSERT INTO turn_events(turn_id,type,summary,run_id,call_id,app,created_at)
             VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
           [
             chat,
@@ -15494,7 +15507,7 @@ test(
             type === 'step' ? 'Checking synthetic notes' : 'read',
             runId,
             callId,
-            site,
+            app,
             new Date(eventTime++),
           ],
         );
@@ -15505,9 +15518,9 @@ test(
         let latest = '';
         for (let call = 0; call < (step === 4 ? 6 : 1); call++) {
           const callId = randomUUID();
-          const site = call % 2 ? 'example.test' : null;
-          await record('tool_start', callId, site);
-          latest = await record('tool_complete', callId, site);
+          const app = call % 2 ? 'example.test' : null;
+          await record('tool_start', callId, app);
+          latest = await record('tool_complete', callId, app);
         }
         completedSteps.unshift(latest);
       }
@@ -15520,7 +15533,7 @@ test(
         completedSteps.slice(0, 4),
         'Each completed step appears once, with earlier steps retained before the four-entry limit',
       );
-      assert.equal(grouped?.[0]?.site, 'example.test');
+      assert.equal(grouped?.[0]?.app, 'example.test');
       assert.equal(
         (await pool.query('SELECT count(*) FROM turn_events WHERE turn_id=$1', [chat])).rows[0]
           .count,
@@ -15597,14 +15610,14 @@ test(
       );
       assert.equal((await intent()).tool, 'Searching “synthetic forecast”');
       await pool.query(
-        `INSERT INTO turn_events(turn_id,type,summary,detail,site,call_id,created_at) VALUES
+        `INSERT INTO turn_events(turn_id,type,summary,detail,app,call_id,created_at) VALUES
           ($1,'tool_complete','web search','synthetic forecast',NULL,$2,now()+interval '3 seconds'),
           ($1,'tool_complete','tool search',NULL,NULL,$3,now()+interval '4 seconds'),
-          ($1,'tool_complete','fetch content',NULL,'forecast.example',$4,now()+interval '5 seconds')`,
+          ($1,'tool_complete','fetch content','forecast.example',NULL,$4,now()+interval '5 seconds')`,
         [asked, search, randomUUID(), randomUUID()],
       );
       assert.deepEqual(
-        (await intent()).recent?.map(({ summary, site }) => [summary, site]),
+        (await intent()).recent?.map(({ summary, app }) => [summary, app]),
         [
           ['Read forecast.example', null],
           ['Searched “synthetic forecast”', null],
@@ -15696,7 +15709,7 @@ test(
         CREATE TABLE tasks(id uuid PRIMARY KEY, owner_id text NOT NULL, session_id uuid, title text, now_text text,
           message_id uuid, created_at timestamptz DEFAULT now());
         CREATE TABLE turn_events(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), turn_id uuid, type text, summary text DEFAULT '',
-          site text, detail text, outcome text, call_id uuid, run_id uuid, created_at timestamptz DEFAULT now());
+          app text, detail text, outcome text, call_id uuid, run_id uuid, created_at timestamptz DEFAULT now());
         CREATE TABLE messages(id uuid PRIMARY KEY, owner_id text, turn_id uuid, role text, created_at timestamptz DEFAULT now())`);
       const threadId = randomUUID();
       const scheduled = randomUUID();
