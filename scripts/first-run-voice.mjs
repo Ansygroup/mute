@@ -188,7 +188,9 @@ try {
   // message, a red cannot tell those apart and someone has to go looking for the walk's own log.
   assert.ok(
     walk.reached,
-    `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}.`,
+    `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}${
+      walk.page ? ` page=${JSON.stringify(walk.page)}` : ''
+    }.`,
   );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run

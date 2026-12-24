@@ -460,6 +460,29 @@ export async function openBrowser({
     return (await evaluate("document.querySelector('.ob')?.dataset.step ?? ''")) || '';
   }
 
+  // An empty step name is not a slow screen, it is a page this reader cannot name: the onboarding
+  // root is gone, which is what happens when the app replaces the setup window with the chat
+  // window. The walk used to read that state 1633 times over seven and a half minutes and then
+  // give up without saying what it was looking at (run 07:37 on 2026-12-24). This says what is
+  // there, so an empty name becomes a fact about the page instead of a silence.
+  async function describePage() {
+    return evaluate(`(() => {
+      const root = document.querySelector('.ob');
+      const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ').trim().slice(0, 160);
+      return {
+        url: location.href,
+        hasRoot: Boolean(root),
+        readyState: document.readyState,
+        marker:
+          document.querySelector('[contenteditable="true"]') ? 'composer' :
+          document.querySelector('textarea') ? 'textarea' :
+          document.querySelector('.composer-circle') ? 'composer-circle' :
+          root ? 'onboarding' : 'nothing recognisable',
+        text,
+      };
+    })()`).catch((error) => ({ error: String(error?.message || error) }));
+  }
+
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
   // Every step and recording what each press produced: the footer's primary control, then the
   // Footer's other control (`Continue without email`, `Not now`), then the step's own secondary
@@ -491,12 +514,26 @@ export async function openBrowser({
     const steps = [];
     const presses = [];
     const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
+    // How long the page has been unable to name its step. A page that has not mounted yet answers
+    // empty for a moment, so this waits a few seconds before calling it gone; a page that is gone
+    // answers empty for ever, and waiting the whole timeout for that is what made a two second
+    // finding take seven and a half minutes.
+    let unnamedSince = 0;
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
       if (steps.at(-1) !== step) {
         steps.push(step);
         note(`step ${JSON.stringify(step)}`);
+      }
+      if (step) unnamedSince = 0;
+      else {
+        unnamedSince ||= Date.now();
+        if (Date.now() - unnamedSince > 5_000) {
+          const page = await describePage();
+          note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
+          return { reached: false, steps, presses, page };
+        }
       }
       note('asking whether the page is where we want it');
       if (await until(step)) return { reached: true, steps, presses };
