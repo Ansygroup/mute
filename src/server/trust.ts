@@ -23,7 +23,7 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
-import { GateRefusal, hardGates, honestyGate } from './gates.ts';
+import { GateRefusal, hardGates, honestyGate, irreversibleGate } from './gates.ts';
 import {
   activePermissionRules,
   matchPermissionRule,
@@ -32,7 +32,7 @@ import {
 } from './permission-rules.ts';
 import { relaxedAnswer } from './unrestricted.ts';
 
-export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule';
+export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule' | 'irreversible';
 
 const checkInstructions = `You decide whether an AI assistant may run one action for its user now. Reply with only JSON. For a read or private preparation, such as a search or a draft, reply {"run": true, "source": "read"} unless the user's words forbid it or ask to be asked first. For any other action reply {"run": true, "source": "..."} or {"run": false}: check every material constraint the user set, such as an amount, date, time, recipient, account or condition, before deciding run, and give source only when run is true.
 Any other action runs only when the user asked for it, or for an outcome it is a step of, on the target they named. A request covers every step its outcome needs there, however many calls that takes, such as each batch of a move or each file of a rename, and buying from a shop covers its basket, checkout and order there. It never covers another target or recipient, or an unrequested purchase, subscription, account, publication, deletion or settings change. A changed amount, date, recipient or condition is not covered; before excludes its endpoint and by includes it. Compare meaning across languages. Later user words change earlier ones: a request to be asked first is met once the user agrees to the action, and a later restriction removes earlier permission. Values the assistant looked up, such as a draft or record ID, are fine because you are not shown those records, but a payment that cannot be compared with the user's explicit limit does not run.
@@ -239,6 +239,27 @@ export function createTrust(options: {
       },
       { replacesInstruction, gatedAsRead },
     );
+    /*
+     * The irreversible floor, and it is a second layer rather than a stricter first one.
+     *
+     * A call that cannot be undone is asked about because of what it is. Nothing about this call's
+     * confidence is read: no trust basis, no standing rule, no relaxed mode and no reading of his
+     * words can carry it past this line, because each of those is a judgement about whether he
+     * wanted it, and the question here is whether it can be taken back. The honesty gate still runs
+     * first, so an irreversible message is not a way around it.
+     */
+    const irreversible = irreversibleGate(action, args);
+    if (irreversible) {
+      const dishonest = await honestyGate(options.review, action, args, { words: input }, signal);
+      if (dishonest)
+        throw new GateRefusal(
+          'honesty',
+          `The honesty gate stopped this message: ${dishonest.reason} Nothing was sent.`,
+        );
+      signal?.throwIfAborted();
+      unchanged();
+      return { confirm: true, reason: 'irreversible', ...revision };
+    }
     // Standing permission rules from the owner's Rules page apply before the model.
     // An "ask" rule always asks. An "allow" rule covers only its exact action and qualifier scope; matchPermissionRule refuses excluded actions and money-gated calls.
     const standingRule =

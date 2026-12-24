@@ -1262,8 +1262,8 @@
   },
   {
     "path": "src/server/gates.ts",
-    "count": 15,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+    "count": 18,
+    "reason": "the gate vocabulary names the risk words it matches"
   },
   {
     "path": "src/server/index.ts",
@@ -1629,6 +1629,11 @@
     "path": "tests/integrations.test.ts",
     "count": 43,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
+  },
+  {
+    "path": "tests/irreversible-gate.test.ts",
+    "count": 12,
+    "reason": "the floor reads the action name, and these cases assert it holds for the legacy prefix and exempts a Mute action that names no irreversible act; renaming them would delete the proof"
   },
   {
     "path": "tests/loaded-tools.test.ts",

@@ -133,3 +133,26 @@ test('a typed step carries the words, even when they sit inside the action', () 
 test('a step that carries no words still shows nothing', () => {
   assert.equal(cardPayload({ action: { click: { x: 0.5, y: 0.25 } } }), undefined);
 });
+
+// A call that cannot be undone says so, and only that call does: a warning on every card is
+// decoration, and decoration is what people learn to click through.
+test('a card for a call that cannot be undone says so', () => {
+  const text = approvalCardText({
+    tool: 'apps',
+    target: 'tool=GMAIL_MESSAGES_DELETE',
+    expiresAt: expires,
+    timeZone: 'Africa/Cairo',
+    irreversible: true,
+  });
+  assert.match(text, /This cannot be undone\./);
+});
+
+test('a card for a call that can be undone says nothing of the sort', () => {
+  const text = approvalCardText({
+    tool: 'apps',
+    target: 'tool=GMAIL_MESSAGES_GET',
+    expiresAt: expires,
+    timeZone: 'Africa/Cairo',
+  });
+  assert.doesNotMatch(text, /cannot be undone/);
+});
