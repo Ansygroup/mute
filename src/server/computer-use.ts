@@ -10,6 +10,7 @@ import { isSelfApp } from '../shared/app-identity.ts';
 import {
   selfDriveAllows,
   selfDriveControlRefusal,
+  selfDriveDriving,
   selfDriveRefusal,
   selfDriveRefusedControl,
   selfDriveRefusedName,
@@ -385,12 +386,13 @@ export function createComputerUse(
    */
   let selfSurface: string | null = null;
   /**
-   * When Mute last drove its own window, and how long a step counts as recent. The owner answering a
-   * widening request is refused while a driven step is this fresh, because a tap arriving then cannot
-   * be told apart from Mute's own; a few seconds later it can.
+   * When Mute last drove its own window. How recent is recent lives in `../shared/self-drive.ts`
+   * beside the predicate that reads it, because the settings page asks the same question the server
+   * answers here. The owner answering a widening request is refused while a driven step is this
+   * fresh, because a tap arriving then cannot be told apart from Mute's own; a few seconds later it
+   * can.
    */
   let drivenAt = 0;
-  const drivenLease = 30_000;
   /**
    * The pages waiting to hear that Mute asked for Settings. Mute opens Settings the way the gear
    * does rather than clicking its way across the chat surface to find it, so the driver never needs
@@ -1102,6 +1104,15 @@ export function createComputerUse(
 
   async function status() {
     const { enabled, keptOut } = desktop ? await settings() : { enabled: false, keptOut: [] };
+    // Whether Mute is inside its own window right now, and which of the three surfaces the owner has
+    // widened for a while. The settings page reads both: a surface goes out of the accessibility
+    // tree while Mute drives it, unless the owner has already allowed Mute in there.
+    const driving = selfDriveDriving(drivenAt);
+    const widenedSections = {
+      rules: widened('rules'),
+      computer: widened('computer'),
+      privacy: widened('privacy'),
+    };
     const permissions =
       desktop && enabled
         ? ((await desktop
@@ -1115,6 +1126,8 @@ export function createComputerUse(
       platform,
       enabled,
       keptOut,
+      driving,
+      widened: widenedSections,
       permissions: {
         accessibility: permissions?.accessibility ?? 'unknown',
         screen: permissions?.screen ?? 'unknown',
@@ -1222,7 +1235,7 @@ export function createComputerUse(
      * tapping it. It is a lease rather than a flag because the same page is the owner's: Settings
      * being open says nothing about who is using it, and a driven step a moment ago says a lot.
      */
-    selfDrivenRecently: (now = Date.now()) => now - drivenAt < drivenLease,
+    selfDrivenRecently: (now = Date.now()) => selfDriveDriving(drivenAt, now),
     prepare,
     needsCheck,
     checked,

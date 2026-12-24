@@ -10062,6 +10062,91 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
     assert.equal(result.exitCode, 0, result.stderr || result.stdout);
   });
 
+  test('Settings goes inert while Mute drives its own window, and comes back when it stops', async () => {
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true });
+      Object.assign(globalThis, {
+        window: dom.window, document: dom.window.document,
+        IS_REACT_ACT_ENVIRONMENT: true, localStorage: dom.window.localStorage,
+        getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+        requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+        cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      });
+      for (const name of ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement',
+        'HTMLButtonElement', 'Event', 'CustomEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment'])
+        globalThis[name] = dom.window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      const { createElement, act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { AccountSettings } = await import('./src/web/components/account-settings.tsx');
+      const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
+      // The server's record of Mute's last driven step. The page polls it, so the stub is mutable and
+      // the second half of the case moves it: a page that went inert and stayed inert is a different
+      // bug from one that never went inert at all.
+      let selfDrive = { driving: true, widened: { rules: false, computer: true, privacy: false } };
+      let asked = 0;
+      const status = () => ({ available: false, platform: 'web', enabled: false, keptOut: [],
+        permissions: { accessibility: 'unknown', screen: 'unknown', ready: false, sandboxed: false },
+        ...selfDrive });
+      globalThis.fetch = async (path) => {
+        if (path === '/api/computer-use') { asked += 1; return Response.json(status()); }
+        if (path === '/api/preferences') return Response.json({ quietHoursEnabled: false, quietStart: '22:00',
+          quietEnd: '08:00', locale: 'en-GB', timeZone: 'Europe/Lisbon', hourCycle: 'h23',
+          speechReply: 'auto', speechVoice: null });
+        if (path === '/api/models') return Response.json({ connections: [], selection: null });
+        if (path === '/api/speech') return Response.json({ transcription: false, synthesis: false,
+          voices: [], speechVoice: null, speechReply: 'auto' });
+        if (path === '/api/memory') return Response.json({ saving: true, sensitive: false, notes: [], skills: [], archive: [] });
+        throw new Error('Unexpected request: ' + path);
+      };
+      const root = createRoot(document.querySelector('#root'));
+      const account = { user: { id: 'synthetic-owner', email: null, name: 'Synthetic owner', avatarUrl: null },
+        theme: 'system', usageData: false, saving: false, onSettings() {}, async onTheme() {},
+        async onUsageData() {}, async onTraces() {} };
+      const settle = () => act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      const sections = () => ({
+        rules: document.querySelector('section[aria-labelledby$="-rules"]'),
+        computer: document.querySelector('section[aria-labelledby$="-computer"]'),
+        privacy: document.querySelector('section[aria-labelledby$="-privacy"]'),
+      });
+      const notice = () => document.querySelector('.account-settings-body .field-hint[role="status"]');
+      try {
+        await act(async () => root.render(createElement(AccountSettings, {
+          account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
+        })));
+        await settle();
+        assert.ok(asked >= 1);
+        assert.ok(notice());
+        const words = notice().textContent;
+        assert.ok(words.includes('Rules') && words.includes('Privacy & data'));
+        assert.ok(!words.includes('Computer use'));
+        const driven = sections();
+        assert.ok(driven.rules.hasAttribute('inert'));
+        assert.ok(driven.privacy.hasAttribute('inert'));
+        assert.equal(driven.computer.hasAttribute('inert'), false);
+        selfDrive = { driving: false, widened: { rules: false, computer: false, privacy: false } };
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 2_600)); });
+        await settle();
+        assert.equal(notice(), null);
+        const idle = sections();
+        assert.equal(idle.rules.hasAttribute('inert'), false);
+        assert.equal(idle.computer.hasAttribute('inert'), false);
+        assert.equal(idle.privacy.hasAttribute('inert'), false);
+      } finally {
+        await act(async () => root.unmount());
+        pageDataCache.clear();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+  });
+
   test('SearchPicker selects empty-string options with keyboard navigation and filtering', async () => {
     const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
       timeoutMs: 60_000,
