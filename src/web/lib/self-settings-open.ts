@@ -1,3 +1,5 @@
+import { settingsSectionPath } from '../../shared/settings-sections';
+
 /**
  * The app shows Settings when Mute asks for it.
  *
@@ -8,6 +10,16 @@
  */
 export function openSettingsWhenAsked(navigate: (path: string) => void) {
   const source = new EventSource('/api/computer-use/self-open');
-  source.onmessage = () => navigate('/settings');
+  source.onmessage = (event) => {
+    // The ask names the section, and dropping it opened every one of them at General: "open the
+    // voice settings" landed on the first tab. A name that is not a section opens Settings itself.
+    let section: string | undefined;
+    try {
+      section = (JSON.parse(event.data) as { section?: string } | null)?.section;
+    } catch {
+      section = undefined;
+    }
+    navigate(settingsSectionPath(section) ?? '/settings');
+  };
   return () => source.close();
 }
