@@ -348,6 +348,8 @@ export interface ReplyGate {
 const MEMORY_SELECT_BOX_MS = 2_000;
 
 export function createAgentRuntime(dependencies: {
+  /** How long one subagent may work before it is stopped and its part reported unfinished. */
+  childTimeoutMs?: number;
   agent: Agent;
   computer: Computer;
   workspace: Workspace;
@@ -500,9 +502,10 @@ export function createAgentRuntime(dependencies: {
     let waitingMessage: string | undefined;
     let answerChoices: RuntimeResult['answerChoices'];
     /*
-     * Where the browser provider said it last visited, per browser. Nothing publishes it: it is the
-     * provider's own record, waiting for the page fact that will make it publishable. Do not delete
-     * it as unused, and do not read it as the page on screen.
+     * Where the browser provider said it last visited, per browser. It is published as the activity
+     * row's page fact, with the host as the provider gave it (including www.) and the www. stripped
+     * at display, so a browser row reads "Browsing example.com" rather than "Using the browser".
+     * Do not read it as the page on screen: it is where the provider last went, not where it is.
      */
     const sites = new Map<string, string>();
     let stopped = false;
@@ -1647,8 +1650,8 @@ export function createAgentRuntime(dependencies: {
         },
         claims: () => claimsByThread.get(context.threadId) ?? [],
         visited: (browserId: string, url: string) => {
-          /* One host format for the owner to read: the same shape a fetched page gets. */
-          const host = URL.parse(url)?.host?.replace(/^www\./, '');
+          /* What the browser was actually on. The screen drops the www., the row keeps it. */
+          const host = URL.parse(url)?.host;
           if (host) sites.set(browserId, host);
         },
       };
@@ -1703,7 +1706,7 @@ export function createAgentRuntime(dependencies: {
           partialAnswer.trim() ||
           draftText.trim();
         const childTool = sandboxTool(source, childPath);
-        const childTimeoutMs = 45_000;
+        const childTimeoutMs = dependencies.childTimeoutMs ?? 45_000;
         let childTimedOut = false;
         const childTimer = setTimeout(() => {
           childTimedOut = true;
@@ -1798,10 +1801,15 @@ export function createAgentRuntime(dependencies: {
           if (childFailure) throw childFailure;
           if (childTimedOut && !stopped) {
             completed = true;
-            return (
-              collectedAnswer() ||
-              `Timed out after ${Math.round(childTimeoutMs / 1000)}s while working on "${title}". Use what other subagents found or try one quick lookup.`
-            );
+            /*
+             * The part is unfinished, not the job: the parent still finishes with the other parts
+             * and says which one is short. The answer is labelled where it appears, because a
+             * parent that quotes it would otherwise hand the owner a draft as a conclusion.
+             */
+            const partial = collectedAnswer();
+            return partial
+              ? `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. What it had so far, not a conclusion:\n\n${partial}`
+              : `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. Use what other subagents found or try one quick lookup.`;
           }
           if (failure) throw new Error(`The subagent model request failed: ${failure}`);
           if (incomplete) throw new Error('The subagent response was incomplete.');
