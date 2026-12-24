@@ -11,6 +11,10 @@ Two lines in this section are required, and `gates` refuses the pull request wit
 - `Verification:` what you ran and what it printed. The command and the line it printed, in backticks — not "the tests pass".
 - `Adversarial:` what would have to be true for this change to be wrong, and what you did to try to break it. If you tried and found nothing, say that and say what you tried.
 
+The same gate compares a `receipt` block with the tree it is about to merge, so paste one in as well:
+
+- `receipt` a code block naming the commit the evidence was produced on, the platform, where the numbers came from, and the sha256 of every file they rest on. `node --experimental-transform-types scripts/pr-evidence.ts write --files <the files> --tests <the tests>` prints it from the tree you measured on. A receipt from another tree is refused by name, not warned about.
+
 ## Related issues
 
 <!-- Link the GitHub issue or Linear ticket. Use "Fixes #123" to close an issue on merge. -->
