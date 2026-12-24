@@ -23,3 +23,13 @@ export const settingsSections = [
 ] as const;
 
 export type SettingsSectionId = (typeof settingsSections)[number]['id'];
+
+/**
+ * The path a section's id stands for. The server sends the id when Mute opens its own settings
+ * ("open the voice settings" arrives as `voice`), so the page needs the same mapping the table
+ * already carries; a name that is not a section opens Settings at the top rather than nowhere.
+ */
+export function settingsSectionPath(id: string | null | undefined) {
+  if (!id) return undefined;
+  return settingsSections.find((section) => section.id === id)?.path;
+}
