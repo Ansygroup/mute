@@ -8,7 +8,7 @@ export function chooseDecode(modelBytes: number, availableBytes: number): Decode
   if (availableBytes >= beam) return { beam: 5 };
   if (availableBytes >= greedy) return { beam: 1 };
   return {
-    error: `not enough memory for the whisper model: about ${Math.ceil(greedy / mebibyte)} MB needed, ${Math.floor(availableBytes / mebibyte)} MB available; build the image with WHISPER_MODEL_SIZE=small or raise the container memory`,
+    error: `not enough memory for the whisper model: about ${Math.ceil(greedy / mebibyte)} MB needed, ${Math.floor(availableBytes / mebibyte)} MB available; raise the container memory, or remove the fetched medium model to fall back to the shipped small one`,
   };
 }
 

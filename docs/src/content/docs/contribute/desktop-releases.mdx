@@ -19,6 +19,12 @@ git push origin mute-v0.10.25
 
 The `windows-build` workflow runs on the tag. It builds the runtime guest on Ubuntu and the app, the transport and the NSIS installer on Windows, installs the built installer on the runner, starts it, quits it and removes it, then publishes the installer, the two-part runtime pack, `release-win32-x64.json` and `SHA256SUMS` to the release for that tag. There is no macOS build and no Flatpak bundle yet.
 
+## Size
+
+What a person downloads is the installer plus the two-part runtime pack, and the build refuses a release when the two together pass `downloadMB` in `perf-budgets.json`, the same way the Linux bundle is refused past its own ceiling. 0.10.21 through 0.10.25 measured 3,187.7 to 3,187.9 MiB: 320.5 MiB of installer and 2,867.1 MiB of runtime pack. The ceiling is about 3.5% above that, so a change that grows the download has to raise the number in the same pull request and show the reviewer what it was.
+
+The pack is one gzip'd export of the guest root filesystem: Ubuntu 24.04 with the Docker engine, and three workload images inside it. The largest single item was the whisper.cpp `medium` speech model at 1,463 MiB, baked into the workspace image and used only when someone asks for a transcription; at gzip's measured 85.3% it was about 1,248 MiB of this pack. The image now ships `small` (465 MiB, about 397 MiB compressed) and `mute-whisper-model medium` fetches the larger one when a task asks for it, so the next release should measure roughly 850 MiB less: an estimate from that measured ratio, not a measurement of a built pack. After it, `downloadMB` comes down to the number the rebuild measured.
+
 ## What the notes say
 
 The release body is generated on the tag, not typed. `scripts/release-notes.mjs` reads the commits and merged pull requests between the previous `mute-v*` tag and this one, groups them as features, fixes, performance, documentation, maintenance and breaking changes, links each one to its pull request (or to the commit when it has none), and ends with a comparison link and the source commit. The workflow prepends the download instructions, so the published body is the notes plus how to install.
