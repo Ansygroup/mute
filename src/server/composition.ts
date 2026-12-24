@@ -132,6 +132,7 @@ import { createLocalTranslation } from '../providers/local-translate/index.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
 import { createLocalWorkspace } from '../providers/local-workspace/index.ts';
+import { localWorkspaceRefusal } from '../shared/local-workspace.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
 import { createKeychainKeyStore } from '../providers/keychain/key-store.ts';
 import { createFilesystemKeyStore } from '../providers/filesystem/key-store.ts';
@@ -487,6 +488,12 @@ export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
   computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
 ): ApplicationAdapters {
+  /*
+   * Refused before anything is built: a path that runs commands on the host is not a fallback, and a
+   * build that asked for it should stop rather than quietly get the container instead.
+   */
+  const localRefusal = localWorkspaceRefusal(env);
+  if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
   const { keyStore, models } = createModels(env, { changed: refresh });
   const bootstrap = modelEnvironment(env);
