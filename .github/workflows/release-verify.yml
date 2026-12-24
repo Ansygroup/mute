@@ -26,6 +26,11 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      # Node is set up before the download so the proof below can run before the 3 GB first run: a
+      # Release that is not the tag's should be refused in seconds, not after installing it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
       - name: Resolve the release tag
         id: tag
         shell: pwsh
@@ -56,6 +61,25 @@ jobs:
           if ($bytes -ne $manifest.installer.bytes) { throw "The installer is $bytes bytes, not the $($manifest.installer.bytes) in the manifest." }
           "RUNTIME_SHA=$($manifest.runtime.sha256)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "RUNTIME_BYTES=$($manifest.runtime.bytes)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # The release answers one question about itself: are these bytes the build of the commit the
+      # Tag points at? Nothing asked it. The step above compares the installer with the manifest,
+      # And the manifest names the commit it was built from, but nothing compared that commit with
+      # The tag, so a release built from any commit passed every check in this job. On 0.10.26 the
+      # Tag was pushed at 0e2a9f0f, that build failed at the publish step, the tag was moved to
+      # 83f0459a and the release was rebuilt; had the first build published, this job would have
+      # Been green on a release that is not the tag's.
+      - name: Prove the release is the tag's own build
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          node --experimental-transform-types scripts/release-proof.ts \
+            --tag "$TAG" \
+            --repo '${{ github.repository }}' \
+            --manifest "$RUNNER_TEMP/release-win32-x64.json" \
+            --installer "$RUNNER_TEMP/mute-Setup-x64.exe"
 
       - name: Remove every runtime already on this machine
         shell: pwsh
@@ -95,9 +119,6 @@ jobs:
           "MUTE_APPLICATION=$application" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           Write-Host "installed $application after $([int]((Get-Date) - $started).TotalSeconds)s; the driver starts it"
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.22.3'
       # A failure from this job is evidence about the app only if the check that ran is the check on
       # The tag. Run 50925757094 failed with a message the tag's driver cannot produce - it had no
       # "Regions:" and no "Tail:" - so the commit and the two files the walk reads are printed
