@@ -103,7 +103,12 @@ if (measureOnly !== -1) {
   const root = resolve(process.argv[measureOnly + 1] ?? '.');
   const measured = count(root);
   console.log(
-    JSON.stringify({ root, count: measured.count, summary: measured.summary, ceiling: ceiling(root) }),
+    JSON.stringify({
+      root,
+      count: measured.count,
+      summary: measured.summary,
+      ceiling: ceiling(root),
+    }),
   );
   process.exit(0);
 }
@@ -126,9 +131,13 @@ const gitEnv = {
 };
 
 async function json(path, init = {}) {
-  const response = await fetch(`${base}${path}`, { ...init, headers: { ...headers, ...init.headers } });
+  const response = await fetch(`${base}${path}`, {
+    ...init,
+    headers: { ...headers, ...init.headers },
+  });
   const text = await response.text();
-  if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${path} -> ${response.status}: ${text.slice(0, 300)}`);
+  if (!response.ok)
+    throw new Error(`${init.method ?? 'GET'} ${path} -> ${response.status}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : undefined;
 }
 
@@ -160,7 +169,8 @@ Then say in one or two sentences what you changed and anything you decided to le
 
 const state = await json('/api/state');
 const threadId = state?.threadId;
-if (!threadId) throw new Error(`/api/state returned no threadId: ${JSON.stringify(state).slice(0, 200)}`);
+if (!threadId)
+  throw new Error(`/api/state returned no threadId: ${JSON.stringify(state).slice(0, 200)}`);
 
 const before = count(process.cwd());
 const beforeCeiling = ceiling(process.cwd());
