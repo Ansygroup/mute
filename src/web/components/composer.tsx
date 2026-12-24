@@ -50,7 +50,12 @@ import { usePageData } from '../hooks/use-page-data';
 import { useVoiceRecorder } from '../hooks/use-voice-recorder';
 import { MicrophonePicker, VoiceRecorder, VoiceSetup } from './voice-recorder';
 import { usePushToTalk } from '../hooks/use-push-to-talk';
-import { appendTranscript, shouldPrepareOnDeviceInput, voiceButtonMode } from '../lib/push-to-talk';
+import {
+  appendTranscript,
+  dictationUnavailable,
+  shouldPrepareOnDeviceInput,
+  voiceButtonMode,
+} from '../lib/push-to-talk';
 import { MessageQuote } from './message';
 
 interface DraftAttachment {
@@ -1185,8 +1190,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 aria-label={dictation.recording ? 'Stop dictating' : 'Hold to dictate'}
                 aria-description={
                   dictation.error ||
-                  'Hold the button and speak. The words appear in the draft and nothing is sent.'
+                  (dictation.availability === 'unavailable'
+                    ? dictationUnavailable
+                    : 'Hold the button and speak. The words appear in the draft and nothing is sent.')
                 }
+                // The reason a disabled control is disabled has to be somewhere a person meets it.
+                title={dictation.availability === 'unavailable' ? dictationUnavailable : undefined}
                 aria-pressed={dictation.recording}
                 disabled={!active || !dictation.available || hasRecording || sendingAudio}
                 onPointerDown={(event) => {

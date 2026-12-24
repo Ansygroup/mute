@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rename, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
@@ -37,6 +37,64 @@ export const modelDownloadBytes = files.reduce((total, [, bytes]) => total + byt
  */
 export const modelDownloadDeadlineMs = 20 * 60_000;
 
+/**
+ * A filesystem failure is not a connection failure. The person is told what the disk did, because
+ * "check the connection" for a folder that cannot be written sends them to the wrong place and
+ * fails in no time at all, which is not even the evidence of a slow download.
+ */
+export function modelStorageMessage(code: string | undefined): string | undefined {
+  if (code === 'ENOSPC')
+    return 'The disk is full, so the on-device speech model could not be saved. Free some space, then try again.';
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS')
+    return 'The on-device speech model could not be saved: its folder cannot be written to. Check that the folder is not read-only, then try again.';
+  return undefined;
+}
+
+/**
+ * A model file that is there but does not match its pinned size and checksum cannot be read, and
+ * the only thing that replaces it is the download that just failed. "Check the connection" makes a
+ * damaged model sound like the person's mistake; it is not, and the retry is the control they
+ * already pressed.
+ */
+export const damagedModelMessage =
+  'The speech model on this machine is damaged, so dictation cannot work until it is replaced. Connect once and Mute will replace it; press the voice control again after that.';
+
+/**
+ * Why the engine did not start, as the person should read it. One place, so the four causes cannot
+ * drift into each other's sentences: a build with no engine, a disk that cannot hold the model, a
+ * model that is damaged, and a download that simply did not arrive.
+ */
+export function modelFailureMessage(input: {
+  code?: string | undefined;
+  damaged: boolean;
+  detail?: string | undefined;
+}): string {
+  if (input.code === 'MODULE_NOT_FOUND')
+    return 'On-device transcription is not included in this build.';
+  const storage = modelStorageMessage(input.code);
+  if (storage) return storage;
+  if (input.damaged) return damagedModelMessage;
+  return `On-device transcription could not start.${input.detail ?? ''} Check the connection for the first download, then try again.`;
+}
+
+/**
+ * A download that was killed leaves its staging directory behind, and the cleanup in `finally`
+ * cannot run for a process that died. Nothing else removed them, so the folder kept one empty
+ * directory per interruption, forever. Startup is the one moment when no download of ours can be
+ * in flight, so that is where they are swept: a person who never retries still loses the orphan.
+ */
+export async function sweepStaleDownloads(directory: string): Promise<number> {
+  const entries = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return [];
+    throw error;
+  });
+  const stale = entries.filter((name) => name.startsWith('.download-'));
+  await Promise.all(
+    stale.map((name) => rm(join(directory, name), { recursive: true, force: true })),
+  );
+  return stale.length;
+}
+
 /** How far the download is, as the page shows it: whole percent, never past either end. */
 export function modelDownloadPercent(done: number, received: number, total: number): number {
   if (!Number.isFinite(total) || total <= 0) return 0;
@@ -67,10 +125,17 @@ async function download(
   file: ModelFile,
   signal: AbortSignal,
   onProgress?: (received: number) => void,
+  onDamaged?: () => void,
 ) {
   const [name, bytes, expected] = file;
   const target = join(directory, name);
-  if (await verified(target, bytes, expected, signal)) return;
+  const present = await stat(target).then(
+    (info) => info.isFile(),
+    () => false,
+  );
+  if (present && (await verified(target, bytes, expected, signal))) return;
+  // Present and not intact: the fetch below is a repair, not a first download.
+  if (present) onDamaged?.();
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const staging = await mkdtemp(join(directory, '.download-'));
   try {
@@ -122,6 +187,8 @@ function wait<T>(pending: Promise<T>, signal?: AbortSignal): Promise<T> {
 }
 
 export function createLocalTranscriber(directory: string, timeoutMs: number) {
+  // Fire and forget: a failure to sweep must never stop the engine from loading.
+  void sweepStaleDownloads(directory).catch(() => {});
   const require = createRequire(import.meta.url);
   const controller = new AbortController();
   let engine: Promise<Recognizer> | undefined;
@@ -131,6 +198,7 @@ export function createLocalTranscriber(directory: string, timeoutMs: number) {
   let queue: Promise<unknown> = Promise.resolve();
 
   async function load(): Promise<Recognizer> {
+    let damaged = false;
     try {
       const { OfflineRecognizer } = require('sherpa-onnx-node') as {
         OfflineRecognizer: { createAsync(config: unknown): Promise<Recognizer> };
@@ -143,9 +211,17 @@ export function createLocalTranscriber(directory: string, timeoutMs: number) {
       let done = 0;
       for (const file of files) {
         const bytes = file[1];
-        await download(directory, file, signal, (received) => {
-          progress = modelDownloadPercent(done, received, modelDownloadBytes);
-        });
+        await download(
+          directory,
+          file,
+          signal,
+          (received) => {
+            progress = modelDownloadPercent(done, received, modelDownloadBytes);
+          },
+          () => {
+            damaged = true;
+          },
+        );
         done += bytes;
         progress = modelDownloadPercent(done, 0, modelDownloadBytes);
       }
@@ -172,15 +248,12 @@ export function createLocalTranscriber(directory: string, timeoutMs: number) {
       state = 'failed';
       progress = undefined;
       engine = undefined;
-      // A build without the engine is not a connection problem, and saying so would send the
-      // person to check their network for a download that was never going to start.
-      if ((error as NodeJS.ErrnoException | undefined)?.code === 'MODULE_NOT_FOUND')
-        throw new SpeechProviderError('On-device transcription is not included in this build.');
+      // One chooser for four causes: a build with no engine, a disk that cannot hold the model, a
+      // model that is damaged, and a download that did not arrive.
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
       const detail =
         error instanceof Error && !('code' in error) ? ` ${error.message.split('\n')[0]}` : '';
-      throw new SpeechProviderError(
-        `On-device transcription could not start.${detail} Check the connection for the first download, then try again.`,
-      );
+      throw new SpeechProviderError(modelFailureMessage({ code, damaged, detail }));
     }
   }
 
