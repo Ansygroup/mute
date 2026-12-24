@@ -358,6 +358,8 @@ export interface Schedule {
   revision: number;
   nextRun: string | null;
   lastRun: ScheduleRun | null;
+  /** Planned runs that did not happen while this schedule stayed paused. Absent means none. */
+  skipped?: ScheduleSkip[];
   activeRun: {
     turnId: string;
     status: 'queued' | 'running' | 'waiting';
@@ -374,6 +376,11 @@ export type ScheduleObservation = {
   summary: string;
   checkedAt: string;
 } & ({ status: 'verified'; value: string } | { status: 'unavailable'; value: null });
+export type ScheduleSkipReason = 'stopped' | 'paused' | 'instruction';
+export interface ScheduleSkip {
+  at: string;
+  reason: ScheduleSkipReason;
+}
 export interface ScheduleRun {
   id: string;
   scheduleId: string;
@@ -389,6 +396,8 @@ export interface ScheduleRun {
   messagePreview: string | null;
   messageText: string | null;
   attachmentMessageId: string | null;
+  /** Planned runs that did not happen before this one. Absent means none. */
+  skipped?: ScheduleSkip[];
   costUsd?: number | null;
 }
 export interface ScheduleHistory {

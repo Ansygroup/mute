@@ -4401,6 +4401,132 @@ export const approvalCases = inParts(
       );
 
       await inPart(
+        'a schedule run whose saved instruction is gone says so instead of dying silently',
+        async () => {
+          // This exists to prove the one link a code read could not: a schedule turn that is already
+          // running, whose saved instruction becomes unusable underneath it, reaches the failure path
+          // and posts the sentence from owner-instructions.ts rather than ending with no message.
+          const schedule = await reminder({ kind: 'recurring', cron: '0 0 * * 0', runAt: null });
+          const prompt = `Synthetic scheduled review ${randomUUID()}`;
+          plans.set(prompt, { action: 'schedule_pause', args: { id: schedule.id } });
+          const turn = await transaction(async (client) => {
+            const turnId = await enqueueTurn(prompt, {
+              source: 'schedule',
+              sourceId: `schedule-fixture:${randomUUID()}`,
+              background: true,
+              client,
+            });
+            await client.query(
+              `INSERT INTO schedule_runs(id,owner_id,schedule_id,schedule_revision,job_id,title,turn_id,scheduled_for,time_zone,authority)
+               VALUES($1,$2,$3,0,$4,$5,$6,$7,'UTC',jsonb_build_object('messages',jsonb_build_array(jsonb_build_object('id',null,'at',now(),'text',$8::text))))`,
+              [
+                randomUUID(),
+                ownerId,
+                schedule.id,
+                randomUUID(),
+                'Synthetic scheduled review',
+                turnId,
+                new Date().toISOString(),
+                'Check the synthetic schedule status.',
+              ],
+            );
+            return turnId;
+          }, pool);
+          await waitFor(turn, 'waiting');
+          const [approval] = await approvalsFor(turn);
+          assert.equal(approval.status, 'pending');
+          await pool.query('UPDATE schedule_runs SET authority=NULL WHERE turn_id=$1', [turn]);
+          const answered = await request('POST', '/api/messages', {
+            text: 'Yes',
+            replyToMessageId: approval.confirmation_message_id,
+            approvalAnswer: { approvalId: approval.id, approved: true },
+          });
+          assert.equal(answered.statusCode, 200, answered.body);
+          const resumed = answered.json().turnId as string;
+          await waitFor(resumed, 'failed');
+          assert.equal(
+            (await pool.query('SELECT status FROM turns WHERE id=$1', [resumed])).rows[0].status,
+            'failed',
+          );
+          // Scoped to the resumed turn: the conversation already holds the same sentence from the
+          // unusable-evidence case earlier in this file, and what this case proves is that this run
+          // says it once, not that the thread only ever said it once.
+          const said = (
+            await pool.query("SELECT text FROM messages WHERE turn_id=$1 AND role='assistant'", [
+              resumed,
+            ])
+          ).rows;
+          /*
+           * A red here has to say where the sentence went, not only that it is missing: the rows
+           * live only inside this run, and the four values below are the ones that tell a dropped
+           * message apart from a message written under another turn. Failure path only, so a green
+           * run prints nothing.
+           */
+          if (said.length !== 1) {
+            const turnRow = (await pool.query('SELECT * FROM turns WHERE id=$1', [resumed]))
+              .rows[0] as Record<string, unknown>;
+            const recent = (
+              await pool.query(
+                `SELECT turn_id, role, left(text, 80) AS text FROM messages WHERE thread_id=$1 ORDER BY created_at DESC LIMIT 5`,
+                [turnRow.thread_id as string],
+              )
+            ).rows;
+            const newestUser = (
+              await pool.query(
+                `SELECT id FROM messages WHERE thread_id=$1 AND role='user' ORDER BY created_at DESC LIMIT 1`,
+                [turnRow.thread_id as string],
+              )
+            ).rows[0] as { id: string } | undefined;
+            /*
+             * The loader's own computation, not the raw row: the chain restriction is the point, and
+             * the one-level chain here stands in for `turnChainSql()`, which is server-internal. The
+             * two created_at values are beside it because a value computed after the fact cannot show
+             * the ordering that matters - by now the "Yes" has a turn_id, so it would match anyway.
+             */
+            const loaderView = (
+              await pool.query(
+                `WITH chain AS (
+                   SELECT id FROM turns WHERE id=$1
+                   UNION ALL SELECT parent_turn_id FROM turns WHERE id=$1 AND parent_turn_id IS NOT NULL
+                 ), origin AS (
+                   SELECT u.created_at,u.id FROM turns u JOIN chain c ON c.id=u.id
+                   ORDER BY u.created_at,u.id LIMIT 1
+                 )
+                 SELECT
+                   (SELECT m.id FROM messages m
+                      LEFT JOIN turns author ON author.id=m.turn_id AND author.owner_id=m.owner_id
+                     WHERE m.owner_id=$2 AND m.thread_id=$3 AND m.role='user'
+                       AND (m.turn_id IN (SELECT id FROM chain)
+                         OR (author.created_at,author.id)<(SELECT created_at,id FROM origin)
+                         OR (author.id IS NULL AND m.created_at<(SELECT created_at FROM origin)))
+                     ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS loader_latest_user_message_id,
+                   (SELECT created_at FROM messages WHERE id=$4) AS yes_created_at,
+                   (SELECT created_at FROM turns WHERE id=$1) AS turn_created_at`,
+                [resumed, turnRow.owner_id as string, turnRow.thread_id as string, newestUser?.id],
+              )
+            ).rows[0] as Record<string, unknown>;
+            throw new Error(
+              [
+                `The resumed turn posted ${said.length} assistant messages, expected 1.`,
+                `resumed=${resumed}`,
+                `thread=${turnRow.thread_id}`,
+                `turn.error=${String(turnRow.error)}`,
+                `turn=${JSON.stringify(turnRow)}`,
+                `thread.newest_user_message=${newestUser?.id ?? 'none'}`,
+                `loader=${JSON.stringify(loaderView)}`,
+                `recent=${JSON.stringify(recent)}`,
+              ].join('\n'),
+            );
+          }
+          assert.equal(said.length, 1);
+          assert.match(
+            said[0]!.text,
+            /The schedule has no saved owner instruction\. Supply a complete replacement instruction\./,
+          );
+        },
+      );
+
+      await inPart(
         'legacy approval does not call a completed one-time schedule paused',
         async () => {
           const schedule = await reminder();

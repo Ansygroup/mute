@@ -1854,6 +1854,27 @@ test(
           }
         },
       );
+      await t.test('the run history says why a scheduled run was missed', async () => {
+        const before = clock;
+        const schedule = await create({ cron: '*/15 * * * *' });
+        modelPaused = true;
+        for (let i = 0; i < 2; i++) {
+          const job = await jobFor(schedule.id);
+          clock = new Date(job.data.scheduledFor);
+          await deliver([job]);
+        }
+        modelPaused = false;
+        const job = await jobFor(schedule.id);
+        clock = new Date(job.data.scheduledFor);
+        await deliver([job]);
+        const [run] = await runs(schedule.id);
+        assert.deepEqual(
+          run!.skipped?.map((skip) => skip.reason),
+          ['paused', 'paused'],
+        );
+        await request('DELETE', `/api/schedules/${schedule.id}`);
+        clock = before;
+      });
       await t.test(
         'a recurring schedule skips planned fires while its model is paused, while Run now and one-time runs still start',
         async () => {
@@ -1869,6 +1890,10 @@ test(
           try {
             assert.equal(await fire(), 0);
             assert.equal(await fire(), 0);
+            assert.deepEqual(
+              (await saved(schedule.id)).skipped?.map((skip) => skip.reason),
+              ['paused', 'paused'],
+            );
             const manual = await runNow(await saved(schedule.id));
             assert.equal(manual.statusCode, 200, manual.body);
             assert.equal((await runs(schedule.id)).length, 1);
@@ -1927,6 +1952,49 @@ test(
         await request('DELETE', `/api/schedules/${schedule.id}`);
         clock = before;
       });
+      await t.test(
+        'a due run whose saved instruction needs replacing stops the schedule instead of starting it',
+        async () => {
+          const before = clock;
+          const schedule = await create({ cron: '0 8 * * *' });
+          await db.pool.query(
+            `UPDATE schedules SET authority=jsonb_set(authority,'{requiresReplacement}','true')
+             WHERE id=$1 AND owner_id=$2`,
+            [schedule.id, ownerId],
+          );
+          clock = new Date(schedule.nextRun!);
+          await deliver([await jobFor(schedule.id)]);
+          const first = await runs(schedule.id);
+          assert.equal(first.length, 1);
+          assert.deepEqual(
+            (
+              await db.pool.query('SELECT skipped FROM schedule_runs WHERE turn_id=$1', [
+                first[0]!.turnId,
+              ])
+            ).rows[0].skipped.map((skip: { reason: string }) => skip.reason),
+            ['instruction'],
+          );
+          const next = await jobFor(schedule.id);
+          clock = new Date(next.data.scheduledFor);
+          await deliver([next]);
+          assert.equal((await runs(schedule.id)).length, 1);
+          const row = (
+            await db.pool.query(
+              'SELECT enabled,next_run_at,job_id,skipped,revision FROM schedules WHERE id=$1 AND owner_id=$2',
+              [schedule.id, ownerId],
+            )
+          ).rows[0];
+          assert.equal(row.enabled, false);
+          assert.equal(row.next_run_at, null);
+          assert.equal(row.job_id, null);
+          assert.equal(row.revision, schedule.revision + 1);
+          assert.deepEqual(
+            row.skipped.map((skip: { reason: string }) => skip.reason),
+            ['instruction'],
+          );
+          clock = before;
+        },
+      );
       await t.test(
         'a resumed scheduled run records its observation on the original run',
         async () => {
@@ -3108,6 +3176,9 @@ test('waiting scheduled runs open their pending question without starting anothe
   await act(async () =>
     root.render(createElement(Scheduled, { onAsk: (text) => asked.push(text) })),
   );
+  // This fixture deliberately carries no skipped field, the way a row from a producer that does not
+  // send it arrives: the board must render it as a schedule with nothing skipped, not throw.
+  assert.ok(dom.window.document.body.textContent?.includes(schedule.title));
   const runNow = dom.window.document.querySelector<HTMLButtonElement>(
     `button[aria-label="Run now for ${schedule.title}"]`,
   );
