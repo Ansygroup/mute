@@ -250,6 +250,13 @@ export function GeneralPreferences({
       .sort((a, b) => a.label.localeCompare(b.label, 'en')),
   ];
   const format = data ? dateFormatFrom(data) : null;
+  // Automatic follows the region, so it can already mean the clock next to it. Naming the clock it
+  // resolves to lets a control that changes nothing say so, instead of looking like it did nothing.
+  const automaticClock = format
+    ? usesTwelveHourClock({ ...format, hourCycle: 'auto' })
+      ? '12-hour'
+      : '24-hour'
+    : null;
   const zones = format
     ? [...new Set([format.timeZone, ...(Intl.supportedValuesOf?.('timeZone') ?? [])])].sort()
     : [];
@@ -337,7 +344,9 @@ export function GeneralPreferences({
                       if (data.hourCycle !== option.value) void save({ hourCycle: option.value });
                     }}
                   >
-                    {option.label}
+                    {option.value === 'auto' && automaticClock
+                      ? `Automatic (${automaticClock})`
+                      : option.label}
                   </Button>
                 ))}
               </div>
