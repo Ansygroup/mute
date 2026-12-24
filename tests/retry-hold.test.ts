@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { maxStatedHoldMs, statedRetryHoldMs, statedRetryWindowMs } from '../src/shared/model-quota.ts';
+import {
+  maxStatedHoldMs,
+  statedRetryHoldMs,
+  statedRetryWindowMs,
+} from '../src/shared/model-quota.ts';
 
 const groqTpm =
   '429: code: rate_limit_exceeded; type: tokens; Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Used 4211, Requested 5295. Please try again in 11.295s.';
