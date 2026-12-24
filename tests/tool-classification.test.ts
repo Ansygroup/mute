@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { toolDefinitions, projectMemoryTool, codeGraphTool } from '../src/runtime/tools.ts';
-import { toolClassifications } from '../src/shared/tool-classification.ts';
+import {
+  nearestToolNames,
+  toolClassifications,
+  unknownDeclaredTools,
+  workspaceToolNames,
+} from '../src/shared/tool-classification.ts';
 import { taskLimits } from '../src/shared/task-limits.ts';
 
 test('tool classification: every registered tool carries a classification', () => {
@@ -29,4 +34,22 @@ test('tool classification: a task that declares a web tool gets the network', ()
   for (const name of ['web_search', 'fetch_content', 'flights', 'codemode'])
     assert.equal(taskLimits([name]).network, true, name);
   assert.equal(taskLimits(['files']).network, false);
+});
+
+test('tool classification: every tool a task can name is accepted', () => {
+  const registered = [...Object.values(toolDefinitions), projectMemoryTool, codeGraphTool].map(
+    (tool) => tool.name,
+  );
+  for (const name of [...Object.keys(toolClassifications), ...workspaceToolNames, ...registered])
+    assert.deepEqual(unknownDeclaredTools([name]), [], name);
+  for (const name of ['mcp__records', 'mcp__records__read', 'mcp__1password__list_items', 'nod'])
+    assert.deepEqual(unknownDeclaredTools([name]), [], name);
+});
+
+test('tool classification: a declared name that matches no tool is refused, with the nearest', () => {
+  for (const name of ['shell', 'read_files', 'mcp_records', 'browser-run'])
+    assert.deepEqual(unknownDeclaredTools([name]), [name], name);
+  assert.deepEqual(unknownDeclaredTools(['files', 'shell']), ['shell']);
+  assert.deepEqual(nearestToolNames('browser-run'), ['browser_run']);
+  assert.deepEqual(nearestToolNames('shell'), []);
 });
