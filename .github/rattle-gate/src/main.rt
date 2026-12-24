@@ -1,0 +1,83 @@
+//! Mute's trust gate, as one guarantee.
+//!
+//! The rule: a step that can commit something outside what the owner asked for may
+//! run only when the owner's own words, on a trusted channel, cover that step.
+//!
+//! The guarantee has two halves. `permits` states the decision as a contract the
+//! prover checks. `Cleared` carries it into the code: it is the only thing `commit`
+//! accepts, its fields are private, and its ghost invariant is the fact that the step
+//! was allowed, so `Cleared::check` is the only way to make one.
+
+#![total]
+
+/// A step a task wants to take.
+#[derive(Copy)]
+pub struct Step {
+    /// Whether the step can commit something the owner did not ask for.
+    commits: bool,
+    /// Whether the owner's own words cover this step.
+    covered: bool,
+}
+
+/// The decision, with nothing hidden: the gate opens for a step that does not commit,
+/// or for one the owner's words cover.
+#[total]
+pub fn permits(commits: bool, covered: bool) -> bool
+    ensures { result ≡ true → (commits ≡ false ⊎ covered ≡ true) }
+{
+    if commits { covered } else { true }
+}
+
+/// A step that may commit.
+///
+/// The ghost field is the guarantee. Code that builds a `Cleared` has to prove it,
+/// and code that holds one may assume it.
+#[derive(Drop)]
+pub struct Cleared {
+    commits: bool,
+    covered: bool,
+    ghost allowed: { commits ≡ false ⊎ covered ≡ true },
+}
+
+impl Cleared {
+    /// The gate. A step that commits without cover gets nothing.
+    #[total]
+    pub fn check(step: Step) -> Option<Cleared> {
+        if permits(step.commits, step.covered) {
+            Some(Cleared { commits: step.commits, covered: step.covered })
+        } else {
+            None
+        }
+    }
+}
+
+/// A step that commits. It takes the token and nothing else, so a step that could
+/// commit cannot reach this code unless the gate opened for it.
+#[total]
+pub fn commit(_cleared: Cleared, value: u8) -> u8
+    ensures { result ≡ value }
+{
+    value
+}
+
+/// Three steps: covered, uncovered, and one that commits nothing. This returns 0 only
+/// if the covered one runs, the uncovered one is refused, and the free one runs.
+fn main() -> u8 {
+    let owned = Step { commits: true, covered: true };
+    let borrowed = Step { commits: true, covered: false };
+    let reading = Step { commits: false, covered: false };
+
+    let covered = match Cleared::check(owned) {
+        Some(cleared) => commit(cleared, 0),
+        None => 1,
+    };
+    let refused = match Cleared::check(borrowed) {
+        Some(cleared) => commit(cleared, 1),
+        None => 0,
+    };
+    let free = match Cleared::check(reading) {
+        Some(cleared) => commit(cleared, 0),
+        None => 1,
+    };
+    covered + refused + free
+}

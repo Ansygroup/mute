@@ -1,0 +1,171 @@
+name: rattle-trust-gate
+
+# Dispatch only: this never runs on a pull request or a push.
+#
+# It builds the Rattle compiler from source at a pinned commit, then proves the
+# trust-gate crate in .github/rattle-gate. That crate is Mute's rule written in
+# Rattle: a step that can commit may run only when the owner's words cover it, as
+# a contract on the decision and an invariant on the token the committing step takes.
+#
+# Rattle's own README asks for 12 cores, 32 GiB and four to six hours, and says the
+# proof assistant it bootstraps from needs 9 GiB on its own. A GitHub runner has 4
+# cores and 16 GiB, so this is the closest thing to that machine we can get, and the
+# run is built to fail informatively: every stage is named and a memory meter runs
+# beside it, so the artifact says which stage died and what it was holding.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rattle-trust-gate
+  cancel-in-progress: false
+
+env:
+  RATTLE_REPO: https://github.com/anthropics/rattle
+  # Pinned so a result means something later: anthropics/rattle, "Initial release", 2026-12-17.
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  TOOLCHAIN: nightly-2026-08-15
+  # The bootstrap builds AnTT with fat LTO and one codegen unit, which is the memory
+  # that kills it on 16 GiB. These are the settings Rattle's own bootstrap uses when it
+  # is handed an existing compiler: same compiler, far less memory to build it.
+  CARGO_PROFILE_RELEASE_LTO: 'false'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+
+jobs:
+  build-and-prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: What the runner has
+        run: |
+          echo "cores: $(nproc)"
+          free -m
+          df -h /
+
+      # The image carries toolchains this job never uses, and Rattle wants about 10 GB.
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
+
+      # Only the crate comes from this repository; the compiler comes from the pin.
+      - name: Checkout the crate
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: .github/rattle-gate
+
+      - name: Clone Rattle at the pinned commit
+        run: |
+          git init "$RUNNER_TEMP/rattle"
+          cd "$RUNNER_TEMP/rattle"
+          git remote add origin "$RATTLE_REPO"
+          git fetch --depth 1 origin "$RATTLE_COMMIT"
+          git checkout --detach FETCH_HEAD
+          echo "pinned: $(git rev-parse HEAD)"
+          du -sh "$RUNNER_TEMP/rattle"
+
+      - name: Install Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          . "$HOME/.cargo/env"
+          rustup toolchain install "$TOOLCHAIN" --profile minimal --component clippy,rustfmt
+          rustup target add --toolchain "$TOOLCHAIN" x86_64-unknown-linux-musl
+          rustc +"$TOOLCHAIN" --version
+
+      - name: Stage the trust-gate crate
+        run: |
+          dest="$RUNNER_TEMP/rattle/rattle/tests/programs/gate"
+          mkdir -p "$dest"
+          cp -r "$GITHUB_WORKSPACE/.github/rattle-gate/." "$dest/"
+          find "$dest" -type f
+
+      - name: Bootstrap stages 0 to 5, with a memory meter
+        run: |
+          . "$HOME/.cargo/env"
+          export RUST_BACKTRACE=1
+          cd "$RUNNER_TEMP/rattle/rattle"
+          LOG="$RUNNER_TEMP/bootstrap.log"
+          : > "$LOG"
+          (
+            peak=0
+            while true; do
+              stage=$(grep -E '^Stage [0-9]$' "$LOG" 2>/dev/null | tail -1)
+              cur=$(ps -eo rss=,comm= \
+                | awk '{s[$2]+=$1} END{for (k in s) if (k ~ /rustc|cargo|cc1|ld|collect2|antt|rattle|bootstrap/) t+=s[k]; print t+0}')
+              [ "${cur:-0}" -gt "$peak" ] && peak=$cur
+              echo "$(date -u +%H:%M:%S) ${stage:-before-stage-0} cur_mb=$(( ${cur:-0} / 1024 )) peak_mb=$(( peak / 1024 ))" \
+                >> "$RUNNER_TEMP/memory.log"
+              sleep 5
+            done
+          ) &
+          meter=$!
+          set +e
+          set -o pipefail
+          ./bootstrap.sh 2>&1 | tee "$LOG"
+          rc=$?
+          kill "$meter" 2>/dev/null
+          echo "::group::memory peaks by stage"
+          awk '{print $2, $4}' "$RUNNER_TEMP/memory.log" | sed 's/peak_mb=//' \
+            | awk '{ if ($2+0 > max[$1]) max[$1]=$2+0 } END { for (s in max) print s, "peak_mb=" max[s] }' | sort
+          echo "::endgroup::"
+          echo "bootstrap exit: $rc"
+          echo "last stage reached: $(grep -E '^Stage [0-9]$' "$LOG" | tail -1)"
+          exit $rc
+
+      - name: Install Bazelisk
+        if: success()
+        run: |
+          sudo curl -fsSL -o /usr/local/bin/bazel \
+            https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-amd64
+          sudo chmod +x /usr/local/bin/bazel
+          bazel version
+
+      # A build verifies the crate, including its main, and fails unless every proof checks.
+      - name: Prove the trust-gate crate
+        if: success()
+        run: |
+          set -o pipefail
+          cd "$RUNNER_TEMP/rattle/rattle"
+          echo "== build (verifies the crate, including main)"
+          bazel build //tests/programs/gate 2>&1 | tee "$RUNNER_TEMP/gate-build.log"
+          echo "== run: exits 0 if the covered step runs, the uncovered one is refused, and the free one runs"
+          bazel run //tests/programs/gate 2>&1 | tee "$RUNNER_TEMP/gate-run.log"
+
+      - name: Where it got to
+        if: always()
+        run: |
+          {
+            echo "## Rattle at $RATTLE_COMMIT"
+            echo
+            echo "- runner: $(nproc) cores, $(awk '/MemTotal/{printf "%.1f GiB", $2/1048576}' /proc/meminfo), $(df -h / | awk 'NR==2{print $4}') free disk"
+            echo "- last stage reached: $(grep -E '^Stage [0-9]$' "$RUNNER_TEMP/bootstrap.log" 2>/dev/null | tail -1)"
+            echo "- error lines in bootstrap.log: $(grep -ci 'error' "$RUNNER_TEMP/bootstrap.log" 2>/dev/null || echo 0)"
+            echo "- compiler built: $([ -x "$RUNNER_TEMP/rattle/rattle/build/rattle" ] && echo yes || echo no)"
+            echo "- gate proved: $([ -s "$RUNNER_TEMP/gate-build.log" ] && echo 'see gate-build.log' || echo no)"
+            echo
+            echo "### memory peaks by stage"
+            echo '```'
+            awk '{print $2, $4}' "$RUNNER_TEMP/memory.log" 2>/dev/null | sed 's/peak_mb=//' \
+              | awk '{ if ($2+0 > max[$1]) max[$1]=$2+0 } END { for (s in max) print s, "peak_mb=" max[s] }' | sort
+            echo '```'
+          } | tee "$RUNNER_TEMP/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-trust-gate
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/SUMMARY.md
+            ${{ runner.temp }}/bootstrap.log
+            ${{ runner.temp }}/memory.log
+            ${{ runner.temp }}/gate-build.log
+            ${{ runner.temp }}/gate-run.log
+            ${{ runner.temp }}/rattle/rattle/build/rattle
