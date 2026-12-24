@@ -227,15 +227,21 @@ export function createActivity({
                   detail: string | null;
                   outcome: string | null;
                   step: string | null;
+                  created_at?: string | Date | null;
                 }) => {
                   const outcome = event.outcome?.trim();
                   const step = event.step?.trim();
+                  // The query already selects when each event happened; it used to be dropped
+                  // here, which is why the frame's step list had a time slot that never filled.
+                  // A step without a time keeps it absent rather than guessed.
+                  const at = event.created_at ? String(event.created_at) : '';
                   if (step)
                     return {
                       id: event.id,
                       summary: step,
                       app: event.app,
                       ...(outcome ? { outcome } : {}),
+                      ...(at ? { at } : {}),
                     };
                   const done = labelTool(event.summary, event.app, event.detail, true);
                   return {
@@ -243,6 +249,7 @@ export function createActivity({
                     summary: done.tool!,
                     app: done.app,
                     ...(outcome ? { outcome } : {}),
+                    ...(at ? { at } : {}),
                   };
                 },
               ),
