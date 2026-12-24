@@ -1921,7 +1921,9 @@ test(
           await deliver([third]);
           const [next] = await runs(schedule.id);
           const { skipped } = (
-            await db.pool.query('SELECT skipped FROM schedule_runs WHERE turn_id=$1', [next!.turnId])
+            await db.pool.query('SELECT skipped FROM schedule_runs WHERE turn_id=$1', [
+              next!.turnId,
+            ])
           ).rows[0];
           assert.deepEqual(
             skipped.map((skip: { at: string; reason: string }) => skip.reason),

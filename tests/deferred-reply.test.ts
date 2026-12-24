@@ -46,7 +46,7 @@ test('the turn record fails a deferred reply, and only when no tool succeeded', 
 // Production turns (measured 2026-12-15) in the wrong class.
 test('the turn record fails a turn the runtime stopped, before reading its words', async () => {
   const thread = await readFile(new URL('../src/server/thread.ts', import.meta.url), 'utf8');
-  const stopsEarly = thread.indexOf('result.status === \'succeeded\' && result.incomplete');
+  const stopsEarly = thread.indexOf("result.status === 'succeeded' && result.incomplete");
   const promises = thread.indexOf("deferredReply(result.spokenReply ?? '')");
   assert.ok(stopsEarly > 0, 'the turn record reads the runtime’s own cause');
   assert.ok(promises > stopsEarly, 'the named cause is recorded before the reply is read');
