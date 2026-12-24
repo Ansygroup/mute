@@ -44,7 +44,6 @@ type PersonalDependencies = ScheduleDependencies & {
   };
   learnedSkills?: LearnedSkills;
   models?: ReturnType<typeof createModelService>;
-  localFilesAvailable?: boolean;
   taskModels?: {
     list(): Promise<Array<{ id: string; title: string; model: ModelSelection }>>;
     title(id: string, client?: PoolClient): Promise<string>;
@@ -68,6 +67,21 @@ const modelScopeInput = z
     use: z.enum(['light', 'same']).optional(),
   })
   .strict();
+
+/**
+ * Why a request to change local file access from a conversation is refused.
+ *
+ * The message names where it can be changed, because a refusal that only says no leaves the agent
+ * with nothing to tell the owner, and leaves him thinking the product is broken.
+ */
+function localFilesByPageOnly() {
+  return Object.assign(
+    new Error(
+      'Local file access is set in Settings, Privacy and data, by the owner, and cannot be changed from a conversation. Ask him to turn it on there, then ask again.',
+    ),
+    { statusCode: 403 },
+  );
+}
 
 export function createPersonalService(dependencies: PersonalDependencies) {
   const { pool, ownerId, refresh } = dependencies;
@@ -135,8 +149,9 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     }
     if (action === 'notification_preferences_update') {
       const input = changed(preferences.validate(args));
-      if (input.localFilesEnabled !== undefined && !dependencies.localFilesAvailable)
-        throw new Error('Local file access works only in the Mute desktop app.');
+      // Reading the owner's files is the switch that makes "local file access is off" mean
+      // something, so it is the page's and never a value a conversation can set.
+      if (input.localFilesEnabled !== undefined) throw localFilesByPageOnly();
       return input;
     }
     if (action === 'model_select') return validateModelChoice(args, client);
@@ -272,6 +287,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       };
     }
     if (action === 'notification_preferences_update') {
+      if ('localFilesEnabled' in args) throw localFilesByPageOnly();
       const result = await preferences.update(args, 'agent', options);
       afterCommit(options?.client ?? pool, refresh);
       return result;

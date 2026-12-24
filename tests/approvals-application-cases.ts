@@ -6336,43 +6336,31 @@ export const approvalCases = inParts(
           );
           const readText = `Summarize contract.txt ${randomUUID()}`;
           assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
+          // The agent may not turn it on, not even when the request is the owner's own words. The
+          // Switch is the page's, so "local file access is off" is a fact he can check rather than a
+          // State the assistant can put itself into. The refusal names where he can change it, and
+          // It is a tool error rather than an approval: there is nothing for him to approve.
+          asked.add(readText);
           const opening = await propose(
             'read',
             { path: join(folder, 'contract.txt') },
             'files',
             readText,
           );
-          const [access] = await approvalsFor(opening);
-          assert.equal(access.action, 'NOD_notification_preferences_update');
-          assert.deepEqual(access.args, { localFilesEnabled: true });
+          assert.deepEqual(await approvalsFor(opening), []);
+          assert.match(
+            text(opening) ??
+              (await pool.query('SELECT error FROM turns WHERE id=$1', [opening])).rows[0].error,
+            /turns it on in Settings/,
+          );
           assert.doesNotMatch(text(opening), /Synthetic contract/);
-          asked.add(readText);
-          repeatAfterConfirm = {
-            tool: 'files',
-            action: 'read',
-            args: { path: join(folder, 'contract.txt') },
-          };
-          const accepted = await request('POST', '/api/messages', {
-            text: 'Yes',
-            replyToMessageId: access.confirmation_message_id,
-            approvalAnswer: { approvalId: access.id, approved: true },
-          });
-          assert.equal(accepted.statusCode, 200, accepted.body);
-          await waitFor(accepted.json().turnId, 'succeeded');
-          assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, true);
-          assert.match(text(accepted.json().turnId), /Synthetic contract/);
-          await request('PATCH', '/api/preferences', { localFilesEnabled: false });
-          const enableText = `Enable local file access and read contract.txt ${randomUUID()}`;
-          asked.add(enableText);
-          plans.set(enableText, {
-            tool: 'files',
-            action: 'read',
-            args: { path: join(folder, 'contract.txt') },
-          });
-          const enabled = await submitUserMessage(enableText);
+          assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, false);
+          // The owner turns it on the way the page does, and the same read then works.
+          const turnedOn = await request('PATCH', '/api/preferences', { localFilesEnabled: true });
+          assert.equal(turnedOn.statusCode, 200, turnedOn.body);
+          const enabled = await submitUserMessage(readText);
           await waitFor(enabled.turnId, 'succeeded');
-          assert.deepEqual(await approvalsFor(enabled.turnId), []);
-          assert.equal((await request('GET', '/api/preferences')).json().localFilesEnabled, true);
+          assert.match(text(enabled.turnId), /Synthetic contract/);
           const unnamed = await propose(
             'read',
             { path: `${folder}/sorted/../contract.txt` },

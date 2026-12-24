@@ -1471,7 +1471,6 @@ async function initializeApplication(
     episodes: episodic,
     learnedSkills,
     models: adapters.models,
-    localFilesAvailable: Boolean(adapters.trash),
     consumers,
     stopConsumer: (id) => boss.offWork('scheduled-task', { id, wait: true }),
     clearBrowser: (id) => adapters.computer.clear(id),
