@@ -180,6 +180,20 @@ const parts = [];
     await input.close();
   }
 }
+// What a person waits for is the installer plus the runtime pack, and only Linux had a ceiling on
+// it. 0.10.21 to 0.10.25 measured 3,187.9 MiB every time, so the number is steady enough to hold,
+// and raising it takes a reviewed change to perf-budgets.json rather than a quiet build.
+const downloadBytes =
+  (await stat(installer)).size + (await stat(join(output, WINDOWS_RUNTIME_FILE))).size;
+const downloadMiB = downloadBytes / 1048576;
+const { downloadMB } = JSON.parse(await readFile(join(root, 'perf-budgets.json'), 'utf8'));
+if (!Number.isInteger(downloadMB) || downloadMB <= 0)
+  throw new Error('perf-budgets.json needs a positive downloadMB ceiling.');
+if (downloadMiB > downloadMB)
+  throw new Error(
+    `The Windows download is ${downloadMiB.toFixed(0)} MiB of installer and runtime pack, over its ${downloadMB} MiB ceiling.`,
+  );
+console.log(`Windows download: ${downloadMiB.toFixed(0)} MiB of ${downloadMB} MiB.`);
 await writeFile(
   join(output, 'SHA256SUMS'),
   `${await assetHash(installer)}  ${WINDOWS_INSTALLER_FILE}\n${await assetHash(join(output, WINDOWS_RUNTIME_FILE))}  ${WINDOWS_RUNTIME_FILE}\n${(
