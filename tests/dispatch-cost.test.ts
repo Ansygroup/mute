@@ -40,12 +40,20 @@ describe('dispatch cost', { skip: !process.env.TEST_DATABASE_URL }, () => {
         started_at timestamptz, finished_at timestamptz
       );
       CREATE TABLE IF NOT EXISTS model_usage (
-        id text PRIMARY KEY, owner_id text NOT NULL, turn_id uuid, cost_usd double precision
+        id text PRIMARY KEY, owner_id text NOT NULL, turn_id uuid, cost_usd double precision,
+        details jsonb NOT NULL DEFAULT '{}'
       );
     `);
   }
 
-  async function worker(title: string, work: Array<{ ms: number; cost: number }>) {
+  async function worker(
+    title: string,
+    work: Array<{
+      ms: number;
+      cost: number;
+      tokens?: { input: number; cacheRead?: number; cacheWrite?: number; output: number };
+    }>,
+  ) {
     const task = randomUUID();
     await pool.query(`INSERT INTO tasks (id,owner_id,title) VALUES ($1,$2,$3)`, [
       task,
@@ -60,8 +68,19 @@ describe('dispatch cost', { skip: !process.env.TEST_DATABASE_URL }, () => {
         [turn, owner, task, 10 - at, one.ms],
       );
       await pool.query(
-        `INSERT INTO model_usage (id,owner_id,turn_id,cost_usd) VALUES ($1,$2,$3,$4)`,
-        [randomUUID(), owner, turn, one.cost],
+        `INSERT INTO model_usage (id,owner_id,turn_id,cost_usd,details) VALUES ($1,$2,$3,$4,$5::jsonb)`,
+        [
+          randomUUID(),
+          owner,
+          turn,
+          one.cost,
+          JSON.stringify({
+            inputTokens: one.tokens?.input ?? 0,
+            cacheReadTokens: one.tokens?.cacheRead ?? 0,
+            cacheWriteTokens: one.tokens?.cacheWrite ?? 0,
+            outputTokens: one.tokens?.output ?? 0,
+          }),
+        ],
       );
     }
     return task;
@@ -70,8 +89,12 @@ describe('dispatch cost', { skip: !process.env.TEST_DATABASE_URL }, () => {
   test('each worker reports its own turns, wall time and cost, and the total adds them up', async () => {
     await setup();
     const alpha = await worker('alpha', [
-      { ms: 1_000, cost: 0.25 },
-      { ms: 500, cost: 0.125 },
+      {
+        ms: 1_000,
+        cost: 0.25,
+        tokens: { input: 1_000, cacheRead: 9_000, cacheWrite: 500, output: 200 },
+      },
+      { ms: 500, cost: 0.125, tokens: { input: 300, cacheRead: 4_000, output: 100 } },
     ]);
     const beta = await worker('beta', [{ ms: 2_000, cost: 0.5 }]);
     const gamma = await worker('gamma', [{ ms: 250, cost: 0.0625 }]);
@@ -84,6 +107,14 @@ describe('dispatch cost', { skip: !process.env.TEST_DATABASE_URL }, () => {
         ['gamma', 1, 250, 0.0625],
       ],
     );
+    assert.deepEqual(report.workers[0]?.tokens, {
+      input: 1_300,
+      cacheRead: 13_000,
+      cacheWrite: 500,
+      output: 300,
+      total: 15_100,
+    });
+    assert.equal(report.total.tokens.total, 15_100);
     assert.equal(report.total.turns, 4);
     assert.equal(report.total.wallMs, 3_750);
     assert.equal(report.total.costUsd, 0.9375);

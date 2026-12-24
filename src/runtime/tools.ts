@@ -983,7 +983,7 @@ export const toolDefinitions = {
   task: defineTool(
     toolClassifications.task,
     'task',
-    'Start or control saved background work: research, comparisons, recommendations, multi-source web/browser/app work, deliverables, outside waits, tracked work. Start it on your first step instead of preliminary searches; keep only direct answers and status in chat. Actions: start, update, finish, list, reply, stop, cost.',
+    'Start or control saved background work: research, comparisons, recommendations, multi-source web/browser/app work, deliverables, outside waits, tracked work. Start it on your first step instead of preliminary searches; keep only direct answers and status in chat. Actions: start, update, finish, list, reply, stop, cost (what each worker spent: turns, time, tokens by kind, cost).',
     Type.Union([
       Type.Object({ action: Type.Literal('list') }, { additionalProperties: false }),
       Type.Object(
