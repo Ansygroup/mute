@@ -147,6 +147,37 @@ describe('live transcription route', () => {
       await app.close();
     }
   });
+  test('a build that cannot hear still answers the one question the voice bar asks', async () => {
+    const app = Fastify();
+    const mounted = mountLiveTranscription(
+      app,
+      {
+        pushToTalk: false,
+        speech: {
+          transcriptionConfigured: false,
+          async transcribe() {
+            return '';
+          },
+        },
+      },
+      {},
+    );
+    try {
+      assert.equal(mounted, false);
+      const status = await app.inject('/api/transcription/status');
+      // An answer, not a 404: the bar reads a missing answer as a build that cannot hear,
+      // and it must not have to guess which one it is looking at.
+      assert.equal(status.statusCode, 200);
+      assert.deepEqual(status.json(), { enabled: false });
+      // Nothing to send to, so no session is opened for a build that cannot hear.
+      assert.equal(
+        (await app.inject({ method: 'POST', url: '/api/transcription/sessions' })).statusCode,
+        404,
+      );
+    } finally {
+      await app.close();
+    }
+  });
   test('a session collects lines, merges the overlap and exports markdown', async () => {
     const provider = speech([
       'the quarterly numbers look good',
