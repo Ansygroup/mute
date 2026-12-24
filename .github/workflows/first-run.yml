@@ -125,6 +125,26 @@ jobs:
           test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
           export CHROME_BIN
           pnpm exec tsx scripts/first-run-acceptance.mjs
+      # The settings page driven and photographed, in the same job and on the same stack: the ask
+      # moves the window from General to Voice & audio, and the hour cycle written from the page
+      # reaches the date and time example line without a reload. Two sizes means two launches,
+      # because Chrome is started at the size rather than resized between shots - so no frame
+      # carries a name that lies about its width.
+      #
+      # It proves the routing, the layout at both widths and the refresh. It does not prove the
+      # microphone path: the ask is injected over the server's own self-open route, not spoken.
+      - name: Capture the settings page at two sizes
+        env:
+          FIRST_RUN_ORIGIN: http://127.0.0.1:4310
+          FIRST_RUN_LOG: mute.log
+          FIRST_RUN_OUT: first-run-evidence
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
+          test -n "$CHROME_BIN" || { echo "::error::no Chrome on this runner"; exit 1; }
+          export CHROME_BIN
+          for size in 1440x900 1024x720; do
+            node scripts/first-run-settings-acceptance.mjs --size "$size"
+          done
       - name: Collect the boot log with the access key removed
         if: always()
         run: |
