@@ -476,16 +476,7 @@
   margin: 0;
 }
 .chat-page .working-text .live-line-current {
-  background: linear-gradient(
-    100deg,
-    var(--muted-foreground) 20%,
-    var(--foreground) 45%,
-    var(--muted-foreground) 70%
-  );
-  background-size: 240% 100%;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: working-shine 2.4s linear infinite;
+  color: var(--muted-foreground);
 }
 .chat-page .working-receipt {
   color: var(--muted-foreground);
@@ -494,21 +485,6 @@
 }
 .chat-page .thinking[hidden] {
   display: none;
-}
-@keyframes working-shine {
-  from {
-    background-position: 120% 0;
-  }
-  to {
-    background-position: -120% 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .chat-page .working-text .live-line-current {
-    animation: none;
-    background: none;
-    -webkit-text-fill-color: currentColor;
-  }
 }
 .message-work {
   display: flex;
