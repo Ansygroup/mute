@@ -234,6 +234,10 @@ test('container per task wiring: with no task containers the session keeps the s
   assert.equal(session.endTask, undefined);
   await session.exec('true');
   assert.ok(spawn.calls.at(-1)?.includes('mute-workspace'));
+  // The shared container runs as the image's user, so its exec does too: taking the host's uid
+  // here would leave the owner unable to write the tools volume the image owns.
+  const shared = spawn.calls.at(-1) ?? [];
+  assert.equal(shared[shared.indexOf('--user') + 1], 'node');
 });
 
 test('container per task wiring: ending a task removes its container and refuses more work', async () => {
