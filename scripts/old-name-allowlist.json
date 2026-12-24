@@ -1411,6 +1411,11 @@
     "reason": "the workspace command's wire name, in the one place it is defined; rules saved by the owner carry it, so renaming it is a migration of every stored rule rather than an edit"
   },
   {
+    "path": "src/shared/tool-classification.ts",
+    "count": 1,
+    "reason": "legacyToolNames is the set of old tool names the classification still has to recognise; the literal is the thing being recognised"
+  },
+  {
     "path": "src/shared/windows-release.mjs",
     "count": 1,
     "reason": "comment that records why the old name is still here"
@@ -1729,6 +1734,11 @@
     "path": "tests/thread.test.ts",
     "count": 8,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+4 other)"
+  },
+  {
+    "path": "tests/tool-classification.test.ts",
+    "count": 1,
+    "reason": "the case asserts the legacy name is classified, so it has to name it"
   },
   {
     "path": "tests/tool-rejection.test.ts",
