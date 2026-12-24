@@ -6304,10 +6304,31 @@ export const approvalCases = inParts(
           await writeFile(join(folder, 'a.txt'), 'a');
           await writeFile(join(folder, 'contract.txt'), 'Synthetic contract');
           const text = (id: string) => JSON.stringify(results.get(id));
+          /*
+           * A bare timeout here cost an hour twice: the case could not say whether the turn was
+           * still waiting on an approval, still running, or already failed with the sentence it
+           * wants. The failure now carries the last few turns with status, waiting reason and error.
+           */
+          const waitOrDump = async (id: string) => {
+            try {
+              await waitFor(id, 'succeeded|failed');
+            } catch (cause) {
+              const recent = await pool.query(
+                'SELECT id,status,waiting_reason,error FROM turns ORDER BY created_at DESC LIMIT 5',
+              );
+              const dump = recent.rows
+                .map(
+                  (row: { id: string; status: string; waiting_reason: string | null; error: string | null }) =>
+                    `${row.id} status=${row.status} waiting=${row.waiting_reason ?? '-'} error=${String(row.error ?? '').slice(0, 160)}`,
+                )
+                .join(' ; ');
+              throw new Error(`${(cause as Error).message} | last turns: ${dump}`);
+            }
+          };
           const eventPrompt = `Synthetic event ${randomUUID()}`;
           plans.set(eventPrompt, { tool: 'files', action: 'list', args: { path: folder } });
           const event = await enqueueTurn(eventPrompt, { source: 'event', background: true });
-          await waitFor(event, 'succeeded|failed');
+          await waitOrDump(event);
           assert.match(
             text(event) ??
               (await pool.query('SELECT error FROM turns WHERE id=$1', [event])).rows[0].error,
@@ -6319,7 +6340,7 @@ export const approvalCases = inParts(
             background: true,
             proactive: true,
           });
-          await waitFor(observer, 'succeeded|failed');
+          await waitOrDump(observer);
           const taskPrompt = `Synthetic observer task ${randomUUID()}`;
           plans.set(taskPrompt, { tool: 'files', action: 'list', args: { path: folder } });
           const task = await enqueueTurn(taskPrompt, {
@@ -6328,7 +6349,7 @@ export const approvalCases = inParts(
             parentTurnId: observer,
             proactive: false,
           });
-          await waitFor(task, 'succeeded|failed');
+          await waitOrDump(task);
           assert.match(
             text(task) ??
               (await pool.query('SELECT error FROM turns WHERE id=$1', [task])).rows[0].error,
@@ -6352,7 +6373,7 @@ export const approvalCases = inParts(
           // Read below, and either way the switch is still off afterwards.
           const opening = (await request('POST', '/api/messages', { text: readText })).json()
             .turnId as string;
-          await waitFor(opening, 'succeeded|failed');
+          await waitOrDump(opening);
           assert.deepEqual(await approvalsFor(opening), []);
           assert.match(
             text(opening) ??
