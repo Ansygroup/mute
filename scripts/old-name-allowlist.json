@@ -5,11 +5,6 @@
     "reason": "names the provider's declared tool id so the skill can warn that the registry name and the provider name differ (src/providers/pi/index.ts:1149); renaming it would delete the warning"
   },
   {
-    "path": ".claude/skills/feature-video/SKILL.md",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": ".claude/skills/feature-video/references/storyboard.md",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -26,6 +21,11 @@
   },
   {
     "path": ".claude/skills/feature-video/scripts/vite.capture.config.ts",
+    "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": ".claude/skills/feature-video/SKILL.md",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
@@ -100,6 +100,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
+    "path": "compose.yaml",
+    "count": 3,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
     "path": "CONTRIBUTING.md",
     "count": 1,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
@@ -108,39 +113,6 @@
     "path": "DEFERRED-WORK.md",
     "count": 5,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
-  },
-  {
-    "path": "README.md",
-    "count": 3,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
-    "required": true
-  },
-  {
-    "path": "SECURITY.md",
-    "count": 2,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "THIRD-PARTY-NOTICES.md",
-    "count": 4,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
-    "required": true
-  },
-  {
-    "path": "UPSTREAM.md",
-    "count": 3,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
-    "required": true
-  },
-  {
-    "path": "compose.yaml",
-    "count": 3,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "deployment/release/README.md",
-    "count": 7,
-    "reason": "external system name we do not own"
   },
   {
     "path": "deployment/release/desktop-releases.mjs",
@@ -188,6 +160,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
   },
   {
+    "path": "deployment/release/README.md",
+    "count": 7,
+    "reason": "external system name we do not own"
+  },
+  {
     "path": "deployment/release/traces.mjs",
     "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
@@ -196,11 +173,6 @@
     "path": "deployment/release/traces.test.mjs",
     "count": 9,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
-  },
-  {
-    "path": "deployment/self-host/Dockerfile",
-    "count": 3,
-    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
   },
   {
     "path": "deployment/self-host/backup.sh",
@@ -221,6 +193,11 @@
     "path": "deployment/self-host/compose.yaml",
     "count": 9,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+3 other)"
+  },
+  {
+    "path": "deployment/self-host/Dockerfile",
+    "count": 3,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
   },
   {
     "path": "deployment/self-host/restore.sh",
@@ -309,11 +286,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "desktop/runtime/Dockerfile.windows",
-    "count": 4,
-    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
-  },
-  {
     "path": "desktop/runtime/assets.mjs",
     "count": 2,
     "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
@@ -322,6 +294,11 @@
     "path": "desktop/runtime/database.mjs",
     "count": 6,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
+  },
+  {
+    "path": "desktop/runtime/Dockerfile.windows",
+    "count": 4,
+    "reason": "data path on the user machine or in the workspace: needs a migration (+1 other)"
   },
   {
     "path": "desktop/runtime/guest-config.mjs",
@@ -464,11 +441,6 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
-    "path": "docs/README.md",
-    "count": 3,
-    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
-  },
-  {
     "path": "docs/assets/app-connect-gate.svg",
     "count": 1,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
@@ -506,6 +478,11 @@
   {
     "path": "docs/public/schemas/apps/v1/contract.schema.json",
     "count": 5,
+    "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
+  },
+  {
+    "path": "docs/README.md",
+    "count": 3,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
   },
   {
@@ -781,6 +758,12 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": "README.md",
+    "count": 3,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
+  },
+  {
     "path": "scripts/analytics-fixture.ts",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -804,6 +787,11 @@
     "path": "scripts/expenses.mjs",
     "count": 1,
     "reason": "data path on the user machine or in the workspace: needs a migration"
+  },
+  {
+    "path": "scripts/first-run-chat-windows.mjs",
+    "count": 2,
+    "reason": "reads the WSL distribution the desktop installs, which is named with the old word, and says so in the error when it is missing; renaming it here would stop the guest being found on machines that already have it"
   },
   {
     "path": "scripts/first-run-voice.mjs",
@@ -893,6 +881,11 @@
   {
     "path": "scripts/voice-tasks.ts",
     "count": 1,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "SECURITY.md",
+    "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
@@ -1156,6 +1149,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
+    "path": "src/server/activity.ts",
+    "count": 1,
+    "reason": "the stored tool name an activity row from before the rename carries; the label match has to compare against the name the row holds"
+  },
+  {
     "path": "src/server/analytics.ts",
     "count": 5,
     "reason": "stored settings or analytics key: needs a migration"
@@ -1401,6 +1399,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+15 other)"
   },
   {
+    "path": "tests/activity-label.test.ts",
+    "count": 1,
+    "reason": "the case feeds the stored tool name an older activity row carries, so the label match is exercised against the name the row actually holds"
+  },
+  {
     "path": "tests/agent-guard.test.ts",
     "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
@@ -1524,6 +1527,11 @@
     "path": "tests/integrations.test.ts",
     "count": 20,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
+  },
+  {
+    "path": "tests/irreversible-gate.test.ts",
+    "count": 17,
+    "reason": "the gate test names the old action names because the gate reads them: each case asserts the refusal fires on a stored action name, so the test has to spell the name the runtime stores"
   },
   {
     "path": "tests/loaded-tools.test.ts",
@@ -1671,18 +1679,15 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
   },
   {
-    "path": "src/server/activity.ts",
-    "count": 1,
-    "reason": "the stored tool name an activity row from before the rename carries; the label match has to compare against the name the row holds"
+    "path": "THIRD-PARTY-NOTICES.md",
+    "count": 4,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   },
   {
-    "path": "tests/activity-label.test.ts",
-    "count": 1,
-    "reason": "the case feeds the stored tool name an older activity row carries, so the label match is exercised against the name the row actually holds"
-  },
-  {
-    "path": "tests/irreversible-gate.test.ts",
-    "count": 17,
-    "reason": "the gate test names the old action names because the gate reads them: each case asserts the refusal fires on a stored action name, so the test has to spell the name the runtime stores"
+    "path": "UPSTREAM.md",
+    "count": 3,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "required": true
   }
 ]
