@@ -49,6 +49,28 @@ const run = (command: string, args: string[], cwd?: string) => {
   };
 };
 
+// The language whisper hears, from a detect-only pass over the extracted audio: the same encoder
+// pass a transcription starts with, and nothing is transcribed, so a wrong guess costs seconds.
+const spokenLanguage = (
+  bin: string,
+  model: string,
+  audio: string,
+  output: string,
+): string | undefined => {
+  const detect = run(bin, ['-m', model, '-f', audio, '-dl', '-ojf', '-of', output]);
+  const printed = /auto-detected language:\s*([a-z]{2,3})/.exec(detect.output)?.[1];
+  if (printed) return printed;
+  if (detect.status || !existsSync(`${output}.json`)) return undefined;
+  try {
+    const heard = JSON.parse(readFileSync(`${output}.json`, 'utf8')) as {
+      result?: { language?: string };
+    };
+    return heard.result?.language;
+  } catch {
+    return undefined;
+  }
+};
+
 const options = { vertical: false, cutSilence: false, captions: false, transcript: false };
 let input = '';
 let outDir = 'video-edit-out';
@@ -160,32 +182,11 @@ try {
   if (encode.status) throw new Stop('ffmpeg_failed');
   const cutDuration = keep.reduce((total, span) => total + span.end - span.start, 0);
 
-  let captions: CaptionOutcome = { state: 'not_requested' };
-  let finalName = cutName;
-  if (options.captions) {
-    const bin = process.env.MUTE_WHISPER_CPP_BIN ?? '/usr/local/bin/whisper-cli';
-    const model = process.env.MUTE_WHISPER_MODEL ?? '/usr/local/share/whisper/ggml-model.bin';
-    const readText = (path: string) => {
-      try {
-        return readFileSync(path, 'utf8');
-      } catch {
-        return undefined;
-      }
-    };
-    const available = availableMemory(readText);
-    const decode =
-      existsSync(model) && available !== undefined
-        ? chooseDecode(statSync(model).size, available)
-        : { beam: 1 };
-    if (!hasAudio) captions = { state: 'failed', detail: 'the video has no audio to transcribe' };
-    else if (!bin || !model || !existsSync(bin) || !existsSync(model))
-      captions = {
-        state: 'not_configured',
-        detail: 'local transcription (whisper.cpp binary and model) is not set up',
-      };
-    else if ('error' in decode) captions = { state: 'failed', detail: decode.error };
-    else {
-      const wav = run('ffmpeg', [
+  // The audio exists before the model is chosen, because an Arabic transcript uses the medium model
+  // and the language is only known once there is audio to listen to.
+  const captionsAudio = options.captions && hasAudio ? at('audio.wav') : undefined;
+  const captionsAudioRun = captionsAudio
+    ? run('ffmpeg', [
         '-v',
         'error',
         '-y',
@@ -196,13 +197,74 @@ try {
         '1',
         '-ar',
         '16000',
-        at('audio.wav'),
-      ]);
+        captionsAudio,
+      ])
+    : undefined;
+  let captions: CaptionOutcome = { state: 'not_requested' };
+  let finalName = cutName;
+  if (options.captions) {
+    const bin = process.env.MUTE_WHISPER_CPP_BIN ?? '/usr/local/bin/whisper-cli';
+    // The image ships the small model; a medium one fetched by mute-whisper-model is found first,
+    // so a workspace can choose accuracy over speed without a rebuild.
+    const fetchedModel = '/home/node/.local/share/whisper/ggml-medium.bin';
+    const shippedModel = '/usr/local/share/whisper/ggml-model.bin';
+    const model =
+      process.env.MUTE_WHISPER_MODEL ?? (existsSync(fetchedModel) ? fetchedModel : shippedModel);
+    const readText = (path: string) => {
+      try {
+        return readFileSync(path, 'utf8');
+      } catch {
+        return undefined;
+      }
+    };
+    // Arabic is the product's first language and the shipped small model garbles it (تاريخ comes
+    // out تريخ), so Arabic is transcribed with the medium model. It is fetched once, and the line
+    // says what is coming and how big it is: an unnamed 1.4 GiB download reads as a hang.
+    let activeModel = model;
+    if (captionsAudio && model === shippedModel && !process.env.MUTE_WHISPER_MODEL) {
+      const spoken =
+        language === 'auto' ? spokenLanguage(bin, model, captionsAudio, at('detect')) : language;
+      if (spoken === 'ar') {
+        console.log(
+          'fetching the medium speech model once (about 1,464 MiB) so Arabic is transcribed accurately',
+        );
+        const fetched = run('/usr/local/bin/mute-whisper-model', ['medium']);
+        const path = fetched.stdout.trim().split('\n').pop() ?? '';
+        if (fetched.status === 0 && path && existsSync(path)) activeModel = path;
+        else
+          console.log(
+            'the medium speech model could not be fetched, so Arabic is transcribed with the small model',
+          );
+      }
+    }
+    const available = availableMemory(readText);
+    const decodeFor = (path: string) =>
+      existsSync(path) && available !== undefined
+        ? chooseDecode(statSync(path).size, available)
+        : { beam: 1 };
+    let decode = decodeFor(activeModel);
+    // A fetch that does not fit the container must leave the run no worse than it was: the small
+    // model still transcribes, and the line says which model the transcript came from.
+    if ('error' in decode && activeModel !== model) {
+      console.log(
+        'not enough memory for the medium speech model, so Arabic is transcribed with the small one',
+      );
+      activeModel = model;
+      decode = decodeFor(activeModel);
+    }
+    if (!hasAudio) captions = { state: 'failed', detail: 'the video has no audio to transcribe' };
+    else if (!bin || !model || !existsSync(bin) || !existsSync(model))
+      captions = {
+        state: 'not_configured',
+        detail: 'local transcription (whisper.cpp binary and model) is not set up',
+      };
+    else if ('error' in decode) captions = { state: 'failed', detail: decode.error };
+    else {
       const words = run(bin, [
         '-m',
-        model,
+        activeModel,
         '-f',
-        at('audio.wav'),
+        captionsAudio!,
         '-ojf',
         '-of',
         at('whisper'),
@@ -218,10 +280,10 @@ try {
         ...(language === 'auto' ? [] : ['-l', language]),
       ]);
       const parsed =
-        wav.status || words.status || !existsSync(at('whisper.json'))
+        captionsAudioRun?.status || words.status || !existsSync(at('whisper.json'))
           ? []
           : parseWhisperWords(JSON.parse(readFileSync(at('whisper.json'), 'utf8')));
-      if (wav.status || words.status)
+      if (captionsAudioRun?.status || words.status)
         captions = { state: 'failed', detail: 'transcription exited with an error' };
       else {
         const cues = groupCaptionWords(parsed);
@@ -300,7 +362,14 @@ try {
     at('qc.json'),
     `${JSON.stringify({ ...report, sourceSeconds: duration, outputSeconds: cutDuration, keptSpans: keep.length }, null, 2)}\n`,
   );
-  for (const scratch of ['cut.mp4', 'cut.filter', 'measure.filter', 'audio.wav', 'whisper.json'])
+  for (const scratch of [
+    'cut.mp4',
+    'cut.filter',
+    'measure.filter',
+    'audio.wav',
+    'whisper.json',
+    'detect.json',
+  ])
     rmSync(at(scratch), { force: true });
   console.log(shown(finalName));
   console.log(shown('qc.json'));
