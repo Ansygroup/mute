@@ -1249,11 +1249,19 @@ test('a card goes only into the approved fields on the approved sites and stays 
     assert.equal(clicks, submitted);
     model.text = undefined;
     await computer.act('shop', { action: 'open', url: 'https://1.1.1.1/checkout' });
+    /*
+     * This used to assert that preparing the card refused with browser_card_unread. The guard moved
+     * to the comparison before the fill, where the money would move: a page whose text cannot be
+     * read can be prepared - preparing is not paying - and the fill refuses with the same code,
+     * because nothing here can say what the page charges.
+     */
+    const unreadable = await computer.cardDestinations('shop', fields);
     await assert.rejects(
-      computer.cardDestinations('shop', fields),
+      computer.fillCard({ ...entry, ...unreadable, submitSelector: '@e3' }),
       (error: unknown) =>
         error instanceof BrowserActionError && error.code === 'browser_card_unread',
     );
+    assert.equal(clicks, submitted);
   } finally {
     await computer.dispose();
     await devtools.close();
@@ -3870,7 +3878,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
         if (request.url === '/shadow') {
           response.setHeader('Content-Security-Policy', "style-src 'nonce-nod-fixture'");
           response.end(
-            `<card-panel></card-panel><button id="report">Report</button><script>
+            `<h1>Checkout</h1><p>Total €49.90</p><card-panel></card-panel><button id="report">Report</button><script>
           document.querySelector('#report').onclick = () => { const mutated = globalThis.maskMutations > 0; globalThis.privateStyles[0].style.setProperty('outline-width', '1px'); setTimeout(() => fetch('/record?value=' + encodeURIComponent('report:' + JSON.stringify({ mutated, styles: globalThis.privateStyles.map(node => [getComputedStyle(node).opacity, getComputedStyle(node).transitionProperty, node.style.getPropertyValue('transition-property'), node.style.getPropertyValue('opacity')]) }))), 0); };
           customElements.define('card-panel', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'closed' }).innerHTML = '<card-fields></card-fields>'; } });
           customElements.define('card-fields', class extends HTMLElement { constructor() { super(); const root = this.attachShadow({ mode: 'closed' });
@@ -3960,11 +3968,15 @@ describe('native browser controls', { concurrency: 3 }, () => {
         await computer.act('private', { action: 'open', url: `${origin}/card` });
         const fields = { number: '#number', expiry: '#expiry', securityCode: '#cvc' };
         const bound = await computer.cardDestinations('private', fields);
+        /*
+         * No submit control, because this is a fill and not a submission. The case is about masking
+         * known values, and a page with no readable total may be filled and may never be submitted;
+         * the Continue button was only there because the fixture form needed something to press.
+         */
         await computer.fillCard({
           threadId: 'private',
           fields,
           ...bound,
-          submitSelector: '#submit',
           card: {
             cardNumber: '4242424242424242',
             expiryMonth: 8,
@@ -3999,6 +4011,12 @@ describe('native browser controls', { concurrency: 3 }, () => {
         };
         const shadowBound = await computer.cardDestinations('private', shadowFields);
         assert.deepEqual(Object.values(shadowBound.destinations), Array(4).fill(origin));
+        /*
+         * This one is a submission, and the case says so: the page posts the values it holds only
+         * when the form is submitted, and the assertion below reads that post. It carries a readable
+         * total for that reason - a submission with no total the guard can read is refused, and a
+         * page that hides its total inside a shadow root is exactly what that refusal is for.
+         */
         await computer.fillCard({
           threadId: 'private',
           fields: shadowFields,

@@ -32,6 +32,7 @@ import type {
   TypedLogin,
 } from '../../ports/computer.ts';
 import { BrowserActionError } from '../../ports/computer.ts';
+import { checkoutAmountsVerdict } from '../../shared/checkout-amounts.ts';
 import { recordBrowserRestart } from './restarts.ts';
 import { fileBytes } from '../../shared/files.ts';
 import { isEnterKey } from '../../shared/browser-keys.ts';
@@ -96,7 +97,7 @@ interface BrowserState {
   pageSize?: [number, number];
   privateDocument?: string;
   sealedDocument?: string;
-  checkoutAmounts?: { document: string; amounts: Map<string, number> };
+  checkoutAmounts?: { document: string; readable: boolean; amounts: Map<string, number> };
   uploads: Set<string>;
   root?: string;
   browser?: string;
@@ -2259,15 +2260,26 @@ export function createAgentBrowserComputer(options: {
       return String.fromCharCode(48 + (code - zero));
     });
 
-  async function pageAmounts(devtools: Awaited<ReturnType<typeof openDevtools>>) {
+  /*
+   * What the page says it is charging, and whether it could be read at all.
+   *
+   * Two different things were being treated as one. A page whose text cannot be read is a page
+   * nothing here can judge, and a card must not be filled against it. A page whose text reads fine
+   * and carries no amount is a page with no total on it - a plain card form, or a step that masks
+   * its own values - and refusing to fill that refused work the owner asked for. Preparing never
+   * refuses; the comparison before the fill decides, and it needs both facts to decide.
+   */
+  async function pageAmounts(
+    devtools: Awaited<ReturnType<typeof openDevtools>>,
+  ): Promise<{ readable: boolean; amounts: Map<string, number> }> {
     const read = await devtools.readOnly('document.body ? document.body.innerText : ""');
-    if (typeof read?.value !== 'string') throw new BrowserActionError('browser_card_unread');
     const amounts = new Map<string, number>();
+    if (typeof read?.value !== 'string') return { readable: false, amounts };
     for (const [token] of read.value.matchAll(moneyAmounts)) {
       const amount = asciiDigits(token.replace(/[\s\u00a0\u202f]/g, ''));
       amounts.set(amount, (amounts.get(amount) ?? 0) + 1);
     }
-    return amounts;
+    return { readable: true, amounts };
   }
 
   async function cardDestinations(
@@ -2291,17 +2303,16 @@ export function createAgentBrowserComputer(options: {
               await focusField(state, devtools, typeof field === 'string' ? field : field.selector)
             ).origin;
         await devtools.blur();
-        const amounts = await pageAmounts(devtools);
+        const page = await pageAmounts(devtools);
         if ((await devtools.document()) !== document)
           throw new BrowserActionError('browser_card_changed');
         /*
-         * No readable total is not a total of zero. A page whose total sits in a frame this read
-         * cannot cross, or writes it in a shape nothing here recognises, used to approve with an
-         * empty map and then fill against an empty map: the comparison passed because there was
-         * nothing to compare. The card is not offered a total nobody could read.
+         * No readable total is not a total of zero. The card records exactly what it read - the
+         * document, whether the text could be read, and the amounts - and the comparison before the
+         * fill decides what that means. Refusing here refused every step that never submits a
+         * payment at all, which is not what this guard is for.
          */
-        if (!amounts.size) throw new BrowserActionError('browser_card_unread');
-        state.checkoutAmounts = { document, amounts };
+        state.checkoutAmounts = { document, ...page };
         return { document, destinations };
       } finally {
         devtools.close();
@@ -2392,18 +2403,18 @@ export function createAgentBrowserComputer(options: {
         throw new Error('The approved card destinations are missing.');
     const sameAmounts = async (devtools: Awaited<ReturnType<typeof openDevtools>>) => {
       const approved = state.checkoutAmounts;
-      if (approved?.document !== input.document) throw new BrowserActionError('browser_card_total');
       const current = await pageAmounts(devtools);
-      /*
-       * Fail closed. Two empty maps are not agreement: if the approved side or the page now has
-       * nothing readable, the guard cannot say the total is the one the owner approved, and the
-       * card is not filled.
-       */
-      if (!approved.amounts.size || !current.size)
-        throw new BrowserActionError('browser_card_total');
-      for (const [amount, count] of current)
-        if (count > (approved.amounts.get(amount) ?? 0))
-          throw new BrowserActionError('browser_card_total');
+      // The decision itself is src/shared/checkout-amounts.ts, so all four combinations can be
+      // tested without a browser.
+      const verdict = checkoutAmountsVerdict({
+        approvedDocument: approved?.document ?? '',
+        document: input.document,
+        approved: approved ?? { readable: false, amounts: new Map() },
+        current,
+        // The caller's own declaration: a fill that names a control to click is a submission.
+        submits: Boolean(input.submitSelector),
+      });
+      if (!verdict.allow) throw new BrowserActionError(verdict.code);
     };
     await privateEntry(
       state,
