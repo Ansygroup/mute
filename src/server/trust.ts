@@ -84,6 +84,12 @@ export function createTrust(options: {
     | {
         confirm: true;
         reason: TrustReason;
+        /*
+         * Set when the floor is why this asked. It sits beside the reason rather than replacing it:
+         * "unrequested" says why Mute did not act, and this says what kind of action it was, so the
+         * record holds both when the owner asks what happened.
+         */
+        irreversible?: true;
         chatRevision?: string;
         instructionChange?: InstructionChange;
         instructionRevision: InstructionRevision;
@@ -361,7 +367,13 @@ export function createTrust(options: {
        * turns the answer into a question.
        */
       if (irreversible)
-        return { confirm: true, reason: 'irreversible', ...revision, ...instructionChange };
+        return {
+          confirm: true,
+          reason: 'irreversible',
+          irreversible: true,
+          ...revision,
+          ...instructionChange,
+        };
       return { confirm: false, basis, ...revision, ...instructionChange };
     }
     if (
@@ -380,12 +392,15 @@ export function createTrust(options: {
      * question where one was already possible, it does not open a question on a turn that has nobody
      * to answer it.
      */
-    if (irreversible)
-      return { confirm: true, reason: 'irreversible', ...revision, ...instructionChange };
+    /*
+     * The floor asks here too, and it adds its fact rather than replacing the verdict's: when the
+     * judge could not answer, "unrequested" is why nothing ran, and that is the reason he needs.
+     */
     return {
       confirm: true,
       ...revision,
       ...instructionChange,
+      ...(irreversible ? { irreversible: true as const } : {}),
       reason:
         rules && (answer as { rule?: unknown } | undefined)?.rule === true
           ? 'rule'
