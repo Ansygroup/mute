@@ -152,6 +152,10 @@ jobs:
       # only then does this variable turn a missing bwrap into a failure. A pull request keeps the
       # skip, because a contributor's machine or fork without the package is not a red in our tree.
       MUTE_REQUIRE_SANDBOX: ${{ github.event_name != 'pull_request' && '1' || '0' }}
+      # One connection string for the job: the step that runs exactly the files a change reaches and
+      # the step that runs a shard both need the same database, so it is set once here rather than
+      # copied into each step. Nothing else in this job reads it.
+      TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
     services:
       # Pulled from the public ECR mirror of the Docker official library, not from Docker Hub.
       # Anonymous Docker Hub pulls rate-limit (HTTP 429 from auth.docker.io), and when that
@@ -200,7 +204,6 @@ jobs:
         if: needs.scope.outputs.shard == 'files' && matrix.shard == 1
         timeout-minutes: 20
         env:
-          TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
           CI_TIMEOUT_MULT: '3'
         run: |
           files="${{ needs.scope.outputs.selected }}"
@@ -217,8 +220,6 @@ jobs:
         # A change that reaches more than eight test files is the split it always was.
         if: needs.scope.outputs.shard == 'run'
         timeout-minutes: 20
-        env:
-          TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
         run: |
           files=$(pnpm exec tsx scripts/test-shard.ts --shard ${{ matrix.shard }} --shards 3 --manifest)
           echo "shard ${{ matrix.shard }} runs $(echo "$files" | wc -w) test files"
