@@ -450,7 +450,7 @@
   },
   {
     "path": "desktop/test/linux-release.test.mjs",
-    "count": 6,
+    "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
@@ -874,6 +874,11 @@
     "path": "scripts/old-name-ceiling.mjs",
     "count": 1,
     "reason": "the gate itself: it imports the counter, whose filename is the rule"
+  },
+  {
+    "path": "scripts/old-name-escaped.mjs",
+    "count": 2,
+    "reason": "paths, not copy: the module it imports and the ceiling test it skips are both named for the old name"
   },
   {
     "path": "scripts/prepush.sh",
