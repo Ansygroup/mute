@@ -84,6 +84,16 @@
   margin-inline: auto;
   padding: var(--space-6) var(--page-inline);
 }
+
+/* In a short region the padding is what the app loses. At a 300px surface the page
+   region is 120 tall, and 24px of block padding top and bottom took 48 of it, leaving
+   the app 72 and its rail one and a half items. The app brings its own inset, so below
+   480 the region stops adding one of its own and hands the height over whole. */
+@media (max-height: 480px) {
+  .shell > .page > .page-body:has(> .app-shell) {
+    padding-block: 0;
+  }
+}
 .shell > .page[data-wide='true'] > .page-body {
   max-width: var(--page-width);
 }

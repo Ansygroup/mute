@@ -8,7 +8,7 @@
  * window they were told about.
  */
 
-/** A duration written as "7.5s", "40s", "1m30s", "2 minutes", or a bare number of seconds. */
+/** A duration written with a unit: "7.5s", "40s", "1m30s", "2 minutes". */
 export function durationMs(text: string): number | undefined {
   const compound = /(\d+(?:\.\d+)?)\s*m\s*(\d+(?:\.\d+)?)\s*s/i.exec(text);
   if (compound) return Math.round(Number(compound[1]) * 60_000 + Number(compound[2]) * 1000);
@@ -21,6 +21,19 @@ export function durationMs(text: string): number | undefined {
 }
 
 /**
+ * A bare number of seconds, read only where the sentence itself promised a wait.
+ *
+ * The number is never read from a whole message: "Requested 12913 tokens" carries no wait, and
+ * treating it as one would refuse every retry that failure deserves.
+ */
+function bareSecondsMs(text: string | undefined): number | undefined {
+  const found = /^\s*(\d+(?:\.\d+)?)\s*(?:[.,;:)]|$)/.exec(text ?? '');
+  if (!found) return undefined;
+  const ms = Math.round(Number(found[1]) * 1000);
+  return ms > 0 ? ms : undefined;
+}
+
+/**
  * The wait a provider named in a failure message, in milliseconds, or nothing.
  *
  * Only the phrases a provider uses for its own pacing are read, so a message that merely contains
@@ -28,8 +41,12 @@ export function durationMs(text: string): number | undefined {
  */
 export function namedWaitMs(message: string | undefined): number | undefined {
   if (!message) return undefined;
+  // A header-shaped wait: providers write "retry_after=864" and "Retry-After: 120", where the
+  // Number carries no unit, and the message that named 864 seconds on 2026-12-15 was read as none.
+  const header = /\bretry[-_ ]?after\s*[:=]\s*(\d+(?:\.\d+)?)/i.exec(message);
+  if (header) return bareSecondsMs(header[1]);
   const after = /(?:try again|retry|wait)\s*(?:in|after)?\s*(.{1,24})/i.exec(message);
-  return durationMs(after?.[1] ?? '') ?? durationMs(message);
+  return durationMs(after?.[1] ?? '') ?? bareSecondsMs(after?.[1]) ?? durationMs(message);
 }
 
 /**
