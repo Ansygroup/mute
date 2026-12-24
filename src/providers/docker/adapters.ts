@@ -7,7 +7,11 @@ import {
 } from './task-containers.ts';
 import { createDockerWorkspace } from './index.ts';
 import type { WorkspaceCommandLauncher } from './command.ts';
-import { sharedContainerName } from '../../shared/container-per-task.ts';
+import {
+  defaultTaskCpus,
+  defaultTaskMemory,
+  sharedContainerName,
+} from '../../shared/container-per-task.ts';
 import type { Workspace } from '../../ports/computer.ts';
 
 export const dockerRun: DockerRun = (args) =>
@@ -35,7 +39,13 @@ export function taskContainerAdapters(
   run: DockerRun,
 ): {
   containers?: ReturnType<typeof createTaskContainers>;
-  taskDefaults?: { image: string; toolsVolume: string; networkName: string };
+  taskDefaults?: {
+    image: string;
+    toolsVolume: string;
+    networkName: string;
+    memory: string;
+    cpus: string;
+  };
 } {
   if (Object.keys(env).length === 0)
     throw new Error(
@@ -45,15 +55,21 @@ export function taskContainerAdapters(
   const image = env.WORKSPACE_IMAGE || 'mute-local-workspace';
   const toolsVolume = env.WORKSPACE_TOOLS_VOLUME || 'mute-local_workspace-tools';
   const networkName = env.WORKSPACE_NETWORK || 'mute-local_default';
+  // A task container replaces the shared workspace, so it gets the budget compose gives that
+  // workspace. A deployment that sets nothing gets the conservative fallback.
+  const memory = env.MUTE_WORKSPACE_MEMORY || defaultTaskMemory;
+  const cpus = env.MUTE_WORKSPACE_CPUS || defaultTaskCpus;
   const containers = createTaskContainers({
     run,
     image,
     workspaceRoot: join(root, 'workspaces'),
     toolsVolume,
     networkName,
+    memory,
+    cpus,
   });
   startTaskContainerSweep({ run, maxAgeMs: 6 * 60 * 60 * 1000 });
-  return { containers, taskDefaults: { image, toolsVolume, networkName } };
+  return { containers, taskDefaults: { image, toolsVolume, networkName, memory, cpus } };
 }
 
 export const dockerSpawn: WorkspaceCommandLauncher = spawn;

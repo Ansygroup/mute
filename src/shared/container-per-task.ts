@@ -14,6 +14,9 @@ export interface TaskContainerInput {
   image: string;
   toolsVolume: string;
   networkName: string;
+  /** The deployment's workspace budget; a task container replaces the shared workspace. */
+  memory?: string;
+  cpus?: string;
   /** The uid:gid to run as; the host process's own unless a caller says otherwise. */
   user?: string;
   now: number;
@@ -44,6 +47,13 @@ export interface TaskContainerPlan {
 }
 
 const identifier = /^[a-zA-Z0-9_-]{1,100}$/;
+// A task container replaces the shared workspace for the work it runs, so it gets the deployment's
+// workspace budget instead of a number of its own. Both values come from the environment compose
+// reads. A deployment that declares nothing gets the smallest documented workspace budget (the
+// desktop runtime on an 8 GB machine), because over-reserving is the failure that hurts.
+export const defaultTaskMemory = '1024m';
+export const defaultTaskCpus = '2';
+
 // The image's node user, for the platforms where the host has no uid to give (Windows).
 const fallbackContainerUser = '1000:1000';
 const taskHome = '/home/task';
@@ -213,9 +223,9 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     '--pids-limit',
     '4096',
     '--memory',
-    '4g',
+    input.memory ?? defaultTaskMemory,
     '--cpus',
-    '2',
+    input.cpus ?? defaultTaskCpus,
     '--user',
     user,
     '--network',
