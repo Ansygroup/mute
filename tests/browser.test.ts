@@ -10762,7 +10762,9 @@ test(
     try {
       await db.initializeDatabase();
       await initializeThreads(db.pool);
-      const post = (path: string, payload?: unknown) =>
+      // Typed like the handoff helper above: an optional payload makes app.inject resolve to its
+      // callback overload, whose return type carries no statusCode, and the assertions below read it.
+      const post = (path: string, payload: object = {}) =>
         app.inject({ method: 'POST', url: path, payload, headers });
 
       // 1. Nothing is running, so there is nothing to keep.
