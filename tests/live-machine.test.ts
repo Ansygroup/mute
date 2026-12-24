@@ -5,6 +5,7 @@ import {
   liveMachineEmpty,
   liveMachineHandoffEmpty,
   liveMachineSaid,
+  liveMachineScreenMissing,
   liveMachineStillRunning,
   machineState,
   running,
@@ -64,4 +65,9 @@ test('the machine is the browser container, or this host by its own name', () =>
   assert.equal(local.kind, 'computer');
   assert.ok(local.name.length > 0);
   assert.notEqual(local.name, 'local');
+});
+
+test('a screen that does not come back is said in words, not shown as a broken picture', () => {
+  assert.equal(liveMachineScreenMissing, 'The screen is not showing right now.');
+  assert.notEqual(liveMachineScreenMissing, liveMachineEmpty);
 });
