@@ -323,6 +323,10 @@ export async function openBrowser({
     await send('Runtime.enable');
     await send('Network.enable');
     await send('Log.enable');
+    // A crashed renderer answers nothing, raises no dialog and logs nothing, which is
+    // indistinguishable from a stalled navigation until the crash is recorded. Inspector.enable is
+    // what makes the crash event fire at all; a target that refuses it still gets the rest.
+    await send('Inspector.enable').catch(() => {});
   };
   await attach(targetId);
   await enable();
@@ -330,26 +334,75 @@ export async function openBrowser({
   // What the page said and asked for, so a screen that never appears reports why instead of only
   // That it did not. Every line is redacted as it is kept, and the report guard in each check
   // Refuses to write a report that still carries the access value.
+  // A JavaScript dialog blocks the renderer, and a blocked renderer answers nothing: Page.navigate
+  // and Runtime.evaluate both wait forever. The first-run-chat run on 2026-12-24 hung for 30 s at
+  // /memory, twice in a row on every branch, with no line saying a dialog was up. Answer it, and
+  // keep what it said, so a dialog is a recorded fact instead of a silent timeout.
+  const dialogs = [];
+  cdp.on('Page.javascriptDialogOpening', (params) => {
+    dialogs.push({
+      type: params.type,
+      message: redact(String(params.message ?? '')).slice(0, 200),
+    });
+    void send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+  });
   const spoken = [];
   const requests = new Map();
   const say = (line) => {
     if (spoken.length < 200) spoken.push(redact(String(line)).slice(0, 300));
   };
-  cdp.on('Runtime.consoleAPICalled', (params) =>
-    say(
-      `${params.type}: ${(params.args ?? [])
-        .map((arg) => arg.value ?? arg.description ?? arg.type)
-        .join(' ')}`,
+  // Errors kept apart from the chatter. The console tail is the last 25 lines of everything, so a
+  // 404, an exception or the app's own ResizeObserver warning is pushed out by ordinary logging
+  // before a failing run is read. These never are, and each keeps the url the event carried: a 404
+  // with no url names nothing.
+  // A renderer that dies takes every other signal with it, so its own events are kept apart too.
+  // A frame detached with reason `swap` is the ordinary cross-process navigation and is recorded
+  // rather than judged: the reason is what separates it from a frame that was removed under a run.
+  const crashes = [];
+  const crash = (line) => {
+    if (crashes.length < 20) crashes.push(redact(String(line)).slice(0, 300));
+  };
+  cdp.on('Inspector.targetCrashed', (params) =>
+    crash(`renderer crashed: ${params?.reason ?? 'no reason given'}`),
+  );
+  cdp.on('Page.frameDetached', (params) =>
+    crash(
+      `frame detached: ${params?.frameId ?? 'unknown frame'} (${params?.reason ?? 'no reason given'})`,
     ),
   );
-  cdp.on('Runtime.exceptionThrown', (params) =>
-    say(
-      `exception: ${
-        params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? ''
-      }`,
-    ),
-  );
-  cdp.on('Log.entryAdded', (params) => say(`${params.entry?.level}: ${params.entry?.text ?? ''}`));
+  const problems = [];
+  const problem = (line) => {
+    if (problems.length < 40) problems.push(redact(String(line)).slice(0, 400));
+  };
+  const where = (details) => {
+    const url = details?.url || details?.stackTrace?.callFrames?.[0]?.url;
+    if (!url) return '';
+    const line = details?.lineNumber ?? details?.stackTrace?.callFrames?.[0]?.lineNumber;
+    const column = details?.columnNumber ?? details?.stackTrace?.callFrames?.[0]?.columnNumber;
+    return ` (${url}${Number.isFinite(line) ? `:${line + 1}` : ''}${
+      Number.isFinite(column) ? `:${column + 1}` : ''
+    })`;
+  };
+  cdp.on('Runtime.consoleAPICalled', (params) => {
+    const line = `${params.type}: ${(params.args ?? [])
+      .map((arg) => arg.value ?? arg.description ?? arg.type)
+      .join(' ')}${where(params)}`;
+    say(line);
+    if (['error', 'assert', 'warning'].includes(params.type)) problem(line);
+  });
+  cdp.on('Runtime.exceptionThrown', (params) => {
+    const line = `exception: ${
+      params.exceptionDetails?.exception?.description ?? params.exceptionDetails?.text ?? ''
+    }${where(params.exceptionDetails)}`;
+    say(line);
+    problem(line);
+  });
+  cdp.on('Log.entryAdded', (params) => {
+    const entry = params.entry ?? {};
+    const line = `${entry.level}: ${entry.text ?? ''}${entry.url ? ` (${entry.url})` : ''}`;
+    say(line);
+    if (entry.level === 'error' || entry.level === 'warning') problem(line);
+  });
   cdp.on('Network.requestWillBeSent', (params) =>
     requests.set(params.requestId, {
       method: params.request.method,
@@ -373,6 +426,11 @@ export async function openBrowser({
     mobile: false,
   });
 
+  // The Page.navigate answer, kept rather than thrown away. `frameId` means the navigation left,
+  // `errorText` means the browser refused it before it did, and no answer at all means the command
+  // was issued and never came back. A thrown timeout renders those three identical, which is why a
+  // run that hung on /memory could not say whether the navigation ever started.
+  let lastNavigation;
   async function evaluate(expression) {
     const run = () =>
       send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -575,6 +633,9 @@ export async function openBrowser({
       step: await ask("document.querySelector('.ob')?.dataset.step ?? ''"),
       html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
       console: spoken.slice(-25),
+      problems: problems.slice(-20),
+      crashes: crashes.slice(-10),
+      dialogs: dialogs.slice(-10),
       network: [...requests.values()].slice(-25).map((entry) => ({
         method: entry.method,
         url: redact(entry.url).slice(0, 200),
@@ -585,8 +646,25 @@ export async function openBrowser({
   }
 
   return {
+    // What the browser said on its own, without asking the page. A page that is not answering
+    // cannot be asked: every evaluate() in diagnostics() would wait its own 30 s first.
+    met: () => ({
+      navigation: lastNavigation,
+      crashes: crashes.slice(-10),
+      dialogs: dialogs.slice(-10),
+      problems: problems.slice(-20),
+      console: spoken.slice(-25),
+    }),
     async navigate(url) {
-      await send('Page.navigate', { url });
+      lastNavigation = { url: redact(url), answered: false };
+      const answer = await send('Page.navigate', { url });
+      lastNavigation = {
+        url: redact(url),
+        answered: true,
+        frameId: answer?.frameId,
+        loaderId: answer?.loaderId,
+        errorText: answer?.errorText || '',
+      };
       for (let attempt = 0; attempt < 150; attempt++) {
         if (await evaluate("document.readyState === 'complete'")) return;
         await new Promise((resolve) => setTimeout(resolve, 100));

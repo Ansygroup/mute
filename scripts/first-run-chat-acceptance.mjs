@@ -207,7 +207,32 @@ try {
     ['06-memory.png', '/memory'],
   ];
   for (const [file, route] of pages) {
-    await browser.navigate(`${origin}${route}#access=${key}`);
+    if (route === '/memory') {
+      // The cheapest discriminator there is, taken right before the navigation that hangs. If the
+      // page answers after five seconds, the renderer was healthy and the failure is the navigation
+      // or the session; if it does not answer, the page took the renderer down and this picture is
+      // the last thing it did.
+      await new Promise((done) => setTimeout(done, 5000));
+      const answered = await browser
+        .evaluate(
+          "(() => ({ readyState: document.readyState, text: (document.body?.innerText ?? '').slice(0, 200) }))()",
+        )
+        .catch((error) => ({ error: String(error?.message ?? error) }));
+      const shot = await browser
+        .shot('05b-before-memory.png')
+        .then(() => 'taken')
+        .catch((error) => `failed: ${String(error?.message ?? error)}`);
+      record('before-memory', { ...answered, shot });
+    }
+    try {
+      await browser.navigate(`${origin}${route}#access=${key}`);
+    } catch (cause) {
+      // A navigation that never answers leaves the run with one line and no screen. Say what the
+      // page met before the wait began: a dialog blocks the renderer, and the console and the
+      // requests say whether the page was doing anything at all.
+      record('page-navigate-failed', { route, ...browser.met() });
+      throw cause;
+    }
     await new Promise((done) => setTimeout(done, 2500));
     await browser.shot(file);
     record('page-shot', { file, route });
