@@ -1,0 +1,91 @@
+name: desktop-idle-footprint
+# What a published Mute costs a machine while it sits open and does nothing. It needs no key and no
+# turn, which is why it is not part of the keyed drive in release-verify: run 51623458703 died in
+# that step with "the hosted runner lost communication with the server", and the five-minute idle
+# hold was the largest piece of exposure in it that had nothing to do with the question it asked.
+#
+# Dispatch only, and it takes the tag to measure, so any published release can be measured again
+# without rebuilding it. It does not start on the `verify/mute-v*` tag even though release-verify
+# does: tests/verify-release-tag.test.ts pins that tag to exactly two workflows, and a third
+# hour-long Windows job on every verification is the release lane's decision to make, not a side
+# effect of pulling the idle hold out of it. Dispatch it with the tag a release published.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to install, for example mute-v0.10.26'
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  idle-footprint:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve the release tag
+        id: tag
+        shell: pwsh
+        run: |
+          $tag = '${{ inputs.tag }}'
+          if (-not $tag) { throw 'No tag to install.' }
+          Write-Host "installing release $tag"
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "artifact=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Download the published installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download $env:TAG --repo '${{ github.repository }}' --pattern 'mute-Setup-x64.exe' --dir $env:RUNNER_TEMP
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $installer).Hash.ToLower()
+          Write-Host "installer bytes=$((Get-Item $installer).Length) sha256=$hash"
+      - name: Install it
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Join-Path $env:RUNNER_TEMP 'mute-Setup-x64.exe'
+          $install = Join-Path $env:LOCALAPPDATA 'Programs/Mute'
+          if (Test-Path $install) { throw "Mute is already installed at $install on this runner." }
+          $appData = Join-Path $env:APPDATA 'Mute'
+          if (Test-Path $appData) { Remove-Item -Path $appData -Recurse -Force }
+          $setup = Start-Process -FilePath $installer -ArgumentList '/S' -PassThru -Wait
+          Write-Host "installer exited with $($setup.ExitCode)"
+          $application = Join-Path $install 'mute.exe'
+          if (-not (Test-Path $application)) { throw "The installer wrote no $application." }
+          "MUTE_APPLICATION=$application" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Prepare the runtime before anything is measured
+        shell: pwsh
+        timeout-minutes: 30
+        env:
+          FIRST_RUN_MODE: prepare
+          FIRST_RUN_OUT: ${{ runner.temp }}/idle-footprint
+          MUTE_DEBUG_PORT: '9222'
+        run: node scripts/first-run-chat-windows.mjs
+      - name: Leave the app alone and sample what sitting open costs
+        shell: pwsh
+        env:
+          FIRST_RUN_MODE: idle
+          FIRST_RUN_RUNTIME_PREPARED: '1'
+          FIRST_RUN_OUT: ${{ runner.temp }}/idle-footprint
+          MUTE_DEBUG_PORT: '9222'
+        run: node scripts/first-run-chat-windows.mjs
+      - name: Say what the sample found
+        if: always()
+        shell: pwsh
+        run: |
+          $file = Join-Path $env:RUNNER_TEMP 'idle-footprint/idle.json'
+          if (Test-Path $file) { Get-Content $file } else { Write-Host 'no idle.json was written' }
+      - name: Keep the sample
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: idle-footprint-${{ steps.tag.outputs.artifact }}
+          path: ${{ runner.temp }}/idle-footprint
+          if-no-files-found: warn

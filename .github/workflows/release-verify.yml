@@ -157,9 +157,24 @@ jobs:
           # Non-zero $LASTEXITCODE into a failed step. The probe's result is the file, not the code.
           $global:LASTEXITCODE = 0
 
+      # The runtime is pulled and unpacked here, in its own step with its own budget, so the step
+      # that answers the keyed question is not competing with 3 GB of unpack on a 2-core runner. Run
+      # 51623458703 died inside the drive step with "the hosted runner lost communication with the
+      # server", which is what a starved runner looks like from GitHub's side.
+      - name: Prepare the runtime before anything is measured
+        shell: pwsh
+        timeout-minutes: 30
+        env:
+          FIRST_RUN_MODE: prepare
+          FIRST_RUN_OUT: ${{ runner.temp }}/first-run-chat
+          MUTE_DEBUG_PORT: '9222'
+        run: node scripts/first-run-chat-windows.mjs
+
       - name: Drive the app's own window and read its first reply
         shell: pwsh
         env:
+          FIRST_RUN_MODE: drive
+          FIRST_RUN_RUNTIME_PREPARED: '1'
           FIRST_RUN_OUT: ${{ runner.temp }}/first-run-chat
           MUTE_DEBUG_PORT: '9222'
           # The installed app has no keyless road that carries a turn, so this check needs a real

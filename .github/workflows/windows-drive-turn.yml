@@ -85,7 +85,7 @@ jobs:
         run: |
           node scripts/first-run-chat-windows.mjs
           Write-Host "drive exited with $LASTEXITCODE"
-      - name: Say what the frames show, and what the app costs
+      - name: Say what the frames show
         if: always()
         shell: pwsh
         run: |
@@ -97,8 +97,6 @@ jobs:
             $r = Get-Content -Path $receipt -Raw | ConvertFrom-Json
             Write-Host ("open: cold {0}ms to a window, {1}ms to a prepared runtime, {2}ms to chat; warm {3}ms" -f `
               $r.cold.spawnToDebugPortMs, $r.cold.runtimePreparedMs, $r.cold.chatReadyMs, $r.warm.spawnToDebugPortMs)
-            Write-Host ("idle after five minutes: app {0}MB across {1} processes; guest {2}MB used of {3}MB" -f `
-              $r.idle.totalWorkingSetMb, @($r.idle.processes).Count, $r.idle.guest.usedMb, $r.idle.guest.totalMb)
           } else {
             Write-Host 'no receipt.json: the run never reached the measurement stage'
           }
