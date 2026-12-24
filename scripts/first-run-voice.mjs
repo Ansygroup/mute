@@ -182,7 +182,14 @@ try {
     timeoutMs: 420_000,
   });
   const chatMs = Date.now() - launchedAt;
-  assert.ok(walk.reached, `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)}.`);
+  // The presses matter as much as the steps when this fails. A run that stopped on a screen with
+  // no presses never found a control to press, which is the check's fault; one that pressed twenty
+  // times and stayed on the same screen is the app not moving, which is not. Without both in the
+  // message, a red cannot tell those apart and someone has to go looking for the walk's own log.
+  assert.ok(
+    walk.reached,
+    `Could not reach chat with no key; steps=${JSON.stringify(walk.steps)} presses=${JSON.stringify(walk.presses)}.`,
+  );
   // Positive evidence for whoever reads this run from outside: the workflow cannot see a browser
   // Page, so the moment chat is reached is written where the rest of the evidence lands. A run
   // That never reaches this line leaves no marker, which is the failure the verdict step reports.
