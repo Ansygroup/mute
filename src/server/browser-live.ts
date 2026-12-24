@@ -23,13 +23,15 @@ export function registerBrowserLive(
     streams: Set<ServerResponse>;
     current(): Promise<{ threadId: string; browserId: string }>;
     blocked(threadId: string, browserId: string): Promise<boolean>;
+    /** Whether this browser is one the owner has work on, for a stream asked for by id. */
+    owns?(browserId: string): Promise<boolean>;
     env?: NodeJS.ProcessEnv;
     load?(): number;
   },
 ) {
   const load = options.load ?? (() => loadavg()[0] / availableParallelism());
   let viewers = 0;
-  app.get('/api/browser/live', async (_request, reply) => {
+  app.get('/api/browser/live', async (request, reply) => {
     const env = options.env ?? process.env;
     const view = options.computer?.view;
     if (!liveBrowserEnabled(env) || !view)
@@ -38,7 +40,14 @@ export function registerBrowserLive(
       return reply
         .code(429)
         .send({ error: `Only ${liveBrowserDefaults.maxViewers} live browser views can be open.` });
-    const { threadId, browserId } = await options.current();
+    const thread = await options.current();
+    // A panel asks for its own session's stream, so several machines can be watched at once. An
+    // id the owner has no work on is refused rather than falling back to another machine.
+    const asked = (request.query as { browserId?: string } | undefined)?.browserId;
+    const { threadId } = thread;
+    const browserId = asked ?? thread.browserId;
+    if (asked && options.owns && !(await options.owns(asked).catch(() => false)))
+      return reply.code(404).send({ error: 'That machine is not running this work.' });
     if (await options.blocked(threadId, browserId)) return reply.code(423).send({ error: paused });
     const controller = new AbortController();
     const { signal } = controller;
@@ -111,8 +120,14 @@ export function registerBrowserLive(
             raw.write(encodeLiveEvent({ type: 'alive', at: wrote }));
           }
           const now = await options.current().catch(() => undefined);
-          if (!now || now.threadId !== threadId || now.browserId !== browserId)
-            return stop('closed');
+          if (!now || now.threadId !== threadId) return stop('closed');
+          // A stream asked for by id stays open while the owner still has that session; one that
+          // follows the thread closes when the thread moves to another machine.
+          const still =
+            asked && options.owns
+              ? await options.owns(asked).catch(() => false)
+              : now.browserId === browserId;
+          if (!still) return stop('closed');
           if (await options.blocked(threadId, browserId).catch(() => true))
             return stop('credentials');
         })(),
