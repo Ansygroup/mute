@@ -11,7 +11,15 @@ import {
   type SetStateAction,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowDown, Check, CornerUpLeft, LoaderCircle, Mic, Repeat } from '../components/icons';
+import {
+  ArrowDown,
+  Check,
+  CornerUpLeft,
+  LoaderCircle,
+  MessageSquareText,
+  Mic,
+  Repeat,
+} from '../components/icons';
 import { TraceDrawer } from '../components/trace-drawer';
 import { readUiPreference, writeUiPreference } from '../lib/ui-preferences';
 import type {
@@ -28,6 +36,7 @@ import type { SuggestedTask, TaskSuggestions } from '../../shared/onboarding';
 import type { TrustView } from '../../shared/trust';
 import { describeModelFailure } from '../../shared/model-quota';
 import { blockedSendNotice } from '../../shared/composer-notice';
+import { modelNotice, type LocalModelPhase } from '../../shared/model-notice';
 import { appPages } from '../../shared/app-links';
 import { choiceAnswerText, type QuestionAnswer } from '../../shared/answer-choices';
 import { integrationMetadata, integrationServices } from '../../shared/integrations';
@@ -401,6 +410,10 @@ export function Chat({
     writeUiPreference('mute.trace-open', String(open));
   }
   const { data: connections } = usePageData<Connection[]>('/api/apps');
+  // The same read the frame's voice bar makes, so the page and the bar cannot disagree about
+  // whether this build can hear: one fact, one endpoint.
+  const { data: hearing } = usePageData<{ enabled?: boolean }>('/api/transcription/status');
+  const canHear = hearing?.enabled !== false;
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
   const trustRefreshKey = state.turns.map((turn) => `${turn.id}:${turn.status}`).join(',');
   const spendingPaused = trust?.limit?.reached === true;
@@ -471,6 +484,14 @@ export function Chat({
   // The composer's resting state is the circle; the bar is the expanded state. The owner talks to
   // The circle and asks for the bar by voice or by a tap, and it collapses back when he is done.
   const [composerOpen, setComposerOpen] = useState(false);
+  /* A build that cannot hear has one way in, and it is this bar. The circle cannot open it for
+     someone who reads a microphone and a line saying the microphone is deaf, so on that build the
+     bar is open from the start - including on a conversation that already has a message in it,
+     which is exactly the first run that produced a failure card. An explicit no only: a read that
+     has not landed, or one without the field, changes nothing. */
+  useEffect(() => {
+    if (hearing?.enabled === false) setComposerOpen(true);
+  }, [hearing]);
   const firstArrival = useRef(true);
   useEffect(() => {
     if (!composerOpen) return;
@@ -2570,6 +2591,7 @@ export function Chat({
                   ) : (
                     <MessageBubble
                       message={message}
+                      modelConfigured={state.configuration.llmReady}
                       work={startedTask(message) ? undefined : workOf(message)}
                       task={chipOf(message)}
                       onStopTask={
@@ -2972,6 +2994,38 @@ export function Chat({
               remove it in <a href="/usage">Usage</a>, or ask Mute here.
             </Notice>
           )}
+          {(() => {
+            /* The model, where the person is about to type rather than in place of the
+               conversation. On a first run this is the whole difference between "not set up" and
+               "broken": the failure card below is suppressed while no model is configured, and
+               this line says what is happening instead. */
+            const localModel = (
+              state.configuration as { localModel?: { phase?: LocalModelPhase; message?: string } }
+            ).localModel;
+            const notice = modelNotice({
+              phase: localModel?.phase,
+              message: localModel?.message,
+              ready: state.configuration.llmReady,
+            });
+            if (!notice) return null;
+            return (
+              <Notice kind="info">
+                {notice.text}
+                {notice.action === 'reload' && (
+                  <span className="notice-actions">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => window.location.reload()}
+                    >
+                      Try again
+                    </Button>
+                  </span>
+                )}
+              </Notice>
+            );
+          })()}
           <div
             onInputCapture={() => {
               unreadPositioned.current = currentUnreadVisit.current;
@@ -2982,10 +3036,14 @@ export function Chat({
                 <button
                   type="button"
                   className="composer-circle"
-                  aria-label="Talk to Mute"
+                  aria-label={canHear ? 'Talk to Mute' : 'Message Mute'}
                   onClick={() => setComposerOpen(true)}
                 >
-                  <Mic size={22} aria-hidden="true" />
+                  {canHear ? (
+                    <Mic size={22} aria-hidden="true" />
+                  ) : (
+                    <MessageSquareText size={22} aria-hidden="true" />
+                  )}
                 </button>
               </div>
             )}
