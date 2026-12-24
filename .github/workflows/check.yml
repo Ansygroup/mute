@@ -45,6 +45,12 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.changed.outputs.code }}
+      shard: ${{ steps.suite.outputs.shard }}
+      live: ${{ steps.suite.outputs.live }}
+      voice: ${{ steps.suite.outputs.voice }}
+      extras: ${{ steps.suite.outputs.extras }}
+      selected: ${{ steps.suite.outputs.selected }}
+      reason: ${{ steps.suite.outputs.reason }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +63,25 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci-code-scope.mjs "$BASE"
+      # And which heavy jobs this change can actually fail. `code` above is one answer for the whole
+      # workflow; this is one answer per job, because a change that reaches no test file cannot fail
+      # the database suite and a change to a workflow cannot fail the live one either.
+      #
+      # Measured on the seventeen pull requests open on 2026-12-24: nine of them reach no test file
+      # and eleven reach no live test, at 8.3 minutes and 2.5 minutes a pull request. It fails open:
+      # a source file the graph has never seen, or a base commit it cannot read, runs everything.
+      - id: suite
+        if: always() && steps.changed.outputs.code == 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node --experimental-transform-types scripts/ci-suite-scope.ts "$BASE"
+      - id: none
+        if: always() && steps.changed.outputs.code != 'true'
+        run: |
+          # Not code: every heavy job skips, and the rollup says so by name rather than by absence.
+          for key in shard live voice extras; do echo "$key=skip" >> "$GITHUB_OUTPUT"; done
+          echo "selected=" >> "$GITHUB_OUTPUT"
+          echo "reason=not code: docs and Markdown only" >> "$GITHUB_OUTPUT"
   # Types and lint are the two fastest, most common failures. They get their own job so
   # a broken type is reported in minutes instead of after the full database suite.
   fast:
@@ -109,7 +134,7 @@ jobs:
   # and each shard keeps --test-concurrency=1 inside it.
   check-shard:
     needs: [scope, fast]
-    if: needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.shard != 'skip'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -170,7 +195,27 @@ jobs:
           sudo apt-get install -y -qq bubblewrap
           bwrap --dev-bind / / true || { echo "::error::bwrap cannot create a namespace on this runner, so the workspace limits cannot be exercised here"; exit 1; }
           echo "bwrap $(bwrap --version) makes a namespace on this runner"
+      - name: Only the test files this change reaches
+        # One to eight test files: shard 1 runs exactly those and the other two have nothing to do.
+        if: needs.scope.outputs.shard == 'files' && matrix.shard == 1
+        timeout-minutes: 20
+        env:
+          TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
+          CI_TIMEOUT_MULT: '3'
+        run: |
+          files="${{ needs.scope.outputs.selected }}"
+          echo "this change reaches $(echo "$files" | wc -w) test files: $files"
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=120000 --test-reporter=spec \
+            --test-reporter-destination=stdout --test-reporter=tap \
+            --test-reporter-destination=test-results.tap $files
+          grep -E '^# (tests|pass|fail|cancelled|skipped) ' test-results.tap
+      - name: Nothing for this shard to run
+        if: needs.scope.outputs.shard == 'files' && matrix.shard != 1
+        run: |
+          echo "shard ${{ matrix.shard }} has nothing to run: the change reaches ${{ needs.scope.outputs.reason }}"
       - name: Tests with database (shard ${{ matrix.shard }} of 3)
+        # A change that reaches more than eight test files is the split it always was.
+        if: needs.scope.outputs.shard == 'run'
         timeout-minutes: 20
         env:
           TEST_DATABASE_URL: postgresql://nod:nod_ci@localhost:5432/nod_test
@@ -258,7 +303,7 @@ jobs:
   # before either is fixed, so they are tracked in #1196 and this step lands with that fix.
   check-extras:
     needs: [scope, fast]
-    if: needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.extras == 'run'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     name: check-extras (deployment)
@@ -331,11 +376,16 @@ jobs:
           skipped=$(cat shards/*/test-results.tap 2>/dev/null | sed -n 's/^# skipped //p' | awk '{ total += $1 } END { print total + 0 }')
           echo "skipped across the shards: $skipped (limit $MAX_SKIPPED)"
           if [ "$skipped" -gt "$MAX_SKIPPED" ]; then echo "::error::$skipped tests skipped, limit $MAX_SKIPPED"; exit 1; fi
-      - name: Every shard, the live browser tests and the skip ceiling must have passed
+      - name: Every heavy job is either run or skipped on a verdict that names it
         if: always()
         env:
           SCOPE: ${{ needs.scope.result }}
           CODE: ${{ needs.scope.outputs.code }}
+          SHARD: ${{ needs.scope.outputs.shard }}
+          LIVE_VERDICT: ${{ needs.scope.outputs.live }}
+          VOICE_VERDICT: ${{ needs.scope.outputs.voice }}
+          EXTRAS_VERDICT: ${{ needs.scope.outputs.extras }}
+          REASON: ${{ needs.scope.outputs.reason }}
           FAST: ${{ needs.fast.result }}
           SHARDS: ${{ needs.check-shard.result }}
           EXTRAS: ${{ needs.check-extras.result }}
@@ -344,48 +394,59 @@ jobs:
           VOICE: ${{ needs.check-voice.result }}
         run: |
           echo "scope: $SCOPE (code=$CODE)"
-          echo "fast: $FAST"
-          echo "check-shard: $SHARDS"
-          echo "check-extras: $EXTRAS"
-          echo "check-extras-suite: $SUITE"
-          echo "check-live: $LIVE"
-          echo "check-voice: $VOICE"
-          # A job GitHub cancelled is not a job that failed: a run superseded by a newer push, or a
-          # Matrix entry left over from an older workflow shape, reports cancelled. Failing on that
-          # made every rebased branch red for a shard that never ran; run 48467257500 on #291 is the
-          # reproduction. A real red is failure or timed_out, and those still stop the merge.
+          echo "verdicts: shard=$SHARD live=$LIVE_VERDICT voice=$VOICE_VERDICT extras=$EXTRAS_VERDICT"
+          echo "reason: $REASON"
+          for pair in "fast:$FAST" "check-shard:$SHARDS" "check-extras:$EXTRAS" \
+            "check-extras-suite:$SUITE" "check-live:$LIVE" "check-voice:$VOICE"; do
+            echo "${pair%%:*}: ${pair#*:}"
+          done
           fail() { echo "::error::$1"; exit 1; }
           # The job that decides what runs must itself have run. A selector that failed would leave
           # every heavy job skipped, and without this line the rollup would call that a pass.
           [ "$SCOPE" = "success" ] || fail "the scope job did not pass ($SCOPE), so nothing here measured anything"
-          # A skipped heavy job is not counted only when the classifier said the change is not code.
-          # Skipped for any other reason - a wrong needs, an `if` that quietly went false, a renamed
-          # job - is a heavy job that never ran, which is the failure this rollup exists to name.
-          skipped_ok=0
-          [ "$CODE" = "false" ] && skipped_ok=1
-          if [ "$skipped_ok" = "1" ]; then
-            echo "not code: docs and Markdown only, so the heavy jobs were skipped on purpose"
-          fi
-          # Every job below needs `fast`, so when it fails they are skipped rather than run, and
-          # the first line here said only "the shard job did not pass (skipped)" - true, and no
-          # help at all. `fast` comes first and is named, so the failure that caused the skips is
-          # the one the reader sees.
-          if [ "$FAST" != "success" ]; then
-            case "$FAST" in
-              cancelled | neutral) echo "::notice::fast was $FAST, not failed; not counted" ;;
-              skipped) [ "$skipped_ok" = "1" ] && echo "::notice::fast skipped: the change is not code" || fail "fast was skipped on a code change" ;;
-              *) fail "fast did not pass ($FAST), so the shards and the live tests did not run" ;;
-            esac
-          fi
-          for pair in "shard:$SHARDS" "extras:$EXTRAS" "the extras suite:$SUITE" "live:$LIVE" "voice:$VOICE"; do
-            name="${pair%%:*}"; result="${pair#*:}"
-            case "$result" in
-              success) ;;
-              cancelled | neutral) echo "::notice::the $name job was $result, not failed; not counted" ;;
-              skipped) [ "$skipped_ok" = "1" ] && echo "::notice::the $name job skipped: the change is not code" || fail "the $name job was skipped on a code change" ;;
-              *) fail "the $name job did not pass ($result)" ;;
-            esac
+          # An absent verdict is not a sanction. Every heavy job needs one of the three words, and a
+          # renamed output, a typo or a step that silently produced nothing lands here as a red
+          # rather than as a skip nobody sanctioned.
+          for verdict in "$SHARD" "$LIVE_VERDICT" "$VOICE_VERDICT" "$EXTRAS_VERDICT"; do
+            case "$verdict" in run | skip | files) ;; *) fail "the scope job gave no verdict ('$verdict'), so nothing is sanctioned" ;; esac
           done
+          if [ "$CODE" = "false" ]; then
+            echo "::notice::not code: docs and Markdown only, so every heavy job skipped on purpose"
+          fi
+          # judge <name> <verdict> <result>: the four states, and the mismatches that are red.
+          #   1. ran and passed                      -> counted
+          #   2. skipped, verdict says skip          -> sanctioned, and the reason is printed
+          #   3. skipped, verdict says run           -> red: a heavy job that never ran
+          #   4. skipped, no verdict                 -> red, above
+          # A cancelled job is not a failed one: a newer push supersedes it, and failing on that
+          # made every rebased branch red for a shard that never ran (run 48467257500 on #291).
+          judge() {
+            name="$1"; verdict="$2"; result="$3"
+            case "$result" in
+              cancelled | neutral) echo "::notice::the $name job was $result, not failed; not counted"; return 0 ;;
+              failure | timed_out) fail "the $name job did not pass ($result)" ;;
+            esac
+            if [ "$CODE" = "false" ]; then
+              [ "$result" = "skipped" ] && { echo "::notice::$name skipped: not code"; return 0; }
+              fail "$name ran on a change that is not code ($result)"
+            fi
+            case "$verdict:$result" in
+              run:success) echo "::notice::$name ran and passed" ;;
+              skip:skipped) echo "::notice::$name not reached: $REASON" ;;
+              files:success) echo "::notice::$name ran only what this change reaches: $REASON" ;;
+              skip:success) echo "::notice::$name ran although nothing reaches it, which hides nothing" ;;
+              run:skipped) fail "$name was skipped while the scope job said it had to run" ;;
+              files:skipped) fail "$name was skipped while the scope job said it had files to run" ;;
+              *) fail "$name ended $result against a verdict of $verdict" ;;
+            esac
+          }
+          judge fast run "$FAST"
+          judge check-shard "$SHARD" "$SHARDS"
+          judge check-extras "$EXTRAS_VERDICT" "$EXTRAS"
+          # The extras suite and `fast` are gated on code alone, so their verdict is the code answer.
+          judge check-extras-suite "$([ "$CODE" = "false" ] && echo skip || echo run)" "$SUITE"
+          judge check-live "$LIVE_VERDICT" "$LIVE"
+          judge check-voice "$VOICE_VERDICT" "$VOICE"
 
   check-live:
     # A job whose dependency failed is skipped, not failed, so `needs: check-shard` alone let every
@@ -399,7 +460,7 @@ jobs:
     # installer wait for artifacts they consume; this job waited for three shards to pass and
     # consumed nothing, so a red shard could only silence it.
     needs: [scope, fast, check-shard]
-    if: always() && needs.fast.result == 'success' && needs.scope.outputs.code == 'true'
+    if: always() && needs.fast.result == 'success' && needs.scope.outputs.code == 'true' && needs.scope.outputs.live == 'run'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -468,7 +529,7 @@ jobs:
     # 1,247 tests went red with one failure that was not the test's. Isolated, the same abort is one
     # Red job that names the file, and the test keeps running on every check.
     needs: [scope, fast]
-    if: needs.scope.outputs.code == 'true'
+    if: needs.scope.outputs.code == 'true' && needs.scope.outputs.voice == 'run'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
