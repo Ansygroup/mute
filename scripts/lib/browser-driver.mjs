@@ -625,10 +625,25 @@ export async function openBrowser({
   // That circle types into a button, which takes no text at all, so a check that stopped at
   // `composer()` said "message sent" while nothing had been sent (measured 2026-12-21).
   async function openComposer(timeoutMs = 15_000) {
+    /*
+     * Presence is not readiness: the editor stays mounted at zero size behind the resting circle, so
+     * after a reply the page still holds a `[contenteditable="true"]` that cannot be typed into.
+     * This asked only whether one existed, took that for an open composer, and typed into a
+     * collapsed node - measured 2026-12-24, `1 matches, 0 visible, connected true` on a page that was
+     * visible and focused with a 1440x900 viewport. The box is the same test the visibility filter
+     * below already makes; it belongs here too, so a collapsed editor falls through to the circle.
+     */
     const editable = () =>
       evaluate(`(() => {
-        if (document.querySelector('[contenteditable="true"]')) return '[contenteditable="true"]';
-        if (document.querySelector('textarea')) return 'textarea';
+        const boxed = (node) => {
+          const box = node.getBoundingClientRect();
+          const style = getComputedStyle(node);
+          return node.isConnected && box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
+        };
+        const editors = [...document.querySelectorAll('[contenteditable="true"]')];
+        if (editors.some(boxed)) return '[contenteditable="true"]';
+        const areas = [...document.querySelectorAll('textarea')];
+        if (areas.some(boxed)) return 'textarea';
         return '';
       })()`);
     const present = await editable();
