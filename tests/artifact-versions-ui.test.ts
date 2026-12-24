@@ -6,7 +6,7 @@ async function dom(t: test.TestContext) {
   const { JSDOM } = await import('jsdom');
   const { act, createElement } = await import('react');
   const window = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/',
+    url: 'https://mute.example.test/',
   });
   window.window.HTMLElement.prototype.scrollIntoView = () => {};
   Object.defineProperty(window.window, 'matchMedia', {

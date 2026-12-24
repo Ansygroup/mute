@@ -9,7 +9,7 @@ import { agentRunProblems, isAgentRunRecord } from '../src/shared/agent-runs.ts'
 const repo = new URL('..', import.meta.url).pathname;
 
 async function trace(lines: object[]) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-agent-runs-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-agent-runs-'));
   const file = join(directory, 'session.jsonl');
   await writeFile(file, lines.map((line) => JSON.stringify(line)).join('\n') + '\n');
   return file;
@@ -61,7 +61,7 @@ test('a turn that failed reads as a fail with the provider error in it', async (
 });
 
 test('a trace it cannot read is blocked, never a pass', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-agent-runs-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-agent-runs-'));
   const session = join(directory, 'session.jsonl');
   await writeFile(session, '{"type":"message"}\nnot json at all\n');
   const record = run(session);

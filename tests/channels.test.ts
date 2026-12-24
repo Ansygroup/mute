@@ -3675,7 +3675,7 @@ test(
       connectionString: process.env.TEST_DATABASE_URL,
       options: `-c search_path=${schema}`,
     });
-    const root = await mkdtemp(join(tmpdir(), 'nod-channel-media-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-channel-media-'));
     t.after(async () => {
       await pool.end();
       await admin.query(`DROP SCHEMA ${schema} CASCADE`);

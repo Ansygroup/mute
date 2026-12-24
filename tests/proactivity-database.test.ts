@@ -30,7 +30,7 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
     process.env.PGBOSS_SCHEMA = bossSchema;
-    const dataDirectory = await mkdtemp(join(tmpdir(), 'nod-proactivity-db-'));
+    const dataDirectory = await mkdtemp(join(tmpdir(), 'mute-proactivity-db-'));
     process.env.MUTE_DATA_ROOT = dataDirectory;
     t.after(() => rm(dataDirectory, { recursive: true, force: true }));
 

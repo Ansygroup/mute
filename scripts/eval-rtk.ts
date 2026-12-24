@@ -284,7 +284,7 @@ const inputFiles = (variant: string) => {
 await mkdir(output, { recursive: true });
 await writeFile(join(output, 'cases.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 const startedAt = new Date().toISOString();
-const hostRoot = await mkdtemp(join(tmpdir(), 'nod-rtk-workspaces-'));
+const hostRoot = await mkdtemp(join(tmpdir(), 'mute-rtk-workspaces-'));
 await chmod(hostRoot, 0o755);
 const container = `mute-workspace-rtk-eval-${randomUUID().slice(0, 8)}`;
 const temporaryModule = await mkdtemp(join(root, 'scripts', '.rtk-eval-'));

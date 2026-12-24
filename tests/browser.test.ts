@@ -91,7 +91,7 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
     process.env.PGBOSS_SCHEMA = `${schema.slice(0, 40)}_boss`;
-    const runtimeRoot = await mkdtemp(join(tmpdir(), 'nod-test-runtime-'));
+    const runtimeRoot = await mkdtemp(join(tmpdir(), 'mute-test-runtime-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
     process.env.MUTE_DATA_ROOT = runtimeRoot;
     const db = await import('../src/server/db.ts');
@@ -1596,7 +1596,7 @@ async function runtimeFixture(
   run: (execute: Execute) => Promise<void>,
   controller = new AbortController(),
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-click-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-click-recovery-'));
   const threadId = randomUUID();
   const agent: Agent = {
     open: async ({ tools }) => ({
@@ -2410,7 +2410,7 @@ test('browser observations redact OAuth callback values, API credentials and sig
 });
 
 test('observations reject embedded HTTP credentials and redact credentials in other tabs', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-url-credentials-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-url-credentials-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
   try {
@@ -2430,7 +2430,7 @@ test('observations reject embedded HTTP credentials and redact credentials in ot
 });
 
 test('visual browser actions fence the session when releasing the pointer fails', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-visual-release-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-visual-release-'));
   const fixture = stagedLoginBrowser();
   const commands: string[] = [];
   const computer = createBrowserFixture({
@@ -2454,7 +2454,7 @@ test('visual browser actions fence the session when releasing the pointer fails'
 });
 
 test('a password typed through the handoff in several pauses hides only the finished value', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-handoff-secret-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-handoff-secret-'));
   const fixture = stagedLoginBrowser();
   const secret = 'Sign-handoff-password';
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
@@ -2519,7 +2519,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 60_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-focus-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-focus-'));
       const server = createHttpServer((request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -2572,7 +2572,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 30_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-wait-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-wait-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end('<p>Results ready</p>');
@@ -2622,7 +2622,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 30_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-snapshot-scope-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-snapshot-scope-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -2682,7 +2682,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 30_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-stderr-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-stderr-native-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -2779,7 +2779,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     async () => {
       const { createCanvas, loadImage } = await import('@napi-rs/canvas');
       const context = createCanvas(1, 1).getContext('2d');
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pointer-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pointer-native-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -3090,7 +3090,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 180_000 },
     async () => {
       const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-      const directory = await mkdtemp(join(tmpdir(), 'nod-one-browser-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-one-browser-native-'));
       const server = createHttpServer((request, response) => {
         const signedIn = /(?:^|; )account=owner(?:;|$)/.test(request.headers.cookie ?? '');
         response.setHeader('content-type', 'text/html');
@@ -3270,7 +3270,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native sessions recover from killed drivers, a closed tab, a crashed service and a crashed browser',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 240_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-chaos-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-chaos-native-'));
       const server = createHttpServer((request, response) => {
         const signedIn = /(?:^|; )account=owner(?:;|$)/.test(request.headers.cookie ?? '');
         const state = signedIn ? 'signed in' : 'signed out';
@@ -3409,7 +3409,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native visual browser actions solve a canvas interaction inside nested cross-origin frames',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-visual-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-visual-native-'));
       let frameOrigin = '';
       const server = createHttpServer((request, response) => {
         response.setHeader('content-type', 'text/html');
@@ -3527,7 +3527,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native browser targets keep their own name before named ancestor context',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-target-name-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-target-name-native-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(`<title>Synthetic target names</title>
@@ -3620,7 +3620,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native coordinate targets follow normal pointer hit testing',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pointer-target-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pointer-target-native-'));
       const requests: string[] = [];
       const server = createHttpServer((request, response) => {
         if (request.method === 'POST' || request.url?.startsWith('/overlay')) {
@@ -3681,7 +3681,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native secure entry completes single and split OTP controls without maxlength hints',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-code-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-code-native-'));
       const code = '072846';
       const received: string[] = [];
       const server = createHttpServer(async (request, response) => {
@@ -3892,7 +3892,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       });
       await new Promise<void>((resolve) => server.listen(0, '::', resolve));
       const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-      const directory = await mkdtemp(join(tmpdir(), 'nod-private-entry-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-private-entry-'));
       const native = createAgentBrowserComputer({
         dataRoot: directory,
         privateNetwork: true,
@@ -4088,7 +4088,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       });
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
       const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-      const directory = await mkdtemp(join(tmpdir(), 'nod-submits-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-submits-'));
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
         browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
@@ -5351,7 +5351,7 @@ test('rich feedback redaction keeps error classes, frame files, sizes and model 
 });
 
 test('navigation stays available when a saved script fence cannot reach the inspector', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-navigation-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-navigation-recovery-'));
   const fixture = stagedLoginBrowser();
   let offline = false;
   const navigated: string[] = [];
@@ -5411,7 +5411,7 @@ test('navigation stays available when a saved script fence cannot reach the insp
 });
 
 test('failed private entry holds every Pi action until the filled document changes', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-private-cleanup-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-private-cleanup-'));
   const fixture = stagedLoginBrowser();
   let failSubmit = true;
   let failedSubmissions = 0;
@@ -5503,7 +5503,7 @@ test('failed private entry holds every Pi action until the filled document chang
 });
 
 test('a checked browser step is described from its snapshot and runs only on that page and control', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-checked-step-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-checked-step-'));
   const fixture = stagedLoginBrowser();
   const commands: Array<Record<string, unknown>> = [];
   const computer = createBrowserFixture({

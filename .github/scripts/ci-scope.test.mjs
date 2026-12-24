@@ -175,7 +175,7 @@ test('the shared runner and qualification jobs use the selected scope', async ()
 });
 
 test('shared checks start in parallel and preserve a failure from any command', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-ci-parallel-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-ci-parallel-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const log = join(root, 'commands.log');
   const program = `#!${process.execPath}
@@ -232,7 +232,7 @@ const timer = setInterval(() => {
 });
 
 test('release publication acceptance stays enabled outside PR checks', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-ci-release-stage-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-ci-release-stage-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const file = join(root, 'release.test.mjs');
   const marker = join(root, 'core-ran');
@@ -286,7 +286,7 @@ test('workflow queues use supported values and do not cancel queued releases', a
 });
 
 test('Git diffs handle renamed files, removed tests, release metadata and missing bases', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-ci-scope-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-ci-scope-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   const commit = () => {
@@ -388,7 +388,7 @@ test('slow test files start first and every selected file stays in the queue', a
 });
 
 test('new test times replace old values and keep files outside a partial run', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-ci-times-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-ci-times-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const old = join(root, 'old');
   const latest = join(root, 'latest');
@@ -416,7 +416,7 @@ test('new test times replace old values and keep files outside a partial run', a
 });
 
 test('Vitest follows imports without running test files and reruns non-imported inputs', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-ci-related-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-ci-related-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   git('init', '--quiet', '--initial-branch=main');

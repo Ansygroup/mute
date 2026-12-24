@@ -82,7 +82,7 @@ test('channel reconnect analytics count only accepted requests with bounded prop
 });
 
 test('source analytics version uses explicit values or a clean checkout revision', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-analytics-version-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-analytics-version-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const runGit = (args: string[]) =>
     promisify(execFile)('git', ['-C', root, ...args], { timeout: 5000 });
@@ -182,7 +182,7 @@ test('onboarding email delivery sends consent and fixed answers without typed an
 });
 
 test('server sends nothing to n8n services unless the deployment names each address', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-privacy-defaults-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-privacy-defaults-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const script = join(root, 'check.mts');
   await writeFile(

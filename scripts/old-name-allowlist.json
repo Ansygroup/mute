@@ -61,7 +61,7 @@
   },
   {
     "path": ".github/scripts/ci-scope.test.mjs",
-    "count": 7,
+    "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
@@ -179,7 +179,7 @@
   },
   {
     "path": "deployment/release/install.test.mjs",
-    "count": 17,
+    "count": 15,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+7 other)"
   },
   {
@@ -214,7 +214,7 @@
   },
   {
     "path": "deployment/self-host/check.mjs",
-    "count": 12,
+    "count": 11,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
@@ -385,7 +385,7 @@
   },
   {
     "path": "desktop/scripts/check-windows.mjs",
-    "count": 12,
+    "count": 9,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
   },
   {
@@ -399,13 +399,8 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "desktop/scripts/linux-repo.mjs",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "desktop/scripts/postgres-binaries.mjs",
-    "count": 2,
+    "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
@@ -416,11 +411,6 @@
   {
     "path": "desktop/scripts/prepare-windows-runtime.mjs",
     "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "desktop/scripts/release-tools.mjs",
-    "count": 3,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
@@ -450,27 +440,22 @@
   },
   {
     "path": "desktop/test/linux-release.test.mjs",
-    "count": 4,
+    "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
     "path": "desktop/test/linux-repo.test.mjs",
-    "count": 3,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "desktop/test/notifications.test.mjs",
-    "count": 1,
+    "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "desktop/test/runtime-assets.test.mjs",
-    "count": 96,
+    "count": 71,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+20 other)"
   },
   {
     "path": "desktop/test/settings.test.mjs",
-    "count": 83,
+    "count": 65,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+18 other)"
   },
   {
@@ -761,11 +746,6 @@
     "reason": "data path on the user machine or in the workspace: needs a migration"
   },
   {
-    "path": "evals/src/stack.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "evals/src/story.ts",
     "count": 1,
     "reason": "upstream repository reference: a place to read from, never to write to"
@@ -792,7 +772,7 @@
   },
   {
     "path": "evals/tests/harness.test.ts",
-    "count": 11,
+    "count": 5,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+4 other)"
   },
   {
@@ -806,11 +786,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "scripts/check-apps.ts",
-    "count": 1,
-    "reason": "stored cache or lock key: needs a migration"
-  },
-  {
     "path": "scripts/e2e-channels.ts",
     "count": 1,
     "reason": "stored settings or analytics key: needs a migration"
@@ -821,13 +796,8 @@
     "reason": "container or local database identity: needs a migration (+1 other)"
   },
   {
-    "path": "scripts/e2e-mute.ts",
-    "count": 1,
-    "reason": "container or local database identity: needs a migration"
-  },
-  {
     "path": "scripts/eval-rtk.ts",
-    "count": 6,
+    "count": 5,
     "reason": "data path on the user machine or in the workspace: needs a migration (+3 other)"
   },
   {
@@ -917,7 +887,7 @@
   },
   {
     "path": "scripts/voice-eval.ts",
-    "count": 3,
+    "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
@@ -1083,11 +1053,6 @@
   {
     "path": "src/providers/local-tts/models.ts",
     "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "src/providers/local-voice/index.ts",
-    "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
@@ -1432,32 +1397,22 @@
   },
   {
     "path": "tests/accounts.test.ts",
-    "count": 37,
+    "count": 19,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+15 other)"
   },
   {
     "path": "tests/agent-guard.test.ts",
-    "count": 10,
+    "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
     "path": "tests/agent-loop.test.ts",
-    "count": 9,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/agent-runs.test.ts",
-    "count": 2,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/analytics-application.test.ts",
-    "count": 1,
+    "count": 3,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "tests/analytics.test.ts",
-    "count": 19,
+    "count": 17,
     "reason": "stored settings or analytics key: needs a migration (+10 other)"
   },
   {
@@ -1467,7 +1422,7 @@
   },
   {
     "path": "tests/approvals-application-cases.ts",
-    "count": 34,
+    "count": 31,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+2 other)"
   },
   {
@@ -1477,23 +1432,8 @@
   },
   {
     "path": "tests/approvals.test.ts",
-    "count": 91,
+    "count": 88,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+44 other)"
-  },
-  {
-    "path": "tests/artifact-versions-restart.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/artifact-versions-ui.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/artifact-versions.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "tests/bridge-header.test.ts",
@@ -1501,33 +1441,8 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
-    "path": "tests/browser-live.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/browser-parallel.acceptance.test.ts",
-    "count": 3,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/browser-project-profile.test.ts",
-    "count": 2,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/browser-sign-in.test.ts",
-    "count": 8,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/browser-tab-recovery.test.ts",
-    "count": 4,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "tests/browser.test.ts",
-    "count": 33,
+    "count": 12,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+4 other)"
   },
   {
@@ -1537,7 +1452,7 @@
   },
   {
     "path": "tests/channel-application.test.ts",
-    "count": 5,
+    "count": 3,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
   },
   {
@@ -1546,13 +1461,8 @@
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+2 other)"
   },
   {
-    "path": "tests/channel-stream-isolation.test.ts",
-    "count": 1,
-    "reason": "stored cache or lock key: needs a migration"
-  },
-  {
     "path": "tests/channels.test.ts",
-    "count": 35,
+    "count": 34,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
   },
   {
@@ -1566,23 +1476,13 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "tests/deferred-tool-approval.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/desktop-database.test.ts",
-    "count": 2,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "tests/downloads.test.ts",
-    "count": 4,
+    "count": 2,
     "reason": "database table name: needs a migration (+2 other)"
   },
   {
     "path": "tests/e2e-harness.ts",
-    "count": 8,
+    "count": 7,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
   },
   {
@@ -1622,23 +1522,13 @@
   },
   {
     "path": "tests/integrations.test.ts",
-    "count": 43,
+    "count": 20,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
   },
   {
     "path": "tests/loaded-tools.test.ts",
     "count": 2,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
-  },
-  {
-    "path": "tests/memory-application.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/orchestrator-wire.test.ts",
-    "count": 3,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "tests/permission-rules.test.ts",
@@ -1652,13 +1542,8 @@
   },
   {
     "path": "tests/pi.test.ts",
-    "count": 51,
+    "count": 17,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
-  },
-  {
-    "path": "tests/proactivity-database.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "tests/receipt.test.ts",
@@ -1676,28 +1561,13 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "tests/restart-recovery.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/resume-persistence.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/resume-wiring-store.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "tests/sandbox.test.ts",
-    "count": 21,
+    "count": 13,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+5 other)"
   },
   {
     "path": "tests/schedules.test.ts",
-    "count": 8,
+    "count": 6,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
   },
   {
@@ -1741,11 +1611,6 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
-    "path": "tests/tool-result-reference.test.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "tests/translation-engines.test.ts",
     "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -1777,27 +1642,22 @@
   },
   {
     "path": "tests/unrestricted.test.ts",
-    "count": 33,
+    "count": 32,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+1 other)"
   },
   {
     "path": "tests/url-guards.test.ts",
-    "count": 5,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "tests/usage-time-zone.test.ts",
-    "count": 1,
+    "count": 3,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "tests/vault-chat-code.test.ts",
-    "count": 2,
+    "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "tests/vault.test.ts",
-    "count": 7,
+    "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {

@@ -191,6 +191,18 @@ export function drivablePage(targetInfos = []) {
   );
 }
 
+/** The name a step's frame is written under: its order, then the step the page named. The page
+ * names no step once it is the chat window, which is the only unnamed step a walk ends on, so that
+ * one is written as `chat`. Names are for a person reading them in a chat window, not for a
+ * directory listing, so the order is in the name itself. */
+export function frameFileName(index, step) {
+  const slug = String(step ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${String(index).padStart(2, '0')}-${slug || 'chat'}.png`;
+}
+
 export async function openBrowser({
   outDir,
   redact,
@@ -454,6 +466,18 @@ export async function openBrowser({
     return evaluate('document.body ? document.body.innerText : ""');
   }
 
+  // One frame into the evidence folder. The access-key refusal lives here so a capture is refused
+  // wherever it is taken, including from inside the walk.
+  async function captureFrame(name) {
+    const text = await visibleText();
+    if (carries(text)) throw new Error(`${name}: the access key is on screen, refusing to capture`);
+    const { data } = await send('Page.captureScreenshot', {
+      format: 'png',
+      captureBeyondViewport: false,
+    });
+    writeFileSync(path.join(outDir, name), Buffer.from(data, 'base64'));
+  }
+
   // Which onboarding step is on screen, from the step the page marks itself with rather than from
   // Its words. Empty once onboarding is over.
   async function onboardingStep() {
@@ -534,6 +558,9 @@ export async function openBrowser({
     let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
+    // The frames this walk took, in the order it took them. A run that fails still keeps the
+    // screens it passed through, which is the evidence a red is read from.
+    const frames = [];
     const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
     // How long the page has been unable to name its step. A page that has not mounted yet answers
     // empty for a moment, so this waits a few seconds before calling it gone; a page that is gone
@@ -551,6 +578,18 @@ export async function openBrowser({
       if (steps.at(-1) !== step) {
         steps.push(step);
         note(`step ${JSON.stringify(step)}`);
+        // The moment a step is first named is the moment it is most likely to be half drawn, so
+        // the frame waits for the page to stop moving. A capture that fails must not fail the
+        // walk: this is evidence, not a check.
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        const frame = frameFileName(frames.length + 1, step);
+        try {
+          await captureFrame(frame);
+          frames.push(frame);
+          note(`captured ${frame}`);
+        } catch (error) {
+          note(`could not capture ${frame}: ${error.message}`);
+        }
       }
       if (step) unnamedSince = 0;
       else {
@@ -566,6 +605,7 @@ export async function openBrowser({
               reached: false,
               steps,
               presses,
+              frames,
               page: await describePage(),
               preparationTimedOutMs: preparationBudgetMs,
             };
@@ -585,11 +625,11 @@ export async function openBrowser({
         if (Date.now() - unnamedSince > 5_000) {
           const page = await describePage();
           note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
-          return { reached: false, steps, presses, page };
+          return { reached: false, steps, presses, frames, page };
         }
       }
       note('asking whether the page is where we want it');
-      if (await until(step)) return { reached: true, steps, presses };
+      if (await until(step)) return { reached: true, steps, presses, frames };
       if (presses.length >= maxPresses) break;
       note('pressing onward');
       const label = await pressOnward();
@@ -603,7 +643,7 @@ export async function openBrowser({
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
     note(`gave up after ${presses.length} presses on steps ${JSON.stringify(steps)}`);
-    return { reached: false, steps, presses };
+    return { reached: false, steps, presses, frames };
   }
 
   // The composer, measured on the real app on 2026-12-10: the chat page draws a contenteditable
@@ -911,14 +951,7 @@ export async function openBrowser({
       if (!filled) throw new Error(`no field matching ${selector} on screen`);
     },
     async shot(name) {
-      const text = await visibleText();
-      if (carries(text))
-        throw new Error(`${name}: the access key is on screen, refusing to capture`);
-      const { data } = await send('Page.captureScreenshot', {
-        format: 'png',
-        captureBeyondViewport: false,
-      });
-      writeFileSync(path.join(outDir, name), Buffer.from(data, 'base64'));
+      await captureFrame(name);
     },
     close() {
       cdp.close();

@@ -40,7 +40,7 @@ test(
     await retryOnRestart(() => admin.query(`CREATE DATABASE ${name}`), restart);
     const databaseUrl = new URL(process.env.TEST_DATABASE_URL!);
     databaseUrl.pathname = `/${name}`;
-    const root = await mkdtemp(join(tmpdir(), 'nod-artifact-restart-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-artifact-restart-'));
     t.after(async () => {
       // Our own clients close first: a connection of ours still open when the drop runs is the one
       // The server has to force, and that force is how this test lost a run.

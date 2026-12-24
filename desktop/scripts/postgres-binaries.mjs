@@ -135,7 +135,7 @@ export async function copyPostgres({
   const build = builds[`${platform}-${arch}`];
   if (!build) throw new Error(`Mute has no PostgreSQL build for ${platform}-${arch}.`);
   const archive = archiveEntry(await download(build, cacheDir), /^postgres-.+\.txz$/);
-  const work = await mkdtemp(join(tmpdir(), 'nod-postgres-'));
+  const work = await mkdtemp(join(tmpdir(), 'mute-postgres-'));
   const output = join(target, 'postgres');
   try {
     await writeFile(join(work, 'postgres.txz'), archive);

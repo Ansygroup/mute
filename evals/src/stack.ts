@@ -153,7 +153,7 @@ export async function startStack(options: {
   const bossSchema = `eval_boss_${suffix}`;
   const container = `mute-workspace-eval-${suffix}`;
   const browserContainer = `mute-browser-eval-${suffix}`;
-  const directory = await realpath(await mkdtemp(join(tmpdir(), 'nod-eval-')));
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'mute-eval-')));
   const workspaceRoot = join(directory, '.local', 'workspaces');
   const toolsRoot = join(directory, 'workspace-tools');
   process.umask(0);

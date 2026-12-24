@@ -61,7 +61,7 @@ test(
     });
     let url = process.env.TEST_DATABASE_URL;
     if (!url) {
-      const root = await mkdtemp(join(tmpdir(), 'nod-move-server-'));
+      const root = await mkdtemp(join(tmpdir(), 'mute-move-server-'));
       cleanup.push(() => rm(root, { recursive: true, force: true }));
       const server = await openDatabase({ dataRoot: root, resourcesPath: process.cwd() });
       cleanup.push(() => server.close());
@@ -198,7 +198,7 @@ test(
   'the host database restarts after a crash, quits cleanly and keeps its data',
   { skip: !existsSync(binaries) },
   async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-host-database-ü-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-host-database-ü-'));
     const opened: HostDatabase[] = [];
     let pool: pg.Pool | undefined;
     t.after(async () => {

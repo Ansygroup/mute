@@ -22,7 +22,7 @@ test('Usage uses the computer time zone for activity and opened logs', async (t)
   process.env.TZ = 'Europe/Lisbon';
   const { JSDOM } = await import('jsdom');
   const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-    url: 'https://nod.example.test/usage',
+    url: 'https://mute.example.test/usage',
   });
   const globals = {
     window: dom.window,
