@@ -6861,7 +6861,21 @@ export const approvalCases = inParts(
           const exportText = `Save the synthetic local report ${randomUUID()}`;
           asked.add(exportText);
           const exported = await propose('export', { file, path }, 'files', exportText);
-          assert.deepEqual(await approvalsFor(exported), []);
+          /*
+           * An export writes a copy outside the workspace, which cannot be taken back, so it asks.
+           * What this half of the case proves is unchanged: the bytes that land on disk are the ones
+           * that were imported, and the second half still proves changed bytes refuse the export.
+           */
+          const [exportedRow] = await approvalsFor(exported);
+          assert.equal(exportedRow.status, 'pending');
+          assert.equal(exportedRow.action, 'LOCAL_FILES_EXPORT');
+          const approved = await request('POST', '/api/messages', {
+            text: 'Yes',
+            replyToMessageId: exportedRow.confirmation_message_id,
+            clientMessageId: randomUUID(),
+          });
+          assert.equal(approved.statusCode, 200, approved.body);
+          await waitFor(approved.json().turnId, 'succeeded');
           assert.equal(await readFile(path, 'utf8'), 'Synthetic local report');
 
           const heldPath = join(folder, 'held.txt');
