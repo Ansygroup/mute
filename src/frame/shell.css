@@ -64,10 +64,17 @@
   overflow-y: auto;
 }
 
-/* The mount's one concession to the old shell: it sets its own height to 100dvh,
-   which inside a page region pushes the voice bar off the screen. This makes it
-   fill the region instead. It changes no colour, no spacing and no component of
-   the old app, and it goes the day the pages are rebuilt. */
+/* The mount's two concessions to the old shell. The app sets its own height to
+   100dvh, which inside a page region pushes the voice bar off the screen; and it
+   fills its parent, which here has no height of its own, so 100% resolved against
+   auto and the surface stopped short of the region with a dead gap under it. The
+   first rule gives the region a height to pass down, and only when the app is what
+   it holds, so the frame's own pages keep growing with their content. Between them
+   the app fills the region. Neither changes a colour, a spacing or a component of
+   the old app, and both go the day the pages are rebuilt. */
+.shell > .page > .page-body:has(> .app-shell) {
+  height: 100%;
+}
 .shell > .page > .page-body > .app-shell {
   height: 100%;
 }
