@@ -301,6 +301,29 @@ test('container per task: the container runs as the host process, not the image 
   assert.equal(given.argv[given.argv.indexOf('--user') + 1], '4242:4343');
 });
 
+test('container per task: the task container gets the deployment budget, not a number of its own', () => {
+  const quiet = build('thread-1', 'task-1', taskLimits([]));
+  const value = (argv: string[], flag: string) => argv[argv.indexOf(flag) + 1];
+  assert.equal(value(quiet.argv, '--memory'), '1024m');
+  assert.equal(value(quiet.argv, '--cpus'), '2');
+  const declared = taskContainerPlan({
+    ...base,
+    threadId: 'thread-1',
+    taskId: 'task-1',
+    limits: taskLimits([]),
+    memory: '1536m',
+    cpus: '3',
+    now: at,
+  });
+  assert.equal(value(declared.argv, '--memory'), '1536m');
+  assert.equal(value(declared.argv, '--cpus'), '3');
+  assert.equal(
+    declared.limitsKey,
+    quiet.limitsKey,
+    'a budget change must not replace the container',
+  );
+});
+
 test('container per task: the limits reach the container as environment flags', () => {
   const flags = (argv: string[], name: string) => {
     const found: string[] = [];

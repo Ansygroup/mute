@@ -7,7 +7,7 @@ ARG MUTE_RUNTIME_REFRESH
 RUN apt-get update -o Acquire::Retries=3 && apt-get install -o Acquire::Retries=3 -y --no-install-recommends cmake g++ make curl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL -o /tmp/whisper.tar.gz https://github.com/ggml-org/whisper.cpp/archive/refs/tags/v1.9.5.tar.gz && echo "ff1a9053feb509ff9d7729703355541ae9690073a6b1c40eb692c962e0dc1720  /tmp/whisper.tar.gz" | sha256sum -c - && mkdir /tmp/whisper && tar xzf /tmp/whisper.tar.gz -C /tmp/whisper --strip-components=1
 RUN x86="" && if [ "$(uname -m)" = x86_64 ]; then x86="-DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_BMI2=ON"; fi && cmake -S /tmp/whisper -B /tmp/whisper/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF $x86 -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF && cmake --build /tmp/whisper/build -j2 --target whisper-cli
-ARG WHISPER_MODEL_SIZE=medium
+ARG WHISPER_MODEL_SIZE=small
 RUN case "$WHISPER_MODEL_SIZE" in small) sum=1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b;; medium) sum=6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208;; *) echo "WHISPER_MODEL_SIZE must be small or medium" >&2; exit 1;; esac && curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --retry-max-time 300 -o /tmp/ggml-model.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$WHISPER_MODEL_SIZE.bin" && echo "$sum  /tmp/ggml-model.bin" | sha256sum -c -
 
 FROM mirror.gcr.io/library/node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
@@ -21,7 +21,11 @@ COPY --chmod=444 src/shared/video-captions.ts src/shared/video-cut.ts src/shared
 COPY --chmod=555 src/providers/docker/video-edit.sh /usr/local/bin/video-edit
 COPY --from=whisper --chmod=555 /tmp/whisper/build/bin/whisper-cli /usr/local/bin/whisper-cli
 COPY --from=whisper --chmod=444 /tmp/ggml-model.bin /usr/local/share/whisper/ggml-model.bin
-ENV MUTE_WHISPER_CPP_BIN=/usr/local/bin/whisper-cli MUTE_WHISPER_MODEL=/usr/local/share/whisper/ggml-model.bin
+# The model variable is deliberately unset: the shipped small model is found by its path, and a
+# medium model fetched with mute-whisper-model is found first, so one command switches a workspace
+# without a rebuild and without an environment change that a task cannot make.
+ENV MUTE_WHISPER_CPP_BIN=/usr/local/bin/whisper-cli
+COPY --chmod=555 src/providers/docker/whisper-model.py /usr/local/bin/mute-whisper-model
 COPY --chmod=555 src/providers/docker/workspace-ready.py /usr/local/bin/mute-ready
 COPY src/providers/docker/workspace-artifacts.txt /tmp/workspace-artifacts.txt
 RUN python3 -m venv --system-site-packages /opt/mute-artifacts && /opt/mute-artifacts/bin/pip install --no-cache-dir --require-hashes -r /tmp/workspace-artifacts.txt

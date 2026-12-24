@@ -43,7 +43,10 @@ describe('a dispatch of three workers', { skip: !process.env.TEST_DATABASE_URL }
         started_at timestamptz, finished_at timestamptz
       );
       CREATE TABLE IF NOT EXISTS model_usage (
-        id text PRIMARY KEY, owner_id text NOT NULL, turn_id uuid, cost_usd double precision
+        id text PRIMARY KEY, owner_id text NOT NULL, turn_id uuid, cost_usd double precision,
+        /* The cost report reads the provider's own token record out of this column, so a schema
+           built for that report has to carry it; the ledger's initialize() adds it in production. */
+        details jsonb NOT NULL DEFAULT '{}'
       );
     `);
   }

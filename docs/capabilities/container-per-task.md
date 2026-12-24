@@ -22,8 +22,9 @@ not the path the main agent runs on, and `MUTE_TASK_CONTAINERS=off` keeps the ol
   `seconds`, carried on `WorkspaceTask` in `src/ports/computer.ts`.
 - Configuration: the workspace image (`mute-local-workspace`), the tools volume
   (`mute-local_workspace-tools`), the docker network a networked task joins (`mute-local_default`),
-  and the host workspace root (`${MUTE_DATA_ROOT}/workspaces`). `WORKSPACE_IMAGE`,
-  `WORKSPACE_TOOLS_VOLUME` and `WORKSPACE_NETWORK` override the first three.
+  the memory and CPU budget the deployment gives its workspace (`MUTE_WORKSPACE_MEMORY`,
+  `MUTE_WORKSPACE_CPUS`), and the host workspace root (`${MUTE_DATA_ROOT}/workspaces`).
+  `WORKSPACE_IMAGE`, `WORKSPACE_TOOLS_VOLUME` and `WORKSPACE_NETWORK` override the first three.
 - The host clock, passed in, so the plan is deterministic and testable.
 
 ## Outputs
@@ -160,5 +161,9 @@ modules pass; the first full run of the two lint tools is CI's.
   `POST /containers/create`, and a task container's mounts name paths inside the server container
   that the host daemon cannot see. Turning the capability on there needs both, and neither is a
   configuration change.
-- Memory and CPU per task (4 GB, 2 CPUs) are chosen numbers, not measured ones, and five concurrent
-  tasks now reserve more than the single 8 GB container they replaced.
+- Memory and CPU per task are the deployment's workspace budget, read from `MUTE_WORKSPACE_MEMORY`
+  and `MUTE_WORKSPACE_CPUS`, the same values compose gives the shared workspace, because a task
+  container replaces that workspace for the work it runs. A deployment that declares neither gets
+  1 GB and 2 CPUs, the smallest workspace budget these docs list, so a task never claims more than
+  the container it replaced; it can still claim less than the host has, and concurrent tasks are
+  capped one by one rather than added up.

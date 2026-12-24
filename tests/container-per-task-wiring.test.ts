@@ -296,6 +296,8 @@ test('container per task wiring: MUTE_TASK_CONTAINERS=off falls back to the shar
     image: 'mute-local-workspace',
     toolsVolume: 'mute-local_workspace-tools',
     networkName: 'mute-local_default',
+    memory: '1024m',
+    cpus: '2',
   });
   assert.equal(calls[0][0], 'ps');
 
@@ -426,6 +428,8 @@ test('container per task wiring: the adapters build task containers and start th
     image: 'mute-local-workspace',
     toolsVolume: 'mute-local_workspace-tools',
     networkName: 'mute-local_default',
+    memory: '1024m',
+    cpus: '2',
   });
   assert.equal(calls.length, 1, 'the startup sweep did not run');
   assert.deepEqual(calls[0].slice(0, 2), ['ps', '-a']);
@@ -435,6 +439,31 @@ test('container per task wiring: the adapters build task containers and start th
     limits: taskLimits([]),
   });
   assert.equal(made.action, 'create');
+  await rm(data, { recursive: true, force: true });
+});
+
+test('container per task wiring: a task gets the workspace budget the deployment declared', async () => {
+  const calls: string[][] = [];
+  const run: DockerRun = async (args) => {
+    calls.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  const data = await mkdtemp(join(tmpdir(), 'container-per-task-budget-'));
+  const adapters = taskContainerAdapters(
+    { MUTE_TASK_CONTAINERS: 'on', MUTE_WORKSPACE_MEMORY: '1536m', MUTE_WORKSPACE_CPUS: '3' },
+    data,
+    run,
+  );
+  assert.equal(adapters.taskDefaults?.memory, '1536m');
+  assert.equal(adapters.taskDefaults?.cpus, '3');
+  const made = await adapters.containers?.ensure({
+    threadId: 'thread-1',
+    taskId: 'task-1',
+    limits: taskLimits([]),
+  });
+  const argv = made?.plan.argv ?? [];
+  assert.equal(argv[argv.indexOf('--memory') + 1], '1536m');
+  assert.equal(argv[argv.indexOf('--cpus') + 1], '3');
   await rm(data, { recursive: true, force: true });
 });
 

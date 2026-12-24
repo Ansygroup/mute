@@ -735,6 +735,26 @@ export function createTasks(options: {
           throw failure('wakeCheck file_exists requires a relative path inside the task folder.');
         }
       }
+      /*
+       * A worker of this run that did not finish is a part of the task that is missing, and a task
+       * with a part missing is not done. The workers are turns of their own, so the task's own turn
+       * cannot see them; they are found by the run that started them, the same way stop finds them.
+       */
+      if (request.action === 'finish' && request.status === 'done') {
+        const dropped = (
+          await client.query<{ source_id: string; status: string }>(
+            `SELECT w.source_id,w.status FROM tasks t JOIN turns w
+               ON w.owner_id=t.owner_id AND w.source_id LIKE 'orchestrator:' || t.farm_run_id || ':%'
+             WHERE t.id=$1 AND t.owner_id=$2 AND t.farm_run_id IS NOT NULL
+               AND w.status IN ('failed','cancelled') LIMIT 1`,
+            [id, ownerId],
+          )
+        ).rows[0];
+        if (dropped)
+          throw failure(
+            'A worker of this task did not finish, so the task is not done. Say what that part was and what is still missing, or finish the task as cancelled.',
+          );
+      }
       const updated =
         request.action === 'update'
           ? await client.query(
@@ -955,6 +975,11 @@ export function createTasks(options: {
              FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
                AND t.state='open' AND t.applied_revision=t.revision AND (t.waiting_for='[]'::jsonb OR t.session_id IS DISTINCT FROM t.id)
                AND (t.next_check IS NULL OR t.next_check<=now())
+               AND NOT EXISTS (
+                 SELECT 1 FROM turns w WHERE w.owner_id=t.owner_id AND t.farm_run_id IS NOT NULL
+                   AND w.source_id LIKE 'orchestrator:' || t.farm_run_id || ':%'
+                   AND w.status IN ('failed','cancelled')
+               )
              RETURNING t.id`,
             [turn.turnId, ownerId, result],
           );
