@@ -77,6 +77,10 @@ turns a passing test into a test of nothing.
 "Rename" here means no structural reason was found for the occurrence to stay. It does not mean proven safe: run the
 suite for the files a batch touches, and put the counter's before and after in the pull request.
 
+## Telling copy from a key
+
+A copy occurrence is safe when nothing outside its own file reads it and no person is meant to believe it; attribution sentences and upstream URLs fail the second test, keys and fixtures fail the first.
+
 ## How this was classified
 
 Every occurrence on `chore/evals-call-it-mute` was sorted by the token that matched and the line it sat on: required

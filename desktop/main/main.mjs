@@ -3344,9 +3344,10 @@ async function startEngine({ database, signal }) {
   const owner = await profileOwner();
   if (providerEnvironment.MUTE_VAULT_KEY) knownSecrets.add(providerEnvironment.MUTE_VAULT_KEY);
   knownSecrets.add(database.url);
-  const { computerNames } = await import(
+  const { computerNames, workspaceBudget } = await import(
     pathToFileURL(join(engineRoot, 'desktop', 'runtime', 'index.mjs')).href
   );
+  const workspaceLimits = workspaceBudget();
   const containers = computerNames(profileRoot);
   const { muteBuild } = JSON.parse(await readFile(join(desktopRoot, 'package.json'), 'utf8'));
   const tracesToken =
@@ -3362,6 +3363,8 @@ async function startEngine({ database, signal }) {
     DATABASE_URL: database.url,
     BROWSER_CONTAINER: containers.browser,
     WORKSPACE_CONTAINER: containers.workspace,
+    MUTE_WORKSPACE_MEMORY: workspaceLimits.memory,
+    MUTE_WORKSPACE_CPUS: workspaceLimits.cpus,
     ...providerEnvironment,
     NODE_ENV: 'production',
     PORT: String(port),

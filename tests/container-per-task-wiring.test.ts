@@ -550,6 +550,58 @@ test('container per task wiring: the composition factory starts a per-task conta
   }
 });
 
+test('container per task wiring: two tasks in one thread, and the owner, never share a container', async () => {
+  const docker: string[][] = [];
+  const run: DockerRun = async (args) => {
+    docker.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  const spawn = fakeSpawn(exited);
+  const dataRoot = await mkdtemp(join(tmpdir(), 'mute-one-thread-'));
+  try {
+    const workspace = containerWorkspace({
+      env: {
+        WORKSPACE_IMAGE: 'mute-local-workspace',
+        WORKSPACE_CONTAINER: 'mute-workspace-shared',
+      },
+      dataRoot,
+      run,
+      spawn: spawn.spawn as never,
+    });
+    const signal = new AbortController().signal;
+    const open = (task?: { id: string }) =>
+      workspace.open({
+        threadId: 'thread-1',
+        workspacePath: join(dataRoot, 'workspaces', 'thread-1'),
+        signal,
+        ...(task && { task: { id: task.id, limits: taskLimits([]) } }),
+      });
+    const containerOf = (call: string[]) =>
+      call.find((item) => /^mute-(?:workspace|task)-/.test(item));
+
+    await open().exec('true');
+    const owner = containerOf(spawn.calls.at(-1) ?? []);
+    await open({ id: 'task-1' }).exec('true');
+    const first = containerOf(spawn.calls.at(-1) ?? []);
+    await open({ id: 'task-2' }).exec('true');
+    const second = containerOf(spawn.calls.at(-1) ?? []);
+
+    assert.equal(owner, 'mute-workspace-shared');
+    assert.match(first ?? '', /^mute-task-thread-1-task-1-/);
+    assert.match(second ?? '', /^mute-task-thread-1-task-2-/);
+    assert.notEqual(first, second, 'two tasks in one thread share one container');
+    assert.notEqual(first, owner, "a task ran in the owner's container");
+    assert.notEqual(second, owner, "a task ran in the owner's container");
+    assert.equal(
+      docker.filter((args) => args[0] === 'run' && args.includes(first!)).length,
+      1,
+      'the first task did not start a container of its own',
+    );
+  } finally {
+    await rm(dataRoot, { recursive: true, force: true });
+  }
+});
+
 test('container per task wiring: the composition factory keeps the shared container when the env turns it off', async () => {
   const docker: string[][] = [];
   const run: DockerRun = async (args) => {
