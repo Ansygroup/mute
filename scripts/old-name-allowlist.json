@@ -1814,5 +1814,10 @@
     "path": "tests/wire-names.test.ts",
     "count": 14,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
+  },
+  {
+    "path": "tests/irreversible-gate.test.ts",
+    "count": 12,
+    "reason": "the gate test names the old action names because the gate reads them: each case asserts the refusal fires on a stored action name, so the test has to spell the name the runtime stores"
   }
 ]

@@ -18,6 +18,7 @@ export const vaultReasons: Record<VaultActivityReason, string> = {
   payment: 'You approved',
   code_typed: 'You approved',
   said_yes: 'You approved',
+  irreversible: 'Cannot be undone',
 };
 
 function formatMoney(amount: { minor: number; currency: string }, locale?: string) {

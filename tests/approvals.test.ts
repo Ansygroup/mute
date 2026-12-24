@@ -2214,7 +2214,7 @@ test(
         },
       );
       await t.test(
-        'one authorization review preserves the original instructions and executed arguments',
+        'a send that cannot be undone asks, and the card and the call carry the original arguments',
         async () => {
           const turn = await begin(
             'Email Ana at ana@example.test: EUR 1,200, due at the end of November 2026.',
@@ -2226,19 +2226,27 @@ test(
           };
           const original = structuredClone(args);
           const before = calls.length;
-          const primary = reviews.length;
           aligned = true;
           try {
-            await approvals.request(turn, 'GMAIL_SEND_EMAIL', args);
-            assert.equal(reviews.length, primary + 1);
-            assert.deepEqual(reviews.at(-1)!.action, {
-              name: 'GMAIL_SEND_EMAIL',
-              arguments: original,
-            });
+            /*
+             * A send cannot be undone, so it is asked about before it runs. What this case keeps is
+             * that the arguments survive the question: the card carries the original arguments, and
+             * the call that runs after the yes carries them too, unedited.
+             */
+            const id = await propose(turn, 'GMAIL_SEND_EMAIL', args);
+            const record = await stored(id);
+            assert.equal(record.status, 'pending');
+            assert.deepEqual(record.args, original);
+            assert.equal(calls.length, before);
+            await finish(turn.turnId);
+            const confirmed = await confirm(id, true);
+            assert.ok(confirmed && 'turnId' in confirmed);
+            await execute(id);
             assert.equal(calls.length, before + 1);
             assert.deepEqual(calls.at(-1)!.args, original);
             assert.deepEqual(args, original);
-            assert.equal(await proposal(turn.turnId), undefined);
+            assert.equal((await stored(id)).status, 'completed');
+            await finish(confirmed.turnId, 'succeeded');
           } finally {
             await finish(turn.turnId, 'succeeded');
           }

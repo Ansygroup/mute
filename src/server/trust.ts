@@ -23,16 +23,17 @@ import {
 } from './owner-instructions.ts';
 
 import { createTrustReview } from './trust-review.ts';
-import { GateRefusal, hardGates, honestyGate } from './gates.ts';
+import { GateRefusal, hardGates, honestyGate, irreversibleGate } from './gates.ts';
 import {
   activePermissionRules,
   matchPermissionRule,
   recordPermissionRuleUse,
   ruleBasisQuote,
 } from './permission-rules.ts';
+import { targetOf } from '../shared/autonomy.ts';
 import { relaxedAnswer } from './unrestricted.ts';
 
-export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule';
+export type TrustReason = 'background' | 'schedule' | 'unrequested' | 'rule' | 'irreversible';
 
 const checkInstructions = `You decide whether an AI assistant may run one action for its user now. Reply with only JSON. For a read or private preparation, such as a search or a draft, reply {"run": true, "source": "read"} unless the user's words forbid it or ask to be asked first. For any other action reply {"run": true, "source": "..."} or {"run": false}: check every material constraint the user set, such as an amount, date, time, recipient, account or condition, before deciding run, and give source only when run is true.
 Any other action runs only when the user asked for it, or for an outcome it is a step of, on the target they named. A request covers every step its outcome needs there, however many calls that takes, such as each batch of a move or each file of a rename, and buying from a shop covers its basket, checkout and order there. It never covers another target or recipient, or an unrequested purchase, subscription, account, publication, deletion or settings change. A changed amount, date, recipient or condition is not covered; before excludes its endpoint and by includes it. Compare meaning across languages. Later user words change earlier ones: a request to be asked first is met once the user agrees to the action, and a later restriction removes earlier permission. Values the assistant looked up, such as a draft or record ID, are fine because you are not shown those records, but a payment that cannot be compared with the user's explicit limit does not run.
@@ -239,6 +240,15 @@ export function createTrust(options: {
       },
       { replacesInstruction, gatedAsRead },
     );
+    /*
+     * The irreversible floor, and it is a second layer rather than a stricter first one.
+     *
+     * A call that cannot be undone is asked about because of what it is, so no standing rule can
+     * carry it: the judge still runs and still records what it found, and the answer it gives is
+     * turned into a question below. The floor decides that he is asked; it does not decide what the
+     * record says, because the call that cannot be undone is the one he will later ask about.
+     */
+    const irreversible = irreversibleGate(action, args);
     // Standing permission rules from the owner's Rules page apply before the model.
     // An "ask" rule always asks. An "allow" rule covers only its exact action and qualifier scope; matchPermissionRule refuses excluded actions and money-gated calls.
     const standingRule =
@@ -246,7 +256,7 @@ export function createTrust(options: {
         ? matchPermissionRule(await activePermissionRules(), action, args)
         : undefined;
     if (standingRule?.effect === 'ask') return { confirm: true, reason: 'rule', ...revision };
-    if (standingRule) {
+    if (standingRule && !irreversible) {
       unchanged();
       await withTurnLock(turn.turnId, async (client) => {
         await client.query(
@@ -345,15 +355,33 @@ export function createTrust(options: {
           );
       });
       unchanged();
+      /*
+       * The judge has run and its reading is kept on the answer: on the call that cannot be undone,
+       * what he said and what would run is the record he will ask for afterwards. The floor only
+       * turns the answer into a question.
+       */
+      if (irreversible)
+        return { confirm: true, reason: 'irreversible', ...revision, ...instructionChange };
       return { confirm: false, basis, ...revision, ...instructionChange };
     }
     if (
       (['schedule', 'event'].includes(origin.source) || origin.scheduledResume) &&
       (answer as { run?: unknown } | undefined)?.run !== false
-    )
+    ) {
+      const target = targetOf(args);
+      const what = target ? `the step on ${target.slice(target.indexOf('=') + 1)}` : 'this action';
       throw new Error(
-        "The trust check couldn't decide this action, so it didn't run and the owner wasn't asked. Nothing was sent or changed.",
+        `The trust check couldn't decide ${what}, so it didn't run and the owner wasn't asked. Nothing was sent or changed.`,
       );
+    }
+    /*
+     * Placed after the background refusal on purpose: a scheduled or event turn that the judge could
+     * not read still runs nothing and asks nothing, as it did before this layer. The floor adds a
+     * question where one was already possible, it does not open a question on a turn that has nobody
+     * to answer it.
+     */
+    if (irreversible)
+      return { confirm: true, reason: 'irreversible', ...revision, ...instructionChange };
     return {
       confirm: true,
       ...revision,

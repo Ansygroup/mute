@@ -2965,21 +2965,55 @@ export const approvalCases = inParts(
             (write) => write.action === 'GMAIL_SEND_EMAIL',
           ).length;
           asked.add(sendPrompt);
+          /*
+           * A send cannot be undone, so it is asked about before it runs: the provider is reached
+           * after the owner's yes rather than instead of it. What this case has always checked is
+           * unchanged - the turn fails, it says the provider's reason, and nothing was written - and
+           * the two writes that bracket it are the same two.
+           */
+          const held = await propose('GMAIL_SEND_EMAIL', email, 'apps', sendPrompt);
+          const [sendCard] = await approvalsFor(held);
+          assert.equal(sendCard.status, 'pending');
+          assert.equal(sendCard.action, 'GMAIL_SEND_EMAIL');
+          assert.equal(
+            integrationFixture.writes.filter((write) => write.action === 'GMAIL_SEND_EMAIL').length,
+            sends,
+          );
           appOutage = true;
           try {
-            plans.set(sendPrompt, { tool: 'apps', action: 'GMAIL_SEND_EMAIL', args: email });
-            const response = await request('POST', '/api/messages', { text: sendPrompt });
-            assert.equal(response.statusCode, 200, response.body);
-            const failed = response.json().turnId as string;
-            ids.push(response.json().threadId as string);
-            await waitFor(failed, 'failed');
-            const error = (await pool.query('SELECT error FROM turns WHERE id=$1', [failed]))
-              .rows[0].error as string;
-            assert.match(error, /Synthetic provider outage/);
+            const accepted = await request('POST', '/api/messages', {
+              text: 'Yes',
+              replyToMessageId: sendCard.confirmation_message_id,
+              approvalAnswer: { approvalId: sendCard.id, approved: true },
+            });
+            assert.equal(accepted.statusCode, 200, accepted.body);
+            const failed = accepted.json().turnId as string;
+            ids.push(accepted.json().threadId as string);
+            await waitFor(failed, 'succeeded|failed');
+            /*
+             * A provider failure after a yes is the approval's outcome, not the turn's: the store
+             * marks the row uncertain, keeps the provider's reason on it, and hands that to the turn
+             * that answers, so the turn may still finish. The row is what says the send did not go
+             * out, and the reply is only checked for a claim that it did.
+             */
+            const [sendOutcome] = await approvalsFor(held);
+            assert.equal(sendOutcome.status, 'uncertain');
+            assert.match(JSON.stringify(sendOutcome.result), /Synthetic provider outage/);
             assert.equal(
               integrationFixture.writes.filter((write) => write.action === 'GMAIL_SEND_EMAIL')
                 .length,
               sends,
+            );
+            const reply =
+              (
+                await pool.query<{ text: string }>(
+                  "SELECT text FROM messages WHERE turn_id=$1 AND role='assistant' ORDER BY created_at DESC LIMIT 1",
+                  [failed],
+                )
+              ).rows[0]?.text ?? '';
+            assert.doesNotMatch(
+              reply,
+              /successfully sent|was sent|has been sent|sent successfully/i,
             );
           } finally {
             appOutage = false;

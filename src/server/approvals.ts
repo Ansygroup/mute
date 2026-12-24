@@ -22,6 +22,7 @@ import { argsDigest } from '../shared/args-digest.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { computerRequestArgs, isComputerAction } from './computer-use.ts';
+import { irreversibleGate, typedAnswerRefused } from './gates.ts';
 import { createErrorRedactor } from './redaction.ts';
 import type { CaptureAnalytics } from './analytics.ts';
 import type { TrustBasis } from './trust-basis.ts';
@@ -775,6 +776,14 @@ export async function createApprovals(
           throw new Error('The confirmation formatter did not produce a valid question.');
         if (title !== undefined && (!title.trim() || title.length > 64 || /[\r\n]/.test(title)))
           throw new Error('The confirmation model did not produce a valid action label.');
+        /*
+         * The warning is decided by the rule, not by the model that wrote the question: a card for a
+         * call that cannot be undone says so, and a card for anything else does not.
+         */
+        if (irreversibleGate(action, snapshot)) {
+          question = `${question} This cannot be undone.`;
+          if (cardQuestion) cardQuestion = `${cardQuestion} This cannot be undone.`;
+        }
       }
     }
     if (!question) {
@@ -946,6 +955,33 @@ export async function createApprovals(
           }
         : undefined;
     if (!active) return undefined;
+    /*
+     * A call that cannot be undone is answered by the button, never by a word - but only where a card
+     * with answers was actually shown. `card_question` is that card: it is set when the confirmation
+     * was presented as a card with answers, and null when the confirmation is a plain question that
+     * the owner can only answer by replying. Refusing a reply there would not guard the action, it
+     * would make it impossible to confirm at all.
+     */
+    if (
+      typedAnswerRefused(approval.action, approval.args, {
+        clicked: Boolean(input.clicked),
+        offered: Boolean(approval.card_question),
+      })
+    ) {
+      await client.query(
+        "INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id) VALUES($1,$2,'assistant',$3,$4,$5)",
+        [
+          randomUUID(),
+          ownerId,
+          'That action cannot be undone, so it needs the button rather than a reply. Nothing has run.',
+          input.threadId,
+          approval.turn_id,
+        ],
+      );
+      afterCommit(client, () => refresh());
+      onInserted?.();
+      return undefined;
+    }
     const prompt = approved
       ? 'The user confirmed the exact saved action. The trusted worker must execute that snapshot once before continuing. Do not substitute an action or execute it yourself.'
       : input.clicked
@@ -1330,6 +1366,7 @@ export async function raiseToolApproval(options: {
     timeZone: options.timeZone,
     ...(options.quote ? { quote: options.quote } : {}),
     ...(payload ? { payload } : {}),
+    irreversible: irreversibleGate(options.action, options.args) !== undefined,
   });
   const messageId = randomUUID();
   const id = randomUUID();
