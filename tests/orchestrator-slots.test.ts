@@ -58,7 +58,13 @@ test('a worker holds a lane lease for its whole turn and gives it back after', a
         gate.enter();
         await new Promise((done) => setTimeout(done, 5));
         gate.leave();
-        return { wallMs: 5, promptTokens: 1, completionTokens: 1, summary: 'done' };
+        return {
+          wallMs: 5,
+          status: 'succeeded',
+          promptTokens: 1,
+          completionTokens: 1,
+          summary: 'done',
+        };
       },
     },
   );

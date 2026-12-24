@@ -418,16 +418,16 @@ export function createSchedules(dependencies: ScheduleDependencies) {
         client,
       },
     );
-    const paused =
+    const carried =
       (
-        await client.query<{ skipped: { at: string; reason: 'paused' }[] }>(
+        await client.query<{ skipped: { at: string; reason: 'paused' | 'running' }[] }>(
           `UPDATE schedules s SET skipped='[]'::jsonb FROM (SELECT skipped FROM schedules WHERE id=$1 AND owner_id=$2) old
            WHERE s.id=$1 AND s.owner_id=$2 RETURNING old.skipped`,
           [row.id, ownerId],
         )
       ).rows[0]?.skipped ?? [];
     const skipped = [
-      ...paused,
+      ...carried,
       ...missed.map((at) => ({ at: at.toISOString(), reason: 'stopped' as const })),
     ].slice(-skippedCountLimit);
     await client.query(
@@ -611,7 +611,18 @@ export function createSchedules(dependencies: ScheduleDependencies) {
           nextOccurrence(row, new Date(Math.max(now().getTime(), row.nextRun!.getTime()))),
         );
       }
-      if (busy) return true;
+      if (busy) {
+        // A recurring fire that comes due while the previous run of the same schedule is still
+        // Going did not happen, and it says so the way a paused or missed fire does: without an
+        // Entry the owner sees a gap in the history with nothing that explains it.
+        await client.query(
+          `UPDATE schedules SET skipped=(CASE WHEN jsonb_array_length(skipped)>=$4 THEN skipped-0 ELSE skipped END)
+             ||jsonb_build_array(jsonb_build_object('at',$3::text,'reason','running'))
+           WHERE id=$1 AND owner_id=$2`,
+          [row.id, ownerId, row.nextRun!.toISOString(), skippedCountLimit],
+        );
+        return true;
+      }
       if (row.kind === 'recurring' && dependencies.modelPaused?.(row.model)) {
         await client.query(
           `UPDATE schedules SET skipped=(CASE WHEN jsonb_array_length(skipped)>=$4 THEN skipped-0 ELSE skipped END)
