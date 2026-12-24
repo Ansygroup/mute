@@ -150,3 +150,32 @@ for (const row of rows)
       `${row.hold}: expected ${row.sends ? 'the card to confirm' : 'nothing to be sent'}, got ${consent}`,
     );
   });
+
+/*
+ * Both sides of the question guard, because a guard that withholds a yes is the same defect from the
+ * other side: the owner says yes and nothing sends. Bare auxiliaries were in the question list once
+ * and turned "do it" and "yes, that will work" into a no.
+ */
+const boundary = [
+  ['are you sure?', false],
+  ['are you ok', false],
+  ['should I', false],
+  ['sure?', false],
+  ['ok?', false],
+  ['هل أنت متأكد؟', false],
+  ['do it', true],
+  ['yes, do it', true],
+  ['ok, do it', true],
+  ['yes, that will work', true],
+  ['ok, I can do that', true],
+  ['go ahead, do it', true],
+  ['yes', true],
+  ['yes please', true],
+  ['Yes, go ahead.', true],
+  ['no', false],
+] as const;
+
+for (const [said, confirms] of boundary)
+  test(`the boundary: "${said}" ${confirms ? 'confirms' : 'is withheld'}`, () => {
+    assert.equal(isAffirmative(said), confirms);
+  });
