@@ -4429,6 +4429,34 @@ export const approvalCases = inParts(
                 [turnRow.thread_id as string],
               )
             ).rows;
+            /*
+             * The loader's own computation, not the raw row: the chain restriction is the point, and
+             * the one-level chain here stands in for `turnChainSql()`, which is server-internal. The
+             * two created_at values are beside it because a value computed after the fact cannot show
+             * the ordering that matters - by now the "Yes" has a turn_id, so it would match anyway.
+             */
+            const loaderView = (
+              await pool.query(
+                `WITH chain AS (
+                   SELECT id FROM turns WHERE id=$1
+                   UNION ALL SELECT parent_turn_id FROM turns WHERE id=$1 AND parent_turn_id IS NOT NULL
+                 ), origin AS (
+                   SELECT u.created_at,u.id FROM turns u JOIN chain c ON c.id=u.id
+                   ORDER BY u.created_at,u.id LIMIT 1
+                 )
+                 SELECT
+                   (SELECT m.id FROM messages m
+                      LEFT JOIN turns author ON author.id=m.turn_id AND author.owner_id=m.owner_id
+                     WHERE m.owner_id=$2 AND m.thread_id=$3 AND m.role='user'
+                       AND (m.turn_id IN (SELECT id FROM chain)
+                         OR (author.created_at,author.id)<(SELECT created_at,id FROM origin)
+                         OR (author.id IS NULL AND m.created_at<(SELECT created_at FROM origin)))
+                     ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS loader_latest_user_message_id,
+                   (SELECT created_at FROM messages WHERE id=$4) AS yes_created_at,
+                   (SELECT created_at FROM turns WHERE id=$1) AS turn_created_at`,
+                [resumed, turnRow.owner_id as string, turnRow.thread_id as string, newestUser?.id],
+              )
+            ).rows[0] as Record<string, unknown>;
             const newestUser = (
               await pool.query(
                 `SELECT id FROM messages WHERE thread_id=$1 AND role='user' ORDER BY created_at DESC LIMIT 1`,
@@ -4443,6 +4471,7 @@ export const approvalCases = inParts(
                 `turn.error=${String(turnRow.error)}`,
                 `turn=${JSON.stringify(turnRow)}`,
                 `thread.newest_user_message=${newestUser?.id ?? 'none'}`,
+                `loader=${JSON.stringify(loaderView)}`,
                 `recent=${JSON.stringify(recent)}`,
               ].join('\n'),
             );
