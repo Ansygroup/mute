@@ -232,47 +232,42 @@ jobs:
               }
             }
           } else {
-            Write-Host 'Starting it and waiting for its window.'
-            $running = Start-Process -FilePath $application -PassThru
-            $deadline = (Get-Date).AddMinutes(10)
-            while ((Get-Date) -lt $deadline) {
-              Start-Sleep -Seconds 5
-              if ($running.HasExited) { break }
-              $running.Refresh()
-              if ($running.MainWindowHandle -ne 0) { break }
-            }
-            $window = -not $running.HasExited -and $running.MainWindowHandle -ne 0
-            if (-not $window) {
-              Write-Host 'No window appeared. What the app left behind:'
-              if (Test-Path (Join-Path $env:APPDATA 'Mute')) {
-                Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -File -ErrorAction SilentlyContinue |
-                  Select-Object -First 20 FullName, Length | Format-Table -AutoSize | Out-String | Write-Host
-                Get-ChildItem -Path (Join-Path $env:APPDATA 'Mute') -Recurse -Filter *.log -ErrorAction SilentlyContinue |
-                  ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 40 }
+            # A window handle is the setup window, which exists before chat does, so this step
+            # used to pass on a handle while chat had never opened. Nothing in the step drives the
+            # app: on a fresh profile it waits on its first screen until someone presses, which is
+            # why the record of chat opening could never appear here. So the step drives it with
+            # the check the no-key run uses, stopping at the composer; the marker that check writes
+            # is this build having opened chat with no key.
+            Write-Host 'Opening it with no key and driving it to the composer.'
+            $env:MUTE_APPLICATION = $application
+            $env:VOICE_SMOKE_OUT = Join-Path $env:RUNNER_TEMP 'first-run-open'
+            node scripts/first-run-voice.mjs open
+            if ($LASTEXITCODE -ne 0) {
+              $out = $env:VOICE_SMOKE_OUT
+              if (Test-Path $out) {
+                Get-ChildItem -Path $out -File | ForEach-Object {
+                  Write-Host "== $($_.Name)"
+                  if ($_.Extension -in '.txt', '.json') { Get-Content $_.FullName -Tail 40 | Write-Host }
+                }
               }
-              if ($running.HasExited) { throw "mute.exe exited with $($running.ExitCode) and never showed a window." }
-              throw 'mute.exe ran for 10 minutes without showing a window.'
-            }
-            $elapsed = [int](((Get-Date) - $running.StartTime).TotalSeconds)
-            Write-Host "The window appeared after $elapsed seconds."
-            # A window handle is the setup window, which appears before chat does. The app now
-            # Records in its own startup log whether the chat window opened or why it did not,
-            # So this step fails on that record instead of passing on a handle alone.
-            $startupLog = Join-Path $env:APPDATA 'Mute/profiles/local/logs/startup.log'
-            if (Test-Path $startupLog) {
-              $chatFailed = Select-String -Path $startupLog -SimpleMatch 'Chat window did not open' -ErrorAction SilentlyContinue
-              if ($chatFailed) {
-                Get-Content $startupLog -Tail 40 | Write-Host
-                throw 'The app opened a window and recorded that chat did not open.'
+              # Name the screen it stopped on, so a red says where the install stopped rather than
+              # only that it did. The check writes the screens it walked in steps=[...].
+              $reached = 'nothing it named'
+              $failure = Join-Path $out 'open-failure.txt'
+              if (Test-Path $failure) {
+                $text = Get-Content -Path $failure -Raw
+                if ($text -match 'steps=(\[[^\]]*\])') {
+                  $named = @($Matches[1] | ConvertFrom-Json | Where-Object { $_ })
+                  if ($named.Count) { $reached = $named[-1] }
+                }
               }
-              Write-Host "Startup log: $startupLog"
-            } else {
-              Write-Host 'The app wrote no startup log.'
+              throw "The installed build did not reach chat with no key: it reached '$reached' and stopped."
             }
-            $quit = Start-Process -FilePath $application -ArgumentList '--quit' -Wait -PassThru
-            $running.WaitForExit(120000) | Out-Null
-            if (-not $running.HasExited) { Stop-Process -Id $running.Id -Force; throw 'mute.exe did not quit when asked.' }
-            Write-Host 'Quit cleanly.'
+            $marker = Join-Path $env:VOICE_SMOKE_OUT 'open-reached-chat.txt'
+            if (-not (Test-Path $marker)) {
+              throw 'The open check exited without reaching chat, so this run does not prove that it opens.'
+            }
+            Get-Content $marker | Write-Host
           }
           Write-Host 'Uninstalling.'
           $removed = Start-Process -FilePath (Join-Path $install 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru

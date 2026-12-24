@@ -460,6 +460,45 @@ export async function openBrowser({
     return (await evaluate("document.querySelector('.ob')?.dataset.step ?? ''")) || '';
   }
 
+  // An empty step name is not a slow screen, it is a page this reader cannot name: the onboarding
+  // root is gone, which is what happens when the app replaces the setup window with the chat
+  // window. The walk used to read that state 1633 times over seven and a half minutes and then
+  // give up without saying what it was looking at (run 07:37 on 2026-12-24). This says what is
+  // there, so an empty name becomes a fact about the page instead of a silence.
+  async function describePage() {
+    return evaluate(`(() => {
+      const root = document.querySelector('.ob');
+      const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ').trim().slice(0, 160);
+      return {
+        url: location.href,
+        hasRoot: Boolean(root),
+        readyState: document.readyState,
+        marker:
+          document.querySelector('[contenteditable="true"]') ? 'composer' :
+          document.querySelector('textarea') ? 'textarea' :
+          document.querySelector('.composer-circle') ? 'composer-circle' :
+          root ? 'onboarding' : 'nothing recognisable',
+        text,
+      };
+    })()`).catch((error) => ({ error: String(error?.message || error) }));
+  }
+
+  // The setup window's own working screen, the one it shows while the runtime imports. It has no
+  // onboarding root, so a reader looking for a step name sees nothing at all and used to spend its
+  // whole timeout there (run 07:37 on 2026-12-24: 1633 empty reads, then a give-up that named
+  // nothing). It is recognised by what it carries, not by what it is missing: the setup shell marks
+  // itself busy while it works, and the copy says it is preparing. A screen the walk has never
+  // seen still reads as unnamed rather than as this.
+  async function preparationScreen() {
+    return evaluate(`(() => {
+      const shell = document.querySelector('.ob-screen');
+      const text = (document.body?.innerText ?? '').replace(/\\s+/g, ' ');
+      const busy = shell?.getAttribute('aria-busy') === 'true';
+      const preparing = /Preparing your workspace and browser|will prepare in the background|Starting Mute/i.test(text);
+      return { preparing: Boolean(busy || preparing), marker: busy ? 'setup shell busy' : preparing ? 'preparation copy' : '' };
+    })()`).catch(() => ({ preparing: false, marker: '' }));
+  }
+
   // The control that moves the flow on, measured on the real app on 2026-12-10 by pressing through
   // Every step and recording what each press produced: the footer's primary control, then the
   // Footer's other control (`Continue without email`, `Not now`), then the step's own secondary
@@ -486,17 +525,68 @@ export async function openBrowser({
   // Every read and every press is written to the job log as it happens, because a walk that hangs
   // inside one CDP call otherwise reports nothing at all: run 51378616849 spent forty seconds on
   // the welcome step and the log could not say whether it had pressed anything or where it stuck.
-  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20 }) {
-    const deadline = Date.now() + timeoutMs;
+  // `settling` answers from the app's own record whether it is still starting, and it outranks
+  // everything the page says: the setup screen's copy changed twice in one day ("Preparing your
+  // workspace and browser", then "Starting Mute..."), and a walk that reads the words is a walk
+  // that stops when the words change. The copy is the fallback for the seconds before the record
+  // exists at all.
+  async function walkSteps({ until, timeoutMs = 60_000, maxPresses = 20, settling }) {
+    let deadline = Date.now() + timeoutMs;
     const steps = [];
     const presses = [];
     const note = (message) => console.log(`[walk ${new Date().toISOString()}] ${message}`);
+    // How long the page has been unable to name its step. A page that has not mounted yet answers
+    // empty for a moment, so this waits a few seconds before calling it gone; a page that is gone
+    // answers empty for ever, and waiting the whole timeout for that is what made a two second
+    // finding take seven and a half minutes.
+    let unnamedSince = 0;
+    // The runtime import is the slow part of a first run and it is expected to take minutes on a
+    // cold runner. Eight is generous on purpose; the number to tune is this one, and a failure
+    // that expires here says so by name.
+    const preparationBudgetMs = 8 * 60_000;
+    let preparationDeadline = 0;
     while (Date.now() < deadline) {
       note('reading the step');
       const step = await onboardingStep();
       if (steps.at(-1) !== step) {
         steps.push(step);
         note(`step ${JSON.stringify(step)}`);
+      }
+      if (step) unnamedSince = 0;
+      else {
+        // The preparation screen is expected to sit there while the runtime imports, so it gets its
+        // own budget and the walk's clock does not run during it: a slow import has to read as a
+        // slow import, not as a walk that could not find chat.
+        const preparation = await preparationScreen();
+        const stillSettling = settling ? await settling().catch(() => false) : false;
+        if (preparation.preparing || stillSettling) {
+          preparationDeadline ||= Date.now() + preparationBudgetMs;
+          if (Date.now() > preparationDeadline)
+            return {
+              reached: false,
+              steps,
+              presses,
+              page: await describePage(),
+              preparationTimedOutMs: preparationBudgetMs,
+            };
+          // The app is working, so the unnamed budget is not the thing to measure: it is there to
+          // catch a walk that is lost, not an app that is preparing. It starts counting again the
+          // moment the record says the runtime is settled and the page still cannot name a step.
+          unnamedSince = 0;
+          note(
+            `the app is preparing its computer (${stillSettling ? 'its own startup record says so' : preparation.marker}); waiting`,
+          );
+          const waited = 1_000;
+          await new Promise((resolve) => setTimeout(resolve, waited));
+          deadline += waited;
+          continue;
+        }
+        unnamedSince ||= Date.now();
+        if (Date.now() - unnamedSince > 5_000) {
+          const page = await describePage();
+          note(`the onboarding root is gone; what is on the page: ${JSON.stringify(page)}`);
+          return { reached: false, steps, presses, page };
+        }
       }
       note('asking whether the page is where we want it');
       if (await until(step)) return { reached: true, steps, presses };

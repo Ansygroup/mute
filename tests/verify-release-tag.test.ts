@@ -21,9 +21,15 @@ import {
 const directory = fileURLToPath(new URL('../.github/workflows', import.meta.url));
 const workflows = await readWorkflowTriggers(directory);
 
-test('the verify tag starts the release check and nothing else', () => {
+// A published tag answers two questions about the artifact a person downloads: that it installs and
+// Answers a message once a key is given (release-verify), and that it opens chat with no key at all
+// (windows-no-key-open). The second one is on the tag rather than on a dispatch because a verdict
+// That depends on someone remembering to dispatch it is a verdict that gets skipped on the release
+// Where it matters.
+test('the verify tag starts the release check and the no-key check, and nothing else', () => {
   assert.deepEqual(workflowsStartedByTag(workflows, verifyTagFor('0.10.10')), [
     'release-verify.yml',
+    'windows-no-key-open.yml',
   ]);
 });
 
@@ -97,7 +103,7 @@ test('the plan moves the tag onto the commit it was given', () => {
     workflows,
     releaseBuild: 'windows-build.yml',
   });
-  assert.deepEqual(plan.started, ['release-verify.yml']);
+  assert.deepEqual(plan.started, ['release-verify.yml', 'windows-no-key-open.yml']);
   assert.deepEqual(plan.command, ['git', 'tag', '-f', 'verify/mute-v0.10.10', 'b'.repeat(40)]);
 });
 

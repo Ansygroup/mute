@@ -1,16 +1,20 @@
 name: windows-no-key-open
-# One question, one run: does a published installer open chat on a fresh Windows profile with no
-# Key? A locally built package from main failed that, and the published 0.10.25 was only ever
-# Driven on the keyed road, where onboarding finishes and the engine is up before chat is shown.
-# So the two results were never comparable, and this is the run that makes them comparable.
+# One question, asked of every published installer: does it open chat on a fresh Windows profile
+# with no key? A locally built package from main failed that once, and the published 0.10.25 was
+# only ever driven on the keyed road, where onboarding finishes and the engine is up before chat is
+# shown, so the two results were never comparable.
 #
-# It is deliberately not a knob on windows-build: it answers one question about one published
-# Tag, and it can be deleted once it has. It also does not touch release-verify, whose keyed
-# Drive needs the fresh profile this check consumes.
+# It runs off the same `verify/mute-v*` tag that release-verify does, and for the same reason: a
+# verdict that depends on someone remembering a dispatch with a typed tag is a verdict that gets
+# skipped on the release where it matters. `verify/` does not match `mute-v*`, so the tag checks a
+# published release without rebuilding it. The dispatch stays for re-checking an older tag.
 #
-# The verdict is about the window, not about voice. A published 0.10.25 predates the one voice
-# Control, so the check is expected to fail after it reaches chat; that failure is read and
-# Named as such rather than counted against the app.
+# It is not a knob on windows-build: that workflow builds the artifact, and this one asks a question
+# about the artifact a person can download. It also does not touch release-verify, whose keyed drive
+# needs the fresh profile this check consumes.
+#
+# The verdict is about the window, not about voice. A build that reaches chat and then fails the
+# voice control is reported, with the check's own words, rather than counted against the window.
 on:
   workflow_dispatch:
     inputs:
@@ -18,6 +22,11 @@ on:
         description: 'Release tag to install, for example mute-v0.10.25'
         required: true
         type: string
+  # The prefix is what keeps this off the release build: `windows-build` runs on `mute-v*` and
+  # `verify/` does not match it, so one tag push checks the published release without rebuilding it.
+  push:
+    tags:
+      - 'verify/mute-v*'
 permissions:
   contents: read
 jobs:
@@ -29,11 +38,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Resolve the release tag
+        id: tag
         shell: pwsh
         run: |
-          $tag = '${{ inputs.tag }}'
+          $event = '${{ github.event_name }}'
+          $tag = if ($event -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' -replace '^verify/', '' }
           if (-not $tag) { throw 'No tag to install.' }
+          Write-Host "installing release $tag from a $event"
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # The artifact name comes from this step's output, not from `inputs`, which is empty on
+          # the tag push that actually starts this workflow.
+          "artifact=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Download the published installer
         shell: pwsh
         run: |
@@ -127,6 +142,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: no-key-open-${{ inputs.tag }}
+          name: no-key-open-${{ steps.tag.outputs.artifact }}
           path: ${{ runner.temp }}/first-run-voice
           if-no-files-found: warn
