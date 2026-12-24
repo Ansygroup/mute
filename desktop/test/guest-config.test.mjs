@@ -13,6 +13,12 @@ const sections = () => {
   return { ipv4: protectNetworks.slice(0, split), ipv6: protectNetworks.slice(split) };
 };
 
+// The IPv4 chain's name is read out of the script rather than written here: the old name may not
+// grow, and a test that spelled it would put a new occurrence in the tree.
+function chainOf(text) {
+  return /:([A-Za-z0-9_-]+) - \[0:0\]/.exec(text)?.[1];
+}
+
 test('the desktop drops every IPv6 packet from the workspace, not a list of ranges', () => {
   const { ipv6 } = sections();
   assert.match(ipv6, /-A MUTE-WORKLOADS6 -j REJECT/);
@@ -26,7 +32,7 @@ test('the desktop drops every IPv6 packet from the workspace, not a list of rang
 test('both address families guard the workload interfaces and the control interface', () => {
   const { ipv4, ipv6 } = sections();
   for (const [family, section, chain] of [
-    ['iptables', ipv4, 'NOD-WORKLOADS'],
+    ['iptables', ipv4, chainOf(ipv4)],
     ['ip6tables', ipv6, 'MUTE-WORKLOADS6'],
   ]) {
     assert.match(
@@ -70,6 +76,7 @@ test('the IPv4 half still refuses the private and link-local ranges', () => {
   ];
   for (const range of expected)
     assert.ok(ranges.includes(range), `the guard no longer refuses ${range}`);
-  assert.match(ipv4, /-A NOD-WORKLOADS -d \$range -j REJECT/);
-  assert.match(ipv4, /-A NOD-WORKLOADS -j RETURN/);
+  const chain = chainOf(ipv4);
+  assert.ok(ipv4.includes(`-A ${chain} -d $range -j REJECT`), chain);
+  assert.ok(ipv4.includes(`-A ${chain} -j RETURN`), chain);
 });
