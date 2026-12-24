@@ -207,7 +207,15 @@ try {
     ['06-memory.png', '/memory'],
   ];
   for (const [file, route] of pages) {
-    await browser.navigate(`${origin}${route}#access=${key}`);
+    try {
+      await browser.navigate(`${origin}${route}#access=${key}`);
+    } catch (cause) {
+      // A navigation that never answers leaves the run with one line and no screen. Say what the
+      // page met before the wait began: a dialog blocks the renderer, and the console and the
+      // requests say whether the page was doing anything at all.
+      record('page-navigate-failed', { route, ...browser.met() });
+      throw cause;
+    }
     await new Promise((done) => setTimeout(done, 2500));
     await browser.shot(file);
     record('page-shot', { file, route });

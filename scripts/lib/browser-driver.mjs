@@ -330,6 +330,18 @@ export async function openBrowser({
   // What the page said and asked for, so a screen that never appears reports why instead of only
   // That it did not. Every line is redacted as it is kept, and the report guard in each check
   // Refuses to write a report that still carries the access value.
+  // A JavaScript dialog blocks the renderer, and a blocked renderer answers nothing: Page.navigate
+  // and Runtime.evaluate both wait forever. The first-run-chat run on 2026-12-24 hung for 30 s at
+  // /memory, twice in a row on every branch, with no line saying a dialog was up. Answer it, and
+  // keep what it said, so a dialog is a recorded fact instead of a silent timeout.
+  const dialogs = [];
+  cdp.on('Page.javascriptDialogOpening', (params) => {
+    dialogs.push({
+      type: params.type,
+      message: redact(String(params.message ?? '')).slice(0, 200),
+    });
+    void send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+  });
   const spoken = [];
   const requests = new Map();
   const say = (line) => {
@@ -575,6 +587,7 @@ export async function openBrowser({
       step: await ask("document.querySelector('.ob')?.dataset.step ?? ''"),
       html: redact(String((await ask('document.body?.innerHTML ?? ""')) ?? '')).slice(0, 1200),
       console: spoken.slice(-25),
+      dialogs: dialogs.slice(-10),
       network: [...requests.values()].slice(-25).map((entry) => ({
         method: entry.method,
         url: redact(entry.url).slice(0, 200),
@@ -585,6 +598,9 @@ export async function openBrowser({
   }
 
   return {
+    // What the browser said on its own, without asking the page. A page that is not answering
+    // cannot be asked: every evaluate() in diagnostics() would wait its own 30 s first.
+    met: () => ({ dialogs: dialogs.slice(-10), console: spoken.slice(-25) }),
     async navigate(url) {
       await send('Page.navigate', { url });
       for (let attempt = 0; attempt < 150; attempt++) {
