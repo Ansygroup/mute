@@ -64,6 +64,8 @@ async function dom(t: test.TestContext) {
 const seam = {
   state: null,
   error: null,
+  attached: [],
+  attachScreen: async () => ({ artifactId: 'a1', name: 'screen.png' }),
   streams: {},
   send: async () => {},
   stop: async () => {},

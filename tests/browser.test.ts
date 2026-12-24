@@ -10761,7 +10761,7 @@ test(
     });
     try {
       await db.initializeDatabase();
-      await initializeThreads(db.pool);
+      await initializeThreads();
       // Typed exactly like the handoff helper above, payload required: an optional one makes
       // app.inject resolve to an overload whose return type carries no statusCode, and the
       // assertions below read it.
