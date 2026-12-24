@@ -57,7 +57,6 @@ const stage = async ({ signing, reject = false, includeRuntime = false } = {}) =
     staged,
     calls,
     directory,
-    staged: staged,
     files: () => readdir(join(directory, '0.11.0')),
     cleanup: () => rm(directory, { recursive: true, force: true }),
   };
