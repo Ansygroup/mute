@@ -428,3 +428,155 @@
   padding-top: var(--space-6);
   padding-bottom: var(--space-6);
 }
+
+/* The live panel's own parts: the one control, the picture when there is no stream,
+   and the two lines under it. The pane itself — the status line, the window, the
+   pointer — belongs to the frame's primitives.css, and is not repeated here. */
+
+/* The region is flush by the pane's own rule and the frame gives it no inset, so the
+   panel sets the one it needs: the status line and the screen sit inside the border. */
+.shell > .live > .live-machine {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+/* The pane is a column that fills the region: the screen takes the room that is left,
+   the status line and the promise keep theirs, so neither is pushed out of view. */
+.shell > .live > .live-machine > .live-pane {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The screen takes the room the region has left, and the picture fits inside it, so the
+   promise under it keeps its line instead of being pushed past the fold by a tall frame.
+   Twelve rem is the floor: the panel keeps its shape before the first frame arrives. */
+:is(.frame-page, .shell > .live) .live-machine .screen {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 12rem;
+  overflow: hidden;
+}
+
+:is(.frame-page, .shell > .live) .live-machine .screen .win {
+  height: 100%;
+}
+
+:is(.frame-page, .shell > .live) .live-machine .win-body {
+  min-height: 0;
+}
+
+:is(.frame-page, .shell > .live) .live-machine .win-body > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.live-said {
+  flex: none;
+}
+
+/* The one control the panel has, and the one place it may sit: the status line. */
+.live-action {
+  margin-left: auto;
+  flex: none;
+}
+
+.live-stop,
+.live-give-back {
+  height: var(--space-6);
+  padding-inline: var(--space-3);
+  border: var(--hairline-w) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: var(--type-12);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.live-stop:hover,
+.live-give-back:hover {
+  background: var(--surface-subtle);
+}
+
+.live-stop:disabled,
+.live-give-back:disabled {
+  color: var(--muted-foreground);
+  cursor: default;
+}
+
+.live-stop:focus-visible,
+.live-give-back:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The last picture the server took, when there is no live stream to draw. */
+.live-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+/* What the panel says when there is no screen to show yet: one sentence, where the
+   screen will be. */
+.live-empty {
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--muted-foreground);
+  font-size: var(--type-13);
+  text-align: center;
+}
+
+/* The promise the panel makes, and any answer the server gives back about a Stop.
+   In the region it sticks to the bottom of the scroll: a tall frame can scroll, but the
+   sentence that says whose mouse this is stays where it can be read. */
+.live-said {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: var(--type-12);
+}
+
+.shell > .live .live-said {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--space-2);
+  background: var(--canvas);
+}
+
+/* The live screen: the frames themselves, and the pointer Mute is moving on that
+   machine. Sized by the pane; the canvas keeps its own aspect from the frames. */
+.frame-live {
+  position: relative;
+  width: 100%;
+}
+
+.frame-live canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.frame-cursor {
+  position: absolute;
+  color: var(--foreground);
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45));
+  pointer-events: none;
+  transform: translate(-2px, -1px);
+}
+
+/* Read by a screen reader, never drawn. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

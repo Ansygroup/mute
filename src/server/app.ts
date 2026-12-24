@@ -33,6 +33,7 @@ import {
   port,
 } from './config.ts';
 import { events, refresh, type ServerEvent } from './events.ts';
+import { machineIdentity } from './machine.ts';
 import { transaction } from './transaction.ts';
 import { artifactView, localArtifacts, type ArtifactService } from './artifacts.ts';
 import {
@@ -1210,9 +1211,22 @@ export async function createApp(dependencies: AppDependencies = {}) {
       lastActivityAt: row.lastActivityAt,
     };
   }
+  // The open handoff, if the owner has the browser: the panel needs the turn to give it back.
+  async function openBrowserHandoff() {
+    const thread = await activeThread(pool);
+    const { rows } = await pool.query<{ id: string }>(
+      `SELECT u.id FROM turns u JOIN threads th ON th.id=u.thread_id AND th.owner_id=u.owner_id
+       WHERE u.owner_id=$1 AND u.thread_id=$2 AND th.archived_at IS NULL AND ${activeHandoffSql}
+       ORDER BY u.created_at DESC LIMIT 1`,
+      [ownerId, thread.id],
+    );
+    return rows[0] ? { turnId: rows[0].id } : null;
+  }
   app.get('/api/browser', async () => ({
     currentBrowser: (await readCurrentBrowser()) ?? null,
     live: liveBrowserEnabled(),
+    machine: machineIdentity(),
+    handoff: await openBrowserHandoff(),
   }));
   async function credentialEntryOpen(threadId: string, sessionId: string) {
     const latest = await pool.query(

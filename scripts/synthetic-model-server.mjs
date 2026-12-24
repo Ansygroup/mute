@@ -12,6 +12,11 @@ const port = Number(process.env.SYNTHETIC_MODEL_PORT ?? 4315);
 const reply = process.env.SYNTHETIC_MODEL_REPLY ?? 'Synthetic local reply: the first run works.';
 const model = process.env.SYNTHETIC_MODEL_ID ?? 'synthetic-local';
 const contextWindow = Number(process.env.SYNTHETIC_MODEL_CONTEXT ?? 65_536);
+// Counted, not assumed: the first-run-chat job's log once said "model live:false" and nobody could
+// tell whether the app had ever called this server. /health now answers with the counts, so the
+// acceptance records what the app actually did, and this file keeps a bounded line per request for
+// the evidence upload.
+const served = { models: 0, completions: 0 };
 
 function models() {
   return {
@@ -63,15 +68,19 @@ const server = createServer((request, response) => {
   const url = new URL(request.url ?? '/', 'http://127.0.0.1');
   if (url.pathname === '/health') {
     response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ ok: true, model }));
+    response.end(JSON.stringify({ ok: true, model, served }));
     return;
   }
   if (url.pathname.endsWith('/models')) {
+    served.models += 1;
+    console.log(`${new Date().toISOString()} models ${served.models}`);
     response.writeHead(200, { 'content-type': 'application/json' });
     response.end(JSON.stringify(models()));
     return;
   }
   if (url.pathname.endsWith('/chat/completions')) {
+    served.completions += 1;
+    console.log(`${new Date().toISOString()} completions ${served.completions}`);
     let body = '';
     request.on('data', (chunk) => (body += String(chunk)));
     request.on('end', () => {

@@ -101,6 +101,14 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     name: check-shard (${{ matrix.shard }}/3)
+    env:
+      # The workspace limits are a safety invariant, and tests/sandbox-limits.test.ts skips without
+      # bwrap - so on a runner without it this job reports a green that means the limits were never
+      # exercised. On a push to main the skip is not acceptable: this is the job where the limits are
+      # supposed to be real, so the step below installs bwrap, proves it can make a namespace, and
+      # only then does this variable turn a missing bwrap into a failure. A pull request keeps the
+      # skip, because a contributor's machine or fork without the package is not a red in our tree.
+      MUTE_REQUIRE_SANDBOX: ${{ github.event_name != 'pull_request' && '1' || '0' }}
     services:
       # Pulled from the public ECR mirror of the Docker official library, not from Docker Hub.
       # Anonymous Docker Hub pulls rate-limit (HTTP 429 from auth.docker.io), and when that
@@ -133,6 +141,17 @@ jobs:
         with:
           path: ${{ runner.temp }}/mute-voice-runtime
           key: voice-runtime-${{ runner.os }}-${{ hashFiles('scripts/onnx-runtime.mjs') }}
+      # bwrap is not in the runner image: the ubuntu-24.04 package list carries no bubblewrap, and
+      # the test would skip silently. Installing it is the cheap half; proving it can create a
+      # namespace is the half that matters, because a runner that refuses unprivileged user
+      # namespaces would fail every case for a reason that has nothing to do with the limits.
+      - name: The sandbox limits are required here, so bwrap must work here
+        if: github.event_name != 'pull_request'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          bwrap --dev-bind / / true || { echo "::error::bwrap cannot create a namespace on this runner, so the workspace limits cannot be exercised here"; exit 1; }
+          echo "bwrap $(bwrap --version) makes a namespace on this runner"
       - name: Tests with database (shard ${{ matrix.shard }} of 3)
         timeout-minutes: 20
         env:

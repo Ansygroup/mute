@@ -43,6 +43,13 @@ on:
       - 'Dockerfile.workspace'
       - 'package.json'
       - 'pnpm-lock.yaml'
+      # The container layer, and the cases that prove it: a change to either is what the isolation
+      # Step below exists to catch, and nothing else in CI runs those cases.
+      - 'src/providers/docker/**'
+      - 'src/shared/container-per-task.ts'
+      - 'src/shared/task-limits.ts'
+      - 'src/shared/tool-classification.ts'
+      - 'tests/container-per-task*'
       - '.github/workflows/first-run.yml'
 
 # `issues: write` is for the nightly-red step at the end of each job: a red end-to-end run has to
@@ -87,6 +94,14 @@ jobs:
           done
           grep -q 'is ready at' mute.log || { echo "::error::Mute did not report ready"; sed -E 's/#access=[^[:space:]]+/#access=REDACTED/g' mute.log | tail -n 80; exit 1; }
           docker compose ps
+      # The sandbox runs as the host process's uid, so a task's folders are writable by the user
+      # inside the container. That only works when the two are the same, and the runner's user is
+      # not the image's: print both here, where the image has just been built, so a run says which
+      # users it used whether the isolation tests pass or not.
+      - name: Say which user the runner and the workspace image use
+        run: |
+          echo "runner uid=$(id -u) gid=$(id -g)"
+          docker run --rm --entrypoint id mute-local-workspace
       # The two assertions `compose` made, here, where this job already has the same stack up
       # from the same command. On a pull request `compose` was a second runner slot, a second
       # pnpm install and a second queue wait to boot one more copy of this container and check
@@ -139,6 +154,35 @@ jobs:
           path: first-run-evidence/
           if-no-files-found: warn
           retention-days: 14
+      # The container-per-task promise - one task cannot see another - has seven cases in
+      # tests/container-per-task-docker.test.ts, and they skip unless MUTE_DOCKER_TESTS=1. No job set
+      # it, so the promise was verified nowhere automatically. They run here because this job has
+      # already built the workspace image and brought up the network and the tools volume the cases
+      # attach to, and because this job runs on every pull request that touches src/**.
+      #
+      # Last, after the acceptance run has finished, because the sweep case removes every labelled
+      # task container with maxAgeMs 0 - that is what the production sweep does - and the first-run
+      # app holds one while it is driving a turn. Ordering, not coupling: run it while something else
+      # is using a task container and it kills that task and fails for a reason that has nothing to
+      # do with isolation.
+      - name: The isolation cases, last, on the stack this job already booted
+        env:
+          MUTE_DOCKER_TESTS: '1'
+          # A shared runner is slower than the owner's machine; the test's budget reads this.
+          CI_TIMEOUT_MULT: '3'
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-timeout=180000 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination=docker-results.tap \
+            tests/container-per-task-docker.test.ts
+          # A skip is not a pass. The cases skip themselves when MUTE_DOCKER_TESTS is unset or the
+          # daemon is missing, and a job that reported that as green is how this suite went all
+          # night without running. Seven pass and zero skipped, or this job is red.
+          passed=$(sed -n 's/^# pass //p' docker-results.tap | awk '{ total += $1 } END { print total + 0 }')
+          skipped=$(sed -n 's/^# skipped //p' docker-results.tap | awk '{ total += $1 } END { print total + 0 }')
+          echo "isolation cases: $passed passed, $skipped skipped"
+          test "$skipped" = "0" || { echo "::error::$skipped isolation cases skipped: a skip here proves nothing about isolation"; exit 1; }
+          test "$passed" = "7" || { echo "::error::$passed of the 7 isolation cases passed"; exit 1; }
       - name: Stop and remove
         if: always()
         run: docker compose down -v

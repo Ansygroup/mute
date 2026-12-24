@@ -22,11 +22,26 @@ const expected = process.env.SYNTHETIC_MODEL_REPLY ?? 'Synthetic local reply: th
 // Two ways to run this: against the stub, whose sentence is known in advance, and against a real
 // Provider on a registered key, whose words are not. The live run is the number that matters for
 // Speed, so it names the provider and the model it measured beside the number.
+// A mode, not a probe. This is the run this script was asked to make, not a reading of the app or
+// of the model: the chat job never sets FIRST_RUN_LIVE, so `live:false` is what every run of that
+// job records, and on 2026-12-23 it was read as "the synthetic model was not reachable". The counts
+// from the stub below are what answer that question.
 const live = process.env.FIRST_RUN_LIVE === '1';
 const provider = process.env.FIRST_RUN_PROVIDER ?? 'synthetic';
 const model = process.env.FIRST_RUN_MODEL ?? 'synthetic-local';
 
 const key = accessKeyFrom(logPath);
+// What the stub has served so far, or undefined when it is not running in this job. The stub counts
+// its own requests, so "the app called the model" is measured rather than inferred from a bubble.
+const stubServed = async () => {
+  const port = process.env.SYNTHETIC_MODEL_PORT ?? '4315';
+  try {
+    const answer = await fetch(`http://127.0.0.1:${port}/health`);
+    return await answer.json();
+  } catch {
+    return undefined;
+  }
+};
 const { redact, carries, encoded } = redactor(key);
 
 mkdirSync(outDir, { recursive: true });
@@ -150,7 +165,15 @@ try {
   const assistantBefore = live
     ? await browser.evaluate("document.querySelectorAll('.message-assistant').length")
     : 0;
-  record('model', { live, provider, model, assistantBefore });
+  const stubBefore = await stubServed();
+  record('model', {
+    mode: live ? 'live' : 'stub',
+    live,
+    provider,
+    model,
+    assistantBefore,
+    stubBefore: stubBefore?.served,
+  });
 
   let sample = null;
   while (Date.now() < deadline) {
@@ -205,6 +228,8 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 
+  const stubAfter = await stubServed();
+  record('stub', { before: stubBefore?.served, after: stubAfter?.served });
   record('reply-timeline', {
     firstSeenMs: firstSeenAt,
     settledMs: settledAt,
@@ -214,7 +239,7 @@ try {
   });
   if (settledAt === null)
     throw new Error(
-      `the reply never settled as a visible bubble: ${JSON.stringify(timeline).slice(0, 600)}`,
+      `the reply never settled as a visible bubble (stub served ${JSON.stringify(stubAfter?.served ?? 'nothing')}): ${JSON.stringify(timeline).slice(0, 600)}`,
     );
   record('reply-visible', {
     replyVisible: true,

@@ -1486,20 +1486,6 @@ input[type='range']:disabled {
   padding: 32px 16px;
   gap: 18px;
 }
-.welcome-glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-full);
-  background: var(--gray-20);
-  color: var(--muted-foreground);
-}
-.welcome-glyph svg {
-  width: 20px;
-  height: 20px;
-}
 .welcome h2 {
   font-size: 26px;
   font-weight: 600;
@@ -2227,11 +2213,6 @@ h3 {
 .conversation-brand-glyph svg {
   width: 100%;
   height: 100%;
-}
-.conversation-brand-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.2px;
 }
 .conversation-body {
   display: flex;

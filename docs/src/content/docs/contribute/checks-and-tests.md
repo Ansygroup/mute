@@ -7,6 +7,15 @@ sidebar:
 
 Choose checks that match the files and behavior you change. This page explains the available commands, Git hooks, test policy, and CI checks.
 
+## A check that fails here and passes in CI
+
+Two differences between a sandbox and CI explain most of that, and neither is the change you are checking:
+
+- **The Node version.** The image ships Node 22.24.0 and CI runs 24.22.3. On 22, thirteen tests in `tests/accounts.test.ts` fail; on 24, the same tree with the same database passes all 226. Measured both ways on `main` at `be635ac7`.
+- **One core and 2 GiB.** `pnpm test` starts a server per test file and runs the files in parallel, which exhausts the box before it runs out of tests. Use `--test-concurrency=1`, as CI does.
+
+`scripts/sandbox-setup.sh` puts the Node CI runs on the path and `scripts/sandbox-check.sh` uses it, so a red from either script is worth reading. See [Check a patch in a sandbox](#check-a-patch-in-a-sandbox) for the commands.
+
 ## Choose the checks
 
 Start with focused checks. Run broader checks only when the change affects shared behavior or the focused checks cannot verify it.
@@ -223,11 +232,56 @@ pnpm exec tsx scripts/eval-rtk.ts --smoke
 
 To compare with an image built without RTK, run `--phase baseline --baseline <commit> --image <baseline-image>` with the same case version and repetition count. Then run `node scripts/eval-rtk-report.mjs` for the chart and summary.
 
+## Check a patch in a sandbox
+
+A task sandbox is a small container with no Docker daemon, and its `/workspace` is a network volume rather than a disk. Installing the tree there takes long enough to be killed partway through, which leaves a half-written `node_modules` whose links point at a path from an earlier container. That failure reads like a broken dependency: `main917/node_modules/vite` pointing at `/workspace/mainsrc/node_modules/vite`, a directory that does not exist. On local disk the same 1,353 packages install in about twenty seconds.
+
+Two scripts use that:
+
+```sh title="Terminal"
+# A working copy in ~/mute with the Node, pnpm and PostgreSQL versions CI uses.
+scripts/sandbox-setup.sh
+
+# Or a tree you already have, including a patch that is not committed.
+scripts/sandbox-setup.sh --from /workspace/mainsrc --dir ~/mute
+
+# The checks CI runs, plus the test files you touched.
+cd ~/mute && scripts/sandbox-check.sh --db tests/approvals.test.ts
+```
+
+The first script installs Node 24.22.3, the pnpm the repository declares, the dependencies on local disk, and PostgreSQL 17.12.0 from the repository's own pinned build. The second runs the repository's own check scripts rather than a copy of them, so a pass here is the check CI runs. `--db` starts a disposable PostgreSQL and exports `TEST_DATABASE_URL`; it lives for that one command, because the sandbox stops background processes when a command returns. The suite does not fit in one command. A sandbox kills a command at about two minutes, so `--suite` records each test file as it finishes and the next call continues from the record:
+
+```sh title="Terminal"
+scripts/sandbox-check.sh --suite --shard 1/3 --db --no-typecheck
+# run the same command again until it says the shard is complete
+```
+
+The shards are the split CI uses, so three shards cover the suite in fifteen to twenty calls. `--from-file list.txt` runs the files you list instead, one path per line, and `--state path` keeps the record somewhere other than the cache. The exit code says which: `0` green so far, `1` a file failed, `3` not finished, run it again.
+
+### What a sandbox can verify
+
+Measured on the sandbox image, one CPU and 2 GiB, main at `be635ac7`:
+
+| Check          | How                                                                    | Time                      |
+| -------------- | ---------------------------------------------------------------------- | ------------------------- |
+| Install        | `pnpm install --frozen-lockfile` on local disk                         | 21s, 1.2 GB               |
+| Types          | `pnpm run typecheck`, the same `bun check --no-script` CI runs         | 5s                        |
+| Lint           | `pnpm run lint`: Oxlint, import boundaries, capability catalog, skills | 14s                       |
+| Format         | `pnpm run format:check`, against a base commit                         | 2s                        |
+| App connectors | `pnpm run check:apps`                                                  | 3s                        |
+| Test files     | `tsx --test --test-concurrency=1`                                      | 4-40s a file, an hour all |
+
+What it cannot verify: the desktop package, which needs Electron, a display and its own install; the live browser tests, which need a browser daemon and run one file at a time in their own job; the Windows and macOS jobs; and the pull request evidence gate, which reads the pull request body.
+
+### What a local red can mean
+
+The Node version and the parallel runner are the two differences from CI worth knowing before you chase a failure; both are at the top of this page. The third is the database: a file that reads `TEST_DATABASE_URL` fails or skips depending on the file, and CI never sees that case because CI always has one. `--db` gives you one.
+
 ## What CI checks
 
 Mute runs `check.yml` (`fast`, `check-shard`, `check`, `first-run`, `acceptance`, `first-run-chat`, `check-live`, `check-voice`, `audio`, and `compose` on `main` only), `gates.yml` (`gates`, which re-runs when a pull request body is edited), and `format.yml` (`format`, which also runs the capability catalogue check). It has no check-selection step and no required **Checks, tests and build** result, so the selection rules and merge queue behaviour below describe upstream and are not configured here.
 
-The end-to-end jobs, `first-run` with `first-run-chat`, `audio`, `acceptance` and `compose`, do not run on a push to `main`. They run on a nightly at 02:17 UTC on the merged tree, and on dispatch when a risky merge should be checked without waiting for the morning. A red nightly opens an issue labelled `nightly-red`, one per job, carrying the run, the failing job and the commit, and the next green nightly comments on it and closes it. That issue is the record, because nothing is awake at 04:17 to read a run summary.
+The end-to-end jobs, `first-run` with `first-run-chat`, `audio`, `acceptance`, `compose` and `live turn`, do not run on a push to `main`. They run on a nightly at 02:17 UTC on the merged tree, and on dispatch when a risky merge should be checked without waiting for the morning. A red nightly opens an issue labelled `nightly-red`, one per job, carrying the run, the failing job and the commit, and the next green nightly comments on it and closes it. That issue is the record, because nothing is awake at 04:17 to read a run summary. `live turn` joined them on 2026-12-23: it measured on every merge until then and was red on all of them, which teaches people to ignore red.
 
 CI reads the changed files on pull requests, merge queue checks and pushes to `main`. Formatting, CI selection tests and secret scanning always run. Formatting checks changed files. A change to formatter settings or root dependencies checks all files. The run summary lists the selected checks and the number of integration test files.
 

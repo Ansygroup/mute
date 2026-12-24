@@ -18,7 +18,7 @@ import {
   type TaskContainers,
 } from '../src/providers/docker/task-containers.ts';
 import { containerWorkspace, taskContainerAdapters } from '../src/providers/docker/adapters.ts';
-import { taskContainerPlan } from '../src/shared/container-per-task.ts';
+import { containerUser, taskContainerPlan } from '../src/shared/container-per-task.ts';
 import { taskLimits } from '../src/shared/task-limits.ts';
 
 const root = '/data/workspaces';
@@ -143,6 +143,11 @@ test('container per task wiring: a task exec lands in its own container, not the
   assert.ok(args.includes(fake.plan.name));
   assert.ok(!args.includes('mute-workspace'));
   assert.equal(args[args.indexOf('--workdir') + 1], '/workspace/thread-1/tasks/task-1');
+  // The exec has to run as the user the container was created as. An exec as a different user
+  // cannot write the folders the server made for this task, which is how a green suite of reads
+  // hid a sandbox that could not write at all.
+  assert.equal(args[args.indexOf('--user') + 1], containerUser());
+  assert.equal(fake.plan.user, containerUser());
 });
 
 test('container per task wiring: a declared seconds limit travels with the exec request', async () => {
@@ -229,6 +234,10 @@ test('container per task wiring: with no task containers the session keeps the s
   assert.equal(session.endTask, undefined);
   await session.exec('true');
   assert.ok(spawn.calls.at(-1)?.includes('mute-workspace'));
+  // The shared container runs as the image's user, so its exec does too: taking the host's uid
+  // here would leave the owner unable to write the tools volume the image owns.
+  const shared = spawn.calls.at(-1) ?? [];
+  assert.equal(shared[shared.indexOf('--user') + 1], 'node');
 });
 
 test('container per task wiring: ending a task removes its container and refuses more work', async () => {

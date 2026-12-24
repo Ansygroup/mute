@@ -14,6 +14,8 @@ export interface TaskContainerInput {
   image: string;
   toolsVolume: string;
   networkName: string;
+  /** The uid:gid to run as; the host process's own unless a caller says otherwise. */
+  user?: string;
   now: number;
 }
 
@@ -42,10 +44,25 @@ export interface TaskContainerPlan {
 }
 
 const identifier = /^[a-zA-Z0-9_-]{1,100}$/;
-const containerUser = 'node';
+// The image's node user, for the platforms where the host has no uid to give (Windows).
+const fallbackContainerUser = '1000:1000';
 const taskHome = '/home/task';
 const toolsHome = '/home/node';
 const taskPath = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+
+/**
+ * The uid and gid a task container runs as: the host process's own.
+ *
+ * The task folder and the task home are host folders bind-mounted in, created by this process with
+ * mode 0700. A fixed image user only lines up with them when the host process happens to be uid
+ * 1000; on any other host the container cannot enter the folder it was given, and every command a
+ * task runs fails. Running as the host uid is what makes the mount writable wherever Mute runs.
+ */
+export function containerUser(): string {
+  const uid = process.getuid?.();
+  const gid = process.getgid?.();
+  return uid === undefined || gid === undefined ? fallbackContainerUser : `${uid}:${gid}`;
+}
 
 export function taskContainerName(threadId: string, taskId: string): string {
   if (!identifier.test(threadId)) throw new Error('Invalid thread identifier.');
@@ -157,6 +174,7 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     options: 'tmpfs-size=16777216',
   });
 
+  const user = input.user ?? containerUser();
   const key = limitsKey(input.limits);
   const labels: Record<string, string> = {
     'mute.task': input.taskId,
@@ -199,7 +217,7 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     '--cpus',
     '2',
     '--user',
-    containerUser,
+    user,
     '--network',
     input.limits.network ? input.networkName : 'none',
     ...mounts.flatMap(mountArguments),
@@ -216,7 +234,7 @@ export function taskContainerPlan(input: TaskContainerInput): TaskContainerPlan 
     ...(input.limits.network && { networkName: input.networkName }),
     workdir: taskInside,
     readOnlyRoot: true,
-    user: containerUser,
+    user,
     mounts,
     create: [
       paths.sharedRoot,

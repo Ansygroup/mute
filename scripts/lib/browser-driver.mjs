@@ -116,7 +116,11 @@ class Cdp {
       setTimeout(() => {
         if (!this.#pending.has(id)) return;
         this.#pending.delete(id);
-        reject(new Error(`${method} timed out`));
+        // Which route, not just which method: a run that hangs on /memory and a run that hangs on
+        // /settings are different bugs, and the log used to say only "Page.navigate timed out".
+        // The fragment and query are dropped because the app's access key travels in the fragment.
+        const route = typeof params?.url === 'string' ? params.url.replace(/[?#].*$/, '') : '';
+        reject(new Error(`${method} timed out${route ? ` for ${route}` : ''}`));
       }, 30_000);
     });
   }

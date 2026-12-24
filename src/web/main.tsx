@@ -1,5 +1,6 @@
 import { App } from './app';
 import { AppRoot } from './components/app-boundary';
+import { OwnChromeContext } from './components/screen-chrome';
 import { initializeTheme } from './lib/theme';
 import { initializeFocusVisibility } from './lib/focus';
 import { claimAccess, sessionStore } from './lib/session';
@@ -101,8 +102,19 @@ export function subscribeAppEventsForHost(handlers: {
   return subscribeAppEvents(undefined, handlers);
 }
 
-export function WebApp() {
-  return <AppRoot>{(sessionState) => <App sessionState={sessionState} />}</AppRoot>;
+/* `ownChrome` says whether the caller draws chrome around this app. The default keeps the
+   app's own headers, which is what it drew as the whole surface. A composition root that
+   draws its own says so, and the screens inside stop drawing the second copy. */
+export function WebApp({ ownChrome = true }: { ownChrome?: boolean } = {}) {
+  return (
+    <AppRoot>
+      {(sessionState) => (
+        <OwnChromeContext.Provider value={ownChrome}>
+          <App sessionState={sessionState} />
+        </OwnChromeContext.Provider>
+      )}
+    </AppRoot>
+  );
 }
 
 /* What the layer starts, and the one thing a caller may wait for: the access claim. It is a
