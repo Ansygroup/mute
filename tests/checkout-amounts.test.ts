@@ -41,7 +41,7 @@ test('a fill with no total on either side is allowed', () => {
 test('a submission with no total on either side refuses', () => {
   // The page said nothing and this step pays: a total in a frame, a canvas, a shadow root or an
   // image reads exactly like a page with no price, and the owner must not be filled against it.
-  assert.deepEqual(verdict(read(), read(), true), { allow: false, code: 'browser_card_unread' });
+  assert.deepEqual(verdict(read(), read(), true), { allow: false, code: 'browser_card_no_total' });
 });
 
 test('readable with a total that agrees allows the fill', () => {

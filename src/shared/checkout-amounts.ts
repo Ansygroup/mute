@@ -9,7 +9,8 @@
 export type CheckoutRead = { readable: boolean; amounts: ReadonlyMap<string, number> };
 
 export type AmountVerdict =
-  { allow: true } | { allow: false; code: 'browser_card_unread' | 'browser_card_total' };
+  | { allow: true }
+  | { allow: false; code: 'browser_card_unread' | 'browser_card_no_total' | 'browser_card_total' };
 
 export function checkoutAmountsVerdict(input: {
   /** The document the card was prepared against. */
@@ -35,11 +36,13 @@ export function checkoutAmountsVerdict(input: {
     return { allow: false, code: 'browser_card_unread' };
   /*
    * Nothing on either side. A fill is allowed, because a form with no price on it is a form to fill.
-   * A submission is not: from the owner's side "the page charges nothing" and "Mute could not read
-   * what the page charges" are the same fact, and the second one must never be filled.
+   * A submission is not: "the page charges nothing" and "Mute could not read what the page charges"
+   * are the same fact to the owner, and the second one must never be filled. They are not the same
+   * fact to whoever reads the refusal, so this one has its own code and its own sentence: the text
+   * was read, and there was no total in it.
    */
   if (!input.approved.amounts.size && !input.current.amounts.size)
-    return input.submits ? { allow: false, code: 'browser_card_unread' } : { allow: true };
+    return input.submits ? { allow: false, code: 'browser_card_no_total' } : { allow: true };
   // A total that appeared or vanished is exactly the change this guard exists to catch.
   if (!input.approved.amounts.size || !input.current.amounts.size)
     return { allow: false, code: 'browser_card_total' };

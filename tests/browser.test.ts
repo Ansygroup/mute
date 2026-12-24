@@ -3857,7 +3857,12 @@ describe('native browser controls', { concurrency: 3 }, () => {
           response.end(shadowImage);
           return;
         }
-        response.setHeader('content-type', 'text/html');
+        /*
+         * The charset is part of the fixture, not decoration: with a bare text/html the page is
+         * decoded as windows-1252, the euro sign arrives as mojibake, and a total of €49.90 stops
+         * being a currency amount at all. The guard then refuses a page whose text it read perfectly.
+         */
+        response.setHeader('content-type', 'text/html; charset=utf-8');
         if (request.url?.startsWith('/record')) {
           hits.push(new URL(request.url, 'http://fixture').searchParams.get('value') ?? '');
           response.end();
