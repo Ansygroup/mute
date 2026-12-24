@@ -90,6 +90,12 @@ export function createTrust(options: {
          * record holds both when the owner asks what happened.
          */
         irreversible?: true;
+        /*
+         * The judge's reading, when it had one. The floor turns the answer into a question, and the
+         * reading still travels with it: what the owner said and what would run is the record he
+         * will ask for afterwards.
+         */
+        basis?: TrustBasis;
         chatRevision?: string;
         instructionChange?: InstructionChange;
         instructionRevision: InstructionRevision;
@@ -371,6 +377,7 @@ export function createTrust(options: {
           confirm: true,
           reason: 'irreversible',
           irreversible: true,
+          basis,
           ...revision,
           ...instructionChange,
         };

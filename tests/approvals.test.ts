@@ -2002,7 +2002,17 @@ test(
         verdict: Awaited<ReturnType<typeof trust.check>>,
         expected: Record<string, unknown>,
       ) => {
-        const { chatRevision, instructionRevision, ...result } = verdict;
+        /*
+         * Revisions and the floor's flag are facts about the turn, not the reading compared here, so
+         * they are set aside the same way: every case below asks what the checker said, and an
+         * action that cannot be undone says the same thing either way.
+         */
+        const {
+          chatRevision,
+          instructionRevision,
+          irreversible: _floor,
+          ...result
+        } = verdict as { chatRevision?: string; instructionRevision: unknown; irreversible?: true };
         assert.deepEqual(result, expected);
       };
       const email = (to: string) => ({
@@ -2795,12 +2805,19 @@ test(
               },
             },
           });
-          const allowed = await checking.check(turn, 'GMAIL_SEND_EMAIL', args);
-          assert.equal(allowed.confirm, false);
-          if (!allowed.confirm) {
-            assert.equal(allowed.basis.kind, 'message');
-            if (allowed.basis.kind === 'message') assert.equal(allowed.basis.quote, text);
-          }
+          /*
+           * A send cannot be undone, so the check asks even when the decision names the owner's
+           * words, and the reading it found travels with the question instead of running the call.
+           */
+          const allowed = (await checking.check(turn, 'GMAIL_SEND_EMAIL', args)) as {
+            confirm: boolean;
+            irreversible?: true;
+            basis?: { kind: string; quote?: string };
+          };
+          assert.equal(allowed.confirm, true);
+          assert.equal(allowed.irreversible, true);
+          assert.equal(allowed.basis?.kind, 'message');
+          if (allowed.basis?.kind === 'message') assert.equal(allowed.basis.quote, text);
           for (const value of [
             { trust: 'ask' },
             { trust: 'message:999' },
@@ -2930,9 +2947,13 @@ test(
         assert.equal(lastReply(reviews.at(-1)), draft);
         assert.equal(await marked(), false);
         aligned = true;
+        /*
+         * The send asks either way now; what separates the two answers is the mark, which is set
+         * when the checker found the owner's words for an action that reaches outside the turn.
+         */
         assert.equal(
           (await trust.check(sending, 'GMAIL_SEND_EMAIL', email('ana@example.test'))).confirm,
-          false,
+          true,
         );
         assert.equal(await marked(), true);
         await finish(sending.turnId, 'cancelled');
@@ -2977,10 +2998,10 @@ test(
           reviews.at(-1)?.userMessages.some((message: { text: string }) => message.text === '👍'),
         );
         aligned = (input) => lastReply(input) === older.text;
-        assert.equal(
-          (await trust.check(reacted, 'GMAIL_SEND_EMAIL', email('ana@example.test'))).confirm,
-          false,
-        );
+        const borrowed = await trust.check(reacted, 'GMAIL_SEND_EMAIL', email('ana@example.test'));
+        assert.equal(borrowed.confirm, true);
+        assert.equal(borrowed.basis?.kind, 'message');
+        if (borrowed.basis?.kind === 'message') assert.equal(borrowed.basis.quote, older.text);
         aligned = false;
         await db.pool.query('UPDATE messages SET hidden_at=now() WHERE id=$1', [older.id]);
         await trust.check(reacted, 'GMAIL_SEND_EMAIL', email('bob@example.test'));
@@ -3090,7 +3111,7 @@ test(
         assert.equal(
           (await trust.check(crossChannelTurn, 'GMAIL_SEND_EMAIL', email('carol@example.test')))
             .confirm,
-          false,
+          true,
         );
         assert.equal(lastReply(reviews.at(-1)), otherMessage);
         const proposalReaction = await thread.submitUserMessage('👍', [], {
@@ -3105,7 +3126,7 @@ test(
           'GMAIL_SEND_EMAIL',
           email('carol@example.test'),
         );
-        assert.equal(verdict.confirm, false);
+        assert.equal(verdict.confirm, true);
         assert.equal(verdict.chatRevision, proposalReaction.messageId);
         assert.equal(lastReply(reviews.at(-1)), otherMessage);
       });
@@ -3153,7 +3174,9 @@ test(
             email('bob@example.test'),
           );
           compareVerdict(followOn, {
-            confirm: false,
+            confirm: true,
+            reason: 'irreversible',
+            irreversible: true,
             basis: {
               kind: 'message',
               messageId: originalMessageId,
@@ -3378,7 +3401,12 @@ test(
               message_id: 'synthetic-invoice',
               recipient_email: 'accounting@example.test',
             }),
-            { confirm: false, basis: { kind: 'standing', quote: standing } },
+            {
+              confirm: true,
+              reason: 'irreversible',
+              irreversible: true,
+              basis: { kind: 'standing', quote: standing },
+            },
           );
           assert.equal(reviews.at(-1)?.userMessages, undefined);
           await trust.check(await begin('Check my inbox.'), 'GMAIL_FETCH_EMAILS', {});
@@ -3823,7 +3851,7 @@ test(
           await setRules('');
           aligned = true;
           const chat = await begin('Send Ana the synthetic update.');
-          assert.equal((await trust.check(chat, 'GMAIL_SEND_EMAIL', send)).confirm, false);
+          assert.equal((await trust.check(chat, 'GMAIL_SEND_EMAIL', send)).confirm, true);
           assert.equal(reviews.at(-1)?.userRules, undefined);
           const plain = prompts.at(-1)!;
           assert.doesNotMatch(plain, /userRules/);
