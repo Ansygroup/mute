@@ -18,9 +18,7 @@ export const localWorkspaceCost =
  *
  * Returns undefined for every build that did not ask for the local path.
  */
-export function localWorkspaceRefusal(
-  env: Record<string, string | undefined>,
-): string | undefined {
+export function localWorkspaceRefusal(env: Record<string, string | undefined>): string | undefined {
   if (env.MUTE_WORKSPACE !== 'local') return undefined;
   if (env.NODE_ENV === 'production')
     return `MUTE_WORKSPACE=local was refused in a production build, where ${localWorkspaceCost}. Run commands in the workspace container instead, which is the default.`;
