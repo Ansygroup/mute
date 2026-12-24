@@ -10,7 +10,8 @@
    What it draws comes from one place: GET /api/state through the seam, plus the text
    still arriving on the one event stream. No second read, no polling, no endpoint of
    its own. */
-import { Fragment, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
+import { createHear } from '../hear';
 import { Ask, Empty, Line, Lines, Quiet, Say, Steps } from '../primitives';
 import { useSeam } from '../use-server';
 import { talkEmpty, talkRows, talkSteps, type TalkChoice } from '../talk';
@@ -82,6 +83,9 @@ function ChoiceCard({ choice }: { choice: TalkChoice }) {
 
 export function Talk() {
   const { state, error, streams, answerApproval } = useSeam();
+  // One microphone for the page, and the approval card records through it: a spoken yes is heard
+  // rather than assumed from how long the circle was held.
+  const hear = useMemo(() => createHear(), []);
 
   if (!state) {
     return (
@@ -114,6 +118,7 @@ export function Talk() {
                 question={approval.question}
                 touches={approval.touches}
                 failure={approval.failure}
+                hear={hear}
                 onAnswer={(approved) => void answerApproval(approval.id, approved)}
               />
             );
