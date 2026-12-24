@@ -48,7 +48,7 @@ test('a scan finds the shape in a throwaway repository and skips the rule files'
   execFileSync('git', ['add', '-A'], { cwd: root });
   const found = scan({ root });
   assert.deepEqual(
-    found.occurrences.map((item) => [item.path, item.line]),
+    found.occurrences.map((item: { path: string; line: number }) => [item.path, item.line]),
     [['message.mjs', 1]],
   );
 });
