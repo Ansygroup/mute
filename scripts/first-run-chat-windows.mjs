@@ -96,6 +96,13 @@ function fail(reason) {
   } catch {
     // The folder may be unwritable; the line above still reached the job log.
   }
+  // The app's own log, in the artifact rather than only in a job log: the first question about a
+  // slow start is which part was slow, and only the app records that.
+  try {
+    writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+  } catch {
+    // Same as above.
+  }
   if (stderr.length) say(`app stderr: ${stderr.join('').slice(0, 800)}`);
   try {
     app.kill('SIGKILL');
@@ -796,6 +803,11 @@ try {
     receipt.warm = await warmStart();
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
     writeFileSync(path.join(outDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`);
+    try {
+      writeFileSync(path.join(outDir, 'app-log.txt'), appLogText());
+    } catch {
+      // The receipt is the deliverable; the log is the explanation.
+    }
     say(
       `receipt: cold ${receipt.cold.spawnToDebugPortMs ?? '?'}ms to a window, ${
         receipt.cold.runtimePreparedMs ?? '?'
