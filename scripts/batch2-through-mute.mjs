@@ -19,7 +19,7 @@
 //   BATCH2_OUT           default batch2-evidence
 //   BATCH2_MINUTES       how long the task may take, default 45
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const base = (process.env.MUTE_BASE ?? 'http://127.0.0.1:4310').replace(/\/$/, '');
@@ -28,8 +28,42 @@ const dataRoot = resolve(process.env.MUTE_DATA_ROOT ?? '.local');
 const out = resolve(process.env.BATCH2_OUT ?? 'batch2-evidence');
 const limitMs = Number(process.env.BATCH2_MINUTES ?? 45) * 60_000;
 
+// The clone is written by the workspace container, which runs as uid 1000. On a runner this script
+// runs as uid 1001, so git refuses the tree as "dubious ownership" unless it is told otherwise, and
+// the counter shells out to git. One environment for every child this script starts.
+const gitEnv = {
+  ...process.env,
+  GIT_CONFIG_COUNT: '1',
+  GIT_CONFIG_KEY_0: 'safe.directory',
+  GIT_CONFIG_VALUE_0: '*',
+};
+
+const host = resolve(process.cwd());
+
+/**
+ * Put the host's own counters into the tree before measuring it.
+ *
+ * The clone is the model's working copy, so it holds the model's copy of the instrument: measuring
+ * with it lets a change to `scripts/nod-sweep.mjs` decide the number that judges the change. The two
+ * scripts are copied in from the checkout this driver runs in, every time, so what measures is never
+ * what is being measured. The allowlist beside them is not copied - lowering its entries is part of
+ * the task, and the ceiling is supposed to read the model's.
+ */
+function installCounters(root) {
+  if (resolve(root) === host) return 'host tree: nothing to copy';
+  const to = join(root, 'scripts');
+  mkdirSync(to, { recursive: true });
+  for (const name of ['nod-sweep.mjs', 'old-name-ceiling.mjs']) {
+    const from = join(host, 'scripts', name);
+    if (!existsSync(from)) throw new Error(`the host has no scripts/${name} to measure with`);
+    copyFileSync(from, join(to, name));
+  }
+  return 'host counters copied into the tree';
+}
+
 /** The number `scripts/nod-sweep.mjs` prints first, run in `root`. */
 function count(root) {
+  installCounters(root);
   const text = execFileSync(process.execPath, ['scripts/nod-sweep.mjs'], {
     cwd: root,
     encoding: 'utf8',
@@ -43,6 +77,7 @@ function count(root) {
 /** The ceiling gate's report and whether it accepted this tree. */
 function ceiling(root) {
   try {
+    installCounters(root);
     const text = execFileSync(process.execPath, ['scripts/old-name-ceiling.mjs'], {
       cwd: root,
       encoding: 'utf8',
@@ -119,16 +154,6 @@ if (!token) {
 }
 
 const headers = { authorization: `Bearer ${token}` };
-
-// The clone is written by the workspace container, which runs as uid 1000. On a runner this script
-// runs as uid 1001, so git refuses the tree as "dubious ownership" unless it is told otherwise, and
-// the counter shells out to git. One environment for every child this script starts.
-const gitEnv = {
-  ...process.env,
-  GIT_CONFIG_COUNT: '1',
-  GIT_CONFIG_KEY_0: 'safe.directory',
-  GIT_CONFIG_VALUE_0: '*',
-};
 
 async function json(path, init = {}) {
   const response = await fetch(`${base}${path}`, {
