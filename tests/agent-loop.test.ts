@@ -8,6 +8,7 @@ import { createAgentSession } from '@earendil-works/pi-coding-agent';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux';
 import type { RuntimeContext } from '../src/ports/agent.ts';
+import type { ExecutionEvent } from '../src/shared/execution.ts';
 import { createPiAgent } from '../src/providers/pi/index.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
 import { spawn } from 'node:child_process';
@@ -294,5 +295,105 @@ test('a task is charged for the cache reads its calls report', async (t) => {
     toolResults()[1]!,
     /This task has used 130,015 of its 250,000 tokens/,
     'the ceiling must count the cache reads the call reported, not only input and output',
+  );
+});
+
+test('a browser visit is never published as the app a call ran in', async (t) => {
+  /*
+   * The browser is exposed to the model as `nod_browser`, so a call to `browser` would be refused
+   * as unknown and this test would pass while running nothing. The two opens below are asserted to
+   * have reached the browser for that reason.
+   *
+   * A visit is where the browser last was, not where the call happened, so it must not reach the
+   * app field: the field names an app the call ran in, and a reader who finds a host there is being
+   * told the page. Two calls, because the second one's event is where a visit recorded by the first
+   * would surface.
+   */
+  const directory = await mkdtemp(join(tmpdir(), 'nod-visit-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const acted: string[] = [];
+  const carried: ExecutionEvent[] = [];
+  const pages: string[] = [];
+  const rounds: Round[] = [
+    // The browser is a heavy tool, so the model loads it first: without this round the calls
+    // Below are refused as unknown and the test passes without running anything.
+    { tool: { name: 'mute_tool_search', arguments: { query: 'browser' } } },
+    {
+      tool: {
+        name: 'nod_browser',
+        arguments: { action: 'open', url: 'https://www.example.com/first' },
+      },
+    },
+    {
+      tool: {
+        name: 'nod_browser',
+        arguments: { action: 'open', url: 'https://www.example.com/second' },
+      },
+    },
+    { text: 'Both pages are open.' },
+  ];
+  let index = 0;
+  const runtime = createAgentRuntime({
+    agent: createPiAgent({
+      provider: 'openai',
+      apiKey: 'fixture-key',
+      sessionRoot: join(directory, 'sessions'),
+      createSession: async (options) => {
+        const result = await createAgentSession(options);
+        result.session.agent.streamFunction = () => {
+          const round = rounds[Math.min(index++, rounds.length - 1)]!;
+          const stop = round.tool ? 'toolUse' : 'stop';
+          const content = round.tool
+            ? [
+                {
+                  type: 'toolCall' as const,
+                  id: `call-${index}`,
+                  name: round.tool.name,
+                  arguments: round.tool.arguments,
+                },
+              ]
+            : [];
+          const message = fauxAssistantMessage(content as never, { stopReason: stop });
+          const stream = createAssistantMessageEventStream();
+          stream.push({ type: 'start', partial: message });
+          stream.push({ type: 'done', reason: stop, message });
+          return stream;
+        };
+        return result;
+      },
+    }),
+    computer: fakeComputer({
+      act: async (_id, action) => {
+        acted.push(String((action as { url?: unknown }).url ?? ''));
+        return { text: 'Fixture page', url: String((action as { url?: unknown }).url ?? '') };
+      },
+    }),
+    workspace: realWorkspace(directory),
+  });
+  t.after(() => runtime.dispose());
+  const result = await runtime.runTurn({
+    ...context(directory, 'Open the first page, then the second.'),
+    turnId: randomUUID(),
+    emit: async (_type, _summary, event) => {
+      if (event && ('site' in event || 'app' in event)) carried.push(event);
+      const detail = event && 'detail' in event && 'callId' in event ? event.detail : undefined;
+      if (typeof detail === 'string') pages.push(detail);
+    },
+  });
+  assert.equal(result.status, 'succeeded');
+  assert.deepEqual(acted, ['https://www.example.com/first', 'https://www.example.com/second']);
+  assert.deepEqual(
+    carried,
+    [],
+    'a browser call names no app, so no emitted event may carry one or a site',
+  );
+  assert.ok(
+    pages.length > 0,
+    'the page the browser was on must still reach the event, as a detail',
+  );
+  assert.deepEqual(
+    [...new Set(pages)],
+    ['example.com'],
+    'the page belongs in the detail, which is where a reader looks for where the call went',
   );
 });

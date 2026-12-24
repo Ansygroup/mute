@@ -953,11 +953,21 @@ export function createAgentRuntime(dependencies: {
         const event = (record?: WorkspaceCommandRecord, outcome?: string) => {
           const web = webTarget(name, params, dependencies.redactError ?? String);
           const app = appName(name, params);
+          /*
+           * The app a call names, and never the page it was on: a browser's last visit is where it
+           * last was, not where the call happened, so a host in the app field tells the reader the
+           * page. The visit goes into the detail instead, which is where a place belongs.
+           */
+          const visited =
+            browserTools.has(name) && sites.has(source.browserId)
+              ? sites.get(source.browserId)
+              : undefined;
+          const detail = web.detail ?? visited;
           return {
             execution: source,
             callId: id,
             ...(app ? { app } : {}),
-            ...(web.detail ? { detail: web.detail } : {}),
+            ...(detail ? { detail } : {}),
             ...(record && command !== undefined ? { command: record } : {}),
             ...(outcome ? { outcome } : {}),
           };
@@ -1628,7 +1638,8 @@ export function createAgentRuntime(dependencies: {
         },
         claims: () => claimsByThread.get(context.threadId) ?? [],
         visited: (browserId: string, url: string) => {
-          const host = URL.parse(url)?.host;
+          /* One host format for the owner to read: the same shape a fetched page gets. */
+          const host = URL.parse(url)?.host?.replace(/^www\./, '');
           if (host) sites.set(browserId, host);
         },
       };
