@@ -142,6 +142,13 @@ mkswap /dev/zram0 >/dev/null
 swapon --priority 100 /dev/zram0
 `;
 
+// The workspace's egress guard on the desktop, applied at the host's bridge instead of inside the
+// workspace's own network namespace. Both Compose deployments do it the other way, with a
+// `workspace-network` sidecar the workspace shares a namespace with
+// (src/providers/docker/workspace-network.sh): same ranges, different shape, so a change to one is
+// worth checking against the other. The IPv4 half was here alone until the IPv6 half was added at
+// the end; while only the IPv4 half ran, the desktop was the one deployment where a command could
+// still reach an IPv6 address, because the Compose sidecar drops all of IPv6 but loopback.
 export const protectNetworks = `#!/bin/bash
 set -euo pipefail
 {
@@ -156,4 +163,15 @@ for interface in mute-workspace mute-browser; do
   iptables -w 10 -C INPUT -i "$interface" -j DROP 2>/dev/null || iptables -w 10 -I INPUT 1 -i "$interface" -j DROP
 done
 iptables -w 10 -C DOCKER-USER -i mute-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || iptables -w 10 -I DOCKER-USER 1 -i mute-control -m conntrack --ctstate NEW -j REJECT
+# IPv6: no range list, because the sidecar drops every IPv6 packet from the workspace but loopback,
+# and a list here would leave the gaps a list always leaves. A reply still comes back: the jump
+# matches the interface the packet arrives from, and a reply to the workspace leaves by it.
+{
+printf '%s\\n' '*filter' ':MUTE-WORKLOADS6 - [0:0]' '-F MUTE-WORKLOADS6' '-A MUTE-WORKLOADS6 -j REJECT' 'COMMIT'
+} | ip6tables-restore --wait 10 --noflush
+for interface in mute-workspace mute-browser; do
+  ip6tables -w 10 -C DOCKER-USER -i "$interface" -j MUTE-WORKLOADS6 2>/dev/null || ip6tables -w 10 -I DOCKER-USER 1 -i "$interface" -j MUTE-WORKLOADS6
+  ip6tables -w 10 -C INPUT -i "$interface" -j DROP 2>/dev/null || ip6tables -w 10 -I INPUT 1 -i "$interface" -j DROP
+done
+ip6tables -w 10 -C DOCKER-USER -i mute-control -m conntrack --ctstate NEW -j REJECT 2>/dev/null || ip6tables -w 10 -I DOCKER-USER 1 -i mute-control -m conntrack --ctstate NEW -j REJECT
 `;

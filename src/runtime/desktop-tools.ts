@@ -36,10 +36,12 @@ export const desktopHandTools = [
 
 export type DesktopHandTool = (typeof desktopHandTools)[number];
 
-/* What each tool says it does. The schemas below are the binary's own, dumped from tools/list. */
+/* What each tool says it does. The schemas below are the binary's own, dumped from tools/list. A dump
+   is only as good as the binary it came from: re-dump when the binary moves, because a stale copy
+   rejects a call the binary would have taken, and the model reads the refusal as its own mistake. */
 const descriptions: Record<DesktopHandTool, string> = {
   desktop_observe:
-    "Capture a PNG of the owner's screen and the display geometry it was taken in, without the overlay. Reading the screen, so it may run with nobody watching.",
+    "Capture a JPEG of the owner's screen and the display geometry it was taken in, without the overlay. Reading the screen, so it may run with nobody watching.",
   desktop_act:
     "Submit one action or one semantic update to the desktop hand: provide either action or update, not both, and pass the observed envelope back so a stale action is refused. Moves the pointer or types, so it is the owner's to approve.",
   overlay_annotate:
@@ -52,7 +54,9 @@ const descriptions: Record<DesktopHandTool, string> = {
     "Stop automation, release held input and flush audio. Ending a session changes what the owner's machine is doing, so it is the owner's to approve.",
 };
 
-/* The binary's own input schemas, verbatim from tools/list, so a call is declared as it is checked. */
+/* The binary's own input schemas, dumped from tools/list, so a call is declared as it is checked.
+   Verbatim is a claim about the dump, not a promise that it is current: the one place that decides
+   whether a call is well formed is the binary, and this copy has to follow it. */
 const schemas: Record<DesktopHandTool, Record<string, unknown>> = {
   desktop_observe: {
     additionalProperties: false,

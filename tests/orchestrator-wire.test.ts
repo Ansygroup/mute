@@ -49,7 +49,12 @@ test('the orchestrator stays off unless the deployment turns it on', async () =>
         runRoot,
         lanes: freeLanes,
         enqueue: async () => 'never',
-        awaitTurn: async () => ({ promptTokens: 0, completionTokens: 0, text: '' }),
+        awaitTurn: async () => ({
+          status: 'succeeded',
+          promptTokens: 0,
+          completionTokens: 0,
+          text: '',
+        }),
         env: {},
       }),
     /set MUTE_ORCHESTRATOR=on/,
@@ -70,6 +75,7 @@ test('a worker is a turn: it is enqueued with its own source id and its answer i
       return `turn-${task.id}`;
     },
     awaitTurn: async (turnId) => ({
+      status: 'succeeded',
       promptTokens: 100,
       completionTokens: 50,
       text: `${turnId} answered`,
@@ -104,7 +110,12 @@ test('a run that has spent its ceiling enqueues no further turn', async (t) => {
       enqueued.push(task.id);
       return `turn-${task.id}`;
     },
-    awaitTurn: async () => ({ promptTokens: 800, completionTokens: 400, text: 'spent it' }),
+    awaitTurn: async () => ({
+      status: 'succeeded',
+      promptTokens: 800,
+      completionTokens: 400,
+      text: 'spent it',
+    }),
     env: { MUTE_ORCHESTRATOR: 'on', MUTE_ORCHESTRATOR_TOKENS: '1000' },
   });
   // Three workers hold the slots and each spends 1,200 of a 1,000-token ceiling, so the two that
@@ -130,10 +141,46 @@ test('a finished turn reports what it said and what it spent', async () => {
     new AbortController().signal,
   );
   assert.deepEqual(outcome, {
+    status: 'succeeded',
     text: 'done',
     promptTokens: 900,
     completionTokens: 100,
   });
+});
+
+test('a turn that ended failed reports the status it ended on, not only what it said', async () => {
+  const outcome = await awaitWorkerTurn(
+    poolAnswering([
+      { status: 'failed', prompt_tokens: 300, completion_tokens: 40, text: 'I could not open it.' },
+    ]),
+    'turn-failed',
+    new AbortController().signal,
+  );
+  assert.equal(outcome.status, 'failed');
+  assert.equal(outcome.text, 'I could not open it.');
+});
+
+test('a worker whose turn ended failed is reported failed, not done', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-failed-'));
+  t.after(() => rm(runRoot, { recursive: true, force: true }));
+  const result = await runOrchestrated({
+    runId: 'run-failed',
+    tasks: [tasks[0]!],
+    runRoot,
+    lanes: freeLanes,
+    enqueue: async (task) => `turn-${task.id}`,
+    awaitTurn: async () => ({
+      status: 'failed',
+      promptTokens: 10,
+      completionTokens: 5,
+      text: 'I could not open it.',
+    }),
+    env: { MUTE_ORCHESTRATOR: 'on' },
+  });
+  assert.equal(result.reports[0]!.status, 'failed');
+  assert.match(result.reports[0]!.reason ?? '', /ended failed/);
+  assert.equal(result.totals.done, 0);
+  assert.equal(result.totals.failed, 1);
 });
 
 test('a turn whose provider reported no usage is reported as unmeasured, not as free', async () => {

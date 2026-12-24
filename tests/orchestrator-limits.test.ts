@@ -56,7 +56,13 @@ test('a worker is not started once the run has spent its ceiling', async () => {
   const started: string[] = [];
   const worker: RunWorker = async (task) => {
     started.push(task.id);
-    return { wallMs: 1, promptTokens: 600, completionTokens: 400, summary: `done ${task.id}` };
+    return {
+      wallMs: 1,
+      status: 'succeeded',
+      promptTokens: 600,
+      completionTokens: 400,
+      summary: `done ${task.id}`,
+    };
   };
   const budgeted = withTokenCeiling(worker, 1_000);
   const task = { id: 'one', title: 'First', approach: 'Do it' };
@@ -74,7 +80,13 @@ test('a worker that reports no tokens stops the run instead of counting zero', a
   const started: string[] = [];
   const worker: RunWorker = async (task) => {
     started.push(task.id);
-    return { wallMs: 1, promptTokens: 0, completionTokens: 0, summary: 'no usage reported' };
+    return {
+      wallMs: 1,
+      status: 'succeeded',
+      promptTokens: 0,
+      completionTokens: 0,
+      summary: 'no usage reported',
+    };
   };
   const budgeted = withTokenCeiling(worker, 1_000);
   const task = { id: 'one', title: 'First', approach: 'Do it' };

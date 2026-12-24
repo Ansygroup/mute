@@ -39,7 +39,7 @@ export type TalkChoice = {
 export type TalkSteps = {
   title: string;
   count?: string;
-  steps: Array<{ text: string; state: 'done' | 'now' | 'next' }>;
+  steps: Array<{ text: string; state: 'done' | 'now' | 'next'; at?: string }>;
 };
 
 export type TalkRow = {
@@ -60,6 +60,15 @@ const APPROVAL_STATES: TalkApprovalState[] = [
   'expired',
   'uncertain',
 ];
+
+/** The time a step happened, as a person reads it. A row with no time gets no time: the list
+    shows what it was given rather than inventing a clock. */
+function clock(value: string): string {
+  if (!value) return '';
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return '';
+  return at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
 function asRaw(value: unknown): Raw | null {
   return value && typeof value === 'object' ? (value as Raw) : null;
@@ -220,12 +229,25 @@ export function talkSteps(turns: unknown, activity: unknown): TalkSteps | null {
   const done = recent.flatMap((value) => {
     const step = asRaw(value);
     const summary = string(step?.summary).trim();
-    return summary ? [summary] : [];
+    if (!summary) return [];
+    const at = clock(string(step?.at));
+    return [{ text: summary, at }];
   });
   const line = string(current.step).trim() || string(current.title).trim() || 'Working on it';
+  const now = clock(string(current.quietSince));
   const steps: TalkSteps['steps'] = [
-    ...done.map((text) => ({ text, state: 'done' as const })),
-    { text: line, state: 'now' as const },
+    ...done.map((step) => ({
+      text: step.text,
+      state: 'done' as const,
+      ...(step.at ? { at: step.at } : {}),
+    })),
+    {
+      text: line,
+      state: 'now' as const,
+      // The time the current step began is the last time the turn did anything, which is the
+      // row's quietSince; the turn's own start would put every step at the same minute.
+      ...(now ? { at: now } : {}),
+    },
   ];
   return {
     title: string(current.title).trim() || 'Working on it',
