@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import type { Activity } from '../../shared/contracts';
-import { Check, ChevronDown } from './icons';
+import { ChevronDown } from './icons';
+import { StepList } from './step-list';
 
 const quietMinutes = (since: string) => Math.floor((Date.now() - Date.parse(since)) / 60_000);
 
@@ -68,22 +69,7 @@ export function LiveLine({
         {current}
         <ChevronDown size={14} aria-hidden="true" />
       </summary>
-      {recent.length > 0 && (
-        <ol aria-label="Recent completed activity">
-          {recent.map((entry) => (
-            <li key={entry.id}>
-              <Check size={12} aria-hidden="true" />
-              <span>
-                <Markdown allowedElements={[]} unwrapDisallowed>
-                  {entry.summary}
-                </Markdown>
-                {entry.app && <span className="live-line-site"> · {entry.app}</span>}
-                {entry.outcome && <span className="live-line-outcome">{entry.outcome}</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+      <StepList activity={item} />
     </details>
   );
 }
