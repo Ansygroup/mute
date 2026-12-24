@@ -119,16 +119,30 @@ try {
         'measured against; the runner may already be on 24-hour',
     );
 
+  // The Clock row is a three-way control. A loose match over the whole page can hit a label that
+  // wraps the row and contains the text, which presses nothing and looks exactly like a refresh
+  // that did not happen - so the search is scoped to the row and the segment has to BE the name.
   const pressed = await browser.evaluate(`(() => {
-    const wanted = /24[\\s-]?hour|24\\s?h\\b/i;
-    const control = [...document.querySelectorAll('button,[role="radio"],[role="option"],label')]
-      .find((el) => wanted.test((el.textContent || '').trim()));
-    if (!control) return false;
-    control.click();
+    const name = (el) =>
+      (el.getAttribute('aria-label') || el.textContent || '').trim().replace(/\\s+/g, ' ');
+    const label = [...document.querySelectorAll('*')].find(
+      (el) => el.children.length === 0 && /^Clock$/i.test(name(el)),
+    );
+    const scope = label ? label.parentElement : null;
+    const segment =
+      scope &&
+      [...scope.querySelectorAll('button,[role="radio"],[role="option"]')].find((el) =>
+        /^24[\\s-]?hour$/i.test(name(el)),
+      );
+    if (!segment) return 'no 24-hour segment beside the Clock label';
+    segment.click();
     return true;
   })()`);
-  if (!pressed)
-    throw new Error('no 24-hour control on General; the page has moved and this capture is stale');
+  if (pressed !== true)
+    throw new Error(`the 24-hour segment was not pressed: ${redact(String(pressed))}`);
+
+  // Written before the wait, so a failure leaves the page as it was rather than only a sentence.
+  await browser.shot(`settings-hourcycle-${width}x${height}-pressed.png`);
 
   const deadline = Date.now() + 20_000;
   let after = '';
