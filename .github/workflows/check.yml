@@ -310,20 +310,18 @@ jobs:
 
   # The shard job runs tests/*.test.ts and nothing else (scripts/test-shard.ts reads that one
   # directory), so the tests beside the code they cover were never executed by CI: a test that no
-  # job runs is worse than no test, because it reads as evidence. This job runs the directory that
-  # lives next to what it tests and fails the pull request when any file in it fails.
+  # job runs is worse than no test, because it reads as evidence. This job runs both directories
+  # that live next to what they test and fails the pull request when any file in them fails.
   #
-  # desktop/test is the second such directory and is not here yet: two of its files are red on main
-  # today for reasons of their own (desktop/test/linux-release.test.mjs reads
-  # docs/src/scripts/download.js, which no longer exists, and its RPM case rejects the manifest
-  # desktop/scripts/rpm-release.mjs writes). Gating on them today would redden every pull request
-  # before either is fixed, so they are tracked in #1196 and this step lands with that fix.
+  # desktop/test carries the startup gate, the release-asset checks and the settings window's own
+  # tests, and until now no job ran any of them: the Windows startup failure of 2026-12-23 lived in
+  # desktop/main and the tests that would have caught it sat here unexecuted.
   check-extras:
     needs: [scope, fast]
     if: needs.scope.outputs.code == 'true' && needs.scope.outputs.extras == 'run'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    name: check-extras (deployment)
+    name: check-extras (deployment, desktop)
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -332,13 +330,18 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # One step, so a red names the directory in the job's own step list instead of reading as a
-      # failure of the main suite.
+      # Two steps, one directory each, so a red names the directory in the job's own step list
+      # instead of reading as a failure of the main suite.
       - name: 'Tests beside the code: deployment/release'
         timeout-minutes: 10
         run: |
           pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
             deployment/release/*.test.mjs
+      - name: 'Tests beside the code: desktop/test'
+        timeout-minutes: 15
+        run: |
+          pnpm exec tsx --test --test-concurrency=1 --test-reporter=spec \
+            desktop/test/*.test.mjs
 
   # The skip ceiling belongs to the whole suite, not to a shard: three shards each allowing twenty
   # would allow sixty. This adds up what the shards reported and refuses the pull request above the
