@@ -32,6 +32,7 @@ import type {
   TypedLogin,
 } from '../../ports/computer.ts';
 import { BrowserActionError } from '../../ports/computer.ts';
+import { checkoutAmountsVerdict } from '../../shared/checkout-amounts.ts';
 import { recordBrowserRestart } from './restarts.ts';
 import { fileBytes } from '../../shared/files.ts';
 import { isEnterKey } from '../../shared/browser-keys.ts';
@@ -96,7 +97,7 @@ interface BrowserState {
   pageSize?: [number, number];
   privateDocument?: string;
   sealedDocument?: string;
-  checkoutAmounts?: { document: string; amounts: Map<string, number> };
+  checkoutAmounts?: { document: string; readable: boolean; amounts: Map<string, number> };
   uploads: Set<string>;
   root?: string;
   browser?: string;
@@ -2232,21 +2233,53 @@ export function createAgentBrowserComputer(options: {
   }
 
   const currency = String.raw`(?:\p{Sc}|\b(?:${Intl.supportedValuesOf('currency').join('|')})\b)`;
-  const digits = String.raw`\d(?:[\d.,'\s\u00a0\u202f]*\d)?`;
+  /*
+   * Every digit system, not ASCII only. A total written ٥٠٠٫٠٠ is a total: `\d` is ASCII, so the
+   * Arabic-Indic page the owner actually reads produced no amount at all, the guard compared two
+   * empty maps and the card was filled against nothing. `\p{Nd}` covers every decimal script, and
+   * the separators are the ones those scripts use beside the ASCII ones.
+   */
+  const digits = String.raw`\p{Nd}(?:[\p{Nd}.,'٬٫\s\u00a0\u202f]*\p{Nd})?`;
   const moneyAmounts = new RegExp(
     String.raw`[-−]?${currency}[\s\u00a0\u202f]?${digits}|[-−]?${digits}[\s\u00a0\u202f]?${currency}`,
     'gu',
   );
+  /*
+   * The same number in one alphabet, so ٥٠٠ and 500 are one amount rather than two. Only the digits
+   * are folded: the separators stay as the page wrote them, because a locale that moves the decimal
+   * point is a different reading of the total and the guard should refuse it, not translate it.
+   */
+  const asciiDigits = (token: string) =>
+    token.replace(/\p{Nd}/gu, (digit) => {
+      const code = digit.codePointAt(0)!;
+      // A decimal block is ten consecutive code points, so the zero is the first of the run the
+      // digit belongs to, and its distance from that zero is its value.
+      let zero = code;
+      while (zero > 0 && code - zero < 9 && /\p{Nd}/u.test(String.fromCodePoint(zero - 1)))
+        zero -= 1;
+      return String.fromCharCode(48 + (code - zero));
+    });
 
-  async function pageAmounts(devtools: Awaited<ReturnType<typeof openDevtools>>) {
+  /*
+   * What the page says it is charging, and whether it could be read at all.
+   *
+   * Two different things were being treated as one. A page whose text cannot be read is a page
+   * nothing here can judge, and a card must not be filled against it. A page whose text reads fine
+   * and carries no amount is a page with no total on it - a plain card form, or a step that masks
+   * its own values - and refusing to fill that refused work the owner asked for. Preparing never
+   * refuses; the comparison before the fill decides, and it needs both facts to decide.
+   */
+  async function pageAmounts(
+    devtools: Awaited<ReturnType<typeof openDevtools>>,
+  ): Promise<{ readable: boolean; amounts: Map<string, number> }> {
     const read = await devtools.readOnly('document.body ? document.body.innerText : ""');
-    if (typeof read?.value !== 'string') throw new BrowserActionError('browser_card_unread');
     const amounts = new Map<string, number>();
+    if (typeof read?.value !== 'string') return { readable: false, amounts };
     for (const [token] of read.value.matchAll(moneyAmounts)) {
-      const amount = token.replace(/[\s\u00a0\u202f]/g, '');
+      const amount = asciiDigits(token.replace(/[\s\u00a0\u202f]/g, ''));
       amounts.set(amount, (amounts.get(amount) ?? 0) + 1);
     }
-    return amounts;
+    return { readable: true, amounts };
   }
 
   async function cardDestinations(
@@ -2270,10 +2303,16 @@ export function createAgentBrowserComputer(options: {
               await focusField(state, devtools, typeof field === 'string' ? field : field.selector)
             ).origin;
         await devtools.blur();
-        const amounts = await pageAmounts(devtools);
+        const page = await pageAmounts(devtools);
         if ((await devtools.document()) !== document)
           throw new BrowserActionError('browser_card_changed');
-        state.checkoutAmounts = { document, amounts };
+        /*
+         * No readable total is not a total of zero. The card records exactly what it read - the
+         * document, whether the text could be read, and the amounts - and the comparison before the
+         * fill decides what that means. Refusing here refused every step that never submits a
+         * payment at all, which is not what this guard is for.
+         */
+        state.checkoutAmounts = { document, ...page };
         return { document, destinations };
       } finally {
         devtools.close();
@@ -2364,10 +2403,18 @@ export function createAgentBrowserComputer(options: {
         throw new Error('The approved card destinations are missing.');
     const sameAmounts = async (devtools: Awaited<ReturnType<typeof openDevtools>>) => {
       const approved = state.checkoutAmounts;
-      if (approved?.document !== input.document) throw new BrowserActionError('browser_card_total');
-      for (const [amount, count] of await pageAmounts(devtools))
-        if (count > (approved.amounts.get(amount) ?? 0))
-          throw new BrowserActionError('browser_card_total');
+      const current = await pageAmounts(devtools);
+      // The decision itself is src/shared/checkout-amounts.ts, so all four combinations can be
+      // tested without a browser.
+      const verdict = checkoutAmountsVerdict({
+        approvedDocument: approved?.document ?? '',
+        document: input.document,
+        approved: approved ?? { readable: false, amounts: new Map() },
+        current,
+        // The caller's own declaration: a fill that names a control to click is a submission.
+        submits: Boolean(input.submitSelector),
+      });
+      if (!verdict.allow) throw new BrowserActionError(verdict.code);
     };
     await privateEntry(
       state,
