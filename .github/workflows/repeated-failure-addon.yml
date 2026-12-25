@@ -1,0 +1,62 @@
+name: repeated-failure-addon
+
+# The repeated-failure guard's counting table is written twice, once in Rust
+# (crates/repeated-failure) and once in TypeScript (src/runtime/repeated-failure.ts), because the
+# desktop app ships to machines with no Rust toolchain and a turn must not fail for the lack of a
+# binary. This job is what keeps the two honest: it builds the addon on all three platforms, runs the
+# shared cases against both tables, and fails when a platform's addon did not come out. A platform
+# whose addon fails to build is a red here, not a quiet fallback at runtime.
+
+on:
+  pull_request:
+    paths:
+      - 'crates/repeated-failure/**'
+      - 'src/runtime/repeated-failure*.ts'
+      - 'tests/repeated-failure*.test.ts'
+      - 'tests/fixtures/repeated-failure-cases.json'
+      - 'scripts/repeated-failure-addon-check.mjs'
+      - '.github/workflows/repeated-failure-addon.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'crates/repeated-failure/**'
+      - 'src/runtime/repeated-failure*.ts'
+      - 'tests/fixtures/repeated-failure-cases.json'
+
+# The ref on a pull request, the commit on main: a merged commit's own run must finish even when
+# the next merge lands seconds later.
+concurrency:
+  group: repeated-failure-addon-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  table:
+    strategy:
+      # One platform's addon failing is the finding; the other two still have something to say.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: The table against the shared cases
+        working-directory: crates/repeated-failure
+        run: cargo test
+      - name: Build the addon
+        working-directory: crates/repeated-failure
+        run: cargo build --release --features node
+      - name: Put the addon where the runtime looks for it
+        shell: bash
+        run: node scripts/repeated-failure-addon-check.mjs --stage
+      - name: Prove the addon answers the cases, and report its size
+        shell: bash
+        run: node scripts/repeated-failure-addon-check.mjs
+      - name: The TypeScript table against the same cases, with the addon present
+        shell: bash
+        env:
+          MUTE_EXPECT_REPEATED_FAILURE_ADDON: '1'
+        run: node --test tests/repeated-failure-cases.test.ts tests/repeated-failure.test.ts

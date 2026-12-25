@@ -109,6 +109,8 @@ import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
 import { repeatedFailure } from './repeated-failure.ts';
+import { nativeTable } from './repeated-failure-native.ts';
+import { toolFailure } from './tool-failure.ts';
 import { deferrablePause } from './pause-deferral.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
@@ -531,7 +533,7 @@ export function createAgentRuntime(dependencies: {
      * The model's own malformed call is not the world failing: it keeps its own five-call budget and
      * its own message (invalidToolCall, InvalidToolCallsError), so it is not counted here.
      */
-    const repeated = repeatedFailure((failure) => invalidToolCall.test(failure));
+    const repeated = repeatedFailure((failure) => invalidToolCall.test(failure), nativeTable());
     let completed = false;
     let lastReply = '';
     let lastReplyTo: string | null | undefined;
@@ -1237,7 +1239,12 @@ export function createAgentRuntime(dependencies: {
             error.code === 'browser_click_intercepted'
           )
             return textResult({ status: 'blocked', code: error.code, message: browserFailure });
-          throw new Error(failure);
+          /*
+           * The code travels with the error, not only its sentence: two browser failures that differ
+           * only in an id or a page are the same wall, and a counter has nothing stable to count
+           * without it. A caller that reads the message reads the same one it did before.
+           */
+          throw toolFailure(failure, error);
         }
         signal.throwIfAborted();
         return result;

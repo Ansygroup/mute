@@ -1,0 +1,239 @@
+{
+  "note": "The repeated-failure guard's cases, read by both tables: crates/repeated-failure/tests/cases.rs drives the Rust one from `key`, and tests/repeated-failure-cases.test.ts drives the TypeScript one from `error` and checks the key it derives is the one written here. A change to either table that the other does not share fails one of the two.",
+  "limit": 3,
+  "cases": [
+    {
+      "name": "the third identical failure stops the turn, whatever the words say",
+      "events": [
+        {
+          "kind": "fail",
+          "tool": "browser",
+          "error": {
+            "code": "browser_target_changed",
+            "message": "The page changed: frame 3 of https://example.com/cart"
+          },
+          "key": "browser:browser_target_changed",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "browser",
+          "error": {
+            "code": "browser_target_changed",
+            "message": "The page changed: frame 9 of https://example.com/pay"
+          },
+          "key": "browser:browser_target_changed",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "browser",
+          "error": {
+            "code": "browser_target_changed",
+            "message": "The page changed: frame 12 of https://example.com/pay"
+          },
+          "key": "browser:browser_target_changed",
+          "verdict": "stop"
+        }
+      ]
+    },
+    {
+      "name": "a success on that tool starts the count again",
+      "events": [
+        {
+          "kind": "fail",
+          "tool": "browser",
+          "error": {
+            "code": "browser_not_open",
+            "message": "No page is open in the browser."
+          },
+          "key": "browser:browser_not_open",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "browser",
+          "error": {
+            "code": "browser_not_open",
+            "message": "No page is open in the browser."
+          },
+          "key": "browser:browser_not_open",
+          "verdict": "continue"
+        },
+        {
+          "kind": "ok",
+          "tool": "browser"
+        },
+        {
+          "kind": "fail",
+          "tool": "browser",
+          "error": {
+            "code": "browser_not_open",
+            "message": "No page is open in the browser."
+          },
+          "key": "browser:browser_not_open",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "browser",
+          "error": {
+            "code": "browser_not_open",
+            "message": "No page is open in the browser."
+          },
+          "key": "browser:browser_not_open",
+          "verdict": "continue"
+        }
+      ]
+    },
+    {
+      "name": "another tool's success does not clear this one's count",
+      "events": [
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "ECONNRESET",
+            "message": "socket hang up"
+          },
+          "key": "apps:ECONNRESET",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "ECONNRESET",
+            "message": "socket hang up"
+          },
+          "key": "apps:ECONNRESET",
+          "verdict": "continue"
+        },
+        {
+          "kind": "ok",
+          "tool": "workspace_read"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "ECONNRESET",
+            "message": "socket hang up"
+          },
+          "key": "apps:ECONNRESET",
+          "verdict": "stop"
+        }
+      ]
+    },
+    {
+      "name": "a different code is a different wall",
+      "events": [
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "ECONNRESET",
+            "message": "socket hang up"
+          },
+          "key": "apps:ECONNRESET",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "ECONNRESET",
+            "message": "socket hang up"
+          },
+          "key": "apps:ECONNRESET",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "EACCES",
+            "message": "permission denied"
+          },
+          "key": "apps:EACCES",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "EACCES",
+            "message": "permission denied"
+          },
+          "key": "apps:EACCES",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "EACCES",
+            "message": "permission denied"
+          },
+          "key": "apps:EACCES",
+          "verdict": "stop"
+        }
+      ]
+    },
+    {
+      "name": "two walls count apart and the second stops on its own third",
+      "events": [
+        {
+          "kind": "fail",
+          "tool": "fetch_content",
+          "error": {
+            "code": "ENOTFOUND",
+            "message": "getaddrinfo ENOTFOUND example.test"
+          },
+          "key": "fetch_content:ENOTFOUND",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "ECONNRESET",
+            "message": "socket hang up"
+          },
+          "key": "apps:ECONNRESET",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "fetch_content",
+          "error": {
+            "code": "ENOTFOUND",
+            "message": "getaddrinfo ENOTFOUND example.test"
+          },
+          "key": "fetch_content:ENOTFOUND",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "apps",
+          "error": {
+            "code": "ECONNRESET",
+            "message": "socket hang up"
+          },
+          "key": "apps:ECONNRESET",
+          "verdict": "continue"
+        },
+        {
+          "kind": "fail",
+          "tool": "fetch_content",
+          "error": {
+            "code": "ENOTFOUND",
+            "message": "getaddrinfo ENOTFOUND example.test"
+          },
+          "key": "fetch_content:ENOTFOUND",
+          "verdict": "stop"
+        }
+      ]
+    }
+  ]
+}
