@@ -22,7 +22,7 @@ import {
   utilityProcess,
 } from 'electron';
 import { createEngineLog } from './engine-log.mjs';
-import { pastWelcome, shouldOpenChatWindow } from './startup-gate.mjs';
+import { pastWelcome, shouldOpenChatWindow, welcomeTransferStep } from './startup-gate.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -2432,11 +2432,25 @@ async function stopEngine() {
 
 async function transferWelcome() {
   if (transferringWelcome) return transferringWelcome;
-  if (!enginePreferencesReady || quitting) return;
+  if (quitting) return;
   transferringWelcome = (async () => {
-    if (onboardingCompleted || welcomePassed) return;
-    const saved = await settings.get();
-    if (!saved.welcome?.continued) return;
+    const saved = await settings.get().catch(() => undefined);
+    const step = welcomeTransferStep({
+      enginePreferencesReady,
+      onboardingCompleted,
+      welcomePassed,
+      welcomeContinued: Boolean(saved?.welcome?.continued),
+    });
+    // Behind the request log, not in the person's face: a first install that dead-ends has to say
+    // which of the three answers it gave, or the next run can only report the screen it ended on.
+    if (process.env.MUTE_REQUEST_LOG === 'on')
+      console.log(
+        `[welcome] transfer step=${step} enginePreferencesReady=${enginePreferencesReady} ` +
+          `onboardingCompleted=${onboardingCompleted} welcomePassed=${welcomePassed} ` +
+          `continued=${Boolean(saved?.welcome?.continued)}`,
+      );
+    if (step !== 'transfer') return;
+    if (!saved) return;
     if (!saved.welcome.acknowledged) {
       const response = await engineRequest('/api/account', {
         method: 'PATCH',
@@ -2535,6 +2549,11 @@ async function saveRendererSettings(event, value) {
   }
   if (value.welcome?.usageData === false) deferAppOpening();
   if (value.welcome?.continued === false) captureStartupPath('local');
+  // The other half of the same race: if the engine finished preparing before this choice reached
+  // disk, the engine's own path already asked and got `wait`. The save asks again, so both orders
+  // end in the chat instead of only the one where the save happens to arrive first.
+  if (value.welcome?.continued === true && !onboardingCompleted && !welcomePassed)
+    void transferWelcome().catch(() => {});
   if (onboardingCompleted) nativePreferencesPending = false;
   const confirmNotifications = value.notifications === true && !preferences.notifications;
   applyPreferences(saved);
