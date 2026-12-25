@@ -853,6 +853,16 @@ export async function insertAssistantMessage(
         analytics({ event: 'output_created', properties: { artifact_kind, count } });
     });
   }
+  /*
+   * The owner has this message, so the turn has answered. Written in the same transaction as the
+   * message, because the status is written afterwards: a process that goes away in between leaves a
+   * row saying running over a turn whose answer is already in the thread. This is the only record
+   * that separates that from a turn that stopped before it said anything.
+   */
+  await client.query(
+    'UPDATE turns SET answered_at=COALESCE(answered_at,now()) WHERE id=$1 AND owner_id=$2',
+    [turn.turnId, ownerId],
+  );
   return id;
 }
 
@@ -2139,15 +2149,48 @@ function failAtLimit(turnId: string, monthlyUsd?: number) {
   );
 }
 
+/*
+ * A turn whose reply was committed and whose process then went away has answered: the message is in
+ * the thread. Nothing may run it again, because it would say the same thing twice, and nothing may
+ * tell the owner it was interrupted, because it was not. The row is settled as finished with
+ * finished_at and no complete_at, which is all the record can honestly say: the turn finished, and
+ * the run never got to record that it completed.
+ */
+async function settleAnsweredTurn(turnId: string) {
+  const settled = await pool.query(
+    `UPDATE turns SET status='succeeded',finished_at=now(),lease_expires_at=NULL,fence_token=fence_token+1
+      WHERE id=$1 AND owner_id=$2 AND status='running' AND answered_at IS NOT NULL RETURNING id`,
+    [turnId, ownerId],
+  );
+  if (!settled.rowCount) return false;
+  await transaction(
+    (client) =>
+      insertEvent(
+        client,
+        turnId,
+        'finished',
+        'Finished: its answer was already sent, and the end of the turn was not recorded.',
+      ),
+    pool,
+  ).catch((error) => logFailure('turn_settle_event', error, { turnId }));
+  refresh();
+  return true;
+}
+
 async function failStrandedTurns(dependencies: ThreadDependencies) {
-  const stranded = await pool.query<{ id: string }>(
-    "SELECT id FROM turns WHERE owner_id=$1 AND status='running'",
+  const stranded = await pool.query<{ id: string; answered_at: Date | null }>(
+    "SELECT id,answered_at FROM turns WHERE owner_id=$1 AND status='running'",
     [ownerId],
   );
-  for (const turn of stranded.rows)
+  for (const turn of stranded.rows) {
+    if (turn.answered_at) {
+      await settleAnsweredTurn(turn.id);
+      continue;
+    }
     await failTurn(turn.id, dependencies.present, interrupted, {
       cause: interruption(false, dependencies.desktopRuntime),
     });
+  }
 }
 
 // A restart leaves turns marked running that no process is working on.
@@ -2166,6 +2209,11 @@ async function resumeAfterRestart(dependencies: ThreadDependencies) {
     return [];
   });
   for (const turn of planned) {
+    // A turn that answered is settled, not failed and not continued: the owner has its reply.
+    if (turn.decision.resume === false && turn.decision.refusal === 'already-answered') {
+      await settleAnsweredTurn(turn.turnId);
+      continue;
+    }
     const resumed =
       turn.decision.resume &&
       (await requeueRestartedTurn({ database: pool, ownerId, turnId: turn.turnId }).catch(
@@ -2274,8 +2322,8 @@ export async function sweepExpiredTurns({
   desktop,
 }: { present?: ThreadDependencies['present']; desktop?: boolean } = {}) {
   await cardInteractions.expireOffers().catch(() => {});
-  const { rows } = await pool.query<{ id: string }>(
-    `SELECT id FROM turns
+  const { rows } = await pool.query<{ id: string; answered_at: Date | null }>(
+    `SELECT id,answered_at FROM turns
      WHERE owner_id=$1 AND status='running' AND lease_expires_at IS NOT NULL AND lease_expires_at<=now()`,
     [ownerId],
   );
@@ -2288,8 +2336,19 @@ export async function sweepExpiredTurns({
         [row.id, ownerId],
       )
       .then((res) => res.rowCount ?? 0);
-    const cause = interruption(running.has(row.id), desktop);
-    if (expired && (await failTurn(row.id, present, interrupted, { cause }))) swept++;
+    if (expired) {
+      /*
+       * An expired lease on a turn that answered is not an interruption: the owner has the reply,
+       * and telling him it stopped partway is a lie about a finished answer. It is settled as
+       * finished with the end of the turn unrecorded, which is what is true.
+       */
+      if (row.answered_at) {
+        if (await settleAnsweredTurn(row.id)) swept++;
+      } else {
+        const cause = interruption(running.has(row.id), desktop);
+        if (await failTurn(row.id, present, interrupted, { cause })) swept++;
+      }
+    }
     abortTurns([row.id]);
   }
   return swept;

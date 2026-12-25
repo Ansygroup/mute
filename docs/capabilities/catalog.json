@@ -130,9 +130,9 @@
       "status": "working",
       "path": "restart-resume.ts, thread.ts, auto-resume.ts",
       "test": "restart-recovery",
-      "measurement": "7 decisions without a database and 1 database test in CI",
+      "measurement": "8 decisions without a database and 1 database test in CI",
       "spec": "restart-recovery.md",
-      "testCount": 8
+      "testCount": 9
     },
     {
       "name": "Supervision",

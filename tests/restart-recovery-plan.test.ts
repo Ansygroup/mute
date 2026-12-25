@@ -80,3 +80,34 @@ test('every blocked tool is named, not only the first', () => {
   assert.equal(decision.resume, false);
   assert.deepEqual(decision.resume === false ? decision.calls : [], ['pay', 'share_file']);
 });
+
+test('a turn that already answered is not continued, whatever it had in flight', () => {
+  assert.deepEqual(
+    restartDecision({
+      answered: true,
+      resumedAfterRestart: false,
+      outsideAction: false,
+      decisions: [],
+    }),
+    { resume: false, refusal: 'already-answered', calls: [] },
+  );
+  // The answer went out; a tool whose result is unknown cannot make a second answer right.
+  assert.deepEqual(
+    restartDecision({
+      answered: true,
+      resumedAfterRestart: false,
+      outsideAction: false,
+      decisions: [call('send_message', 'send', 'started')],
+    }),
+    { resume: false, refusal: 'already-answered', calls: [] },
+  );
+  assert.deepEqual(
+    restartDecision({
+      answered: true,
+      resumedAfterRestart: true,
+      outsideAction: true,
+      decisions: [],
+    }),
+    { resume: false, refusal: 'already-answered', calls: [] },
+  );
+});
