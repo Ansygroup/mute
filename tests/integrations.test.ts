@@ -16429,3 +16429,62 @@ test('an unconfigured connection provider names the missing setting instead of f
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test(
+  'an event whose run cannot start is logged and does not hold back the events behind it',
+  { skip: !process.env.TEST_DATABASE_URL },
+  async (t) => {
+    const offered: string[] = [];
+    const logged: string[] = [];
+    t.mock.method(console, 'error', (line: unknown) => {
+      logged.push(String(line));
+    });
+    const f = await appsFixture(
+      t,
+      {},
+      {
+        wake: async (_prompt, id) => {
+          offered.push(id);
+          if (offered.length === 1) throw new Error('The run could not be created.');
+        },
+      },
+    );
+    const selected = await f.connect('gmail');
+    const send = () =>
+      f.app.inject({
+        method: 'POST',
+        url: '/api/webhooks/fixture',
+        headers: { 'content-type': 'application/json', 'x-fixture-signature': 'valid' },
+        payload: JSON.stringify({
+          id: randomUUID(),
+          ownerId: 'local-development',
+          service: 'gmail',
+          accountId: selected.accountId,
+          subscriptionId: `trigger-${selected.accountId}`,
+          trigger: 'gmail-event',
+          data: {
+            message_id: '112233445566',
+            thread_id: '998877665544',
+            intent: 'inspect_message',
+          },
+        }),
+      });
+    await send();
+    await send();
+    await f.service.drain();
+    assert.equal(new Set(offered).size, 2, 'the event behind the failed one was offered too');
+    const rows = (
+      await f.pool.query<{ id: string; state: string }>(
+        'SELECT id,state FROM integration_events WHERE id = ANY($1::text[])',
+        [offered],
+      )
+    ).rows;
+    const stateOf = (id: string) => rows.find((row) => row.id === id)?.state;
+    assert.equal(stateOf(offered[0]!), 'processing', 'the failed event waits for its retry window');
+    assert.equal(stateOf(offered[1]!), 'delivered', 'the event behind it was delivered');
+    assert.ok(
+      logged.some((line) => line.includes('integration_event_wake_failed')),
+      'the failure is in the log rather than swallowed',
+    );
+  },
+);
