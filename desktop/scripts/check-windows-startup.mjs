@@ -30,7 +30,9 @@ async function lines() {
 }
 
 async function running() {
-  return (await run('tasklist.exe', ['/FI', 'IMAGENAME eq mute.exe', '/FO', 'CSV', '/NH'])).includes('mute.exe');
+  return (
+    await run('tasklist.exe', ['/FI', 'IMAGENAME eq mute.exe', '/FO', 'CSV', '/NH'])
+  ).includes('mute.exe');
 }
 
 async function install(path) {
