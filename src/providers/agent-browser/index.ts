@@ -694,7 +694,50 @@ export function createAgentBrowserComputer(options: {
     }
   }
 
+  /**
+   * The browser process holding a profile, named by the profile's own SingletonLock.
+   *
+   * Killing the daemon's group does not reach it: the daemon is one pid from the socket's pid file,
+   * and the browser is a separate process. When the close command fails, nothing else on the kill
+   * path names the browser, so it survives its own quit and the next open finds a live process on
+   * the profile. The lock file is the only record of its pid, and until now only the owner restart
+   * read it.
+   */
+  async function profileBrowser(profile: string) {
+    const lock = /^(.+)-(\d+)$/.exec(
+      await readlink(resolve(profile, 'SingletonLock')).catch(() => ''),
+    );
+    const pid = Number(lock?.[2]);
+    if (lock?.[1] !== hostname() || !(await owned(pid, 'cmdline', `--user-data-dir=${profile}\0`)))
+      return undefined;
+    return pid;
+  }
+
+  /** The live processes whose process group is one of these pids. */
+  async function groupMembers(pids: number[]) {
+    if (process.platform !== 'linux') return [];
+    const found: number[] = [];
+    for (const entry of await readdir('/proc').catch(() => [])) {
+      if (!/^\d+$/.test(entry)) continue;
+      const stat = await readFile(`/proc/${entry}/stat`, 'utf8').catch(() => '');
+      // Field 5 is the process group. comm can hold spaces and parentheses, so count from its end.
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      if (pids.includes(Number(fields[2]))) found.push(Number(entry));
+    }
+    return found;
+  }
+
   async function killGroups(pids: number[]) {
+    // Children first. A child killed after its parent is orphaned and becomes a zombie that no one
+    // reaps, and a zombie answers kill(pid, 0) for as long as it sits there, so "the group is gone"
+    // is only true when the parent was still alive to reap what it started. Killing the group in one
+    // signal does the leader first and leaves exactly that zombie behind.
+    for (let waited = 0; waited < 5000; waited += 50) {
+      const children = (await groupMembers(pids)).filter((pid) => !pids.includes(pid));
+      if (!children.length) break;
+      for (const pid of children) signalProcess(pid, 'SIGKILL');
+      await delay(50);
+    }
     for (const pid of pids) {
       signalProcess(-pid, 'SIGKILL');
       signalProcess(pid, 'SIGKILL');
@@ -721,6 +764,10 @@ export function createAgentBrowserComputer(options: {
       (entry) => entry !== state && entry.scope === state.scope && !entry.closed,
     );
     if (shared) return;
+    // The daemon's group is gone, but the browser it started may not have been in it. Kill it by
+    // the pid its profile names, or the next open attaches to a process that never quit.
+    const browser = await profileBrowser(profileOf(state.scope));
+    if (browser) await killGroups([browser]);
     // The profile stays on disk; only the browser process goes.
     await run(
       executable,
