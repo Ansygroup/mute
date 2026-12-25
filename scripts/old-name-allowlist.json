@@ -105,6 +105,12 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+2 other)"
   },
   {
+    "path": "NOTICE",
+    "count": 2,
+    "reason": "required: the root NOTICE restored verbatim with the upstream attribution",
+    "required": true
+  },
+  {
     "path": "README.md",
     "count": 3,
     "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
