@@ -337,6 +337,20 @@ export function requestFit(
   return undefined;
 }
 
+/**
+ * The roads that refused this request on its length alone, which is the only one of the three fit
+ * reasons a size sentence may name. A request every road refused on a token budget is not a request
+ * that is too long, and telling its author "the free road takes 27 characters" would state a cause
+ * that did not fire. One filter, used by the sentence in the gateway and by the mixed case in the
+ * router, so the two cannot drift into disagreeing about what too big means.
+ */
+export function sizeRefused(
+  chain: readonly FreeProvider[],
+  size: { chars: number },
+): FreeProvider[] {
+  return chain.filter((provider) => provider.requestChars && size.chars > provider.requestChars);
+}
+
 /** The request size the fit is measured against: characters as sent, tokens at four characters each. */
 export function requestSize(raw: string) {
   return { chars: raw.length, tokens: Math.ceil(raw.length / 4) };
