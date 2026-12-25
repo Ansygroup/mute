@@ -132,7 +132,7 @@ This road is **on by default for an install with no key**: it is the only thing 
 
 Both files are pinned to an address, a length and a sha256. The download resumes where it stopped, and a file that does not match its checksum is deleted rather than installed. It runs in the background after the app opens, so a slow connection never holds up the window.
 
-They live in `~/.nod/local-model`, or in the directory `MUTE_LOCAL_MODEL_DIR` names.
+They live in `~/.mute/local-model`, or in the directory `MUTE_LOCAL_MODEL_DIR` names. An install from before the rename is copied across from its old folder on first use, so nothing is downloaded again; the old copy is kept until you remove it by hand.
 
 The server listens on `127.0.0.1` only, and nothing in this road sends anything off the machine.
 
@@ -163,7 +163,7 @@ It sends Mute's own tool declarations and instructions to the running server, on
 To stop using it, start Mute with `MUTE_LOCAL_MODEL=0`. To give the space back as well, remove the directory by hand. There is no row in **Settings** for either yet:
 
 ```sh title="Terminal"
-rm -rf ~/.nod/local-model
+rm -rf ~/.mute/local-model
 ```
 
 ## Set the server in `.env`

@@ -71,14 +71,16 @@ export function createContextOutput(workspace: WorkspaceSession, ownerHeader?: s
       });
     let file = files.get(key);
     if (!file) {
-      const directory = `${workspace.path}/.nod/outputs`;
+      // New output lands under the current name. Output saved before the rename keeps its old
+      // workspace path in the transcript, and that path still reads the same file.
+      const directory = `${workspace.path}/.mute/outputs`;
       const { exitCode } = await workspace.exec(
         `mkdir -p -- '${directory.replaceAll("'", "'\\''")}'`,
         { signal },
       );
       if (exitCode)
         throw new Error(`Could not create the context output folder (exit ${exitCode}).`);
-      const stem = `.nod/outputs/${key}`;
+      const stem = `.mute/outputs/${key}`;
       file = `${stem}.txt`;
       if (content.some((part) => part.type === 'image')) {
         const saved = [];

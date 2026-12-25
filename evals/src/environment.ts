@@ -63,8 +63,12 @@ export async function ensureDatabase(
 
 async function provisionDatabase(root: string, provision: boolean) {
   const { password } = await passwordFile(root);
-  const url = `postgres://nod:${password}@127.0.0.1:${port}/nod`;
+  const url = `postgres://mute:${password}@127.0.0.1:${port}/mute`;
   if (await reachable(url)) return { url, provisioned: true };
+  // A disposable container provisioned before the rename still holds the legacy identity and
+  // no volume, so it is used as it stands rather than removed under a running evaluation.
+  const legacyUrl = `postgres://nod:${password}@127.0.0.1:${port}/nod`;
+  if (await reachable(legacyUrl)) return { url: legacyUrl, provisioned: true };
   if (!provision) throw new Error('No test database. Run: pnpm run eval:capability doctor --fix');
   const state = (
     await docker('ps', '-a', '--filter', `name=^${container}$`, '--format', '{{.State}}')
@@ -77,11 +81,11 @@ async function provisionDatabase(root: string, provision: boolean) {
       '--name',
       container,
       '-e',
-      'POSTGRES_USER=nod',
+      'POSTGRES_USER=mute',
       '-e',
       `POSTGRES_PASSWORD=${password}`,
       '-e',
-      'POSTGRES_DB=nod',
+      'POSTGRES_DB=mute',
       '-p',
       `127.0.0.1:${port}:5432`,
       'public.ecr.aws/docker/library/postgres:17-alpine',
@@ -95,7 +99,7 @@ async function provisionDatabase(root: string, provision: boolean) {
   }
   throw new Error(
     state === 'running'
-      ? `The ${container} container is running with another password. Remove it with: docker rm -f ${container}`
+      ? `The ${container} container is running with another identity or password. Remove it with: docker rm -f ${container}`
       : 'The test database did not become ready.',
   );
 }

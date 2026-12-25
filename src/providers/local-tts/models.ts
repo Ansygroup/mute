@@ -7,10 +7,10 @@
 // A broken install behind someone's bill.
 
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { createWriteStream } from 'node:fs';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ensureCachedFile, modelDirectories } from '../model-cache.ts';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -62,9 +62,13 @@ export class LocalVoiceModelError extends Error {
 }
 
 export function modelDirectory(): string {
-  const configured = process.env.MUTE_LOCAL_VOICE_DIR?.trim();
-  if (configured) return configured;
-  return join(homedir(), '.nod', 'models', 'local-voice');
+  return modelDirectories(process.env.MUTE_LOCAL_VOICE_DIR, ['models', 'local-voice']).directory;
+}
+
+/** The pre-rename directory, read only, when the default directory is in use. */
+export function legacyModelDirectory(): string | undefined {
+  return modelDirectories(process.env.MUTE_LOCAL_VOICE_DIR, ['models', 'local-voice'])
+    .legacyDirectory;
 }
 
 async function sha256(path: string): Promise<string> {
@@ -97,16 +101,22 @@ async function download(file: ModelFile, target: string): Promise<void> {
 export async function ensureModels(
   directory = modelDirectory(),
   onProgress?: (progress: number) => void,
+  legacyDirectory: string | undefined = directory === modelDirectory()
+    ? legacyModelDirectory()
+    : undefined,
 ): Promise<Map<string, string>> {
   const paths = new Map<string, string>();
   for (const [index, file] of MODEL_FILES.entries()) {
     const target = join(directory, file.name);
-    if (existsSync(target)) {
-      if ((await stat(target)).size !== file.bytes || (await sha256(target)) !== file.sha256) {
-        await rm(target, { force: true });
-      }
-    }
-    if (!existsSync(target)) await download(file, target);
+    // A verified legacy copy is copied across instead of downloaded again; the legacy
+    // directory itself is never written to or deleted.
+    await ensureCachedFile({
+      target,
+      legacy: legacyDirectory ? join(legacyDirectory, file.name) : undefined,
+      bytes: file.bytes,
+      sha256: file.sha256,
+      download: (path) => download(file, path),
+    });
     onProgress?.((index + 1) / MODEL_FILES.length);
     paths.set(file.name, target);
   }

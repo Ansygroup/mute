@@ -8,15 +8,19 @@ services:
     image: mirror.gcr.io/library/postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: nod
+      # The fallback is the legacy identity an existing volume already holds: changing it
+      # here does not rename the role or database inside that volume, it only breaks the
+      # connection. pnpm start writes this install's identity into .env (mute on a fresh
+      # install, the legacy name on an existing one) and passes it in.
+      POSTGRES_USER: ${MUTE_POSTGRES_USER:-nod}
       POSTGRES_PASSWORD: ${MUTE_POSTGRES_PASSWORD:?Run pnpm start from the repository root to set up and start Mute.}
-      POSTGRES_DB: nod
+      POSTGRES_DB: ${MUTE_POSTGRES_DB:-nod}
     ports:
       - '127.0.0.1:54329:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U nod']
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 2s
       timeout: 3s
       retries: 30

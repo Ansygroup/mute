@@ -94,7 +94,7 @@ Up to 1 MiB of output reaches Pi. Pi shows the model the tail, and codemode scri
 
 For the task's command view, the runtime also saves each `bash` command. It saves the exit code when available and up to the last 16,000 characters of the redacted command output. It removes known secrets and secret-shaped text from the full output before taking the tail, and records nothing when no command redactor is set. The record sits on the call's `tool_start` and `tool_complete` or `tool_failed` rows in `turn_events`, and the owner's task and Usage routes read it. Usage lists each recorded command once and loads its output on request. The CSV export includes the command, exit code, status and saved output. These records remain in the local database until all data is removed. See [Watch Mute's commands](/use/workspace/#watch-mutes-commands).
 
-Pi writes truncated output, codemode files and images, and extracted web PDFs to the server's temp folder. The runtime moves each file into the workspace's `.nod/outputs` folder and rewrites its path before the result is recorded. See [`src/providers/pi/sandbox.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/pi/sandbox.ts).
+Pi writes truncated output, codemode files and images, and extracted web PDFs to the server's temp folder. The runtime moves each file into the workspace's `.mute/outputs` folder and rewrites its path before the result is recorded. Files moved before the rename keep their old workspace path and still read from there. See [`src/providers/pi/sandbox.ts`](https://github.com/Ansygroup/mute/blob/main/src/providers/pi/sandbox.ts).
 
 ## Connected CLIs
 

@@ -7,8 +7,9 @@
 
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
-import { homedir, totalmem } from 'node:os';
+import { totalmem } from 'node:os';
 import { join } from 'node:path';
+import { copyLegacyEntries, modelDirectories } from '../model-cache.ts';
 import {
   localModelContextTokens,
   localModelId,
@@ -29,6 +30,8 @@ export type { LocalModelControls, LocalModelState, LocalModelStatus };
 
 export interface LocalModelOptions {
   directory?: string;
+  /** The pre-rename directory to copy an existing install from, read only. */
+  legacyDirectory?: string;
   platform?: NodeJS.Platform | string;
   arch?: string;
   fetch?: typeof fetch;
@@ -56,9 +59,14 @@ export function localModelEnabled(environment: Record<string, string | undefined
 }
 
 export function localModelDirectory(environment: Record<string, string | undefined> = process.env) {
-  const configured = environment.MUTE_LOCAL_MODEL_DIR?.trim();
-  if (configured) return configured;
-  return join(homedir(), '.nod', 'local-model');
+  return modelDirectories(environment.MUTE_LOCAL_MODEL_DIR, ['local-model']).directory;
+}
+
+/** The pre-rename directory, read only, when the default directory is in use. */
+export function legacyLocalModelDirectory(
+  environment: Record<string, string | undefined> = process.env,
+): string | undefined {
+  return modelDirectories(environment.MUTE_LOCAL_MODEL_DIR, ['local-model']).legacyDirectory;
 }
 
 interface Manifest {
@@ -117,7 +125,13 @@ const reportPhase: Record<LocalModelState, LocalModelReport['phase']> = {
 };
 
 export function createLocalModel(options: LocalModelOptions = {}): LocalModelControls {
-  const directory = options.directory ?? localModelDirectory();
+  const directories = modelDirectories(process.env.MUTE_LOCAL_MODEL_DIR, ['local-model']);
+  const directory = options.directory ?? directories.directory;
+  const legacyDirectory =
+    options.legacyDirectory ?? (options.directory ? undefined : directories.legacyDirectory);
+  // Written after a legacy install is copied across, and by uninstall: either way the legacy
+  // copy must not be migrated again, or an uninstall would quietly resurrect the model.
+  const migrationMarker = join(directory, 'legacy-migration.json');
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
   const build: ServerBuild | undefined = serverBuildFor(platform, arch);
@@ -221,6 +235,31 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
     return { binary, modelPath };
   }
 
+  /**
+   * Copy an install made before the rename into the current directory, once. Only the server,
+   * the model and the manifest move; the download staging area and the old log stay behind,
+   * and the legacy directory itself is never written to or deleted. A partial legacy install
+   * still helps: a copied model that verifies is not downloaded again even when the server
+   * binary has to be fetched, and the manifest check in `verifyInstalled` judges the copy
+   * exactly as it judges a download.
+   */
+  async function migrateLegacy() {
+    if (!build || !legacyDirectory || legacyDirectory === directory) return;
+    if (existsSync(migrationMarker)) return;
+    const hasBinary = existsSync(join(legacyDirectory, 'server', build.binary));
+    const hasModel = existsSync(join(legacyDirectory, 'models', localModel.file));
+    if (!hasBinary && !hasModel) return;
+    state = 'downloading';
+    message = 'Moving the model Mute already has on this computer to its new folder.';
+    await mkdir(directory, { recursive: true });
+    await copyLegacyEntries(legacyDirectory, directory, ['server', 'models', 'manifest.json']);
+    await writeFile(
+      migrationMarker,
+      `${JSON.stringify({ version: 1, migratedAt: new Date().toISOString() }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+  }
+
   async function run(): Promise<LocalModelStatus> {
     if (!enabled) return fail('off', 'Mute is not using its own model on this computer.');
     if (!build) {
@@ -244,6 +283,10 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
 
     try {
       let installed = await verifyInstalled();
+      if (!installed) {
+        await migrateLegacy();
+        installed = await verifyInstalled();
+      }
       if (!installed) {
         await mkdir(directory, { recursive: true });
         installed = await downloadAll(options.signal);
@@ -290,6 +333,16 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
         await rm(path, { recursive: true, force: true });
       }
       await rm(join(directory, 'manifest.json'), { force: true });
+      if (legacyDirectory && legacyDirectory !== directory) {
+        // The legacy copy is the owner's fallback and is not deleted here, but it must not
+        // migrate back in on the next start and undo this uninstall.
+        await mkdir(directory, { recursive: true });
+        await writeFile(
+          migrationMarker,
+          `${JSON.stringify({ version: 1, uninstalledAt: new Date().toISOString() }, null, 2)}\n`,
+          { mode: 0o600 },
+        );
+      }
       state = enabled ? 'not-installed' : 'off';
       message = `Mute deleted its own model and freed ${gib(freedBytes)} GB.`;
       return { freedBytes };

@@ -130,7 +130,7 @@ async function moveHostOutputs(texts: string[], workspace: WorkspaceSession, sig
   const owned: string[] = [];
   if (!paths.length) return moved;
   try {
-    const directory = posix.join(workspace.path, '.nod/outputs');
+    const directory = posix.join(workspace.path, '.mute/outputs');
     for (const path of paths) {
       const bytes = await readHostOutput(path, owned).catch((error: NodeJS.ErrnoException) => {
         if (error.code === 'ENOENT') return undefined;
@@ -222,7 +222,7 @@ export function createSandbox(workspace: WorkspaceSession, timeZone?: string) {
     options: { onData(data: Buffer): void; signal?: AbortSignal; timeout?: number },
   ) {
     const seconds = Math.max(1, Math.ceil(options.timeout ?? bashDefaultTimeout()));
-    const file = `${workspace.path}/.nod/outputs/bash-${randomUUID()}.log`;
+    const file = `${workspace.path}/.mute/outputs/bash-${randomUUID()}.log`;
     const diagnostics = `${file}.timeout`;
     const marker = `\nnod-timeout-${randomUUID()}`;
     const script = [

@@ -9,10 +9,10 @@
 // Because a quiet fallback to the chain would hide a broken install behind someone's tokens.
 
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { createWriteStream } from 'node:fs';
+import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ensureCachedFile, modelDirectories } from '../model-cache.ts';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
@@ -60,9 +60,14 @@ export class LocalTranslationModelError extends Error {
 export const megabytes = (bytes: number): number => Math.round(bytes / 1_000_000);
 
 export function modelDirectory(): string {
-  const configured = process.env.MUTE_LOCAL_TRANSLATE_DIR?.trim();
-  if (configured) return configured;
-  return join(homedir(), '.nod', 'models', 'local-translate');
+  return modelDirectories(process.env.MUTE_LOCAL_TRANSLATE_DIR, ['models', 'local-translate'])
+    .directory;
+}
+
+/** The pre-rename directory, read only, when the default directory is in use. */
+export function legacyModelDirectory(): string | undefined {
+  return modelDirectories(process.env.MUTE_LOCAL_TRANSLATE_DIR, ['models', 'local-translate'])
+    .legacyDirectory;
 }
 
 async function sha256(path: string): Promise<string> {
@@ -107,6 +112,9 @@ export interface ModelDownloadProgress {
 export async function ensureModels(
   directory = modelDirectory(),
   onProgress?: (progress: ModelDownloadProgress) => void,
+  legacyDirectory: string | undefined = directory === modelDirectory()
+    ? legacyModelDirectory()
+    : undefined,
 ): Promise<Map<string, string>> {
   const paths = new Map<string, string>();
   for (const [index, file] of MODEL_FILES.entries()) {
@@ -118,12 +126,15 @@ export async function ensureModels(
       done: index,
       files: MODEL_FILES.length,
     });
-    if (existsSync(target)) {
-      if ((await stat(target)).size !== file.bytes || (await sha256(target)) !== file.sha256) {
-        await rm(target, { force: true });
-      }
-    }
-    if (!existsSync(target)) await download(file, target);
+    // A verified legacy copy is copied across instead of downloaded again; the legacy
+    // directory itself is never written to or deleted.
+    await ensureCachedFile({
+      target,
+      legacy: legacyDirectory ? join(legacyDirectory, file.name) : undefined,
+      bytes: file.bytes,
+      sha256: file.sha256,
+      download: (path) => download(file, path),
+    });
     paths.set(file.name, target);
     onProgress?.({
       file: file.name,

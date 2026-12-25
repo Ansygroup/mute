@@ -837,7 +837,7 @@ test('small Pi sessions save full output and keep nested results available to sc
   assert.ok(preview.length < 2000);
   assert.match(preview, /untrusted_tool_result/);
   const saved = preview.match(/"workspaceFile":"([^"]+)"/)![1];
-  assert.ok(saved.startsWith('.nod/outputs/'));
+  assert.ok(saved.startsWith('.mute/outputs/'));
   assert.equal(await readFile(join(workspace.path, saved).replace(prefix, root), 'utf8'), full);
   assert.equal(existsSync(prefix), false);
   const nested = await run(external, 'parent/child');
@@ -1181,7 +1181,7 @@ test('direct image results save over-budget images in the workspace', async (t) 
     assert.match(pointer, /untrusted_tool_result/);
     if (name === 'fixture_bmp') assert.ok(pointer.includes(shortCaption));
     const file = pointer.match(/"workspaceFile":"([^"]+)"/)![1];
-    assert.ok(file.startsWith('.nod/outputs/'));
+    assert.ok(file.startsWith('.mute/outputs/'));
     const manifest = JSON.parse(
       await readFile(join(workspace.path, file).replace(prefix, root), 'utf8'),
     ) as { content: Array<{ type: string; path: string; mimeType?: string }> };
@@ -2973,12 +2973,12 @@ test('bash output larger than Pi limits stays in the sandbox and never creates h
   assert.ok(Buffer.byteLength(output) < 60 * 1024);
   assert.match(output, /100000\n/);
   const path = output.match(/Full output: (\S+)\]/)?.[1];
-  assert.ok(path?.startsWith(`${prefix}/workspace/.nod/outputs/pi-bash-`));
+  assert.ok(path?.startsWith(`${prefix}/workspace/.mute/outputs/pi-bash-`));
   const saved = await readFile(path!.replace(prefix, root), 'utf8');
   assert.equal(saved.split('\n').length, 100001);
   const huge = await run('bash', { command: 'seq 1 400000' });
   const complete = huge.match(/Complete output \(\d+ bytes\): (\S+)\]/)?.[1];
-  assert.ok(complete?.startsWith(`${prefix}/workspace/.nod/outputs/bash-`));
+  assert.ok(complete?.startsWith(`${prefix}/workspace/.mute/outputs/bash-`));
   assert.equal(
     (await readFile(complete!.replace(prefix, root), 'utf8')).split('\n').length,
     400001,
@@ -4481,7 +4481,7 @@ test('codemode heldout output preserves UTF-8 bytes and fails closed through the
             const result = await run();
             recordedResults += 1;
             const path = (result.details as { fullOutputPath: string }).fullOutputPath;
-            assert.ok(path.startsWith(workspacePath + '/.nod/outputs/'));
+            assert.ok(path.startsWith(workspacePath + '/.mute/outputs/'));
             assert.equal(await readFile(path, 'utf8'), expected);
             assert.ok(!JSON.stringify(result).includes(sdkTemporary));
             assert.deepEqual(await spills(), []);
@@ -4507,7 +4507,7 @@ test('codemode heldout output preserves UTF-8 bytes and fails closed through the
           assert.equal(recordedResults, 1);
           // Two transfers of the same bytes: the tool writes its held-out output once, and the
           // Reference the model is sent writes the same content-addressed path again. Both land
-          // In .nod/outputs/<hash>, so the file is the same one and it still reads as the original.
+          // In .mute/outputs/<hash>, so it is the same file and still reads as the original.
           assert.equal(transferAttempts, 2);
           assert.equal(await readFile(path, 'utf8'), expected);
           assert.equal(observedSpill, true);
@@ -7578,7 +7578,7 @@ test('a loaded schema larger than the request budget never enters the request', 
     bodies.some((body) => JSON.stringify(body).includes('Synthetic description.')),
     'the first sentence must still reach the model',
   );
-  const outputs = join(workspace.path, '.nod/outputs').replace(prefix, root);
+  const outputs = join(workspace.path, '.mute/outputs').replace(prefix, root);
   const files = await readdir(outputs).catch(() => [] as string[]);
   const sources = await Promise.all(
     files.map((file) => readFile(join(outputs, file), 'utf8').catch(() => '')),
@@ -8165,7 +8165,7 @@ test('a parallel batch of individually bounded tool results fits the next model 
   assert.ok(answer);
   assert.ok(bodies.every((body) => Buffer.byteLength(JSON.stringify(body.messages)) / 4 <= window));
   assert.ok(JSON.stringify(answer.messages).includes('workspaceFile'));
-  const outputs = join(workspace.root, 'workspace', '.nod', 'outputs');
+  const outputs = join(workspace.root, 'workspace', '.mute', 'outputs');
   const files = await readdir(outputs);
   assert.equal(files.length, count);
   assert.deepEqual(
@@ -12100,7 +12100,7 @@ test('a new request after the cache went cold now leaves large earlier tool resu
   // The large result is no longer carried whole: what is in its place is a reference with the
   // Path holding every byte and the size of the original, so the content is reachable, not lost.
   assert.equal(followUp.includes('LARGE-RESULT-1'), true);
-  assert.match(followUp, /\.nod\/outputs\/[0-9a-f]{64}\.txt/);
+  assert.match(followUp, /\.mute\/outputs\/[0-9a-f]{64}\.txt/);
   assert.match(followUp, /characters[^0-9]{0,4}9015/);
   assert.ok(followUp.includes('"name":"read_large"'));
   assert.ok(followUp.includes('SMALL-RESULT'));
