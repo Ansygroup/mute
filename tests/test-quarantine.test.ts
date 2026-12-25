@@ -43,10 +43,22 @@ test('expired, over-long, ownerless and duplicated entries are refused', () => {
     ],
     { today },
   );
-  assert.ok(errors.some((error) => error.includes('expired')), errors.join('\n'));
-  assert.ok(errors.some((error) => error.includes('expiry window')), errors.join('\n'));
-  assert.ok(errors.some((error) => error.includes('owner')), errors.join('\n'));
-  assert.ok(errors.some((error) => error.includes('twice')), errors.join('\n'));
+  assert.ok(
+    errors.some((error) => error.includes('expired')),
+    errors.join('\n'),
+  );
+  assert.ok(
+    errors.some((error) => error.includes('expiry window')),
+    errors.join('\n'),
+  );
+  assert.ok(
+    errors.some((error) => error.includes('owner')),
+    errors.join('\n'),
+  );
+  assert.ok(
+    errors.some((error) => error.includes('twice')),
+    errors.join('\n'),
+  );
 });
 
 test('critical suites and broken rates can never be quarantined', () => {
@@ -96,7 +108,12 @@ test('TAP failures are named and classified from their diagnostics', () => {
   ].join('\n');
   const summary = classifyTap(tap);
   assert.deepEqual(
-    { tests: summary.tests, passed: summary.passed, failed: summary.failed, skipped: summary.skipped },
+    {
+      tests: summary.tests,
+      passed: summary.passed,
+      failed: summary.failed,
+      skipped: summary.skipped,
+    },
     { tests: 4, passed: 1, failed: 2, skipped: 1 },
   );
   assert.deepEqual(summary.failures, [

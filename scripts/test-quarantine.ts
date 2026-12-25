@@ -68,9 +68,7 @@ export function validateQuarantine(
   if (entries.length > quarantineCap)
     errors.push(`quarantine cap: ${entries.length} entries, at most ${quarantineCap} allowed`);
   if (totalTests !== undefined && entries.length > Math.floor(totalTests * 0.02))
-    errors.push(
-      `quarantine cap: ${entries.length} entries is over 2% of ${totalTests} tests`,
-    );
+    errors.push(`quarantine cap: ${entries.length} entries is over 2% of ${totalTests} tests`);
   const seen = new Set<string>();
   for (const entry of entries as QuarantineEntry[]) {
     const name = typeof entry?.test === 'string' && entry.test ? entry.test : '(unnamed test)';
@@ -84,7 +82,8 @@ export function validateQuarantine(
     if (!quarantineClasses.includes(entry?.class as (typeof quarantineClasses)[number]))
       errors.push(`${name}: class must be one of ${quarantineClasses.join(', ')}`);
     const rate = parseRate(entry?.rate);
-    if (!rate) errors.push(`${name}: rate must start with failed/total, as in "3/10 same-SHA runs"`);
+    if (!rate)
+      errors.push(`${name}: rate must start with failed/total, as in "3/10 same-SHA runs"`);
     else if (decideFlake(rate.failed, rate.total) !== 'quarantine')
       errors.push(
         `${name}: rate ${rate.failed}/${rate.total} is ${decideFlake(rate.failed, rate.total)}, not a quarantine candidate`,
@@ -167,7 +166,10 @@ export function quarantineDigest(
   today = new Date().toISOString().slice(0, 10),
 ): string {
   if (!entries.length) return 'Quarantine registry is empty.';
-  const lines = ['| test | owner | rate | class | expires | days left |', '|---|---|---|---|---|---|'];
+  const lines = [
+    '| test | owner | rate | class | expires | days left |',
+    '|---|---|---|---|---|---|',
+  ];
   for (const entry of [...entries].sort((a, b) => a.expires.localeCompare(b.expires)))
     lines.push(
       `| ${entry.test} | ${entry.owner} | ${entry.rate} | ${entry.class} | ${entry.expires} | ${Math.round((Date.parse(entry.expires) - Date.parse(today)) / day)} |`,
