@@ -142,7 +142,37 @@ async function readJson(root, file) {
   }
 }
 
+// A release entry is only as good as the range it was read from. A shallow clone, a previous tag
+// that does not resolve or is not in this history, and a range with no commits in it all produce a
+// short entry that looks like a release note, so each one refuses and says which it hit.
+function assertReleaseRange(root, previousTag, source) {
+  if (git(root, ['rev-parse', '--is-shallow-repository']).trim() !== 'false')
+    throw new Error(
+      'This checkout is a shallow clone, so the range the entry is written from cannot be read. Fetch the full history (git fetch --unshallow) and run again.',
+    );
+  if (!previousTag) return;
+  const tag = git(root, ['rev-parse', '--verify', '--quiet', `${previousTag}^{commit}`], true);
+  if (!tag?.trim())
+    throw new Error(
+      `The previous release tag ${previousTag} does not resolve in this checkout, so the range cannot be read. Fetch the tags and run again.`,
+    );
+  if (git(root, ['merge-base', '--is-ancestor', tag.trim(), source], true) === null)
+    throw new Error(
+      `The previous release tag ${previousTag} is not in this history, so the range cannot be read. A tag outside it would describe a release from the wrong commits.`,
+    );
+  const count = Number(git(root, ['rev-list', '--count', `${previousTag}..${source}`]).trim());
+  if (!Number.isFinite(count) || count === 0)
+    throw new Error(
+      `The range ${previousTag}..${source} holds no commits, so there is nothing to write an entry from.`,
+    );
+  if (count > 101)
+    throw new Error(
+      `The range ${previousTag}..${source} holds ${count} commits, more than the 101 this entry lists, so the entry would be short. Raise the limit before releasing.`,
+    );
+}
+
 function releaseCommits(root, previousTag, source, allowEmpty = false) {
+  assertReleaseRange(root, previousTag, source);
   const exclusions = [':(exclude)desktop/release.json', ':(exclude)desktop/CHANGELOG.md'];
   const scope = previousTag ? ['.', ...exclusions] : ['desktop', ...exclusions];
   if (
