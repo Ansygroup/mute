@@ -2364,7 +2364,9 @@ async function initializeApplication(
       if (action === 'MUTE_limits_update') limitsInput.parse(args);
       else if (action.startsWith('MUTE_')) {
         if (
-          ['MUTE_schedule_update', 'MUTE_schedule_pause', 'MUTE_schedule_cancel'].includes(action) &&
+          ['MUTE_schedule_update', 'MUTE_schedule_pause', 'MUTE_schedule_cancel'].includes(
+            action,
+          ) &&
           expectedRevision === undefined
         )
           throw Object.assign(new Error('This schedule needs a fresh approval.'), {
