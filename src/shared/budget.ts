@@ -29,7 +29,8 @@ export interface BudgetUnits {
 /** Same shape, delta for one run or one delegate child. Server-counted. */
 export type BudgetSpent = BudgetUnits;
 
-export type BudgetLevel = 'normal' | 'prefer_deterministic' | 'verify_first' | 'wrap_up' | 'exhausted';
+export type BudgetLevel =
+  'normal' | 'prefer_deterministic' | 'verify_first' | 'wrap_up' | 'exhausted';
 
 export const budgetFraction = (slice: BudgetSlice): number =>
   slice.limit > 0 ? slice.used / slice.limit : slice.used > 0 ? 1 : 0;

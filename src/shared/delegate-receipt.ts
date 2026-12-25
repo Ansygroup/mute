@@ -8,12 +8,7 @@
 import type { BudgetSpent, EffortTier } from './budget.ts';
 
 export type DelegateStatus =
-  | 'done'
-  | 'partial'
-  | 'blocked'
-  | 'refused'
-  | 'failed'
-  | 'budget_exhausted';
+  'done' | 'partial' | 'blocked' | 'refused' | 'failed' | 'budget_exhausted';
 
 export interface DelegateReceipt {
   schema: 'mute.delegate-receipt/1';
@@ -39,7 +34,12 @@ export interface DelegateReceipt {
 }
 
 const statuses: ReadonlySet<string> = new Set([
-  'done', 'partial', 'blocked', 'refused', 'failed', 'budget_exhausted',
+  'done',
+  'partial',
+  'blocked',
+  'refused',
+  'failed',
+  'budget_exhausted',
 ]);
 const efforts: ReadonlySet<string> = new Set(['lookup', 'standard', 'deep']);
 
@@ -59,9 +59,17 @@ export function validateDelegateReceipt(
   knownRefs: ReadonlySet<string>,
 ): ReceiptVerdict {
   const problems: string[] = [];
-  if (!isRecord(input)) return { ok: false, reasonCode: 'invalid_receipt', problems: ['not an object'] };
+  if (!isRecord(input))
+    return { ok: false, reasonCode: 'invalid_receipt', problems: ['not an object'] };
   if (input.schema !== 'mute.delegate-receipt/1') problems.push('schema');
-  for (const field of ['receiptId', 'parentTurnId', 'delegateId', 'taskHash', 'startedAt', 'endedAt'])
+  for (const field of [
+    'receiptId',
+    'parentTurnId',
+    'delegateId',
+    'taskHash',
+    'startedAt',
+    'endedAt',
+  ])
     if (typeof input[field] !== 'string' || !input[field]) problems.push(field);
   if (typeof input.status !== 'string' || !statuses.has(input.status)) problems.push('status');
   if (typeof input.effort !== 'string' || !efforts.has(input.effort)) problems.push('effort');
@@ -69,21 +77,34 @@ export function validateDelegateReceipt(
   if (!Array.isArray(input.findings)) problems.push('findings');
   else
     for (const finding of input.findings) {
-      if (!isRecord(finding) || typeof finding.claim !== 'string' || typeof finding.evidenceRef !== 'string')
+      if (
+        !isRecord(finding) ||
+        typeof finding.claim !== 'string' ||
+        typeof finding.evidenceRef !== 'string'
+      )
         problems.push('finding shape');
-      else if (!knownRefs.has(finding.evidenceRef)) problems.push(`dangling evidenceRef ${finding.evidenceRef}`);
+      else if (!knownRefs.has(finding.evidenceRef))
+        problems.push(`dangling evidenceRef ${finding.evidenceRef}`);
     }
   if (!Array.isArray(input.artifacts)) problems.push('artifacts');
   else
     for (const artifact of input.artifacts) {
-      if (!isRecord(artifact) || typeof artifact.id !== 'string' || typeof artifact.kind !== 'string')
+      if (
+        !isRecord(artifact) ||
+        typeof artifact.id !== 'string' ||
+        typeof artifact.kind !== 'string'
+      )
         problems.push('artifact shape');
       else if (!knownRefs.has(artifact.id)) problems.push(`dangling artifact ${artifact.id}`);
     }
   if (!isStringArray(input.approvalsUsed)) problems.push('approvalsUsed');
   if (!isStringArray(input.openQuestions)) problems.push('openQuestions');
   if (input.status === 'refused') {
-    if (!isRecord(input.refusal) || typeof input.refusal.reasonCode !== 'string' || !input.refusal.reasonCode)
+    if (
+      !isRecord(input.refusal) ||
+      typeof input.refusal.reasonCode !== 'string' ||
+      !input.refusal.reasonCode
+    )
       problems.push('refusal.reasonCode required when refused');
   }
   if (
