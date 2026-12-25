@@ -500,7 +500,8 @@ export interface ThreadDependencies {
     sourcePrompt?: string,
   ) => Promise<unknown>;
   taskContext?: (turn: TurnRef) => Promise<RuntimeContext['taskContext']>;
-  settleTask?: (turn: TurnRef, result: string) => Promise<void>;
+  /* The task's close runs in the caller's transaction, with the write that records the turn. */
+  settleTask?: (turn: TurnRef, result: string, client?: PoolClient) => Promise<void>;
   taskLedger?: (threadId: string) => Promise<NonNullable<RuntimeContext['tasks']>>;
   startTurn?: (turn: TurnRef) => Promise<void>;
   runTurn: (context: RuntimeContext) => Promise<RuntimeResult>;
@@ -3043,6 +3044,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     refresh();
   };
   const shared: Artifact[] = [];
+  /*
+   * What would close the turn's task, decided from the runtime's result here and closed inside the
+   * transaction that records the turn as succeeded. Closing it at this point - before the row was
+   * written - is what let a Stop between the result and the row leave a task marked done by a turn
+   * recorded as cancelled: the record said the work finished when it did not.
+   */
+  let taskSettle: string | undefined;
   try {
     if (turn.source_id && (await dependencies.skipTurn?.(turn.source_id))) {
       await current((client) => finishTurn(client, turnId, 'cancelled'));
@@ -3776,13 +3784,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
     }
     if (taskContext && result.status === 'succeeded' && result.result)
       await post(result.result, shared.splice(0));
-    if (taskContext && result.completed) await dependencies.settleTask?.(ref, result.completed);
+    if (taskContext && result.completed) taskSettle = result.completed;
     // A scheduled run can open a task of its own; the run's end is what closes it.
     const opened =
       !taskContext && result.status === 'succeeded'
         ? await dependencies.taskContext?.(ref)
         : undefined;
-    if (opened) await dependencies.settleTask?.(ref, replies.at(-1)?.text.trim() || opened.title);
+    if (opened && !taskSettle) taskSettle = replies.at(-1)?.text.trim() || opened.title;
     // A reply the owner never received is a failure: the model wrote words and nothing carried
     // Them to the screen, so the request disappears with an answer nobody saw.
     const spoken = (result.spokenReply ?? '').trim();
@@ -3949,6 +3957,13 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
           })
         )
           await insertEvent(client, turnId, 'silent', 'The run finished without sending anything.');
+        /*
+         * The task closes here, inside the transaction that is about to record the turn as
+         * succeeded, and before that write so the turn is still the running row this is allowed
+         * under. A turn that ends any other way never reaches this line, and a write that fails
+         * takes the closed task back with it.
+         */
+        if (taskSettle) await dependencies.settleTask?.(ref, taskSettle, client);
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
           ...(result.unverifiedClaim

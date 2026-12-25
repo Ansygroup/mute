@@ -302,6 +302,16 @@ try {
     },
   ];
   for (let turn = 2; turn <= repeats; turn += 1) {
+    /*
+     * The page pictures above leave the browser on /memory. The chat route stays mounted while
+     * another page is on screen, so its composer is in the DOM at zero size and a turn typed from
+     * there is typed into a hidden page - measured 2026-12-24, two of three repeats failed that way
+     * and it read as a composer defect. Come back to the chat before every repeat, so each turn is
+     * sent from the page a person would be looking at.
+     */
+    await browser.navigate(`${origin}/#access=${key}`);
+    await new Promise((done) => setTimeout(done, 1000));
+    record('turn-route', { turn, route: '/', url: browser.url?.() ?? null });
     // "/clear" is the app's own way to start a fresh conversation, so every repeat is a first turn
     // In a cleared thread rather than a continuation that is easy to answer.
     await browser.typeMessage('/clear');
