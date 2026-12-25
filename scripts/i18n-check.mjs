@@ -40,7 +40,11 @@ export function pseudoLocalize(text) {
   return `[${expanded}${'·'.repeat(Math.ceil(text.length * 0.4))}]`;
 }
 
-const placeholders = (text) => [...text.matchAll(/\{[^}]+\}/g)].map((m) => m[0]).sort().join(',');
+const placeholders = (text) =>
+  [...text.matchAll(/\{[^}]+\}/g)]
+    .map((m) => m[0])
+    .sort()
+    .join(',');
 
 export function checkCatalogs({ source, locales, pseudo, sourceTexts }) {
   const errors = [];
@@ -54,10 +58,12 @@ export function checkCatalogs({ source, locales, pseudo, sourceTexts }) {
       if (!source.has(id)) errors.push(`${locale}: stale msgid ${JSON.stringify(id)}`);
   }
   for (const [id, str] of pseudo)
-    if (str !== pseudoLocalize(id)) errors.push(`en-XA: not pseudoLocalize(en) for ${JSON.stringify(id)}`);
+    if (str !== pseudoLocalize(id))
+      errors.push(`en-XA: not pseudoLocalize(en) for ${JSON.stringify(id)}`);
   const haystack = sourceTexts.join('\n');
   for (const id of source.keys())
-    if (!haystack.includes(id)) errors.push(`extraction: msgid not in source files: ${JSON.stringify(id)}`);
+    if (!haystack.includes(id))
+      errors.push(`extraction: msgid not in source files: ${JSON.stringify(id)}`);
   return errors;
 }
 
@@ -66,13 +72,16 @@ function main() {
   const load = (locale) => parsePo(read(`src/web/locales/${locale}/messages.po`));
   const errors = checkCatalogs({
     source: load('en'),
-    locales: Object.fromEntries(manifest.locales.filter((l) => l !== 'en').map((l) => [l, load(l)])),
+    locales: Object.fromEntries(
+      manifest.locales.filter((l) => l !== 'en').map((l) => [l, load(l)]),
+    ),
     pseudo: load('en-XA'),
     sourceTexts: manifest.sourceFiles.map(read),
   });
   for (const file of manifest.auditCss) {
     const css = read(file);
-    const physical = css.match(/\b(margin|padding|border)-(left|right)\b|\btext-align:\s*(left|right)\b/g) ?? [];
+    const physical =
+      css.match(/\b(margin|padding|border)-(left|right)\b|\btext-align:\s*(left|right)\b/g) ?? [];
     console.log(`ltr-audit ${file}: ${physical.length} physical properties (report only)`);
   }
   if (errors.length) {

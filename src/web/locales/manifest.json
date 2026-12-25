@@ -1,13 +1,6 @@
 {
-  "locales": [
-    "en",
-    "ar",
-    "es",
-    "fr"
-  ],
-  "sourceFiles": [
-    "src/web/pages/onboarding/steps/welcome.tsx"
-  ],
+  "locales": ["en", "ar", "es", "fr"],
+  "sourceFiles": ["src/web/pages/onboarding/steps/welcome.tsx"],
   "auditCss": [
     "src/web/pages/onboarding/onboarding.css",
     "src/web/pages/onboarding/steps/welcome.css"

@@ -52,9 +52,7 @@ export function isSupportedLocale(value: string | null | undefined): value is Su
  * Unknown or invalid input falls back to English; this never throws and
  * never changes layout direction.
  */
-export function resolveUiLocale(
-  input?: string | readonly string[] | null,
-): ResolvedLocale {
+export function resolveUiLocale(input?: string | readonly string[] | null): ResolvedLocale {
   const candidates = typeof input === 'string' ? [input] : [...(input ?? [])];
   for (const candidate of candidates) {
     const parsed = parseTag(candidate);
@@ -71,12 +69,8 @@ export function resolveUiLocale(
  * region behaviour (`en-GB` by default); other UI locales format as
  * themselves instead of being re-wrapped as English.
  */
-export function formattingLocaleFor(
-  ui: ResolvedLocale,
-  region?: string | null,
-): string {
-  const candidate =
-    ui.catalog === 'en' ? `en-${region ?? 'GB'}` : ui.lang;
+export function formattingLocaleFor(ui: ResolvedLocale, region?: string | null): string {
+  const candidate = ui.catalog === 'en' ? `en-${region ?? 'GB'}` : ui.lang;
   try {
     return new Intl.DateTimeFormat(candidate).resolvedOptions().locale;
   } catch {
@@ -94,7 +88,16 @@ export function applyDocumentLocale(
 }
 
 const accents: Record<string, string> = {
-  a: 'à', e: 'è', i: 'ï', o: 'ö', u: 'ü', A: 'À', E: 'È', I: 'Ï', O: 'Ö', U: 'Ü',
+  a: 'à',
+  e: 'è',
+  i: 'ï',
+  o: 'ö',
+  u: 'ü',
+  A: 'À',
+  E: 'È',
+  I: 'Ï',
+  O: 'Ö',
+  U: 'Ü',
 };
 
 /**

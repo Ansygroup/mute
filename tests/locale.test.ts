@@ -14,7 +14,11 @@ import { checkCatalogs, parsePo, pseudoLocalize as gatePseudo } from '../scripts
 test('resolver falls back ar-EG -> ar -> en and never throws', () => {
   assert.deepEqual(localeFallbacks('ar-EG'), ['ar-EG', 'ar', 'en']);
   assert.deepEqual(localeFallbacks('not a locale!!'), ['en']);
-  assert.deepEqual(resolveUiLocale(['de-DE', 'fr-FR']), { lang: 'fr-FR', catalog: 'fr', dir: 'ltr' });
+  assert.deepEqual(resolveUiLocale(['de-DE', 'fr-FR']), {
+    lang: 'fr-FR',
+    catalog: 'fr',
+    dir: 'ltr',
+  });
   assert.deepEqual(resolveUiLocale('xx-YY'), { lang: 'en', catalog: 'en', dir: 'ltr' });
   assert.deepEqual(resolveUiLocale(null), { lang: 'en', catalog: 'en', dir: 'ltr' });
 });
