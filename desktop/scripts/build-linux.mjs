@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packager } from '@electron/packager';
@@ -12,13 +12,10 @@ import {
   copyAgentDesktop,
   desktopBuildOptions,
   hardenElectron,
-  resolveRuntimeDescriptor,
   run,
   sourceRevision,
 } from './release-tools.mjs';
-
-if (process.platform !== 'linux' || !['arm64', 'x64'].includes(process.arch))
-  throw new Error('This desktop build requires a 64-bit Linux computer.');
+import { LINUX_EXECUTABLE, linuxPreflight } from './linux-preflight.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const desktop = join(root, 'desktop');
@@ -26,33 +23,25 @@ const output = resolve(process.env.MUTE_DESKTOP_OUTPUT || join(root, 'dist', 'de
 const stage = resolve(process.env.MUTE_DESKTOP_STAGE || join(root, 'dist', 'desktop-staging'));
 const engine = join(stage, 'engine');
 const appSource = join(stage, 'app');
-const runtimeAssets = resolve(
-  process.env.MUTE_RUNTIME_ASSETS || join(root, '.local', 'desktop-runtime-assets'),
-);
-const runtimeRelease = resolveRuntimeDescriptor(root, process.argv);
-const full = process.argv.includes('--full');
-const platform = `linux-${process.arch}`;
 const buildOptions = desktopBuildOptions();
 
-let release;
-if (full) {
-  const manifest = JSON.parse(await readFile(join(runtimeAssets, 'manifest.json'), 'utf8'));
-  if (manifest.platform !== platform)
-    throw new Error(`The runtime assets are for ${manifest.platform}, not ${platform}.`);
-} else {
-  release = await readRuntimeRelease(dirname(runtimeRelease));
-  if (!release) throw new Error('The runtime release descriptor is missing.');
-  if (release.platform !== platform)
-    throw new Error(`The runtime release is for ${release.platform}, not ${platform}.`);
-}
-const configuration = JSON.parse(await readFile(join(desktop, 'package.json'), 'utf8'));
-const version = process.env.MUTE_DESKTOP_VERSION || configuration.version;
-if (!/^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/.test(version))
-  throw new Error('The desktop version is invalid.');
+// Checked before the staging directory below is deleted: a missing descriptor, a
+// descriptor for the other architecture or an unbuilt web app fails here, in seconds,
+// with the remedy, instead of after the engine copy or the packaging step.
+const {
+  full,
+  version,
+  electronVersion,
+  configuration,
+  runtimeAssets,
+  descriptorPath: runtimeRelease,
+  release,
+  runtimeSource,
+  warnings,
+} = await linuxPreflight({ root, argv: process.argv });
+for (const warning of warnings) console.warn(`Linux build warning: ${warning}`);
+console.log(`Linux runtime source: ${runtimeSource}.`);
 configuration.version = version;
-const electronVersion = configuration.devDependencies.electron;
-for (const path of ['node_modules/tsx/dist/esm/api/index.mjs', 'dist/web/index.html'])
-  await access(join(root, path));
 
 await rm(stage, { recursive: true, force: true });
 await mkdir(engine, { recursive: true });
@@ -92,7 +81,7 @@ const [packaged] = await packager({
   dir: appSource,
   out: output,
   name: configuration.productName,
-  executableName: 'mute',
+  executableName: LINUX_EXECUTABLE,
   appVersion: version,
   appCopyright: 'Copyright © 2026 n8n GmbH',
   electronVersion,
@@ -109,9 +98,20 @@ await mkdir(licenses, { recursive: true });
 for (const name of ['LICENSE', 'LICENSES.chromium.html'])
   await copy(join(packaged, name), join(licenses, name));
 await copyAgentDesktop(packaged, 'linux', process.arch);
-await hardenElectron(join(packaged, 'nod'));
+// The packager writes the executable under LINUX_EXECUTABLE, which is also what the
+// Flatpak and RPM launchers exec. Assert that file, by that name, before hardening it:
+// this step once looked for a binary under the old name and failed every build that
+// reached it.
+const executable = join(packaged, LINUX_EXECUTABLE);
+await access(executable).catch(() => {
+  throw new Error(
+    `The packager did not write the Linux executable at ${executable}; ` +
+      'the Flatpak and RPM launchers exec that name, so the build stops here.',
+  );
+});
+await hardenElectron(executable);
 await verifyApplicationRuntime(packaged, electronVersion, {
   engine: join(resources, 'engine'),
-  executable: join(packaged, 'nod'),
+  executable,
 });
 console.log(`Application ready: ${packaged}`);
