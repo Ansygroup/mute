@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-// @ts-expect-error the inventory is plain .mjs with no declarations; the tests below pin its shape.
 import {
   classifyPath,
   formatReport,
@@ -60,7 +59,7 @@ test('equal-specificity rules that disagree fail closed as unknown', () => {
   };
   const entry = classifyPath('src/anything.ts', conflicting);
   assert.equal(entry.class, 'unknown');
-  assert.match(entry.evidence, /disagree/);
+  assert.match(entry.evidence ?? '', /disagree/);
 });
 
 test('a rule without evidence, source, licence or obligation is a manifest problem', () => {
@@ -95,6 +94,7 @@ test('counts files and lines by class and aggregates obligations by source', () 
   const derived = result.obligations.find(
     (obligation: { class: string }) => obligation.class === 'derived-base',
   );
+  assert.ok(derived);
   assert.equal(derived.files, 2);
   assert.equal(derived.lines, 250);
   assert.equal(result.ok, false);
@@ -124,6 +124,8 @@ test('a package licence is never lent to its dependencies', () => {
   const mystery = result.dependencies.find(
     (dependency: { name: string }) => dependency.name === 'mystery-dep',
   );
+  assert.ok(known);
+  assert.ok(mystery);
   assert.equal(known.licence, 'MIT');
   assert.equal(mystery.licence, null);
   assert.deepEqual(result.unknownDependencies, ['mystery-dep (package.json)']);
