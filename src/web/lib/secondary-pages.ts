@@ -1,5 +1,6 @@
 import type { ChannelProvider, ChannelSetupSummary, Connection } from '../../shared/contracts';
 import { integrationMetadata } from '../../shared/integrations';
+import type { UndeliveredReply } from '../../shared/channel-delivery';
 
 export function connectionGroups(connections: Connection[], catalog: Connection[] = []) {
   const knownServices = new Set(connections.map((connection) => connection.slug));
@@ -109,7 +110,11 @@ type ChannelStatus = {
   error?: string;
   lastMessageAt?: string | null;
 };
-export type ChannelResponse = { channels: ChannelStatus[]; error: string | null };
+export type ChannelResponse = {
+  channels: ChannelStatus[];
+  error: string | null;
+  undelivered?: UndeliveredReply[];
+};
 export type ChannelSettings = { ready: boolean; channels: ChannelSetupSummary[] };
 
 export function telegramBotUrl(handle?: string) {
