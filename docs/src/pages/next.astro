@@ -28,7 +28,6 @@ const github = 'https://github.com/Ansygroup/mute';
 const n8n = 'https://n8n.io';
 const installGuide = `${base}get-started/install-desktop/`;
 const benchmarkGuide = `${base}how-it-works/benchmarks/`;
-const fonts = 'https://n8n.io/assets/fonts/baumer/variable';
 const title = 'Mute · Your personal agent';
 const description =
   'Mute is a personal agent that gets real-world jobs done. Open source, runs on Mac, Windows, Linux or your own server, with the model provider you choose.';
@@ -66,9 +65,6 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
     <meta name="theme-color" content="#fafafa" />
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={`${base}mute-touch-icon.png`} />
-    <link rel="preconnect" href="https://n8n.io" crossorigin />
-    <link rel="preload" href={`${fonts}/n8n-baumer-variable.woff2`} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={`${fonts}/n8n-baumer-mono-variable.woff2`} as="font" type="font/woff2" crossorigin />
   </head>
   <body class="lp">
     <div class="lp-page">
@@ -609,8 +605,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
             Mute <a href={`${base}trust/privacy/`} target="_blank" rel="noopener">stores your database, files, memory, and saved logins</a> on the computer or server that runs it.
             Model services, apps, and websites receive the data they need for your tasks. App connections stay off unless a server or
             source install sets <code>MUTE_COMPOSIO_PROXY_URL</code> to a connection service you trust; there is no built-in default. Usage
-            analytics are off unless <code>MUTE_ANALYTICS_ENABLED=true</code> is set; then usage data goes to the Mute team's PostHog project
-            at n8n, and each owner can still turn it off in Settings. Traces, onboarding email and bug reports send nothing until their
+            analytics are off unless <code>MUTE_ANALYTICS_ENABLED=true</code> is set; then usage data goes to the PostHog project the owner configured, and each owner can still turn it off in Settings. Traces, onboarding email and bug reports send nothing until their
             service URLs are configured. The desktop app checks GitHub releases for updates.
           </p>
         </details>
@@ -638,8 +633,7 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
             Start with the <a href={base} target="_blank" rel="noopener">docs</a>, which cover setup and the <a href={`${base}deploy/troubleshooting/`} target="_blank" rel="noopener"
               >common problems</a
             >. If something goes wrong, choose <a href={`${base}use/chat/#report-a-bug`} target="_blank" rel="noopener">Report bug</a> in the chat. It goes
-            to the Mute team at n8n. You can review the diagnostic report before you send it. For questions and tips from other people using Mute, ask in the
-            <a href="https://community.n8n.io/c/n8n-labs/48" target="_blank" rel="noopener">n8n community forum</a>.
+            only when a feedback service is configured. You can review the diagnostic report before you send it.
           </p>
         </details>
       </div>
@@ -651,22 +645,21 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
         </div>
       </section>
       <aside class="lp-labs" id="labs" aria-labelledby="labs-heading">
-        <h2 id="labs-heading">About n8n labs</h2>
+        <h2 id="labs-heading">About Mute</h2>
         <p>
-          Mute comes from n8n labs, a small team inside n8n that tries ideas outside the core product. Most of them get shelved. Mute is out as a
-          research preview, and it doesn't change where n8n is headed.
+          Mute is developed by Ansygroup as its own product. It started from Nod, made by n8n under Apache-2.0; the upstream attribution and licence are kept in the repository, and Mute runs independently.
         </p>
         <ul class="lp-labs-links">
           <li>
-            <a class="lp-labs-link" href="https://blog.n8n.io/meet-nod/" target="_blank" rel="noopener">
-              <span class="lp-labs-link-title">Read the launch post</span>
+            <a class="lp-labs-link" href="https://github.com/Ansygroup/mute/blob/main/UPSTREAM.md" target="_blank" rel="noopener">
+              <span class="lp-labs-link-title">Read the provenance note</span>
               <svg class="lp-labs-link-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"
                 ><path d="M4.5 11.5l7-7M5.5 4.5h6v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg
               >
             </a>
           </li>
           <li>
-            <a class="lp-labs-link" href="https://community.n8n.io/c/n8n-labs/48" target="_blank" rel="noopener">
+            <a class="lp-labs-link" href="https://github.com/Ansygroup/mute/issues" target="_blank" rel="noopener">
               <span class="lp-labs-link-title">Tell us what you think</span>
               <svg class="lp-labs-link-arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"
                 ><path d="M4.5 11.5l7-7M5.5 4.5h6v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg
@@ -685,16 +678,16 @@ const panelSizes = '(min-width: 1440px) 808px, (min-width: 1100px) 56vw, 92vw';
           <nav class="lp-footer-nav mono" aria-label="Product">
             <a href={base}>Docs</a>
             <a href={github} target="_blank" rel="noopener">GitHub</a>
-            <a href="https://community.n8n.io/c/n8n-labs/48" target="_blank" rel="noopener">Community</a>
+            <a href="https://github.com/Ansygroup/mute/issues" target="_blank" rel="noopener">Issues</a>
             <a href={installGuide} data-download>Download</a>
           </nav>
         </div>
         <div class="lp-footer-row lp-footer-bottom">
-          <p class="lp-footer-fine">© {new Date().getFullYear()} n8n</p>
+          <p class="lp-footer-fine">© {new Date().getFullYear()} Ansygroup</p>
           <nav class="lp-footer-nav lp-footer-legal" aria-label="Legal">
-            <a href="https://n8n.io/legal/nod-terms-of-use/">Terms</a>
-            <a href="https://n8n.io/legal/privacy/">Privacy</a>
-            <a href="https://n8n.io/imprint/">Imprint</a>
+            <a href="https://github.com/Ansygroup/mute/blob/main/LICENSE">Licence</a>
+            <a href="https://github.com/Ansygroup/mute/blob/main/NOTICE">Notices</a>
+            <a href="https://github.com/Ansygroup/mute/blob/main/UPSTREAM.md">Provenance</a>
           </nav>
         </div>
       </footer>
