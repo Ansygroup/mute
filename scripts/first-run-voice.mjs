@@ -30,7 +30,7 @@ import { dirname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { openBrowser } from './lib/browser-driver.mjs';
-import { run } from './release-tools.mjs';
+import { run } from '../desktop/scripts/release-tools.mjs';
 
 const phase = process.argv[2];
 assert.ok(['fresh', 'cached', 'open'].includes(phase), 'Use fresh, cached or open.');
