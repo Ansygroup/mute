@@ -360,8 +360,19 @@ export async function createApprovals(
       },
     });
   };
+  /*
+   * An approval that was executing when the process stopped will not run: its outcome is unknown,
+   * and it is settled as such. So is one the owner confirmed whose execution turn is not queued or
+   * running any more - a turn cancelled between the yes and the call, or a restart that found the
+   * turn already gone. Without this the row keeps saying 'confirmed' for ever, the owner cannot
+   * tell whether their yes did anything, and asking again is refused as still pending.
+   */
   await pool.query(`${locksTable};
-    UPDATE approvals SET status='uncertain' WHERE status='executing';
+    UPDATE approvals a SET status='uncertain'
+     WHERE a.status='executing'
+        OR (a.status='confirmed' AND NOT EXISTS (
+              SELECT 1 FROM turns u
+               WHERE u.id=a.execution_turn_id AND u.status IN ('queued','running')));
   `);
 
   async function request(

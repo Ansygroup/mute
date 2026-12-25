@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { modelNotice } from '../src/shared/model-notice.ts';
+import { modelNotice, modelSetupCard } from '../src/shared/model-notice.ts';
 
 // What the first screen says about the model. One rule decides every branch: say what Mute is
 // doing, and ask the owner for something only when nothing else on the screen does.
@@ -60,4 +60,35 @@ test('an absent field, or a phase of off, keeps the screen the page already show
   assert.equal(modelNotice({ ready: false }), null);
   assert.equal(modelNotice({ ready: false, phase: 'off' }), null);
   assert.equal(modelNotice({ ready: false, phase: 'ready' }), null);
+});
+
+test('the setup card asks for nothing while Mute is setting up its own model', () => {
+  for (const phase of ['waiting', 'downloading', 'starting'] as const) {
+    const card = modelSetupCard({ phase });
+    assert.equal(card.action, false, `${phase} still asked for a key`);
+    assert.match(card.title, /on this computer/, phase);
+  }
+  // Nothing here names a duration: a guess becomes a lie on a slow connection.
+  for (const phase of ['waiting', 'downloading', 'starting'] as const) {
+    const card = modelSetupCard({ phase });
+    assert.doesNotMatch(`${card.title} ${card.note ?? ''}`, /minute|second|about \d/i, phase);
+  }
+});
+
+test('the setup card still offers the key when there is no model coming', () => {
+  assert.equal(modelSetupCard({}).action, true);
+  assert.match(modelSetupCard({}).title, /Choose a model/);
+  assert.equal(modelSetupCard({ reconnect: true }).action, true);
+  assert.match(modelSetupCard({ reconnect: true }).title, /Reconnect/);
+});
+
+test('a download says how much, when the server says, and never how long', () => {
+  const card = modelSetupCard({ phase: 'downloading', downloadBytes: 2_900_000_000 });
+  assert.match(card.note ?? '', /2\.9 GB/);
+  assert.doesNotMatch(card.note ?? '', /minute|second/i);
+  // The server's own words win when it sends them: that is where a step or a count belongs.
+  assert.equal(
+    modelSetupCard({ phase: 'downloading', message: 'Downloading 3 of 8 GB.' }).note,
+    'Downloading 3 of 8 GB.',
+  );
 });
