@@ -5,7 +5,7 @@
    architecture map keeps src/frame out of src/web. This is the whole protocol the
    server already speaks to the app's push-to-talk, written once for the frame:
 
-     GET  /api/transcription/status          can this build hear at all
+     GET  /api/transcription/status          may this build hear, and can it
      GET  /api/speech                        is the recogniser on disk, and how far along
      POST /api/speech/prepare                fetch it now, before the first hold
      POST /api/transcription/sessions        open one
@@ -17,7 +17,20 @@
    are exported so they can be tested without a microphone. */
 
 /** What the status read says. A read that did not arrive is not a build that cannot hear. */
-export type HearStatus = 'yes' | 'no' | 'unreachable';
+export type HearStatus = 'yes' | 'no' | 'off' | 'setup' | 'unreachable';
+
+/**
+ * The status body, read in one place so the bar and its tests agree.
+ *
+ * `off` and `setup` are the owner's answer, not a failure: voice input stays
+ * off until he turns it on in voice settings, and setup never listens. An
+ * older server that only sends `enabled` still reads the way it did.
+ */
+export function hearStatusFrom(body: { enabled?: unknown; voice?: unknown } | null): HearStatus {
+  if (body?.voice === 'off' || body?.voice === 'setup') return body.voice;
+  if (typeof body?.enabled !== 'boolean') return 'unreachable';
+  return body.enabled ? 'yes' : 'no';
+}
 
 /** Whether the recogniser is on this machine, and how far a first-use download has come. */
 export type HearInput = {
@@ -177,9 +190,11 @@ export function createHear(fetcher: typeof fetch = fetch): Hear {
         return 'unreachable';
       }
       if (!response.ok) return 'unreachable';
-      const body = (await response.json().catch(() => null)) as { enabled?: unknown } | null;
-      if (typeof body?.enabled !== 'boolean') return 'unreachable';
-      return body.enabled ? 'yes' : 'no';
+      const body = (await response.json().catch(() => null)) as {
+        enabled?: unknown;
+        voice?: unknown;
+      } | null;
+      return hearStatusFrom(body);
     },
 
     async input() {

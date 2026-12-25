@@ -530,6 +530,15 @@ export async function createApp(dependencies: AppDependencies = {}) {
   mountLiveTranscription(app, {
     speech: dependencies.speech,
     pushToTalk: dependencies.pushToTalk,
+    voiceInput: async () => {
+      const { rows } = await pool.query<{ enabled: boolean; onboarded: boolean }>(
+        `SELECT COALESCE((SELECT voice_input_enabled FROM preferences WHERE owner_id=$1), false) AS enabled,
+                COALESCE((SELECT onboarding_completed FROM account_settings WHERE owner_id=$1), false) AS onboarded`,
+        [ownerId],
+      );
+      if (!rows[0]?.onboarded) return 'setup';
+      return rows[0].enabled ? 'on' : 'off';
+    },
     translation: dependencies.translatorMode
       ? {
           translator: createTranslator({

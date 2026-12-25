@@ -25,6 +25,15 @@
   color: var(--foreground);
 }
 
+/* Voice input off, or setup not finished: the region takes no height and the
+   page owns the screen, so nothing is clipped behind a bar that is not there. */
+.shell[data-voice='off'] {
+  grid-template-rows: var(--mark-height) minmax(0, 1fr) 0;
+}
+.shell[data-voice='off'] .unsaved {
+  inset: auto 0 0 0;
+}
+
 /* The mark: the only persistent chrome. 64px tall, opens the index. */
 .shell > .mark {
   grid-area: mark;
@@ -262,6 +271,9 @@
       'page'
       'live'
       'voice';
+  }
+  .shell[data-voice='off'] {
+    grid-template-rows: var(--mark-height) minmax(0, 1fr) auto 0;
   }
   .shell > .live {
     width: auto;

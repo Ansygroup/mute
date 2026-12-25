@@ -281,3 +281,16 @@
     transition: none;
   }
 }
+
+/* The switch keeps its drawn size; the touch target around it is 44px. */
+.voice-settings .switch {
+  position: relative;
+}
+.voice-settings .switch::after {
+  content: '';
+  position: absolute;
+  inset: -10px -2px;
+}
+.voice-settings .voice-input-hint {
+  color: var(--text-secondary);
+}

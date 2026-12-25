@@ -466,6 +466,7 @@ const settingNames: Record<string, string> = {
   quietEnd: 'quiet hours',
   proactivePaused: 'preparation',
   localFilesEnabled: 'local file access',
+  voiceInputEnabled: 'voice input',
 };
 
 const host = (origin: unknown) => {
