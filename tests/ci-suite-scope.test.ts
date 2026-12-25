@@ -46,6 +46,18 @@ test('a change to a script one test imports runs that test and nothing else', ()
   assert.deepEqual(verdict.selected, ['tests/pr-evidence.test.ts']);
 });
 
+test('a change to a component a test drives from a template string reaches that test', () => {
+  // tests/browser.test.ts renders chat.tsx, live-line.tsx and step-list.tsx inside String.raw
+  // scripts it runs in child processes, so the import statements in those scripts are invisible to
+  // the graph. #1346 changed those components, the selector named eight test files and not this one,
+  // and the check went green because the file never ran.
+  const verdict = suiteScope(['src/web/components/live-line.tsx'], process.cwd(), graph);
+  assert.ok(
+    verdict.selected.includes('tests/browser.test.ts'),
+    `reached ${verdict.selected.length}: ${verdict.selected.join(' ')}`,
+  );
+});
+
 test('a change under src/shared reaches enough tests to be a full split', () => {
   const verdict = suiteScope(['src/shared/contracts.ts'], process.cwd(), graph);
   assert.equal(verdict.shard, 'run');

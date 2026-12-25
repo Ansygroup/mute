@@ -315,7 +315,7 @@ const burstCoalesceMs = (() => {
     process.execArgv.includes('--test') ||
     process.argv.some((arg) => /(?:^|\/)tests\//.test(arg) || arg.endsWith('.test.ts'))
     ? 0
-    : 900;
+    : 0;
 })();
 
 const delayedDrains = new Map<string, ReturnType<typeof setTimeout>>();
