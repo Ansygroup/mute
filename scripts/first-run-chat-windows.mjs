@@ -289,13 +289,6 @@ async function idleFootprint() {
 }
 
 /*
- * One line with both parts named. Two numbers in two places is how a Linux server's idle RSS came to
- * be quoted as the app's idle memory: the part that was measured got repeated and the part that was
- * not got forgotten. The verb travels with the number - "holds about" rather than "uses" - because
- * the guest keeps its high-water mark instead of returning memory the moment work ends, so the sum
- * is what sitting open costs a machine, not what the app is doing with it.
- */
-/*
  * Steps per task and requests per turn, from the app's own rows rather than from anything this
  * script counts. `turns` carries one row per user message, `model_call_traces` one row per model
  * call, and `turn_events` a `step` row per tool step. Read over the same connection the app uses -
@@ -346,6 +339,13 @@ async function turnCounts() {
   }
 }
 
+/*
+ * One line with both parts named. Two numbers in two places is how a Linux server's idle RSS came to
+ * be quoted as the app's idle memory: the part that was measured got repeated and the part that was
+ * not got forgotten. The verb travels with the number - "holds about" rather than "uses" - because
+ * the guest keeps its high-water mark instead of returning memory the moment work ends, so the sum
+ * is what sitting open costs a machine, not what the app is doing with it.
+ */
 function footprintLine(label, sample) {
   const guest = Number.isFinite(sample.guest?.usedMb)
     ? `${sample.guest.usedMb}MB guest (vmmem)`
