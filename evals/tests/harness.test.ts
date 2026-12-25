@@ -3710,7 +3710,7 @@ test('saved model tools expose synthetic secret regressions despite redacted cap
               {
                 type: 'toolCall',
                 id: 'model-call',
-                name: item.name === 'browser' ? 'nod_browser' : item.name,
+                name: item.name === 'browser' ? 'mute_browser' : item.name,
                 arguments: item.input,
               },
             ],

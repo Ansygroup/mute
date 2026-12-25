@@ -89,7 +89,7 @@ export function createVoiceCalls(options: {
   > {
     const plan = voiceCallPlan(raw, options.from);
     const digest = voiceCallDigest(plan);
-    const gates = hardGates('NOD_voice_call', { ...plan });
+    const gates = hardGates('MUTE_voice_call', { ...plan });
     if (!(await options.approved(digest, plan)))
       return { status: 'needs_approval', digest, plan, gates };
     const telephony = options.telephony;

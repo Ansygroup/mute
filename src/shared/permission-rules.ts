@@ -1,3 +1,5 @@
+import { actionNamesMatch, canonicalActionName } from './action-names.ts';
+
 export type PermissionRuleEffect = 'allow' | 'ask';
 
 export interface PermissionRule {
@@ -24,11 +26,14 @@ export interface PermissionRule {
  * command the action runs, including a delete. The page asks for the command instead of saving
  * that rule, and the reason is stated where the field is.
  */
-export const commandActions = ['NOD_workspace_command'] as const;
+export const commandActions = ['MUTE_workspace_command'] as const;
 
 export function namesCommand(action: string) {
   const name = action.trim();
-  return name === 'any' || (commandActions as readonly string[]).includes(name);
+  return (
+    name === 'any' ||
+    (commandActions as readonly string[]).some((command) => actionNamesMatch(command, name))
+  );
 }
 
 /**
@@ -43,7 +48,7 @@ export function qualifierProblem(rule: {
   qualifier: string;
 }): string | null {
   if (rule.effect !== 'allow' || !namesCommand(rule.action) || rule.qualifier.trim()) return null;
-  return rule.action.trim() === 'any'
+  return canonicalActionName(rule.action.trim()) === 'any'
     ? 'Name the exact command this rule allows. An Allow rule for "any" without a command allows every command of every action, which turns the ask off.'
     : 'Name the exact command this rule allows. An Allow rule without a command allows every command of that action, including a delete, which turns the ask off.';
 }

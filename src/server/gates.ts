@@ -1,4 +1,5 @@
 import type { ModelReview } from '../ports/decisions.ts';
+import { canonicalActionName } from '../shared/action-names.ts';
 
 export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible';
 
@@ -30,12 +31,12 @@ export class ProtectedGateError extends Error {
 }
 
 const moneyActions = Object.freeze([
-  'NOD_pay',
-  'NOD_payment',
-  'NOD_checkout',
-  'NOD_purchase',
-  'NOD_vault_payment',
-  'NOD_voice_call',
+  'MUTE_pay',
+  'MUTE_payment',
+  'MUTE_checkout',
+  'MUTE_purchase',
+  'MUTE_vault_payment',
+  'MUTE_voice_call',
 ]);
 
 const moneyWords = Object.freeze([
@@ -129,7 +130,8 @@ function browserText(args: Record<string, unknown>) {
     .join(' ');
 }
 
-export function moneyGate(action: string, args: Record<string, unknown>): GateHit | undefined {
+export function moneyGate(rawAction: string, args: Record<string, unknown>): GateHit | undefined {
+  const action = canonicalActionName(rawAction);
   if (moneyActions.includes(action))
     return { gate: 'money', reason: `${action} spends or commits money.` };
   if (
@@ -137,29 +139,30 @@ export function moneyGate(action: string, args: Record<string, unknown>): GateHi
     ('currency' in args || 'card' in args)
   )
     return { gate: 'money', reason: 'The action carries an amount with a currency or card.' };
-  const haystack = action === 'NOD_browser' ? browserText(args) : `${action} ${text(args)}`;
+  const haystack = action === 'MUTE_browser' ? browserText(args) : `${action} ${text(args)}`;
   if (moneyWords.some((pattern) => pattern.test(haystack)))
     return {
       gate: 'money',
       reason: 'The action names a payment, purchase, transfer or card field.',
     };
-  if (action === 'NOD_browser' && cardDigits.test(text(args.typedOnPage) + text(args.command)))
+  if (action === 'MUTE_browser' && cardDigits.test(text(args.typedOnPage) + text(args.command)))
     return { gate: 'money', reason: 'The browser step types a card-like number.' };
   return undefined;
 }
 
-export function privacyGate(action: string, args: Record<string, unknown>): GateHit | undefined {
-  if (action === 'NOD_bug_report_send')
+export function privacyGate(rawAction: string, args: Record<string, unknown>): GateHit | undefined {
+  const action = canonicalActionName(rawAction);
+  if (action === 'MUTE_bug_report_send')
     return { gate: 'privacy', reason: 'A bug report leaves this Mute.' };
-  if (action === 'NOD_voice_call')
+  if (action === 'MUTE_voice_call')
     return { gate: 'privacy', reason: 'A call shares content with another person.' };
-  if (action === 'NOD_workspace_command') {
+  if (action === 'MUTE_workspace_command') {
     const command = text(args.command);
     return commandSends.some((pattern) => pattern.test(command))
       ? { gate: 'privacy', reason: 'The command sends workspace data to another host.' }
       : undefined;
   }
-  if (action === 'NOD_browser') {
+  if (action === 'MUTE_browser') {
     const command = (args.command ?? {}) as { action?: unknown };
     if (args.step === 'upload' || command.action === 'upload')
       return { gate: 'privacy', reason: 'The browser step uploads a file.' };
@@ -175,7 +178,7 @@ export function privacyGate(action: string, args: Record<string, unknown>): Gate
       return { gate: 'privacy', reason: 'The browser step submits typed data to a website.' };
     return undefined;
   }
-  if (action.startsWith('NOD_')) return undefined;
+  if (action.startsWith('MUTE_')) return undefined;
   if (action.startsWith('LOCAL_FILES_') || action.startsWith('COMPUTER_')) {
     return sendVerbs.test(action)
       ? { gate: 'privacy', reason: `${action} sends data.` }
@@ -235,11 +238,12 @@ function envelopeReads(action: string, args: Record<string, unknown>) {
   return false;
 }
 
-export const knownReadActions = Object.freeze(['NOD_read_source']);
+export const knownReadActions = Object.freeze(['MUTE_read_source']);
 
-export function isKnownRead(action: string, args: Record<string, unknown>) {
+export function isKnownRead(rawAction: string, args: Record<string, unknown>) {
+  const action = canonicalActionName(rawAction);
   if (knownReadActions.includes(action)) return true;
-  if (action.startsWith('NOD_')) return false;
+  if (action.startsWith('MUTE_')) return false;
   if (action === 'CONNECTED_MCP_CALL' || action === 'CONNECTED_HTTP' || action === 'CONNECTED_CLI')
     return (
       envelopeReads(action, args) && !Object.keys(args).some((key) => destinationArg.test(key))
@@ -248,13 +252,14 @@ export function isKnownRead(action: string, args: Record<string, unknown>) {
   return !Object.keys(args).some((key) => destinationArg.test(key));
 }
 
-export function isOutboundCommunication(action: string, args: Record<string, unknown>) {
-  if (action === 'NOD_voice_call') return true;
-  if (action === 'NOD_browser') {
+export function isOutboundCommunication(rawAction: string, args: Record<string, unknown>) {
+  const action = canonicalActionName(rawAction);
+  if (action === 'MUTE_voice_call') return true;
+  if (action === 'MUTE_browser') {
     const controls = text(args.control);
     return sendWords.some((pattern) => pattern.test(controls));
   }
-  if (action.startsWith('NOD_') || readVerbs.test(action)) return false;
+  if (action.startsWith('MUTE_') || readVerbs.test(action)) return false;
   return outboundCommunication.test(action);
 }
 
@@ -377,9 +382,9 @@ const lookOnlySteps = new Set([
   'apps',
 ]);
 
-/* Mute's own action names: lower_snake at the service layer, NOD_ at the tool layer, and the hand. */
+/* Mute's own action names: lower_snake at the service layer, MUTE_ at the tool layer, and the hand. */
 function ownAction(action: string) {
-  return action.startsWith('NOD_') || action.startsWith('COMPUTER_') || !/[A-Z]/.test(action);
+  return action.startsWith('MUTE_') || action.startsWith('COMPUTER_') || !/[A-Z]/.test(action);
 }
 
 /* The name a wrapper carries: `apps` runs an integration action, `files` a file action. */
@@ -473,9 +478,10 @@ function namedWords(args: Record<string, unknown>) {
 }
 
 export function irreversibleGate(
-  action: string,
+  rawAction: string,
   args: Record<string, unknown>,
 ): GateHit | undefined {
+  const action = canonicalActionName(rawAction);
   if (undoableActions.includes(action)) return undefined;
   if (isKnownRead(action, args)) return undefined;
   const carried = carriedAction(args);
@@ -500,7 +506,7 @@ export function irreversibleGate(
    * Mute's own namespace, and the one place this file relies on a convention instead of a list.
    *
    * Mute's own actions are written lower_snake at the service layer (`schedule_create`,
-   * `memory_control`, `model_select`) and `NOD_` at the tool layer. An integration's actions are the
+   * `memory_control`, `model_select`) and `MUTE_` at the tool layer. An integration's actions are the
    * vendor's and are UPPER_SNAKE, and they arrive carried inside `apps`, `files` or `browser`, where
    * the wrapper rule above has already judged them. A name in Mute's own namespace that named an
    * irreversible act has already been caught by the words: a payment, a bug report and a

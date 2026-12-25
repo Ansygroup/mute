@@ -117,6 +117,7 @@ import {
 } from '../../shared/request-ceiling.ts';
 import { createPiUsageTracker, piUsageMetrics, usageId } from './usage.ts';
 import { classificationFor } from '../../shared/tool-classification.ts';
+import { browserToolName, canonicalToolName } from '../../shared/action-names.ts';
 import { agentModels } from '../../shared/model-defaults.ts';
 import {
   lighterEffort,
@@ -132,7 +133,7 @@ import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
 /**
  * The heaviest tool schemas that are safe to declare only on demand. Measured against groq's own
  * usage.prompt_tokens on a composed request: the 19 declared tools cost 3,376 of the turn's
- * 4,899 prompt tokens, and task plus nod_browser are 1,367 of that, 28 percent of the whole turn.
+ * 4,899 prompt tokens, and task plus mute_browser are 1,367 of that, 28 percent of the whole turn.
  * Neither is needed to read a message or answer one, so they stay reachable through
  * mute_tool_search instead of being declared on every request.
  *
@@ -140,7 +141,7 @@ import { isPublicAddress, publicLookup } from '../agent-browser/network.ts';
  * the session already has, and deferring it turned five of them into empty results. That move
  * needs its own change, with those fixtures loading it the way a real turn would.
  */
-export const heavyTools: ReadonlySet<string> = new Set(['task', 'nod_browser']);
+export const heavyTools: ReadonlySet<string> = new Set(['task', browserToolName]);
 
 /**
  * The tools this request declares. A deferred tool is declared only when the conversation already
@@ -1146,7 +1147,7 @@ export function createPiAgent(options: {
           },
         })),
         ...input.tools.map((tool): ToolDefinition => ({
-          name: tool.name === 'browser' ? 'nod_browser' : tool.name,
+          name: tool.name === 'browser' ? browserToolName : tool.name,
           label: tool.name.replaceAll('_', ' '),
           description: tool.description,
           parameters: logSendMessageDeclaration(
@@ -1166,8 +1167,10 @@ export function createPiAgent(options: {
                 ? toolSchema(tool.parameters)
                 : tool.parameters) as ToolDefinition['parameters'],
           ),
-          ...(exposureOf({ ...tool, name: tool.name === 'browser' ? 'nod_browser' : tool.name }) ===
-          'deferred'
+          ...(exposureOf({
+            ...tool,
+            name: tool.name === 'browser' ? browserToolName : tool.name,
+          }) === 'deferred'
             ? {
                 exposure: 'deferred' as const,
                 namespace: tool.deferred
@@ -1572,7 +1575,9 @@ export function createPiAgent(options: {
           'Codemode can call workspace, web, app and Mute tools. Every call keeps its normal validation, owner authority, approval and stop checks. Read schemas with searchTools or describeTool when needed. Await every call and inspect its result. Use direct tool calls when you need images.',
         );
       const browser = browserGuideline({
-        exposed: tools.some((tool) => tool.name === 'nod_browser' && tool.exposure !== 'deferred'),
+        exposed: tools.some(
+          (tool) => tool.name === browserToolName && tool.exposure !== 'deferred',
+        ),
         offered: input.tools.some((tool) => tool.name === 'browser'),
       });
       if (browser) guidelines.push(browser);
@@ -1606,12 +1611,16 @@ export function createPiAgent(options: {
         });
         sessionModel = runtime.getModel(model.provider, id)!;
       }
-      const loaded = new Set([
-        ...getCurrentTools(
-          manager.getBranch().flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
-        ).map((tool) => tool.name),
-        ...loadedToolsFor(input.sessionId),
-      ]);
+      const loaded = new Set(
+        [
+          ...getCurrentTools(
+            manager
+              .getBranch()
+              .flatMap((entry) => (entry.type === 'message' ? [entry.message] : [])),
+          ).map((tool) => tool.name),
+          ...loadedToolsFor(input.sessionId),
+        ].map(canonicalToolName),
+      );
       const directTools = [
         ...declaredTools(tools, loaded, budget.compact),
         ...extensions.extensions.flatMap((extension) =>

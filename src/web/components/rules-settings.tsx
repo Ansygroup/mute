@@ -15,11 +15,11 @@ interface RulesResponse {
 
 const actionSuggestions = [
   'any',
-  'NOD_browser',
-  'NOD_schedule_create',
-  'NOD_schedule_update',
-  'NOD_schedule_pause',
-  'NOD_model_select',
+  'MUTE_browser',
+  'MUTE_schedule_create',
+  'MUTE_schedule_update',
+  'MUTE_schedule_pause',
+  'MUTE_model_select',
   'LOCAL_FILES_READ',
 ];
 

@@ -624,7 +624,7 @@ export async function createChannels(pool: Pool, options: ChannelOptions) {
          AND a.thread_id=m.thread_id AND a.turn_id=m.turn_id
        JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id AND u.thread_id=m.thread_id
        WHERE m.id=$1 AND m.owner_id=$2 AND m.role='assistant' AND m.hidden_at IS NULL
-         AND m.attachments='[]'::jsonb AND a.status='pending' AND a.action<>'NOD_vault_allow'
+         AND m.attachments='[]'::jsonb AND a.status='pending' AND a.action NOT IN ('MUTE_vault_allow','NOD_vault_allow')
          AND u.status IN ('running','waiting') AND u.handoff_browser_id IS NULL
        LIMIT 1`,
       [messageId, ownerId],

@@ -4,6 +4,7 @@ import { pool } from './db.ts';
 import { ownerId } from './config.ts';
 import { moneyGate, privacyGate } from './gates.ts';
 import { commandActions } from '../shared/permission-rules.ts';
+import { actionNamesMatch, canonicalActionName } from '../shared/action-names.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
 
 export interface ActivePermissionRule {
@@ -16,15 +17,15 @@ export interface ActivePermissionRule {
 
 // Actions a standing "allow" rule can never cover: rule changes, notification settings, spending limits and money always need a fresh decision.
 export const allowExcludedActions = Object.freeze([
-  'NOD_bug_report_send',
-  'NOD_notification_preferences_update',
-  'NOD_limits_update',
-  'NOD_pay',
-  'NOD_payment',
-  'NOD_checkout',
-  'NOD_purchase',
-  'NOD_vault_payment',
-  'NOD_voice_call',
+  'MUTE_bug_report_send',
+  'MUTE_notification_preferences_update',
+  'MUTE_limits_update',
+  'MUTE_pay',
+  'MUTE_payment',
+  'MUTE_checkout',
+  'MUTE_purchase',
+  'MUTE_vault_payment',
+  'MUTE_voice_call',
 ]);
 
 const excluded = new Set<string>(allowExcludedActions);
@@ -87,7 +88,7 @@ export function matchPermissionRule(
 ): ActivePermissionRule | undefined {
   const matches = rules.filter(
     (rule) =>
-      (rule.action === 'any' || rule.action === action) &&
+      (rule.action === 'any' || actionNamesMatch(rule.action, action)) &&
       qualifierMatches(rule.qualifier, args) &&
       /*
        * An allow rule with no qualifier names no command, so on a call that carries one it is a yes
@@ -101,7 +102,11 @@ export function matchPermissionRule(
   if (ask) return ask;
   // The gates run before an allow rule is honoured, so a standing rule cannot wave through a call
   // That spends money or sends workspace data out.
-  if (excluded.has(action) || moneyGate(action, args) || privacyGate(action, args))
+  if (
+    excluded.has(canonicalActionName(action)) ||
+    moneyGate(action, args) ||
+    privacyGate(action, args)
+  )
     return undefined;
   return matches.find((rule) => rule.effect === 'allow');
 }
@@ -168,7 +173,9 @@ export function allowRuleNamesNoCommand(rule: {
   action: string;
   qualifier: string;
 }): boolean {
-  return rule.effect === 'allow' && rule.action === commandActions[0] && !rule.qualifier;
+  return (
+    rule.effect === 'allow' && actionNamesMatch(rule.action, commandActions[0]) && !rule.qualifier
+  );
 }
 
 export async function createPermissionRule(input: unknown): Promise<PermissionRule> {
@@ -188,7 +195,14 @@ export async function createPermissionRule(input: unknown): Promise<PermissionRu
   const { rows } = await pool.query<RuleRow>(
     `INSERT INTO permission_rules(owner_id,effect,action,qualifier,note,expires_at)
      VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${ruleColumns}`,
-    [ownerId, parsed.effect, parsed.action, parsed.qualifier, parsed.note, expiresAt],
+    [
+      ownerId,
+      parsed.effect,
+      canonicalActionName(parsed.action),
+      parsed.qualifier,
+      parsed.note,
+      expiresAt,
+    ],
   );
   return toRule(rows[0]!);
 }

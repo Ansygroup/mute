@@ -28,6 +28,20 @@ The three kinds of occurrence, classified one at a time on the 3,052 that remain
 So the number nobody can reach is not the movable count. On today's tree it is **2,050 occurrences** (permanent plus
 migration) that no rename pull request will ever take, and **1,002** that are rename work.
 
+## Update 2026-12-25: stored action names and the browser tool declaration
+
+The two rows below that called the uppercase action names and the `nod_browser` wire name permanent
+have moved to migration, by alias rather than by rename. `src/shared/action-names.ts` is the one place
+that knows both spellings: writers store only `MUTE_<action>`, every reader (approvals, gates,
+standing permission rules, trust, titles, SQL lookups) canonicalizes before it compares, and lookups
+match both spellings, so a pending card, a standing rule or a completed row written under the legacy
+prefix still matches and is never rewritten in place. The browser tool is declared to the model as
+`mute_browser`; a session that loaded it under the legacy declaration and stored rows that name it
+resolve through the same alias in classification and task limits. The counts in the tables below are
+the measurement they were taken on and are not restated; the counter in the pull request that landed
+this is the current number. What remains permanent in those rows is the legacy spelling itself, in
+the alias map and in the dual-spelling lookups, until no install can still hold a legacy row.
+
 ## Permanent: 1,780
 
 | occurrences | what it is                                                                                                                                                                                                        | where                                                                                                                     |

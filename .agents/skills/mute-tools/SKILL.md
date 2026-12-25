@@ -16,7 +16,7 @@ A tool is three declarations in three files, and a missing one fails a test rath
 
 ## The name the model sees is not the name you typed
 
-`browser` is declared to the provider as `nod_browser` (`src/providers/pi/index.ts:1149`) and it is a
+`browser` is declared to the provider as `mute_browser` (`src/providers/pi/index.ts`, `browserToolName` in `src/shared/action-names.ts`); the legacy declaration `nod_browser` is still accepted for loaded sessions and stored rows and it is a
 heavy tool (`heavyTools`, `:143`), so it is deferred: the model must call `mute_tool_search` before
 it can call it. A scripted test that calls the registry name, or a deferred tool without loading it
 first, is refused as unknown and **passes while running nothing**. Assert that the call reached its

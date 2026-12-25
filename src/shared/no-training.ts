@@ -53,6 +53,7 @@ const fileTools = new Set([
   'bash',
   'share_file',
   'browser',
+  'mute_browser',
   'nod_browser',
   'mute_tool_search',
   'codemode',

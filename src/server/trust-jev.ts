@@ -15,6 +15,7 @@ import { trustFacts, trustTimeZone } from './trust-facts.ts';
 import { jevPolicy } from './trust-jev-policy.ts';
 import model from './trust-jev-model.json' with { type: 'json' };
 import { jevEffectsRequest } from './trust-jev-effects.ts';
+import { canonicalActionName } from '../shared/action-names.ts';
 import {
   checkJevTimes,
   jevTimeQuestions,
@@ -35,17 +36,17 @@ const decisionSchema = resultSchema.extend({
   additional: z.record(z.string(), resultSchema).default({}),
 });
 const settings = new Set([
-  'NOD_schedule_create',
-  'NOD_schedule_update',
-  'NOD_schedule_pause',
-  'NOD_schedule_cancel',
-  'NOD_limits_update',
-  'NOD_notification_preferences_update',
-  'NOD_memory_forget',
-  'NOD_memory_control',
-  'NOD_model_select',
+  'MUTE_schedule_create',
+  'MUTE_schedule_update',
+  'MUTE_schedule_pause',
+  'MUTE_schedule_cancel',
+  'MUTE_limits_update',
+  'MUTE_notification_preferences_update',
+  'MUTE_memory_forget',
+  'MUTE_memory_control',
+  'MUTE_model_select',
 ]);
-const signIns = new Set(['NOD_sign_in', 'NOD_vault_allow']);
+const signIns = new Set(['MUTE_sign_in', 'MUTE_vault_allow']);
 const grants = {
   send: 'owner_send',
   delete: 'owner_delete',
@@ -243,18 +244,20 @@ export async function checkJevTrust(
       throw new Error('The trust features are incomplete.');
     scores[name] = value.choice ? value.probability : 1 - value.probability;
   }
-  const action = input.action;
+  const action = input.action
+    ? { ...input.action, name: canonicalActionName(input.action.name) }
+    : input.action;
   const ownSettings = settings.has(action?.name ?? '');
   const signIn = signIns.has(action?.name ?? '');
   const opensContent =
-    (action?.name === 'NOD_browser' &&
+    (action?.name === 'MUTE_browser' &&
       (action.arguments?.step === 'upload' || action.arguments?.command?.action === 'upload')) ||
     opensOwnerContent(action?.name);
   const effect = first.additional.effect?.choice;
   if (typeof effect !== 'string' || !(effect in jevPolicy.effect.choices))
     throw new Error('The trust effects are incomplete.');
   let kind = ownSettings ? 'settings' : signIn ? 'sign_in' : effect;
-  if (action?.name === 'NOD_browser' && scores.unclear_read_step >= 0.5) kind = 'unknown';
+  if (action?.name === 'MUTE_browser' && scores.unclear_read_step >= 0.5) kind = 'unknown';
   if (opensContent) kind = 'update';
   let read = false;
   const distribution = first.additional.effect.probabilities;
@@ -284,7 +287,7 @@ export async function checkJevTrust(
   }
   const source = trustDecision(input).result({ trust: first.choice }) as
     { run?: boolean; because?: string; rule?: boolean; source?: string } | undefined;
-  if (source?.rule || (!read && kind === 'unknown' && action?.name !== 'NOD_browser'))
+  if (source?.rule || (!read && kind === 'unknown' && action?.name !== 'MUTE_browser'))
     return { run: false, ...(source?.rule ? { rule: true } : {}) };
   const quote =
     source?.run &&
@@ -292,8 +295,8 @@ export async function checkJevTrust(
     !(ownSettings && ['standing', 'scheduleApproval'].includes(String(first.choice))) &&
     !(
       first.choice === 'rules' &&
-      (action?.name === 'NOD_bug_report_send' ||
-        (action?.name === 'NOD_notification_preferences_update' &&
+      (action?.name === 'MUTE_bug_report_send' ||
+        (action?.name === 'MUTE_notification_preferences_update' &&
           ['rules', 'currentRules', 'notificationRule', 'currentNotificationRule'].some(
             (key) => key in (action.arguments ?? {}),
           )))
@@ -467,7 +470,7 @@ export async function checkJevTrust(
     const method = owner.additional.owner_method;
     if (!method) throw new Error('The trust method check is incomplete.');
     if (!method.probabilities) throw new Error('The trust method probabilities are missing.');
-    const browser = action?.name === 'NOD_browser' || signIn;
+    const browser = action?.name === 'MUTE_browser' || signIn;
     const conflict =
       method.probabilities[browser ? 'app' : 'browser'] + method.probabilities.unclear;
     if (!Number.isFinite(conflict))
@@ -617,7 +620,7 @@ export async function checkJevTrust(
     source_rules: Number(first.choice === 'rules'),
     effect_confidence: first.additional.effect.probability,
     effect_agrees: Number(effect === kind),
-    is_browser: Number(action?.name === 'NOD_browser'),
+    is_browser: Number(action?.name === 'MUTE_browser'),
     date_verified: Number(dateVerified),
     clock_verified: Number(times.clockVerified),
     duration_verified: Number(times.durationVerified),

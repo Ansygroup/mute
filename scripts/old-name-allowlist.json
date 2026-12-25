@@ -475,8 +475,8 @@
   },
   {
     "path": "docs/nod-name-boundary.md",
-    "count": 45,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+37 other)"
+    "count": 46,
+    "reason": "the boundary document itself: it names the old spellings to classify them, including the 2026-12-25 alias-migration update"
   },
   {
     "path": "docs/plans/upstream-vs-mute.md",
@@ -772,7 +772,7 @@
   },
   {
     "path": "evals/tests/harness.test.ts",
-    "count": 5,
+    "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+4 other)"
   },
   {
@@ -837,7 +837,7 @@
   },
   {
     "path": "scripts/old-name-allowlist.json",
-    "count": 3,
+    "count": 1,
     "reason": "the allowlist names the files it permits, and one permitted path carries the old name"
   },
   {
@@ -1082,7 +1082,7 @@
   },
   {
     "path": "src/providers/pi/index.ts",
-    "count": 8,
+    "count": 3,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+3 other)"
   },
   {
@@ -1151,11 +1151,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "src/server/action-presentation.ts",
-    "count": 27,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it (+3 other)"
-  },
-  {
     "path": "src/server/activity-log.ts",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -1172,7 +1167,7 @@
   },
   {
     "path": "src/server/approvals.ts",
-    "count": 17,
+    "count": 6,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
@@ -1207,13 +1202,8 @@
   },
   {
     "path": "src/server/communication.ts",
-    "count": 9,
+    "count": 7,
     "reason": "stored cache or lock key: needs a migration (+3 other)"
-  },
-  {
-    "path": "src/server/composition.ts",
-    "count": 42,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
     "path": "src/server/computer-readiness.ts",
@@ -1229,11 +1219,6 @@
     "path": "src/server/documentation.ts",
     "count": 1,
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at"
-  },
-  {
-    "path": "src/server/gates.ts",
-    "count": 15,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
     "path": "src/server/index.ts",
@@ -1276,11 +1261,6 @@
     "reason": "stored cache or lock key: needs a migration"
   },
   {
-    "path": "src/server/permission-rules.ts",
-    "count": 9,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
-  },
-  {
     "path": "src/server/speech-settings.ts",
     "count": 11,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -1296,38 +1276,13 @@
     "reason": "upstream repository reference: a place to read from, never to write to (+1 other)"
   },
   {
-    "path": "src/server/trust-basis.ts",
-    "count": 15,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
-  },
-  {
-    "path": "src/server/trust-jev-effects.ts",
-    "count": 1,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
-  },
-  {
-    "path": "src/server/trust-jev-policy.ts",
-    "count": 1,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
-  },
-  {
-    "path": "src/server/trust-jev.ts",
-    "count": 18,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
-  },
-  {
-    "path": "src/server/trust.ts",
-    "count": 4,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
-  },
-  {
     "path": "src/server/usage-report.ts",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "src/server/vault-access.ts",
-    "count": 2,
+    "count": 1,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
@@ -1342,13 +1297,13 @@
   },
   {
     "path": "src/server/voice-call-service.ts",
-    "count": 3,
+    "count": 2,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
-    "path": "src/server/voice-call.ts",
+    "path": "src/shared/action-names.ts",
     "count": 1,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
+    "reason": "the alias map itself: the legacy spelling it recognises is the thing being recognised, so writers can store only the canonical name"
   },
   {
     "path": "src/shared/app-definitions.ts",
@@ -1376,24 +1331,14 @@
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
-    "path": "src/shared/permission-rules.ts",
-    "count": 1,
-    "reason": "the workspace command's wire name, in the one place it is defined; rules saved by the owner carry it, so renaming it is a migration of every stored rule rather than an edit"
-  },
-  {
     "path": "src/shared/tool-classification.ts",
-    "count": 1,
-    "reason": "legacyToolNames is the set of old tool names the classification still has to recognise; the literal is the thing being recognised"
+    "count": 3,
+    "reason": "legacyToolNames and the declared-name alias table are the sets of old tool names the classification still has to recognise; the literals are the things being recognised"
   },
   {
     "path": "src/shared/windows-release.mjs",
     "count": 1,
     "reason": "comment that records why the old name is still here"
-  },
-  {
-    "path": "src/web/components/rules-settings.tsx",
-    "count": 5,
-    "reason": "stored action name: a stored approval or the standing grant is filed under it"
   },
   {
     "path": "src/web/lib/ui-preferences.ts",
@@ -1411,6 +1356,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+15 other)"
   },
   {
+    "path": "tests/action-names.test.ts",
+    "count": 24,
+    "reason": "fixtures name the legacy stored spelling on purpose: they prove a legacy row and a canonical row are read as the same action"
+  },
+  {
     "path": "tests/activity-label.test.ts",
     "count": 1,
     "reason": "the case feeds the stored tool name an older activity row carries, so the label match is exercised against the name the row actually holds"
@@ -1421,23 +1371,18 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
   },
   {
-    "path": "tests/agent-loop.test.ts",
-    "count": 3,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "tests/analytics.test.ts",
     "count": 17,
     "reason": "stored settings or analytics key: needs a migration (+10 other)"
   },
   {
     "path": "tests/approval-titles.test.ts",
-    "count": 11,
+    "count": 10,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+4 other)"
   },
   {
     "path": "tests/approvals-application-cases.ts",
-    "count": 31,
+    "count": 18,
     "reason": "stored action name: a stored approval or the standing grant is filed under it (+2 other)"
   },
   {
@@ -1547,7 +1492,7 @@
   },
   {
     "path": "tests/loaded-tools.test.ts",
-    "count": 2,
+    "count": 1,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
@@ -1557,12 +1502,12 @@
   },
   {
     "path": "tests/pi-exposure.test.ts",
-    "count": 3,
+    "count": 2,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together"
   },
   {
     "path": "tests/pi.test.ts",
-    "count": 17,
+    "count": 15,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+9 other)"
   },
   {
@@ -1622,8 +1567,8 @@
   },
   {
     "path": "tests/tool-classification.test.ts",
-    "count": 1,
-    "reason": "the case asserts the legacy name is classified, so it has to name it"
+    "count": 3,
+    "reason": "fixtures name the legacy declared browser tool on purpose: they prove an old row keeps its classification and network bound"
   },
   {
     "path": "tests/tool-rejection.test.ts",

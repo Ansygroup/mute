@@ -93,7 +93,7 @@ export async function createVaultAccess(
 
   async function confirmed(chain: Chain, args: Record<string, unknown>) {
     const { rowCount } = await pool.query(
-      `SELECT 1 FROM approvals WHERE owner_id=$1 AND action='NOD_vault_allow' AND status='completed'
+      `SELECT 1 FROM approvals WHERE owner_id=$1 AND action IN ('MUTE_vault_allow','NOD_vault_allow') AND status='completed'
        AND turn_id=ANY($2::uuid[]) AND args=$3::jsonb LIMIT 1`,
       [ownerId, chain.ids, args],
     );
@@ -164,7 +164,7 @@ export async function createVaultAccess(
     };
     if (await confirmed(chain, args))
       return { ok: true, reason: 'allowed', basis: { kind: 'approved' } };
-    const verdict = await options.check(turn, 'NOD_sign_in', {
+    const verdict = await options.check(turn, 'MUTE_sign_in', {
       website: origin,
       ...(target.account ? { account: target.account } : {}),
     });

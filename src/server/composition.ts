@@ -268,6 +268,7 @@ import { createLedger, limitsInput } from './ledger.ts';
 import { createLanes, laneAgent, laneComputer, liveCallLane, type Lane } from './lanes.ts';
 import { createActivityLog } from './activity-log.ts';
 import { actionTarget, objectIds } from './action-presentation.ts';
+import { canonicalActionName, ownActionSuffix } from '../shared/action-names.ts';
 import { usageFileName, usagePdf } from './usage-report.ts';
 import { buildFeedbackReport, type FeedbackReportOptions } from './bug-report.ts';
 import { registerFeedback } from './feedback.ts';
@@ -2196,9 +2197,10 @@ async function initializeApplication(
     safeIntegrationFailure,
   });
   const approvals = await createApprovals(
-    async (action, args, provenance) => {
+    async (rawAction, args, provenance) => {
+      const action = canonicalActionName(rawAction);
       if (
-        action !== 'NOD_read_source' &&
+        action !== 'MUTE_read_source' &&
         (
           await pool.query('SELECT proactive FROM turns WHERE id=$1 AND owner_id=$2', [
             provenance.turnId,
@@ -2212,7 +2214,7 @@ async function initializeApplication(
           ),
           { notRun: true },
         );
-      if (action === 'NOD_voice_call') {
+      if (action === 'MUTE_voice_call') {
         const call = await voiceCalls.execute(args, provenance);
         await ledger.action(provenance.turnId, action, provenance.basis ?? { kind: 'approved' });
         return withReceiptNote(call, recordReceipt(action, args, provenance, call));
@@ -2236,27 +2238,27 @@ async function initializeApplication(
         ? { turnId: provenance.turnId, signal: provenance.signal }
         : provenance.turnId;
       const scheduleWrite = [
-        'NOD_schedule_pause',
-        'NOD_schedule_cancel',
-        'NOD_schedule_create',
-        'NOD_schedule_update',
+        'MUTE_schedule_pause',
+        'MUTE_schedule_cancel',
+        'MUTE_schedule_create',
+        'MUTE_schedule_update',
       ].includes(action);
       const lockedWrite =
-        action === 'NOD_limits_update' ||
-        action === 'NOD_model_select' ||
-        action.startsWith('NOD_memory_') ||
-        action === 'NOD_notification_preferences_update';
-      const result = await (action === 'NOD_browser'
+        action === 'MUTE_limits_update' ||
+        action === 'MUTE_model_select' ||
+        action.startsWith('MUTE_memory_') ||
+        action === 'MUTE_notification_preferences_update';
+      const result = await (action === 'MUTE_browser'
         ? replayBrowserStep(args, provenance)
-        : action === 'NOD_vault_allow'
+        : action === 'MUTE_vault_allow'
           ? vaultAccess.allow(args)
-          : action === 'NOD_bug_report_send'
+          : action === 'MUTE_bug_report_send'
             ? readyDrafts().sendDraft(
                 String(args.draftId),
                 null,
                 () => provenance.signal?.aborted === true,
               )
-            : action === 'NOD_limits_update'
+            : action === 'MUTE_limits_update'
               ? withTurnLock(turnLock, (client) => ledger.setLimits(args, 'agent', client))
               : scheduleWrite
                 ? transaction(
@@ -2269,7 +2271,7 @@ async function initializeApplication(
                       return withTurnLock(
                         turnLock,
                         (locked) =>
-                          personal.manage(action.slice('NOD_'.length), args, provenance, {
+                          personal.manage(ownActionSuffix(action), args, provenance, {
                             client: locked,
                           }),
                         client,
@@ -2280,7 +2282,7 @@ async function initializeApplication(
                   )
                 : lockedWrite
                   ? withTurnLock(turnLock, (client) =>
-                      personal.manage(action.slice('NOD_'.length), args, provenance, {
+                      personal.manage(ownActionSuffix(action), args, provenance, {
                         client,
                         ...(provenance.details?.currentNotificationRule === undefined
                           ? {}
@@ -2294,8 +2296,8 @@ async function initializeApplication(
                           : { expectedRules: String(provenance.details.currentRules) }),
                       }),
                     )
-                  : action.startsWith('NOD_')
-                    ? personal.manage(action.slice('NOD_'.length), args, provenance)
+                  : action.startsWith('MUTE_')
+                    ? personal.manage(ownActionSuffix(action), args, provenance)
                     : (async () => {
                         integrations.serviceWait('action', action);
                         const turn = { threadId: provenance.threadId, turnId: provenance.turnId };
@@ -2337,7 +2339,7 @@ async function initializeApplication(
                         const receipt = recordReceipt(action, args, provenance, sent);
                         return withReceiptNote(privateEmailResult(sent, mailCheck), receipt);
                       })());
-      if (action.startsWith('NOD_') && action !== 'NOD_vault_allow')
+      if (action.startsWith('MUTE_') && action !== 'MUTE_vault_allow')
         await ledger.action(
           provenance.turnId,
           action,
@@ -2346,25 +2348,29 @@ async function initializeApplication(
         );
       return withReceiptNote(result, recordReceipt(action, args, provenance, result));
     },
-    async (action, args, expectedRevision, client) => {
-      if (action === 'NOD_voice_call') return voiceCalls.preflight(args);
+    async (rawAction, args, expectedRevision, client) => {
+      const action = canonicalActionName(rawAction);
+      if (action === 'MUTE_voice_call') return voiceCalls.preflight(args);
       if (
-        ['NOD_browser', 'NOD_vault_allow', 'NOD_bug_report_send', 'NOD_workspace_command'].includes(
-          action,
-        ) ||
+        [
+          'MUTE_browser',
+          'MUTE_vault_allow',
+          'MUTE_bug_report_send',
+          'MUTE_workspace_command',
+        ].includes(action) ||
         isComputerAction(action)
       )
         return;
-      if (action === 'NOD_limits_update') limitsInput.parse(args);
-      else if (action.startsWith('NOD_')) {
+      if (action === 'MUTE_limits_update') limitsInput.parse(args);
+      else if (action.startsWith('MUTE_')) {
         if (
-          ['NOD_schedule_update', 'NOD_schedule_pause', 'NOD_schedule_cancel'].includes(action) &&
+          ['MUTE_schedule_update', 'MUTE_schedule_pause', 'MUTE_schedule_cancel'].includes(action) &&
           expectedRevision === undefined
         )
           throw Object.assign(new Error('This schedule needs a fresh approval.'), {
             statusCode: 409,
           });
-        await personal.validateReview(action.slice('NOD_'.length), args, expectedRevision, client);
+        await personal.validateReview(ownActionSuffix(action), args, expectedRevision, client);
       } else await integrations.prepare(ownerId, action, args, undefined, undefined, false, client);
     },
     (reply, signal) => ledger.forOwner(() => trust.answer(reply, signal)),
@@ -2607,7 +2613,7 @@ async function initializeApplication(
     const access = await vaultAccess.authorize(turn, target, admit);
     if (access.ok)
       return { reason: access.reason, ...(access.basis ? { basis: access.basis } : {}) };
-    const result = await approvals.request(turn, 'NOD_vault_allow', access.args, {
+    const result = await approvals.request(turn, 'MUTE_vault_allow', access.args, {
       admit,
       details: access.details,
     });
@@ -2677,12 +2683,12 @@ async function initializeApplication(
       const bound = { ...input, revision: source.revision };
       if (source.tools) {
         const result = await observations.read(bound, signal);
-        await ledger.action(turn.turnId, 'NOD_read_source', { kind: 'read' });
+        await ledger.action(turn.turnId, 'MUTE_read_source', { kind: 'read' });
         return result;
       }
       const verdict = await trust.check(
         turn,
-        'NOD_read_source',
+        'MUTE_read_source',
         {
           ...bound,
           source: source.label,
@@ -2701,7 +2707,7 @@ async function initializeApplication(
           { blocked: verdict.reason === 'rule' },
         );
       const result = await observations.read(bound, signal);
-      await ledger.action(turn.turnId, 'NOD_read_source', verdict.basis);
+      await ledger.action(turn.turnId, 'MUTE_read_source', verdict.basis);
       return result;
     },
   });
@@ -3034,7 +3040,7 @@ async function initializeApplication(
             scope: 'chat',
             ...(request.model as Record<string, unknown>),
           });
-          const verdict = await trust.check(turn, 'NOD_model_select', {
+          const verdict = await trust.check(turn, 'MUTE_model_select', {
             ...choice,
             scope: 'task',
             targetModel: await describeModelChoice({ ...choice, scope: 'task' }),
@@ -3082,9 +3088,9 @@ async function initializeApplication(
             ...(connectionId ? { connectionId } : {}),
             newAccount: newAccount === true,
           };
-          const verdict = await trust.check(askedOn, 'NOD_app_connect', input);
+          const verdict = await trust.check(askedOn, 'MUTE_app_connect', input);
           if (verdict.confirm)
-            return approvals.request(askedOn, 'NOD_app_connect', input, {
+            return approvals.request(askedOn, 'MUTE_app_connect', input, {
               details: { reason: verdict.reason },
               run: () => integrations.manageConnections(...args),
             });
@@ -3120,7 +3126,7 @@ async function initializeApplication(
       },
       browserStep: async (turn, request, signal, admit) => {
         const args = browserStepArgs(request);
-        const verdict = await trust.check(turn, 'NOD_browser', args, signal);
+        const verdict = await trust.check(turn, 'MUTE_browser', args, signal);
         const prepareConfirmation = async () => {
           const control = request.page.controls?.[0];
           const namedControl =
@@ -3182,9 +3188,9 @@ async function initializeApplication(
           const basis = verdict.basis;
           const allowed = {
             record: () =>
-              ledger.action(turn.turnId, 'NOD_browser', basis, actionTarget('NOD_browser', args)),
+              ledger.action(turn.turnId, 'MUTE_browser', basis, actionTarget('MUTE_browser', args)),
           };
-          const handoff = await approvals.request(turn, 'NOD_browser', args, {
+          const handoff = await approvals.request(turn, 'MUTE_browser', args, {
             allowed: true,
             prepareConfirmation,
             admit: async (asks, read) => {
@@ -3201,7 +3207,7 @@ async function initializeApplication(
               : { result: handoff };
         }
         if (request.subagent) return 'refused';
-        const result = await approvals.request(turn, 'NOD_browser', args, {
+        const result = await approvals.request(turn, 'MUTE_browser', args, {
           signal,
           admit,
           details: { reason: verdict.reason },
@@ -3272,8 +3278,8 @@ async function initializeApplication(
             );
           if (draft.sent) return { status: 'already_sent', receipt: draft.sent };
           const input = { draftId: draft.id, summary: draft.summary };
-          const verdict = await trust.check(turn, 'NOD_bug_report_send', input, signal);
-          return approvals.request(turn, 'NOD_bug_report_send', input, {
+          const verdict = await trust.check(turn, 'MUTE_bug_report_send', input, signal);
+          return approvals.request(turn, 'MUTE_bug_report_send', input, {
             ...provenance,
             signal,
             allowed: !verdict.confirm,
@@ -3284,8 +3290,8 @@ async function initializeApplication(
         }
         if (action === 'limits_update') {
           const input = limitsInput.parse(args);
-          const verdict = await trust.check(turn, 'NOD_limits_update', input, signal);
-          return approvals.request(turn, 'NOD_limits_update', input, {
+          const verdict = await trust.check(turn, 'MUTE_limits_update', input, signal);
+          return approvals.request(turn, 'MUTE_limits_update', input, {
             ...provenance,
             signal,
             allowed: !verdict.confirm,
@@ -3338,7 +3344,7 @@ async function initializeApplication(
                 : undefined;
           const verdict = await trust.check(
             turn,
-            `NOD_${action}`,
+            `MUTE_${action}`,
             {
               ...input,
               ...(targetModel ? { targetModel } : {}),
@@ -3349,7 +3355,7 @@ async function initializeApplication(
             signal,
             prepared,
           );
-          return approvals.request(turn, `NOD_${action}`, input, {
+          return approvals.request(turn, `MUTE_${action}`, input, {
             ...provenance,
             signal,
             allowed: !verdict.confirm,
@@ -3388,8 +3394,8 @@ async function initializeApplication(
             turnId: turn.turnId,
             ownerRooted: origin?.source === 'user',
           });
-          const verdict = await trust.check(turn, `NOD_${action}`, input, signal);
-          return approvals.request(turn, `NOD_${action}`, input, {
+          const verdict = await trust.check(turn, `MUTE_${action}`, input, signal);
+          return approvals.request(turn, `MUTE_${action}`, input, {
             ...provenance,
             signal,
             allowed: !verdict.confirm,
@@ -3633,8 +3639,8 @@ async function initializeApplication(
         if (isLocalFilesAction(action) && localFiles.available && !(await localFiles.enabled())) {
           await localFiles.assertStartedByOwner(turn);
           const input = { localFilesEnabled: true };
-          const verdict = await trust.check(turn, 'NOD_notification_preferences_update', input);
-          return approvals.request(turn, 'NOD_notification_preferences_update', input, {
+          const verdict = await trust.check(turn, 'MUTE_notification_preferences_update', input);
+          return approvals.request(turn, 'MUTE_notification_preferences_update', input, {
             allowed: !verdict.confirm,
             ...(verdict.confirm ? {} : { basis: verdict.basis }),
             signal: options.signal,
