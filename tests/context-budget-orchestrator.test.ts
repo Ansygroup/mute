@@ -118,16 +118,52 @@ test('unmeasurable spend stops the gate instead of counting zero', () => {
   assert.throws(() => gate.reserve('b:1', { dollars: 0, calls: 1, tokens: 100 }), /stopped/);
 });
 
+const ranTheTest = [
+  {
+    type: 'tool',
+    summary: 'Ran the tests',
+    detail: 'node --test tests/x.test.ts',
+    outcome: 'passed',
+    at: '2026-12-26T00:00:00.000Z',
+  },
+];
+
 test('done requires evidence', () => {
   assert.equal(evidenceGate({ summary: 'did it' }).status, 'unverified');
-  assert.equal(
-    evidenceGate({ summary: 'did it', evidence: ['tests/x.test.ts: pass'] }).status,
-    'done',
-  );
   assert.equal(
     evidenceGate({ summary: 'did it', evidence: ['x'], verifierObjection: 'no diff' }).status,
     'unverified',
   );
+});
+
+test('a reference the turn did not record is a claim, not evidence', () => {
+  // The worker names a test it says it ran. Its turn recorded nothing, so nothing resolves.
+  const claimed = evidenceGate({
+    summary: 'did it',
+    evidence: ['tests/x.test.ts: pass'],
+    did: [],
+  });
+  assert.equal(claimed.status, 'unverified');
+  assert.match(claimed.reason ?? '', /tests\/x\.test\.ts/);
+  assert.match(claimed.reason ?? '', /no events/);
+});
+
+test('a reference that names a recorded step is evidence', () => {
+  assert.equal(
+    evidenceGate({ summary: 'did it', evidence: ['tests/x.test.ts'], did: ranTheTest }).status,
+    'done',
+  );
+});
+
+test('one unresolved reference is enough to withhold done, and the reason names it', () => {
+  const verdict = evidenceGate({
+    summary: 'did it',
+    evidence: ['tests/x.test.ts', 'benchmarks/never-run.json'],
+    did: ranTheTest,
+  });
+  assert.equal(verdict.status, 'unverified');
+  assert.match(verdict.reason ?? '', /benchmarks\/never-run\.json/);
+  assert.match(verdict.reason ?? '', /tool/);
 });
 
 test('worker ceiling is parameterized and clamped', () => {

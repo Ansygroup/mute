@@ -28,7 +28,7 @@ test('a wait that throws releases its reservation so the retry can reserve', asy
     env: { MUTE_ORCHESTRATOR: 'on' },
     ceilings: { dollars: 0, calls: 1, tokens: 9_000 },
     estimatePerWorker: { dollars: 0, calls: 1, tokens: 9_000 },
-    evidenceOf: () => ['tests/orchestrator-caller.test.ts: pass'],
+    evidenceOf: () => ['tests/orchestrator-caller.test.ts'],
     enqueue: async (_task, attempt) => {
       enqueued.push(`attempt-${attempt}`);
       return `turn-${attempt}`;
@@ -40,6 +40,16 @@ test('a wait that throws releases its reservation so the retry can reserve', asy
         promptTokens: 100,
         completionTokens: 50,
         text: 'done, with evidence',
+        // The reference it names is one the turn actually recorded, so it resolves.
+        did: [
+          {
+            type: 'tool',
+            summary: 'Ran the test',
+            detail: 'node --test tests/orchestrator-caller.test.ts',
+            outcome: 'passed',
+            at: '2026-12-26T00:00:00.000Z',
+          },
+        ],
       };
     },
   });

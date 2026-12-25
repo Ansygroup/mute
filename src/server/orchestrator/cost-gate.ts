@@ -34,6 +34,8 @@ export interface Reservation {
   estimate: CostEstimate;
 }
 
+import type { TurnActivity } from './wire.ts';
+
 export interface EvidenceResult {
   status: 'done' | 'unverified';
   reason?: string;
@@ -167,6 +169,10 @@ export function evidenceGate(result: {
   summary: string;
   evidence?: readonly string[];
   verifierObjection?: string;
+  /** What the turn recorded it did. A reference that resolves against none of it is a claim. */
+  did?: readonly TurnActivity[];
+  /** How a reference is matched; the default reads the recorded events. */
+  resolves?: (reference: string, did: readonly TurnActivity[]) => boolean;
 }): EvidenceResult {
   if (result.verifierObjection)
     return { status: 'unverified', reason: `Verifier objected: ${result.verifierObjection}` };
@@ -175,5 +181,36 @@ export function evidenceGate(result: {
     return { status: 'unverified', reason: 'The worker reported done without evidence.' };
   if (!result.summary.trim())
     return { status: 'unverified', reason: 'The worker left evidence but no summary.' };
+  const did = result.did ?? [];
+  const resolves = result.resolves ?? referenceNamesRecordedActivity;
+  const unresolved = evidence.filter((entry) => !resolves(entry, did));
+  if (unresolved.length)
+    return {
+      status: 'unverified',
+      reason: `The worker named evidence its turn does not show: ${unresolved.join(', ')}. The turn recorded ${
+        did.length ? did.map((event) => event.type).join(', ') : 'no events'
+      }.`,
+    };
   return { status: 'done' };
+}
+
+/**
+ * Whether a reference names something the turn recorded. The worker's sentence about itself is not
+ * the record: the record is the events the runtime wrote, so a reference resolves when it names one
+ * of their details or summaries - the file a tool call wrote, the command it ran, the test it
+ * started. Matching is case-insensitive and by containment in either direction, because a worker
+ * naming "tests/x.test.ts" against a recorded "node --test tests/x.test.ts" has named the same fact.
+ */
+export function referenceNamesRecordedActivity(
+  reference: string,
+  did: readonly TurnActivity[],
+): boolean {
+  const named = reference.trim().toLowerCase();
+  if (!named) return false;
+  return did.some((event) => {
+    const recorded = [event.detail, event.summary, event.type]
+      .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+      .map((value) => value.toLowerCase());
+    return recorded.some((value) => value.includes(named) || named.includes(value));
+  });
 }

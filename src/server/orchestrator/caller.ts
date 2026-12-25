@@ -129,9 +129,15 @@ export async function runGatedOrchestration(options: GatedRunOptions): Promise<G
               },
         );
         if (outcome.status === 'succeeded') {
+          /*
+           * The worker's own words are the candidate list, never the verdict: each reference is
+           * resolved against what the turn recorded it did, so a worker that writes the word
+           * Evidence and nothing else is unverified rather than done.
+           */
           const verdict = evidenceGate({
             summary: outcome.text,
             evidence: options.evidenceOf?.(task, outcome) ?? [],
+            did: outcome.did ?? [],
           });
           if (verdict.status !== 'done') unverified.push(task.id);
         }

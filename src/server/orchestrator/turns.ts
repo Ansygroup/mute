@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import type { EnqueueTurnOptions } from '../thread.ts';
 import type { TaskSpec } from './dispatch.ts';
-import type { TurnOutcome } from './wire.ts';
+import type { TurnActivity, TurnOutcome } from './wire.ts';
 
 /**
  * What one worker is asked, and how its turn is read back.
@@ -103,10 +103,38 @@ export async function awaitWorkerTurn(
         promptTokens: row.prompt_tokens ?? 0,
         completionTokens: row.completion_tokens ?? 0,
         ...(measured ? {} : { unmeasured: true }),
+        did: await recordedActivity(pool, turnId),
       };
     }
     if (signal.aborted) throw new Error(`The turn ${turnId} was stopped while it was running.`);
     if (Date.now() > deadline) throw new Error(`The turn ${turnId} did not finish in time.`);
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
+}
+
+/**
+ * What the turn recorded it did, as its own events hold it. This is the record a claim is checked
+ * against: the file a tool call wrote, the command it ran, the step it reached. A turn that recorded
+ * nothing returns an empty list rather than nothing at all, so a consumer can tell "it did nothing"
+ * from "nobody asked".
+ */
+async function recordedActivity(pool: Pool, turnId: string): Promise<TurnActivity[]> {
+  const { rows } = await pool.query<{
+    type: string;
+    summary: string;
+    detail: string | null;
+    outcome: string | null;
+    created_at: Date;
+  }>(
+    `SELECT type,summary,detail,outcome,created_at FROM turn_events
+     WHERE turn_id=$1 ORDER BY created_at,id`,
+    [turnId],
+  );
+  return rows.map((row) => ({
+    type: row.type,
+    summary: row.summary,
+    detail: row.detail,
+    outcome: row.outcome,
+    at: row.created_at.toISOString(),
+  }));
 }

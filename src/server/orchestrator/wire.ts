@@ -12,6 +12,20 @@ import { orchestrate, type OrchestratedRun } from './run.ts';
  * `enqueue` and reads what the turn said from `awaitTurn`, instead of holding a second copy of the
  * runtime here.
  */
+/**
+ * One thing a turn recorded it did, as the row holds it: the kind, the summary the runtime wrote,
+ * the detail behind it and how it ended. Evidence is resolved against these rather than against the
+ * worker's own sentence about itself - a resolver that has to parse a summary is the same defect one
+ * layer up.
+ */
+export interface TurnActivity {
+  type: string;
+  summary: string;
+  detail: string | null;
+  outcome: string | null;
+  at: string;
+}
+
 export interface TurnOutcome {
   /**
    * The status the turn's row ended on. Only `succeeded` is a worker that did its task; the words
@@ -24,6 +38,8 @@ export interface TurnOutcome {
   text: string;
   /** True when the turn reported no usage at all, which is not the same as spending nothing. */
   unmeasured?: boolean;
+  /** What the turn recorded it did, read from its own events. Empty when it recorded none. */
+  did?: readonly TurnActivity[];
 }
 
 export interface WireOptions {
