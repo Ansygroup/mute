@@ -3210,8 +3210,39 @@ async function installUpdate({ relaunch = true } = {}) {
 
 async function quitApp() {
   if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready)
-    await quit(() => installUpdate({ relaunch: false }), undefined, true);
+    await quit(() => installUpdateBeforeQuitting(), undefined, true);
   else await quit(() => app.exit());
+}
+
+// The owner's quit always wins. installUpdate() resolves when the installer takes over and never
+// rejects when it simply does not, so awaiting it had no end: an app that would not close, with the
+// installer's own process the second pid anyone watching would see. The installer gets a bounded
+// window, and when the window closes the record is written and awaited before app.exit(), because a
+// fire-and-forget write three milliseconds before the process ends never lands.
+const INSTALL_ON_QUIT_LIMIT_MS = 10_000;
+
+async function installUpdateBeforeQuitting() {
+  const version = updates?.ready?.version;
+  let timer;
+  const expired = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      void (async () => {
+        await writeDiagnostic(
+          `Mute quit while an update was ready and the installer did not take over within ${
+            INSTALL_ON_QUIT_LIMIT_MS / 1000
+          }s. version=${version ?? 'unknown'}. Exited anyway; the next launch checks again.`,
+        ).catch(() => {});
+        app.exit();
+        resolve();
+      })();
+    }, INSTALL_ON_QUIT_LIMIT_MS);
+  });
+  try {
+    // Bounded, not bypassed: a quit after a download still installs, when the installer takes over.
+    await Promise.race([installUpdate({ relaunch: false }), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
