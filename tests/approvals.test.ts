@@ -38,6 +38,7 @@ import type {
 import { serverNetwork } from '../src/server/network.ts';
 import { createErrorRedactor } from '../src/server/redaction.ts';
 import {
+  actionTarget,
   approvalContent,
   approvalTitle,
   calendarEventTarget,
@@ -1501,6 +1502,27 @@ test('localhost access requires the owner key and rejects foreign Host, Origin a
   }
 });
 
+test('a target names what the action acts on, never the account line', () => {
+  // The earlier-actions ledger records this target, and the card shows it. The account is the
+  // field above it: a target that opened with the account line would put "Unknown" in front of the
+  // recipient at the moment the owner is asked to judge a draft.
+  assert.equal(
+    actionTarget('GMAIL_CREATE_EMAIL_DRAFT', {
+      to: 'cleanup@example.test',
+      subject: 'Synthetic team summary',
+    }),
+    'cleanup@example.test · Synthetic team summary',
+  );
+  // The card itself still opens with the account line.
+  assert.deepEqual(
+    approvalContent('GMAIL_CREATE_EMAIL_DRAFT', {
+      to: 'cleanup@example.test',
+      subject: 'Synthetic team summary',
+    }).fields![0],
+    { label: 'Account', value: 'Unknown' },
+  );
+});
+
 test('approval cards shorten long recipients and bodies, skip blank bodies and title MCP tools', () => {
   const many = Array.from({ length: 40 }, (_, index) => `person${index}@example.test`);
   const long = approvalContent('GMAIL_SEND_EMAIL', {
@@ -1509,20 +1531,52 @@ test('approval cards shorten long recipients and bodies, skip blank bodies and t
     is_html: true,
     body: `<style>p{color:red}</style><p>Tom &amp; Ann&#39;s <a href="https://example.test/pay">invoice</a></p>${'x'.repeat(5000)}`,
   });
-  const shownTo = long.fields![0]!.value;
+  // The Account line is first on every card, including the ones with no other field, so the
+  // recipient is the second field here.
+  const shownTo = long.fields![1]!.value;
   const kept = shownTo.split(' and ')[0]!.split(', ');
   assert.deepEqual(kept, many.slice(0, kept.length));
   assert.ok(shownTo.endsWith(` and ${many.length - kept.length} more`));
   assert.ok(long.body!.startsWith("Tom & Ann's invoice (https://example.test/pay)\n"));
   assert.equal(long.bodyCut, true);
   assert.deepEqual(approvalContent('GMAIL_SEND_EMAIL', { to: 'a@example.test', body: 'Hi' }), {
-    fields: [{ label: 'To', value: 'a@example.test' }],
+    fields: [
+      { label: 'Account', value: 'Unknown' },
+      { label: 'To', value: 'a@example.test' },
+    ],
     body: 'Hi',
   });
   assert.deepEqual(
     approvalContent('GMAIL_SEND_EMAIL', { to: 'a@example.test', body: '  ', text: 'Hi' }),
-    { fields: [{ label: 'To', value: 'a@example.test' }], body: 'Hi' },
+    {
+      fields: [
+        { label: 'Account', value: 'Unknown' },
+        { label: 'To', value: 'a@example.test' },
+      ],
+      body: 'Hi',
+    },
   );
+  // The three states the line can be in, each a different fact, each driven from an action a
+  // request site raises. Without a recorded account the pure function cannot tell which account an
+  // email would run against, and says so rather than guessing; what the confirmation recorded is the
+  // only thing it will name.
+  const accountOf = (action: string, details?: Record<string, unknown>) =>
+    approvalContent(action, { to: 'a@example.test', body: 'Hi' }, details).fields![0]!;
+  assert.deepEqual(accountOf('GMAIL_SEND_EMAIL'), { label: 'Account', value: 'Unknown' });
+  assert.deepEqual(
+    accountOf('GMAIL_SEND_EMAIL', { account: { name: 'Gmail', identity: 'ansy@example.test' } }),
+    { label: 'Account', value: 'Gmail, ansy@example.test' },
+  );
+  assert.deepEqual(accountOf('NOD_limits_update'), { label: 'Account', value: 'None' });
+  assert.deepEqual(accountOf('LOCAL_FILES_WRITE'), { label: 'Account', value: 'None' });
+  assert.deepEqual(accountOf('an_action_added_tomorrow'), {
+    label: 'Account',
+    value: 'Unknown',
+  });
+  assert.deepEqual(accountOf('mcp__synthetic_server__create_page'), {
+    label: 'Account',
+    value: 'Unknown',
+  });
   assert.equal(
     approvalContent('GMAIL_SEND_EMAIL', {
       to: 'a@example.test',

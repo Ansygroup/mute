@@ -108,7 +108,7 @@ const messageFields = `m.id,m.role,m.text,CASE WHEN m.role='user' THEN m.display
      AND NOT EXISTS (SELECT 1 FROM approvals a JOIN chain c ON c.id IN (a.turn_id,a.execution_turn_id)
        WHERE a.owner_id=u.owner_id AND a.status IN ('confirmed','executing','uncertain','completed'))
  )) AS "retryable",
- CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'args',a.args,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
+ CASE WHEN m.role='assistant' THEN (SELECT json_build_object('id',a.id,'status',a.status,'action',a.action,'title',a.title,'decline',a.decline,'cardQuestion',a.card_question,'args',a.args,'details',a.details,'failure',CASE WHEN a.status IN ('expired','uncertain') AND jsonb_typeof(a.result->'error')='string' THEN a.result->>'error' END,'active',u.status IN ('running','waiting'),'executionActive',e.status IN ('queued','running','waiting')) FROM approvals a
    JOIN turns u ON u.id=a.turn_id AND u.owner_id=a.owner_id LEFT JOIN turns e ON e.id=a.execution_turn_id AND e.owner_id=a.owner_id
    WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id LIMIT 1) END AS "approval",
  CASE WHEN m.role='assistant' AND (m.answer_choices IS NOT NULL OR EXISTS (SELECT 1 FROM approvals a WHERE a.confirmation_message_id=m.id AND a.owner_id=m.owner_id))
@@ -148,6 +148,7 @@ type ApprovalRow = {
   title?: string | null;
   decline?: string | null;
   cardQuestion?: string | null;
+  details?: Record<string, unknown>;
   active: boolean;
   executionActive: boolean | null;
   failure?: string | null;
@@ -252,7 +253,7 @@ function messageView(row: MessageRow): Message {
             ...approvalTitle(approval.action),
             ...(approval.title ? { title: approval.title } : {}),
             ...(approval.decline ? { decline: approval.decline } : {}),
-            ...approvalContent(approval.action, approval.args),
+            ...approvalContent(approval.action, approval.args, approval.details),
             ...(approval.cardQuestion ? { cardQuestion: approval.cardQuestion } : {}),
           },
         }

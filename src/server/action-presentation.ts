@@ -1,4 +1,5 @@
 import { parseFragment, type DefaultTreeAdapterMap } from 'parse5';
+import { accountLine, accountSubjectFor } from '../shared/account-label.ts';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { shorten } from '../shared/text.ts';
@@ -357,30 +358,37 @@ function plainText(html: string) {
 export function approvalContent(
   action: string,
   args: unknown,
+  details?: Record<string, unknown>,
 ): { fields?: Array<{ label: string; value: string }>; body?: string; bodyCut?: true } {
+  /*
+   * Which account the action runs against is the kind of detail that makes a yes wrong, so the line
+   * is on every card, including the ones that carry no other field. It is never omitted: a missing
+   * line reads as "no account involved", which is a different fact from "this build cannot tell".
+   */
+  const account = [{ label: 'Account', value: accountLine(accountSubjectFor(action, details)) }];
   if (
     /^(NOD_|CONNECTED_|mcp__)/.test(action) ||
     !args ||
     typeof args !== 'object' ||
     Array.isArray(args)
   )
-    return {};
+    return { fields: account };
   const input = args as Record<string, unknown>;
   const fields = fieldKeys.flatMap(([label, keys]) => {
     const value = listed(keys.flatMap((key) => words(input[key])));
     return value ? [{ label, value }] : [];
   });
-  if (!fields.length) return {};
+  if (!fields.length) return { fields: account };
   const raw = bodyKeys
     .map((key) => input[key])
     .find((value) => typeof value === 'string' && value.trim());
-  if (typeof raw !== 'string') return { fields };
+  if (typeof raw !== 'string') return { fields: [...account, ...fields] };
   const html = input.is_html === true;
   const preview = html ? plainText(raw) : { text: raw, cut: false };
   const text = preview.text.trim();
   const cut = preview.cut || text.length > 4000;
   return {
-    fields,
+    fields: [...account, ...fields],
     ...(text ? { body: text.slice(0, 4000) } : {}),
     ...(cut ? { bodyCut: true as const } : {}),
   };
@@ -584,8 +592,15 @@ export function actionTarget(
             )
           : []),
       ]);
+    /*
+     * The account is a field of its own, not part of what the action acts on: the target names the
+     * recipient, the file or the page. It is also derived without the recorded details, so an
+     * account read from here could only ever say Unknown - which reads as a person's account on the
+     * line that should say who the message goes to.
+     */
     return approvalContent(action, args)
-      .fields?.map((field) => field.value)
+      .fields?.filter((field) => field.label !== 'Account')
+      .map((field) => field.value)
       .join(' · ');
   })()?.trim();
   return target ? target.slice(0, 300) : undefined;
