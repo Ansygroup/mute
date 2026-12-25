@@ -8,6 +8,8 @@ The entries from 0.10.3 down are the history of the project Mute started from, u
 
 ## 0.10.29 - 2026-12-25
 
+A fresh install no longer stops on 'Mute is running on your computer' with nothing to click.
+
 ### Features
 
 - **local-model:** LlmReady answers yes for a ready local model, so a keyless install can type. [commit](https://github.com/Ansygroup/mute/commit/48d6fc91f45cbd5a74aaa58f826fbfbccb0e575a) (48d6fc9)
