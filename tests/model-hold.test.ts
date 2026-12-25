@@ -3,7 +3,13 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { holdForModel, refusalFor, turnCanStart } from '../src/shared/model-hold.ts';
+import {
+  heldTurnOf,
+  holdForModel,
+  holdsATurn,
+  refusalFor,
+  turnCanStart,
+} from '../src/shared/model-hold.ts';
 
 test('a message waits while the road is coming', () => {
   for (const phase of ['waiting', 'downloading', 'starting']) {
@@ -93,4 +99,55 @@ test('a road that has stopped trying does not open the composer', () => {
 test('a provider of the owner own opens it whatever the road is doing', () => {
   for (const phase of ['cannot-run', 'failed', 'off', 'ready'])
     assert.equal(turnCanStart({ configured: true, local: { phase } }), true, phase);
+});
+
+// The held line under a message belongs to one turn: the newest one, and only when the model is what
+// it is waiting on. These cases are the revert guard for that - drop the reason check, or take any
+// waiting turn in the list, and one of them fails.
+test('the held line belongs to the newest turn when the model is why it waits', () => {
+  const turn = { id: 'newest', status: 'waiting', waitingReason: 'model' };
+  assert.equal(heldTurnOf([turn, { id: 'older', status: 'succeeded' }]), turn);
+});
+
+test('a question that happens to be waiting never draws the held line', () => {
+  // The page used to take the newest waiting turn anywhere in the list, so a question waiting for an
+  // Answer while the model was downloading drew the model's hold over it.
+  assert.equal(
+    heldTurnOf([
+      { id: 'newest', status: 'waiting', waitingReason: 'question' },
+      { id: 'older', status: 'waiting', waitingReason: 'model' },
+    ]),
+    undefined,
+  );
+});
+
+test('an older waiting turn is not the one a person is looking at', () => {
+  assert.equal(
+    heldTurnOf([
+      { id: 'newest', status: 'succeeded', waitingReason: null },
+      { id: 'older', status: 'waiting', waitingReason: 'model' },
+    ]),
+    undefined,
+  );
+  assert.equal(heldTurnOf([]), undefined);
+});
+
+test('a phase that carries a turn is exactly the set the held line may appear in', () => {
+  // Ties the line to turnCanStart rather than to a second list: every phase that can start a turn is
+  // a phase where a held turn can exist, and a phase that cannot start one can never hold one.
+  for (const phase of ['waiting', 'downloading', 'starting']) {
+    assert.equal(turnCanStart({ configured: false, local: { phase } }), true, phase);
+    assert.equal(holdsATurn({ configured: false, local: { phase } }), true, phase);
+  }
+  // The two phases that carry a turn without holding one: `not-installed` is the server's name for
+  // the state the client is told as `waiting`, and `ready` has nothing to wait for.
+  for (const phase of ['not-installed', 'ready']) {
+    assert.equal(turnCanStart({ configured: false, local: { phase } }), true, phase);
+    assert.equal(holdsATurn({ configured: false, local: { phase } }), false, phase);
+  }
+  for (const phase of ['off', 'cannot-run', 'failed', undefined]) {
+    assert.equal(turnCanStart({ configured: false, local: { phase } }), false, String(phase));
+    assert.equal(holdsATurn({ configured: false, local: { phase } }), false, String(phase));
+  }
+  assert.equal(holdsATurn({ configured: true, local: { phase: 'downloading' } }), false);
 });
