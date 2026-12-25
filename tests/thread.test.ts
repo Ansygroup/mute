@@ -4250,6 +4250,32 @@ test(
         assert.doesNotMatch(local.presentation.summary, /127\.0\.0\.1|59024/);
       });
 
+      await t.test(
+        'a turn the clock stopped records the stop when its work ignores the abort',
+        async (t) => {
+          const previous = process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
+          process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = '300';
+          t.after(() => {
+            if (previous === undefined) delete process.env.MUTE_TURN_MAX_WALL_CLOCK_MS;
+            else process.env.MUTE_TURN_MAX_WALL_CLOCK_MS = previous;
+            release('clock-swallow-abort');
+          });
+          // This prompt's work waits on its gate alone: the abort neither returns it nor throws, so
+          // nothing in the turn can settle the row. Only the clock's own settle can.
+          block('clock-swallow-abort');
+          const stopped = await thread.submitUserMessage('clock-swallow-abort', [], {
+            channel: 'web',
+          });
+          await waitFor(() => Boolean(ran(stopped.turnId)));
+          await waitFor(async () => (await turnStatus(stopped.turnId)) === 'failed', 10_000);
+          const row = (
+            await db.pool.query('SELECT status,stop_cause FROM turns WHERE id=$1', [stopped.turnId])
+          ).rows[0];
+          assert.equal(row.status, 'failed');
+          assert.equal(row.stop_cause, 'limit');
+        },
+      );
+
       await t.test('a queued chat turn sees no message sent after it', async (t) => {
         const approvalId = randomUUID();
         t.after(async () => {
