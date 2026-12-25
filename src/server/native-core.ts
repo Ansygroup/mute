@@ -28,11 +28,7 @@ import { execFile } from 'node:child_process';
  */
 
 export type NativePlatform =
-  | 'linux-x64'
-  | 'linux-x64-rpm'
-  | 'win32-x64'
-  | 'darwin-arm64'
-  | 'darwin-x64';
+  'linux-x64' | 'linux-x64-rpm' | 'win32-x64' | 'darwin-arm64' | 'darwin-x64';
 
 export interface UpdateManifestInput {
   currentVersion: string;
@@ -113,17 +109,23 @@ export async function verifyUpdate(
     throw new Error('Native update verification rejected: bad-bytes');
   const args = [
     'verify-update',
-    '--current', manifest.currentVersion,
-    '--version', manifest.version,
-    '--platform', manifest.platform,
-    '--file', manifest.file,
-    '--bytes', String(manifest.bytes),
-    '--sha256', manifest.sha256,
-    '--source', manifest.source,
-    '--signing', manifest.signing,
-    ...(manifest.installedSha256
-      ? ['--installed-sha256', manifest.installedSha256]
-      : []),
+    '--current',
+    manifest.currentVersion,
+    '--version',
+    manifest.version,
+    '--platform',
+    manifest.platform,
+    '--file',
+    manifest.file,
+    '--bytes',
+    String(manifest.bytes),
+    '--sha256',
+    manifest.sha256,
+    '--source',
+    manifest.source,
+    '--signing',
+    manifest.signing,
+    ...(manifest.installedSha256 ? ['--installed-sha256', manifest.installedSha256] : []),
     ...(manifest.path ? ['--path', manifest.path] : []),
   ];
   const result = await run(options, args);
@@ -153,11 +155,16 @@ export async function ledgerHash(
     options,
     [
       'ledger-hash',
-      '--prev', entry.prev,
-      '--seq', String(entry.seq),
-      '--at', String(entry.atMs),
-      '--kind', entry.kind,
-      '--source', entry.source,
+      '--prev',
+      entry.prev,
+      '--seq',
+      String(entry.seq),
+      '--at',
+      String(entry.atMs),
+      '--kind',
+      entry.kind,
+      '--source',
+      entry.source,
     ],
     entry.payload,
   );
@@ -248,15 +255,9 @@ export async function provenancePolicy(
   options: NativeCoreOptions = {},
 ): Promise<PolicyDecision> {
   if (!sources.length) return 'deny';
-  const result = await run(options, [
-    'policy',
-    '--tool', tool,
-    '--sources', sources.join(','),
-  ]);
+  const result = await run(options, ['policy', '--tool', tool, '--sources', sources.join(',')]);
   const decision = result?.stdout.trim();
-  return decision === 'allow' || decision === 'confirm' || decision === 'deny'
-    ? decision
-    : 'deny';
+  return decision === 'allow' || decision === 'confirm' || decision === 'deny' ? decision : 'deny';
 }
 
 /**

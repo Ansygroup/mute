@@ -4,11 +4,11 @@ Original code, MIT, std only: no crates, nothing to fetch, pin, or audit
 beyond this folder. Three components behind stable interfaces, integrated
 as a seam next to the existing TypeScript — nothing existing is replaced:
 
-| Component | Module | Existing code it sits beside |
-|---|---|---|
-| Update verifier | `src/update.rs` | `desktop/main/updates.mjs` (transport, pinned release, digest root) |
+| Component                 | Module          | Existing code it sits beside                                                      |
+| ------------------------- | --------------- | --------------------------------------------------------------------------------- |
+| Update verifier           | `src/update.rs` | `desktop/main/updates.mjs` (transport, pinned release, digest root)               |
 | Event ledger + provenance | `src/ledger.rs` | `src/server/ledger.ts`, `src/server/receipt.ts` (Ed25519), provenance-tags design |
-| Arabic BM25 index | `src/search.rs` | Postgres `english` tsvector history/episodic search |
+| Arabic BM25 index         | `src/search.rs` | Postgres `english` tsvector history/episodic search                               |
 
 TypeScript calls the `mute-core` binary through
 `src/server/native-core.ts` (protocol `mute-core/1`, argv/stdin/stdout,

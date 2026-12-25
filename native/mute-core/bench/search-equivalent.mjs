@@ -19,7 +19,10 @@ const fold = (text) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
-const tokenize = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const tokenize = (text) =>
+  fold(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
 
 const start = performance.now();
 const docs = raw

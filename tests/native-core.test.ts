@@ -51,10 +51,7 @@ test('native protocol version', native, async () => {
 
 test('native update verifier accepts, then rejects downgrade and tamper', native, async () => {
   assert.equal(await verifyUpdate(manifest, { bin }), 'metadata');
-  await assert.rejects(
-    verifyUpdate({ ...manifest, version: '0.10.28' }, { bin }),
-    /not-newer/,
-  );
+  await assert.rejects(verifyUpdate({ ...manifest, version: '0.10.28' }, { bin }), /not-newer/);
   const dir = mkdtempSync(join(tmpdir(), 'mute-native-'));
   const path = join(dir, 'artifact.bin');
   writeFileSync(path, 'artifact');
@@ -92,10 +89,7 @@ test('native Arabic BM25 search folds ة/ه', native, async () => {
     10,
     { bin },
   );
-  assert.deepEqual(
-    (hits ?? []).map((hit) => hit.id).sort(),
-    ['a', 'b'],
-  );
+  assert.deepEqual((hits ?? []).map((hit) => hit.id).sort(), ['a', 'b']);
 });
 
 test('batch anchor without a binary anchors nothing (evidence gate stays shut)', async () => {
@@ -109,10 +103,17 @@ test('batch anchor without a binary anchors nothing (evidence gate stays shut)',
   );
   // Invalid input is undefined even before any spawn: empty batch,
   // oversized payload, non-integer seq.
-  assert.equal(await ledgerAnchorBatch({ prev: '0'.repeat(64), seq: 0, entries: [] }, missing), undefined);
+  assert.equal(
+    await ledgerAnchorBatch({ prev: '0'.repeat(64), seq: 0, entries: [] }, missing),
+    undefined,
+  );
   assert.equal(
     await ledgerAnchorBatch(
-      { prev: '0'.repeat(64), seq: 0, entries: [{ ...entries[0], payload: 'x'.repeat(64 * 1024 + 1) }] },
+      {
+        prev: '0'.repeat(64),
+        seq: 0,
+        entries: [{ ...entries[0], payload: 'x'.repeat(64 * 1024 + 1) }],
+      },
       missing,
     ),
     undefined,
@@ -123,26 +124,40 @@ test('batch anchor without a binary anchors nothing (evidence gate stays shut)',
   );
 });
 
-test('batch anchor hashes equal sequential ledgerHash, split-resume same head', native, async () => {
-  const entries = [
-    { atMs: 1_700_000_000_000, kind: 'receipt' as const, source: 'tool' as const, payload: '{"task":"t1"}' },
-    { atMs: 1_700_000_000_001, kind: 'receipt' as const, source: 'model' as const, payload: 'line1\nline2' },
-    { atMs: 1_700_000_000_002, kind: 'event' as const, source: 'owner' as const, payload: '' },
-  ];
-  const hashes = await ledgerAnchorBatch({ prev: '0'.repeat(64), seq: 7, entries }, { bin });
-  assert.equal(hashes?.length, 3);
-  let prev = '0'.repeat(64);
-  for (let i = 0; i < entries.length; i++) {
-    prev = (await ledgerHash({ prev, seq: 7 + i, ...entries[i] }, { bin })) ?? '';
-    assert.equal(hashes?.[i], prev, `entry ${i}`);
-  }
-  const first = await ledgerAnchorBatch(
-    { prev: '0'.repeat(64), seq: 7, entries: entries.slice(0, 2) },
-    { bin },
-  );
-  const rest = await ledgerAnchorBatch(
-    { prev: first?.[1] ?? '', seq: 9, entries: entries.slice(2) },
-    { bin },
-  );
-  assert.equal(rest?.[0], hashes?.[2]);
-});
+test(
+  'batch anchor hashes equal sequential ledgerHash, split-resume same head',
+  native,
+  async () => {
+    const entries = [
+      {
+        atMs: 1_700_000_000_000,
+        kind: 'receipt' as const,
+        source: 'tool' as const,
+        payload: '{"task":"t1"}',
+      },
+      {
+        atMs: 1_700_000_000_001,
+        kind: 'receipt' as const,
+        source: 'model' as const,
+        payload: 'line1\nline2',
+      },
+      { atMs: 1_700_000_000_002, kind: 'event' as const, source: 'owner' as const, payload: '' },
+    ];
+    const hashes = await ledgerAnchorBatch({ prev: '0'.repeat(64), seq: 7, entries }, { bin });
+    assert.equal(hashes?.length, 3);
+    let prev = '0'.repeat(64);
+    for (let i = 0; i < entries.length; i++) {
+      prev = (await ledgerHash({ prev, seq: 7 + i, ...entries[i] }, { bin })) ?? '';
+      assert.equal(hashes?.[i], prev, `entry ${i}`);
+    }
+    const first = await ledgerAnchorBatch(
+      { prev: '0'.repeat(64), seq: 7, entries: entries.slice(0, 2) },
+      { bin },
+    );
+    const rest = await ledgerAnchorBatch(
+      { prev: first?.[1] ?? '', seq: 9, entries: entries.slice(2) },
+      { bin },
+    );
+    assert.equal(rest?.[0], hashes?.[2]);
+  },
+);
