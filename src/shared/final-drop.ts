@@ -18,3 +18,23 @@ export function logDroppedFinal(
   warn(line);
   return line;
 }
+
+/**
+ * Whether a final the runtime dropped should still reach the owner.
+ *
+ * A background run has no other way to speak: a schedule run is told to deliver with send_message,
+ * and when it answers in text instead those words are dropped where nobody reads them, so the run
+ * is recorded as a success that reported nothing. The owner cannot tell that apart from a run with
+ * nothing to report. Work he scheduled is his, so it is delivered; work nobody asked for stays
+ * silent, because silence is the point there.
+ */
+export function deliversDroppedFinal(input: {
+  status: string;
+  droppedFinal?: string;
+  ownerScheduled: boolean;
+  delivered: boolean;
+}): string | undefined {
+  if (input.status !== 'succeeded' || !input.ownerScheduled || input.delivered) return undefined;
+  const text = input.droppedFinal?.trim();
+  return text ? text : undefined;
+}
