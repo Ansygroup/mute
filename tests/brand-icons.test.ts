@@ -211,6 +211,19 @@ test('brand icons: no icon is a drawing of another mark', () => {
   }
 });
 
+test('brand icons: the Windows installer takes its icon from the mark, not the default', () => {
+  // Nothing read the installer before, so the line this test is about could be deleted and every
+  // icon test stayed green while the setup window and the setup file shipped the compiler default.
+  const installer = readText('desktop/scripts/windows-installer.nsi');
+  const surfaces = [
+    ['the setup window', /^!define MUI_ICON\s+"\$\{ICON\}"/m],
+    ['the uninstaller window', /^!define MUI_UNICON\s+"\$\{ICON\}"/m],
+    ['the setup file itself', /^Icon\s+"\$\{ICON\}"/m],
+  ] as const;
+  for (const [what, pattern] of surfaces)
+    assert.match(installer, pattern, `windows-installer.nsi no longer gives ${what} the mark`);
+});
+
 test('brand icons: every icon carries the frames Windows and the web ask for', () => {
   for (const icon of icons) {
     if (!icon.frames) continue;
@@ -264,7 +277,7 @@ test('brand icons: the bars are the artwork in the size the tile gives them', ()
       const [from, to] = measured.runs[index];
       const ratio = (to - from + 1) / (measured.runs[2][1] - measured.runs[2][0] + 1);
       assert.ok(
-        near(ratio, expected / ART.widths[2], 0.25),
+        near(ratio, expected / ART.widths[2], 0.12),
         `${icon.path} bar ${index + 1} is ${ratio.toFixed(2)} as wide as the middle bar; the artwork's is ${(expected / ART.widths[2]).toFixed(2)}`,
       );
     }
