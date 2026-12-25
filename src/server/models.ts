@@ -387,8 +387,11 @@ export function freeTierDefinition(
       baseUrl,
       reasoning: false,
       input: ['text'],
-      // 16,000 characters is about 4,000 tokens; a reply is capped well below the prompt.
-      contextWindow: 4000,
+      // The provider reads this window, not the choice's, so it follows the road for the same reason:
+      // 16,000 characters is about 4,000 tokens on the shared endpoint, and a model on this computer
+      // was started with its own. A row that showed 16,384 and sent 4,000 cut every keyless turn at
+      // a quarter of the context the server was running.
+      contextWindow: local?.contextTokens ?? 4000,
       maxTokens: 1024,
       cost: { input: 0, output: 0 },
     },
