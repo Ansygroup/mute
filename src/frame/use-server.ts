@@ -153,8 +153,7 @@ export function useServer(transport?: EventsTransport): Seam {
       if (event.type === 'trimmed') void read();
     };
     const dropped = () => setError('The connection to Mute dropped. It reconnects on its own.');
-    if (handed.current)
-      return handed.current({ open: opened, error: dropped, message: receive });
+    if (handed.current) return handed.current({ open: opened, error: dropped, message: receive });
     const source = new EventSource('/api/events');
     source.onmessage = receive;
     source.onopen = opened;

@@ -165,7 +165,10 @@ test('a read that fails after the stream comes back leaves the turn unknown, not
     writable: true,
     value: async () => {
       if (!reachable) throw new Error('the server did not answer');
-      return { ok: true, json: async () => ({ ...state, turns: [{ id: 't1', status: 'running' }] }) };
+      return {
+        ok: true,
+        json: async () => ({ ...state, turns: [{ id: 't1', status: 'running' }] }),
+      };
     },
   });
   function Probe() {
