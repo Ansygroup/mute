@@ -355,6 +355,7 @@ jobs:
             printf 'Run `mute-Setup-x64.exe`. It installs for the current user and starts Mute.\n\n'
             printf 'The runtime is 3 GB, and GitHub caps one release file at 2 GB, so it comes in two parts: `mute-Runtime-win32-x64.tar.gz.part1` and `.part2`. Download the installer and both parts into the same folder, then run the installer. It joins the parts itself and deletes nothing you downloaded.\n\n'
             printf 'The build is unsigned, so Windows SmartScreen shows "Windows protected your PC" the first time: choose More info, then Run anyway. `SHA256SUMS` carries the checksums of the installer and the runtime pack.\n\n'
+            printf 'What the build check proves: on a Windows runner the installer installs silently, opens chat with no key, and uninstalls cleanly. A dispatched build also dictates a real clip into the composer from the local model cache, once with the network up and once with outbound blocked. None of that proves a reply from a chat model, a signed publisher identity, or anything about macOS or Linux.\n\n'
             cat release-notes.md
           } > release-body.md
           head -60 release-body.md
