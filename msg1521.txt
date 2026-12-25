@@ -1,0 +1,10 @@
+The evidence gate ignores a fenced example, and refuses a bulleted line
+
+The template shows the two lines inside a fence. pr-evidence read the body as plain text, so an
+untouched template satisfied the gate it describes: opening a pull request and writing nothing
+would have been green from that merge on. Fenced blocks are now stripped before the lines are
+looked for, so the example can stay and cannot count.
+
+The same drift in the other direction: the template says a bulleted line is refused, and the
+pattern allowed a leading bullet. It no longer does, so what the template tells an author is what
+the gate does.
