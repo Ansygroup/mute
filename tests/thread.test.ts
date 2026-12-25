@@ -814,6 +814,16 @@ test(
           await context.reply('Fresh answer.');
           return { status: 'succeeded' };
         }
+        if (context.prompt.endsWith('-swallow-abort')) {
+          // A tool that swallows the abort and carries on: the gate resolves only when the test
+          // releases it, so this work neither returns nor throws when the turn is aborted. A tool
+          // that catches an abort is a bug that can exist in any tool, and this is the shape the
+          // turn clock's own settle exists for - the row has to be written without the work
+          // coming back.
+          const swallowed = waiting.get(context.prompt);
+          if (swallowed) await swallowed;
+          return { status: 'succeeded' };
+        }
         const gate = waiting.get(context.prompt);
         if (gate) {
           await Promise.race([
@@ -4426,6 +4436,46 @@ test(
         assert.equal(restarted.link, undefined);
         assert.notEqual(paused.reason, restarted.reason);
       });
+
+      await t.test(
+        'a turn that answered before its process went away is finished, not interrupted',
+        async () => {
+          // The reply commits during the run and the status is written after it, so a process that
+          // went away in between leaves a running row over a turn whose answer is in the thread. The
+          // sweep used to fail it with the interruption line, which told him a finished answer had
+          // stopped partway.
+          const answered = randomUUID();
+          await db.pool.query(
+            `INSERT INTO turns(id,owner_id,thread_id,source,prompt,status,background,started_at,answered_at,lease_expires_at)
+             VALUES($1,$2,$3,'schedule','answered stranded fixture','running',true,now(),now(),now()-interval '1 second')`,
+            [answered, ownerId, threadId],
+          );
+          await thread.sweepExpiredTurns({ desktop: true });
+          const row = (
+            await db.pool.query(
+              'SELECT status,finished_at,complete_at,error FROM turns WHERE id=$1',
+              [answered],
+            )
+          ).rows[0];
+          assert.equal(row.status, 'succeeded', 'the turn answered, so it did not fail');
+          assert.ok(row.finished_at, 'it is settled, so nothing reads it as work in flight');
+          assert.equal(
+            row.complete_at,
+            null,
+            'the run never recorded that it completed, and the record does not invent one',
+          );
+          assert.equal(row.error, null, 'no interruption line is written on a turn that answered');
+          const said = await db.pool.query(
+            "SELECT 1 FROM messages WHERE turn_id=$1 AND role='assistant'",
+            [answered],
+          );
+          assert.equal(
+            said.rowCount,
+            0,
+            'nothing is said to him about a turn that already answered',
+          );
+        },
+      );
 
       await t.test(
         'an uploaded attachment stays in the thread workspace for later turns',
@@ -15422,8 +15472,8 @@ test(
         "INSERT INTO turn_events(turn_id,type,summary,run_id,call_id) VALUES($1,'tool_start','read',$2,$3)",
         [chat, mainRun, recentCall],
       );
-      const completed = await pool.query<{ id: string }>(
-        "INSERT INTO turn_events(turn_id,type,summary,run_id,call_id) VALUES($1,'tool_complete','read',$2,$3) RETURNING id",
+      const completed = await pool.query<{ id: string; created_at: Date }>(
+        "INSERT INTO turn_events(turn_id,type,summary,run_id,call_id) VALUES($1,'tool_complete','read',$2,$3) RETURNING id,created_at",
         [chat, mainRun, recentCall],
       );
       await pool.query(
@@ -15432,11 +15482,18 @@ test(
       );
       item = await live();
       assert.equal(item.recent?.length, 3);
-      assert.deepEqual(item.recent?.[0], {
+      // A finished step says when it finished. This expectation used to be the entry with no time
+      // at all, which was the shape the mapping produced while it dropped created_at; the row's
+      // own time is what the frame's step list shows, so the entry carries it now. The rest of the
+      // entry is compared as before, and the time is compared as a time: the query hands it back
+      // inside jsonb as text, the row hands it back as a Date, and both are the same instant.
+      const { at, ...rest } = item.recent![0]!;
+      assert.deepEqual(rest, {
         id: completed.rows[0]!.id,
         summary: 'Checking the synthetic report',
         app: null,
       });
+      assert.equal(new Date(String(at)).getTime(), completed.rows[0]!.created_at.getTime());
       assert.equal(
         item.recent?.some((entry) => entry.summary.includes('failed')),
         false,

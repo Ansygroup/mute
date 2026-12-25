@@ -17,7 +17,13 @@ test('the orchestrator refuses to run and writes nothing while the flag is off',
       slots,
       run: async () => {
         called++;
-        return { wallMs: 1, promptTokens: 1, completionTokens: 1, summary: 'done' };
+        return {
+          wallMs: 1,
+          status: 'succeeded',
+          promptTokens: 1,
+          completionTokens: 1,
+          summary: 'done',
+        };
       },
       env: {},
     }),
@@ -38,6 +44,7 @@ test('each worker leaves its result in a file under its own directory', async ()
     slots,
     run: async (task) => ({
       wallMs: 5,
+      status: 'succeeded',
       promptTokens: 10,
       completionTokens: 3,
       summary: `${task.title} finished.`,

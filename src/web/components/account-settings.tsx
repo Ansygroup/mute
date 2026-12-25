@@ -283,6 +283,27 @@ export function AccountSettings({
       active.current = false;
     };
   }, []);
+  /*
+   * A setting can change without this page changing it: Mute sets one from the chat, or the owner
+   * changes it in another window. The page reads each section once when it mounts, so without this
+   * the confirmation for a spoken change was a value the page never went back to look at. It re-reads
+   * when Mute asks for a section and when the window comes back to the front, and it never does so
+   * over unsaved work: a remount would throw away a draft the exit guard exists to protect.
+   */
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const refresh = () => {
+      if (current.current.busy || current.current.drafts.some((draft) => draft.changes.length))
+        return;
+      setReload((value) => value + 1);
+    };
+    window.addEventListener('mute:settings-refresh', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('mute:settings-refresh', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   useEffect(() => {
     if (!open) return;
     return guardNavigation((path, proceed) => {
@@ -362,13 +383,19 @@ export function AccountSettings({
       jumpTimer.current = null;
       jumped.current = null;
     }, JUMP_GIVE_UP_MS);
-    scroller.scrollTo({
-      top,
-      behavior:
-        smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-          ? 'smooth'
-          : 'instant',
-    });
+    // Not every surface has scrollTo: a bare webview can lack it, and a DOM without layout has no
+    // use for it. It used to be called unguarded, so the throw came out of a requestAnimationFrame
+    // callback and took the settings page down mid-interaction instead of moving it. Where scrollTo
+    // is missing the jump still happens, by setting scrollTop.
+    if (typeof scroller.scrollTo === 'function')
+      scroller.scrollTo({
+        top,
+        behavior:
+          smooth && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'smooth'
+            : 'instant',
+      });
+    else scroller.scrollTop = top;
     setSection(target);
     if (focus) heading.focus({ preventScroll: true });
   }
@@ -569,7 +596,7 @@ export function AccountSettings({
               </Button>
             </aside>
             <div className="settings-main">
-              <div className="settings-scroll" ref={content} onScroll={trackScroll}>
+              <div className="settings-scroll" key={reload} ref={content} onScroll={trackScroll}>
                 <div className="account-settings-body">
                   {driving && selfDriveNotice(selfDrive) && (
                     <p className="field-hint" role="status">

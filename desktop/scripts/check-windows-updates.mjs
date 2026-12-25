@@ -38,7 +38,9 @@ const installation = join(root, 'installed Mute');
 const events = join(root, 'events.jsonl');
 const stop = join(root, 'stop');
 const output = join(repository, '.local/windows-update-acceptance');
-const executable = join(installation, 'nod.exe');
+// The installer puts mute.exe in the folder it is given, so looking for nod.exe here meant the
+// acceptance run could not find the executable it had just installed.
+const executable = join(installation, 'mute.exe');
 const powershell = join(process.env.SYSTEMROOT, 'System32/WindowsPowerShell/v1.0/powershell.exe');
 const nsis = process.env.MUTE_NSIS || join(process.env['ProgramFiles(x86)'], 'NSIS/makensis.exe');
 const configuration = JSON.parse(await readFile(join(repository, 'desktop/package.json')));

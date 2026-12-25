@@ -3,6 +3,8 @@
    callbacks. If a page needs a new shape, the shape is added here and named in
    the frame's README, not drawn privately in the page. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { approvedBy, askCopy, releaseHold } from './ask-consent';
+import { hearError, type Hear } from './hear';
 import './primitives.css';
 
 /* 1. Say: a message, yours or Mute's. Yours is a quiet bubble; Mute's words are
@@ -200,6 +202,7 @@ export function Ask({
   touches,
   state = 'pending',
   failure,
+  hear,
   onAnswer,
 }: {
   label: string;
@@ -207,12 +210,38 @@ export function Ask({
   touches: string[];
   state?: AskState;
   failure?: string;
+  /** The frame's microphone, when this page has one. Without it the hold is the whole gesture. */
+  hear?: Hear;
   onAnswer: (approved: boolean) => void;
 }) {
   const [progress, setProgress] = useState(0);
   const timer = useRef<number | null>(null);
+  const heard = useRef<string[]>([]);
+  // Unknown counts as hearing, so a hold that says nothing sends nothing until the build has said
+  // it cannot hear. The other default would approve on a press before the status was known.
+  const [listening, setListening] = useState<boolean | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const copy = askCopy(listening !== false);
+
+  useEffect(() => {
+    if (!hear) return setListening(false);
+    let live = true;
+    void hear
+      .status()
+      // A read that did not arrive is unknown, not a build that cannot hear: the card keeps
+      // the press as the whole gesture and says nothing about a microphone it never asked.
+      .then(
+        (answer) => live && setListening(answer === 'yes' ? true : answer === 'no' ? false : null),
+      )
+      .catch(() => live && setListening(null));
+    return () => {
+      live = false;
+    };
+  }, [hear]);
 
   const start = () => {
+    setNote(null);
+    heard.current = [];
     const began = Date.now();
     timer.current = window.setInterval(() => {
       const share = Math.min(1, (Date.now() - began) / 900);
@@ -220,14 +249,39 @@ export function Ask({
       if (share >= 1 && timer.current) {
         window.clearInterval(timer.current);
         timer.current = null;
-        onAnswer(true);
       }
     }, 40);
+    void hear?.start((line) => heard.current.push(line)).catch(() => undefined);
   };
   const cancel = () => {
     if (timer.current) window.clearInterval(timer.current);
     timer.current = null;
+    heard.current = [];
     setProgress(0);
+    void hear?.stop().catch(() => undefined);
+  };
+  /*
+   * The decision is what the microphone heard, not how long the finger was down. The hold used to
+   * approve on a timer while the card said "say yes", which took consent from an owner who had been
+   * told his silence withheld it.
+   */
+  const finish = () => {
+    if (timer.current) window.clearInterval(timer.current);
+    timer.current = null;
+    const settle = async () => {
+      // The decision is made inside releaseHold, after stop() has landed the last window. Reading
+      // the lines here first loses the spoken yes of every hold shorter than one window.
+      const { consent, failure } = await releaseHold({
+        hear,
+        listening: listening !== false,
+        heard: heard.current,
+      });
+      heard.current = [];
+      setProgress(0);
+      if (approvedBy(consent)) return onAnswer(true);
+      setNote(failure ? hearError(failure) : 'Nothing was sent.');
+    };
+    void settle();
   };
   useEffect(() => cancel, []);
 
@@ -259,10 +313,10 @@ export function Ask({
           <div
             className="hold-stack"
             onPointerDown={start}
-            onPointerUp={cancel}
+            onPointerUp={finish}
             onPointerCancel={cancel}
             role="button"
-            aria-label="Hold to say yes"
+            aria-label={copy.hold}
           >
             <span className="hold" style={{ ['--hold' as string]: `${progress * 128}deg` }} />
             <span className="hold-core">
@@ -279,9 +333,9 @@ export function Ask({
             </span>
           </div>
           <span className="hold-label">
-            <b>Hold the circle and say yes</b>
+            <b>{copy.hold}</b>
           </span>
-          <span className="hold-safe">Let go, or say nothing, and nothing sends.</span>
+          <span className="hold-safe">{note ?? copy.safe}</span>
         </div>
       )}
     </section>

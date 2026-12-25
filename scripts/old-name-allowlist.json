@@ -229,8 +229,8 @@
   },
   {
     "path": "desktop/CHANGELOG.md",
-    "count": 1151,
-    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps",
+    "count": 1152,
+    "reason": "required: the licence, attribution, changelog or provenance file the counter keeps; one more since the generated 0.10.27 entry quotes a historical commit subject that cannot be renamed",
     "required": true
   },
   {
@@ -534,11 +534,6 @@
     "reason": "upstream's docs domain and the schema URLs every app's $schema points at (+3 other)"
   },
   {
-    "path": "docs/src/content/docs/deploy/configuration.md",
-    "count": 1,
-    "reason": "data path on the user machine or in the workspace: needs a migration"
-  },
-  {
     "path": "docs/src/content/docs/how-it-works/agent-runtime.md",
     "count": 3,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+2 other)"
@@ -802,8 +797,8 @@
   },
   {
     "path": "scripts/first-run-voice.mjs",
-    "count": 1,
-    "reason": "legacy environment variable name: the pattern accepts the old prefix beside the new one so an existing deployment keeps working"
+    "count": 4,
+    "reason": "the failure survey has to look for the product's former name as well as its own, so it can report a directory or variable left by an earlier install: one in the match, one in the sentence it prints, and one in the comment that explains both. Legitimate only because the name is what is searched for; a new use of the former name in product code is not covered by this and belongs in a rename"
   },
   {
     "path": "scripts/fixtures/generate-health-results.py",
@@ -1041,14 +1036,9 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "src/providers/local-translate/models.ts",
+    "path": "src/providers/home.ts",
     "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
-    "path": "src/providers/local-tts/models.ts",
-    "count": 1,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+    "reason": "the fallback root itself: the resolver has to name the old directory once to keep reading an install that already has a tree there, which is what stops a several-gigabyte re-download"
   },
   {
     "path": "src/providers/otlp/telemetry.ts",
@@ -1149,6 +1139,11 @@
     "path": "src/server/activity-log.ts",
     "count": 1,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
+  },
+  {
+    "path": "src/server/activity.ts",
+    "count": 1,
+    "reason": "the stored tool name an activity row from before the rename carries; the label match has to compare against the name the row holds"
   },
   {
     "path": "src/server/analytics.ts",
@@ -1396,6 +1391,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+15 other)"
   },
   {
+    "path": "tests/activity-label.test.ts",
+    "count": 1,
+    "reason": "the case feeds the stored tool name an older activity row carries, so the label match is exercised against the name the row actually holds"
+  },
+  {
     "path": "tests/agent-guard.test.ts",
     "count": 4,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+1 other)"
@@ -1519,6 +1519,11 @@
     "path": "tests/integrations.test.ts",
     "count": 20,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+13 other)"
+  },
+  {
+    "path": "tests/irreversible-gate.test.ts",
+    "count": 17,
+    "reason": "the gate test names the old action names because the gate reads them: each case asserts the refusal fires on a stored action name, so the test has to spell the name the runtime stores"
   },
   {
     "path": "tests/loaded-tools.test.ts",
@@ -1664,20 +1669,5 @@
     "path": "tests/wire-names.test.ts",
     "count": 14,
     "reason": "wire name: a test pins it against the runtime, so both spellings move together (+5 other)"
-  },
-  {
-    "path": "src/server/activity.ts",
-    "count": 1,
-    "reason": "the stored tool name an activity row from before the rename carries; the label match has to compare against the name the row holds"
-  },
-  {
-    "path": "tests/activity-label.test.ts",
-    "count": 1,
-    "reason": "the case feeds the stored tool name an older activity row carries, so the label match is exercised against the name the row actually holds"
-  },
-  {
-    "path": "tests/irreversible-gate.test.ts",
-    "count": 17,
-    "reason": "the gate test names the old action names because the gate reads them: each case asserts the refusal fires on a stored action name, so the test has to spell the name the runtime stores"
   }
 ]

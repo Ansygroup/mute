@@ -1,6 +1,7 @@
 import type { RequestDifficulty } from '../../shared/request-difficulty.ts';
 import type { FreeProvider } from './router.ts';
 import { requestExtrasFor } from '../../shared/provider-request.ts';
+import { localModelId, localModelPort } from '../../ports/local-model.ts';
 
 // The free-tier provider chain, in the order the project owner asked for:
 // Google AI Studio (Gemini), then Groq, then the rest, with the keyless
@@ -230,6 +231,23 @@ export const freeTierChain: readonly FreeProvider[] = [
     requestsPerMinute: 10,
     tokensPerMinute: 250_000,
     streaming: true,
+  },
+  {
+    // The model Mute installs and runs itself on the owner's computer, for the install with no key
+    // at all. It sits first among the local roads because Mute owns the process, the port and the
+    // model, and the gateway's probe of `/v1/models` decides whether it is answering: one that is
+    // not installed is marked unavailable like any other road, and the turn moves on.
+    //
+    // The long attempt is not politeness. Nothing is called out to here, a 4B model processing a
+    // real prompt on a laptop spends most of the attempt before its first token, and the network
+    // budget of eight seconds would end every keyless turn with a sentence about a busy service.
+    name: 'local-model',
+    // No: the model runs on the owner's own machine, so nothing reaches a third party at all.
+    trainingPolicy: 'no',
+    baseUrl: `http://127.0.0.1:${localModelPort}/v1`,
+    model: localModelId,
+    local: true,
+    attemptTimeoutMs: 150_000,
   },
   {
     name: 'ollama',

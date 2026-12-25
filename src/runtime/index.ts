@@ -22,7 +22,7 @@ import {
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { judgeReply, writtenPaths } from '../shared/action-claims.ts';
+import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -108,6 +108,8 @@ import { chargeUsage, createTaskBudget } from './task-budget.ts';
 import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
+import { repeatedFailure } from './repeated-failure.ts';
+import { deferrablePause } from './pause-deferral.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -347,6 +349,17 @@ export interface ReplyGate {
 
 const MEMORY_SELECT_BOX_MS = 2_000;
 
+/**
+ * Thrown when a batch stops because the owner is being asked something. It is not a failure: the turn
+ * is waiting for his answer, and the run reports the wait instead of dying.
+ */
+class TurnAsked extends Error {
+  constructor() {
+    super('This turn is waiting for the owner.');
+    this.name = 'TurnAsked';
+  }
+}
+
 export function createAgentRuntime(dependencies: {
   /** How long one subagent may work before it is stopped and its part reported unfinished. */
   childTimeoutMs?: number;
@@ -514,6 +527,11 @@ export function createAgentRuntime(dependencies: {
     let modelFailure: ModelFailure | undefined;
     let modelIncomplete: 'output' | 'context' | undefined;
     const progress = toolProgress();
+    /*
+     * The model's own malformed call is not the world failing: it keeps its own five-call budget and
+     * its own message (invalidToolCall, InvalidToolCallsError), so it is not counted here.
+     */
+    const repeated = repeatedFailure((failure) => invalidToolCall.test(failure));
     let completed = false;
     let lastReply = '';
     let lastReplyTo: string | null | undefined;
@@ -530,6 +548,7 @@ export function createAgentRuntime(dependencies: {
     let announcedTokenAlerts: BudgetAlert[] = [];
     let sessionCalls = 0;
     let ceilingStopped = false;
+    let capStopped: string | undefined;
     const overBudget = () =>
       context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
     const countUsage = (event: AgentEvent) => {
@@ -587,6 +606,9 @@ export function createAgentRuntime(dependencies: {
     let scheduleObserved = false;
     let languageChecked = false;
     let finalDelivered = false;
+    /* An answer written by a run that does not speak: kept so the turn can deliver it. */
+    let droppedFinal: string | undefined;
+    let droppedFinalStopped: number | undefined;
     // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
     // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
     // a line of text is a visible outcome, and silence beside it is the turn working as designed.
@@ -717,7 +739,7 @@ export function createAgentRuntime(dependencies: {
         if (options?.answered && options.deferred && (await unread())) return false;
         await readFirst();
       }
-      if (options?.deferred) {
+      if (options?.deferred && deferrablePause(reason)) {
         deferredPause = {
           reason,
           message,
@@ -787,6 +809,7 @@ export function createAgentRuntime(dependencies: {
     };
     const assertActive = () => {
       signal.throwIfAborted();
+      if (waitingFor) throw new TurnAsked();
       if (stopped || status !== 'succeeded') throw new Error('This execution segment has stopped.');
       if (finalDelivered) throw new Error('The final answer is already delivered.');
     };
@@ -1165,6 +1188,7 @@ export function createAgentRuntime(dependencies: {
             }
           }
           toolsOk += 1;
+          repeated.succeeded(name);
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
           if (!stopped)
@@ -1193,6 +1217,7 @@ export function createAgentRuntime(dependencies: {
               );
           if (!signal.aborted) {
             toolsFailed += 1;
+            repeated.failed(name, error, eventLabel);
             lastToolFailure = { name, error: failure };
           }
           end({
@@ -2097,6 +2122,7 @@ export function createAgentRuntime(dependencies: {
             return true;
           }
           if (stopped || finalDelivered) return true;
+          if (repeated.reached()) return true;
           if (progress.stopped(results)) return true;
           if (checkInBlocked) checkInStrikes++;
           checkInBlocked = false;
@@ -2113,6 +2139,7 @@ export function createAgentRuntime(dependencies: {
               finalDelivered = false;
               context.memoryBrief = undefined;
               checkInSpent = checkInPlan = checkInStrikes = 0;
+              repeated.reset();
               owed = [...owed, ...incoming.map((message) => message.id)];
               owedRefused = false;
             }
@@ -2242,17 +2269,24 @@ export function createAgentRuntime(dependencies: {
             modelIncomplete = undefined;
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
+            capStopped ??= event.incomplete;
             answered ||= Boolean(event.text.trim());
             reportTiming();
           }
           if (stopped || !speaks) {
-            if (event.type === 'final')
+            if (event.type === 'final') {
               logDroppedFinal({
                 turnId: context.turnId,
                 stopped,
                 speaks,
                 text: event.text,
               });
+              // A stopped turn's words are rightly dropped; a run that does not speak keeps its
+              // answer here, because the turn that owns it may still have an owner to tell.
+              if (!stopped) droppedFinal = event.text;
+              // A drop nobody can count is a drop nobody knows about: the count goes on the turn.
+              else droppedFinalStopped = event.text.trim().length;
+            }
             return;
           }
           if (event.type === 'text_delta') {
@@ -2385,17 +2419,31 @@ export function createAgentRuntime(dependencies: {
             audio ? undefined : (observer?.stable ?? scheduled?.stable),
           ),
         );
-      await ask();
-      if (modelError) {
-        // A provider can refuse a turn when the model calls a tool the request did not offer.
-        // Declare it and ask once more instead of failing the turn.
-        const named = rejectedToolName(String(modelError));
-        if (named && session!.activateTool?.(named)) {
-          modelError = undefined;
-          await ask();
+      try {
+        await ask();
+        if (modelError) {
+          // A provider can refuse a turn when the model calls a tool the request did not offer.
+          // Declare it and ask once more instead of failing the turn.
+          const named = rejectedToolName(String(modelError));
+          if (named && session!.activateTool?.(named)) {
+            modelError = undefined;
+            await ask();
+          }
         }
+        await pendingReplies;
+      } catch (error) {
+        /*
+         * A call in the batch raised a question, so the rest of the batch stopped (assertActive).
+         * That is not a failure: the owner is being asked, and the run goes on to the waiting
+         * result below with the question and its choices, exactly as a single pause does. Without
+         * this the throw left the turn recorded as failed while a card waited for him.
+         *
+         * Only that stop is dropped. The waiting flag alone was too wide: any error that arrived
+         * while a question was pending was swallowed, so a real failure during a pause was recorded
+         * as waiting for an answer the owner had already given.
+         */
+        if (!(error instanceof TurnAsked)) throw error;
       }
-      await pendingReplies;
       await pausePromise;
       if (deferredPause && !stopped) {
         const pending = deferredPause;
@@ -2408,6 +2456,8 @@ export function createAgentRuntime(dependencies: {
         );
       }
       signal.throwIfAborted();
+      const repeating = repeated.stop(dependencies.redactError ?? String);
+      if (repeating) throw repeating;
       const toolFailure = progress.failure(dependencies.redactError ?? String);
       if (toolFailure) throw toolFailure;
       const paused = () =>
@@ -2529,14 +2579,29 @@ export function createAgentRuntime(dependencies: {
               )
             ).filter((file): file is string => Boolean(file))
           : [];
+      /*
+       * A turn that admits it did not do the thing is not a turn that did it. The admission is the
+       * reply's own, and with no successful tool call behind it there is nothing the work could have
+       * happened through. Without this a gave-up turn and a finished one wrote the same record.
+       */
+      const admitted =
+        status === 'succeeded' && !stopped && toolsOk === 0 ? admittedFailures(claimText) : [];
       const unverifiedClaim =
         status === 'succeeded' && !stopped && (judged.unverified || missingFiles.length > 0)
           ? {
+              kind: 'claim' as const,
               claims: judged.claims.length > 0 ? judged.claims : missingFiles,
               toolCalls: toolsOk + toolsFailed,
             }
-          : undefined;
-      if (unverifiedClaim && speaks)
+          : admitted.length
+            ? { kind: 'gave-up' as const, claims: admitted, toolCalls: toolsOk + toolsFailed }
+            : undefined;
+      /*
+       * A claim of work needs the correction line. An admission does not: the reply already says
+       * what did not happen, so a second line saying it again is one turn speaking twice. The
+       * admission still rides on the record as kind 'gave-up', which is where it is read from.
+       */
+      if (unverifiedClaim?.kind === 'claim' && speaks)
         await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
           () => {},
         );
@@ -2554,8 +2619,12 @@ export function createAgentRuntime(dependencies: {
       waitingForUser = status !== 'succeeded';
       completed = true;
       if (!compactedDuringTurn) preparedMemory?.commit();
+      // The ceiling is checked before every tool call, so it is the reason no further work
+      // Happened whenever it stopped the turn; a capped provider call is the reason otherwise.
+      const incomplete = ceilingStopped ? 'stopped at the session ceiling' : capStopped;
       return {
         status,
+        ...(incomplete ? { incomplete } : {}),
         ...(result ? { result } : {}),
         ...(spokenReply ? { spokenReply } : {}),
         ...(answer ? { completed: answer } : {}),
@@ -2568,6 +2637,8 @@ export function createAgentRuntime(dependencies: {
         ...(starvedContext ? { starvedContext } : {}),
         ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
         ...(memoryWasSaved() && !spokenReply ? { silent: true } : {}),
+        ...(droppedFinal ? { droppedFinal } : {}),
+        ...(droppedFinalStopped ? { droppedFinalStopped } : {}),
         ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };
     } finally {

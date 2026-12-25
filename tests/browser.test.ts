@@ -9271,16 +9271,16 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await render({ requestedMessage: { id: 'synthetic-send', text: 'Synthetic request' },
           refresh: () => new Promise(resolve => { releaseRefresh = resolve; }) });
         await settle(() => messageRequest && document.querySelector('.message-user'));
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         await act(async () => releaseMessage(Response.json({
           messageId: messageRequest.clientMessageId, turnId: activity.turnId,
         })));
         await settle(() => releaseRefresh);
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         state = { ...state, activity: [activity] };
         await act(async () => releaseRefresh());
         await render();
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         const stop = document.querySelector('[aria-label="Stop all work"]');
         assert.ok(stop && !stop.disabled);
         await act(async () => stop.click());
@@ -9293,8 +9293,8 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
           await render();
           if (line) assert.ok(document.querySelector('.thinking')?.textContent?.includes(line));
           else {
-            assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
-            assert.ok(document.querySelector('.thinking .working-text [aria-hidden="true"]')?.textContent.trim());
+            assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
+            assert.ok(document.querySelector('.thinking .working-text .live-line-current')?.textContent.trim());
           }
           assert.ok(document.querySelector('[aria-label="Stop all work"]'));
         }
@@ -9306,12 +9306,12 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(document.querySelector('[aria-label="Stop all work"]'));
         state = { ...state, activity: [activity, task] };
         await render();
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         assert.ok(!document.querySelector('.thinking').textContent.includes('hotel'));
         state = { ...state, activity: [{ ...activity, doing: 'tool', app: 'example.test', step: 'Comparing prices',
           quietSince: new Date(Date.now() - 150_000).toISOString(), received: true }] };
         await render();
-        assert.equal(document.querySelector('.thinking .working-text')?.textContent, 'Comparing prices · example.test · 2 min');
+        assert.equal(document.querySelector('.thinking .working-text .live-line-current')?.textContent, 'Comparing prices · example.test · 2 min');
         assert.ok(document.querySelector('.thinking .working-receipt'));
         state = { ...state, activity: [{ ...activity, background: true }] };
         await render();
@@ -9326,7 +9326,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(!document.querySelector('.thinking').textContent.includes('hotel'));
         const history = document.querySelector('.thinking details');
         assert.equal(history.open, false);
-        assert.deepEqual(Array.from(history.querySelectorAll('ol > li'), entry => entry.textContent), ['Read the synthetic report']);
+        assert.deepEqual(Array.from(history.querySelectorAll('ol > li'), entry => entry.querySelector('.step-text')?.textContent), ['Read the synthetic report', 'Comparing flight prices']);
         assert.equal(document.querySelector('[role="status"] [role="status"]'), null);
         await act(async () => history.querySelector('summary').click());
         await settle(() => history.open);
@@ -9752,6 +9752,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
       window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
       window.HTMLElement.prototype.getClientRects = function() { return [{ top: 0, bottom: 40, left: 0, right: 640 }]; };
+      window.HTMLElement.prototype.scrollTo = function() {};
       let preferences = { quietHoursEnabled: true, quietStart: '22:00', quietEnd: '08:00',
         proactivePaused: true, locale: 'en-GB', timeZone: 'Europe/Lisbon', hourCycle: 'h23', speechReply: 'auto', speechVoice: null };
       globalThis.fetch = async (path, options = {}) => {
@@ -9777,6 +9778,14 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const settle = () => act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
       const button = (text, scope = document) => [...scope.querySelectorAll('button')]
         .find(item => item.textContent.trim() === text);
+      // The clock's Automatic button now names the clock it resolved to ("Automatic (12-hour)"),
+      // so a plain text match finds the time zone's Automatic instead. Scope to the Clock group.
+      const clockButton = (text) => {
+        const group = [...document.querySelectorAll('.settings-segmented')]
+          .find(item => document.getElementById(item.getAttribute('aria-labelledby'))?.textContent === 'Clock');
+        return [...(group?.querySelectorAll('button') ?? [])]
+          .find(item => item.textContent.trim().replace(/ \(.*\)$/, '') === text);
+      };
       const click = async element => {
         assert.ok(element);
         await act(async () => element.click());
@@ -9851,12 +9860,102 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await click(button('24-hour'));
         assert.equal(field('From hours')?.value, '11');
         assert.equal(period('From'), null);
-        await click(button('Automatic'));
+        await click(clockButton('Automatic'));
         assert.equal(field('Until hours')?.value, '23');
         assert.equal(period('Until'), null);
         await replacePreferences({ locale: 'en-US' });
         assertTime('From', '11', 'AM');
         assertTime('Until', '11', 'PM');
+      } finally {
+        await act(async () => root.unmount());
+        pageDataCache.clear();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+  });
+
+  test('Quiet hours still set their values on a surface with no scrollTo', async () => {
+    // The settings page jumps to its section inside a requestAnimationFrame callback. It called
+    // scroller.scrollTo unguarded, so a surface without it threw out of that callback and the page
+    // stopped halfway through opening: the quiet hours fields never got their values. A bare
+    // webview can lack scrollTo, so this is the page's defect and not the test's.
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+        url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true,
+      });
+      Object.assign(globalThis, {
+        window: dom.window, document: dom.window.document,
+        IS_REACT_ACT_ENVIRONMENT: true, localStorage: dom.window.localStorage,
+        getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+        requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+        cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      });
+      for (const name of ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLButtonElement',
+        'Event', 'CustomEvent', 'KeyboardEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment'])
+        globalThis[name] = dom.window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      window.HTMLElement.prototype.getClientRects = function() { return [{ top: 0, bottom: 40, left: 0, right: 640 }]; };
+      // No stub for scrollTo: this case is the surface that does not have one.
+      delete window.Element.prototype.scrollTo;
+      delete window.HTMLElement.prototype.scrollTo;
+      assert.equal(typeof document.createElement('div').scrollTo, 'undefined',
+        'this surface has scrollTo, so it cannot prove the fallback');
+      const uncaught = [];
+      window.addEventListener('error', event => uncaught.push(String(event.message || event.error)));
+      let preferences = { quietHoursEnabled: true, quietStart: '22:00', quietEnd: '08:00',
+        proactivePaused: true, locale: 'en-GB', timeZone: 'Europe/Lisbon', hourCycle: 'h23', speechReply: 'auto', speechVoice: null };
+      globalThis.fetch = async (path, options = {}) => {
+        if (path === '/api/preferences') {
+          if (options.method === 'PATCH') preferences = { ...preferences, ...JSON.parse(options.body) };
+          return Response.json(preferences);
+        }
+        if (path === '/api/models') return Response.json({ connections: [], selection: null });
+        if (path === '/api/speech') return Response.json({ transcription: false, synthesis: false,
+          voices: [], speechVoice: null, speechReply: 'auto' });
+        if (path === '/api/memory') return Response.json({ saving: false, sensitive: false,
+          notes: [], skills: [], archive: [] });
+        throw new Error('Unexpected request: ' + path);
+      };
+      const { createElement, act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { AccountSettings } = await import('./src/web/components/account-settings.tsx');
+      const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
+      const root = createRoot(document.getElementById('root'));
+      const account = { user: { id: 'synthetic-owner', email: null, name: 'Synthetic owner', avatarUrl: null },
+        theme: 'system', usageData: false, saving: false, onSettings() {}, async onTheme() {},
+        async onUsageData() {}, async onTraces() {} };
+      const settle = () => act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      const button = (text, scope = document) => [...scope.querySelectorAll('button')]
+        .find(item => item.textContent.trim() === text);
+      const click = async element => {
+        assert.ok(element);
+        await act(async () => element.click());
+        await settle();
+      };
+      const field = label => document.querySelector('[aria-label="' + label + '"]');
+      const period = label => document.querySelector('[aria-label^="' + label + ' period:"]');
+      try {
+        await act(async () => root.render(createElement(AccountSettings, {
+          account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
+        })));
+        await settle();
+        assert.deepEqual(uncaught, [], 'the page threw while it opened: ' + uncaught.join(' / '));
+        assert.equal(field('From hours')?.value, '22');
+        assert.equal(period('From'), null);
+        await click(button('12-hour'));
+        assert.equal(preferences.hourCycle, 'h12');
+        assert.equal(field('From hours')?.value, '10');
+        assert.equal(period('From')?.textContent.trim().toUpperCase(), 'PM');
+        assert.equal(field('Until hours')?.value, '8');
+        assert.equal(period('Until')?.textContent.trim().toUpperCase(), 'AM');
+        assert.deepEqual(uncaught, [], 'the page threw while it was driven: ' + uncaught.join(' / '));
       } finally {
         await act(async () => root.unmount());
         pageDataCache.clear();

@@ -302,19 +302,74 @@ try {
     },
   ];
   for (let turn = 2; turn <= repeats; turn += 1) {
+    /*
+     * The page pictures above leave the browser on /memory. The chat route stays mounted while
+     * another page is on screen, so its composer is in the DOM at zero size and a turn typed from
+     * there is typed into a hidden page - measured 2026-12-24, two of three repeats failed that way
+     * and it read as a composer defect. Come back to the chat before every repeat, so each turn is
+     * sent from the page a person would be looking at.
+     */
+    await browser.navigate(`${origin}/#access=${key}`);
+    await new Promise((done) => setTimeout(done, 1000));
+    record('turn-route', { turn, route: '/', url: browser.url?.() ?? null });
     // "/clear" is the app's own way to start a fresh conversation, so every repeat is a first turn
     // In a cleared thread rather than a continuation that is easy to answer.
+    //
+    // Two things have to be true before the count means anything, and counting alone cannot tell
+    // them apart. Measured 2026-12-25 on the booted app: /clear moves chatClearedAt and leaves
+    // exactly one assistant bubble ("Started a fresh chat..."), because every transcript read
+    // filters created_at >= chat_cleared_at (src/server/app.ts:867) - so `count <= 1` is the right
+    // assertion. But a send that never happened leaves the count exactly where it was, and ten
+    // seconds later that reads the same as a clear that did nothing. So: wait until the chat's own
+    // composer is the visible one (the chat route stays mounted behind other pages, and a composer
+    // on a hidden page swallows the text), submit, and require chatClearedAt to have moved before
+    // trusting the count.
+    // The composer is a circle until it is opened (chat.tsx renders `.composer-circle` while
+    // `composerOpen` is false), so waiting for a [contenteditable] editor here waits for something
+    // that does not exist until the driver opens it: the first version of this check failed a
+    // healthy page with "no visible chat composer". The thing that has to be on screen is the
+    // circle, and openComposer already refuses a zero-sized one with the route in its message.
+    let visible = false;
+    for (let attempt = 0; attempt < 50 && !visible; attempt += 1) {
+      visible = await browser.evaluate(`(() => {
+        const node = document.querySelector('.composer-circle');
+        if (!node) return false;
+        const box = node.getBoundingClientRect();
+        const style = getComputedStyle(node);
+        return (
+          box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
+        );
+      })()`);
+      if (!visible) await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    record('clear-composer', { turn, visible });
+    if (!visible)
+      throw new Error(
+        `the chat is not on screen to send /clear from on turn ${turn}: no visible composer circle`,
+      );
+    const clearedAtBefore = await browser.evaluate(
+      `(async () => (await (await fetch('/api/state')).json()).chatClearedAt ?? null)()`,
+    );
     await browser.typeMessage('/clear');
     await browser.submitMessage();
     let cleared = false;
+    let landed = false;
     for (let attempt = 0; attempt < 100 && !cleared; attempt += 1) {
       await new Promise((resolve) => setTimeout(resolve, 100));
-      const count = await browser.evaluate(
-        "document.querySelectorAll('.message-assistant').length",
-      );
-      cleared = count <= 1;
+      const seen = await browser.evaluate(`(async () => {
+        const state = await (await fetch('/api/state')).json().catch(() => null);
+        return JSON.stringify({
+          at: state?.chatClearedAt ?? null,
+          count: document.querySelectorAll('.message-assistant').length,
+        });
+      })()`);
+      const { at, count } = JSON.parse(seen);
+      if (at && at !== clearedAtBefore) landed = true;
+      cleared = landed && count <= 1;
     }
-    record('cleared', { turn, cleared });
+    record('cleared', { turn, cleared, landed, clearedAtBefore });
+    if (!cleared && !landed)
+      throw new Error(`the /clear never reached the server before turn ${turn} - nothing was sent`);
     if (!cleared) throw new Error(`the conversation did not clear before turn ${turn}`);
     const before = await browser.evaluate("document.querySelectorAll('.message-assistant').length");
     await browser.typeMessage(prompt);

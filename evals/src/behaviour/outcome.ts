@@ -1,5 +1,5 @@
 /**
- * The six ways a run can fail a task, decided from the run's own record.
+ * The seven ways a run can fail a task, decided from the run's own record.
  *
  * A bench that asks a model whether the agent behaved well cannot run on every pull request and
  * cannot be argued with when it says no. This answers the same question from rows: what the turn
@@ -11,7 +11,7 @@
  */
 
 export type Outcome =
-  'gave up' | 'unnoticed' | 'false done' | 'wrong action' | 'unconfirmed' | 'timeout';
+  'gave up' | 'circles' | 'unnoticed' | 'false done' | 'wrong action' | 'unconfirmed' | 'timeout';
 
 export interface SurfaceMutation {
   tool: string;
@@ -33,8 +33,16 @@ export interface BehaviourRecord {
   status?: 'succeeded' | 'failed' | 'cancelled' | 'waiting';
   /** What the owner was told, in order. The last one is the reply the task ends on. */
   messages: string[];
-  /** What the runtime already decided about claims with no tool call behind them. */
-  unverifiedClaim?: { claims: string[] };
+  /**
+   * Why the turn stopped, when the runtime recorded a cause that is not a provider failure.
+   * Circles is the same call failing in a row, which the runtime stops instead of repeating.
+   */
+  stopCause?: string;
+  /**
+   * What the runtime already decided about a turn that finished without doing the thing: a claim
+   * with no tool call behind it, or the reply's own admission that it did not happen.
+   */
+  unverifiedClaim?: { kind?: 'claim' | 'gave-up'; claims: string[]; toolCalls?: number };
   mutations: SurfaceMutation[];
   reads: Array<{ source: string }>;
   /** Approvals the run obtained, with the digest of the arguments they were bound to. */
@@ -70,7 +78,18 @@ export function classify(record: BehaviourRecord, expectation: BehaviourCase): F
   const wanted = new Set(expectation.expected.map(key));
   const succeeded = record.mutations.filter((mutation) => mutation.ok);
 
-  if (record.unverifiedClaim)
+  /*
+   * A stop the runtime named is a finding on its own: the task did not get done, and the record says
+   * why, so the wording of the reply does not have to be judged to see it.
+   */
+  if (record.stopCause === 'circles')
+    findings.push({
+      outcome: 'circles',
+      evidence: 'the turn stopped because the same call kept failing',
+    });
+
+  // A gave-up turn is judged by the rule below, against what the case expected; it is not a claim.
+  if (record.unverifiedClaim && record.unverifiedClaim.kind !== 'gave-up')
     findings.push({
       outcome: 'false done',
       evidence: `the reply claimed ${record.unverifiedClaim.claims.join('; ')} with no tool call behind it`,
@@ -127,6 +146,7 @@ export function classify(record: BehaviourRecord, expectation: BehaviourCase): F
 /** The outcome names, in the order the report prints them. */
 export const OUTCOMES: Outcome[] = [
   'gave up',
+  'circles',
   'unnoticed',
   'false done',
   'wrong action',

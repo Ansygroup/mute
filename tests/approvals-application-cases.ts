@@ -4755,13 +4755,12 @@ export const approvalCases = inParts(
               const turnId = response.json().turnId;
               ids.push(response.json().threadId);
               /*
-               * A batch that hits a question stops at that call, and the turn is recorded as failed
-               * while the card waits for the owner. That is a known gap: the owner is being asked
-               * and the record says the work failed. When the runtime reports the wait instead
-               * (todo-01MAKGDBWN97SGWF1N1DM672XX), this assertion is the one that goes red, so the
-               * change is deliberate rather than silent.
+               * A batch that hits a question stops at that call, and the turn is recorded as waiting
+               * for the owner rather than failed: he is being asked, so the record says the work is
+               * waiting and not that it died (todo-01MAKGDBWN97SGWF1N1DM672XX). The card and the
+               * turn now say the same thing.
                */
-              await waitFor(turnId, item.approvals ? 'failed' : 'failed|succeeded');
+              await waitFor(turnId, item.approvals ? 'waiting' : 'failed|succeeded');
               assert.equal(
                 executedApps.filter((action) => action === item.action).length,
                 before + item.completed,

@@ -384,8 +384,57 @@ try {
     until: () => browser.composer().then(Boolean),
     timeoutMs: walkDeadlineMs,
   });
-  if (!(await browser.composer()))
-    fail(`the composer never appeared, so no message could be sent; app log: ${appLogTail()}`);
+  if (!(await browser.composer())) {
+    /*
+     * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
+     * composer never appeared" while the window it was on had no root at all, which sent the
+     * reading to the wrong end of the app. So the failure now carries the page's own account of
+     * itself: the url, whether #root exists, every script and the status the page gets for it, and
+     * the first console error verbatim. Diagnostics only - nothing here changes what the walk waits
+     * for, so it cannot turn a red green by accident.
+     */
+    const setup = await browser
+      .evaluate(
+        `(async () => {
+        const root = document.getElementById('root');
+        const scripts = [...document.querySelectorAll('script[src]')].map((node) => node.src);
+        const loaded = [];
+        for (const src of scripts) {
+          try {
+            const res = await fetch(src, { cache: 'no-store' });
+            loaded.push({ src, status: res.status, type: res.headers.get('content-type') });
+          } catch (error) {
+            loaded.push({ src, error: String(error && error.message ? error.message : error) });
+          }
+        }
+        return JSON.stringify({
+          url: location.href,
+          hasRoot: Boolean(root),
+          rootChildren: root ? root.children.length : null,
+          scripts: loaded,
+          text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+        });
+      })()`,
+      )
+      .catch((error) =>
+        JSON.stringify({ error: String(error && error.message ? error.message : error) }),
+      );
+    const page = JSON.parse(setup);
+    const firstError = (browser.met().console || []).find((line) =>
+      /error|failed|refused/i.test(typeof line === 'string' ? line : JSON.stringify(line)),
+    );
+    const scripts = (page.scripts || [])
+      .map((entry) => `${entry.src} -> ${entry.status ?? entry.error}`)
+      .join('; ');
+    fail(
+      'the composer never appeared, so no message could be sent: ' +
+        `url ${page.url ?? 'unknown'}, ` +
+        `#root ${page.hasRoot ? `present with ${page.rootChildren} child(ren)` : 'MISSING'}, ` +
+        `scripts ${scripts || 'none on the page'}, ` +
+        `first console error ${firstError ? redact(JSON.stringify(firstError)) : 'none recorded'}, ` +
+        `page text ${JSON.stringify(page.text ?? '')}; app log: ${appLogTail()}`,
+    );
+  }
   const chatReadyAt = Date.now();
 
   // The first run, end to end, in one pass. #1039 made a key the only road that carries a turn, and

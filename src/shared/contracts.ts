@@ -85,6 +85,12 @@ export interface Turn {
   id: string;
   handoffMessageId?: string | null;
   status: TurnStatus;
+  /**
+   * Why a waiting turn is waiting. A turn held on the model on this computer carries `model`, which
+   * is what lets the chat page tell a model hold from a question or an approval that also happens to
+   * be waiting.
+   */
+  waitingReason?: 'question' | 'approval' | 'credentials' | 'model' | null;
   source: 'user' | 'schedule' | 'event' | 'resume' | 'task';
   createdAt: string;
   finishedAt?: string | null;
@@ -105,7 +111,15 @@ export interface Activity {
   background?: true;
   runId?: string;
   scheduleId?: string;
-  recent?: Array<{ id: string; summary: string; app: string | null; outcome?: string }>;
+  // `at` is when the step finished, as the event row recorded it. The frame's step list shows it;
+  // a step the row has no time for leaves it out rather than guessing one.
+  recent?: Array<{
+    id: string;
+    summary: string;
+    app: string | null;
+    outcome?: string;
+    at?: string;
+  }>;
 }
 export interface VaultLoginEntry {
   kind: 'login';

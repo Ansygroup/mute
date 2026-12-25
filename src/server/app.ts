@@ -1,3 +1,4 @@
+import { refusalFor } from '../shared/model-hold.ts';
 import { presentationSchema, presentationText } from '../shared/presentation.ts';
 import {
   answerChoicesSchema,
@@ -313,6 +314,18 @@ export interface AppDependencies {
     password: string;
   }) => Promise<unknown>;
   configuration?: () => Configuration;
+  /**
+   * The model Mute runs on this computer, as the server reports it. The message route reads it to
+   * decide between holding a message and refusing it, which is the difference between a first run
+   * that waits for its model and one that throws the message away.
+   */
+  localModel?: () => { state: string; message?: string } | undefined;
+  /**
+   * Whether the owner has a model connection of their own, which is a narrower question than
+   * `llmReady`: that one now also answers yes for a local model that is ready, and a hold or a
+   * refusal keyed on it would change meaning the moment the interface widened again.
+   */
+  providerConfigured?: () => boolean;
   onboard?: (timeZone?: string, threadId?: string) => Promise<unknown>;
   forgetLearned?: () => Promise<void>;
   taskLedger?: () => Promise<import('../shared/contracts.ts').Task[]>;
@@ -329,6 +342,12 @@ export interface AppDependencies {
 
 export async function createApp(dependencies: AppDependencies = {}) {
   const publicConfiguration = dependencies.configuration ?? configuration;
+  const localModelState = () => {
+    const status = dependencies.localModel?.();
+    return status
+      ? { phase: status.state, ...(status.message ? { message: status.message } : {}) }
+      : undefined;
+  };
   const artifacts = dependencies.artifacts ?? localArtifacts;
   async function messageViews(rows: MessageRow[]) {
     const replyIds = [
@@ -687,7 +706,7 @@ export async function createApp(dependencies: AppDependencies = {}) {
         channels,
       };
     });
-  const turnFields = `u.id,u.status,u.source,u.error,u.created_at AS "createdAt",u.finished_at AS "finishedAt",
+  const turnFields = `u.id,u.status,u.waiting_reason AS "waitingReason",u.source,u.error,u.created_at AS "createdAt",u.finished_at AS "finishedAt",
     CASE WHEN ${activeHandoffSql}
       THEN (SELECT m.id FROM messages m WHERE m.turn_id=u.id AND m.owner_id=u.owner_id AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1) END AS "handoffMessageId"`;
   async function messageTurns(threadId: string, ids: string[]): Promise<Turn[]> {
@@ -1024,13 +1043,18 @@ export async function createApp(dependencies: AppDependencies = {}) {
       throw Object.assign(new Error('This verification request is no longer available.'), {
         statusCode: 409,
       });
-    if (!publicConfiguration().llmReady)
-      throw Object.assign(
-        new Error(
-          'Add an AI provider in Settings, or turn on the free tier, before starting a conversation.',
-        ),
-        { statusCode: 503, code: 'no_model_provider' },
-      );
+    /*
+     * A keyless install whose model is still coming is not a dead end. The message is accepted, the
+     * turn is created and held on the model, and the person is told what the download is doing. The
+     * refusal stays for the cases that are genuinely dead, and a phase that stopped trying speaks in
+     * its own words because that sentence is the only clue the person has.
+     */
+    const refusal = refusalFor({
+      configured: dependencies.providerConfigured?.() ?? publicConfiguration().llmReady,
+      local: localModelState(),
+    });
+    if (refusal)
+      throw Object.assign(new Error(refusal), { statusCode: 503, code: 'no_model_provider' });
     const result = await pool.query(
       'SELECT * FROM artifacts WHERE id=ANY($1::uuid[]) AND owner_id=$2 AND deleting_at IS NULL',
       [input.attachmentIds, ownerId],
@@ -1211,6 +1235,48 @@ export async function createApp(dependencies: AppDependencies = {}) {
       lastActivityAt: row.lastActivityAt,
     };
   }
+  // Every live session the owner has, newest first: the turns that hold a machine and are still
+  // in flight, in any open thread. Scoped to the thread on screen this would have capped the grid
+  // at one panel, because a thread works one turn at a time; the second machine is a background
+  // task in its own thread. Each panel opens the stream for its own browser id, so this is the
+  // read that says which sessions exist at all.
+  async function readBrowserSessions() {
+    const { rows } = await pool.query(
+      `SELECT u.session_id AS "browserId",left(COALESCE(m.text,u.prompt),100) AS title,u.status,
+         CASE WHEN ${activeHandoffSql} THEN u.id END AS "handoffTurnId"
+       FROM turns u JOIN threads th ON th.id=u.thread_id AND th.owner_id=u.owner_id AND th.archived_at IS NULL
+       LEFT JOIN messages m ON m.id=u.message_id
+       LEFT JOIN LATERAL (SELECT created_at FROM turn_events WHERE turn_id=u.id AND type IN ('tool_start','tool_complete') AND (summary='browser' OR summary='browser run' OR summary LIKE 'browser %') ORDER BY created_at DESC LIMIT 1) e ON true
+       WHERE u.owner_id=$1 AND e.created_at IS NOT NULL
+         AND u.status IN ('running','queued','waiting')
+       ORDER BY COALESCE(e.created_at,u.created_at) DESC LIMIT 4`,
+      [ownerId],
+    );
+    return rows.map(
+      (row: {
+        browserId: string;
+        title: string | null;
+        status: string;
+        handoffTurnId: string | null;
+      }) => ({
+        browserId: row.browserId,
+        title: row.title ?? '',
+        status: row.status,
+        ...(row.handoffTurnId ? { handoffTurnId: row.handoffTurnId } : {}),
+      }),
+    );
+  }
+  // Whether this browser belongs to a turn in the open thread. A stream or a screenshot is only
+  // served for a machine the owner actually has work on.
+  async function ownsBrowser(browserId: string) {
+    const { rowCount } = await pool.query(
+      `SELECT 1 FROM turns u JOIN threads th ON th.id=u.thread_id AND th.owner_id=u.owner_id AND th.archived_at IS NULL
+       LEFT JOIN LATERAL (SELECT created_at FROM turn_events WHERE turn_id=u.id AND type IN ('tool_start','tool_complete') AND (summary='browser' OR summary='browser run' OR summary LIKE 'browser %') ORDER BY created_at DESC LIMIT 1) e ON true
+       WHERE u.owner_id=$1 AND u.session_id=$2 AND e.created_at IS NOT NULL LIMIT 1`,
+      [ownerId, browserId],
+    );
+    return (rowCount ?? 0) > 0;
+  }
   // The open handoff, if the owner has the browser: the panel needs the turn to give it back.
   async function openBrowserHandoff() {
     const thread = await activeThread(pool);
@@ -1227,6 +1293,11 @@ export async function createApp(dependencies: AppDependencies = {}) {
     live: liveBrowserEnabled(),
     machine: machineIdentity(),
     handoff: await openBrowserHandoff(),
+  }));
+  app.get('/api/browser/sessions', async () => ({
+    sessions: await readBrowserSessions(),
+    live: liveBrowserEnabled(),
+    machine: machineIdentity(),
   }));
   async function credentialEntryOpen(threadId: string, sessionId: string) {
     const latest = await pool.query(
@@ -1258,9 +1329,14 @@ export async function createApp(dependencies: AppDependencies = {}) {
     );
     return rows[0] ? typedLogin(rows[0].browser, rows[0].since.getTime()) : undefined;
   }
-  async function readBrowserScreen(reply: FastifyReply) {
+  async function readBrowserScreen(reply: FastifyReply, asked?: string) {
     const thread = await activeThread(pool);
-    const browserId = (await readCurrentBrowser())?.browserId ?? thread.id;
+    // A panel asks for its own session's picture. Anything the owner does not have work on falls
+    // back to the browser the thread is on rather than being served.
+    const browserId =
+      asked && (await ownsBrowser(asked))
+        ? asked
+        : ((await readCurrentBrowser())?.browserId ?? thread.id);
     const blocked = () => credentialEntryOpen(thread.id, browserId);
     const paused = 'Browser observations are paused during credential entry.';
     if (await blocked()) return reply.code(423).send({ error: paused });
@@ -1284,10 +1360,35 @@ export async function createApp(dependencies: AppDependencies = {}) {
     if (screenStatus?.capturedAt) reply.header('X-Screen-Captured-At', screenStatus.capturedAt);
     return reply.type('image/png').send(screen);
   }
-  app.get('/api/browser/screen', (_request, reply) => readBrowserScreen(reply));
+  app.get('/api/browser/screen', (request, reply) =>
+    readBrowserScreen(reply, (request.query as { browserId?: string } | undefined)?.browserId),
+  );
+  // The post-screenshot choice, recorded where the conversation can use it: the screen the owner
+  // is looking at becomes an artifact in the open thread, and the frame attaches it to the next
+  // message. Nothing is stored when there is no screen to take.
+  app.post('/api/browser/screenshot', async (_request, reply) => {
+    const thread = await activeThread(pool);
+    const browserId = (await readCurrentBrowser())?.browserId;
+    if (!browserId) return reply.code(404).send({ error: 'No machine is running this work.' });
+    if (await credentialEntryOpen(thread.id, browserId))
+      return reply
+        .code(423)
+        .send({ error: 'Browser observations are paused during credential entry.' });
+    const bytes = await dependencies.computer?.screenshot(browserId);
+    if (!bytes) return reply.code(404).send({ error: 'There is no screen to attach yet.' });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const artifact = await artifacts.storeArtifact(
+      bytes,
+      `screen-${stamp}.png`,
+      'image/png',
+      thread.id,
+    );
+    return { artifactId: artifact.id, name: artifact.name, url: artifact.url };
+  });
   registerBrowserLive(app, {
     computer: dependencies.computer,
     streams,
+    owns: ownsBrowser,
     async current() {
       const thread = await activeThread(pool);
       return {

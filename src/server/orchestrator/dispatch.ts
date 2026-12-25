@@ -8,6 +8,8 @@ export interface TaskSpec {
 
 export interface WorkerOutcome {
   wallMs: number;
+  /** The status the worker's turn ended on, so the report says how it ended. */
+  status: string;
   promptTokens: number;
   completionTokens: number;
   summary: string;
@@ -106,6 +108,26 @@ export async function dispatch(
                 timeoutMs,
                 controller,
               );
+              // A turn that ended any other way than `succeeded` is a worker that did not do its
+              // Task, whatever text it left behind: the run reports it as failed with that status.
+              if (outcome.status !== 'succeeded') {
+                const ended =
+                  outcome.status === 'waiting' ? 'waiting for the owner' : outcome.status;
+                return {
+                  index,
+                  report: {
+                    workerId: `${task.id}-${attempt}`,
+                    taskId: task.id,
+                    attempts: attempt,
+                    status: 'failed',
+                    wallMs: outcome.wallMs,
+                    promptTokens: outcome.promptTokens,
+                    completionTokens: outcome.completionTokens,
+                    summary: outcome.summary,
+                    reason: `The worker's turn ended ${ended}.`,
+                  },
+                };
+              }
               return {
                 index,
                 report: {

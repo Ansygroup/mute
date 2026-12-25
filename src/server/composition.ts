@@ -91,6 +91,11 @@ import { createDecisionModel, createOpenRouterDecisionCatalog } from '../provide
 import type { SpeechProvider, LocalSpeechControls } from '../ports/speech.ts';
 import { createLocalVoiceProvider } from '../providers/local-voice/index.ts';
 import { createLocalVoice } from '../providers/local-tts/index.ts';
+import {
+  createLocalModel,
+  localModelReport,
+  type LocalModelControls,
+} from '../providers/local-model/index.ts';
 import type { MessagingTransport } from '../ports/messaging.ts';
 import type { ChannelSetupVerifier } from '../ports/channel-settings.ts';
 import type { LinkPreviewProvider } from '../ports/link-preview.ts';
@@ -132,6 +137,7 @@ import { createLocalTranslation } from '../providers/local-translate/index.ts';
 import { createAppGrantVault } from './vault-app-grants.ts';
 import { containerWorkspace, dockerRun, dockerSpawn } from '../providers/docker/adapters.ts';
 import { createLocalWorkspace } from '../providers/local-workspace/index.ts';
+import { localWorkspaceRefusal } from '../shared/local-workspace.ts';
 import { createEnvironmentKeyStore } from '../providers/environment/key-store.ts';
 import { createKeychainKeyStore } from '../providers/keychain/key-store.ts';
 import { createFilesystemKeyStore } from '../providers/filesystem/key-store.ts';
@@ -167,6 +173,8 @@ import { createApiAnything } from '../providers/api-anything.ts';
 import type { FlightSearch } from '../ports/flights.ts';
 import type { SiteReads } from '../ports/site-reads.ts';
 import { createAgentRuntime } from '../runtime/index.ts';
+import { holdForModel, turnCanStart } from '../shared/model-hold.ts';
+import { releaseHeldTurns } from './thread.ts';
 import { coreSkills } from '../runtime/prompt.ts';
 import { cardStats } from '../runtime/card-stats.ts';
 import { createApp } from './app.ts';
@@ -330,6 +338,8 @@ export interface ApplicationAdapters {
   speech: SpeechProvider;
   localSpeech?: SpeechProvider & LocalSpeechControls;
   localVoice?: LocalSpeechControls;
+  /** The model Mute runs on this computer, for an install with no model of its own. */
+  localModel?: LocalModelControls;
   speechInputFormat?: (voice: string | null) => 'wav' | undefined;
   receptionistDemo?: boolean;
   telephony?: TelephonyProvider;
@@ -448,6 +458,7 @@ export function createModels(
     ownerId?: string;
     dataRoot?: string;
     origin?: string;
+    localModel?: () => ReturnType<typeof localModelReport> | undefined;
     changed?: () => void;
     freeTier?: () => Promise<boolean>;
   } = {},
@@ -479,6 +490,7 @@ export function createModels(
     bootstrap: modelEnvironment(env),
     changed: options.changed ?? (() => {}),
     freeTier: options.freeTier ?? storedFreeTier(database, owner),
+    localModel: options.localModel,
   });
   return { keyStore, models };
 }
@@ -487,8 +499,39 @@ export function createDefaultAdapters(
   env: Record<string, string | undefined> = process.env,
   computer?: { ready(signal?: AbortSignal): Promise<void>; available(): boolean },
 ): ApplicationAdapters {
+  /*
+   * Refused before anything is built: a path that runs commands on the host is not a fallback, and a
+   * build that asked for it should stop rather than quietly get the container instead.
+   */
+  const localRefusal = localWorkspaceRefusal(env);
+  if (localRefusal) throw new Error(localRefusal);
   const browserProjects = new Map<string, string>();
-  const { keyStore, models } = createModels(env, { changed: refresh });
+  /*
+   * The model on this computer announces its own phase changes: one refresh for the screens that read
+   * the phase, and one settle for the turns held on it. A terminal phase ends them with the phase's
+   * own sentence rather than leaving a wait over a road that stopped trying.
+   */
+  const localModel = createLocalModel({
+    onChange: (status) => {
+      if (status.state === 'ready') {
+        // `prepare()` reloads the model service on ready, and that reload is what refreshes the app,
+        // so announcing it here as well would be the same transition firing twice.
+        void releaseHeldTurns({ ready: true });
+        return;
+      }
+      refresh();
+      if (status.state === 'failed' || status.state === 'cannot-run')
+        void releaseHeldTurns({
+          message:
+            status.message ??
+            'The model for this computer could not be set up, so this message was not answered.',
+        });
+    },
+  });
+  const { keyStore, models } = createModels(env, {
+    changed: refresh,
+    localModel: () => localModelReport(localModel.status()),
+  });
   const bootstrap = modelEnvironment(env);
   const { provider } = bootstrap;
   const model = bootstrap.model || agentModels[provider];
@@ -705,6 +748,7 @@ export function createDefaultAdapters(
           }),
     localSpeech,
     localVoice: localTts,
+    localModel,
     receptionistDemo: env.MUTE_RECEPTIONIST_DEMO === 'on',
     telephony: voiceCallsEnabled(env) ? createLoopbackTelephony() : undefined,
     speechInputFormat: (voice) => {
@@ -2908,6 +2952,23 @@ async function initializeApplication(
       reactToMessage: reactions.react,
       proactivity: proactivity.context,
       runTurn: async (context) => {
+        /*
+         * A message that arrives before the road can carry it is held, not refused: the owner typed
+         * something and an answer is coming, so the turn waits on the model with the phase's own
+         * words. The hold is the existing waiting state, so the turn is recorded waiting and its
+         * execution ends here: no lease, no wall clock, and no card that says something is broken.
+         * `releaseHeldTurns` resumes it when the phase flips.
+         */
+        const hold = holdForModel({
+          configured: adapters.model.configured,
+          local: adapters.localModel ? adapters.localModel.status() : undefined,
+        });
+        if (hold)
+          return {
+            status: 'waiting_user' as const,
+            waitingFor: 'model' as const,
+            message: hold.message,
+          };
         const automaticWork =
           !context.currentMessageId &&
           (Boolean(context.proactivity) ||
@@ -3746,12 +3807,21 @@ async function initializeApplication(
     cardStats,
     computer,
     saveLogin: (login) => vault.saveLogin(login),
+    localModel: () => adapters.localModel?.status(),
+    providerConfigured: () => adapters.model.configured,
     configuration: () => {
       const alternative = alternativeModel(adapters.models);
+      // A turn may start when the owner has a provider, or when the road on this computer has not
+      // given up: that rule lives in `turnCanStart`, where a test can hold it. The narrower
+      // question, whether the owner has a provider of their own, is `providerConfigured` below.
+      const localPhase = adapters.localModel?.status().state;
       return configuration({
         provider: adapters.model.provider,
         model: adapters.model.name,
-        llmReady: adapters.model.configured,
+        llmReady: turnCanStart({
+          configured: adapters.model.configured,
+          local: localPhase === undefined ? undefined : { phase: localPhase },
+        }),
         modelReconnect: adapters.model.reconnect === true,
         ...(adapters.models?.current.checking ? { modelChecking: true } : {}),
         ...(adapters.model.issue ? { modelIssue: adapters.model.issue } : {}),
@@ -3879,16 +3949,26 @@ async function initializeApplication(
   onboardingProfile.registerRoutes(app);
   tasks.registerRoutes(app);
   triage.registerRoutes(app);
+  // The model Mute runs itself: the road a keyless install answers on, on by default, with
+  // `MUTE_LOCAL_MODEL=0` as the way off. Turned off, the road is not in the chain at all and a
+  // keyless turn behaves exactly as it did before this existed. The instance is the adapters', so
+  // the model service reports the same state the chain uses.
+  const localModel = adapters.localModel;
+  const baseChain =
+    process.env.FREE_TIER_ALLOW_OPT_IN === '1'
+      ? freeTierChain
+      : freeTierChain.filter((provider) => provider.name !== 'flm');
   registerFreeTierGateway(app, {
     store: createPostgresStore(pool),
+    ...(localModel ? { localModel: () => localModel.status() } : {}),
     // Flm publishes no terms and no privacy policy and says nothing about whether requests are
     // Kept, so it is left out unless the process declares its inputs synthetic. The first-run
     // Acceptance job sets FREE_TIER_ALLOW_OPT_IN=1 for itself and nothing else does, which is why
     // The gate is here rather than on the provider entry.
     chain:
-      process.env.FREE_TIER_ALLOW_OPT_IN === '1'
-        ? freeTierChain
-        : freeTierChain.filter((provider) => provider.name !== 'flm'),
+      localModel?.enabled === false
+        ? baseChain.filter((provider) => provider.name !== 'local-model')
+        : baseChain,
   });
   registerPermissionRuleRoutes(app);
   let channelSettings: Awaited<ReturnType<typeof createChannelSettings>> | undefined;
@@ -4101,6 +4181,23 @@ async function initializeApplication(
   }
   app.addHook('onReady', async () => {
     void discovered.servers().catch((error) => logFailure('mcp_tool_list_preload', error));
+    // Started after the app answers, and never awaited: a first run that has to download 2.5 GB
+    // must not hold the window, and the keyless road it improves is only needed at the next turn.
+    // Only an install with no model of its own starts it: with a key the chain this road joins is
+    // not the one answering, so the download would be spent on nothing.
+    if (localModel && !adapters.model.configured)
+      void localModel
+        .prepare()
+        // Every settled phase reloads, not only a ready one. The row that makes the install
+        // answerable is built from this status, and the models service takes the road's report into
+        // its snapshot, so a phase that never reloads is a phase the screen never sees: a machine
+        // that cannot run the model said so once and then showed "setting up a model" for the rest
+        // of the session, which is the one state a keyless person is stuck in and the one sentence
+        // that would tell them why. A reload also tells the client.
+        .then(() => {
+          void adapters.models?.reload();
+        })
+        .catch((error) => logFailure('local_model_prepare', error));
     return activity.start();
   });
   app.addHook('onClose', async () => {
@@ -4108,6 +4205,7 @@ async function initializeApplication(
     const failures: unknown[] = [];
     for (const close of [
       () => adapters.integrationBrowser?.close(),
+      () => localModel?.close() ?? Promise.resolve(),
       () => adapters.localVoice?.close(),
       () => adapters.localSpeech?.close(),
       () => channels?.close(),

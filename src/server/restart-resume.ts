@@ -27,8 +27,15 @@ export async function planRestarts(options: {
     thread_id: string;
     restart_resumes: number;
     outside_action: boolean;
+    answered: boolean;
   }>(
-    `SELECT u.id,u.thread_id,u.restart_resumes,
+    /*
+     * Only a turn still marked running is re-planned. A turn waiting on the model on this computer
+     * (`status='waiting'`, `waiting_reason='model'`) is not running and must not be resumed here: its
+     * road may still be coming, and `releaseHeldTurns` is the only thing that settles it, once, with
+     * the phase's answer. That is why the filter is on `status='running'` and not on `<>'succeeded'`.
+     */
+    `SELECT u.id,u.thread_id,u.restart_resumes,u.answered_at IS NOT NULL AS answered,
        (u.outside_action_at IS NOT NULL OR EXISTS (
          SELECT 1 FROM approvals a WHERE a.owner_id=u.owner_id
            AND a.status IN ('confirmed','executing','uncertain','completed')
@@ -42,8 +49,10 @@ export async function planRestarts(options: {
     planned.push({
       turnId: row.id,
       threadId: row.thread_id,
-      decision:
-        decisions === null
+      // Answered before the process went away: there is nothing to continue and nothing to ask.
+      decision: row.answered
+        ? { resume: false, refusal: 'already-answered', calls: [] }
+        : decisions === null
           ? { resume: false, refusal: 'unknown-calls', calls: [] }
           : restartDecision({
               resumedAfterRestart: Number(row.restart_resumes) > 0,
