@@ -87,3 +87,56 @@ test('the clock reader takes both scripts in one sentence', () => {
   assert.deepEqual(findTimes('الساعة ٩:٣٠ مساء و 10:30 pm'), ['21:30', '22:30']);
   assert.equal(normalizeTimeText('الساعة ٩ مساءً'), ' 9 pm');
 });
+
+/*
+ * The three shapes a native speaker writes and would be annoyed to have refused. Each one was a
+ * defect found by running the gate on ordinary Arabic, not by reading its patterns: a pattern
+ * translated into Arabic is not a gate that reads Arabic.
+ */
+
+test('a distance in metres is not a time of day', () => {
+  assert.deepEqual(findTimes('المسافة 5 م من البيت'), []);
+  assert.deepEqual(findTimes('المسافة ٥ م من البيت'), []);
+  assert.deepEqual(findTimes('صفحة 7 ص'), []);
+  assert.deepEqual(kinds('المسافة 5 م من البيت، والمواعيد زي ما هي.'), []);
+});
+
+test('a clock still makes the letter a half of the day', () => {
+  assert.deepEqual(findTimes('الساعة 9 م'), ['21:00']);
+  assert.deepEqual(findTimes('الساعة ٩:٣٠ م'), ['21:30']);
+  assert.deepEqual(findTimes('9:30 م'), ['21:30']);
+  assert.deepEqual(findTimes('الساعة 9 ص'), ['09:00']);
+});
+
+test('an Arabic list that says it is partial is not reported as dropping events, however it is said', () => {
+  for (const header of [
+    'أهم المواعيد',
+    'أول موعدين',
+    'ملخص مواعيدك',
+    'المواعيد المهمة',
+    'أقرب مواعيدك',
+  ])
+    assert.deepEqual(kinds(`${header} بكرة:\n- 9:30 ستاند أب\n- 12:30 غداء`), [], header);
+});
+
+test('a wrong count is caught in Arabic, in both digit shapes', () => {
+  assert.deepEqual(kinds('عندك ٥ مواعيد بكرة.'), ['wrong_count']);
+  assert.deepEqual(kinds('عندك 5 مواعيد بكرة.'), ['wrong_count']);
+  assert.deepEqual(kinds('عندك ٣ مواعيد بكرة.'), [], 'the right count is not a problem');
+});
+
+/*
+ * The clock rule sees Arabic-Indic digits, and that is what makes it safe: whether a clock is in
+ * front of م or ص is decided after normalizeDigits, so ٩:٣٠ م is a clock and ٥ م after "المسافة" is
+ * a distance. Move that normalization below the clock rules, or narrow it, and each of these flips
+ * to a phantom time or a missed one with nothing else in this file noticing.
+ */
+test('the clock rule reads Arabic-Indic digits as the same clock', () => {
+  assert.deepEqual(findTimes('الساعة ٩ م'), ['21:00']);
+  assert.deepEqual(findTimes('الساعة ٩:٣٠ م'), ['21:30']);
+  assert.deepEqual(findTimes('٩:٣٠ م'), ['21:30']);
+  assert.deepEqual(findTimes('الساعة ٩ ص'), ['09:00']);
+  assert.deepEqual(findTimes('المواعيد الساعة ٩:٣٠ مساءً'), ['21:30']);
+  assert.deepEqual(findTimes('المسافة ٥ م من البيت'), []);
+  assert.deepEqual(findTimes('صفحة ٧ ص'), []);
+});

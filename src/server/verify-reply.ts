@@ -71,16 +71,32 @@ export function normalizeDigits(text: string): string {
 // Arabic puts the half of the day after the hour as a word, often behind "الساعة". Both are
 // Turned into the am/pm shape the clock pattern already reads, so one pattern serves both
 // Languages instead of two that can drift apart.
+//
+// The single letters م and ص are a half of the day only behind a clock: "الساعة 5 م" is five in
+// the afternoon and "9:30 م" is half past nine, while "المسافة 5 م من البيت" is five metres from
+// the house. Reading the letter on its own turned that distance into 17:00, reported an invented
+// event and replaced a correct Arabic reply with the refusal. A bare "5 م" with no clock in front
+// of it is now left alone: missing a time is a gap, and refusing a correct sentence is a defect.
 const arabicClockWords: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?<![\p{L}])(?:مساءً|مساء|م)(?![\p{L}])/gu, ' pm'],
-  [/(?<![\p{L}])(?:صباحاً|صباحا|ص)(?![\p{L}])/gu, ' am'],
+  [/(?<![\p{L}])(?:مساءً|مساء)(?![\p{L}])/gu, ' pm'],
+  [/(?<![\p{L}])(?:صباحاً|صباحا)(?![\p{L}])/gu, ' am'],
   [/(?<![\p{L}])(?:ظهراً|ظهرا)(?![\p{L}])/gu, ' pm'],
   [/(?<![\p{L}])(?:ليلاً|ليلا)(?![\p{L}])/gu, ' pm'],
 ];
+const arabicClockLetters: ReadonlyArray<readonly [RegExp, string]> = [
+  [/(?<![\p{L}\d])([0-2]?\d:[0-5]\d)\s*م(?![\p{L}])/gu, '$1 pm'],
+  [/(?<![\p{L}\d])([0-2]?\d:[0-5]\d)\s*ص(?![\p{L}])/gu, '$1 am'],
+];
 
 export function normalizeTimeText(text: string): string {
-  let out = normalizeDigits(text).replace(/الساعة/g, ' ');
+  let out = normalizeDigits(text);
+  // "الساعة" is what makes a bare number a clock, so the letter behind one is read before the
+  // Word is taken out of the sentence.
+  out = out.replace(/(?<![\p{L}])الساعة\s*([0-2]?\d(?::[0-5]\d)?)\s*م(?![\p{L}])/gu, '$1 pm');
+  out = out.replace(/(?<![\p{L}])الساعة\s*([0-2]?\d(?::[0-5]\d)?)\s*ص(?![\p{L}])/gu, '$1 am');
+  out = out.replace(/الساعة/g, ' ');
   for (const [word, half] of arabicClockWords) out = out.replace(word, half);
+  for (const [clock, half] of arabicClockLetters) out = out.replace(clock, half);
   return out.replace(/\s+/g, ' ');
 }
 
@@ -226,6 +242,11 @@ const PROMISE_PATTERNS: RegExp[] = [
 // A number that is part of a clock time (09:30, 10.15, 9 am, 3 pm) is not a count.
 const COUNT_RE =
   /(?<![\d:.])\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)(?!\s*(?:[ap]\.?m\b|o'clock))\s+(?:\w+\s+)?(events?|meetings?|appointments?|items?|entries)\b/gi;
+// The same count in Arabic. It is written without \b because that boundary does not see an Arabic
+// letter as a word character, and the number is read after normalizeDigits, because ٥ and 5 are the
+// same count and only the Latin one was ever checked.
+const ARABIC_COUNT_RE =
+  /(?<![\d:.])(\d{1,3})\s+(مواعيد|موعد|أحداث|حدث|اجتماعات|اجتماع|مهام|مهمة)/gu;
 const NUM_WORDS: Record<string, number> = {
   one: 1,
   two: 2,
@@ -249,8 +270,12 @@ const NUM_WORDS: Record<string, number> = {
   twenty: 20,
 };
 
+// How a reply says it is showing part of the list. The Arabic half is not a translation of the
+// English one: these are the headers an Arabic speaker writes, and a header this pattern does not
+// know turns a legitimate subset into "dropped events" and then into the refusal. بعض alone was
+// the only one it knew, so every other way of saying it was refused.
 const PARTIAL_RE =
-  /\b(?:highlights?|some of|a few of|the (?:first|next)\s+\d+|and\s+(?:\d+|several|a few)\s+more|among others|top\s+\d+)\b|بعض/i;
+  /\b(?:highlights?|some of|a few of|the (?:first|next)\s+\d+|and\s+(?:\d+|several|a few)\s+more|among others|top\s+\d+)\b|بعض|أهم\s+المواعيد|أول\s+موعدين|ملخص\s+مواعيدك|المواعيد\s+المهمة|أقرب\s+مواعيدك/i;
 
 function titleMatches(line: string, title: string): boolean {
   const lt = new Set(sigTokens(line));
@@ -312,9 +337,15 @@ export function checkDraft(toolResults: ToolResult[], draft: string): Problem[] 
     .map((l) => l.trim())
     .filter(Boolean)
     .filter(checkable);
-  const checkedText = draftLines.join('\n');
+  const checkedText = normalizeDigits(draftLines.join('\n'));
   const timedLines = draftLines.filter((l) => findTimes(l).length > 0);
-  const countLines = draftLines.filter((l) => new RegExp(COUNT_RE.source, 'i').test(l));
+  const hasCount = (line: string) => {
+    ARABIC_COUNT_RE.lastIndex = 0;
+    return (
+      new RegExp(COUNT_RE.source, 'i').test(line) || ARABIC_COUNT_RE.test(normalizeDigits(line))
+    );
+  };
+  const countLines = draftLines.filter(hasCount);
 
   if (toolResults.length === 0) {
     /* Without a tool result only a recited schedule, or the owner's own events or counts stated
@@ -411,6 +442,17 @@ export function checkDraft(toolResults: ToolResult[], draft: string): Problem[] 
           problems.push({
             kind: 'wrong_count',
             detail: `The reply says ${cm[1]} ${cm[2]}, the tool result has ${events.length}.`,
+          });
+        }
+      }
+      ARABIC_COUNT_RE.lastIndex = 0;
+      let am: RegExpExecArray | null;
+      while ((am = ARABIC_COUNT_RE.exec(checkedText)) !== null) {
+        const n = Number(am[1]);
+        if (Number.isFinite(n) && n !== events.length) {
+          problems.push({
+            kind: 'wrong_count',
+            detail: `The reply says ${am[1]} ${am[2]}, the tool result has ${events.length}.`,
           });
         }
       }
