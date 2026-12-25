@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { noKeyForSizeBody, sizeRefusalBody } from '../src/shared/free-tier.ts';
+import {
+  noKeyForSizeBody,
+  sizeRefusalBody,
+  sizeRefusalPhrase,
+  sizeRefusalWhileBusyBody,
+} from '../src/shared/free-tier.ts';
 
 /*
  * A request too large for every free road is not a provider being busy. Measured 2026-12-24 on a
@@ -47,4 +52,40 @@ test('with no local model to offer, the sentence does not invent one', () => {
   assert.match(body.error.message, /add a key in Settings\./);
   assert.doesNotMatch(body.error.message, /local model/);
   assert.match(body.error.message, /cannot go through them/);
+});
+
+/*
+ * The mixed case, which is the one a person actually hits: the roads that could not take the size
+ * are dropped, and the only road left is cooling. Both facts are true, and a sentence that carries
+ * only the second one sends the owner to wait for a size that never changes.
+ */
+test('a size refusal beside a cooling road names both causes and the wait the provider named', () => {
+  const body = sizeRefusalWhileBusyBody(
+    4990,
+    { name: 'pollinations', requestChars: 27 },
+    { minutes: 5 },
+  );
+  assert.match(body.error.message, /4,990 characters/);
+  assert.match(body.error.message, /takes 27/);
+  assert.match(body.error.message, /free again in about 5 minutes/);
+  assert.match(body.error.message, /however long you wait/);
+  assert.equal(body.error.code, 'too_large_busy');
+});
+
+test('a wait nobody named is not quoted back, and the size still is', () => {
+  const body = sizeRefusalWhileBusyBody(
+    4990,
+    { name: 'pollinations', requestChars: 27 },
+    undefined,
+  );
+  assert.match(body.error.message, /4,990 characters/);
+  assert.match(body.error.message, /will clear on its own/);
+  assert.doesNotMatch(body.error.message, /minute|second|hour|about \d/i);
+  assert.doesNotMatch(body.error.message, /\btry again in\b/i);
+});
+
+test('the size phrase carries the largest ceiling when one is published and nothing invented when not', () => {
+  assert.match(sizeRefusalPhrase(4990, { name: 'pollinations', requestChars: 27 }), /takes 27/);
+  assert.doesNotMatch(sizeRefusalPhrase(4990), /\btakes \d/);
+  assert.match(sizeRefusalPhrase(4990), /no free road takes one that large/);
 });

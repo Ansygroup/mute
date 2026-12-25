@@ -91,15 +91,54 @@ export function noKeyForSizeBody(
   };
 }
 
-export function sizeRefusalBody(chars: number, largest?: { name: string; requestChars: number }) {
+/**
+ * The size half of a refusal, so every sentence that names the size names it the same way. The
+ * largest road is named only when one publishes a ceiling: a number nobody measured is worse than
+ * no number, because it reads like a measurement.
+ */
+export function sizeRefusalPhrase(
+  chars: number,
+  largest?: { name: string; requestChars: number },
+): string {
   const size = chars.toLocaleString('en-US');
+  return largest
+    ? `${size} characters, and the largest free road, ${largest.name}, takes ${largest.requestChars}`
+    : `${size} characters, and no free road takes one that large`;
+}
+
+export function sizeRefusalBody(chars: number, largest?: { name: string; requestChars: number }) {
   return {
     error: {
-      message: largest
-        ? `That request was ${size} characters and the largest free road, ${largest.name}, takes ${largest.requestChars}, so it was not sent. Add a key in Settings, shorten the message, or attach the content as a file and ask again.`
-        : `That request was ${size} characters and no free road takes one that large, so it was not sent. Add a key in Settings, shorten the message, or attach the content as a file and ask again.`,
+      message: `That request was ${sizeRefusalPhrase(chars, largest)}, so it was not sent. Add a key in Settings, shorten the message, or attach the content as a file and ask again.`,
       type: 'request_too_large',
       code: 'too_large',
+    },
+  };
+}
+
+/**
+ * Some roads refused the size, and the roads that fit are busy.
+ *
+ * Both halves are true and neither one alone is the answer: waiting clears the road that fits and
+ * does nothing about the size, and shortening the message gives the next turn a road that is not
+ * cooling. The wait is quoted only when the provider named it (`wait` is absent otherwise), because
+ * our own cooldown default is a guess about a window nobody announced, and "about five minutes"
+ * invented is the defect this sentence exists to fix, in better-sounding words.
+ */
+export function sizeRefusalWhileBusyBody(
+  chars: number,
+  largest: { name: string; requestChars: number } | undefined,
+  wait: { minutes: number } | undefined,
+) {
+  return {
+    error: {
+      message: `That request was ${sizeRefusalPhrase(chars, largest)}, so the roads that could have answered it will refuse it however long you wait. ${
+        wait
+          ? `The road that fits is busy right now and is free again in about ${wait.minutes} minute${wait.minutes === 1 ? '' : 's'}.`
+          : 'The road that fits is in use right now and will clear on its own.'
+      } Shorten the message, or attach the content as a file, to give the next turn another road.`,
+      type: 'service_unavailable',
+      code: 'too_large_busy',
     },
   };
 }
