@@ -1477,7 +1477,7 @@ async function showEngine({ focus = true } = {}) {
       hasOrigin: Boolean(engineOrigin),
       engineReady,
       pastWelcome: pastWelcome({ onboardingCompleted, welcomePassed }),
-      from: new Error().stack?.split('\\n')[2]?.trim().slice(0, 160),
+      from: new Error().stack?.split('\n')[2]?.trim().slice(0, 160),
     })}`,
     { event: 'chat_window_created' },
   ).catch(() => {});
