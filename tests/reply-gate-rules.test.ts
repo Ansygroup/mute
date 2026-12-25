@@ -73,8 +73,7 @@ test('a reply in the wrong script for the requested locale is refused, then clea
   const english = 'The weather outside is calm and the road ahead looks clear today.';
   assert.throws(
     () => gate.check(english, true, true),
-    (error: unknown) =>
-      error instanceof ReplyNotVerified && /requested in ar/.test(error.feedback),
+    (error: unknown) => error instanceof ReplyNotVerified && /requested in ar/.test(error.feedback),
   );
   gate.setRequestedLocale(undefined);
   assert.equal(gate.check(english, true, true), english);

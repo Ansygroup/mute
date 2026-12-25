@@ -26,7 +26,10 @@ test('an Arabic draft against an English locale is a mismatch', () => {
 });
 
 test('other locales follow the same rule, not an Arabic special case', () => {
-  assert.equal(verifyReplyLocale('Bonjour, votre réunion est demain matin', 'fr-FR').verdict, 'match');
+  assert.equal(
+    verifyReplyLocale('Bonjour, votre réunion est demain matin', 'fr-FR').verdict,
+    'match',
+  );
   assert.equal(verifyReplyLocale('Ваша встреча завтра утром в офисе', 'en').verdict, 'mismatch');
   assert.equal(verifyReplyLocale('Ваша встреча завтра утром в офисе', 'uk-UA').verdict, 'match');
   assert.equal(verifyReplyLocale('明日の会議は午前十時からです', 'ja-JP').verdict, 'match');
@@ -38,7 +41,10 @@ test('other locales follow the same rule, not an Arabic special case', () => {
 test('an explicit script subtag wins over the language default', () => {
   assert.deepEqual(expectedScriptsForLocale('sr-Latn'), ['Latin']);
   assert.deepEqual(expectedScriptsForLocale('az-Arab'), ['Arabic']);
-  assert.equal(verifyReplyLocale('Sastanak je sutra ujutro u kancelariji', 'sr-Latn').verdict, 'match');
+  assert.equal(
+    verifyReplyLocale('Sastanak je sutra ujutro u kancelariji', 'sr-Latn').verdict,
+    'match',
+  );
 });
 
 test('short, empty and letter-free drafts are undetermined, never mismatch', () => {
@@ -47,15 +53,13 @@ test('short, empty and letter-free drafts are undetermined, never mismatch', () 
 });
 
 test('code and URLs do not flip the verdict', () => {
-  const draft = 'تمام، شغّل هذا الأمر:\n```sh\nnpm run build -- --production\n```\nhttps://example.com/some/long/english/path';
+  const draft =
+    'تمام، شغّل هذا الأمر:\n```sh\nnpm run build -- --production\n```\nhttps://example.com/some/long/english/path';
   assert.equal(verifyReplyLocale(draft, 'ar').verdict, 'match');
 });
 
 test('a foreign name inside a matching draft stays a match', () => {
-  assert.equal(
-    verifyReplyLocale('اجتماعك مع Omar غدًا في المكتب الرئيسي', 'ar').verdict,
-    'match',
-  );
+  assert.equal(verifyReplyLocale('اجتماعك مع Omar غدًا في المكتب الرئيسي', 'ar').verdict, 'match');
   assert.equal(
     verifyReplyLocale('Send the invoice to أحمد before the meeting tomorrow', 'en').verdict,
     'match',
@@ -85,5 +89,8 @@ test('same-script locales are not told apart (stated limit)', () => {
   // Persian is Arabic-script and French is Latin-script; script arithmetic
   // cannot separate them from Arabic and English respectively.
   assert.equal(verifyReplyLocale('جلسه فردا صبح در دفتر برگزار می‌شود', 'ar').verdict, 'match');
-  assert.equal(verifyReplyLocale('Votre réunion est demain matin au bureau', 'en').verdict, 'match');
+  assert.equal(
+    verifyReplyLocale('Votre réunion est demain matin au bureau', 'en').verdict,
+    'match',
+  );
 });
