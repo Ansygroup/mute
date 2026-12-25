@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { openBrowser } from './lib/browser-driver.mjs';
+import { describeScripts } from './lib/script-states.mjs';
 
 const application = process.env.MUTE_APPLICATION;
 const port = Number(process.env.MUTE_DEBUG_PORT ?? 9222);
@@ -388,30 +389,30 @@ try {
     /*
      * A packaged page that never mounts says nothing about why. The 0.10.28 run reported only "the
      * composer never appeared" while the window it was on had no root at all, which sent the
-     * reading to the wrong end of the app. So the failure now carries the page's own account of
-     * itself: the url, whether #root exists, every script and the status the page gets for it, and
-     * the first console error verbatim. Diagnostics only - nothing here changes what the walk waits
-     * for, so it cannot turn a red green by accident.
+     * reading to the wrong end of the app. So the failure carries the page's own account of itself:
+     * the url, whether #root exists, what became of every script the page names, and the first
+     * console error verbatim. Diagnostics only - nothing here changes what the walk waits for, so
+     * it cannot turn a red green by accident.
+     *
+     * What became of the scripts is read from the browser, not from the page. The app ships
+     * `default-src 'none'` with no connect-src, so a fetch() of the page's own script is refused
+     * before it leaves the renderer and every script reads "Failed to fetch" whether it loaded and
+     * mounted or was never there: run 51822479751 printed exactly that for the one script the page
+     * has, ./setup.js, which had loaded. The script elements' own load and error events cannot
+     * answer it either, because this check attaches to a window that is already up: a listener added
+     * now hears nothing about a script that loaded before it. The browser's Network domain saw the
+     * request, the status when there was one, and the failure when there was not, and it is not
+     * bound by the page's policy.
      */
     const setup = await browser
       .evaluate(
-        `(async () => {
+        `(() => {
         const root = document.getElementById('root');
-        const scripts = [...document.querySelectorAll('script[src]')].map((node) => node.src);
-        const loaded = [];
-        for (const src of scripts) {
-          try {
-            const res = await fetch(src, { cache: 'no-store' });
-            loaded.push({ src, status: res.status, type: res.headers.get('content-type') });
-          } catch (error) {
-            loaded.push({ src, error: String(error && error.message ? error.message : error) });
-          }
-        }
         return JSON.stringify({
           url: location.href,
           hasRoot: Boolean(root),
           rootChildren: root ? root.children.length : null,
-          scripts: loaded,
+          scripts: [...document.querySelectorAll('script[src]')].map((node) => node.src),
           text: (document.body.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200),
         });
       })()`,
@@ -423,9 +424,13 @@ try {
     const firstError = (browser.met().console || []).find((line) =>
       /error|failed|refused/i.test(typeof line === 'string' ? line : JSON.stringify(line)),
     );
-    const scripts = (page.scripts || [])
-      .map((entry) => `${entry.src} -> ${entry.status ?? entry.error}`)
-      .join('; ');
+    // The page names its scripts and the browser says what happened to each: loaded, missing, or
+    // never asked for at all. A status is printed only when the browser sent one.
+    const scripts = describeScripts(
+      (page.scripts ?? []).map((src) => redact(src)),
+      browser.network(),
+      await browser.resources(),
+    );
     fail(
       'the composer never appeared, so no message could be sent: ' +
         `url ${page.url ?? 'unknown'}, ` +

@@ -431,6 +431,12 @@ export async function openBrowser({
     const entry = requests.get(params.requestId);
     if (entry) entry.failure = params.errorText;
   });
+  // A request that finished is not the same as one that was sent: a load that neither finished nor
+  // failed is a load nobody can speak about, and a failure line has to be able to say so.
+  cdp.on('Network.loadingFinished', (params) => {
+    const entry = requests.get(params.requestId);
+    if (entry) entry.finished = true;
+  });
   await send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
@@ -877,6 +883,42 @@ export async function openBrowser({
       problems: problems.slice(-20),
       console: spoken.slice(-25),
     }),
+    // What the browser asked for and what came back, with the page out of it entirely. A page's own
+    // Content-Security-Policy refuses a fetch() of its own script, so a run that needs to know
+    // whether a file arrived has to ask the browser rather than the page. The urls pass through the
+    // same redactor the caller holds, so a caller can compare them with a url it read from the page.
+    network: () =>
+      [...requests.values()].slice(-200).map((entry) => ({
+        url: redact(entry.url),
+        status: entry.status,
+        failure: entry.failure,
+        finished: Boolean(entry.finished),
+      })),
+    // The frame's own record of what the page got. It survives a load the Network domain never saw:
+    // this check attaches to a window that is often already up, and Network.enable does not replay
+    // what happened before it. Readable at any time, and `failed` is the frame's own word for a
+    // resource it asked for and did not get. `null` means the tree could not be read at all.
+    async resources() {
+      try {
+        const { frameTree } = await send('Page.getResourceTree');
+        const flat = [];
+        const walk = (frame) => {
+          for (const resource of frame?.resources ?? [])
+            flat.push({
+              url: redact(resource.url),
+              type: resource.type,
+              mimeType: resource.mimeType,
+              failed: Boolean(resource.failed),
+              canceled: Boolean(resource.canceled),
+            });
+          for (const child of frame?.childFrames ?? []) walk(child);
+        };
+        walk(frameTree);
+        return flat;
+      } catch {
+        return null;
+      }
+    },
     async navigate(url) {
       const target = new URL(url);
       const startedAt = await evaluate('location.pathname').catch(() => '');
