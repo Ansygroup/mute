@@ -9,6 +9,7 @@ import { recordedAction, toolTitle } from './action-presentation.ts';
 import { workspaceCommandsSql, workspaceCommand } from './workspace-commands.ts';
 import type { ChannelPresentation } from './channels.ts';
 import { classifyVerificationReply } from '../shared/verification-code.ts';
+import { nearestToolNames, unknownDeclaredTools } from '../shared/tool-classification.ts';
 import { previewableUrl } from '../shared/link-preview.ts';
 import { logFailure } from './failure-log.ts';
 import {
@@ -136,6 +137,7 @@ type Row = {
   work: WorkKind | null;
   schedule_model: ModelSelection | null;
   handoff_brief: Task['handoff'] | null;
+  tools: string[] | null;
 };
 
 function failure(message: string, statusCode = 400) {
@@ -218,7 +220,7 @@ export function createTasks(options: {
              AND ($4::uuid IS NULL OR u.thread_id=$4)
          )
          SELECT t.id,t.title,t.done_when,t.now_text,t.result,t.state,t.waiting_for,t.next_check,t.handoff_brief,
-           t.message_id,t.steps,t.step_index,t.revision,t.applied_revision,
+           t.message_id,t.steps,t.step_index,t.revision,t.applied_revision,t.tools,
            t.created_at,t.updated_at,t.closed_at,COALESCE((SELECT r.status FROM turns r WHERE r.owner_id=t.owner_id AND r.session_id=t.session_id AND r.status='running'),u.status) AS turn_status,
            EXISTS(SELECT 1 FROM turns n WHERE n.owner_id=u.owner_id AND n.thread_id=u.thread_id
              AND n.session_id=u.session_id AND n.parent_turn_id=u.id) AS answered,
@@ -276,6 +278,7 @@ export function createTasks(options: {
         updatedAt: row.updated_at.toISOString(),
         closedAt: row.closed_at?.toISOString() ?? null,
         ...(row.handoff_brief ? { handoff: row.handoff_brief } : {}),
+        ...(Array.isArray(row.tools) ? { tools: row.tools as string[] } : {}),
         ...(row.work
           ? {
               model: row.model,
@@ -500,19 +503,32 @@ export function createTasks(options: {
   ) {
     const task = (
       await client.query(
-        `SELECT t.session_id FROM tasks t JOIN turns u ON u.id=t.turn_id
+        `SELECT t.session_id,t.farm_run_id FROM tasks t JOIN turns u ON u.id=t.turn_id
        WHERE t.id=$1 AND t.owner_id=$2 AND u.thread_id=$3 FOR NO KEY UPDATE OF t`,
         [id, ownerId, threadId],
       )
     ).rows[0];
     if (!task) throw failure('Task not found.', 404);
-    const cancelled = await cancelTurns(
-      client,
-      threadId,
-      { sessionId: task.session_id },
-      capture,
-      actor,
-    );
+    const own = await cancelTurns(client, threadId, { sessionId: task.session_id }, capture, actor);
+    /*
+     * A run's workers are turns in sessions of their own, so the task's session does not reach
+     * them: they are found by the run that started them. Stopping twice is not an error, because a
+     * turn that is already cancelled is not a candidate.
+     */
+    const workers = task.farm_run_id
+      ? await cancelTurns(
+          client,
+          threadId,
+          { sourcePrefix: `orchestrator:${task.farm_run_id}:`, background: true },
+          capture,
+          actor,
+        )
+      : { tasks: [], ids: [], browsers: [] };
+    const cancelled = {
+      tasks: [...own.tasks, ...workers.tasks],
+      ids: [...new Set([...own.ids, ...workers.ids])],
+      browsers: [...new Set([...own.browsers, ...workers.browsers])],
+    };
     const updated = await client.query(
       "UPDATE tasks SET state='cancelled',closed_at=now(),updated_at=now() WHERE id=$1 AND owner_id=$2 AND state='open'",
       [id, ownerId],
@@ -580,6 +596,18 @@ export function createTasks(options: {
     let id: string;
     if (request.action === 'start') {
       if (current.task_id) throw failure('This session already has a task. Use update.');
+      if (request.tools) {
+        const unknown = unknownDeclaredTools(request.tools);
+        if (unknown.length) {
+          const named = unknown.map((name) => {
+            const meant = nearestToolNames(name);
+            return meant.length ? `${name} (did you mean ${meant.join(' or ')}?)` : name;
+          });
+          throw failure(
+            `No tool is named ${named.join(', ')}. A list that names no real tool would leave the task with its reporting tools alone and no network, so nothing was started. Leave tools out to let the task use the usual tools.`,
+          );
+        }
+      }
       let startAfter: Date | undefined;
       if (current.proactive) {
         if (!request.key)
@@ -708,6 +736,26 @@ export function createTasks(options: {
         ) {
           throw failure('wakeCheck file_exists requires a relative path inside the task folder.');
         }
+      }
+      /*
+       * A worker of this run that did not finish is a part of the task that is missing, and a task
+       * with a part missing is not done. The workers are turns of their own, so the task's own turn
+       * cannot see them; they are found by the run that started them, the same way stop finds them.
+       */
+      if (request.action === 'finish' && request.status === 'done') {
+        const dropped = (
+          await client.query<{ source_id: string; status: string }>(
+            `SELECT w.source_id,w.status FROM tasks t JOIN turns w
+               ON w.owner_id=t.owner_id AND w.source_id LIKE 'orchestrator:' || t.farm_run_id || ':%'
+             WHERE t.id=$1 AND t.owner_id=$2 AND t.farm_run_id IS NOT NULL
+               AND w.status IN ('failed','cancelled') LIMIT 1`,
+            [id, ownerId],
+          )
+        ).rows[0];
+        if (dropped)
+          throw failure(
+            'A worker of this task did not finish, so the task is not done. Say what that part was and what is still missing, or finish the task as cancelled.',
+          );
       }
       const updated =
         request.action === 'update'
@@ -929,6 +977,11 @@ export function createTasks(options: {
              FROM turns u WHERE u.id=$1 AND u.owner_id=$2 AND t.id=u.task_id AND t.owner_id=u.owner_id
                AND t.state='open' AND t.applied_revision=t.revision AND (t.waiting_for='[]'::jsonb OR t.session_id IS DISTINCT FROM t.id)
                AND (t.next_check IS NULL OR t.next_check<=now())
+               AND NOT EXISTS (
+                 SELECT 1 FROM turns w WHERE w.owner_id=t.owner_id AND t.farm_run_id IS NOT NULL
+                   AND w.source_id LIKE 'orchestrator:' || t.farm_run_id || ':%'
+                   AND w.status IN ('failed','cancelled')
+               )
              RETURNING t.id`,
             [turn.turnId, ownerId, result],
           );
@@ -1075,7 +1128,7 @@ export function createTasks(options: {
       if (!task) throw failure('Task not found.', 404);
       const events = (
         await pool.query<TaskDetail['events'][number]>(
-          `SELECT e.id,e.type,e.summary,e.site,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.created_at AS "createdAt"
+          `SELECT e.id,e.type,e.summary,e.app,e.run_id AS "runId",e.parent_run_id AS "parentRunId",e.created_at AS "createdAt"
          FROM turn_events e JOIN turns u ON u.id=e.turn_id
          WHERE u.task_id=$1 AND u.owner_id=$2 AND e.type IN ('step','tool_complete','tool_failed')
            AND NOT (e.type='tool_complete' AND e.summary='apps')
@@ -1092,8 +1145,8 @@ export function createTasks(options: {
         )
       ).rows.map((event) => {
         if (event.type === 'action') {
-          const { label, target } = recordedAction(event.summary, event.site);
-          return { ...event, type: 'tool_complete', summary: label, site: target ?? null };
+          const { label, target } = recordedAction(event.summary, event.app);
+          return { ...event, type: 'tool_complete', summary: label, app: target ?? null };
         }
         return event.type === 'message' || event.type === 'step'
           ? event

@@ -6,6 +6,110 @@ The entries from 0.10.7 to 0.10.25 were reconstructed after the fact. Those rele
 
 The entries from 0.10.3 down are the history of the project Mute started from, unchanged; releases from before its rename to Nod are its `desktop-v*` [releases](https://github.com/n8n-io/nod/releases).
 
+## 0.10.27 - 2026-12-25
+
+### Features
+
+- **frame:** The chat panel shows a step ledger for the turn. [commit](https://github.com/Ansygroup/mute/commit/71f139fe0716a89cd6ed5b6e2a22d996549ad146) (71f139f)
+- **frame:** The screen the owner is looking at can be attached to his next message. [commit](https://github.com/Ansygroup/mute/commit/05cade53b51a1947dfa7778dbf775098670a03f9) (05cade5)
+- **frame:** The step list shows how long each step took. [commit](https://github.com/Ansygroup/mute/commit/b23517e0aff835fe1e73928fe4576eab45e441ab) (b23517e)
+- **settings:** The voice picker can be changed by voice. [commit](https://github.com/Ansygroup/mute/commit/19537ac48d21c46c6e69d116ff6a6dcfabde921f) (19537ac)
+- **frame:** Several live sessions, each with its own panel and its own pointer. [commit](https://github.com/Ansygroup/mute/commit/365c3b3cd1817fc5d1e02e58648f5228990b0826) (365c3b3)
+
+### Fixes
+
+- **chat:** The first screen says what Mute is doing, and a first run is not a failure. [commit](https://github.com/Ansygroup/mute/commit/68a1268f9a48c2cd739961dc8eaadac51fd61266) (68a1268)
+- **chat:** A build that cannot hear opens the composer, not a microphone. [commit](https://github.com/Ansygroup/mute/commit/fa72857c7aa2b28ed5348cb57eb9935945d1b616) (fa72857)
+- **settings:** The automatic clock says which clock it resolved to. [commit](https://github.com/Ansygroup/mute/commit/0a62ba6e1b287cb9bf9569e9802f265a2eb9bac9) (0a62ba6)
+- **frame:** The live line says one word instead of rotating a phrase. [commit](https://github.com/Ansygroup/mute/commit/958f9a4ebf1774bcd0fac2b50b7b2b7f9c78d835) (958f9a4)
+- **settings:** An open settings page reads again after a change made by voice. [commit](https://github.com/Ansygroup/mute/commit/06970c2fe2b05c3807d88664c6bb47dab5dca9e3) (06970c2)
+- **settings:** The four screens that were built stop saying they are not. [commit](https://github.com/Ansygroup/mute/commit/60410e617b68ec86c8ee49b6e40c8ec80bf69187) (60410e6)
+- **frame:** The dropped-connection sentence clears when the connection comes back. [commit](https://github.com/Ansygroup/mute/commit/9d31c3eb21870ea90a2c03b73236ff79eeefd2c6) (9d31c3e)
+- The orchestrator owns success, and nothing else may declare it. [commit](https://github.com/Ansygroup/mute/commit/caeda900d79fcb9b2ac0fe2209918685853469f5) (caeda90)
+- **receipt:** Money prints the decimals its currency has. [commit](https://github.com/Ansygroup/mute/commit/ed335c6967eace228124edb2216a73e873ccf454) (ed335c6)
+
+### Performance
+
+- Measure the desktop download and load spread the budget claims. [#1304](https://github.com/Ansygroup/mute/pull/1304) (404327f)
+
+### Documentation
+
+- **desktop:** The description says JPEG, and says what verbatim means here. [commit](https://github.com/Ansygroup/mute/commit/25d93ac1950ed98d5a257586fcbc9e859b7e8fd9) (25d93ac)
+- **workspace:** Say what the guard buys, not what it cannot be bypassed by. [commit](https://github.com/Ansygroup/mute/commit/58884879bf05bff9e5cc0769711a67479a391045) (5888487)
+- The code map quotes the flatpak id the code now holds. [commit](https://github.com/Ansygroup/mute/commit/630a643d94554891bbeab920ecf5957bac2a402f) (630a643)
+- The download fell 913.5 MiB, which is what the paragraph's own parts give. [#1307](https://github.com/Ansygroup/mute/pull/1307) (b9ac638)
+
+### Other changes
+
+- Drop IPv6 egress from the workspace too. [commit](https://github.com/Ansygroup/mute/commit/89b9efbe4773d6b8c7907f53ca3b96732d3793e9) (89b9efb)
+- **workspace:** The path that runs commands on the host must be asked for twice. [commit](https://github.com/Ansygroup/mute/commit/836b7161cf3b43876b9cd4f06161901895f57fff) (836b716)
+- Thirty-one cases, one per row of the consent boundary. [commit](https://github.com/Ansygroup/mute/commit/cbb8a6e30c9672709fe6aa4f0f76bbaf64394f82) (cbb8a6e)
+- The question guard names questions, not bare auxiliaries. [commit](https://github.com/Ansygroup/mute/commit/590122674d3470dd4b37ea20cb14a62cd1f5645f) (5901226)
+- The docstring above the id says what the id is. [commit](https://github.com/Ansygroup/mute/commit/6d6ebc0303cc913b4c8829ece61368f7f9a10729) (6d6ebc0)
+- The four rows the consent table pins, with a Hear that pushes on stop. [commit](https://github.com/Ansygroup/mute/commit/46f64f5e9f335a408d5389db30161f1d6acece1f) (46f64f5)
+- Read what was heard after the transcription window closes. [commit](https://github.com/Ansygroup/mute/commit/e3154fda42897347ef4b718a776b931458e261b3) (e3154fd)
+- A question is not a yes, and the heard line is read after the last chunk. [commit](https://github.com/Ansygroup/mute/commit/ebd4c37d30593d49141f09ea7fcb0d2082ccc956) (ebd4c37)
+- The guard needs Mute's id and the switch, and the test says which id. [commit](https://github.com/Ansygroup/mute/commit/cba8b346e14fd0754ea160e36b334f89965ed4ec) (cba8b34)
+- MUTE\_FLATPAK\_ID is the id the artifacts carry. [commit](https://github.com/Ansygroup/mute/commit/8c2f7f59980720d8f7a500e4db1bc09669890cf1) (8c2f7f5)
+- The card records through the frame's microphone. [commit](https://github.com/Ansygroup/mute/commit/437988a338408a513ef444c0d70f38f0a70ed94e) (437988a)
+- The card decides on release, not on the timer. [commit](https://github.com/Ansygroup/mute/commit/a884d33b3eedca1a9d809a910f501cc84b3e23fd) (a884d33)
+- The cases that hold the card's copy to its behaviour. [commit](https://github.com/Ansygroup/mute/commit/850e98520efc929f5e4a0f625c0f52c78ca5d3e0) (850e985)
+- The approval card decides on what it heard. [commit](https://github.com/Ansygroup/mute/commit/69f849a36ee1a610c14dc9cd9dd8fdf710c70f41) (69f849a)
+- There is no paths filter here any more. [commit](https://github.com/Ansygroup/mute/commit/4cde13a9b322519e813d2388abf269e0e834dbd0) (4cde13a)
+- Merge 1316. [commit](https://github.com/Ansygroup/mute/commit/d91fea03030eb13d79f6255ff762d3e8acafcaa6) (d91fea0)
+- Merge 1311 by the queue. [commit](https://github.com/Ansygroup/mute/commit/37b8c8a1c56897f446861090501846be6e69e240) (37b8c8a)
+- The updater starts the executable the build writes. [#1310](https://github.com/Ansygroup/mute/pull/1310) (f9b697b)
+
+<details>
+<summary>Maintenance (34 changes)</summary>
+
+- **browser:** Two stale assertions, not two flaky tests. [commit](https://github.com/Ansygroup/mute/commit/578c16ea552ddbf176f5bb4a0986dfd3a471bc7d) (578c16e)
+- **browser:** The kept-screenshot case gets its own file, and runs against a real database. [commit](https://github.com/Ansygroup/mute/commit/e959521486560f6f20b46651322bb4f7c1e9ed80) (e959521)
+- **frame:** The fake seam carries the screen attach, and initializeThreads takes no pool. [commit](https://github.com/Ansygroup/mute/commit/74100114ab4d30b504eaa26ce890579e379419bf) (7410011)
+- **browser:** The post helper takes its payload, like the handoff one. [commit](https://github.com/Ansygroup/mute/commit/0c42fcbb9384c408f6b947de42129b640f666157) (0c42fcb)
+- **browser:** Pass a fresh object so the inject overload resolves. [commit](https://github.com/Ansygroup/mute/commit/cf608f11c559b22797e46c85235042018709d727) (cf608f1)
+- **browser:** Type the post helper so the response carries its status. [commit](https://github.com/Ansygroup/mute/commit/b08bb8cf3f4de2b902654e6f8cb19ad3725417ef) (b08bb8c)
+- **capabilities:** The browser test count the catalog carries. [commit](https://github.com/Ansygroup/mute/commit/924509dbf332e0934793fb15ae08accc37b69e97) (924509d)
+- **thread:** The live line carries the time a step finished, and the contract declares it. [commit](https://github.com/Ansygroup/mute/commit/dd8113aec5d1588ee0a00902abddc2018e90bbdb) (dd8113a)
+- **capabilities:** The browser test count the catalog carries. [commit](https://github.com/Ansygroup/mute/commit/9948d69ca9b31c04678f3ad74d00cc0f093bf148) (9948d69)
+- **desktop:** Read the IPv4 chain name out of the script instead of spelling it. [commit](https://github.com/Ansygroup/mute/commit/0f7835bd281e950adab9e1d8e9633c966d76f174) (0f7835b)
+- Format the files this change touches. [commit](https://github.com/Ansygroup/mute/commit/265dcd2e76f54348eb86dda79200143a0f9e4ca1) (265dcd2)
+- **scope:** One connection string for the job, so the old-name ceiling stays where it is. [commit](https://github.com/Ansygroup/mute/commit/2150c6ac045552d38426eed5bad5cd9d77ce38d6) (2150c6a)
+- Format the files this change touches. [commit](https://github.com/Ansygroup/mute/commit/f63c5bb3d7261f5c625608063b61e6210c17ff92) (f63c5bb)
+- Fourteen cases, one for each way the selector could skip a suite it should run. [commit](https://github.com/Ansygroup/mute/commit/96dd69163868a81f170769e1fb7cf32e628ea02b) (96dd691)
+- Any workflow change forces every suite, not just check.yml. [commit](https://github.com/Ansygroup/mute/commit/a712704d7da64413cf419bd8389f5b16a8362454) (a712704)
+- The selector's tests move to tests/. [commit](https://github.com/Ansygroup/mute/commit/6c2e06596d5a6c27b0e420cf2deff15d46b01dd3) (6c2e065)
+- The selector's own tests live where the shard job collects them. [commit](https://github.com/Ansygroup/mute/commit/9bbf331e8899fbdad81b3e23728fa8cff063ca3c) (9bbf331)
+- The selector reaches evals tests, and forces everything on a check.yml change. [commit](https://github.com/Ansygroup/mute/commit/62b6c6e08a16b68b8c82ecb7e468d39d0aecaaa1) (62b6c6e)
+- Check runs the subset a change can reach, and refuses a skip nobody sanctioned. [commit](https://github.com/Ansygroup/mute/commit/d798feb5b3a72637be6ed88f0e6948c8de77b45a) (d798feb)
+- Eleven cases for the suite selector, on the real tree. [commit](https://github.com/Ansygroup/mute/commit/dfd29cd401ebee4190d46055c2dc826e0c9acbce) (dfd29cd)
+- A selector that decides per heavy job, and fails open. [commit](https://github.com/Ansygroup/mute/commit/c04363bef60feaa80f31b20c48ad52f8fa72fa38) (c04363b)
+- Format the files this change touches. [commit](https://github.com/Ansygroup/mute/commit/7ef47e5a8a141175cb368f0accaf363ccb3788d5) (7ef47e5)
+- The receipt property keeps only the generators it calls. [commit](https://github.com/Ansygroup/mute/commit/b36d0dde635140a3e52f910ebfdd8545904a6672) (b36d0dd)
+- Format the files this change touches. [commit](https://github.com/Ansygroup/mute/commit/3fa36bd453a6f4071e831e53cb2391ddbd138858) (3fa36bd)
+- **live-turn:** Say which state the composer was in when it would not open. [commit](https://github.com/Ansygroup/mute/commit/34a4b189f7d2521c417c4404150bad2207ff56cf) (34a4b18)
+- The classifier's test says why it imports plain .mjs. [commit](https://github.com/Ansygroup/mute/commit/feaa139c81ef61a3551d33fcdef8f8474a306da1) (feaa139)
+- Delete .github/scripts/ci-tests.mjs. [commit](https://github.com/Ansygroup/mute/commit/0358323547910a02c13aa4730496e37a721fd325) (0358323)
+- The contributor page describes this design. [commit](https://github.com/Ansygroup/mute/commit/f1117acceede38a516266fa3148a898d23f91aa7) (f1117ac)
+- The classifier is a tested module, and a skipped heavy job is only a pass when the change is not code. [commit](https://github.com/Ansygroup/mute/commit/39fe02574def26b8614d707f172d8d7d99fdc89f) (39fe025)
+- Check reports on every pull request, and the heavy jobs ask whether the change is code. [commit](https://github.com/Ansygroup/mute/commit/1487146aaea7c02098af3825585dac5084a851df) (1487146)
+- **windows:** The capture waits for an answer, and shoots the inside of the app. [#1315](https://github.com/Ansygroup/mute/pull/1315) (f520373)
+- One Windows run that captures a real turn and its frames. [#1305](https://github.com/Ansygroup/mute/pull/1305) (84111d3)
+- **windows:** The open check's evidence is published, not just logged. [#1303](https://github.com/Ansygroup/mute/pull/1303) (3f97e51)
+- **nod:** Batch 1, temporary-directory prefixes and fixture hosts. [#1302](https://github.com/Ansygroup/mute/pull/1302) (4035adc)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.26...beea03a2cb6f95af8f18bdc38eab6301a66d1772)
+
+<details>
+<summary>Build details</summary>
+
+Source: `beea03a2cb6f95af8f18bdc38eab6301a66d1772`
+Previous release: `mute-v0.10.26`
+
+</details>
+
 ## 0.10.25 - 2026-12-22
 
 Reconstructed from the commits and merged pull requests between `mute-v0.10.24` and

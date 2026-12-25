@@ -1,7 +1,12 @@
 /* The Work panel: a small docked card, white on the app's light background, listing what is
-   running, what is waiting and how much is remembered. */
+   running, what is waiting and how much is remembered.
+
+   Both are anchored to the chat page, not the window. The page is already
+   position: relative, so in the app's own window this lands in the same pixels as a
+   fixed control would, and inside the frame's page region it lands in the region
+   instead of floating over the frame's header and live panel. */
 .work-toggle {
-  position: fixed;
+  position: absolute;
   top: 56px;
   right: 20px;
   z-index: 40;
@@ -34,14 +39,14 @@
   font-variant-numeric: tabular-nums;
 }
 .work-panel {
-  position: fixed;
+  position: absolute;
   top: 88px;
   right: 20px;
   z-index: 41;
   display: grid;
   gap: 14px;
   width: min(300px, calc(100vw - 40px));
-  max-height: calc(100vh - 140px);
+  max-height: calc(100% - 108px);
   overflow: auto;
   padding: 14px;
   border: 1px solid var(--border);

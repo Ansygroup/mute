@@ -278,6 +278,26 @@ export interface ModelIssue {
   reason: string;
 }
 
+/**
+ * Where the model Mute runs on this computer is.
+ *
+ * An install with no key has nothing else to answer with, so the first screen reads this: `waiting`
+ * and `downloading` are a first run that is setting itself up, `ready` is a chat that can answer,
+ * and `cannot-run` is a machine that has been told why in `message`.
+ */
+export type LocalModelPhase =
+  'off' | 'waiting' | 'downloading' | 'starting' | 'ready' | 'cannot-run' | 'failed';
+
+export interface LocalModelState {
+  phase: LocalModelPhase;
+  /** What the owner reads. Present for every phase except `ready`. */
+  message?: string;
+  /** The model, once one is installed. */
+  model?: { id: string; name: string; license: string; bytes: number; contextTokens: number };
+  /** Bytes the install downloads in total, model and server. */
+  downloadBytes?: number;
+}
+
 export interface ModelsResponse {
   connections: ModelConnection[];
   selection: ModelSelection | null;
@@ -290,6 +310,8 @@ export interface ModelsResponse {
   unpricedPreparationModel?: string;
   /** True when the owner stored the free-tier choice, so the models page can show it. */
   freeTier?: boolean;
+  /** The model Mute runs on this computer, when there is one to report. */
+  localModel?: LocalModelState;
 }
 
 export interface ModelWorkspace {
@@ -498,6 +520,23 @@ export const bedrockRegionPattern = /^[a-z]{2}(?:-[a-z]+)+-\d{1,2}$/;
 export const azureDeploymentPattern = /^[\w.-]{1,64}$/;
 export const cloudflareAccountPattern = /^[a-f0-9]{32}$/i;
 export const cloudflareGatewayPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/**
+ * Whether a model can carry a conversation at all, as the rest of the product already decides it.
+ *
+ * The Models page leaves a provider that only speaks audio out of the pickable list
+ * (`src/web/components/models.tsx`), and the backup chain refuses a choice that is audio-only or
+ * has no effort levels (`usableBackups` in `src/server/models.ts`). A model the product offers as
+ * the stand-in has to pass both, or the owner picks it and gets nothing back.
+ */
+export function answersText(
+  provider: ModelProvider,
+  choice: Pick<ModelChoice, 'audio' | 'efforts'>,
+) {
+  return (
+    modelProviderInfo[provider]?.speechOnly !== true && !choice.audio && choice.efforts.length > 0
+  );
+}
 
 export function modelSource(connection: Pick<ModelConnection, 'provider' | 'method'>) {
   return connection.method === 'subscription'

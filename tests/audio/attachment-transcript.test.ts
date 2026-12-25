@@ -34,10 +34,15 @@ test('a model cache entry of the right size still needs the pinned checksum', as
   await writeFile(encoder, 'wrong weights');
   await truncate(encoder, 29_120_534);
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('also wrong'));
-  await assert.rejects(
-    provider.prepareTranscription(),
-    /did not match its pinned size and checksum/,
+  // The checksum is still what fails; what the person is told changed, because a file that was
+  // there and could not be repaired is a damaged model rather than a download that went wrong.
+  const refused = await provider.prepareTranscription().then(
+    () => undefined,
+    (cause: Error) => cause,
   );
+  assert.match(refused?.message ?? '', /speech model on this machine is damaged/);
+  assert.match(refused?.message ?? '', /Connect once and Mute will replace it/);
+  assert.doesNotMatch(refused?.message ?? '', /Check the connection/);
   assert.equal(fetch.mock.callCount(), 1);
   assert.deepEqual(await readdir(root), ['base-encoder.int8.onnx']);
 });

@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import test from 'node:test';
+
+// The first screen of a build with no model.
+//
+// Two things were wrong there and they are the same mistake from both ends: a reply that never
+// happened was drawn as a failure, and a computer that was setting up its own model was asked to go
+// and choose one. This renders the page in each of the states the server's `localModel` contract
+// names and reads what a person would read.
+//
+// The assertion that matters most is the one about the card: a first run has nothing to fail at, so
+// no `.model-failure-card` may appear while no model is configured.
+
+const script = String.raw`
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+import { JSDOM } from 'jsdom';
+register('file://' + process.cwd() + '/tests/css-stub-loader.mjs');
+const dom = new JSDOM('<!doctype html><div id="root"></div>', {
+  url: 'https://mute.fixture.invalid',
+  pretendToBeVisual: true,
+});
+Object.assign(globalThis, {
+  window: dom.window,
+  document: dom.window.document,
+  HTMLElement: dom.window.HTMLElement,
+  Element: dom.window.Element,
+  Node: dom.window.Node,
+  Event: dom.window.Event,
+  CustomEvent: dom.window.CustomEvent,
+  localStorage: dom.window.localStorage,
+  IS_REACT_ACT_ENVIRONMENT: true,
+  getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+  requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+  cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+});
+dom.window.Element.prototype.scrollIntoView = function () {};
+dom.window.Element.prototype.scrollTo = function () {};
+// The models read is where the server owns this fact, so the page reads it there; each case
+// sets the body it wants before rendering.
+// body it wants before rendering.
+globalThis.__models = {};
+globalThis.fetch = async (path) => {
+  if (path === '/api/apps') return Response.json([]);
+  if (path === '/api/trust') return Response.json({});
+  if (path === '/api/models') return Response.json(globalThis.__models);
+  if (path === '/api/transcription/status') return Response.json({ enabled: true });
+  if (path === '/api/speech') return Response.json({ transcription: true });
+  return Response.json({});
+};
+const { createElement, act } = await import('react');
+const { createRoot } = await import('react-dom/client');
+const { Chat } = await import('./src/web/pages/chat.tsx');
+
+// A reply the model never made: the stream that would have carried it died on a rate limit. This is
+// what a first run with no model leaves behind today, and what drew the card.
+const failedReply = {
+  id: 'failed-reply',
+  role: 'assistant',
+  text: 'HTTP 429 too many requests',
+  createdAt: new Date().toISOString(),
+  turnId: 't1',
+  streamId: 'model-failure:model',
+  attachments: [],
+};
+
+async function render(configuration, models = {}) {
+  globalThis.__models = models;
+  const host = document.createElement('div');
+  document.getElementById('root').append(host);
+  const state = {
+    threadId: 'synthetic-thread',
+    messages: [failedReply],
+    turns: [],
+    activity: [],
+    tasks: [],
+    configuration,
+    verificationRequests: [],
+  };
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(Chat, {
+    ownerId: 'synthetic-owner',
+    state,
+    streams: {},
+    refresh: async () => {},
+    visible: true,
+  })));
+  for (let attempt = 0; attempt < 200 && !document.querySelector('[contenteditable]'); attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The models read lands on its own schedule; give it the same window the page gets.
+  for (let attempt = 0; attempt < 20; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  const read = {
+    text: document.getElementById('root').textContent || '',
+    cards: document.querySelectorAll('.model-failure-card').length,
+    retry: Array.from(document.querySelectorAll('button')).some(
+      (button) => (button.textContent || '').trim() === 'Try again',
+    ),
+  };
+  await act(async () => root.unmount());
+  host.remove();
+  return read;
+}
+
+// 1. Setting up a model of its own: say so, ask for nothing, and never call the first run a failure.
+const waiting = await render({ llmReady: false }, { localModel: { phase: 'waiting' } });
+assert.equal(waiting.cards, 0, 'a first run with no model drew a failure card');
+assert.match(waiting.text, /Mute is setting up a model on this computer/);
+assert.equal(waiting.retry, false, 'waiting offered a retry');
+assert.match(waiting.text, /429/, 'the reply itself was hidden instead of shown as text');
+
+// 2. A download that failed: the reason, and the one way out nothing else on the screen offers.
+const failed = await render(
+  { llmReady: false },
+  { localModel: { phase: 'failed', message: 'The download stopped at 3 of 8 GB.' } },
+);
+assert.match(failed.text, /The download stopped at 3 of 8 GB\./);
+assert.equal(failed.retry, true, 'a failed download offered no retry');
+assert.equal(failed.cards, 0, 'a failed download drew a failure card');
+
+// 3. A computer that cannot run one: the reason, and the setup card carries the choice.
+const cannot = await render(
+  { llmReady: false },
+  { localModel: { phase: 'cannot-run', message: 'Needs 16GB of memory, this computer has 8.' } },
+);
+assert.match(cannot.text, /Needs 16GB of memory, this computer has 8\./);
+assert.equal(cannot.retry, false, 'cannot-run offered a retry');
+assert.equal(cannot.cards, 0);
+
+// 4. The trap: a machine with a key carries "waiting" forever, because the download never starts.
+// Readiness wins, so this screen says nothing at all about a model being set up.
+const keyed = await render({ llmReady: true }, { localModel: { phase: 'waiting' } });
+assert.doesNotMatch(keyed.text, /setting up a model/);
+assert.equal(keyed.cards, 1, 'a real failure on a configured model lost its card');
+
+// 6. While Mute is setting up its own model there is nothing to choose and no key to add: the card
+// that a first run sees has to say that, or it sends someone to fix a problem they do not have.
+const settingUp = await render(
+  { llmReady: false },
+  { localModel: { phase: 'waiting' } },
+);
+assert.match(settingUp.text, /Mute is setting up a model on this computer/);
+assert.doesNotMatch(settingUp.text, /Add a key/);
+assert.doesNotMatch(settingUp.text, /Choose a model to start chatting/);
+
+// 7. A turn held while the model is set up: the message is accepted, and the line under it says what
+// is happening in the phase's own words rather than a spinner that means nothing.
+const heldHost = document.createElement('div');
+document.getElementById('root').append(heldHost);
+globalThis.__models = { localModel: { phase: 'downloading', message: 'Downloading 3 of 8 GB.' } };
+{
+  const root = createRoot(heldHost);
+  const state = {
+    threadId: 'synthetic-thread',
+    messages: [{ id: 'held-message', role: 'user', text: 'Open the browser and find the price.', createdAt: new Date().toISOString(), turnId: 'held-turn', attachments: [] }],
+    turns: [{ id: 'held-turn', status: 'waiting', source: 'user', createdAt: new Date().toISOString() }],
+    activity: [],
+    tasks: [],
+    configuration: { llmReady: false },
+    verificationRequests: [],
+  };
+  await act(async () => root.render(createElement(Chat, { ownerId: 'synthetic-owner', state, streams: {}, refresh: async () => {}, visible: true })));
+  for (let attempt = 0; attempt < 40; attempt++)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  // The line has to be the held line under the message, not the composer's own notice above the box:
+  // that notice says the same words on a page where nothing is holding the turn at all.
+  const held = heldHost.querySelector('.thinking-held');
+  assert.ok(held, 'no held line under the accepted message');
+  assert.match(
+    (held.textContent || '').replace(/\s+/g, ' '),
+    /Downloading 3 of 8 GB\./,
+    'the held line does not carry the phase words',
+  );
+  assert.doesNotMatch(held.textContent || '', /Working…/, 'a held turn drew the working line');
+  await act(async () => root.unmount());
+}
+heldHost.remove();
+
+// 5. No field at all keeps the screen the page already had.
+const absent = await render({ llmReady: false });
+assert.doesNotMatch(absent.text, /setting up a model|starting the model|downloading a model/);
+assert.equal(absent.retry, false);
+
+dom.window.close();
+`;
+
+test('the first screen with no model says what Mute is doing, not what the owner must do', async () => {
+  const child = spawn(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+    cwd: process.cwd(),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let out = '';
+  child.stdout.on('data', (chunk) => (out += chunk));
+  child.stderr.on('data', (chunk) => (out += chunk));
+  child.stdin.end(script);
+  const code = await new Promise<number | null>((resolve) => child.on('exit', resolve));
+  assert.equal(code, 0, out);
+});

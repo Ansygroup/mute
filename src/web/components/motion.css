@@ -85,7 +85,7 @@
   transform: scale(0.96);
   transition-duration: 100ms;
 }
-.ob-glyph-bounce > circle {
+.ob-glyph-bounce > .ob-glyph-mark {
   transform-box: view-box;
   transform-origin: center;
   animation: ob-bounce-ring 1.5s 0.25s var(--ease-enter) infinite;

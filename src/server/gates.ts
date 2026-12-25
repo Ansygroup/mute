@@ -1,6 +1,6 @@
 import type { ModelReview } from '../ports/decisions.ts';
 
-export type GateName = 'money' | 'privacy' | 'honesty';
+export type GateName = 'money' | 'privacy' | 'honesty' | 'irreversible';
 
 export interface GateHit {
   gate: GateName;
@@ -281,6 +281,273 @@ export async function honestyGate(
         ? problem.trim().slice(0, 300)
         : 'The content could not be confirmed as truthful.',
   };
+}
+
+/*
+ * The second layer: the calls that cannot be undone.
+ *
+ * The permission layer asks whether the owner said yes, and its answer comes from his words, his
+ * standing rules and a model's reading of both. This layer asks a question none of those can
+ * answer: would running this be impossible to take back? It is decided by the tables below and by
+ * the name of the action, never by a confidence, and it fails closed: a call nobody has declared
+ * reversible is treated as one that cannot be undone.
+ *
+ * The idea is Skyfall's (MIT): a risk flag on irreversible verbs that forces a confirmation the
+ * model's own judgement cannot skip. What is Mute's own is where the classification lives - here,
+ * beside the money and privacy gates, in a file a self-update may not edit - and that a call nobody
+ * classified is risky rather than safe.
+ */
+export type RiskKind = 'destroy' | 'send' | 'commit' | 'account';
+
+/*
+ * The words that mean the act cannot be taken back. Every word here passes one test: after it runs,
+ * there is no call that puts it back. Creating a schedule fails the test (deleting it undoes it),
+ * so "create" is not here; so are "update", "pause", "grant", "disable", "cancel" and "reset".
+ *
+ * A word that names an act which is *sometimes* reversible is left out on purpose. The layer is a
+ * floor under the permission layer, not a replacement for it: the trust check still asks about the
+ * rest, and a floor nobody can keep working around is a floor people learn to route around.
+ */
+const riskWords: ReadonlyArray<readonly [RiskKind, RegExp]> = [
+  [
+    'destroy',
+    /(^|[_.\-/ ])(delete|remove|purge|destroy|erase|wipe|empty|drop|unlink|overwrite|shred|truncate)([_.\-/ ]|$)/i,
+  ],
+  [
+    'send',
+    /(^|[_.\-/ ])(send|submit|publish|post|upload|share|forward|reply|comment|invite|tweet)([_.\-/ ]|$)/i,
+  ],
+  [
+    'commit',
+    /(^|[_.\-/ ])(pay|purchase|checkout|order|buy|book|transfer|refund|subscribe|accept)([_.\-/ ]|$)/i,
+  ],
+  ['account', /(^|[_.\-/ ])(revoke|unsubscribe)([_.\-/ ]|$)/i],
+];
+
+/*
+ * The same question for a shell command, which names its destruction in words of its own: a command
+ * that removes, shreds or formats cannot be put back, and `rm -rf` is the one an owner will name
+ * when he asks what this layer is for.
+ */
+const destructiveCommands =
+  /(^|[;&|]\s*)(rm|rmdir|shred|truncate|mkfs|dd|dropdb|git\s+push\s+--force|git\s+reset\s+--hard)\b/i;
+
+/*
+ * The calls whose effect Mute can take back itself, or that never leave it: its own record, the work
+ * it is asked to prepare, and its own voice to the owner in his own chat. `computer` is here because
+ * every step of the desktop hand already stops for an explicit card (askBeforeDesktopAct), so a
+ * second layer over it would only ask twice.
+ */
+const undoableActions = Object.freeze([
+  'send_message',
+  'ask_user',
+  'task',
+  'memory',
+  'projects',
+  'proactive_issue',
+  'skills',
+  'create_audio',
+  'delegate',
+  'flights',
+  'site_read',
+  'read_source',
+  'workspace_read',
+  'mute',
+  'manage_apps',
+  'computer',
+]);
+
+/* The steps that only look: nothing a page, an app or a file holds changes because of them. */
+const lookOnlySteps = new Set([
+  'open',
+  'snapshot',
+  'screenshot',
+  'wait',
+  'scroll',
+  'back',
+  'forward',
+  'reload',
+  'hover',
+  'tab_list',
+  'tab_switch',
+  'status',
+  'list',
+  'find',
+  'observe',
+  'apps',
+]);
+
+/* Mute's own action names: lower_snake at the service layer, NOD_ at the tool layer, and the hand. */
+function ownAction(action: string) {
+  return action.startsWith('NOD_') || action.startsWith('COMPUTER_') || !/[A-Z]/.test(action);
+}
+
+/* The name a wrapper carries: `apps` runs an integration action, `files` a file action. */
+function carriedAction(args: Record<string, unknown>): string {
+  const carried = args.tool ?? args.action;
+  if (typeof carried === 'string' && carried.trim()) return carried.trim();
+  if (carried && typeof carried === 'object') {
+    const keys = Object.keys(carried as Record<string, unknown>);
+    if (keys.length === 1) return keys[0] ?? '';
+  }
+  return '';
+}
+
+/*
+ * The steps whose effect Mute can take back, or that change nothing yet: a file put back where it
+ * was, a draft, a schedule paused and resumed, a click on a control whose label names no risk (the
+ * label is read first). Listed one by one on purpose - a step that is not here is judged by its name
+ * and then, if the name says nothing, treated as irreversible.
+ */
+const reversibleSteps = new Set([
+  'move',
+  'rename',
+  'trash',
+  'archive',
+  'copy',
+  'create',
+  'add',
+  'write',
+  'edit',
+  'update',
+  'patch',
+  'set',
+  'pause',
+  'resume',
+  'start',
+  'stop',
+  'install',
+  'enable',
+  'connect',
+  'sync',
+  'import',
+  'download',
+  'fill',
+  'type',
+  'select',
+  'check',
+  'uncheck',
+  'focus',
+  'scroll',
+]);
+
+/*
+ * The steps that name a commitment even when the tool around them is a plain click or a keystroke.
+ * A browser's own vocabulary is in the risk words above ("upload", "submit"); these are the ones
+ * that carry no verb a reader would recognise.
+ */
+const riskySteps = new Set(['evaluate', 'accept_dialog', 'drag', 'press', 'key', 'run', 'execute']);
+
+const leafOf = (carried: string) => carried.replaceAll('_', ' ').toLowerCase().trim();
+
+/* Whether the carried name says it only reads: an integration's GET, a browser's snapshot. */
+function carriedReads(carried: string) {
+  const leaf = leafOf(carried);
+  return lookOnlySteps.has(leaf) || reversibleSteps.has(leaf) || isReadName(carried);
+}
+
+/*
+ * What a step or a control is called, in the words the owner would read: a browser click carries the
+ * label of the control it presses, which is often the only thing that says what the click does.
+ */
+function namedWords(args: Record<string, unknown>) {
+  /*
+   * A recorded control is `{role, name}` and arrives in an array, and a dialog can arrive the same
+   * way. Reading only the string fields dropped them, so a click labelled "Place order" was judged
+   * by the word "click" and passed as preparation (todo-01MAKKX735GDMSZF2EH659EMBQ). The label is
+   * the one thing that says what a click does, so it is read here.
+   */
+  const label = (value: unknown): string[] => {
+    if (typeof value === 'string') return value.trim() ? [value] : [];
+    if (Array.isArray(value)) return value.flatMap(label);
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return [...label(record.name), ...label(record.role)];
+    }
+    return [];
+  };
+  const plain = [args.text, args.script, args.command].filter(
+    (value): value is string => typeof value === 'string' && value.trim().length > 0,
+  );
+  return [...label(args.control), ...label(args.dialog), ...plain].join(' ');
+}
+
+export function irreversibleGate(
+  action: string,
+  args: Record<string, unknown>,
+): GateHit | undefined {
+  if (undoableActions.includes(action)) return undefined;
+  if (isKnownRead(action, args)) return undefined;
+  const carried = carriedAction(args);
+  const named = `${action} ${carried} ${namedWords(args)}`.replace(/\s+/g, ' ').trim();
+  if (riskWords.some(([, pattern]) => pattern.test(named)))
+    return { gate: 'irreversible', reason: `${named} cannot be undone once it runs.` };
+  if (destructiveCommands.test(namedWords(args)))
+    return { gate: 'irreversible', reason: `${named} cannot be undone once it runs.` };
+  if (carried && carriedReads(carried)) return undefined;
+  /*
+   * A click is the one step whose meaning is entirely its label: the risk words above have already
+   * read the label, so a labelled click that named none of them is preparation. A click whose label
+   * nobody recorded is a click nobody can judge, and it falls through to the refusal below.
+   */
+  if (leafOf(carried) === 'click' && namedWords(args).trim()) return undefined;
+  // An integration names its verb in the middle of its name (GMAIL_CREATE_DRAFT), so every word counts.
+  const words = leafOf(carried).split(' ');
+  if (words.some((word) => lookOnlySteps.has(word) || reversibleSteps.has(word))) return undefined;
+  if (words.some((word) => riskySteps.has(word)))
+    return { gate: 'irreversible', reason: `${named} cannot be undone once it runs.` };
+  /*
+   * Mute's own namespace, and the one place this file relies on a convention instead of a list.
+   *
+   * Mute's own actions are written lower_snake at the service layer (`schedule_create`,
+   * `memory_control`, `model_select`) and `NOD_` at the tool layer. An integration's actions are the
+   * vendor's and are UPPER_SNAKE, and they arrive carried inside `apps`, `files` or `browser`, where
+   * the wrapper rule above has already judged them. A name in Mute's own namespace that named an
+   * irreversible act has already been caught by the words: a payment, a bug report and a
+   * destructive command all reach the refusals before this line.
+   *
+   * Read this as "the convention identifies Mute's own actions", NOT as "internal names are
+   * exempt". The exemption is about whose action it is, not about where it runs. A lower_snake name
+   * that named a destructive act is still refused by the words above, and a vendor's action written
+   * in lower_snake and passed at the top level would be misread as Mute's own, which is why an
+   * integration belongs inside `apps` where the wrapper rule judges it by its own name.
+   *
+   * The desktop hand is here for the same reason `computer` is: every step of it already stops for
+   * an explicit card, so a second one would only ask twice.
+   */
+  if (!carried && ownAction(action)) return undefined;
+  // A name of its own that says it changes something Mute can put back (FIXTURE_WRITE, a patch).
+  const ownWords = leafOf(carried || action).split(' ');
+  if (ownWords.some((word) => lookOnlySteps.has(word) || reversibleSteps.has(word)))
+    return undefined;
+  /*
+   * What is left is a top-level action nobody has classified: not Mute's own, not a read, not a name
+   * that says what it does. It is treated as one that cannot be undone, whatever grant covers the
+   * account, because a broad grant answers whether he authorised the work and not whether the work
+   * can be taken back.
+   */
+  return {
+    gate: 'irreversible',
+    reason: `${named || action} is not declared reversible, so it is treated as an action that cannot be undone.`,
+  };
+}
+
+/*
+ * A risky answer is a press, not a word - where there is a button to press.
+ *
+ * A card can be answered by typing, and a typed yes is exactly how a model talks itself past a gate
+ * that was meant to stop it. But a chat on a text channel has no button, and a rule that demanded
+ * one there would not guard the action, it would make it impossible: the owner would have no way to
+ * say yes to the thing he asked for. So the refusal is scoped to the case where a card with answers
+ * was actually put in front of him (`offered`), and a reply is the answer wherever one was not.
+ */
+export function typedAnswerRefused(
+  action: string,
+  args: Record<string, unknown>,
+  answer: { clicked: boolean; offered: boolean },
+): boolean {
+  if (!answer.offered) return false;
+  return !answer.clicked && irreversibleGate(action, args) !== undefined;
 }
 
 export function hardGates(action: string, args: Record<string, unknown>): GateHit[] {

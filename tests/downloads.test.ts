@@ -414,7 +414,7 @@ test(
   'private artifacts survive actor restart and remain owned for downloads and channel delivery',
   { skip: !process.env.TEST_DATABASE_URL },
   async () => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-artifact-store-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-artifact-store-'));
     const schema = 'test_durable_artifacts_' + randomUUID().replaceAll('-', '');
     const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
     await admin.query(`CREATE SCHEMA ${schema}`);
@@ -485,7 +485,7 @@ test(
   'temporary artifacts expire safely across retention, interrupted writes and cleanup restarts',
   { skip: !process.env.TEST_DATABASE_URL, timeout: 30_000 },
   async (t) => {
-    const root = await mkdtemp(join(tmpdir(), 'nod-artifact-lifecycle-'));
+    const root = await mkdtemp(join(tmpdir(), 'mute-artifact-lifecycle-'));
     const schema = 'test_artifact_lifecycle_' + randomUUID().replaceAll('-', '');
     const admin = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL });
     await admin.query(`CREATE SCHEMA ${schema}`);

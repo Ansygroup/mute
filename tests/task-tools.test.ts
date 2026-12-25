@@ -17,6 +17,7 @@ import { createPiAgent } from '../src/providers/pi/index.ts';
 import { createAgentRuntime } from '../src/runtime/index.ts';
 import { ownerContext } from '../src/runtime/prompt.ts';
 import { alwaysTaskTools } from '../src/runtime/tools.ts';
+import { unknownDeclaredTools } from '../src/shared/tool-classification.ts';
 import { fakeComputer, fakeExecution, fakeWorkspace } from './runtime-fixtures.ts';
 import type { ProjectMemoryEntry } from '../src/server/project-memory.ts';
 import {
@@ -178,6 +179,9 @@ async function openedSession(overrides: Partial<RuntimeContext>) {
 
 test('a task with a tool list shows the model only listed and reporting tools', async () => {
   const usual = (await openedSession(syntheticTask())).tools.map((tool) => tool.name);
+  // A name the session really has must never be refused as unknown at task start, so the list a
+  // task may declare has to cover every tool this session opens with.
+  for (const name of usual) assert.deepEqual(unknownDeclaredTools([name]), [], name);
   const listed = usual.find(
     (name) => !name.startsWith('mcp__') && !alwaysTaskTools.includes(name),
   )!;

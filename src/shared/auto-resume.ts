@@ -7,16 +7,22 @@ import type { CallDecision } from './pending-call.ts';
 // The owner is the one who checks what landed.
 
 export type RestartRefusal =
-  'already-resumed' | 'outside-action' | 'call-in-flight' | 'unknown-calls';
+  'already-answered' | 'already-resumed' | 'outside-action' | 'call-in-flight' | 'unknown-calls';
 
 export type RestartDecision =
   { resume: true } | { resume: false; refusal: RestartRefusal; calls: string[] };
 
 export function restartDecision(input: {
+  answered?: boolean;
   resumedAfterRestart: boolean;
   outsideAction: boolean;
   decisions: ReadonlyArray<{ call: { tool: string }; decision: CallDecision }>;
 }): RestartDecision {
+  // A turn whose reply is already committed has answered the owner. Running it again would say the
+  // same thing twice, and telling him it was interrupted would be a lie about a turn that finished
+  // its answer. This is decided before anything else it had in flight, because nothing in flight
+  // can make a second answer right.
+  if (input.answered) return { resume: false, refusal: 'already-answered', calls: [] };
   if (input.resumedAfterRestart) return { resume: false, refusal: 'already-resumed', calls: [] };
   if (input.outsideAction) return { resume: false, refusal: 'outside-action', calls: [] };
   const blocked = input.decisions.filter(

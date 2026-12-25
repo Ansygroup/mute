@@ -204,11 +204,61 @@ export interface ApprovalCard {
   timeZone?: string;
   /** The owner's own sentence that started this work, quoted rather than summarised. */
   quote?: string;
+  /** What the call would carry, so the yes is given to the payload and not to the tool's name. */
+  payload?: string;
+  /** True when the call cannot be undone, so the card says so and only then. */
+  irreversible?: boolean;
+}
+
+/*
+ * The arguments that say what a call would do, for the card.
+ *
+ * The store binds a yes to the arguments' digest, and a digest is not something the owner can read:
+ * a card that named only the tool and the target asked him to approve the word "send_message"
+ * without the message. These are the fields that carry the content of an action, most specific
+ * first; the first one present is shown, on one line, cut at a word the way a quoted sentence is.
+ */
+const payloadKeys = [
+  'text',
+  'body',
+  'message',
+  'content',
+  'command',
+  'path',
+  'url',
+  'title',
+  'query',
+] as const;
+
+export function cardPayload(args: Record<string, unknown> | undefined): string | undefined {
+  return findPayload(args, 0);
+}
+
+/*
+ * The same search inside a nested step: a desktop act carries the words it types under its one
+ * action key, `{action:{type:{ref,text}}}`, so a card that only looked at the top level would say
+ * "type on your screen" without saying what.
+ */
+function findPayload(value: unknown, depth: number): string | undefined {
+  if (!value || typeof value !== 'object' || depth > 3) return undefined;
+  const record = value as Record<string, unknown>;
+  for (const key of payloadKeys) {
+    const found = record[key];
+    if (typeof found === 'string' && found.trim()) return `${key}: ${clip(found)}`;
+  }
+  for (const child of Object.values(record)) {
+    if (child && typeof child === 'object' && !Array.isArray(child)) {
+      const found = findPayload(child, depth + 1);
+      if (found) return found;
+    }
+  }
+  return undefined;
 }
 
 /*
  * What the owner reads on the card. He answers from this alone, so it says the tool, what it would
- * act on, and when the offer ends, in words. No ids: an id he cannot judge is not a question.
+ * act on, what it would carry, and when the offer ends, in words. No ids: an id he cannot judge is
+ * not a question.
  */
 export function approvalCardText(card: ApprovalCard): string {
   const until = new Intl.DateTimeFormat('en-GB', {
@@ -218,7 +268,11 @@ export function approvalCardText(card: ApprovalCard): string {
     hour12: false,
   }).format(new Date(card.expiresAt));
   const asked = card.quote ? ` You asked: "${clip(card.quote)}" Is this inside that?` : '';
-  return `Mute wants to use ${card.tool} on ${card.target}.${asked} It can do that until ${until}. If you refuse, nothing runs.`;
+  const payload = card.payload ? ` It would carry ${card.payload}.` : '';
+  // Said once, on the cards that earn it: a warning on every card is decoration, and decoration is
+  // what people learn to click through.
+  const undone = card.irreversible ? ' This cannot be undone.' : '';
+  return `Mute wants to use ${card.tool} on ${card.target}.${payload}${undone}${asked} It can do that until ${until}. If you refuse, nothing runs.`;
 }
 
 /*

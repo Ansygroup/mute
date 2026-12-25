@@ -57,8 +57,18 @@ for (const file of await files(sourceRoot)) {
         // other, and this map enforces that by leaving each one out of the other's list.
         // The frame is inside this rule, not outside it; the map simply had no entry for
         // the layer the frame occupies.
+        //
+        // Above both browser layers sits one composition root, src/host, and it is the
+        // only code that knows them both. The invariant does not bend for it: the frame
+        // and web still do not know about each other, and neither may import host, which
+        // this map enforces by leaving host out of each of their lists. Host decides
+        // which layer draws inside which and starts what, and it holds no state, no
+        // helpers and no second file. A composition root that knows both and is known by
+        // neither keeps the boundary; anything more would be a third layer, and that is
+        // a change to this map rather than an addition to it.
         const allowed = {
           web: ['web', 'shared'],
+          host: ['host', 'web', 'frame', 'shared'],
           frame: ['frame', 'shared'],
           shared: ['shared'],
           ports: ['ports', 'shared'],

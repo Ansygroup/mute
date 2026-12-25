@@ -5,6 +5,10 @@ import { alternativeModel } from '../src/server/composition.ts';
 type Effort = 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 
 const choice = (id: string, name = id) => ({ id, name, efforts: ['medium'] as Effort[] });
+// The two shapes the rest of the product already refuses as a stand-in: a model with no effort
+// Levels, and one that only speaks audio.
+const noEfforts = (id: string, name = id) => ({ ...choice(id, name), efforts: [] as Effort[] });
+const audioOnly = (id: string, name = id) => ({ ...choice(id, name), audio: true });
 const connection = (id: string, provider: string, models: ReturnType<typeof choice>[]) => ({
   id,
   provider,
@@ -49,6 +53,31 @@ test('alternative model: with no backups it keeps the first other connection', (
   const picked = alternativeModel(adapter([google, groq, openai], current));
   assert.equal(picked?.connectionId, 'c-groq');
   assert.equal(picked?.modelId, 'qwen/qwen3.8-27b');
+});
+
+test('alternative model: a connection that only speaks audio is never offered', () => {
+  // The Models page leaves a speech-only provider out of the pickable list
+  // (src/web/components/models.tsx:560), so the chat box's notice must not offer one either: a
+  // Person could pick it and get no answer back.
+  const voice = connection('c-voice', 'elevenlabs', [noEfforts('eleven-v3', 'Eleven v3')]);
+  assert.equal(alternativeModel(adapter([google, voice], current)), undefined);
+});
+
+test('alternative model: a model that cannot answer text is skipped for one that can', () => {
+  const silent = connection('c-silent', 'groq', [noEfforts('no-efforts', 'No efforts')]);
+  const speech = connection('c-speech', 'openai', [audioOnly('gpt-audio-1.5', 'GPT Audio 1.5')]);
+  const picked = alternativeModel(adapter([google, silent, speech, openai], current));
+  assert.equal(picked?.connectionId, 'c-openai');
+});
+
+test('alternative model: a chosen backup that cannot answer text is passed over', () => {
+  // usableBackups refuses an audio-only choice (src/server/models.ts), so the notice must not
+  // Recommend the same choice the chain would skip.
+  const speech = connection('c-speech', 'openai', [audioOnly('gpt-audio-1.5', 'GPT Audio 1.5')]);
+  const picked = alternativeModel(
+    adapter([google, speech, groq], current, [pick('c-speech', 'gpt-audio-1.5')]),
+  );
+  assert.equal(picked?.connectionId, 'c-groq');
 });
 
 test('alternative model: a backup that is the current model, or is down, is skipped', () => {

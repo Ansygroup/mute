@@ -66,3 +66,50 @@ export function selfDriveRefusal(section: string | null | undefined): string {
     return `${label} is one of the three surfaces Mute never changes (Rules, Computer use, Privacy & data), so this step did not run. Mute can show it to the owner and leaves it alone.`;
   return `${label} is not a settings section Mute drives, so this step did not run.`;
 }
+
+/**
+ * The controls inside those three surfaces that change something, by the name they carry in the
+ * window's tree. The belt beside the section gate: the section comes from the page and a client can
+ * lie about it, while this name comes from the tree the driver is about to press.
+ *
+ * Its limit, which the next person adding a control to this page needs: a rename or a translation
+ * silently drops the guard, and nothing fails when it does. A control added to Rules, Computer use
+ * or Privacy & data that changes something belongs in this list in the same change. The navigation
+ * buttons are deliberately absent: showing a refused section to the owner is allowed, and only
+ * changing one is not.
+ */
+export const selfDriveRefusedControls = [
+  'Remove all data',
+  'Share usage data',
+  'Share conversation traces',
+  'Local file access',
+  'Add rule',
+  'Revoke',
+] as const;
+
+/** The refused control this name is, or null when it names none. */
+export function selfDriveRefusedControl(name: string): string | null {
+  const wanted = name.trim();
+  return (selfDriveRefusedControls as readonly string[]).find((label) => label === wanted) ?? null;
+}
+
+/** Why a step on one of those controls did not run, in the words the person watching reads. */
+export function selfDriveControlRefusal(name: string): string {
+  return `“${name.trim()}” is one of the controls Mute never presses in its own settings (Rules, Computer use, Privacy & data), so this step did not run. Mute can show the owner the page and leaves the control to them.`;
+}
+
+/**
+ * How long a driven step keeps Mute counted as being inside its own window.
+ *
+ * It is a heuristic, not a timeout, and it fails in both directions. Too short and the page's
+ * controls come back while Mute is still working, which leaves only the named-control refusal
+ * between it and a refused surface. Too long and the owner is locked out of Rules, Computer use and
+ * Privacy & data for that long after Mute's last step. Thirty seconds is chosen to be longer than
+ * the gap between steps in ordinary work and shorter than anyone would wait before wondering.
+ */
+export const selfDriveLeaseMs = 30_000;
+
+/** Whether a step Mute drove at `actedAt` still counts as being in the window at `now`. */
+export function selfDriveDriving(actedAt: number, now = Date.now()) {
+  return actedAt > 0 && now - actedAt < selfDriveLeaseMs;
+}

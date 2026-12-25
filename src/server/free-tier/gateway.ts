@@ -24,6 +24,8 @@ import {
   type RouterState,
 } from './router.ts';
 import { chainForDifficulty, freeTierChain } from './providers.ts';
+import { roadBudget } from './budget.ts';
+import type { LocalModelStatus } from '../../ports/local-model.ts';
 import { newestAsk } from './ask-text.ts';
 import { reviewAnswerBody } from '../reply-review.ts';
 import { journalRequest, journalRouting } from '../request-journal.ts';
@@ -733,6 +735,12 @@ export function registerFreeTierGateway(
      * Seventy-two seconds before the owner is told anything; this stops the walk and answers.
      */
     requestBudgetMs?: number;
+    /**
+     * The model Mute installs and runs itself, as the diagnostics read it. The type is the
+     * provider's own rather than a copy of its shape: two declarations of one callback is how the
+     * gateway and the install drift apart, and the compiler cannot see the drift until they do.
+     */
+    localModel?: () => LocalModelStatus;
   } = {},
 ): FreeTierGateway {
   const chain = options.chain ?? freeTierChain;
@@ -1004,12 +1012,6 @@ export function registerFreeTierGateway(
     let cooledWaitTaken = false;
     hopStats.requests++;
     for (;;) {
-      if (Date.now() - requestStartedAt > requestBudgetMs) {
-        console.warn(
-          `[free-tier] request budget ${requestBudgetMs}ms spent; tried: ${attempted.join(', ') || 'none'}`,
-        );
-        return reply.code(503).type('application/json').send(coolingBody(1));
-      }
       const ownerContent =
         typeof body.has_owner_content === 'boolean'
           ? body.has_owner_content
@@ -1019,6 +1021,16 @@ export function registerFreeTierGateway(
       // Most two roads. Measured 2026-12-14: one client request asked pollinations twice, eight
       // Seconds apart, and got a network failure both times; the second ask bought nothing.
       const untried = fitting.filter((provider) => !attempted.includes(provider.name));
+      // Picked once here, because the road decides the budget as well as the route: a model on this
+      // computer is not a provider being called out to, and its work is measured in minutes.
+      let route = pickRoute(untried, state, Date.now(), pickOptions);
+      const budgetMs = roadBudget(route?.provider, requestBudgetMs);
+      if (Date.now() - requestStartedAt > budgetMs) {
+        console.warn(
+          `[free-tier] request budget ${budgetMs}ms spent; tried: ${attempted.join(', ') || 'none'}`,
+        );
+        return reply.code(503).type('application/json').send(coolingBody(1));
+      }
       if (untried.length === 0 || attempted.length >= maxProvidersPerRequest) {
         const soonest = soonestAvailable(fitting, state, Date.now());
         const coolingFor = soonest !== undefined && soonest > Date.now() ? soonest - Date.now() : 0;
@@ -1047,7 +1059,6 @@ export function registerFreeTierGateway(
           return reply.code(503).type('application/json').send(noRouteBody());
         return reply.code(503).type('application/json').send(triedBody(attempted, coolingFor));
       }
-      let route = pickRoute(untried, state, Date.now(), pickOptions);
       // A personal proxy answering is a fact about the turn, so it is named in the log every time:
       // The share of replies served from a proxy rather than an official free tier is otherwise
       // Invisible.
@@ -1409,6 +1420,9 @@ export function registerFreeTierGateway(
     });
     return {
       providers: rows,
+      // What Mute installed for itself, when it did: the road above says whether it answers, and
+      // this says why it does not.
+      localModel: options.localModel?.() ?? null,
       counts: rows.reduce<Record<string, number>>((totals, row) => {
         totals[row.health] = (totals[row.health] ?? 0) + 1;
         return totals;

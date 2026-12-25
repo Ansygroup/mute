@@ -97,17 +97,20 @@ export async function connectFlatpakPortal() {
   };
 }
 
-/** Mute's own flatpak id, which does not exist yet. */
-export const MUTE_FLATPAK_ID = 'io.mute.Mute';
+/** Mute's own flatpak id, the one every artifact here carries. */
+// The id every artifact this repository builds actually carries: desktop/flatpak/io.mute.mute.desktop,
+// its metainfo, and the login item. With the wrong case here, flatpakUpdatesEnabled() compared
+// FLATPAK_ID against an id nothing ships and could never turn on.
+export const MUTE_FLATPAK_ID = 'io.mute.mute';
 
 /**
  * Whether the flatpak update path may run at all.
  *
- * It used to run whenever the app was packaged as upstream's flatpak, `io.mute.mute`, and then
- * reinstalled that id from whichever remote serves it, which is another project's build. Mute
- * publishes no flatpak of its own yet, so the path stays off until it does: the app runs, and it
- * never replaces itself with something else. Both conditions have to hold, so turning the id on
- * without turning the switch on still does nothing.
+ * Two conditions, and both have to hold: the app is running as Mute's own flatpak, and the switch is
+ * on. The switch is off unless someone sets it, so a build that ships without it never replaces
+ * itself. The id is the one every artifact here carries - `desktop/flatpak/io.mute.mute.yml`, its
+ * metainfo, the login item - so the comparison can match at all; before this the constant held a
+ * differently-cased id that nothing ships, and the path could not turn on.
  */
 export function flatpakUpdatesEnabled(env = process.env) {
   return env.FLATPAK_ID === MUTE_FLATPAK_ID && env.MUTE_FLATPAK_UPDATES === 'on';

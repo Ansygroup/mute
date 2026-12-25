@@ -40,7 +40,7 @@ const tasks = [
 ];
 
 test('the orchestrator stays off unless the deployment turns it on', async () => {
-  const runRoot = await mkdtemp(join(tmpdir(), 'nod-orch-off-'));
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-off-'));
   await assert.rejects(
     () =>
       runOrchestrated({
@@ -49,7 +49,12 @@ test('the orchestrator stays off unless the deployment turns it on', async () =>
         runRoot,
         lanes: freeLanes,
         enqueue: async () => 'never',
-        awaitTurn: async () => ({ promptTokens: 0, completionTokens: 0, text: '' }),
+        awaitTurn: async () => ({
+          status: 'succeeded',
+          promptTokens: 0,
+          completionTokens: 0,
+          text: '',
+        }),
         env: {},
       }),
     /set MUTE_ORCHESTRATOR=on/,
@@ -57,7 +62,7 @@ test('the orchestrator stays off unless the deployment turns it on', async () =>
 });
 
 test('a worker is a turn: it is enqueued with its own source id and its answer is the report', async (t) => {
-  const runRoot = await mkdtemp(join(tmpdir(), 'nod-orch-wire-'));
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-wire-'));
   t.after(() => rm(runRoot, { recursive: true, force: true }));
   const enqueued: Array<{ task: string; attempt: number; sourceId: string }> = [];
   const result = await runOrchestrated({
@@ -70,6 +75,7 @@ test('a worker is a turn: it is enqueued with its own source id and its answer i
       return `turn-${task.id}`;
     },
     awaitTurn: async (turnId) => ({
+      status: 'succeeded',
       promptTokens: 100,
       completionTokens: 50,
       text: `${turnId} answered`,
@@ -87,7 +93,7 @@ test('a worker is a turn: it is enqueued with its own source id and its answer i
 });
 
 test('a run that has spent its ceiling enqueues no further turn', async (t) => {
-  const runRoot = await mkdtemp(join(tmpdir(), 'nod-orch-budget-'));
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-budget-'));
   t.after(() => rm(runRoot, { recursive: true, force: true }));
   const many = Array.from({ length: 5 }, (_, index) => ({
     id: `task-${index + 1}`,
@@ -104,7 +110,12 @@ test('a run that has spent its ceiling enqueues no further turn', async (t) => {
       enqueued.push(task.id);
       return `turn-${task.id}`;
     },
-    awaitTurn: async () => ({ promptTokens: 800, completionTokens: 400, text: 'spent it' }),
+    awaitTurn: async () => ({
+      status: 'succeeded',
+      promptTokens: 800,
+      completionTokens: 400,
+      text: 'spent it',
+    }),
     env: { MUTE_ORCHESTRATOR: 'on', MUTE_ORCHESTRATOR_TOKENS: '1000' },
   });
   // Three workers hold the slots and each spends 1,200 of a 1,000-token ceiling, so the two that
@@ -130,10 +141,46 @@ test('a finished turn reports what it said and what it spent', async () => {
     new AbortController().signal,
   );
   assert.deepEqual(outcome, {
+    status: 'succeeded',
     text: 'done',
     promptTokens: 900,
     completionTokens: 100,
   });
+});
+
+test('a turn that ended failed reports the status it ended on, not only what it said', async () => {
+  const outcome = await awaitWorkerTurn(
+    poolAnswering([
+      { status: 'failed', prompt_tokens: 300, completion_tokens: 40, text: 'I could not open it.' },
+    ]),
+    'turn-failed',
+    new AbortController().signal,
+  );
+  assert.equal(outcome.status, 'failed');
+  assert.equal(outcome.text, 'I could not open it.');
+});
+
+test('a worker whose turn ended failed is reported failed, not done', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'mute-orch-failed-'));
+  t.after(() => rm(runRoot, { recursive: true, force: true }));
+  const result = await runOrchestrated({
+    runId: 'run-failed',
+    tasks: [tasks[0]!],
+    runRoot,
+    lanes: freeLanes,
+    enqueue: async (task) => `turn-${task.id}`,
+    awaitTurn: async () => ({
+      status: 'failed',
+      promptTokens: 10,
+      completionTokens: 5,
+      text: 'I could not open it.',
+    }),
+    env: { MUTE_ORCHESTRATOR: 'on' },
+  });
+  assert.equal(result.reports[0]!.status, 'failed');
+  assert.match(result.reports[0]!.reason ?? '', /ended failed/);
+  assert.equal(result.totals.done, 0);
+  assert.equal(result.totals.failed, 1);
 });
 
 test('a turn whose provider reported no usage is reported as unmeasured, not as free', async () => {
@@ -172,17 +219,28 @@ test('a turn that is stopped while running stops the watch', async () => {
   await assert.rejects(() => watching, /was stopped while it was running/);
 });
 
-test('a worker turn is asked as an ordinary task turn, named after the worker', async () => {
+test('a worker turn is asked as an ordinary task turn, in a session of its own', async () => {
   const seen: Array<[string, unknown]> = [];
-  const id = await enqueueWorkerTurn('do the thing', 'orchestrator:run-1:t1:1', async (p, o) => {
-    seen.push([p, o]);
-    return 'turn-9';
-  });
+  const id = await enqueueWorkerTurn(
+    'do the thing',
+    'orchestrator:run-1:t1:1',
+    '3f0a1c62-9d3e-4f6f-8d8f-2b1c4e5a6b70',
+    async (p, o) => {
+      seen.push([p, o]);
+      return 'turn-9';
+    },
+  );
   assert.equal(id, 'turn-9');
   assert.deepEqual(seen, [
     [
       'do the thing',
-      { source: 'task', sourceId: 'orchestrator:run-1:t1:1', channel: 'task', background: true },
+      {
+        source: 'task',
+        sourceId: 'orchestrator:run-1:t1:1',
+        sessionId: '3f0a1c62-9d3e-4f6f-8d8f-2b1c4e5a6b70',
+        channel: 'task',
+        background: true,
+      },
     ],
   ]);
 });
@@ -191,11 +249,24 @@ test('a worker turn without a source id of its own is refused before it is enque
   let called = false;
   await assert.rejects(
     () =>
-      enqueueWorkerTurn('x', '   ', async () => {
+      enqueueWorkerTurn('x', '   ', '3f0a1c62-9d3e-4f6f-8d8f-2b1c4e5a6b70', async () => {
         called = true;
         return 'never';
       }),
     /needs a source id of its own/,
+  );
+  assert.equal(called, false);
+});
+
+test('a worker turn without a session of its own is refused before it is enqueued', async () => {
+  let called = false;
+  await assert.rejects(
+    () =>
+      enqueueWorkerTurn('x', 'orchestrator:run-1:t1:1', '  ', async () => {
+        called = true;
+        return 'never';
+      }),
+    /needs a session of its own/,
   );
   assert.equal(called, false);
 });

@@ -112,7 +112,7 @@ test(
         `<body><script>const messages=[],blocked=new Set();addEventListener('message',event=>{if(typeof event.data!=='string')return;messages.push(event.data);document.body.dataset.messages=JSON.stringify(messages);const index=[...document.querySelectorAll('iframe')].findIndex(frame=>frame.contentWindow===event.source);if(index<0)return;if(event.data==='mute:leave'){blocked.add(index);document.body.dataset.navigationBlocked=JSON.stringify([...blocked].sort((a,b)=>a-b))}if(event.data==='mute:close')document.body.dataset.closed='yes'});addEventListener('load',()=>{document.querySelectorAll('iframe')[${attempts.length + 1}].contentWindow[0].location=${target}})</script>${previews.join('')}</body>`,
       );
     });
-    const profile = await mkdtemp(join(tmpdir(), 'nod-preview-browser-'));
+    const profile = await mkdtemp(join(tmpdir(), 'mute-preview-browser-'));
     const computer = createAgentBrowserComputer({
       dataRoot: profile,
       browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
@@ -447,7 +447,7 @@ test('connection navigation permits secure providers and same-origin app consent
   const bridge = `http://127.0.0.1:54321/${'a'.repeat(43)}`;
   assert.equal(connectionUrl(bridge, origin), bridge);
   for (const hosted of [
-    `https://nod.example.test/api/apps/connect/${'b'.repeat(43)}`,
+    `https://mute.example.test/api/apps/connect/${'b'.repeat(43)}`,
     `${origin}/api/apps/connect/${'b'.repeat(43)}`,
   ]) {
     assert.equal(connectionUrl(hosted, origin), hosted);

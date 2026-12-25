@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { currentRef, noRefMemory, rememberRefs, type RefMemory } from './ref-identity.ts';
 import {
   cp,
   mkdir,
@@ -88,6 +89,8 @@ interface BrowserState {
   secrets: Set<string>;
   refs: Map<string, BrowserControl>;
   refVersions: Map<string, number>;
+  /** What each id handed to the model pointed at, so it survives a re-read. */
+  refMemory: RefMemory;
   typed?: { value: string; origin: string; field: number; fresh: boolean; at: number };
   accounts?: { value: string; origin: string; at: number }[];
   pageSize?: [number, number];
@@ -454,6 +457,7 @@ export function createAgentBrowserComputer(options: {
         secrets: new Set(),
         refs: new Map(),
         refVersions: new Map(),
+        refMemory: noRefMemory(),
         uploads: new Set(),
         seenTabs: new Set(),
         started: false,
@@ -563,6 +567,12 @@ export function createAgentBrowserComputer(options: {
 
   const referenceOf = (value: string | undefined) =>
     /^@?(?:ref=)?(e\d+)$/.exec(value?.trim() ?? '')?.[1];
+
+  /** The selector as the driver should hear it now: an old id follows to the current ref. */
+  const followRef = (state: BrowserState, selector: string) => {
+    const ref = referenceOf(selector);
+    return ref ? selector.replace(ref, currentRef(state.refMemory, ref)) : selector;
+  };
 
   async function shutDown(state: BrowserState) {
     const socket = state.socket ?? (await daemonSocket(state).catch(() => undefined));
@@ -684,7 +694,50 @@ export function createAgentBrowserComputer(options: {
     }
   }
 
+  /**
+   * The browser process holding a profile, named by the profile's own SingletonLock.
+   *
+   * Killing the daemon's group does not reach it: the daemon is one pid from the socket's pid file,
+   * and the browser is a separate process. When the close command fails, nothing else on the kill
+   * path names the browser, so it survives its own quit and the next open finds a live process on
+   * the profile. The lock file is the only record of its pid, and until now only the owner restart
+   * read it.
+   */
+  async function profileBrowser(profile: string) {
+    const lock = /^(.+)-(\d+)$/.exec(
+      await readlink(resolve(profile, 'SingletonLock')).catch(() => ''),
+    );
+    const pid = Number(lock?.[2]);
+    if (lock?.[1] !== hostname() || !(await owned(pid, 'cmdline', `--user-data-dir=${profile}\0`)))
+      return undefined;
+    return pid;
+  }
+
+  /** The live processes whose process group is one of these pids. */
+  async function groupMembers(pids: number[]) {
+    if (process.platform !== 'linux') return [];
+    const found: number[] = [];
+    for (const entry of await readdir('/proc').catch(() => [])) {
+      if (!/^\d+$/.test(entry)) continue;
+      const stat = await readFile(`/proc/${entry}/stat`, 'utf8').catch(() => '');
+      // Field 5 is the process group. comm can hold spaces and parentheses, so count from its end.
+      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+      if (pids.includes(Number(fields[2]))) found.push(Number(entry));
+    }
+    return found;
+  }
+
   async function killGroups(pids: number[]) {
+    // Children first. A child killed after its parent is orphaned and becomes a zombie that no one
+    // reaps, and a zombie answers kill(pid, 0) for as long as it sits there, so "the group is gone"
+    // is only true when the parent was still alive to reap what it started. Killing the group in one
+    // signal does the leader first and leaves exactly that zombie behind.
+    for (let waited = 0; waited < 5000; waited += 50) {
+      const children = (await groupMembers(pids)).filter((pid) => !pids.includes(pid));
+      if (!children.length) break;
+      for (const pid of children) signalProcess(pid, 'SIGKILL');
+      await delay(50);
+    }
     for (const pid of pids) {
       signalProcess(-pid, 'SIGKILL');
       signalProcess(pid, 'SIGKILL');
@@ -711,6 +764,10 @@ export function createAgentBrowserComputer(options: {
       (entry) => entry !== state && entry.scope === state.scope && !entry.closed,
     );
     if (shared) return;
+    // The daemon's group is gone, but the browser it started may not have been in it. Kill it by
+    // the pid its profile names, or the next open attaches to a process that never quit.
+    const browser = await profileBrowser(profileOf(state.scope));
+    if (browser) await killGroups([browser]);
     // The profile stays on disk; only the browser process goes.
     await run(
       executable,
@@ -1359,6 +1416,20 @@ export function createAgentBrowserComputer(options: {
       state.refs.delete(String(ref));
       state.refVersions.delete(String(ref));
     }
+    const named = Object.entries(incoming).flatMap(([ref, control]) => {
+      if (!control || typeof control !== 'object') return [];
+      const value = control as { role?: unknown; name?: unknown };
+      return [
+        [
+          ref,
+          {
+            role: String(value.role ?? ''),
+            name: redactBrowserText(String(value.name ?? ''), state.secrets).slice(0, 300),
+          },
+        ] as [string, { role: string; name: string }],
+      ];
+    });
+    state.refMemory = rememberRefs(state.refMemory, named);
     for (const [ref, control] of Object.entries(incoming))
       if (control && typeof control === 'object') {
         if (!state.refVersions.has(ref)) state.refVersions.set(ref, ++refSequence);
@@ -1430,7 +1501,16 @@ export function createAgentBrowserComputer(options: {
     signal?: AbortSignal,
   ) {
     const target = points ?? (await liveTarget(state, input, signal));
-    const event = liveEventFromAction(input, target);
+    // The id the model acted on, when the step named one: the live screen shows it, so the
+    // person watching sees the same element the model saw rather than a bare pointer.
+    const ref = input.selector ? referenceOf(input.selector) : undefined;
+    const control = ref ? state.refs.get(ref) : undefined;
+    const event = liveEventFromAction(
+      input,
+      target,
+      Date.now(),
+      ref && control ? { ref, role: control.role, name: control.name } : undefined,
+    );
     if (event) live.publish(state.id, event);
   }
 
@@ -1514,6 +1594,14 @@ export function createAgentBrowserComputer(options: {
       await closeBrowser(id, dead);
     if (input.action !== 'open') await reopen(id, signal);
     const state = stateFor(id);
+    // A step may name an id from an earlier snapshot. The element keeps its meaning across a
+    // re-read, so the step is rewritten to the ref that holds that element now; if the element
+    // is gone, the rewrite changes nothing and the existing refusal names the change.
+    input = {
+      ...input,
+      ...(input.selector ? { selector: followRef(state, input.selector) } : {}),
+      ...(input.targetSelector ? { targetSelector: followRef(state, input.targetSelector) } : {}),
+    };
     if (input.action !== 'open' && !state.started) {
       const saved = await screens.load(id);
       if (saved?.navigationFailed) state.saved = saved;
@@ -1640,6 +1728,7 @@ export function createAgentBrowserComputer(options: {
         }
         if (live.watching(state.id)) await announce(state, input, gesture?.points, signal);
         if (input.action === 'click') {
+          await guardClickAmounts(state, input, signal);
           if (gesture) await movePointer(state, gesture, signal);
           else
             await command(
@@ -2206,6 +2295,45 @@ export function createAgentBrowserComputer(options: {
       amounts.set(amount, (amounts.get(amount) ?? 0) + 1);
     }
     return amounts;
+  }
+
+  /*
+   * The click that pays.
+   *
+   * The fill path compares the page's totals before it types. A click that submits afterwards is a
+   * second route to the same payment and had no comparison at all: the card could be approved at one
+   * total, the page could navigate to a review step showing another, and Place order submitted it.
+   * This compares the page's totals now against the approved set.
+   *
+   * Amounts only, and deliberately not the document: after a fill the approved document is gone, so a
+   * document check here would refuse every checkout that navigated to its review step - a guard that
+   * breaks the thing it protects. The totals are what the owner agreed to, so the totals are what
+   * this compares.
+   */
+  async function guardClickAmounts(
+    state: BrowserState,
+    input: BrowserAction,
+    signal?: AbortSignal,
+  ) {
+    const approved = state.checkoutAmounts;
+    if (!approved) return;
+    const target = input.selector ? { selector: input.selector } : { focused: false };
+    const submits = await submissionOf(state, target, false).catch(() => 'unknown' as const);
+    if (!submits) return;
+    // No devtools, no totals, and this click pays: that is an unreadable page, not a free pass.
+    const devtools = await inspector(state, signal).catch(() => undefined);
+    if (!devtools) throw new BrowserActionError('browser_card_unread');
+    try {
+      const current = await pageAmounts(devtools);
+      // A page with no total it can show is not a page this can agree about, and the click is the
+      // moment the money moves.
+      if (!current.size) throw new BrowserActionError('browser_card_unread');
+      for (const [amount, count] of current)
+        if (count > (approved.amounts.get(amount) ?? 0))
+          throw new BrowserActionError('browser_card_total');
+    } finally {
+      devtools.close();
+    }
   }
 
   async function cardDestinations(

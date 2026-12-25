@@ -93,3 +93,55 @@ export const webTools: ReadonlySet<string> = classified('web');
 export const delimitedTools: ReadonlySet<string> = classified('delimited');
 export const browserTools: ReadonlySet<string> = classified('browser');
 export const parallelTools: ReadonlySet<string> = classified('parallel');
+
+// A task's tool list is the only thing that decides what it can call, so a name in it that matches
+// no tool leaves the task with its reporting tools alone and no network, and nothing says why.
+const mcpEntry = /^mcp__[a-z\d]+(?:_[a-z\d]+)*(?:__[a-z\d]+(?:_[a-z\d]+)*)?$/;
+// The old product name, still declared by skill files that predate the rename.
+const legacyToolNames = new Set(['nod']);
+
+/**
+ * The workspace tools every session has from the coding agent: a shell, reads, writes and edits.
+ * A task names them in its tool list like any other tool, so they belong in the set it may declare.
+ */
+export const workspaceToolNames: ReadonlySet<string> = new Set([
+  'read',
+  'write',
+  'edit',
+  'bash',
+  'find',
+  'ls',
+  'grep',
+]);
+
+const normalizeToolName = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z\d]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+/** Declared names that match no tool, an MCP server namespace, or a name the agent can call. */
+export function unknownDeclaredTools(names: readonly string[]): string[] {
+  return names.filter(
+    (name) =>
+      !(name in toolClassifications) &&
+      !workspaceToolNames.has(name) &&
+      !legacyToolNames.has(name) &&
+      !mcpEntry.test(name),
+  );
+}
+
+/** The declared tools a misspelled name was most likely meant to be, nearest spelling first. */
+export function nearestToolNames(name: string, limit = 3): string[] {
+  const wanted = normalizeToolName(name);
+  if (!wanted) return [];
+  const known = [...Object.keys(toolClassifications), ...workspaceToolNames];
+  const exact = known.filter((knownName) => normalizeToolName(knownName) === wanted);
+  if (exact.length) return exact.slice(0, limit);
+  return known
+    .filter((knownName) => {
+      const candidate = normalizeToolName(knownName);
+      return candidate.startsWith(wanted) || wanted.startsWith(candidate);
+    })
+    .slice(0, limit);
+}

@@ -24,3 +24,6 @@ coverage/
 # Built by desktop/scripts/build-engine.mjs at packaging time.
 src/server/index.bundle.mjs
 src/server/index.bundle.mjs.map
+
+# The sandbox helper a person copies in to run the checks; never part of the tree.
+sandbox-check.sh

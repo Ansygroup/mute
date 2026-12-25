@@ -1,0 +1,56 @@
+name: gates
+
+# The evidence gate: scripts/pr-evidence.ts reads the pull request body and refuses a change whose
+# claims have no evidence under them. It is a gate and nothing else, so it is cheap: one checkout,
+# one node, no install, about nine seconds.
+#
+# It has its own workflow because of `edited`. A body edit can add the evidence the gate asks for,
+# so the gate has to re-run on one, and a job cannot have its own trigger, so inside `check` that
+# meant the whole suite ran again for those nine seconds. Measured 2026-12-23 between 13:59 and
+# 14:26: two of the 31 check runs were a second run of a commit that was already running, each
+# paying 14 job entries. `check` no longer listens for `edited`; this does.
+#
+# There is no `paths:` filter here any more, for the same reason there is none in `check.yml`: a
+# filter at this level does not skip the job, it removes the workflow, so a gate a ruleset has to
+# require would never report on a docs-only pull request and that pull request could never merge.
+# The rule the filter expressed lives in `scripts/ci-code-scope.mjs`, which decides here whether
+# the evidence step runs. A docs-only change still passes without being asked for a Verification
+# line, exactly as the filter made it pass, and the `gates` check now reports either way.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+# A newer event on the same pull request supersedes the older one: the body it reads is the same
+# body either way, so the last event wins and the earlier run is pointless.
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Two commits, not one: the selector diffs the pull request's base against its head. A
+          # docs-only change pays for this clone too, and that is the price of the check reporting
+          # on it at all.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+      - name: Decide whether this change is code
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/ci-code-scope.mjs "$BASE"
+      - name: Refuse a change whose claims have no evidence under them
+        if: steps.scope.outputs.code == 'true'
+        run: node --experimental-transform-types scripts/pr-evidence.ts
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}

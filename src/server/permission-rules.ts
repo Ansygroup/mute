@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { pool } from './db.ts';
 import { ownerId } from './config.ts';
 import { moneyGate, privacyGate } from './gates.ts';
+import { commandActions } from '../shared/permission-rules.ts';
 import type { PermissionRule, PermissionRuleEffect } from '../shared/permission-rules.ts';
 
 export interface ActivePermissionRule {
@@ -86,7 +87,15 @@ export function matchPermissionRule(
 ): ActivePermissionRule | undefined {
   const matches = rules.filter(
     (rule) =>
-      (rule.action === 'any' || rule.action === action) && qualifierMatches(rule.qualifier, args),
+      (rule.action === 'any' || rule.action === action) &&
+      qualifierMatches(rule.qualifier, args) &&
+      /*
+       * An allow rule with no qualifier names no command, so on a call that carries one it is a yes
+       * to the tool's name and not to what would run: `rm -rf ~/Documents` would ride on a rule the
+       * owner saved for `git status`. An ask rule keeps matching, because asking is never the
+       * unsafe direction.
+       */
+      !(rule.effect === 'allow' && !rule.qualifier && typeof args.command === 'string'),
   );
   const ask = matches.find((rule) => rule.effect === 'ask');
   if (ask) return ask;
@@ -149,8 +158,28 @@ export const createRuleSchema = z.object({
   expiresAt: z.string().trim().max(60).optional().nullable(),
 });
 
+/*
+ * An allow rule for a workspace command that names no command would allow every command of that
+ * action, including a delete, so it is refused when it is saved rather than left to do nothing when
+ * it is matched. An ask rule needs no command: asking about every command is the safe side.
+ */
+export function allowRuleNamesNoCommand(rule: {
+  effect: PermissionRuleEffect;
+  action: string;
+  qualifier: string;
+}): boolean {
+  return rule.effect === 'allow' && rule.action === commandActions[0] && !rule.qualifier;
+}
+
 export async function createPermissionRule(input: unknown): Promise<PermissionRule> {
   const parsed = createRuleSchema.parse(input ?? {});
+  if (allowRuleNamesNoCommand(parsed))
+    throw Object.assign(
+      new Error(
+        'An allow rule for a workspace command needs the exact command; without one it would allow every command, including a delete.',
+      ),
+      { statusCode: 400 },
+    );
   const expiresAt = parsed.expiresAt ? new Date(parsed.expiresAt) : null;
   if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt.getTime() <= Date.now()))
     throw Object.assign(new Error('The expiry must be a future date and time.'), {

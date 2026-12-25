@@ -255,7 +255,7 @@ test('discovery briefing checks require the requested cadence and a fired run', 
 
 test('eval waits use the current rule and can load an older baseline export', async (t) => {
   assert.equal(await loadWaitingTurnSql(repository), waitingTurnSql);
-  const source = await mkdtemp(join(tmpdir(), 'nod-eval-wait-rule-'));
+  const source = await mkdtemp(join(tmpdir(), 'mute-eval-wait-rule-'));
   t.after(() => rm(source, { recursive: true, force: true }));
   await mkdir(join(source, 'src/server'), { recursive: true });
   await writeFile(join(source, 'src/server/turn-chain.ts'), 'export {};');
@@ -1161,7 +1161,7 @@ function fixtureThrough(proxy: string) {
 }
 
 test('fixture browser profiles keep separate production network guards across a profile switch', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-eval-proxy-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-eval-proxy-'));
   const guards = [
     createServer((_request, response) => response.writeHead(403).end('first guard')),
     createServer((_request, response) => response.end('second guard')),
@@ -1867,6 +1867,7 @@ test('scenario API calls use authenticated local transport and refuse outside ta
     onboardingCompleted: false,
     usageData: false,
     traces: false,
+    freeTier: false,
   };
   let writes = 0;
   let started = 0;
@@ -3864,7 +3865,7 @@ test('the release gate is inconclusive without measurements and blocks only a ne
 });
 
 test('a gate already blocked by its first attempts reruns nothing', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-gate-blocked-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-gate-blocked-'));
   const id = 'book-dinner';
   const write = async (label: string, statuses: AttemptResult['status'][]) => {
     await mkdir(join(root, label, 'attempts'), { recursive: true });
@@ -3937,7 +3938,7 @@ test('a gate already blocked by its first attempts reruns nothing', async () => 
 });
 
 test('only calibrated scenarios that passed every one of at least five attempts earn a gate place', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-gate-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-gate-'));
   const file = join(root, 'gate.json');
   const write = async (label: string, id: string, statuses: AttemptResult['status'][]) => {
     await mkdir(join(root, label, 'attempts'), { recursive: true });
@@ -4555,7 +4556,7 @@ test('eval budgets count cancelled request estimates and retain unknown spend', 
 });
 
 test('LongMemEval reports saved failures when the budget prevents a retry', async (t) => {
-  const root = await mkdtemp(join(tmpdir(), 'nod-longmem-resume-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-longmem-resume-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const script = `
     import assert from 'node:assert/strict';
@@ -4777,7 +4778,7 @@ test('sharding partitions scenarios cleanly and mergeRuns combines shard outputs
   assert.equal(new Set(flattened).size, all.length);
   assert.deepEqual([...flattened].sort(), [...all].sort());
 
-  const root = await mkdtemp(join(tmpdir(), 'nod-eval-merge-'));
+  const root = await mkdtemp(join(tmpdir(), 'mute-eval-merge-'));
   try {
     const baseManifest = (label: string, scenarioIds: string[]): RunManifest => ({
       label,

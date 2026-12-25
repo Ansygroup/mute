@@ -394,10 +394,24 @@ export interface RuntimeResult {
    */
   silent?: boolean;
   /**
-   * The reply claimed a completed action and no tool call in the turn succeeded, so nothing
-   * behind that claim is confirmed. The reply is still delivered, with a marker after it.
+   * The answer a run that does not speak wrote and could not send. A schedule run has no other way
+   * to reach the owner, so the caller decides whether it is delivered instead of dropped.
    */
-  unverifiedClaim?: { claims: string[]; toolCalls: number };
+  droppedFinal?: string;
+  /* How much text a stopped turn wrote and lost, so the drop can be counted without the text. */
+  droppedFinalStopped?: number;
+  /**
+   * The turn finished without doing the thing: either the reply claimed a completed action with no
+   * tool call behind it, or it said the action did not happen. Nothing behind either is confirmed.
+   * The reply is still delivered, with a marker after it.
+   */
+  unverifiedClaim?: { kind?: 'claim' | 'gave-up'; claims: string[]; toolCalls: number };
+  /**
+   * The turn stopped before the work was done, with the cause. The runtime knows it stopped (a
+   * Ceiling that refused a tool, a model-call cap), so a reply that reads like a result cannot
+   * Turn it into one, and no reply text has to be matched to find out.
+   */
+  incomplete?: string;
 }
 export interface AgentImage {
   type: 'image';
@@ -465,7 +479,15 @@ export type AgentEvent =
       /** The kept part could not reach half the budget, so the reply ran on little context. */
       starved: boolean;
     }
-  | { type: 'final'; text: string }
+  | {
+      type: 'final';
+      text: string;
+      /**
+       * The provider stopped this turn before the work was done, with the cause. The closing text
+       * Reads like an answer, so the cause travels beside it instead of being read out of it.
+       */
+      incomplete?: string;
+    }
   | ModelUsageObservation
   | { type: 'error'; message: string; contextExhausted?: boolean; failure?: ModelFailure };
 type Fits<T extends true> = T;
@@ -583,6 +605,8 @@ export class ModelRequestError extends Error {
 export class ContextLimitError extends ModelRequestError {}
 export class OutputLimitError extends Error {}
 export class ToolFailureError extends Error {}
+/** The turn kept repeating the same failure and was stopped. Not a provider failure, not a bug. */
+export class RepeatedFailureError extends Error {}
 export class InvalidToolCallsError extends ToolFailureError {}
 export const messageFailures = [
   'invalid_presentation',

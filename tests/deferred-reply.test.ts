@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { deferredReply, unfinishedReply } from '../src/shared/deferred-reply.ts';
-import { cappedReply } from '../src/providers/pi/turn-calls.ts';
+import { deferredReply } from '../src/shared/deferred-reply.ts';
 
 test('a reply that promises a retry is not a result', () => {
   assert.equal(deferredReply('I’ll retry in a moment.'), 'promised a retry');
@@ -41,20 +40,15 @@ test('the turn record fails a deferred reply, and only when no tool succeeded', 
   assert.match(thread, /deferredReply\(result\.spokenReply \?\? ''\)/);
 });
 
-test('a turn stopped at the model-call cap is unfinished, not a result', async () => {
-  const { unfinishedReply } = await import('../src/shared/deferred-reply.ts');
-  const capped =
-    'Done so far: workspace_read, bash ran. I made 4 model calls, the most one turn takes on the free tier, and the request is not finished. Still open: the steps after those. Send "continue" and I will carry on from here.';
-  assert.equal(unfinishedReply(capped), 'stopped at the model-call cap');
-  assert.equal(unfinishedReply('The heading is Example Domain.'), undefined);
-});
-
-// Measured 2026-12-15, runs 49578934277 and 49595042448: five production turns ended on the
-// Capped reply and every one was recorded as "a promise instead of a result", because the
-// Capped sentence also says "I will carry on from here". The cap is the cause and the record
-// Has to name it, so the more specific phrase wins.
-test('a turn stopped at the model-call cap is recorded as the cap, not as a promise', () => {
-  const text = cappedReply(1, ['bash']);
-  assert.equal(unfinishedReply(text), 'stopped at the model-call cap');
-  assert.equal(deferredReply(text), undefined);
+// The cap and the session ceiling are decisions the runtime already made, so the turn record
+// Reads the cause they hand it instead of matching the words of the reply: the capped sentence
+// Also says "I will carry on from here", which is a promise, and matching text put five
+// Production turns (measured 2026-12-15) in the wrong class.
+test('the turn record fails a turn the runtime stopped, before reading its words', async () => {
+  const thread = await readFile(new URL('../src/server/thread.ts', import.meta.url), 'utf8');
+  const stopsEarly = thread.indexOf("result.status === 'succeeded' && result.incomplete");
+  const promises = thread.indexOf("deferredReply(result.spokenReply ?? '')");
+  assert.ok(stopsEarly > 0, 'the turn record reads the runtime’s own cause');
+  assert.ok(promises > stopsEarly, 'the named cause is recorded before the reply is read');
+  assert.doesNotMatch(thread, /unfinishedReply/);
 });

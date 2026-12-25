@@ -20,24 +20,34 @@ export function workerPrompt(task: TaskSpec, attempt: number): string {
 /** Enqueues a turn and returns its id, as `enqueueTurn` does. */
 export type EnqueueWorker = (prompt: string, options: EnqueueTurnOptions) => Promise<string>;
 
-/** The options a worker's turn is created with: an ordinary task turn, named after its worker. */
-export function workerTurnOptions(sourceId: string): EnqueueTurnOptions {
-  return { source: 'task', sourceId, channel: 'task', background: true };
+/**
+ * The options a worker's turn is created with: an ordinary task turn, named after its worker and
+ * running in a session of its own.
+ *
+ * The session is not optional. A turn without one belongs to the thread's own lane, so the workers
+ * of a run would queue behind the owner's chat one at a time instead of running beside each other,
+ * and their messages would land in the chat they were not written for.
+ */
+export function workerTurnOptions(sourceId: string, sessionId: string): EnqueueTurnOptions {
+  return { source: 'task', sourceId, sessionId, channel: 'task', background: true };
 }
 
 /**
  * Enqueues one worker's turn.
  *
  * The source id is the run, task and attempt, so a worker that is enqueued twice for the same
- * attempt lands on the same row instead of running twice.
+ * attempt lands on the same row instead of running twice. The session is the worker's own: one per
+ * task, so a retry continues in the session its first attempt wrote to rather than starting blank.
  */
 export async function enqueueWorkerTurn(
   prompt: string,
   sourceId: string,
+  sessionId: string,
   enqueue: EnqueueWorker,
 ): Promise<string> {
   if (!sourceId.trim()) throw new Error('A worker turn needs a source id of its own.');
-  return enqueue(prompt, workerTurnOptions(sourceId));
+  if (!sessionId.trim()) throw new Error('A worker turn needs a session of its own.');
+  return enqueue(prompt, workerTurnOptions(sourceId, sessionId));
 }
 
 /** The statuses after which a turn will not change again. */
@@ -51,7 +61,11 @@ export interface AwaitOptions {
 }
 
 /**
- * Watches a turn until it stops changing, then reports what it said and what it spent.
+ * Watches a turn until it stops changing, then reports how it ended, what it said and its spend.
+ *
+ * The status comes from the same row as the text, because a turn that ended `failed`, `cancelled`
+ * or `waiting` still has a last assistant message: the worker's report is the status, not a guess
+ * made from the words it left behind.
  *
  * The tokens come from the two columns the turn writes when it finishes; when the provider
  * reported none they stay null, and this reports that plainly rather than as zero, so a run can
@@ -84,6 +98,7 @@ export async function awaitWorkerTurn(
     if ((finishedStatuses as readonly string[]).includes(row.status)) {
       const measured = row.prompt_tokens !== null || row.completion_tokens !== null;
       return {
+        status: row.status,
         text: row.text ?? '',
         promptTokens: row.prompt_tokens ?? 0,
         completionTokens: row.completion_tokens ?? 0,

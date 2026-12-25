@@ -37,7 +37,7 @@ test('a result at the threshold stays whole and one character more becomes a ref
 });
 
 test('the reference carries the head, the full size and a path whose bytes are the original', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-tool-reference-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-tool-reference-'));
   try {
     const content = [{ type: 'text' as const, text: text(8_001) }];
     const saved = JSON.parse(

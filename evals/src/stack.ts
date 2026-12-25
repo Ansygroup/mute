@@ -153,7 +153,7 @@ export async function startStack(options: {
   const bossSchema = `eval_boss_${suffix}`;
   const container = `mute-workspace-eval-${suffix}`;
   const browserContainer = `mute-browser-eval-${suffix}`;
-  const directory = await realpath(await mkdtemp(join(tmpdir(), 'nod-eval-')));
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'mute-eval-')));
   const workspaceRoot = join(directory, '.local', 'workspaces');
   const toolsRoot = join(directory, 'workspace-tools');
   process.umask(0);
@@ -456,7 +456,7 @@ export async function startStack(options: {
               throw new ChannelSetupFailure('invalid_input');
             },
           },
-          create: () => ({
+          create: async () => ({
             channels: (['telegram', 'whatsapp'] as const).map((id) => ({
               id,
               status: 'disabled' as const,

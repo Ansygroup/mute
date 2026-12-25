@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { claimedActions, writtenPaths } from '../src/shared/action-claims.ts';
+import { admittedFailures, claimedActions, writtenPaths } from '../src/shared/action-claims.ts';
 
 test('the false receipt the critic found is caught', () => {
   const text = 'Expense logged: 45 EGP for coffee (today). Total spent so far: 45 EGP.';
@@ -78,4 +78,45 @@ test('a reply that claims no write has no paths to check', () => {
 test('a path with anything a shell could act on is not returned', () => {
   assert.deepEqual(writtenPaths('Wrote /tmp/ok.txt; rm -rf /'), ['/tmp/ok.txt']);
   assert.deepEqual(writtenPaths('Wrote /tmp/../etc/passwd'), []);
+});
+
+test('a reply that says it could not do the thing is an admission', () => {
+  assert.deepEqual(
+    admittedFailures(
+      'I could not send the invoice: the mailbox refused it. You will need to send it yourself.',
+    ),
+    ['I could not send the invoice: the mailbox refused it.'],
+  );
+  assert.deepEqual(admittedFailures('I was unable to book the table.'), [
+    'I was unable to book the table.',
+  ]);
+});
+
+test('an admission about something other than an action is not one', () => {
+  assert.deepEqual(admittedFailures("I couldn't find that in the notes."), []);
+  assert.deepEqual(
+    admittedFailures(
+      'Here is what I found: the notes are empty, so there was nothing to summarise.',
+    ),
+    [],
+  );
+});
+
+test('a claim that the action did happen is not an admission', () => {
+  assert.deepEqual(admittedFailures('Sent the March invoice to Sam.'), []);
+});
+
+test('a sentence that asks for approval is not an admission of failure', () => {
+  assert.deepEqual(admittedFailures("I can't share it without your approval."), []);
+  assert.deepEqual(admittedFailures('I could not send it without your approval.'), []);
+  assert.deepEqual(admittedFailures('I could not book it if you want a different day.'), []);
+});
+
+test('a capability statement is not an admission', () => {
+  assert.deepEqual(admittedFailures("You can't set that here."), []);
+  assert.deepEqual(admittedFailures("I can't set that here."), []);
+});
+
+test('a description of the world is not the turn admitting anything', () => {
+  assert.deepEqual(admittedFailures("The mailbox couldn't take the message."), []);
 });

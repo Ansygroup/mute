@@ -91,7 +91,7 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
     process.env.PGBOSS_SCHEMA = `${schema.slice(0, 40)}_boss`;
-    const runtimeRoot = await mkdtemp(join(tmpdir(), 'nod-test-runtime-'));
+    const runtimeRoot = await mkdtemp(join(tmpdir(), 'mute-test-runtime-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
     process.env.MUTE_DATA_ROOT = runtimeRoot;
     const db = await import('../src/server/db.ts');
@@ -226,9 +226,13 @@ test(
       assert.equal(failed.statusCode, 500);
       assert.equal(failed.body.includes('synthetic-private-provider-detail'), false);
       const nextTurnId = await insertTurn(next.id, ownerId, 'Next browser');
+      // The panel needs the machine whose screen it shows and the open handoff, if any. Both are
+      // part of the payload this route returns, so the shape is pinned here with them.
       assert.deepEqual((await request('/api/browser')).json(), {
         currentBrowser: null,
         live: false,
+        machine: { name: 'mute-browser', kind: 'container' },
+        handoff: null,
       });
       await db.pool.query(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
@@ -238,9 +242,13 @@ test(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
         [randomUUID(), foreignTurnId],
       );
+      // The panel needs the machine whose screen it shows and the open handoff, if any. Both are
+      // part of the payload this route returns, so the shape is pinned here with them.
       assert.deepEqual((await request('/api/browser')).json(), {
         currentBrowser: null,
         live: false,
+        machine: { name: 'mute-browser', kind: 'container' },
+        handoff: null,
       });
       await db.pool.query(
         "INSERT INTO turn_events(id,turn_id,type,summary) VALUES($1,$2,'tool_complete','browser')",
@@ -1588,7 +1596,7 @@ async function runtimeFixture(
   run: (execute: Execute) => Promise<void>,
   controller = new AbortController(),
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-click-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-click-recovery-'));
   const threadId = randomUUID();
   const agent: Agent = {
     open: async ({ tools }) => ({
@@ -2402,7 +2410,7 @@ test('browser observations redact OAuth callback values, API credentials and sig
 });
 
 test('observations reject embedded HTTP credentials and redact credentials in other tabs', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-url-credentials-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-url-credentials-'));
   const fixture = stagedLoginBrowser();
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
   try {
@@ -2422,7 +2430,7 @@ test('observations reject embedded HTTP credentials and redact credentials in ot
 });
 
 test('visual browser actions fence the session when releasing the pointer fails', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-visual-release-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-visual-release-'));
   const fixture = stagedLoginBrowser();
   const commands: string[] = [];
   const computer = createBrowserFixture({
@@ -2446,7 +2454,7 @@ test('visual browser actions fence the session when releasing the pointer fails'
 });
 
 test('a password typed through the handoff in several pauses hides only the finished value', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-handoff-secret-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-handoff-secret-'));
   const fixture = stagedLoginBrowser();
   const secret = 'Sign-handoff-password';
   const computer = createBrowserFixture({ dataRoot: directory, run: fixture.run });
@@ -2511,7 +2519,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 60_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-focus-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-focus-'));
       const server = createHttpServer((request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -2564,7 +2572,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 30_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-wait-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-wait-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end('<p>Results ready</p>');
@@ -2614,7 +2622,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 30_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-snapshot-scope-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-snapshot-scope-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -2674,7 +2682,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       timeout: 30_000,
     },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-stderr-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-stderr-native-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -2771,7 +2779,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     async () => {
       const { createCanvas, loadImage } = await import('@napi-rs/canvas');
       const context = createCanvas(1, 1).getContext('2d');
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pointer-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pointer-native-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(
@@ -3082,7 +3090,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 180_000 },
     async () => {
       const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
-      const directory = await mkdtemp(join(tmpdir(), 'nod-one-browser-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-one-browser-native-'));
       const server = createHttpServer((request, response) => {
         const signedIn = /(?:^|; )account=owner(?:;|$)/.test(request.headers.cookie ?? '');
         response.setHeader('content-type', 'text/html');
@@ -3262,7 +3270,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native sessions recover from killed drivers, a closed tab, a crashed service and a crashed browser',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 240_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-chaos-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-chaos-native-'));
       const server = createHttpServer((request, response) => {
         const signedIn = /(?:^|; )account=owner(?:;|$)/.test(request.headers.cookie ?? '');
         const state = signedIn ? 'signed in' : 'signed out';
@@ -3401,7 +3409,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native visual browser actions solve a canvas interaction inside nested cross-origin frames',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-visual-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-visual-native-'));
       let frameOrigin = '';
       const server = createHttpServer((request, response) => {
         response.setHeader('content-type', 'text/html');
@@ -3519,7 +3527,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native browser targets keep their own name before named ancestor context',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-target-name-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-target-name-native-'));
       const server = createHttpServer((_request, response) => {
         response.setHeader('content-type', 'text/html');
         response.end(`<title>Synthetic target names</title>
@@ -3612,7 +3620,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native coordinate targets follow normal pointer hit testing',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-pointer-target-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-pointer-target-native-'));
       const requests: string[] = [];
       const server = createHttpServer((request, response) => {
         if (request.method === 'POST' || request.url?.startsWith('/overlay')) {
@@ -3673,7 +3681,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
     'native secure entry completes single and split OTP controls without maxlength hints',
     { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
     async () => {
-      const directory = await mkdtemp(join(tmpdir(), 'nod-code-native-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-code-native-'));
       const code = '072846';
       const received: string[] = [];
       const server = createHttpServer(async (request, response) => {
@@ -3884,7 +3892,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       });
       await new Promise<void>((resolve) => server.listen(0, '::', resolve));
       const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-      const directory = await mkdtemp(join(tmpdir(), 'nod-private-entry-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-private-entry-'));
       const native = createAgentBrowserComputer({
         dataRoot: directory,
         privateNetwork: true,
@@ -4080,7 +4088,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
       });
       await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
       const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-      const directory = await mkdtemp(join(tmpdir(), 'nod-submits-'));
+      const directory = await mkdtemp(join(tmpdir(), 'mute-submits-'));
       const computer = createAgentBrowserComputer({
         dataRoot: directory,
         browserExecutable: process.env.MUTE_TEST_BROWSER_EXECUTABLE,
@@ -5343,7 +5351,7 @@ test('rich feedback redaction keeps error classes, frame files, sizes and model 
 });
 
 test('navigation stays available when a saved script fence cannot reach the inspector', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-navigation-recovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-navigation-recovery-'));
   const fixture = stagedLoginBrowser();
   let offline = false;
   const navigated: string[] = [];
@@ -5403,7 +5411,7 @@ test('navigation stays available when a saved script fence cannot reach the insp
 });
 
 test('failed private entry holds every Pi action until the filled document changes', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-private-cleanup-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-private-cleanup-'));
   const fixture = stagedLoginBrowser();
   let failSubmit = true;
   let failedSubmissions = 0;
@@ -5495,7 +5503,7 @@ test('failed private entry holds every Pi action until the filled document chang
 });
 
 test('a checked browser step is described from its snapshot and runs only on that page and control', async () => {
-  const directory = await mkdtemp(join(tmpdir(), 'nod-checked-step-'));
+  const directory = await mkdtemp(join(tmpdir(), 'mute-checked-step-'));
   const fixture = stagedLoginBrowser();
   const commands: Array<Record<string, unknown>> = [];
   const computer = createBrowserFixture({
@@ -9099,7 +9107,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         const awaitedRefresh = app.refresh().then(() => { refreshed = true; });
         assert.equal(refreshed, false);
         const activity = [{ turnId: 'synthetic-work', taskId: null, title: null,
-          step: null, site: null, since: '2026-11-19T12:00:00Z' }];
+          step: null, app: null, since: '2026-11-19T12:00:00Z' }];
         await act(async () => event({ type: 'activity', items: activity }));
         const approval = { ...message('pending-approval', 'Synthetic pending change'),
           approval: { id: 'synthetic-approval', state: 'pending', title: 'Save change', app: 'Nod', slug: 'nod' } };
@@ -9256,37 +9264,37 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(check(), 'Expected activity transition to settle');
       };
       const activity = {
-        turnId: 'synthetic-turn', taskId: null, title: null, step: null, site: null,
+        turnId: 'synthetic-turn', taskId: null, title: null, step: null, app: null,
         since: '2026-10-26T12:00:00Z',
       };
       try {
         await render({ requestedMessage: { id: 'synthetic-send', text: 'Synthetic request' },
           refresh: () => new Promise(resolve => { releaseRefresh = resolve; }) });
         await settle(() => messageRequest && document.querySelector('.message-user'));
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         await act(async () => releaseMessage(Response.json({
           messageId: messageRequest.clientMessageId, turnId: activity.turnId,
         })));
         await settle(() => releaseRefresh);
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         state = { ...state, activity: [activity] };
         await act(async () => releaseRefresh());
         await render();
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         const stop = document.querySelector('[aria-label="Stop all work"]');
         assert.ok(stop && !stop.disabled);
         await act(async () => stop.click());
         assert.equal(stops, 1);
         const quiet = new Date(Date.now() - 150_000).toISOString();
-        for (const [detail, line] of [[{ site: 'example.test', doing: 'tool' }, 'example.test'], [{ site: 'example.test', doing: 'model' }, null], [{ step: '   ' }, null], [{ doing: 'model' }, null],
+        for (const [detail, line] of [[{ app: 'example.test', doing: 'tool' }, 'example.test'], [{ app: 'example.test', doing: 'model' }, null], [{ step: '   ' }, null], [{ doing: 'model' }, null],
           [{ doing: 'tool', tool: 'Synthetic tool label' }, 'Synthetic tool label'], [{ doing: 'model', model: 'Synthetic Model' }, null],
           [{ doing: 'model', model: 'Synthetic Model', quietSince: quiet }, 'Synthetic Model']]) {
           state = { ...state, activity: [{ ...activity, ...detail }] };
           await render();
           if (line) assert.ok(document.querySelector('.thinking')?.textContent?.includes(line));
           else {
-            assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
-            assert.ok(document.querySelector('.thinking .working-text [aria-hidden="true"]')?.textContent.trim());
+            assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
+            assert.ok(document.querySelector('.thinking .working-text .live-line-current')?.textContent.trim());
           }
           assert.ok(document.querySelector('[aria-label="Stop all work"]'));
         }
@@ -9298,18 +9306,18 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(document.querySelector('[aria-label="Stop all work"]'));
         state = { ...state, activity: [activity, task] };
         await render();
-        assert.equal(document.querySelector('.thinking .sr-only')?.textContent, 'Working…');
+        assert.equal(document.querySelector('.thinking .live-line-current')?.textContent, 'Working…');
         assert.ok(!document.querySelector('.thinking').textContent.includes('hotel'));
-        state = { ...state, activity: [{ ...activity, doing: 'tool', site: 'example.test', step: 'Comparing prices',
+        state = { ...state, activity: [{ ...activity, doing: 'tool', app: 'example.test', step: 'Comparing prices',
           quietSince: new Date(Date.now() - 150_000).toISOString(), received: true }] };
         await render();
-        assert.equal(document.querySelector('.thinking .working-text')?.textContent, 'Comparing prices · example.test · 2 min');
+        assert.equal(document.querySelector('.thinking .working-text .live-line-current')?.textContent, 'Comparing prices · example.test · 2 min');
         assert.ok(document.querySelector('.thinking .working-receipt'));
         state = { ...state, activity: [{ ...activity, background: true }] };
         await render();
         assert.equal(Boolean(document.querySelector('.thinking')), false);
         assert.equal(Boolean(document.querySelector('[aria-label="Stop all work"]')), false);
-        const recent = [{ id: 'synthetic-completed', summary: 'Read the synthetic report', site: null }];
+        const recent = [{ id: 'synthetic-completed', summary: 'Read the synthetic report', app: null }];
         state = { ...state, activity: [{ ...activity, step: 'Comparing **flight prices**', recent }, task] };
         await render();
         assert.equal(document.querySelectorAll('.thinking .working-text').length, 1);
@@ -9318,7 +9326,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(!document.querySelector('.thinking').textContent.includes('hotel'));
         const history = document.querySelector('.thinking details');
         assert.equal(history.open, false);
-        assert.deepEqual(Array.from(history.querySelectorAll('ol > li'), entry => entry.textContent), ['Read the synthetic report']);
+        assert.deepEqual(Array.from(history.querySelectorAll('ol > li'), entry => entry.querySelector('.step-text')?.textContent), ['Read the synthetic report', 'Comparing flight prices']);
         assert.equal(document.querySelector('[role="status"] [role="status"]'), null);
         await act(async () => history.querySelector('summary').click());
         await settle(() => history.open);
@@ -9561,9 +9569,9 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const { setRequestAccount } = await import('./src/web/lib/api.ts');
       setRequestAccount('synthetic-owner');
       const activity = [
-        { turnId: 'turn-t', taskId: 't-new', title: 'Synthetic newer task', step: null, site: null, since: at(-3), doing: 'tool', quietSince: at(-1) },
-        { turnId: 'turn-c', taskId: null, title: null, step: null, site: null, since: at(-45), doing: 'model', quietSince: at(-1) },
-        { turnId: 'turn-b', taskId: null, title: null, step: null, site: null, since: at(-10), doing: 'model', quietSince: at(-1), background: true },
+        { turnId: 'turn-t', taskId: 't-new', title: 'Synthetic newer task', step: null, app: null, since: at(-3), doing: 'tool', quietSince: at(-1) },
+        { turnId: 'turn-c', taskId: null, title: null, step: null, app: null, since: at(-45), doing: 'model', quietSince: at(-1) },
+        { turnId: 'turn-b', taskId: null, title: null, step: null, app: null, since: at(-10), doing: 'model', quietSince: at(-1), background: true },
       ];
       const root = createRoot(document.querySelector('#root'));
       const settle = async check => {
@@ -9744,6 +9752,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
       window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
       window.HTMLElement.prototype.getClientRects = function() { return [{ top: 0, bottom: 40, left: 0, right: 640 }]; };
+      window.HTMLElement.prototype.scrollTo = function() {};
       let preferences = { quietHoursEnabled: true, quietStart: '22:00', quietEnd: '08:00',
         proactivePaused: true, locale: 'en-GB', timeZone: 'Europe/Lisbon', hourCycle: 'h23', speechReply: 'auto', speechVoice: null };
       globalThis.fetch = async (path, options = {}) => {
@@ -9769,6 +9778,14 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       const settle = () => act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
       const button = (text, scope = document) => [...scope.querySelectorAll('button')]
         .find(item => item.textContent.trim() === text);
+      // The clock's Automatic button now names the clock it resolved to ("Automatic (12-hour)"),
+      // so a plain text match finds the time zone's Automatic instead. Scope to the Clock group.
+      const clockButton = (text) => {
+        const group = [...document.querySelectorAll('.settings-segmented')]
+          .find(item => document.getElementById(item.getAttribute('aria-labelledby'))?.textContent === 'Clock');
+        return [...(group?.querySelectorAll('button') ?? [])]
+          .find(item => item.textContent.trim().replace(/ \(.*\)$/, '') === text);
+      };
       const click = async element => {
         assert.ok(element);
         await act(async () => element.click());
@@ -9843,7 +9860,7 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         await click(button('24-hour'));
         assert.equal(field('From hours')?.value, '11');
         assert.equal(period('From'), null);
-        await click(button('Automatic'));
+        await click(clockButton('Automatic'));
         assert.equal(field('Until hours')?.value, '23');
         assert.equal(period('Until'), null);
         await replacePreferences({ locale: 'en-US' });
@@ -10044,6 +10061,91 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
         assert.ok(document.querySelector('.settings-memory .memory-stage[aria-pressed="true"]').textContent.startsWith('All'));
         assert.equal(document.querySelector('.settings-memory .memory-provenance').open, false);
         assert.ok(!JSON.stringify(localStorage).includes('Source'));
+      } finally {
+        await act(async () => root.unmount());
+        pageDataCache.clear();
+        dom.window.close();
+      }
+    `,
+    });
+    assert.equal(result.exitCode, 0, result.stderr || result.stdout);
+  });
+
+  test('Settings goes inert while Mute drives its own window, and comes back when it stops', async () => {
+    const result = await runProcess(process.execPath, ['--import', 'tsx', '--input-type=module'], {
+      timeoutMs: 60_000,
+      input: String.raw`
+      import assert from 'node:assert/strict';
+      import { JSDOM } from 'jsdom';
+      const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: 'https://mute.fixture.invalid/settings', pretendToBeVisual: true });
+      Object.assign(globalThis, {
+        window: dom.window, document: dom.window.document,
+        IS_REACT_ACT_ENVIRONMENT: true, localStorage: dom.window.localStorage,
+        getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
+        requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),
+        cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
+      });
+      for (const name of ['Node', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement',
+        'HTMLButtonElement', 'Event', 'CustomEvent', 'MutationObserver', 'NodeFilter', 'DocumentFragment'])
+        globalThis[name] = dom.window[name];
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: dom.window.navigator });
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+      const { createElement, act } = await import('react');
+      const { createRoot } = await import('react-dom/client');
+      const { AccountSettings } = await import('./src/web/components/account-settings.tsx');
+      const { pageDataCache } = await import('./src/web/lib/page-data-cache.ts');
+      // The server's record of Mute's last driven step. The page polls it, so the stub is mutable and
+      // the second half of the case moves it: a page that went inert and stayed inert is a different
+      // bug from one that never went inert at all.
+      let selfDrive = { driving: true, widened: { rules: false, computer: true, privacy: false } };
+      let asked = 0;
+      const status = () => ({ available: false, platform: 'web', enabled: false, keptOut: [],
+        permissions: { accessibility: 'unknown', screen: 'unknown', ready: false, sandboxed: false },
+        ...selfDrive });
+      globalThis.fetch = async (path) => {
+        if (path === '/api/computer-use') { asked += 1; return Response.json(status()); }
+        if (path === '/api/preferences') return Response.json({ quietHoursEnabled: false, quietStart: '22:00',
+          quietEnd: '08:00', locale: 'en-GB', timeZone: 'Europe/Lisbon', hourCycle: 'h23',
+          speechReply: 'auto', speechVoice: null });
+        if (path === '/api/models') return Response.json({ connections: [], selection: null });
+        if (path === '/api/speech') return Response.json({ transcription: false, synthesis: false,
+          voices: [], speechVoice: null, speechReply: 'auto' });
+        if (path === '/api/memory') return Response.json({ saving: true, sensitive: false, notes: [], skills: [], archive: [] });
+        throw new Error('Unexpected request: ' + path);
+      };
+      const root = createRoot(document.querySelector('#root'));
+      const account = { user: { id: 'synthetic-owner', email: null, name: 'Synthetic owner', avatarUrl: null },
+        theme: 'system', usageData: false, saving: false, onSettings() {}, async onTheme() {},
+        async onUsageData() {}, async onTraces() {} };
+      const settle = () => act(async () => { await new Promise(resolve => requestAnimationFrame(resolve)); });
+      const sections = () => ({
+        rules: document.querySelector('section[aria-labelledby$="-rules"]'),
+        computer: document.querySelector('section[aria-labelledby$="-computer"]'),
+        privacy: document.querySelector('section[aria-labelledby$="-privacy"]'),
+      });
+      const notice = () => document.querySelector('.account-settings-body .field-hint[role="status"]');
+      try {
+        await act(async () => root.render(createElement(AccountSettings, {
+          account, open: true, initialTab: 'General', openRequest: 0, onOpenChange() {},
+        })));
+        await settle();
+        assert.ok(asked >= 1);
+        assert.ok(notice());
+        const words = notice().textContent;
+        assert.ok(words.includes('Rules') && words.includes('Privacy & data'));
+        assert.ok(!words.includes('Computer use'));
+        const driven = sections();
+        assert.ok(driven.rules.hasAttribute('inert'));
+        assert.ok(driven.privacy.hasAttribute('inert'));
+        assert.equal(driven.computer.hasAttribute('inert'), false);
+        selfDrive = { driving: false, widened: { rules: false, computer: false, privacy: false } };
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 2_600)); });
+        await settle();
+        assert.equal(notice(), null);
+        const idle = sections();
+        assert.equal(idle.rules.hasAttribute('inert'), false);
+        assert.equal(idle.computer.hasAttribute('inert'), false);
+        assert.equal(idle.privacy.hasAttribute('inert'), false);
       } finally {
         await act(async () => root.unmount());
         pageDataCache.clear();

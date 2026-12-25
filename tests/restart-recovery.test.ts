@@ -24,7 +24,7 @@ test(
     const url = new URL(process.env.TEST_DATABASE_URL!);
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
-    const dataDirectory = await mkdtemp(join(tmpdir(), 'nod-restart-recovery-'));
+    const dataDirectory = await mkdtemp(join(tmpdir(), 'mute-restart-recovery-'));
     process.env.MUTE_DATA_ROOT = dataDirectory;
     t.after(() => rm(dataDirectory, { recursive: true, force: true }));
 
@@ -40,12 +40,13 @@ test(
         status?: string;
         outsideAction?: boolean;
         resumes?: number;
+        answered?: boolean;
       } = {},
     ) => {
       const id = randomUUID();
       await pool.query(
-        `INSERT INTO turns(id,owner_id,thread_id,source,prompt,channel,status,outside_action_at,restart_resumes)
-         VALUES($1,$2,$3,'user','Do the thing','web',$4,$5,$6)`,
+        `INSERT INTO turns(id,owner_id,thread_id,source,prompt,channel,status,outside_action_at,restart_resumes,answered_at)
+         VALUES($1,$2,$3,'user','Do the thing','web',$4,$5,$6,$7)`,
         [
           id,
           ownerId,
@@ -53,6 +54,7 @@ test(
           fields.status ?? 'running',
           fields.outsideAction ? new Date() : null,
           fields.resumes ?? 0,
+          fields.answered ? new Date() : null,
         ],
       );
       return id;
@@ -84,11 +86,18 @@ test(
     const unread = await addTurn();
     unreadable.add(unread);
     const waiting = await addTurn({ status: 'queued' });
+    // A turn whose reply is already in the thread: the process went away after it answered.
+    const answered = await addTurn({ answered: true });
 
     const planned = await plan();
     const decisionOf = new Map(planned.map((turn) => [turn.turnId, turn.decision]));
-    assert.equal(planned.length, 5, 'a queued turn is not a turn a restart has to recover');
+    assert.equal(planned.length, 6, 'a queued turn is not a turn a restart has to recover');
     assert.equal(decisionOf.has(waiting), false);
+    assert.deepEqual(
+      decisionOf.get(answered),
+      { resume: false, refusal: 'already-answered', calls: [] },
+      'an answered turn is never run again, and is never told it was interrupted',
+    );
     assert.deepEqual(decisionOf.get(clean), { resume: true });
     assert.deepEqual(decisionOf.get(outside), {
       resume: false,
@@ -134,7 +143,7 @@ test(
       { resume: false, refusal: 'already-resumed', calls: [] },
       'a turn that already restarted once is not resumed again',
     );
-    assert.equal(afterOneResume.length, 5);
+    assert.equal(afterOneResume.length, 6);
     await pool.end();
   },
 );

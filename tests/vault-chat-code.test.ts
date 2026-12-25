@@ -45,7 +45,7 @@ test(
     url.searchParams.set('options', `-c search_path=${schema}`);
     process.env.DATABASE_URL = url.href;
     process.env.PGBOSS_SCHEMA = bossSchema;
-    const runtimeRoot = await mkdtemp(join(tmpdir(), 'nod-test-runtime-'));
+    const runtimeRoot = await mkdtemp(join(tmpdir(), 'mute-test-runtime-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
     process.env.MUTE_DATA_ROOT = runtimeRoot;
     const db = await import('../src/server/db.ts');

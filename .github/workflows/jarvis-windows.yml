@@ -10,6 +10,16 @@ on:
     paths:
       - 'src/providers/local-voice/jarvis/**'
       - '.github/workflows/jarvis-windows.yml'
+
+permissions:
+  contents: read
+
+# A Windows runner is the scarcest slot this repository asks for, and a superseded benchmark on it
+# measures code nobody has any more.
+concurrency:
+  group: jarvis-windows-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   bench:
     runs-on: windows-latest

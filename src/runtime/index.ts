@@ -22,7 +22,7 @@ import {
 import { pathsFromArguments } from '../shared/tool-paths.ts';
 import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.ts';
 import { appPages } from '../shared/app-links.ts';
-import { judgeReply, writtenPaths } from '../shared/action-claims.ts';
+import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
@@ -104,10 +104,12 @@ import {
   sessionCeilingReached,
   sessionCeilingText,
 } from '../shared/session-ceiling.ts';
-import { createTaskBudget } from './task-budget.ts';
+import { chargeUsage, createTaskBudget } from './task-budget.ts';
 import { parallelTools as parallelReadTools } from './parallel-tools.ts';
 import { cappedTimeout, taskLimits, taskSandbox, type TaskSandbox } from '../shared/task-limits.ts';
 import { delimit } from './untrusted.ts';
+import { repeatedFailure } from './repeated-failure.ts';
+import { deferrablePause } from './pause-deferral.ts';
 import { browserTools, delimitedTools, parallelTools } from '../shared/tool-classification.ts';
 
 const imageBytes = (5 * 1024 * 1024 * 3) / 4;
@@ -247,7 +249,7 @@ export function webTarget(name: string, params: unknown, redact: (text: string) 
   if (name !== 'fetch_content') return {};
   const url = first(input.url, input.urls);
   if (!url || !URL.canParse(url)) return {};
-  return { site: new URL(url).hostname.replace(/^www\./, '') };
+  return { detail: new URL(url).hostname.replace(/^www\./, '') };
 }
 
 function textResult(value: unknown): AgentToolResult {
@@ -347,7 +349,20 @@ export interface ReplyGate {
 
 const MEMORY_SELECT_BOX_MS = 2_000;
 
+/**
+ * Thrown when a batch stops because the owner is being asked something. It is not a failure: the turn
+ * is waiting for his answer, and the run reports the wait instead of dying.
+ */
+class TurnAsked extends Error {
+  constructor() {
+    super('This turn is waiting for the owner.');
+    this.name = 'TurnAsked';
+  }
+}
+
 export function createAgentRuntime(dependencies: {
+  /** How long one subagent may work before it is stopped and its part reported unfinished. */
+  childTimeoutMs?: number;
   agent: Agent;
   computer: Computer;
   workspace: Workspace;
@@ -499,6 +514,12 @@ export function createAgentRuntime(dependencies: {
     let waitingFor: RuntimeResult['waitingFor'];
     let waitingMessage: string | undefined;
     let answerChoices: RuntimeResult['answerChoices'];
+    /*
+     * Where the browser provider said it last visited, per browser. It is published as the activity
+     * row's page fact, with the host as the provider gave it (including www.) and the www. stripped
+     * at display, so a browser row reads "Browsing example.com" rather than "Using the browser".
+     * Do not read it as the page on screen: it is where the provider last went, not where it is.
+     */
     const sites = new Map<string, string>();
     let stopped = false;
     let modelError: string | undefined;
@@ -506,6 +527,11 @@ export function createAgentRuntime(dependencies: {
     let modelFailure: ModelFailure | undefined;
     let modelIncomplete: 'output' | 'context' | undefined;
     const progress = toolProgress();
+    /*
+     * The model's own malformed call is not the world failing: it keeps its own five-call budget and
+     * its own message (invalidToolCall, InvalidToolCallsError), so it is not counted here.
+     */
+    const repeated = repeatedFailure((failure) => invalidToolCall.test(failure));
     let completed = false;
     let lastReply = '';
     let lastReplyTo: string | null | undefined;
@@ -522,6 +548,7 @@ export function createAgentRuntime(dependencies: {
     let announcedTokenAlerts: BudgetAlert[] = [];
     let sessionCalls = 0;
     let ceilingStopped = false;
+    let capStopped: string | undefined;
     const overBudget = () =>
       context.checkIn !== undefined && checkInSpent >= context.checkIn.budgetUsd;
     const countUsage = (event: AgentEvent) => {
@@ -535,8 +562,9 @@ export function createAgentRuntime(dependencies: {
         checkInSpent += usage.costUsd ?? usage.estimateUsd ?? 0;
         if (usage.costUsd == null) checkInPlan += usage.estimateUsd ?? 0;
         // Every call is counted against the task's own ceiling here, which is the one place a
-        // Model call's usage is seen. Cache reads count too: they are cheaper, not free.
-        taskBudget?.spendTokens((usage.inputTokens ?? 0) + (usage.outputTokens ?? 0));
+        // Model call's usage is seen. chargeUsage adds the cache fields the provider reports
+        // apart from input, so a cached task is measured by what it spent, not by what missed.
+        if (taskBudget) chargeUsage(taskBudget, usage);
       }
     };
     const checkInUsed = () => {
@@ -572,11 +600,19 @@ export function createAgentRuntime(dependencies: {
     let finalText = '';
     let toolsOk = 0;
     let toolsFailed = 0;
+    let lastToolFailure: { name: string; error: string } | undefined;
     let reported = false;
     let taskRecorded = false;
     let scheduleObserved = false;
     let languageChecked = false;
     let finalDelivered = false;
+    /* An answer written by a run that does not speak: kept so the turn can deliver it. */
+    let droppedFinal: string | undefined;
+    let droppedFinalStopped: number | undefined;
+    // Whether anything at all reached the owner's thread this turn. A turn that ends with a failed
+    // tool and an empty last step is only a dead turn when this is still false: a pause, a card or
+    // a line of text is a visible outcome, and silence beside it is the turn working as designed.
+    let deliveredToOwner = false;
     let requestRevision = 0;
     let taskStartRevision: number | undefined;
     const activeToolCalls = new Set<Promise<unknown>>();
@@ -646,6 +682,7 @@ export function createAgentRuntime(dependencies: {
       lastReplyTo = replyToMessageId;
       if (id) persistedStreams.add(id);
       lastReply = trimmed;
+      deliveredToOwner = true;
       return { delivered: true, presentation: outcome };
     };
     const reply = deliverReply;
@@ -702,7 +739,7 @@ export function createAgentRuntime(dependencies: {
         if (options?.answered && options.deferred && (await unread())) return false;
         await readFirst();
       }
-      if (options?.deferred) {
+      if (options?.deferred && deferrablePause(reason)) {
         deferredPause = {
           reason,
           message,
@@ -772,6 +809,7 @@ export function createAgentRuntime(dependencies: {
     };
     const assertActive = () => {
       signal.throwIfAborted();
+      if (waitingFor) throw new TurnAsked();
       if (stopped || status !== 'succeeded') throw new Error('This execution segment has stopped.');
       if (finalDelivered) throw new Error('The final answer is already delivered.');
     };
@@ -946,15 +984,22 @@ export function createAgentRuntime(dependencies: {
             : undefined;
         const event = (record?: WorkspaceCommandRecord, outcome?: string) => {
           const web = webTarget(name, params, dependencies.redactError ?? String);
-          const site =
+          const app = appName(name, params);
+          /*
+           * The app a call names, and never the page it was on: a browser's last visit is where it
+           * last was, not where the call happened, so a host in the app field tells the reader the
+           * page. The visit goes into the detail instead, which is where a place belongs.
+           */
+          const visited =
             browserTools.has(name) && sites.has(source.browserId)
               ? sites.get(source.browserId)
-              : (appName(name, params) ?? web.site);
+              : undefined;
+          const detail = web.detail ?? visited;
           return {
             execution: source,
             callId: id,
-            ...(site ? { site } : {}),
-            ...(web.detail ? { detail: web.detail } : {}),
+            ...(app ? { app } : {}),
+            ...(detail ? { detail } : {}),
             ...(record && command !== undefined ? { command: record } : {}),
             ...(outcome ? { outcome } : {}),
           };
@@ -1143,6 +1188,7 @@ export function createAgentRuntime(dependencies: {
             }
           }
           toolsOk += 1;
+          repeated.succeeded(name);
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
           if (!stopped)
@@ -1169,7 +1215,11 @@ export function createAgentRuntime(dependencies: {
                   browserFailure ?? (error instanceof Error ? error.message : String(error)),
                 ),
               );
-          if (!signal.aborted) toolsFailed += 1;
+          if (!signal.aborted) {
+            toolsFailed += 1;
+            repeated.failed(name, error, eventLabel);
+            lastToolFailure = { name, error: failure };
+          }
           end({
             status: signal.aborted ? 'cancelled' : 'failed',
             error: failure,
@@ -1625,6 +1675,7 @@ export function createAgentRuntime(dependencies: {
         },
         claims: () => claimsByThread.get(context.threadId) ?? [],
         visited: (browserId: string, url: string) => {
+          /* What the browser was actually on. The screen drops the www., the row keeps it. */
           const host = URL.parse(url)?.host;
           if (host) sites.set(browserId, host);
         },
@@ -1680,7 +1731,7 @@ export function createAgentRuntime(dependencies: {
           partialAnswer.trim() ||
           draftText.trim();
         const childTool = sandboxTool(source, childPath);
-        const childTimeoutMs = 45_000;
+        const childTimeoutMs = dependencies.childTimeoutMs ?? 45_000;
         let childTimedOut = false;
         const childTimer = setTimeout(() => {
           childTimedOut = true;
@@ -1775,10 +1826,15 @@ export function createAgentRuntime(dependencies: {
           if (childFailure) throw childFailure;
           if (childTimedOut && !stopped) {
             completed = true;
-            return (
-              collectedAnswer() ||
-              `Timed out after ${Math.round(childTimeoutMs / 1000)}s while working on "${title}". Use what other subagents found or try one quick lookup.`
-            );
+            /*
+             * The part is unfinished, not the job: the parent still finishes with the other parts
+             * and says which one is short. The answer is labelled where it appears, because a
+             * parent that quotes it would otherwise hand the owner a draft as a conclusion.
+             */
+            const partial = collectedAnswer();
+            return partial
+              ? `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. What it had so far, not a conclusion:\n\n${partial}`
+              : `Stopped after ${Math.round(childTimeoutMs / 1000)}s with this part unfinished. Use what other subagents found or try one quick lookup.`;
           }
           if (failure) throw new Error(`The subagent model request failed: ${failure}`);
           if (incomplete) throw new Error('The subagent response was incomplete.');
@@ -2066,6 +2122,7 @@ export function createAgentRuntime(dependencies: {
             return true;
           }
           if (stopped || finalDelivered) return true;
+          if (repeated.reached()) return true;
           if (progress.stopped(results)) return true;
           if (checkInBlocked) checkInStrikes++;
           checkInBlocked = false;
@@ -2082,6 +2139,7 @@ export function createAgentRuntime(dependencies: {
               finalDelivered = false;
               context.memoryBrief = undefined;
               checkInSpent = checkInPlan = checkInStrikes = 0;
+              repeated.reset();
               owed = [...owed, ...incoming.map((message) => message.id)];
               owedRefused = false;
             }
@@ -2211,17 +2269,24 @@ export function createAgentRuntime(dependencies: {
             modelIncomplete = undefined;
             if (context.taskContext) taskResult = event.text;
             finalText = event.text;
+            capStopped ??= event.incomplete;
             answered ||= Boolean(event.text.trim());
             reportTiming();
           }
           if (stopped || !speaks) {
-            if (event.type === 'final')
+            if (event.type === 'final') {
               logDroppedFinal({
                 turnId: context.turnId,
                 stopped,
                 speaks,
                 text: event.text,
               });
+              // A stopped turn's words are rightly dropped; a run that does not speak keeps its
+              // answer here, because the turn that owns it may still have an owner to tell.
+              if (!stopped) droppedFinal = event.text;
+              // A drop nobody can count is a drop nobody knows about: the count goes on the turn.
+              else droppedFinalStopped = event.text.trim().length;
+            }
             return;
           }
           if (event.type === 'text_delta') {
@@ -2354,17 +2419,31 @@ export function createAgentRuntime(dependencies: {
             audio ? undefined : (observer?.stable ?? scheduled?.stable),
           ),
         );
-      await ask();
-      if (modelError) {
-        // A provider can refuse a turn when the model calls a tool the request did not offer.
-        // Declare it and ask once more instead of failing the turn.
-        const named = rejectedToolName(String(modelError));
-        if (named && session!.activateTool?.(named)) {
-          modelError = undefined;
-          await ask();
+      try {
+        await ask();
+        if (modelError) {
+          // A provider can refuse a turn when the model calls a tool the request did not offer.
+          // Declare it and ask once more instead of failing the turn.
+          const named = rejectedToolName(String(modelError));
+          if (named && session!.activateTool?.(named)) {
+            modelError = undefined;
+            await ask();
+          }
         }
+        await pendingReplies;
+      } catch (error) {
+        /*
+         * A call in the batch raised a question, so the rest of the batch stopped (assertActive).
+         * That is not a failure: the owner is being asked, and the run goes on to the waiting
+         * result below with the question and its choices, exactly as a single pause does. Without
+         * this the throw left the turn recorded as failed while a card waited for him.
+         *
+         * Only that stop is dropped. The waiting flag alone was too wide: any error that arrived
+         * while a question was pending was swallowed, so a real failure during a pause was recorded
+         * as waiting for an answer the owner had already given.
+         */
+        if (!(error instanceof TurnAsked)) throw error;
       }
-      await pendingReplies;
       await pausePromise;
       if (deferredPause && !stopped) {
         const pending = deferredPause;
@@ -2377,6 +2456,8 @@ export function createAgentRuntime(dependencies: {
         );
       }
       signal.throwIfAborted();
+      const repeating = repeated.stop(dependencies.redactError ?? String);
+      if (repeating) throw repeating;
       const toolFailure = progress.failure(dependencies.redactError ?? String);
       if (toolFailure) throw toolFailure;
       const paused = () =>
@@ -2403,7 +2484,34 @@ export function createAgentRuntime(dependencies: {
         waitingMessage = paused();
         waitingReplyTo = undefined;
       }
-      if (
+      // What the owner is told when the model leaves a failed turn without a word. No tool name, no
+      // model, no raw error: a name reads as machinery and an error can carry a path or a link. The
+      // sentence says what he was doing and what he can do next, and the sign-in case is the one
+      // where that is worth naming, because he asked to connect an account and got nothing.
+      const failureNotice = (failure: { name: string; error: string }) =>
+        failure.name === 'manage_apps'
+          ? "I couldn't open that sign-in this time. Try connecting again, and if it still won't open, tell me what you see on the screen."
+          : "That didn't go through and the turn stopped there. Ask me to try again, or tell me another way you'd like it done.";
+      // A conversation turn that ends after a failed tool with nothing to say is the same silence
+      // the task below is rescued from: the model read the tool's error and then answered with an
+      // empty step, so the owner sees a turn that produced nothing. It gets one prompt for the
+      // failure in the model's own words, and if it still says nothing the failure is delivered as
+      // it was recorded. A turn with no tool failure is a different question and stays as it is.
+      const silentAfterFailure =
+        !context.taskContext &&
+        !context.automatic &&
+        status === 'succeeded' &&
+        !stopped &&
+        !reported &&
+        !answered &&
+        !lastNote &&
+        !finalText.trim() &&
+        // Nothing reached the owner: no reply, no card, no pause. A turn that paused has already
+        // given him something to act on, which is why this asks what was delivered rather than how
+        // many times the model was prompted.
+        !deliveredToOwner &&
+        lastToolFailure !== undefined;
+      const taskSilent =
         context.taskContext &&
         !context.automatic &&
         status === 'succeeded' &&
@@ -2412,12 +2520,14 @@ export function createAgentRuntime(dependencies: {
         !taskRecorded &&
         !scheduleObserved &&
         !lastNote &&
-        !finalText.trim()
-      ) {
+        !finalText.trim();
+      if (taskSilent || silentAfterFailure) {
         try {
           await session!.prompt(
             instruct(
-              'You ended this task without sending anything, so the owner has no result. Call send_message {intent:"final"} now with the result of the task, or with what blocked it and the closest next step. Use ask_user only when blocked on a necessary question.',
+              taskSilent
+                ? 'You ended this task without sending anything, so the owner has no result. Call send_message {intent:"final"} now with the result of the task, or with what blocked it and the closest next step. Use ask_user only when blocked on a necessary question.'
+                : `The ${lastToolFailure!.name} tool failed and you ended the turn without a word to the owner. Tell them what failed, in one or two sentences, and the closest next step.`,
             ),
             [],
             undefined,
@@ -2433,6 +2543,17 @@ export function createAgentRuntime(dependencies: {
       }
       if (!context.proactivity && status === 'succeeded' && !answered && !reported && lastNote)
         await deliverReply(lastNote);
+      // The model was given the failure and still ended with an empty step. The owner is owed the
+      // failure itself, not a turn that produced nothing.
+      if (
+        silentAfterFailure &&
+        !answered &&
+        !lastNote &&
+        !finalText.trim() &&
+        status === 'succeeded' &&
+        !stopped
+      )
+        await deliverReply(failureNotice(lastToolFailure!));
       const claimText = (context.taskContext && taskResult ? taskResult : '') || lastReply;
       const judged = judgeReply(claimText, [
         ...Array.from({ length: toolsOk }, () => ({ name: 'tool', ok: true })),
@@ -2458,14 +2579,29 @@ export function createAgentRuntime(dependencies: {
               )
             ).filter((file): file is string => Boolean(file))
           : [];
+      /*
+       * A turn that admits it did not do the thing is not a turn that did it. The admission is the
+       * reply's own, and with no successful tool call behind it there is nothing the work could have
+       * happened through. Without this a gave-up turn and a finished one wrote the same record.
+       */
+      const admitted =
+        status === 'succeeded' && !stopped && toolsOk === 0 ? admittedFailures(claimText) : [];
       const unverifiedClaim =
         status === 'succeeded' && !stopped && (judged.unverified || missingFiles.length > 0)
           ? {
+              kind: 'claim' as const,
               claims: judged.claims.length > 0 ? judged.claims : missingFiles,
               toolCalls: toolsOk + toolsFailed,
             }
-          : undefined;
-      if (unverifiedClaim && speaks)
+          : admitted.length
+            ? { kind: 'gave-up' as const, claims: admitted, toolCalls: toolsOk + toolsFailed }
+            : undefined;
+      /*
+       * A claim of work needs the correction line. An admission does not: the reply already says
+       * what did not happen, so a second line saying it again is one turn speaking twice. The
+       * admission still rides on the record as kind 'gave-up', which is where it is read from.
+       */
+      if (unverifiedClaim?.kind === 'claim' && speaks)
         await deliverReply(noToolNotice(), undefined, undefined, undefined, undefined, true).catch(
           () => {},
         );
@@ -2483,8 +2619,12 @@ export function createAgentRuntime(dependencies: {
       waitingForUser = status !== 'succeeded';
       completed = true;
       if (!compactedDuringTurn) preparedMemory?.commit();
+      // The ceiling is checked before every tool call, so it is the reason no further work
+      // Happened whenever it stopped the turn; a capped provider call is the reason otherwise.
+      const incomplete = ceilingStopped ? 'stopped at the session ceiling' : capStopped;
       return {
         status,
+        ...(incomplete ? { incomplete } : {}),
         ...(result ? { result } : {}),
         ...(spokenReply ? { spokenReply } : {}),
         ...(answer ? { completed: answer } : {}),
@@ -2497,6 +2637,8 @@ export function createAgentRuntime(dependencies: {
         ...(starvedContext ? { starvedContext } : {}),
         ...(toolsOk || toolsFailed ? { toolsRan: toolsOk } : {}),
         ...(memoryWasSaved() && !spokenReply ? { silent: true } : {}),
+        ...(droppedFinal ? { droppedFinal } : {}),
+        ...(droppedFinalStopped ? { droppedFinalStopped } : {}),
         ...(unverifiedClaim ? { unverifiedClaim } : {}),
       };
     } finally {

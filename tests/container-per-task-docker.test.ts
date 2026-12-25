@@ -39,40 +39,41 @@ const containers = (workspaceRoot: string) =>
     networkName,
   });
 
-function inside(name: string, workdir: string, script: string) {
-  return docker(['exec', '--user', 'node', '--workdir', workdir, name, '/bin/sh', '-c', script]);
+function inside(user: string, name: string, workdir: string, script: string) {
+  return docker(['exec', '--user', user, '--workdir', workdir, name, '/bin/sh', '-c', script]);
 }
 
 async function withTask(
   limits: TaskContainerLimits,
-  body: (name: string, workdir: string) => Promise<void>,
+  body: (name: string, workdir: string, user: string) => Promise<void>,
 ) {
   const workspaceRoot = root();
   const tasks = containers(workspaceRoot);
   const started = await tasks.ensure({ threadId: 'thread-1', taskId: 'task-1', limits });
   try {
-    await body(started.plan.name, started.plan.workdir);
+    await body(started.plan.name, started.plan.workdir, started.plan.user);
   } finally {
     await tasks.remove(started.plan.name);
   }
 }
 
 test('container per task (docker): a quiet task has no network at all', { skip }, async () => {
-  await withTask(taskLimits([]), async (name, workdir) => {
+  await withTask(taskLimits([]), async (name, workdir, user) => {
     const connect = inside(
+      user,
       name,
       workdir,
       'timeout 5 sh -c "echo > /dev/tcp/1.1.1.1/443" || echo NET-BLOCKED',
     );
     assert.match(connect.stdout, /NET-BLOCKED/);
-    const resolve = inside(name, workdir, 'getent hosts example.com || echo DNS-BLOCKED');
+    const resolve = inside(user, name, workdir, 'getent hosts example.com || echo DNS-BLOCKED');
     assert.match(resolve.stdout, /DNS-BLOCKED/);
   });
 });
 
 test('container per task (docker): a browsing task reaches the network', { skip }, async () => {
-  await withTask(taskLimits(['browser']), async (name, workdir) => {
-    const resolve = inside(name, workdir, 'getent hosts example.com && echo DNS-OK');
+  await withTask(taskLimits(['browser']), async (name, workdir, user) => {
+    const resolve = inside(user, name, workdir, 'getent hosts example.com && echo DNS-OK');
     assert.match(resolve.stdout, /DNS-OK/);
   });
 });
@@ -81,16 +82,19 @@ test(
   'container per task (docker): the task folder is the only writable workspace path',
   { skip },
   async () => {
-    await withTask(taskLimits([]), async (name, workdir) => {
+    await withTask(taskLimits([]), async (name, workdir, user) => {
       assert.match(
-        inside(name, workdir, 'echo hi > drafts/ok.txt && echo TASK-OK').stdout,
+        inside(user, name, workdir, 'echo hi > drafts/ok.txt && echo TASK-OK').stdout,
         /TASK-OK/,
       );
-      assert.doesNotMatch(inside(name, workdir, 'echo no > /etc/mute.txt').stdout, /no/);
-      assert.notEqual(inside(name, workdir, 'echo no > /etc/mute.txt').exitCode, 0);
-      assert.notEqual(inside(name, workdir, 'echo no > /workspace/thread-1/note.txt').exitCode, 0);
+      assert.doesNotMatch(inside(user, name, workdir, 'echo no > /etc/mute.txt').stdout, /no/);
+      assert.notEqual(inside(user, name, workdir, 'echo no > /etc/mute.txt').exitCode, 0);
+      assert.notEqual(
+        inside(user, name, workdir, 'echo no > /workspace/thread-1/note.txt').exitCode,
+        0,
+      );
       assert.match(
-        inside(name, workdir, 'echo hi > /workspace/thread-1/shared/ok.txt && echo SHARED-OK')
+        inside(user, name, workdir, 'echo hi > /workspace/thread-1/shared/ok.txt && echo SHARED-OK')
           .stdout,
         /SHARED-OK/,
       );
@@ -102,9 +106,9 @@ test(
   'container per task (docker): a paths limit keeps the rest of the task folder read-only',
   { skip },
   async () => {
-    await withTask(taskLimits(['files'], { paths: ['drafts'] }), async (name, workdir) => {
-      assert.match(inside(name, workdir, 'echo hi > drafts/ok.txt && echo OK').stdout, /OK/);
-      assert.notEqual(inside(name, workdir, 'echo no > outputs.txt').exitCode, 0);
+    await withTask(taskLimits(['files'], { paths: ['drafts'] }), async (name, workdir, user) => {
+      assert.match(inside(user, name, workdir, 'echo hi > drafts/ok.txt && echo OK').stdout, /OK/);
+      assert.notEqual(inside(user, name, workdir, 'echo no > outputs.txt').exitCode, 0);
     });
   },
 );
@@ -123,7 +127,7 @@ test(
     const exec = spawn('docker', [
       'exec',
       '--user',
-      'node',
+      started.plan.user,
       '--workdir',
       started.plan.workdir,
       started.plan.name,
@@ -162,10 +166,14 @@ test('container per task (docker): a cold start stays inside its budget', { skip
     networkName,
     now: Date.now(),
   });
-  const budgetMs = 5000;
+  // 5000 ms is the budget on the owner's machine. A shared CI runner boots this container while
+  // other jobs compete for the same CPU, and a cold-start assertion that flakes is the red everyone
+  // learns to ignore - the failure this suite exists to prevent. CI widens every harness wait by
+  // CI_TIMEOUT_MULT (see check.yml), so the budget widens with it.
+  const budgetMs = 5000 * Number(process.env.CI_TIMEOUT_MULT ?? 1);
   const started = Date.now();
   await tasks.ensure({ threadId: 'thread-1', taskId: 'task-1', limits: taskLimits([]) });
-  inside(plan.name, plan.workdir, 'true');
+  inside(plan.user, plan.name, plan.workdir, 'true');
   const coldStartMs = Date.now() - started;
   await tasks.remove(plan.name);
   t.diagnostic(`cold start ${coldStartMs} ms, budget ${budgetMs} ms`);

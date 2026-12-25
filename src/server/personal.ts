@@ -8,6 +8,7 @@ import { controlInput, forgetInput, forgetReview, type MemoryService } from './m
 import type { LearnedSkills } from './learned-skills.ts';
 import type { MemoryUpdate, MemoryView } from '../shared/memory.ts';
 import { memoryFileName, memoryMarkdown } from '../shared/memory-export.ts';
+import { speechVoices } from '../shared/speech.ts';
 import { activeThreadSql, createHistorySearch } from './history.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { createSchedules, type ScheduleDependencies } from './schedules.ts';
@@ -44,7 +45,6 @@ type PersonalDependencies = ScheduleDependencies & {
   };
   learnedSkills?: LearnedSkills;
   models?: ReturnType<typeof createModelService>;
-  localFilesAvailable?: boolean;
   taskModels?: {
     list(): Promise<Array<{ id: string; title: string; model: ModelSelection }>>;
     title(id: string, client?: PoolClient): Promise<string>;
@@ -68,6 +68,21 @@ const modelScopeInput = z
     use: z.enum(['light', 'same']).optional(),
   })
   .strict();
+
+/**
+ * Why a request to change local file access from a conversation is refused.
+ *
+ * The message names where it can be changed, because a refusal that only says no leaves the agent
+ * with nothing to tell the owner, and leaves him thinking the product is broken.
+ */
+function localFilesByPageOnly() {
+  return Object.assign(
+    new Error(
+      'Local file access is set in Settings, Privacy and data, by the owner, and cannot be changed from a conversation. Ask him to turn it on there, then ask again.',
+    ),
+    { statusCode: 403 },
+  );
+}
 
 export function createPersonalService(dependencies: PersonalDependencies) {
   const { pool, ownerId, refresh } = dependencies;
@@ -135,8 +150,9 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     }
     if (action === 'notification_preferences_update') {
       const input = changed(preferences.validate(args));
-      if (input.localFilesEnabled !== undefined && !dependencies.localFilesAvailable)
-        throw new Error('Local file access works only in the Mute desktop app.');
+      // Reading the owner's files is the switch that makes "local file access is off" mean
+      // something, so it is the page's and never a value a conversation can set.
+      if (input.localFilesEnabled !== undefined) throw localFilesByPageOnly();
       return input;
     }
     if (action === 'model_select') return validateModelChoice(args, client);
@@ -198,7 +214,16 @@ export function createPersonalService(dependencies: PersonalDependencies) {
     },
     options?: { expectedRules?: string; expectedNotificationRule?: string; client?: PoolClient },
   ) {
-    if (action === 'notification_preferences_get') return preferences.get();
+    if (action === 'notification_preferences_get')
+      return {
+        ...(await preferences.get()),
+        // The voice the owner hears is a preference Mute may set, so the read names the voices that
+        // exist: a picker an agent cannot set is a page you can open and not use, and an agent that
+        // is never told the list can only invent a name, which the preference's own validator
+        // refuses. Ids and names only, because the catalog the page needs is far larger than the
+        // rest of these preferences together.
+        voices: speechVoices.map(({ id, name }) => ({ id, name })),
+      };
     if (action === 'models_get') {
       if (!dependencies.models) throw new Error('Model settings are unavailable.');
       const { connections, selection, routes, light } = dependencies.models.view();
@@ -272,6 +297,7 @@ export function createPersonalService(dependencies: PersonalDependencies) {
       };
     }
     if (action === 'notification_preferences_update') {
+      if ('localFilesEnabled' in args) throw localFilesByPageOnly();
       const result = await preferences.update(args, 'agent', options);
       afterCommit(options?.client ?? pool, refresh);
       return result;

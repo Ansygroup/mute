@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -18,7 +18,7 @@ import {
   type TaskContainers,
 } from '../src/providers/docker/task-containers.ts';
 import { containerWorkspace, taskContainerAdapters } from '../src/providers/docker/adapters.ts';
-import { taskContainerPlan } from '../src/shared/container-per-task.ts';
+import { containerUser, taskContainerPlan } from '../src/shared/container-per-task.ts';
 import { taskLimits } from '../src/shared/task-limits.ts';
 
 const root = '/data/workspaces';
@@ -143,6 +143,11 @@ test('container per task wiring: a task exec lands in its own container, not the
   assert.ok(args.includes(fake.plan.name));
   assert.ok(!args.includes('mute-workspace'));
   assert.equal(args[args.indexOf('--workdir') + 1], '/workspace/thread-1/tasks/task-1');
+  // The exec has to run as the user the container was created as. An exec as a different user
+  // cannot write the folders the server made for this task, which is how a green suite of reads
+  // hid a sandbox that could not write at all.
+  assert.equal(args[args.indexOf('--user') + 1], containerUser());
+  assert.equal(fake.plan.user, containerUser());
 });
 
 test('container per task wiring: a declared seconds limit travels with the exec request', async () => {
@@ -229,6 +234,10 @@ test('container per task wiring: with no task containers the session keeps the s
   assert.equal(session.endTask, undefined);
   await session.exec('true');
   assert.ok(spawn.calls.at(-1)?.includes('mute-workspace'));
+  // The shared container runs as the image's user, so its exec does too: taking the host's uid
+  // here would leave the owner unable to write the tools volume the image owns.
+  const shared = spawn.calls.at(-1) ?? [];
+  assert.equal(shared[shared.indexOf('--user') + 1], 'node');
 });
 
 test('container per task wiring: ending a task removes its container and refuses more work', async () => {
@@ -287,6 +296,8 @@ test('container per task wiring: MUTE_TASK_CONTAINERS=off falls back to the shar
     image: 'mute-local-workspace',
     toolsVolume: 'mute-local_workspace-tools',
     networkName: 'mute-local_default',
+    memory: '1024m',
+    cpus: '2',
   });
   assert.equal(calls[0][0], 'ps');
 
@@ -417,6 +428,8 @@ test('container per task wiring: the adapters build task containers and start th
     image: 'mute-local-workspace',
     toolsVolume: 'mute-local_workspace-tools',
     networkName: 'mute-local_default',
+    memory: '1024m',
+    cpus: '2',
   });
   assert.equal(calls.length, 1, 'the startup sweep did not run');
   assert.deepEqual(calls[0].slice(0, 2), ['ps', '-a']);
@@ -426,6 +439,31 @@ test('container per task wiring: the adapters build task containers and start th
     limits: taskLimits([]),
   });
   assert.equal(made.action, 'create');
+  await rm(data, { recursive: true, force: true });
+});
+
+test('container per task wiring: a task gets the workspace budget the deployment declared', async () => {
+  const calls: string[][] = [];
+  const run: DockerRun = async (args) => {
+    calls.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  const data = await mkdtemp(join(tmpdir(), 'container-per-task-budget-'));
+  const adapters = taskContainerAdapters(
+    { MUTE_TASK_CONTAINERS: 'on', MUTE_WORKSPACE_MEMORY: '1536m', MUTE_WORKSPACE_CPUS: '3' },
+    data,
+    run,
+  );
+  assert.equal(adapters.taskDefaults?.memory, '1536m');
+  assert.equal(adapters.taskDefaults?.cpus, '3');
+  const made = await adapters.containers?.ensure({
+    threadId: 'thread-1',
+    taskId: 'task-1',
+    limits: taskLimits([]),
+  });
+  const argv = made?.plan.argv ?? [];
+  assert.equal(argv[argv.indexOf('--memory') + 1], '1536m');
+  assert.equal(argv[argv.indexOf('--cpus') + 1], '3');
   await rm(data, { recursive: true, force: true });
 });
 
@@ -455,6 +493,19 @@ test('container per task wiring: MUTE_TASK_CONTAINERS=off builds nothing and sta
   };
   assert.deepEqual(taskContainerAdapters({ MUTE_TASK_CONTAINERS: 'off' }, '/data', run), {});
   assert.equal(calls.length, 0);
+});
+
+test('container per task wiring: the self-hosted server turns task containers off', async () => {
+  // Its runtime proxy allows exec into the two containers it names and refuses
+  // POST /containers/create (tests/sandbox.test.ts holds that refusal). A task container would also
+  // mount paths that exist only inside the server container, which the host daemon cannot see, so
+  // it would start against empty folders. Without this line every self-hosted task that runs a
+  // command fails with "Mute could not start this task's container".
+  const compose = await readFile(
+    new URL('../deployment/self-host/compose.yaml', import.meta.url),
+    'utf8',
+  );
+  assert.match(compose, /^ {6}MUTE_TASK_CONTAINERS: 'off'$/m);
 });
 
 test('container per task wiring: the composition factory starts a per-task container from the env', async () => {
@@ -493,6 +544,58 @@ test('container per task wiring: the composition factory starts a per-task conta
     assert.ok(
       docker.some((args) => args[0] === 'ps' && args.includes('label=mute.task')),
       'the boot sweep runs',
+    );
+  } finally {
+    await rm(dataRoot, { recursive: true, force: true });
+  }
+});
+
+test('container per task wiring: two tasks in one thread, and the owner, never share a container', async () => {
+  const docker: string[][] = [];
+  const run: DockerRun = async (args) => {
+    docker.push(args);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  };
+  const spawn = fakeSpawn(exited);
+  const dataRoot = await mkdtemp(join(tmpdir(), 'mute-one-thread-'));
+  try {
+    const workspace = containerWorkspace({
+      env: {
+        WORKSPACE_IMAGE: 'mute-local-workspace',
+        WORKSPACE_CONTAINER: 'mute-workspace-shared',
+      },
+      dataRoot,
+      run,
+      spawn: spawn.spawn as never,
+    });
+    const signal = new AbortController().signal;
+    const open = (task?: { id: string }) =>
+      workspace.open({
+        threadId: 'thread-1',
+        workspacePath: join(dataRoot, 'workspaces', 'thread-1'),
+        signal,
+        ...(task && { task: { id: task.id, limits: taskLimits([]) } }),
+      });
+    const containerOf = (call: string[]) =>
+      call.find((item) => /^mute-(?:workspace|task)-/.test(item));
+
+    await open().exec('true');
+    const owner = containerOf(spawn.calls.at(-1) ?? []);
+    await open({ id: 'task-1' }).exec('true');
+    const first = containerOf(spawn.calls.at(-1) ?? []);
+    await open({ id: 'task-2' }).exec('true');
+    const second = containerOf(spawn.calls.at(-1) ?? []);
+
+    assert.equal(owner, 'mute-workspace-shared');
+    assert.match(first ?? '', /^mute-task-thread-1-task-1-/);
+    assert.match(second ?? '', /^mute-task-thread-1-task-2-/);
+    assert.notEqual(first, second, 'two tasks in one thread share one container');
+    assert.notEqual(first, owner, "a task ran in the owner's container");
+    assert.notEqual(second, owner, "a task ran in the owner's container");
+    assert.equal(
+      docker.filter((args) => args[0] === 'run' && args.includes(first!)).length,
+      1,
+      'the first task did not start a container of its own',
     );
   } finally {
     await rm(dataRoot, { recursive: true, force: true });

@@ -11,9 +11,9 @@ If your problem isn't here, [report a bug with a diagnostic report](#report-a-bu
 
 ## Install from source
 
-### Use Node.js 24.21.0 or newer.
+### Mute needs Node.js 24.21.0 or newer.
 
-`pnpm start` checks your Node.js version first. Install Node.js 24.21.0 or newer, then run `pnpm start` again.
+`pnpm start` checks your Node.js version first, and the message names the version this machine has. Install Node.js 24.21.0 or newer from [nodejs.org](https://nodejs.org/en/download), then run `pnpm start` again.
 
 ### Docker errors on start
 

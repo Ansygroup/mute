@@ -7,7 +7,15 @@ import { addKeepOut, removeKeepOut } from './keep-out.ts';
 import { assertStartedByOwner as startedByOwner, type OwnedTurn } from './owner-started.ts';
 import { redactSecretText } from './redaction.ts';
 import { isSelfApp } from '../shared/app-identity.ts';
-import { selfDriveAllows, selfDriveRefusal, selfDriveRefusedName } from '../shared/self-drive.ts';
+import {
+  selfDriveAllows,
+  selfDriveControlRefusal,
+  selfDriveDriving,
+  selfDriveRefusal,
+  selfDriveRefusedControl,
+  selfDriveRefusedName,
+} from '../shared/self-drive.ts';
+import { widenDriverRefusal } from '../shared/widen-requests.ts';
 import { selfSessionLive } from './self-session.ts';
 
 type Query = Pick<Pool, 'query'>;
@@ -52,6 +60,9 @@ const schemas = {
   COMPUTER_TYPE: z.object({ ref, text: z.string().min(1).max(10_000) }).strict(),
   COMPUTER_KEY: z.object({ pid, window, keys: z.string().min(1).max(40) }).strict(),
   COMPUTER_KEEP_OUT: z.object({ bundle: z.string().trim().min(1).max(200) }).strict(),
+  COMPUTER_SETTINGS: z
+    .object({ section: z.string().trim().min(1).max(40).default('general') })
+    .strict(),
 };
 type Action = keyof typeof schemas;
 const observing = new Set<Action>([
@@ -75,11 +86,14 @@ export const computerInternalArgs = ['pid', 'ref', 'window', 'windowBinding'];
 export const computerRequestArgs = [
   ...computerInternalArgs,
   'windowContext',
-  'typedKey',
-  'typedInApp',
-  'typedInAppIncomplete',
-  'replacesText',
   'windowContextIncomplete',
+  /*
+   * Derived by the executor from the live window while it prepares the step, never proposed by the
+   * model, so it is not part of what the card named. The three typed* keys that used to sit here
+   * were set nowhere in the repository: an approval that ignores a key nothing sends covers
+   * nothing extra, and a key that came back would be silently outside the owner's yes.
+   */
+  'replacesText',
 ];
 const systemKeys = new Set([
   'cmd+shift+esc',
@@ -337,9 +351,19 @@ function renderComputerTree(tree: Node | undefined, menuBar = false, mac = true)
 export function createComputerUse(
   pool: Pool,
   ownerId: string,
-  options: { desktop?: DesktopControl; platform?: string },
+  options: {
+    desktop?: DesktopControl;
+    platform?: string;
+    /**
+     * Whether the owner has widened a refused surface for now. The store that answers this is built
+     * after this service, because it asks this service whether the driver is in the window, so it is
+     * handed in as a function rather than as a value.
+     */
+    widened?: (section: string | null) => boolean;
+  },
 ) {
   const { desktop, platform = process.platform } = options;
+  const widened = options.widened ?? (() => false);
   const mac = platform === 'darwin';
   const identity = (app: { bundle?: string; pid?: number }) =>
     app.bundle ? `id:${appKey(app.bundle)}` : app.pid ? `pid:${app.pid}` : '';
@@ -361,6 +385,21 @@ export function createComputerUse(
    * already renders, so nothing the driver does changes which section this says.
    */
   let selfSurface: string | null = null;
+  /**
+   * When Mute last drove its own window. How recent is recent lives in `../shared/self-drive.ts`
+   * beside the predicate that reads it, because the settings page asks the same question the server
+   * answers here. The owner answering a widening request is refused while a driven step is this
+   * fresh, because a tap arriving then cannot be told apart from Mute's own; a few seconds later it
+   * can.
+   */
+  let drivenAt = 0;
+  /**
+   * The pages waiting to hear that Mute asked for Settings. Mute opens Settings the way the gear
+   * does rather than clicking its way across the chat surface to find it, so the driver never needs
+   * the composer or a thread control to get there, and the gate stays shut until the page reports
+   * the section it opened.
+   */
+  const selfOpen = new Set<(section: string) => void>();
 
   function unavailable() {
     return new IntegrationError('Computer use works only in the Mute desktop app.', 503);
@@ -428,8 +467,9 @@ export function createComputerUse(
     // that decide what Mute may do lives here rather than in the page, so a driver that finds
     // another way to the control still meets it.
     if (self(app)) {
-      if (!selfDriveAllows(selfSurface))
-        throw new IntegrationError(selfDriveRefusal(selfSurface), 403);
+      if (!selfDriveAllows(selfSurface) && !widened(selfSurface))
+        throw new IntegrationError(widenDriverRefusal(selfSurface), 403);
+      drivenAt = Date.now();
       return;
     }
     const rule = ruleFor(app, keptOut);
@@ -671,6 +711,12 @@ export function createComputerUse(
     const { root, keptOut } = await ready(turn);
     const input = validate(action, args);
     if (action === 'COMPUTER_APPS') return input;
+    if (action === 'COMPUTER_SETTINGS') {
+      const section = String(input.section ?? 'general');
+      if (!selfDriveAllows(section) && !widened(section))
+        throw new IntegrationError(widenDriverRefusal(section), 403);
+      return { section };
+    }
     if (action === 'COMPUTER_OPEN') {
       const app =
         (await running(signal)).find((item) => sameApp(item, { bundle: input.bundle })) ??
@@ -686,8 +732,13 @@ export function createComputerUse(
     }
     if (targeted.has(action)) {
       const found = targetOf(root, input.ref!, keptOut);
-      const refused = self(found) ? selfDriveRefusedName(found.name) : null;
-      if (refused) throw new IntegrationError(selfDriveRefusal(refused), 403);
+      if (self(found)) {
+        const refused = selfDriveRefusedName(found.name);
+        if (refused && !widened(refused))
+          throw new IntegrationError(widenDriverRefusal(refused), 403);
+        const control = selfDriveRefusedControl(found.name);
+        if (control) throw new IntegrationError(selfDriveControlRefusal(control), 403);
+      }
       const node = await live(found, input.ref!, signal);
       const app = await appFor(root, found.pid!, keptOut, true, signal);
       const chosen = found.menu ? undefined : (found.windowId ?? shownWindow(app)?.id);
@@ -886,6 +937,15 @@ export function createComputerUse(
         }),
       });
     }
+    if (action === 'COMPUTER_SETTINGS') {
+      const section = String(prepared.section ?? 'general');
+      if (!selfDriveAllows(section) && !widened(section))
+        throw new IntegrationError(widenDriverRefusal(section), 403);
+      return async () => {
+        for (const waiting of selfOpen) waiting(section);
+        return { opening: section };
+      };
+    }
     if (action === 'COMPUTER_OPEN') {
       const target = prepared.app!;
       allowed(target, keptOut, false);
@@ -1044,6 +1104,15 @@ export function createComputerUse(
 
   async function status() {
     const { enabled, keptOut } = desktop ? await settings() : { enabled: false, keptOut: [] };
+    // Whether Mute is inside its own window right now, and which of the three surfaces the owner has
+    // widened for a while. The settings page reads both: a surface goes out of the accessibility
+    // tree while Mute drives it, unless the owner has already allowed Mute in there.
+    const driving = selfDriveDriving(drivenAt);
+    const widenedSections = {
+      rules: widened('rules'),
+      computer: widened('computer'),
+      privacy: widened('privacy'),
+    };
     const permissions =
       desktop && enabled
         ? ((await desktop
@@ -1057,6 +1126,8 @@ export function createComputerUse(
       platform,
       enabled,
       keptOut,
+      driving,
+      widened: widenedSections,
       permissions: {
         accessibility: permissions?.accessibility ?? 'unknown',
         screen: permissions?.screen ?? 'unknown',
@@ -1085,6 +1156,31 @@ export function createComputerUse(
         return reply.code(400).send({ error: 'Send the section Settings is showing, or null.' });
       selfSurface = input.data.section;
       return { section: selfSurface };
+    });
+    app.get('/api/computer-use/self-open', async (request, reply) => {
+      reply.hijack();
+      const waiting = (section: string) =>
+        reply.raw.write(`data: ${JSON.stringify({ section })}\n\n`);
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-store',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+      selfOpen.add(waiting);
+      request.raw.on('close', () => selfOpen.delete(waiting));
+    });
+    app.post('/api/computer-use/self-open', async (request, reply) => {
+      const input = z
+        .object({ section: z.string().max(40) })
+        .strict()
+        .safeParse(request.body);
+      if (!input.success)
+        return reply.code(400).send({ error: 'Name the settings section to open.' });
+      if (!selfDriveAllows(input.data.section) && !widened(input.data.section))
+        return reply.code(403).send({ error: widenDriverRefusal(input.data.section) });
+      for (const waiting of selfOpen) waiting(input.data.section);
+      return { opening: input.data.section };
     });
     app.patch('/api/computer-use', async (request, reply) => {
       if (!desktop) return reply.code(503).send({ error: unavailable().message });
@@ -1132,6 +1228,14 @@ export function createComputerUse(
 
   return {
     available: Boolean(desktop),
+    /**
+     * Whether Mute drove its own window moments ago.
+     *
+     * The widening store reads this to refuse a decision that arrives while Mute could be the one
+     * tapping it. It is a lease rather than a flag because the same page is the owner's: Settings
+     * being open says nothing about who is using it, and a driven step a moment ago says a lot.
+     */
+    selfDrivenRecently: (now = Date.now()) => selfDriveDriving(drivenAt, now),
     prepare,
     needsCheck,
     checked,

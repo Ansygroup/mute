@@ -118,7 +118,7 @@ const schema = `e2e_${suffix}`;
 const bossSchema = `e2e_boss_${suffix}`;
 const container = `mute-workspace-e2e-${suffix}`;
 const browserContainer = `mute-browser-e2e-${suffix}`;
-const directory = await realpath(await mkdtemp(join(tmpdir(), 'nod-e2e-')));
+const directory = await realpath(await mkdtemp(join(tmpdir(), 'mute-e2e-')));
 const workspaceRoot = join(directory, '.local', 'workspaces');
 const toolsRoot = join(directory, 'workspace-tools');
 await mkdir(workspaceRoot, { recursive: true });

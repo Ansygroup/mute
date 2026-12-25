@@ -14,9 +14,11 @@ on:
     paths:
       - 'windows-client/**'
 
+# The ref on a pull request, the commit on main: a merged commit's own run must finish even when
+# the next merge lands seconds later.
 concurrency:
-  group: windows-client-${{ github.ref }}
-  cancel-in-progress: true
+  group: windows-client-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   windows-client:

@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import './components/motion.css';
+@import './components/transitions.css';
 @import './components/controls.css';
 @import './components/setup-progress.css';
 @import './components/message-presentation.css';
@@ -9,35 +10,15 @@
 @import './components/presentation-chart.css';
 @import './components/presentation-cards.css';
 
-@font-face {
-  font-family: 'Geist';
-  src: url('/fonts/Geist-Variable.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Geist';
-  src: url('/fonts/Geist-Italic-Variable.woff2') format('woff2');
-  font-style: italic;
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: 'Geist Mono';
-  src: url('/fonts/GeistMono-Variable.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-}
-
 @theme {
+  /* The platform's own typeface, which is the one the HIG names: SF Pro on Apple, Segoe UI
+     Variable on Windows, the system default on Linux. Nothing is downloaded, so the app ships no
+     font payload and text renders the way the platform renders it. */
   --font-sans:
-    'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple Color Emoji',
-    'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI',
+    system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
   --font-mono:
-    'Geist Mono', 'SFMono-Regular', Consolas, 'Apple Color Emoji', 'Segoe UI Emoji',
-    'Noto Color Emoji', monospace;
+    ui-monospace, 'SF Mono', SFMono-Regular, 'Cascadia Mono', Consolas, 'Liberation Mono', monospace;
 }
 
 /*
@@ -106,6 +87,11 @@
   --radius-xl: calc(var(--radius) * 1.4);
   --radius-2xl: calc(var(--radius) * 1.8);
 }
+html,
+body,
+#root {
+  height: 100%;
+}
 :root {
   font-family: var(--font-sans);
   color: var(--foreground);
@@ -145,7 +131,7 @@ body {
 }
 :root[data-desktop='true'] .app-shell {
   --desktop-sidebar-width: 96px;
-  height: 100dvh;
+  height: 100%;
   margin-top: calc(-1 * var(--desktop-titlebar-height));
 }
 :root[data-desktop='true'] .app-shell:not(.sidebar-collapsed) {
@@ -506,7 +492,11 @@ input[type='range']:disabled {
 .app-shell {
   display: flex;
   width: 100%;
-  height: 100dvh;
+  /* The shell fills the surface it is given, not the window. 100dvh made it as tall
+     as the window however short the surface was, so a short region showed a shell
+     taller than itself and the rail inside it ran past the bottom. */
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 .sidebar {
@@ -519,6 +509,11 @@ input[type='range']:disabled {
   padding: var(--page-top) 12px 12px;
   display: flex;
   flex-direction: column;
+  /* A rail shorter than its nav scrolls itself, so every item stays reachable and
+     the page under it never moves. */
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .sidebar-header {
   display: flex;
@@ -553,6 +548,7 @@ input[type='range']:disabled {
   }
 }
 .brand {
+  --brand-glyph-size: 32px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -574,6 +570,7 @@ input[type='range']:disabled {
   height: 24px;
 }
 .sidebar .brand {
+  --brand-glyph-size: 44px;
   height: var(--shell-heading-height);
   padding: 0 14px;
 }
@@ -586,6 +583,15 @@ input[type='range']:disabled {
   height: 100%;
   overflow: visible;
 }
+/* The wordmark's size follows the mark beside it, using the lockup's own ratios: the mark is 1.17
+   times the wordmark's cap height, and the wordmark's box (713 units, 700 of them the cap) is
+   therefore 0.4873 of the mark's box. Set --brand-glyph-size wherever the glyph box is sized. */
+.brand-wordmark {
+  display: block;
+  width: auto;
+  height: calc(var(--brand-glyph-size, 32px) * 0.4873);
+  flex: none;
+}
 .nav-link > svg,
 .nav-link > span {
   pointer-events: none;
@@ -593,10 +599,11 @@ input[type='range']:disabled {
 .main-nav {
   display: grid;
   gap: 4px;
-  position: absolute;
-  top: 50%;
-  inset-inline: 12px;
-  transform: translateY(-50%);
+  /* Centred by auto margins instead of absolute positioning: the margins centre it
+     when there is room and collapse to zero when there is not, so a short rail shows
+     the nav from its first item rather than centring a taller box off both ends. */
+  margin-block: auto;
+  min-height: 0;
 }
 .main-nav ul {
   display: grid;
@@ -1270,13 +1277,54 @@ input[type='range']:disabled {
 .live-line > ol > li > svg {
   flex: none;
 }
-.live-line-site {
+/* The step ledger: one line per step, the duration in one right column. Rows enter with
+   transition 48 from components/transitions.css, on the wrapper rather than on the li, because
+   .live-line > ol > li below is a flex row and would flatten the wrapper's grid. */
+.live-line-steps {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--border);
+  list-style: none;
+}
+.live-line-steps > li > .t-row {
+  width: 100%;
+}
+.step-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.step-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+}
+.step-mark-done {
+  color: var(--success);
+}
+.step-mark-live {
+  color: var(--primary);
+}
+.step-text {
+  flex: 1;
+  min-width: 0;
+}
+.step-app {
   color: var(--text-secondary);
 }
-.live-line-outcome {
-  color: var(--text-secondary);
-  opacity: 0.85;
-  overflow-wrap: anywhere;
+.step-time {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .thinking-dots {
   display: flex;
@@ -1474,20 +1522,6 @@ input[type='range']:disabled {
   justify-content: center;
   padding: 32px 16px;
   gap: 18px;
-}
-.welcome-glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-full);
-  background: var(--gray-20);
-  color: var(--muted-foreground);
-}
-.welcome-glyph svg {
-  width: 20px;
-  height: 20px;
 }
 .welcome h2 {
   font-size: 26px;
@@ -2200,6 +2234,7 @@ h3 {
   background: var(--background);
 }
 .conversation-brand {
+  --brand-glyph-size: 18px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2215,11 +2250,6 @@ h3 {
 .conversation-brand-glyph svg {
   width: 100%;
   height: 100%;
-}
-.conversation-brand-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.2px;
 }
 .conversation-body {
   display: flex;

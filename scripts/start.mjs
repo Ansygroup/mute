@@ -11,7 +11,7 @@ import {
   verifyLocalDatabase,
   withLocalDatabase,
 } from './local-database.ts';
-import { bootstrapLocalFiles, dockerPreflight } from './first-run.ts';
+import { bootstrapLocalFiles, dockerPreflight, nodeTooOld } from './first-run.ts';
 import { formatMemoryLimit, hostMemoryLimit, parseMemoryLimit } from './host-limits.ts';
 import { sourceAnalyticsVersion } from './source-version.ts';
 import { healthFromEnvironment, supervise } from './supervise.mjs';
@@ -38,8 +38,8 @@ const run = (command, args, env = process.env) =>
     );
   });
 try {
-  const [major, minor] = process.versions.node.split('.').map(Number);
-  if (major < 24 || (major === 24 && minor < 21)) throw new Error('Use Node.js 24.21.0 or newer.');
+  const unsupportedNode = nodeTooOld(process.versions.node);
+  if (unsupportedNode) throw new Error(unsupportedNode);
   // The user should find `.env` and his data folder even when the install below does not finish.
   // Docker has to answer here, before a build starts, instead of surfacing as a raw spawn error.
   const firstRun = await bootstrapLocalFiles(process.cwd());
@@ -94,7 +94,7 @@ try {
     );
     return { environment, settings };
   });
-  console.log('\nNod is starting. Open the link it prints when it is ready.\n');
+  console.log('\nMute is starting. Open the link it prints when it is ready.\n');
   const supervisor = supervise({
     command: 'pnpm',
     args: ['exec', 'tsx', ...(production ? [] : ['watch']), 'src/server/index.ts'],

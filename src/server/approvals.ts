@@ -17,11 +17,12 @@ import { appConfirmation } from '../ports/agent.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { localTimestamp } from '../shared/date-locale.ts';
 import { lockKey, locksTable } from './locks.ts';
-import { approvalCardText } from '../shared/autonomy.ts';
+import { approvalCardText, cardPayload } from '../shared/autonomy.ts';
 import { argsDigest } from '../shared/args-digest.ts';
 import { withdrawnSql } from './turn-chain.ts';
 import { afterCommit, transaction } from './transaction.ts';
 import { computerRequestArgs, isComputerAction } from './computer-use.ts';
+import { irreversibleGate, typedAnswerRefused } from './gates.ts';
 import { createErrorRedactor } from './redaction.ts';
 import type { CaptureAnalytics } from './analytics.ts';
 import type { TrustBasis } from './trust-basis.ts';
@@ -359,8 +360,19 @@ export async function createApprovals(
       },
     });
   };
+  /*
+   * An approval that was executing when the process stopped will not run: its outcome is unknown,
+   * and it is settled as such. So is one the owner confirmed whose execution turn is not queued or
+   * running any more - a turn cancelled between the yes and the call, or a restart that found the
+   * turn already gone. Without this the row keeps saying 'confirmed' for ever, the owner cannot
+   * tell whether their yes did anything, and asking again is refused as still pending.
+   */
   await pool.query(`${locksTable};
-    UPDATE approvals SET status='uncertain' WHERE status='executing';
+    UPDATE approvals a SET status='uncertain'
+     WHERE a.status='executing'
+        OR (a.status='confirmed' AND NOT EXISTS (
+              SELECT 1 FROM turns u
+               WHERE u.id=a.execution_turn_id AND u.status IN ('queued','running')));
   `);
 
   async function request(
@@ -775,6 +787,14 @@ export async function createApprovals(
           throw new Error('The confirmation formatter did not produce a valid question.');
         if (title !== undefined && (!title.trim() || title.length > 64 || /[\r\n]/.test(title)))
           throw new Error('The confirmation model did not produce a valid action label.');
+        /*
+         * The warning is decided by the rule, not by the model that wrote the question: a card for a
+         * call that cannot be undone says so, and a card for anything else does not.
+         */
+        if (irreversibleGate(action, snapshot)) {
+          question = `${question} This cannot be undone.`;
+          if (cardQuestion) cardQuestion = `${cardQuestion} This cannot be undone.`;
+        }
       }
     }
     if (!question) {
@@ -946,6 +966,33 @@ export async function createApprovals(
           }
         : undefined;
     if (!active) return undefined;
+    /*
+     * A call that cannot be undone is answered by the button, never by a word - but only where a card
+     * with answers was actually shown. `card_question` is that card: it is set when the confirmation
+     * was presented as a card with answers, and null when the confirmation is a plain question that
+     * the owner can only answer by replying. Refusing a reply there would not guard the action, it
+     * would make it impossible to confirm at all.
+     */
+    if (
+      typedAnswerRefused(approval.action, approval.args, {
+        clicked: Boolean(input.clicked),
+        offered: Boolean(approval.card_question),
+      })
+    ) {
+      await client.query(
+        "INSERT INTO messages(id,owner_id,role,text,thread_id,turn_id) VALUES($1,$2,'assistant',$3,$4,$5)",
+        [
+          randomUUID(),
+          ownerId,
+          'That action cannot be undone, so it needs the button rather than a reply. Nothing has run.',
+          input.threadId,
+          approval.turn_id,
+        ],
+      );
+      afterCommit(client, () => refresh());
+      onInserted?.();
+      return undefined;
+    }
     const prompt = approved
       ? 'The user confirmed the exact saved action. The trusted worker must execute that snapshot once before continuing. Do not substitute an action or execute it yourself.'
       : input.clicked
@@ -1314,15 +1361,23 @@ export async function raiseToolApproval(options: {
   reason?: string;
   /* The owner's own sentence that started this work, quoted on the card. */
   quote?: string;
+  /*
+   * What the call would carry, already redacted by the caller. Without it the card names the tool
+   * and the target only, and the owner is asked to approve a payload he cannot read.
+   */
+  payload?: string;
 }): Promise<{ id: string; messageId: string; expiresAt: Date }> {
   const { pool: target, ownerId: owner, threadId, turnId, initiativeId } = options;
   const expiresAt = new Date(Date.now() + options.ttlMinutes * 60_000);
+  const payload = options.payload ?? cardPayload(options.args);
   const text = approvalCardText({
     tool: options.action,
     target: options.target,
     expiresAt: expiresAt.getTime(),
     timeZone: options.timeZone,
     ...(options.quote ? { quote: options.quote } : {}),
+    ...(payload ? { payload } : {}),
+    irreversible: irreversibleGate(options.action, options.args) !== undefined,
   });
   const messageId = randomUUID();
   const id = randomUUID();
