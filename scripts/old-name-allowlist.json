@@ -1481,6 +1481,11 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other)"
   },
   {
+    "path": "tests/command-ask-rule.test.ts",
+    "count": 1,
+    "reason": "the case asserts the old tool name cannot come back into the owner-facing sentence, so it has to write the old name once to look for it; renaming it would delete the guard"
+  },
+  {
     "path": "tests/computer-readiness.test.ts",
     "count": 3,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
