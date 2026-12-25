@@ -36,10 +36,13 @@ test(
     const db = await import('../src/server/db.ts');
     const thread = await import('../src/server/thread.ts');
     t.after(async () => {
+      await thread.stopThreadWorkers().catch(() => {});
       await db.pool.end();
       await admin.end();
     });
     await db.initializeDatabase();
+    // enqueueTurn sends a drain job, so the queue has to be started before a turn exists.
+    await thread.initializeThreads();
     const threadId = (await thread.activeThread()).id;
 
     // A turn whose lease ran out with the clock's reason already on it.
