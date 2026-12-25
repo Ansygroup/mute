@@ -28,7 +28,9 @@ const buttonVariants = cva(
     'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap',
     'rounded-[var(--radius-full)] border border-transparent text-sm font-medium leading-[1.4]',
     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-    'disabled:opacity-[0.45]',
+    // Disabled is a neutral surface with AA text, never a washed-out accent:
+    // opacity on the primary blue made Continue pale-blue on near-white.
+    'disabled:bg-[var(--disabled-surface)] disabled:text-[var(--disabled-foreground)] disabled:opacity-100',
   ].join(' '),
   {
     variants: {

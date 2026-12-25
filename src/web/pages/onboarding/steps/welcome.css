@@ -1,10 +1,10 @@
 .ob-welcome {
   display: grid;
-  grid-template-rows: minmax(32px, 1fr) auto minmax(32px, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr) auto;
   justify-items: center;
   gap: 0;
   max-width: none;
-  padding: 24px 24px 28px;
+  padding: 24px 24px calc(28px + env(safe-area-inset-bottom, 0px));
 }
 
 .ob-welcome-content {
@@ -156,5 +156,19 @@
   }
   .ob-welcome-point > span:last-child {
     font-size: 13px;
+  }
+}
+
+/* Short regions (shell mark + voice rows already reserved): shrink the gaps
+   before anything clips; the button stays reachable without scrolling. */
+@media (max-height: 720px) {
+  .ob-welcome-content {
+    gap: 16px;
+  }
+  .ob-welcome-copy {
+    font-size: 20px;
+  }
+  .ob-welcome-points {
+    gap: 12px;
   }
 }
