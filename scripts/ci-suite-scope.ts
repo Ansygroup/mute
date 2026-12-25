@@ -23,6 +23,22 @@ import { dirname, join, normalize, relative, resolve, sep } from 'node:path';
 const EXTENSIONS = ['.ts', '.tsx', '.mts', '.js', '.mjs', '.cjs'];
 const IMPORT =
   /(?:from\s*['"]([^'"]+)['"])|(?:import\s*\(\s*['"]([^'"]+)['"]\s*\))|(?:require\(\s*['"]([^'"]+)['"]\s*\))/g;
+/**
+ * A path written as a string rather than imported.
+ *
+ * tests/browser.test.ts reaches every component it drives from inside a template string that it runs
+ * in a child process, as a path under src/web handed to a dynamic import. That is a real dependency
+ * and the import syntax above cannot see it, so #1346 changed chat.tsx, live-line.tsx and
+ * step-list.tsx and the selector reported eight test files that import the change, none of them the
+ * file that renders those components. The check went green because the file never ran.
+ *
+ * Paths in prose are deliberately not quoted in this comment: a quoted path would be an edge from
+ * this file to whatever it names, and the selector is not a consumer of the app.
+ *
+ * A string only counts when it resolves to a source file that exists, so the cost of a wrong match
+ * is one extra edge, and an extra edge runs a suite rather than skipping one.
+ */
+const PATH_STRING = /['"`](\.{1,2}\/[^'"`\n]{1,200})['"`]/g;
 
 /** The suites that are not shard work, as `scripts/test-shard.ts` names them. */
 const LIVE = [
@@ -205,17 +221,25 @@ export function importersOf(root: string): Map<string, Set<string>> {
   const importers = new Map<string, Set<string>>();
   const files = sourceFiles(root);
   const fileset = new Set(files);
+  // A path in a string is resolved from the file first and then from the root, because a child
+  // process is started from the root while the file that names it lives in tests/.
+  const rootFile = join(root, 'ci-suite-scope-root.ts');
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
-    for (const match of text.matchAll(IMPORT)) {
-      const specifier = match[1] ?? match[2] ?? match[3];
-      if (!specifier) continue;
-      const target = resolveSpecifier(file, specifier, fileset);
-      if (!target) continue;
+    const link = (specifier: string): void => {
+      const target =
+        resolveSpecifier(file, specifier, fileset) ??
+        resolveSpecifier(rootFile, specifier, fileset);
+      if (!target) return;
       const set = importers.get(target) ?? new Set<string>();
       set.add(file);
       importers.set(target, set);
+    };
+    for (const match of text.matchAll(IMPORT)) {
+      const specifier = match[1] ?? match[2] ?? match[3];
+      if (specifier) link(specifier);
     }
+    for (const match of text.matchAll(PATH_STRING)) if (match[1]) link(match[1]);
   }
   return importers;
 }
