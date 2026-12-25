@@ -976,11 +976,6 @@
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
-    "path": "src/providers/agent-browser/devtools.ts",
-    "count": 7,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
-  },
-  {
     "path": "src/providers/agent-browser/index.ts",
     "count": 2,
     "reason": "copy: can be renamed; listed here so the ceiling can only fall"
@@ -1254,11 +1249,6 @@
     "path": "src/server/permission-rules.ts",
     "count": 9,
     "reason": "stored action name: a stored approval or the standing grant is filed under it"
-  },
-  {
-    "path": "src/server/speech-settings.ts",
-    "count": 11,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall"
   },
   {
     "path": "src/server/startup-feedback.ts",
