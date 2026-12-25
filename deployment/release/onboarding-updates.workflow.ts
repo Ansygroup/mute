@@ -77,7 +77,7 @@ const upsert = node({
       id: expr('{{ $json.email }}'),
       jsonParameters: true,
       additionalFieldsJson: expr(
-        '{{ JSON.stringify({ email: $json.email, nod_updates_email_consent: true, nod_updates_email_consent_at: $json.consent_at, nod_updates_email_consent_version: $json.consent_version, nod_updates_email_consent_text: $json.consent_text, nod_updates_email_consent_privacy_url: $json.consent_privacy_url, ...($json.profile ?? {}) }) }}',
+        '{{ JSON.stringify({ email: $json.email, mute_updates_email_consent: true, mute_updates_email_consent_at: $json.consent_at, mute_updates_email_consent_version: $json.consent_version, mute_updates_email_consent_text: $json.consent_text, mute_updates_email_consent_privacy_url: $json.consent_privacy_url, nod_updates_email_consent: true, nod_updates_email_consent_at: $json.consent_at, nod_updates_email_consent_version: $json.consent_version, nod_updates_email_consent_text: $json.consent_text, nod_updates_email_consent_privacy_url: $json.consent_privacy_url, ...($json.profile ?? {}) }) }}',
       ),
     },
     credentials: { customerIoApi: newCredential('Customer.io account 5') },

@@ -11,7 +11,7 @@ import {
   legacyOnboardingChoiceProperties,
   onboardingPersonProperties,
 } from '../shared/onboarding-analytics.ts';
-import { updatesEmailConsent, type OnboardingProfile } from '../shared/onboarding.ts';
+import { updatesEmailConsentProperties, type OnboardingProfile } from '../shared/onboarding.ts';
 
 import {
   analyticsEvent,
@@ -311,14 +311,9 @@ export async function createAnalytics(options: {
   ) {
     return setOwnerPersonProperties(
       owner,
-      {
-        email,
-        nod_updates_email_consent: true,
-        nod_updates_email_consent_at: consentAt,
-        nod_updates_email_consent_version: updatesEmailConsent.version,
-        nod_updates_email_consent_text: updatesEmailConsent.text,
-        nod_updates_email_consent_privacy_url: updatesEmailConsent.privacyUrl,
-      },
+      // Dual-write: mute_* is the stored key now, nod_* stays identical for
+      // readers that have not moved yet (see updatesEmailConsentProperties).
+      { email, ...updatesEmailConsentProperties(consentAt) },
       undefined,
       expected,
     );

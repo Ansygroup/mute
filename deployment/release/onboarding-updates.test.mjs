@@ -5,9 +5,13 @@ import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
 import { updatesEmailConsent } from '../../src/shared/onboarding.ts';
 
+const workflowText = await readFile(
+  new URL('./onboarding-updates.workflow.ts', import.meta.url),
+  'utf8',
+);
 const source = ts.createSourceFile(
   'onboarding-updates.workflow.ts',
-  await readFile(new URL('./onboarding-updates.workflow.ts', import.meta.url), 'utf8'),
+  workflowText,
   ts.ScriptTarget.Latest,
   true,
 );
@@ -74,4 +78,19 @@ test('onboarding workflow accepts only consented email and fixed answer choices'
     { ...base, extra: 'x'.repeat(2048) },
   ])
     assert.equal(validate(invalid).valid, false);
+});
+
+test('onboarding workflow dual-writes Customer.io consent fields under both spellings', () => {
+  // Transitional: mute_* is the stored key now; the legacy spelling stays with
+  // identical values until Customer.io readers are confirmed on the new keys.
+  for (const suffix of ['', '_at', '_version', '_text', '_privacy_url']) {
+    assert.ok(
+      workflowText.includes(`mute_updates_email_consent${suffix}:`),
+      `mute_updates_email_consent${suffix}`,
+    );
+    assert.ok(
+      workflowText.includes(`${'nod'}_updates_email_consent${suffix}:`),
+      `legacy consent field${suffix}`,
+    );
+  }
 });

@@ -29,7 +29,9 @@ import type { ProductAnalytics } from '../src/ports/analytics.ts';
 import {
   profileJobs,
   profileRoles,
+  readUpdatesEmailConsent,
   updatesEmailConsent,
+  updatesEmailConsentProperties,
   type OnboardingProfile,
 } from '../src/shared/onboarding.ts';
 import {
@@ -665,6 +667,7 @@ test('onboarding answers and updates email update one profile only while usage s
     assert.deepEqual(profiles[0]?.properties.onboarding_jobs, ['email', 'meetings', 'other']);
     assert.equal(profiles[0]?.properties.email, undefined);
     assert.equal(profiles[0]?.properties.nod_updates_email_consent, undefined);
+    assert.equal(profiles[0]?.properties.mute_updates_email_consent, undefined);
     assert.ok(!JSON.stringify(profiles[0]).includes('SYNTHETIC_PRIVATE'));
     assert.equal(await analytics.setUpdatesEmail(owner, 'owner@example.test'), true);
     assert.equal(profiles.length, 2);
@@ -683,6 +686,21 @@ test('onboarding answers and updates email update one profile only while usage s
     );
     assert.ok(
       !Number.isNaN(Date.parse(String(profiles[1]?.properties.nod_updates_email_consent_at))),
+    );
+    // Dual-write: the mute_* twins carry identical values during the transition.
+    assert.equal(profiles[1]?.properties.mute_updates_email_consent, true);
+    assert.equal(
+      profiles[1]?.properties.mute_updates_email_consent_version,
+      updatesEmailConsent.version,
+    );
+    assert.equal(profiles[1]?.properties.mute_updates_email_consent_text, updatesEmailConsent.text);
+    assert.equal(
+      profiles[1]?.properties.mute_updates_email_consent_privacy_url,
+      updatesEmailConsent.privacyUrl,
+    );
+    assert.equal(
+      profiles[1]?.properties.mute_updates_email_consent_at,
+      profiles[1]?.properties.nod_updates_email_consent_at,
     );
     assert.equal(
       await analytics.setOnboardingProfileAnswers(owner, {
@@ -862,8 +880,14 @@ try{
   assert.deepEqual(personRequests[0].properties.$unset,legacyOnboardingChoiceProperties);
   assert.equal(personRequests[0].properties.$set.email,undefined);
   assert.equal(personRequests[0].properties.$set.nod_updates_email_consent,undefined);
+  assert.equal(personRequests[0].properties.$set.mute_updates_email_consent,undefined);
   assert.equal(personRequests[1].properties.$set.email,'researcher-a@example.test');
   assert.equal(personRequests[1].properties.$set.nod_updates_email_consent,true);
+  assert.equal(personRequests[1].properties.$set.mute_updates_email_consent,true);
+  assert.equal(
+    personRequests[1].properties.$set.mute_updates_email_consent_at,
+    personRequests[1].properties.$set.nod_updates_email_consent_at,
+  );
   assert.equal(personRequests[1].properties.$unset,undefined);
   assert.equal(personRequests[2].properties.$set.onboarding_scope,'work');
   assert.deepEqual(personRequests[2].properties.$set.onboarding_roles,['agency','engineering']);
@@ -873,6 +897,7 @@ try{
   assert.deepEqual(personRequests[2].properties.$unset,legacyOnboardingChoiceProperties);
   assert.equal(personRequests[2].properties.$set.email,undefined);
   assert.equal(personRequests[2].properties.$set.nod_updates_email_consent,undefined);
+  assert.equal(personRequests[2].properties.$set.mute_updates_email_consent,undefined);
   assert.equal(JSON.stringify(captured).includes('example.test'),false);
   assert.equal(JSON.stringify(captured).includes('SYNTHETIC_PRIVATE'),false);
   assert.equal(JSON.stringify(personRequests).includes('SYNTHETIC_PRIVATE'),false);
@@ -1376,4 +1401,40 @@ test('analytics reject the old provider field instead of accepting two contracts
       );
     }
   }
+});
+
+test('updates email consent dual-writes both spellings and dual-reads either, opt-out first', () => {
+  const at = '2026-12-25T00:00:00.000Z';
+  const both = updatesEmailConsentProperties(at);
+  const legacy = Object.fromEntries(Object.entries(both).filter(([key]) => key.startsWith('nod_')));
+  const current = Object.fromEntries(
+    Object.entries(both).filter(([key]) => key.startsWith('mute_')),
+  );
+  assert.equal(Object.keys(legacy).length, 5);
+  assert.equal(Object.keys(current).length, 5);
+  for (const [key, value] of Object.entries(current))
+    assert.equal(legacy[key.replace('mute_', 'nod_')], value, key);
+
+  const expected = {
+    consented: true,
+    at,
+    version: updatesEmailConsent.version,
+    text: updatesEmailConsent.text,
+    privacyUrl: updatesEmailConsent.privacyUrl,
+  };
+  assert.deepEqual(readUpdatesEmailConsent(both), expected);
+  // A profile written before the rename (legacy keys only) still reads as consented.
+  assert.deepEqual(readUpdatesEmailConsent(legacy), expected);
+  assert.deepEqual(readUpdatesEmailConsent(current), expected);
+  // Never asked: no keys at all.
+  assert.equal(readUpdatesEmailConsent({}), undefined);
+  assert.equal(readUpdatesEmailConsent(undefined), undefined);
+  // An opt-out under either spelling wins over a stale consent twin, so the
+  // owner is never read as consented and never asked again.
+  assert.deepEqual(readUpdatesEmailConsent({ ...both, mute_updates_email_consent: false }), {
+    consented: false,
+  });
+  assert.deepEqual(readUpdatesEmailConsent({ ...both, [Object.keys(legacy)[0]!]: 'false' }), {
+    consented: false,
+  });
 });
