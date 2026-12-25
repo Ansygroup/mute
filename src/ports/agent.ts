@@ -598,6 +598,8 @@ export class ModelRequestError extends Error {
 export class ContextLimitError extends ModelRequestError {}
 export class OutputLimitError extends Error {}
 export class ToolFailureError extends Error {}
+/** The turn kept repeating the same failure and was stopped. Not a provider failure, not a bug. */
+export class RepeatedFailureError extends Error {}
 export class InvalidToolCallsError extends ToolFailureError {}
 export const messageFailures = [
   'invalid_presentation',
