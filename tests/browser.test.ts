@@ -2511,12 +2511,18 @@ test('a password typed through the handoff in several pauses hides only the fini
   }
 });
 
-describe('native browser controls', { concurrency: 3 }, () => {
+// Every case here drives a real browser, and starting one is allowed ninety seconds by the
+// provider (AGENT_BROWSER_DEFAULT_TIMEOUT and the start's own timeoutMs, both 90_000). A case that
+// gave itself sixty was asking for less than the thing it waits for, which fails on a slow start
+// whatever else is running: measured 2026-12-25, three cases at a time stretch each one about five
+// times over its time alone, and two of them timed out at 60s in a full file's run while passing
+// alone in two to seven seconds. The block carries the budget so a case cannot be set below the
+// start again.
+describe('native browser controls', { concurrency: 3, timeout: 150_000 }, () => {
   test(
     'a private sign-in works in a session whose window is behind another session window',
     {
       skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' || process.platform !== 'linux',
-      timeout: 60_000,
     },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mute-focus-'));
@@ -2775,7 +2781,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native handoff clicks stay aligned and copy preserves clipboard contents',
-    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' },
     async () => {
       const { createCanvas, loadImage } = await import('@napi-rs/canvas');
       const context = createCanvas(1, 1).getContext('2d');
@@ -3407,7 +3413,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native visual browser actions solve a canvas interaction inside nested cross-origin frames',
-    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mute-visual-native-'));
       let frameOrigin = '';
@@ -3525,7 +3531,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native browser targets keep their own name before named ancestor context',
-    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mute-target-name-native-'));
       const server = createHttpServer((_request, response) => {
@@ -3618,7 +3624,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native coordinate targets follow normal pointer hit testing',
-    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mute-pointer-target-native-'));
       const requests: string[] = [];
@@ -3679,7 +3685,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'native secure entry completes single and split OTP controls without maxlength hints',
-    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true', timeout: 60_000 },
+    { skip: process.env.MUTE_TEST_NATIVE_DOWNLOAD !== 'true' },
     async () => {
       const directory = await mkdtemp(join(tmpdir(), 'mute-code-native-'));
       const code = '072846';
@@ -3839,7 +3845,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'private entry masks known values, refuses Pi listeners and refuses a foreign login frame',
-    { timeout: 60_000 },
+    { timeout: 150_000 },
     async () => {
       const hits: string[] = [];
       let shadowImage: Buffer | undefined;
@@ -4072,7 +4078,7 @@ describe('native browser controls', { concurrency: 3 }, () => {
 
   test(
     'a checked step reports the form it would send without sending it',
-    { timeout: 60_000 },
+    { timeout: 150_000 },
     async (t) => {
       const sent: string[] = [];
       const server = createHttpServer(async (request, response) => {
