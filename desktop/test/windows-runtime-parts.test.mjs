@@ -15,7 +15,8 @@ import { createUpdateSource } from '../main/updates.mjs';
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const partSize = 8;
-const pack = Buffer.from('0123456789abcdefghij'); // 20 bytes: parts of 8, 8, 4
+// 20 bytes: parts of 8, 8, 4
+const pack = Buffer.from('0123456789abcdefghij');
 const slices = [pack.subarray(0, 8), pack.subarray(8, 16), pack.subarray(16)];
 const namedParts = slices.map((slice, index) => ({
   file: windowsRuntimePart(index + 1),
