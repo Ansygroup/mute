@@ -42,6 +42,8 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
   let engine: LocalVoiceEngine | undefined;
   let english: EnglishVoice | undefined;
   let englishLoading: Promise<EnglishVoice> | undefined;
+  let englishState: State = 'not_downloaded';
+  let englishProgress: number | undefined;
   let state: State = 'not_downloaded';
   let progress: number | undefined;
   let failure: Error | undefined;
@@ -88,12 +90,23 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
   async function englishReady(signal?: AbortSignal): Promise<EnglishVoice> {
     signal?.throwIfAborted();
     if (english) return english;
-    englishLoading ??= loadEnglishVoice({ directory: englishDirectory(directory) })
+    englishState = 'downloading';
+    englishProgress = 0;
+    englishLoading ??= loadEnglishVoice({
+      directory: englishDirectory(directory),
+      onProgress: (value) => {
+        englishProgress = value;
+      },
+    })
       .then((loaded) => {
         english = loaded;
+        englishState = 'ready';
+        englishProgress = undefined;
         return loaded;
       })
       .catch((error: unknown) => {
+        englishState = 'failed';
+        englishProgress = undefined;
         console.error('[local-voice] the English voice did not load:', error);
         throw error;
       })
@@ -154,7 +167,7 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
         {
           id: VOICE_ID,
           name: 'Standard Arabic',
-          description: 'On this machine, no key needed',
+          description: 'On this machine, 42 MB once, no key needed',
           engine: 'Local' as const,
           language: 'ar',
           source: 'local' as const,
@@ -162,7 +175,7 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
         {
           id: ENGLISH_VOICE_ID,
           name: 'English (United States)',
-          description: 'On this machine, no key needed',
+          description: 'On this machine, 41 MB once, no key needed',
           engine: 'Local' as const,
           language: 'en',
           source: 'local' as const,
@@ -206,12 +219,20 @@ export function createLocalVoice(options: LocalVoiceOptions = {}): SpeechProvide
     transcriptionStatus() {
       return options.transcription?.transcriptionStatus?.() ?? { state: 'not_downloaded' as const };
     },
+    englishStatus() {
+      return {
+        state: englishState,
+        ...(englishProgress === undefined ? {} : { progress: englishProgress }),
+      };
+    },
     async close() {
       await engine?.close();
       await english?.close();
       engine = undefined;
       english = undefined;
       state = 'not_downloaded';
+      englishState = 'not_downloaded';
+      englishProgress = undefined;
     },
     get lastError() {
       return failure;
