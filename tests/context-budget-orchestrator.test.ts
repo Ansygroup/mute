@@ -142,10 +142,7 @@ test('a ceiling that is not a finite number of zero or more is refused, not igno
   // caller passing one would run unbounded while believing it was capped.
   assert.throws(() => new CostGate({ dollars: NaN, calls: 1, tokens: 1 }), /dollars ceiling/);
   assert.throws(() => new CostGate({ dollars: 0, calls: -1, tokens: 1 }), /calls ceiling/);
-  assert.throws(
-    () => new CostGate({ dollars: 0, calls: 1, tokens: Infinity }),
-    /tokens ceiling/,
-  );
+  assert.throws(() => new CostGate({ dollars: 0, calls: 1, tokens: Infinity }), /tokens ceiling/);
 });
 
 test('a settle past a ceiling is recorded and stops the gate instead of starting more work', () => {
