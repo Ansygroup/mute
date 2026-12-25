@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { missingEvidence } from '../scripts/pr-evidence.ts';
@@ -34,4 +35,44 @@ test('the refusal says the line has to start with the requirement name', () => {
   assert.equal(missing.length, 2);
   assert.match(missing[0], /a line starting with `Verification:`/);
   assert.match(missing[1], /a line starting with `Adversarial:`/);
+});
+
+test('a fenced example is not evidence, so the template nobody filled in is refused', () => {
+  const template = readFileSync(
+    new URL('../.github/pull_request_template.md', import.meta.url),
+    'utf8',
+  );
+  const missing = missingEvidence(template);
+  assert.equal(missing.length, 2);
+  assert.match(missing[0], /^Verification: /);
+  assert.match(missing[1], /^Adversarial: /);
+});
+
+test('a real pair beside a fenced example still passes', () => {
+  const body = [
+    'The format looks like this:',
+    '```',
+    'Verification: `pnpm test` printed `pass 1`.',
+    '```',
+    'Verification: `pnpm exec tsx --test tests/pr-evidence.test.ts` printed `# pass 9`.',
+    'Adversarial: an untouched template and a fenced-only body were both refused.',
+  ].join('\n');
+  assert.deepEqual(missingEvidence(body), []);
+});
+
+test('a fence that is never closed swallows the rest, so it cannot pass', () => {
+  const body = [
+    'Notes',
+    '```',
+    'Verification: `pnpm test` printed `pass 1`.',
+    'Adversarial: this line is inside the fence, so it shows nothing.',
+  ].join('\n');
+  assert.equal(missingEvidence(body).length, 2);
+});
+
+test('a bulleted line is refused, because the template says it is', () => {
+  const body =
+    '- Verification: `pnpm test` printed `pass 1`.\n' +
+    '- Adversarial: the bullet was accepted until this case existed.';
+  assert.equal(missingEvidence(body).length, 2);
 });
