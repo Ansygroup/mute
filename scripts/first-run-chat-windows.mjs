@@ -210,7 +210,10 @@ function runtimePreparedAt() {
  * The idle footprint: what the app costs a machine while it is open and doing nothing. Nothing in
  * this repository records it, and it is the number a person feels on a laptop that is not plugged
  * in. Both halves are measured - the Windows processes the install owns, and the guest that runs
- * the runtime - because either one alone understates what sitting open costs.
+ * the runtime - because either one alone understates what sitting open costs. Handles and threads
+ * are sampled with the same call, so a run that grows them without growing memory can be told
+ * from one that does not, and the two halves are added into the single number a person sees in
+ * Task Manager.
  */
 async function idleFootprint() {
   const installRoot = path.dirname(application);
@@ -218,7 +221,8 @@ async function idleFootprint() {
   try {
     const json = await powershell(
       `Get-Process | Where-Object { $_.Path -like '${installRoot.replace(/'/g, "''")}\\*' } | ` +
-        `Select-Object Id,ProcessName,WorkingSet64,PrivateMemorySize64 | ConvertTo-Json -Compress`,
+        `Select-Object Id,ProcessName,WorkingSet64,PrivateMemorySize64,HandleCount,` +
+        `@{Name='ThreadCount';Expression={$_.Threads.Count}} | ConvertTo-Json -Compress`,
     );
     const parsed = json ? JSON.parse(json) : [];
     sample.processes = (Array.isArray(parsed) ? parsed : [parsed]).map((entry) => ({
@@ -226,6 +230,8 @@ async function idleFootprint() {
       name: entry.ProcessName,
       workingSetMb: Math.round((entry.WorkingSet64 ?? 0) / 1048576),
       privateMb: Math.round((entry.PrivateMemorySize64 ?? 0) / 1048576),
+      handles: entry.HandleCount ?? null,
+      threads: entry.ThreadCount ?? null,
     }));
   } catch (error) {
     sample.processesError = String(error.message ?? error);
@@ -267,7 +273,80 @@ async function idleFootprint() {
     sample.guestError = String(error.message ?? error);
   }
   sample.totalWorkingSetMb = sample.processes.reduce((sum, entry) => sum + entry.workingSetMb, 0);
+  sample.handles = sample.processes.reduce((sum, entry) => sum + (entry.handles ?? 0), 0);
+  sample.threads = sample.processes.reduce((sum, entry) => sum + (entry.threads ?? 0), 0);
+  // The number a person can check: the app's own processes plus the guest's memory, which Windows
+  // shows as vmmem. Either part alone understates what sitting open costs.
+  sample.totalMb = Number.isFinite(sample.guest?.usedMb)
+    ? sample.totalWorkingSetMb + sample.guest.usedMb
+    : null;
   return sample;
+}
+
+/*
+ * One line with both parts named. Two numbers in two places is how a Linux server's idle RSS came to
+ * be quoted as the app's idle memory: the part that was measured got repeated and the part that was
+ * not got forgotten. The verb travels with the number - "holds about" rather than "uses" - because
+ * the guest keeps its high-water mark instead of returning memory the moment work ends, so the sum
+ * is what sitting open costs a machine, not what the app is doing with it.
+ */
+/*
+ * Steps per task and requests per turn, from the app's own rows rather than from anything this
+ * script counts. `turns` carries one row per user message, `model_call_traces` one row per model
+ * call, and `turn_events` a `step` row per tool step. Read over the same connection the app uses -
+ * Postgres runs beside it on this machine, and the port and the password are the app's own - so the
+ * number is the app's account of itself, not an outside guess at what it did.
+ *
+ * A failure returns the reason and never a zero: a zero here would read as "one request per turn"
+ * and be exactly the kind of number this work exists to stop quoting.
+ */
+async function turnCounts() {
+  const profile = path.join(appDataRoot, 'profiles', 'local');
+  const statePath = path.join(profile, 'database', 'state.json');
+  const lockPath = path.join(profile, 'database', 'data', 'postmaster.pid');
+  let client;
+  try {
+    const state = JSON.parse(readFileSync(statePath, 'utf8'));
+    const port = Number(readFileSync(lockPath, 'utf8').split(/\r?\n/)[3]);
+    if (!Number.isSafeInteger(port) || port < 1) throw new Error(`no port in ${lockPath}`);
+    const { default: pg } = await import('pg');
+    client = new pg.Client({
+      host: '127.0.0.1',
+      port,
+      user: 'nod',
+      password: state.password,
+      database: 'nod',
+      connectionTimeoutMillis: 10_000,
+    });
+    await client.connect();
+    const result = await client.query(
+      `SELECT t.id, t.status, t.created_at,
+         (SELECT count(*) FROM model_call_traces m WHERE m.turn_id = t.id) AS requests,
+         (SELECT count(*) FROM turn_events e WHERE e.turn_id = t.id AND e.type = 'step') AS steps
+       FROM turns t ORDER BY t.created_at DESC LIMIT 5`,
+    );
+    const rows = result.rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      at: row.created_at,
+      requests: Number(row.requests),
+      steps: Number(row.steps),
+    }));
+    if (rows.length === 0) return { error: 'the app has recorded no turns' };
+    return { newest: rows[0], rows };
+  } catch (error) {
+    return { error: String(error.message ?? error) };
+  } finally {
+    await client?.end().catch(() => {});
+  }
+}
+
+function footprintLine(label, sample) {
+  const guest = Number.isFinite(sample.guest?.usedMb)
+    ? `${sample.guest.usedMb}MB guest (vmmem)`
+    : 'guest not measured';
+  const total = Number.isFinite(sample.totalMb) ? `holds about ${sample.totalMb}MB` : 'no total';
+  return `${label}: ${total} = ${sample.totalWorkingSetMb}MB windows across ${sample.processes.length} processes (${sample.handles} handles, ${sample.threads} threads) + ${guest}`;
 }
 
 /*
@@ -823,7 +902,7 @@ try {
     /*
      * Three numbers the surface has never had, taken on the same run that photographed it.
      * Open time comes from the launch that just happened, so it costs nothing; the idle footprint
-     * needs the app left alone for five minutes, which is the only way to measure what sitting
+     * needs the app left alone for fifteen minutes, which is the only way to measure what sitting
      * open costs; the warm start is the same window a person sees on their second launch.
      */
     const preparedAt = runtimePreparedAt();
@@ -838,16 +917,43 @@ try {
       },
       warm: null,
       idle: null,
+      idleSamples: [],
+      turns: null,
     };
-    say('waiting five minutes on an idle app before sampling what it costs');
-    await wait(300_000);
-    receipt.idle = await idleFootprint();
+    // Three samples, not one: the reply's own background work (summarisation runs after the reply,
+    // in idle time) is still finishing in the first minutes, so a single pair cannot tell a leak
+    // from work that ends. The shape can. Fifteen minutes is the window that shows handles coming
+    // back down; ten is the floor, and a shorter run costs a second dispatch to learn the same thing.
+    const idleMinutes = Number(process.env.FIRST_RUN_IDLE_MINUTES ?? 15);
+    const marks = [0, Math.round(idleMinutes / 3), idleMinutes];
+    let sampledAt = 0;
+    for (const mark of marks) {
+      if (mark > sampledAt) {
+        say(`waiting ${mark - sampledAt} more minutes on an idle app`);
+        await wait((mark - sampledAt) * 60_000);
+        sampledAt = mark;
+      }
+      const sample = await idleFootprint();
+      receipt.idleSamples.push({ afterMinutes: mark, ...sample });
+      say(
+        footprintLine(
+          mark === 0 ? 'footprint at the first window' : `footprint after ${mark} min quiet`,
+          sample,
+        ),
+      );
+    }
+    const firstSample = receipt.idleSamples[0];
+    receipt.idle = receipt.idleSamples[receipt.idleSamples.length - 1];
     say(
-      `idle: app ${receipt.idle.totalWorkingSetMb}MB across ${receipt.idle.processes.length} processes; guest ${
-        receipt.idle.guest
-          ? `${receipt.idle.guest.usedMb}MB used of ${receipt.idle.guest.totalMb}MB`
-          : 'not measured'
-      }`,
+      `handles ${firstSample.handles} to ${receipt.idle.handles}, threads ${firstSample.threads} to ${receipt.idle.threads} over ${idleMinutes} min`,
+    );
+    // Read before the warm start, because that stage quits the app and takes its database with it,
+    // and after the quiet samples, so the query sits outside every timed window.
+    receipt.turns = await turnCounts();
+    say(
+      receipt.turns.error
+        ? `turn rows: could not read them (${receipt.turns.error})`
+        : `turn rows: steps per task ${receipt.turns.newest.steps}, requests per turn ${receipt.turns.newest.requests} on the newest of ${receipt.turns.rows.length} turns (${receipt.turns.newest.status})`,
     );
     receipt.warm = await warmStart();
     say(`warm start: ${receipt.warm.spawnToDebugPortMs ?? '?'}ms to a window`);
@@ -861,8 +967,14 @@ try {
       `receipt: cold ${receipt.cold.spawnToDebugPortMs ?? '?'}ms to a window, ${
         receipt.cold.runtimePreparedMs ?? '?'
       }ms to a prepared runtime; warm ${receipt.warm.spawnToDebugPortMs ?? '?'}ms; idle ${
-        receipt.idle.totalWorkingSetMb
-      }MB`,
+        Number.isFinite(receipt.idle.totalMb) ? `holds about ${receipt.idle.totalMb}MB` : 'no total'
+      } (${receipt.idle.totalWorkingSetMb}MB windows + ${
+        receipt.idle.guest?.usedMb ?? '?'
+      }MB guest); ${
+        receipt.turns?.error
+          ? 'turn rows unread'
+          : `steps per task ${receipt.turns.newest.steps}, requests per turn ${receipt.turns.newest.requests}`
+      }`,
     );
   }
   // The capture stage quits the app for the warm start, so the session is already dead here on a
