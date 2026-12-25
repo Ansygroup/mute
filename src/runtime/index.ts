@@ -24,6 +24,7 @@ import { proactiveUpdateSchema, sourceReadSchema } from '../shared/proactivity.t
 import { appPages } from '../shared/app-links.ts';
 import { admittedFailures, judgeReply, writtenPaths } from '../shared/action-claims.ts';
 import { splitQuestion } from '../shared/answer-choices.ts';
+import { defersPause } from '../shared/pause-deferral.ts';
 import type { OutputEvidence } from '../shared/output-rules.ts';
 import { claimsCompletion } from '../shared/output-rules.ts';
 import type { Claim } from '../shared/corrections.ts';
@@ -737,7 +738,9 @@ export function createAgentRuntime(dependencies: {
         if (options?.answered && options.deferred && (await unread())) return false;
         await readFirst();
       }
-      if (options?.deferred) {
+      // Only a question may wait for the end of the batch. An approval or a credentials request
+      // that deferred would let the rest of the batch run after the owner was asked.
+      if (defersPause(reason, options?.deferred)) {
         deferredPause = {
           reason,
           message,
