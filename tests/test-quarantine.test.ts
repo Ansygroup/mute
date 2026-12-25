@@ -6,6 +6,7 @@ import {
   classifyTap,
   decideFlake,
   quarantineDigest,
+  tapProblems,
   validateQuarantine,
 } from '../scripts/test-quarantine.ts';
 
@@ -129,4 +130,20 @@ test('the digest lists soonest expiry first', () => {
   );
   assert.ok(digest.indexOf('tests/a.test.ts') < digest.indexOf('tests/browser.test.ts'));
   assert.equal(quarantineDigest([], today), 'Quarantine registry is empty.');
+});
+
+test('a shard that ran nothing is a failure, not a pass', () => {
+  for (const tap of ['', 'TAP version 13\n1..0\n'])
+    assert.deepEqual(tapProblems(classifyTap(tap)), [
+      'no tests ran: the artifact holds no test results',
+    ]);
+});
+
+test('a plan that promised more tests than were counted is a failure', () => {
+  const truncated = ['TAP version 13', '1..40', 'ok 1 - passes', 'ok 2 - passes too'].join('\n');
+  assert.deepEqual(tapProblems(classifyTap(truncated)), [
+    'the plan announced 40 tests but 2 were counted',
+  ]);
+  const complete = ['TAP version 13', 'ok 1 - passes', '1..1'].join('\n');
+  assert.deepEqual(tapProblems(classifyTap(complete)), []);
 });

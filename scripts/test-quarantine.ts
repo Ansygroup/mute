@@ -8,6 +8,12 @@
 // and it reads a TAP artifact and names each failure's class, so a red shard becomes a
 // table instead of a colour. Wiring it into the check workflow is the workflow owner's
 // step; the exact text ships with the batch that adds this file.
+//
+// The registry is only as good as the rate a person writes into it: half or more failing on
+// one SHA is treated as broken rather than flaky, and anything below half is accepted on
+// trust. And a shard that ran nothing looks exactly like a shard that passed, so a summary
+// with no tests, or with fewer tests than its plan announced, is a failure rather than a
+// pass: a green from a shard that uploaded nothing is not a green.
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -121,6 +127,7 @@ export interface TapSummary {
   passed: number;
   failed: number;
   skipped: number;
+  plan?: number;
   failures: { name: string; class: FailureClass }[];
 }
 
@@ -141,6 +148,11 @@ export function classifyTap(tap: string): TapSummary {
     current = undefined;
   };
   for (const line of tap.split(/\r?\n/)) {
+    const plan = /^1\.\.(\d+)\s*$/.exec(line.trim());
+    if (plan) {
+      summary.plan = Number(plan[1]);
+      continue;
+    }
     const result = /^(not ok|ok) \d+ - (.+)$/.exec(line);
     if (result) {
       finish();
@@ -158,6 +170,19 @@ export function classifyTap(tap: string): TapSummary {
   }
   finish();
   return summary;
+}
+
+/**
+ * Why a shard's TAP cannot be read as a pass, empty when it can. A run that reported no
+ * tests is the case this exists for: an empty artifact, a truncated one and a plan of 1..0
+ * all read as clean to a summary that only counts failures.
+ */
+export function tapProblems(summary: TapSummary): string[] {
+  const problems: string[] = [];
+  if (summary.tests === 0) problems.push('no tests ran: the artifact holds no test results');
+  if (summary.plan !== undefined && summary.tests < summary.plan)
+    problems.push(`the plan announced ${summary.plan} tests but ${summary.tests} were counted`);
+  return problems;
 }
 
 /** One digest table for the weekly quarantine review, soonest expiry first. */
@@ -185,14 +210,25 @@ function main(argv: string[]): number {
     );
     return 2;
   }
-  const text = readFileSync(file, 'utf8');
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    // A shard that crashed before writing its artifact uploads nothing rather than an empty
+    // file (check.yml uploads with if-no-files-found: warn), so a missing artifact is a
+    // failure here and not a crash with a stack trace.
+    console.error(`${file} is missing: the shard wrote no TAP artifact`);
+    return 1;
+  }
   if (command === 'classify') {
     const summary = classifyTap(text);
     console.log(
       `${summary.tests} tests: ${summary.passed} passed, ${summary.failed} failed, ${summary.skipped} skipped`,
     );
     for (const failure of summary.failures) console.log(`  [${failure.class}] ${failure.name}`);
-    return summary.failed ? 1 : 0;
+    const problems = tapProblems(summary);
+    for (const problem of problems) console.error(problem);
+    return summary.failed || problems.length ? 1 : 0;
   }
   const entries = JSON.parse(text) as QuarantineEntry[];
   if (command === 'digest') {
