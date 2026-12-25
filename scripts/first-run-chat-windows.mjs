@@ -40,7 +40,8 @@ const captureRun = process.env.FIRST_RUN_CAPTURE === '1';
 // capture not working.
 const idleMinutes = Number(process.env.FIRST_RUN_IDLE_MINUTES ?? 15);
 const totalBudgetMs = Number(
-  process.env.FIRST_RUN_TOTAL_BUDGET_MS ?? (captureRun ? 2_700_000 : 1_200_000) + idleMinutes * 60_000,
+  process.env.FIRST_RUN_TOTAL_BUDGET_MS ??
+    (captureRun ? 2_700_000 : 1_200_000) + idleMinutes * 60_000,
 );
 let watchdog;
 const appDataRoot = path.join(
