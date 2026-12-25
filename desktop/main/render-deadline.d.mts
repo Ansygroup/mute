@@ -26,3 +26,5 @@ export declare function renderFailureMessage(input: {
   waitedMs: number;
   sinceListeningMs?: number;
 }): string;
+
+export declare function startupRecordLine(reason: string): string;

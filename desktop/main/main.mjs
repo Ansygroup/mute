@@ -108,7 +108,7 @@ import {
 } from './flatpak-update.mjs';
 import { clearInstalledWindowsUpdates, startWindowsInstall } from './windows-update.mjs';
 import { appOpenPath } from './app-links.mjs';
-import { renderFailureMessage, renderVerdict } from './render-deadline.mjs';
+import { renderFailureMessage, renderVerdict, startupRecordLine } from './render-deadline.mjs';
 import { trustSystemCertificates } from './system-certificates.mjs';
 import {
   launchedInBackground,
@@ -1511,7 +1511,7 @@ async function showEngine({ focus = true } = {}) {
     // The person sees a recovery screen, so the reason has to survive somewhere a run can read:
     // the startup log is what tells "still opening" from "could not open" after the fact.
     const reason = cause instanceof Error ? cause.message : 'the window closed before it presented';
-    void writeDiagnostic(`Chat window did not open: ${reason}.`, {
+    void writeDiagnostic(startupRecordLine(reason), {
       event: 'chat_window_failed',
       listened: detail?.listened === true,
     }).catch(() => {});
