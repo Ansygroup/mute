@@ -55,7 +55,7 @@ import { fileBytes } from '../shared/files.ts';
 import { IntegrationError, verifyIntegrationCompletion } from './integration-connection.ts';
 import { withEchoCheck } from './echo-check.ts';
 import { normalizedEmail } from './email-address.ts';
-import { logFailure } from './failure-log.ts';
+import { logFailure, logRepeatedFailure } from './failure-log.ts';
 import { isLocalFilesAction, type LocalFiles } from './local-files.ts';
 
 const unverifiedAccount =
@@ -2439,13 +2439,14 @@ export async function createIntegrations(pool: Pool, options: IntegrationOptions
             [...scope, event.id, event.claim],
           );
           delivered = true;
-        } catch {
-          await pool.query(
-            `UPDATE integration_events e SET state='queued' WHERE e.provider_id=$1 AND e.owner_id=$2 AND e.id=$4
-             AND e.state='processing' AND e.claimed_at=$5::timestamptz AND EXISTS (${currentConnection})`,
-            [...scope, event.id, event.claim],
-          );
-          break;
+        } catch (cause) {
+          // The event stays claimed, so the claim's own five-minute staleness is what retries it.
+          // Putting it back in the queue here would hand the next pass the same event again, and
+          // every event behind it would wait on it for as long as it kept failing.
+          logRepeatedFailure('integration_event_wake_failed', `${providerId}:${event.id}`, cause, {
+            provider: providerId,
+          });
+          continue;
         }
       }
       if (delivered)
