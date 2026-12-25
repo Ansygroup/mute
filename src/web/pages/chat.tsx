@@ -168,6 +168,7 @@ function Working({
   routed,
   language = 'en',
   acknowledged,
+  held,
 }: {
   items?: Activity[];
   label?: string;
@@ -177,7 +178,22 @@ function Working({
   routed?: MessageWork;
   language?: ReceiptLanguage;
   acknowledged?: ReceiptLanguage;
+  /** The turn is accepted and waiting on the model being set up; this is what the phase says. */
+  held?: string;
 }) {
+  if (held)
+    return (
+      <div className="thinking thinking-held">
+        <MuteGlyph size={28} mode="thinking" />
+        <div className="working-details">
+          <div className="working-text">
+            <span className="live-line-current" role="status">
+              {held}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
   const found = items.find((item) => !item.background && !item.taskId);
   const chat = found?.doing === 'queued' ? undefined : found;
   const thinking = !writing && (Boolean(found) || sending);
@@ -418,8 +434,23 @@ export function Chat({
   // `configuration` does not carry it, and a copy of the shape on the chat side would drift from the
   // server's the first time a phase is added.
   const { data: models } = usePageData<ModelsResponse>('/api/models');
-  // Read once, used by the setup card, the notice above the composer and a refused send.
+  // Read once, used by the setup card and the notice above the composer.
   const localModel = models?.localModel;
+  /* A turn held while Mute sets up its own model. The server keeps it as a waiting turn
+     (`status: 'waiting'`) and writes the phase's sentence as its assistant message; this is the line
+     under the message that says the work has not been dropped. The phase is checked as well as the
+     status so a question or an approval that happens to be waiting is never drawn as a model hold. */
+  const settingUp =
+    localModel?.phase === 'waiting' ||
+    localModel?.phase === 'downloading' ||
+    localModel?.phase === 'starting';
+  const heldTurn = settingUp
+    ? [...state.turns].reverse().find((turn) => turn.status === 'waiting')
+    : undefined;
+  const heldLine = heldTurn
+    ? localModel?.message ||
+      'The model for this computer is still being set up. Your message is saved, and I will answer it as soon as it is ready.'
+    : undefined;
   const canHear = hearing?.enabled !== false;
   const { data: trust, refresh: refreshTrust } = usePageData<TrustView>('/api/trust');
   const trustRefreshKey = state.turns.map((turn) => `${turn.id}:${turn.status}`).join(',');
@@ -2802,6 +2833,7 @@ export function Chat({
                   acknowledged={acknowledged}
                   quiet={!streamEntries.length}
                   routed={connected ? routed : undefined}
+                  held={heldLine}
                 />
               )}
               {trimmedTurns.length > 0 && (
