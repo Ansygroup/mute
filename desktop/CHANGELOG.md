@@ -6,6 +6,102 @@ The entries from 0.10.7 to 0.10.25 were reconstructed after the fact. Those rele
 
 The entries from 0.10.3 down are the history of the project Mute started from, unchanged; releases from before its rename to Nod are its `desktop-v*` [releases](https://github.com/n8n-io/nod/releases).
 
+## 0.10.29 - 2026-12-25
+
+### Fixes
+
+- **turns:** A turn that answered is finished on the state, not inferred from its status. The answer is on `/api/state` as `answeredAt`, so a reply that landed stops reading as work still running. [commit](https://github.com/Ansygroup/mute/commit/d2d7520e2968150a09ba65dc5b115c2c1561ce5a) (d2d7520)
+
+### What this release does not prove
+
+Nothing in this build has been shown, on Windows, to answer a message on a first run. The check that would show it runs against published files, so it can only be run after this release exists. That is owed, not done, and it is the first thing the next build measures.
+
+A keyless install still cannot complete a turn: the free tier's only road takes 27 characters and the request is thousands, and the sentence a person reads names a key rather than the length. The fix is written and not in this build.
+
+## 0.10.28 - 2026-12-25
+
+### Features
+
+- **chat:** The held turn says what it is waiting for. [commit](https://github.com/Ansygroup/mute/commit/02bee888e08b8ee27df56b7c416a56d6bba679da) (02bee88)
+- **chat:** The setup card speaks the phase, and names no duration. [commit](https://github.com/Ansygroup/mute/commit/c8bf1a72d55d25eef84937ef16045008bb503f00) (c8bf1a7)
+- **turns:** The next turn learns why the last one stopped. [commit](https://github.com/Ansygroup/mute/commit/f1d6a1b0200aa86522926b2b0536c3028ff265fb) (f1d6a1b)
+- **bench:** The behaviour bench reports circles as its own outcome. [commit](https://github.com/Ansygroup/mute/commit/3ffe55a36ae63209128e62f7974bea5d9ead65d6) (3ffe55a)
+- **models:** A keyless install can answer from a local model. [commit](https://github.com/Ansygroup/mute/commit/7556f42f4a174ca5bf38e4c4aa7d059fd4e32b8c) (7556f42)
+
+### Fixes
+
+- **first-run:** A /clear is proven sent before the bubbles are counted. [commit](https://github.com/Ansygroup/mute/commit/1ea123acf1a96638794e41dc23e65080786c5a69) (1ea123a)
+- **desktop:** The guest's IPv6 rule only runs where its chain exists. [commit](https://github.com/Ansygroup/mute/commit/f543c86a0a0b10064af7e32c709e707646cf5de9) (f543c86)
+- **local-model:** The gate asks fair questions, the declarations say both directions, and the installer names what it found. [commit](https://github.com/Ansygroup/mute/commit/f6de203b4f9f805a8064453aaf03fd6c26a2bd0b) (f6de203)
+- **desktop:** The updater imports nothing outside the package, and a test pins the rule. [commit](https://github.com/Ansygroup/mute/commit/78c0ede8c711803f0ea32c746992b1e2765865aa) (78c0ede)
+- **turns:** The task close and the succeeded row are one commit, so a turn that does not finish closes nothing. [commit](https://github.com/Ansygroup/mute/commit/d7c14e19e11d5baa6e8c57a24ead4118bca5343f) (d7c14e1)
+- **desktop:** Desktop:dev runs the source, not the last build. [commit](https://github.com/Ansygroup/mute/commit/3500cc119ce6211d3d919de5748b58bcb1837d7b) (3500cc1)
+- **browser:** A browser that will not close is killed with its members first, so the next open starts fresh. [commit](https://github.com/Ansygroup/mute/commit/759ac4289a153afde3323983497a0f7f3e0aef06) (759ac42)
+- **approvals:** A cancelled turn settles its approval, and a stopped turn records the answer it dropped. [commit](https://github.com/Ansygroup/mute/commit/91ffc9cb4367f4867387f738c0e94b779ce35e45) (91ffc9c)
+- **browser:** A click that submits compares the page's totals with the approved ones. [commit](https://github.com/Ansygroup/mute/commit/e540f0fd9bafb31c94502422952f9360640883af) (e540f0f)
+- **windows:** The voice check imports release-tools from where it lives. [commit](https://github.com/Ansygroup/mute/commit/3ddb8af56faff1d8ef6b15c0034ae825703442d7) (3ddb8af)
+- **runtime:** Only a pick question is held back to the end of its step. [commit](https://github.com/Ansygroup/mute/commit/a01c8b6254c1b12b463fd1b4aa3ecb55a0b5fcbf) (a01c8b6)
+- **hole4:** A silent run leaves a trace instead of reading as a clean success. [commit](https://github.com/Ansygroup/mute/commit/276d733de858a7cdb3afe2b6ed196bf5cb59b880) (276d733)
+- **schedules:** A scheduled run whose only output is its final text delivers it. [commit](https://github.com/Ansygroup/mute/commit/b34950331e2d73dca6bcaee8929d580a1cf233d0) (b349503)
+- **desktop:** The install deadline says which step was running. [commit](https://github.com/Ansygroup/mute/commit/83afd2575317e06c0a2e6a692e09462d7e66a873) (83afd25)
+- **turns:** The repeated-failure stop counts only a failure with a code of its own. [commit](https://github.com/Ansygroup/mute/commit/c670f36806233596f1adc25498ffd7338272cdec) (c670f36)
+- **desktop:** A quit that never returns exits, and says which step held it. [commit](https://github.com/Ansygroup/mute/commit/5d60f20dd4d4d46bad4728e508e1aec807c769af) (5d60f20)
+- **turns:** A malformed tool call is not a repeated failure. [commit](https://github.com/Ansygroup/mute/commit/acefd8c2f03d44ea91302e7aafa3bd00e03ced37) (acefd8c)
+- **turns:** A turn that answered is finished, and is never run again or called interrupted. [commit](https://github.com/Ansygroup/mute/commit/c9a3865c67324abb17f254b86e4dae0bde0b2997) (c9a3865)
+- **frame:** Coming back to the stream asks what is true, and a failed read says it cannot tell. [commit](https://github.com/Ansygroup/mute/commit/00266ce10e29213b9d70919266129f8ac75ca815) (00266ce)
+- **desktop:** A quit that is installing an update is bounded, dialog included. [commit](https://github.com/Ansygroup/mute/commit/9771b1ff30707d15a3782ec2f60ba95955ebad5b) (9771b1f)
+- **chat:** The first screen reads the local-model notice from /api/models. [commit](https://github.com/Ansygroup/mute/commit/e428c4d73905a979c51a0b3e91f2ac618918d8dd) (e428c4d)
+- **windows:** The voice check stops lying about a quit it never watched. [commit](https://github.com/Ansygroup/mute/commit/f500746798a738ecc9f6831d56f7a91e2e481fe8) (f500746)
+- **turns:** A turn repeating the same failure is stopped, not repeated. [commit](https://github.com/Ansygroup/mute/commit/3674a970732374fe65a1cd4e3910945c12b367c9) (3674a97)
+- **models:** The keyless row sends the window it shows. [commit](https://github.com/Ansygroup/mute/commit/edb19cb9d453dc3a2b3f43faa85f0a823d09d6f1) (edb19cb)
+- **windows:** The acceptance checks read the names the installer writes. [commit](https://github.com/Ansygroup/mute/commit/e2d6168f21181df72fccdeebb13c6aa351b038c5) (e2d6168)
+- **turns:** A turn waiting on an approval is waiting, not failed. [commit](https://github.com/Ansygroup/mute/commit/e226a7c505f345df8075a3f14db3e285f6cc6585) (e226a7c)
+- **frame:** The bar asks again instead of going deaf, and gets the voice ready first. [commit](https://github.com/Ansygroup/mute/commit/0e580a56e36f68d3eee55cd1b6d4e5ff05dd6c84) (0e580a5)
+- **voice:** The status question is answered by every build. [commit](https://github.com/Ansygroup/mute/commit/06ec4f774064a28d3a5c18c89ccc0bec0b7d1c39) (06ec4f7)
+- **thread:** A message is not held for a burst that is not coming. [commit](https://github.com/Ansygroup/mute/commit/1dbbec2eaabc27533ec2cb3ddb01b2f71eedad37) (1dbbec2)
+- **local-model:** The keyless road only, and the authority tables out of the trust check. [commit](https://github.com/Ansygroup/mute/commit/25424e9c5dccd5ce8aceec7c557296933064161d) (25424e9)
+- **local-model:** The free road is recognised, and the gate does not run on a tag. [commit](https://github.com/Ansygroup/mute/commit/6009a845421fd296e4f8640dee49708adc85d081) (6009a84)
+- **local-model:** The lint the repository asks for. [commit](https://github.com/Ansygroup/mute/commit/182bbbb49837565c0f4cd5d36dab5edb629c03e4) (182bbbb)
+
+### Documentation
+
+- **capabilities:** The page and the catalog agree on restart recovery's 9 tests. [commit](https://github.com/Ansygroup/mute/commit/85c23caf78f33e1063c50cdbcdddb7617196912b) (85c23ca)
+- **agents:** Work does not stop for the hour. [commit](https://github.com/Ansygroup/mute/commit/4513fdbd7ff05a943f3d75d29c1a52ea50c0982b) (4513fdb)
+- **measure:** A green says nothing about a signed installer. [commit](https://github.com/Ansygroup/mute/commit/7165c6fea11cfa73a606cc20236b64d0df9a3ef7) (7165c6f)
+- **measure:** The 2026-12-23 pass, and the WSL state it recorded. [commit](https://github.com/Ansygroup/mute/commit/0ce1a91d40900ca5db01f9c6e730872c8385a30e) (0ce1a91)
+
+<details>
+<summary>Maintenance (16 changes)</summary>
+
+- **local-model:** The gate has a Linux machine, real artifact paths, and no allowlist entry. [commit](https://github.com/Ansygroup/mute/commit/6fb6e65c4cf1225d2d4e803b0a7cef2bc80b6dd8) (6fb6e65)
+- **bench:** A turn's usage is written once and read back through the ledger's own reader. [commit](https://github.com/Ansygroup/mute/commit/3ebd2d508da9e2f1a15b36aefacba01d099e7171) (3ebd2d5)
+- **bench:** A schedule turn carries the owner's instruction, so the case reaches its assertion. [commit](https://github.com/Ansygroup/mute/commit/f01563427174ca27cb200873d625c36a9afc4967) (f015634)
+- **harness:** The driver refuses a zero-sized circle, and every repeat is sent from the chat. [commit](https://github.com/Ansygroup/mute/commit/f1b7f7fa243c28df793f07a2b99c8531b122d270) (f1b7f7f)
+- **approvals:** One live thread per owner, because the index says so. [commit](https://github.com/Ansygroup/mute/commit/d2c18f1e7d1330c3629b68ab873e4c7f3b730294) (d2c18f1)
+- **runtime:** The call site is locked structurally, so deleting the guard is a red build. [commit](https://github.com/Ansygroup/mute/commit/b258ac8225dc25262160afa07934286d66877249) (b258ac8)
+- **approvals:** The restart case gets its own file, so it is db.ts's first importer. [commit](https://github.com/Ansygroup/mute/commit/447c3ed9a480e91060277af1a4fca42092631475) (447c3ed)
+- **windows:** The allowlist entry says what would not be legitimate. [commit](https://github.com/Ansygroup/mute/commit/d3fb91d92f6bb1bd9178d5e3b9ecf63a904cda4e) (d3fb91d)
+- **windows:** The survey may name the product's former name. [commit](https://github.com/Ansygroup/mute/commit/70e94d36e86a3370ab5ca6edc521291d526fd4dc) (70e94d3)
+- **windows:** The voice check surveys the runner when the quit fails. [commit](https://github.com/Ansygroup/mute/commit/c5d0280e004d20e3e0f597e06144e6b5fb56a549) (c5d0280)
+- **turns:** The answered-turn comment sits on its own line. [commit](https://github.com/Ansygroup/mute/commit/ef292b8475ae4d52f2c3cff3f2189cc277a2c5f6) (ef292b8)
+- **memory:** A refused step is proved once per scripted call, not once per request. [commit](https://github.com/Ansygroup/mute/commit/750af319aa96b61804ffdecb90532c8588cba1e0) (750af31)
+- **frame:** The sessions fixture carries the new stale field, and the catalog catches up. [commit](https://github.com/Ansygroup/mute/commit/4dff799f72eb13755b1cbdd19de4f70a52b25665) (4dff799)
+- **tests:** A shard that ran nothing cannot report success. [commit](https://github.com/Ansygroup/mute/commit/08b6027f163262d59a755e12d04da83629650886) (08b6027)
+- **check:** A change that is not code can merge again. [commit](https://github.com/Ansygroup/mute/commit/b9e5368dea86e3e9126e9bfa8ed0c9c1ae3df256) (b9e5368)
+- **tests:** The selector follows a relative path written as a quoted string. [commit](https://github.com/Ansygroup/mute/commit/10fdde5f12c167d56f33cd8db65a284766a3d371) (10fdde5)
+
+</details>
+
+[Full changelog](https://github.com/Ansygroup/mute/compare/mute-v0.10.27...fd51c9c63302289a9831f3c79928bfa02f270b32)
+
+<details>
+<summary>Build details</summary>
+
+Source: `fd51c9c63302289a9831f3c79928bfa02f270b32`
+Previous release: `mute-v0.10.27`
+
+</details>
+
 ## 0.10.27 - 2026-12-25
 
 ### Features
