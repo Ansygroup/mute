@@ -6,6 +6,8 @@ import { pageDataCache } from '../lib/page-data-cache';
 import { subscribeAppEvents } from '../lib/app-events';
 import { feedbackClient } from '../lib/feedback-client';
 import { recordFeedbackError } from '../lib/feedback-errors';
+import { readStateWhileBusy } from '../lib/state-read';
+import { desktopUpdateStatus } from '../lib/desktop';
 
 export function useAppState(accountId?: string) {
   const [state, setState] = useState<AppState | null>(null);
@@ -81,11 +83,20 @@ export function useAppState(accountId?: string) {
     const version = ++requestVersion.current;
     const seen = activitySeen.current;
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
     stateRequest.current = controller;
     const request = (async () => {
       try {
-        const next = await api<AppState>('/api/state', { signal });
+        const next = await readStateWhileBusy({
+          signal: controller.signal,
+          read: (signal) => api<AppState>('/api/state', { signal }),
+          phase: () =>
+            Promise.resolve(desktopUpdateStatus())
+              .then((status) => status?.phase)
+              .catch(() => undefined),
+          onPhase: (message) => {
+            if (active.current && version === requestVersion.current) setError(message);
+          },
+        });
         if (!active.current || controller.signal.aborted || version !== requestVersion.current)
           return;
         if (retiredThreads.current.has(next.threadId)) return;
@@ -108,8 +119,8 @@ export function useAppState(accountId?: string) {
       } catch (cause) {
         if (active.current && !controller.signal.aborted && version === requestVersion.current)
           setError(
-            signal.aborted && signal.reason?.name === 'TimeoutError'
-              ? 'The chat update did not finish within 15 seconds.'
+            (cause as { name?: string })?.name === 'TimeoutError'
+              ? 'The chat did not answer within 15 seconds.'
               : errorMessage(cause),
           );
       } finally {
