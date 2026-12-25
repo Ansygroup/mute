@@ -20,6 +20,7 @@ import { Readable, Transform, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createGunzip } from 'node:zlib';
+import { WINDOWS_RUNTIME_PART_BYTES } from '../../src/shared/windows-release.mjs';
 
 const pending = new Map();
 const hashPattern = /^[a-f0-9]{64}$/;
@@ -595,7 +596,7 @@ export function timeLeft(span = 45_000) {
  * splits it. This is the same size `desktop/scripts/build-windows.mjs` splits at, and the two
  * numbers have to move together.
  */
-export const RUNTIME_PART_BYTES = 1_600_000_000;
+export const RUNTIME_PART_BYTES = WINDOWS_RUNTIME_PART_BYTES;
 
 /**
  * The part addresses for a pack that was split, in order. The single-file address is not among
@@ -628,56 +629,117 @@ export async function downloadParts(
     onData = () => {},
     onStatus = () => {},
     partSize = RUNTIME_PART_BYTES,
+    parts,
+    keepParts = false,
   },
 ) {
+  const sizes = urls.map((_, index) => partBytes(bytes, index + 1, urls.length, partSize));
+  if (
+    !urls.length ||
+    sizes.some((size) => !Number.isSafeInteger(size) || size < 1) ||
+    sizes.reduce((total, size) => total + size, 0) !== bytes ||
+    (parts !== undefined &&
+      (!Array.isArray(parts) ||
+        parts.length !== urls.length ||
+        parts.some(
+          (part, index) =>
+            part?.bytes !== sizes[index] ||
+            (part.sha256 !== undefined && !hashPattern.test(part.sha256)),
+        )))
+  )
+    throw new Error('The Mute runtime parts do not add up to the pack.');
   const joined = await lstat(path).catch(() => undefined);
   if (joined?.isFile() && joined.size === bytes) return createReadStream(path);
   await rm(path, { force: true });
   for (const [index, url] of urls.entries()) {
     signal?.throwIfAborted();
     const partPath = `${path}.${index + 1}`;
-    const size = partBytes(bytes, index + 1, urls.length, partSize);
+    const size = sizes[index];
+    const sha256 = parts?.[index]?.sha256;
     onStatus({
       phase: 'downloading',
       message: `Downloading Mute part ${index + 1} of ${urls.length}…`,
     });
-    try {
-      const part = await resumableDownload(url, partPath, {
-        bytes: size,
-        fetch: request,
-        signal,
-        save,
-        onData,
-      });
-      let received = 0;
-      for await (const chunk of part.stream) received += chunk.length;
-      if (received !== size)
-        throw new Error(`Part ${index + 1} held ${received} bytes, not the ${size} it should be.`);
-    } catch (error) {
-      const status = error?.status ? ` HTTP ${error.status}` : '';
-      throw Object.assign(
-        new Error(
-          `Mute could not download part ${index + 1} of ${urls.length}${status} of its ${(bytes / 1e9).toFixed(1)} GB runtime. Check the connection, then try again.`,
-        ),
-        { status: error?.status, url, part: index + 1, received: error?.received, cause: error },
-      );
+    // A part already whole on disk is kept, not fetched again. Resuming used to hand a
+    // completed part back to the downloader, which read its size as a fresh start, deleted
+    // it and downloaded 1.6 GB a second time; a hashed part is also verified here, so a
+    // corrupt part is the only thing ever re-downloaded.
+    const saved = save ? await lstat(partPath).catch(() => undefined) : undefined;
+    if (
+      saved?.isFile() &&
+      saved.size === size &&
+      (!sha256 || (await assetHash(partPath, signal)) === sha256)
+    ) {
+      onData(size);
+      continue;
+    }
+    if (saved?.isFile() && saved.size === size) await rm(partPath, { force: true });
+    // Progress is forwarded per part at its high-water mark, so re-downloading a corrupt
+    // part does not count its bytes twice and push the total past the pack size.
+    let forwarded = 0;
+    for (let attempt = 0; ; attempt++) {
+      let counted = 0;
+      try {
+        const part = await resumableDownload(url, partPath, {
+          bytes: size,
+          fetch: request,
+          signal,
+          save,
+          onData: (length) => {
+            counted += length;
+            if (counted > forwarded) {
+              onData(counted - forwarded);
+              forwarded = counted;
+            }
+          },
+        });
+        let received = 0;
+        for await (const chunk of part.stream) received += chunk.length;
+        if (received !== size)
+          throw new Error(`Part ${index + 1} held ${received} bytes, not the ${size} it should be.`);
+        if (sha256 && (await assetHash(partPath, signal)) !== sha256)
+          throw new Error(`Part ${index + 1} failed its SHA-256 check.`);
+        break;
+      } catch (error) {
+        signal?.throwIfAborted();
+        // One retry for a part that arrived corrupt; a network failure keeps its partial
+        // bytes for the next attempt instead of looping here.
+        if (!sha256 || attempt > 0 || !/SHA-256/.test(error.message)) {
+          const status = error?.status ? ` HTTP ${error.status}` : '';
+          throw Object.assign(
+            new Error(
+              `Mute could not download part ${index + 1} of ${urls.length}${status} of its ${(bytes / 1e9).toFixed(1)} GB runtime. Check the connection, then try again.`,
+            ),
+            { status: error?.status, url, part: index + 1, received: error?.received, cause: error },
+          );
+        }
+        await rm(partPath, { force: true });
+      }
     }
   }
-  const out = createWriteStream(path, { mode: 0o600 });
+  // Join beside the target and rename, keeping the parts until the joined file exists: an
+  // interrupted join used to delete each part as it copied it, so the next attempt started
+  // the whole pack again from the first part.
+  const joining = `${path}.joining`;
+  await rm(joining, { force: true });
+  const out = createWriteStream(joining, { mode: 0o600 });
   try {
-    for (let index = 1; index <= urls.length; index += 1) {
-      const partPath = `${path}.${index}`;
-      await pipeline(createReadStream(partPath), out, { end: false });
-      await rm(partPath, { force: true });
-    }
+    for (let index = 1; index <= urls.length; index += 1)
+      await pipeline(createReadStream(`${path}.${index}`), out, { end: false });
   } finally {
     await new Promise((resolve) => out.end(resolve));
   }
-  const total = (await lstat(path)).size;
-  if (total !== bytes)
+  const total = (await lstat(joining)).size;
+  if (total !== bytes) {
+    await rm(joining, { force: true });
     throw new Error(
       `The joined Mute runtime pack is ${total} bytes, not the ${bytes} it should be.`,
     );
+  }
+  await rename(joining, path);
+  if (!keepParts)
+    for (let index = 1; index <= urls.length; index += 1)
+      await rm(`${path}.${index}`, { force: true });
   return createReadStream(path);
 }
 
@@ -687,6 +749,20 @@ export async function resumableDownload(
   { bytes, fetch: request = fetch, signal, save = true, onData = () => {} },
 ) {
   const metadata = save ? await lstat(path).catch(() => undefined) : undefined;
+  if (metadata?.isFile() && metadata.size === bytes)
+    return {
+      start: bytes,
+      stream: Readable.from(
+        (async function* () {
+          for await (const chunk of createReadStream(path, { signal })) {
+            onData(chunk.length);
+            yield chunk;
+          }
+        })(),
+        { objectMode: false },
+      ),
+      interrupted: () => Boolean(signal?.aborted),
+    };
   const start = metadata?.isFile() && metadata.size < bytes ? metadata.size : 0;
   if (!start) await rm(path, { force: true });
   let interrupted = false;
@@ -748,10 +824,14 @@ export async function resumableDownload(
     try {
       let skip = resumed ? 0 : start;
       for await (const chunk of response.body) {
-        onData(chunk.length);
         const data = chunk.subarray(Math.min(skip, chunk.length));
         skip -= chunk.length - data.length;
         received += data.length;
+        // Count only the bytes this download actually contributes. Counting skipped bytes
+        // on a 200 answer, and not counting the saved prefix on a 206, made the caller's
+        // received total differ from the pack size on every resume, so a resumed download
+        // failed its integrity check and deleted the progress it had kept.
+        if (data.length) onData(data.length);
         if (data.length) yield data;
       }
     } catch (error) {
@@ -763,7 +843,11 @@ export async function resumableDownload(
   async function* whole() {
     let file;
     try {
-      if (start) yield* createReadStream(path, { end: start - 1, signal });
+      if (start)
+        for await (const chunk of createReadStream(path, { end: start - 1, signal })) {
+          onData(chunk.length);
+          yield chunk;
+        }
       for await (const chunk of network()) {
         if (save) file ??= await open(path, 'a', 0o600);
         await file?.appendFile(chunk);
@@ -787,7 +871,7 @@ export async function resumableDownload(
  * not exist cannot be the end of the download. Every failure names the size and the shape tried.
  */
 export async function downloadAsset(
-  { url, bytes },
+  { url, bytes, parts: named },
   path,
   {
     fetch: request,
@@ -796,9 +880,17 @@ export async function downloadAsset(
     onData = () => {},
     onStatus = () => {},
     partSize = RUNTIME_PART_BYTES,
+    keepParts = false,
   } = {},
 ) {
-  const parts = runtimePartUrls(url, bytes, partSize);
+  const explicit =
+    Array.isArray(named) && named.length > 1
+      ? named.map((part, index) => ({
+          ...part,
+          url: part.url || `${url}.part${index + 1}`,
+        }))
+      : undefined;
+  const parts = explicit ? explicit.map((part) => part.url) : runtimePartUrls(url, bytes, partSize);
   const fromParts = async () => {
     if (!save)
       throw new Error('There is not enough disk space for the Mute runtime on this computer.');
@@ -809,6 +901,8 @@ export async function downloadAsset(
       onData,
       onStatus,
       partSize,
+      parts: explicit,
+      keepParts,
     });
     return { start: 0, stream: joined, interrupted: () => false };
   };
@@ -820,8 +914,10 @@ export async function downloadAsset(
       } catch (error) {
         // A release can publish the whole file instead of the parts the size implies. The 404 is
         // Thrown by the awaited attempt, so this fallback is decided before any stream is handed
-        // Out and the caller cannot end up reading an address that was never there.
-        if (error?.status !== 404) throw error;
+        // Out and the caller cannot end up reading an address that was never there. Parts the
+        // manifest names are not a guess, so they get no fallback: the single file they
+        // replace was never published.
+        if (explicit || error?.status !== 404) throw error;
       }
     }
     return await fromFile();
@@ -836,7 +932,7 @@ export async function downloadAsset(
  * pack published as one file are both downloaded the same way.
  */
 export async function downloadVerified(
-  { url, bytes, sha256 },
+  { url, bytes, sha256, parts },
   path,
   {
     signal,
@@ -881,10 +977,15 @@ export async function downloadVerified(
   };
   try {
     alive();
-    const source = await downloadAsset({ url, bytes }, path, {
+    const hashedParts =
+      Array.isArray(parts) &&
+      parts.length > 1 &&
+      parts.every((part) => hashPattern.test(part?.sha256));
+    const source = await downloadAsset({ url, bytes, parts }, path, {
       fetch: request,
       signal: downloadSignal,
       partSize,
+      keepParts: hashedParts,
       onData: (length = 0) => {
         received += length;
         oversized ||= received > bytes;
@@ -902,6 +1003,9 @@ export async function downloadVerified(
     await pipeline(source.stream, check, { signal: downloadSignal });
     if (received !== bytes || hash.digest('hex') !== sha256)
       throw new Error('The Mute download failed its integrity check. Try again.');
+    if (hashedParts)
+      for (let index = 1; index <= parts.length; index += 1)
+        await rm(`${path}.${index}`, { force: true });
     onProgress(1);
   } catch (error) {
     if (!interrupted()) await rm(path, { force: true });

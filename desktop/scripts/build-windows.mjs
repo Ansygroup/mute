@@ -2,10 +2,11 @@ import { copyEngineSource } from './engine-source.mjs';
 import {
   WINDOWS_INSTALLER_FILE,
   WINDOWS_RUNTIME_FILE,
+  WINDOWS_RUNTIME_PART_BYTES,
   windowsRuntimePart,
 } from '../../src/shared/windows-release.mjs';
 import { cp, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { packager } from '@electron/packager';
 import { assetHash } from '../runtime/assets.mjs';
@@ -122,6 +123,28 @@ manifest.transport = {
   file: 'bin/docker.exe',
   sha256: await assetHash(join(installedRuntime, 'bin/docker.exe')),
 };
+// The installed manifest names the parts the pack ships as, hashed from the guest archive
+// before packaging, so a first run that has to download the pack verifies each part on its
+// own hash and re-downloads only a corrupt one. The split below must produce these parts.
+{
+  const { createHash } = await import('node:crypto');
+  const { createReadStream } = await import('node:fs');
+  manifest.guest.parts = [];
+  for (
+    let offset = 0, index = 1;
+    offset < manifest.guest.bytes;
+    offset += WINDOWS_RUNTIME_PART_BYTES, index += 1
+  ) {
+    const bytes = Math.min(WINDOWS_RUNTIME_PART_BYTES, manifest.guest.bytes - offset);
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(join(assets, 'guest.tar.gz'), {
+      start: offset,
+      end: offset + bytes - 1,
+    }))
+      hash.update(chunk);
+    manifest.guest.parts.push({ file: windowsRuntimePart(index), bytes, sha256: hash.digest('hex') });
+  }
+}
 await writeFile(join(installedRuntime, 'manifest.json'), JSON.stringify(manifest, null, 2));
 await cp(join(assets, 'guest.tar.gz'), join(output, WINDOWS_RUNTIME_FILE));
 const installer = join(output, WINDOWS_INSTALLER_FILE);
@@ -152,7 +175,7 @@ if (signed) await signWindowsFiles([installer]);
 const parts = [];
 {
   const source = join(output, 'mute-Runtime-win32-x64.tar.gz');
-  const partSize = 1_600_000_000;
+  const partSize = WINDOWS_RUNTIME_PART_BYTES;
   const chunk = 64 * 1024 * 1024;
   const input = await open(source, 'r');
   const { size } = await input.stat();
@@ -174,7 +197,7 @@ const parts = [];
       } finally {
         await out.close();
       }
-      parts.push(part);
+      parts.push({ file: windowsRuntimePart(index), path: part, bytes: end - offset });
     }
   } finally {
     await input.close();
@@ -183,6 +206,17 @@ const parts = [];
 // What a person waits for is the installer plus the runtime pack, and only Linux had a ceiling on
 // it. 0.10.21 to 0.10.25 measured 3,187.9 MiB every time, so the number is steady enough to hold,
 // and raising it takes a reviewed change to perf-budgets.json rather than a quiet build.
+for (const part of parts) part.sha256 = await assetHash(part.path);
+if (
+  parts.reduce((total, part) => total + part.bytes, 0) !==
+  (await stat(join(output, WINDOWS_RUNTIME_FILE))).size
+)
+  throw new Error('The runtime parts do not add up to the runtime pack.');
+if (
+  JSON.stringify(parts.map(({ file, bytes, sha256 }) => ({ file, bytes, sha256 }))) !==
+  JSON.stringify(manifest.guest.parts)
+)
+  throw new Error('The runtime parts do not match the parts the installed manifest names.');
 const downloadBytes =
   (await stat(installer)).size + (await stat(join(output, WINDOWS_RUNTIME_FILE))).size;
 const downloadMiB = downloadBytes / 1048576;
@@ -196,9 +230,7 @@ if (downloadMiB > downloadMB)
 console.log(`Windows download: ${downloadMiB.toFixed(0)} MiB of ${downloadMB} MiB.`);
 await writeFile(
   join(output, 'SHA256SUMS'),
-  `${await assetHash(installer)}  ${WINDOWS_INSTALLER_FILE}\n${await assetHash(join(output, WINDOWS_RUNTIME_FILE))}  ${WINDOWS_RUNTIME_FILE}\n${(
-    await Promise.all(parts.map(async (part) => `${await assetHash(part)}  ${basename(part)}`))
-  ).join('\n')}\n`,
+  `${await assetHash(installer)}  ${WINDOWS_INSTALLER_FILE}\n${await assetHash(join(output, WINDOWS_RUNTIME_FILE))}  ${WINDOWS_RUNTIME_FILE}\n${parts.map((part) => `${part.sha256}  ${part.file}`).join('\n')}\n`,
 );
 console.log(`Windows installer ready: ${installer}`);
 
@@ -221,6 +253,7 @@ await writeFile(
         file: WINDOWS_RUNTIME_FILE,
         bytes: (await stat(guest)).size,
         sha256: await assetHash(guest),
+        parts: parts.map(({ file, bytes, sha256 }) => ({ file, bytes, sha256 })),
       },
     },
     null,
