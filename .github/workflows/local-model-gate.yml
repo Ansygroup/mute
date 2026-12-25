@@ -32,10 +32,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  measure:
+  measure-linux:
+    # The cheapest machine that can hold the model: the gate asks for 5 GB of memory and 3.5 GB of
+    # free disk, and this runner has 16 GB and a disk that fits. It is also the platform the road was
+    # built and measured on, so a red table here is the model's answer rather than a port.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: What this machine has
+        run: |
+          free -g
+          df -h /
+      # MUTE_LOCAL_MODEL_DIR is the switch a person would use to keep the model elsewhere. Here it
+      # keeps everything under the runner's temp directory, so the artifact paths are known and the
+      # runner's home is left as the image shipped it.
+      - name: Install the model and measure it
+        env:
+          MUTE_LOCAL_MODEL_DIR: ${{ runner.temp }}/local-model
+        run: |
+          set -o pipefail
+          pnpm run gate:local-model 2>&1 | tee local-model-gate.log
+      - name: What the server directory holds
+        if: always()
+        run: |
+          ls -la "$RUNNER_TEMP/local-model/server" > server-entries.txt 2>&1 || true
+          cat server-entries.txt
+      - name: Keep the table even when it is red
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-model-eval-linux
+          path: |
+            local-model-gate.log
+            server-entries.txt
+            server.log
+          retention-days: 5
+          if-no-files-found: ignore
+
+  measure-windows:
     # Windows is the platform the current release targets and the one the zip path is unverified on,
     # so the gate runs where that gap is: this job is both the measurement and the first real run of
-    # the Windows install path.
+    # the Windows install path. The directory listing is what turns a `spawn ENOENT` with a zero-byte
+    # log into an answer, so it stays.
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -56,13 +103,30 @@ jobs:
       # The gate prints the machine check's own sentence when there is not enough memory or disk, so
       # a runner below the requirement fails with a number rather than a stack trace.
       - name: Install the model and measure it
-        run: pnpm run gate:local-model
+        shell: pwsh
+        env:
+          MUTE_LOCAL_MODEL_DIR: ${{ runner.temp }}\local-model
+        run: |
+          pnpm run gate:local-model 2>&1 | Tee-Object -FilePath local-model-gate.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: What the server directory holds
+        if: always()
+        shell: pwsh
+        run: |
+          Get-ChildItem -Force "${{ runner.temp }}\local-model\server" -ErrorAction SilentlyContinue |
+            Select-Object Name,Length | Out-File -Encoding utf8 server-entries.txt
+          Get-Content server-entries.txt -ErrorAction SilentlyContinue
       - name: Keep the table even when it is red
         if: always()
-        uses: actions/upload-artifact@v4
+        shell: pwsh
+        run: Copy-Item "${{ runner.temp }}\local-model\server.log" -Destination server.log -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: local-model-eval
+          name: local-model-eval-windows
           path: |
-            ~/.nod/local-model/server.log
+            local-model-gate.log
+            server-entries.txt
+            server.log
           retention-days: 5
           if-no-files-found: ignore
