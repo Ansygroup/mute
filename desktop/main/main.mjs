@@ -3208,10 +3208,31 @@ async function installUpdate({ relaunch = true } = {}) {
   });
 }
 
+const quitInstallDeadlineMs = Number(process.env.MUTE_QUIT_INSTALL_DEADLINE_MS || 10_000);
+
 async function quitApp() {
-  if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready)
-    await quit(() => installUpdate({ relaunch: false }), undefined, true);
-  else await quit(() => app.exit());
+  if (installUpdateOnQuit && process.platform === 'win32' && updates?.ready) {
+    /*
+     * Installing an update can stop without ever saying so: the launcher fails to start, or the
+     * failure dialog waits for a click nobody gives on a machine with no one in front of it. The
+     * quit then never finishes and the app keeps running, which a quit request must never do.
+     *
+     * One bound covers the whole branch - the install, the catch and the dialog it opens - so there
+     * is no second deadline inside installUpdate to reason about. Ten seconds is what a person will
+     * wait after closing the window; an install that needs longer finishes on the next launch.
+     */
+    const installed = await Promise.race([
+      quit(() => installUpdate({ relaunch: false }), undefined, true).then(() => true),
+      new Promise((resolve) => setTimeout(() => resolve(false), quitInstallDeadlineMs)),
+    ]);
+    if (installed) return;
+    await writeDiagnostic(
+      `The update did not finish installing within ${quitInstallDeadlineMs} ms. Mute is quitting anyway.`,
+    ).catch(() => {});
+    app.exit();
+    return;
+  }
+  await quit(() => app.exit());
 }
 
 async function quit(complete, failure = 'Mute could not finish shutting down.', update = false) {
