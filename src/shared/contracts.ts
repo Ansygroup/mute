@@ -84,6 +84,13 @@ export interface VerificationRequest {
 export interface Turn {
   id: string;
   handoffMessageId?: string | null;
+  /**
+   * When this turn's reply was committed to the thread. The status is written after the reply, so a
+   * running turn with this set has already answered: the answer is above, and the row is only
+   * waiting for the end of its own bookkeeping. Read it instead of assuming a running turn has said
+   * nothing yet.
+   */
+  answeredAt?: string | null;
   status: TurnStatus;
   /**
    * Why a waiting turn is waiting. A turn held on the model on this computer carries `model`, which
