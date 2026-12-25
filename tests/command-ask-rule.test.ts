@@ -5,7 +5,11 @@ import {
   commandAskedRefusal,
   type CommandAskRule,
 } from '../src/shared/permission-rules.ts';
-import { commandApproval, commandApprovalAction, type CommandApprovalRow } from '../src/shared/command-approval.ts';
+import {
+  commandApproval,
+  commandApprovalAction,
+  type CommandApprovalRow,
+} from '../src/shared/command-approval.ts';
 
 /*
  * A shell command is stopped only when one of the owner's own Ask rules names it. This is the
