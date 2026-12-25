@@ -1,5 +1,15 @@
 export interface ToolClassification {
+  /** Whether the tool's work calls out of the process it runs in. */
   network: boolean;
+  /**
+   * Whether the tool's work runs inside the task's box.
+   *
+   * Two facts decide the box's network, not one. `network` says a call goes out; `box` says it
+   * leaves from the box. The browser, the apps, the web reads and the computer hand all call out
+   * from the server, so a task that declared one of them still has nothing inside its box that
+   * needs a network. Only a tool that is both does, which is what `boxNetworkTools` collects.
+   */
+  box: boolean;
   web: boolean;
   delimited: boolean;
   browser: boolean;
@@ -23,6 +33,7 @@ export interface ToolClassification {
 
 const flags = (classification: Partial<ToolClassification>): ToolClassification => ({
   network: false,
+  box: false,
   web: false,
   delimited: false,
   browser: false,
@@ -93,6 +104,27 @@ export const webTools: ReadonlySet<string> = classified('web');
 export const delimitedTools: ReadonlySet<string> = classified('delimited');
 export const browserTools: ReadonlySet<string> = classified('browser');
 export const parallelTools: ReadonlySet<string> = classified('parallel');
+
+/**
+ * The declared tools that both run in the box and reach out from it.
+ *
+ * These are the only ones whose declaration asks for the box's network. A tool that reaches out
+ * from the server does not: its call never enters the box, so attaching the box to the network for
+ * it would hand the box a route it was not asked for. A tool that runs in the box without calling
+ * out does not either. The workspace tools (`bash`, `read`, `write`, `edit`, `find`, `ls`, `grep`)
+ * run in the box and reach nothing, so they are not in this set.
+ *
+ * No registered tool is both today: `codemode` runs its code in the provider, and its calls are
+ * nested tool calls, so its network is the server's. That leaves every task box offline, which is
+ * the recorded decision until a proxy on a unix socket in the workspace can be the box's one route
+ * out. The first tool that runs in the box and calls out belongs here, and this set is what turns
+ * the network on for it.
+ */
+export const boxNetworkTools: ReadonlySet<string> = new Set(
+  [...Object.entries(toolClassifications)]
+    .filter(([, classification]) => classification.network && classification.box)
+    .map(([name]) => name),
+);
 
 // A task's tool list is the only thing that decides what it can call, so a name in it that matches
 // no tool leaves the task with its reporting tools alone and no network, and nothing says why.

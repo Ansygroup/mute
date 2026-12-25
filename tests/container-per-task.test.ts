@@ -70,8 +70,22 @@ test('container per task: a task that declares no tools launches with the networ
   assert.ok(!planned.argv.includes(base.networkName));
 });
 
-test('container per task: a task that declares a network tool joins the workspace network', () => {
-  const planned = build('thread-1', 'task-1', taskLimits(['browser', 'files']));
+test('container per task: a task that declares a tool reaching out from the server stays offline', () => {
+  // The browser's call leaves from the server, so nothing in this box needs a route out.
+  const planned = build('thread-1', 'task-1', taskLimits(['bash', 'browser', 'files']));
+  assert.equal(planned.network, 'none');
+  assert.equal(planned.networkName, undefined);
+  assert.equal(planned.labels['mute.network'], 'none');
+  assert.equal(planned.environment.MUTE_SANDBOX_NETWORK, '0');
+  const network = planned.argv.indexOf('--network');
+  assert.equal(planned.argv[network + 1], 'none');
+  assert.ok(!planned.argv.includes(base.networkName));
+});
+
+test('container per task: the plan attaches the network when its limits say so', () => {
+  // The mechanism, apart from the policy that fills it: a plan whose limits ask for the network
+  // joins the configured one. `taskLimits` decides whether any declared list asks today.
+  const planned = build('thread-1', 'task-1', { network: true, paths: null });
   assert.equal(planned.network, 'attached');
   assert.equal(planned.networkName, base.networkName);
   assert.equal(planned.environment.MUTE_SANDBOX_NETWORK, '1');
@@ -144,11 +158,13 @@ test('container per task: a sandbox path that leaves the task folder is refused'
 
 test('container per task: a limits change replaces the container instead of widening it', () => {
   const quiet = build('thread-1', 'task-1', taskLimits([]));
-  const browsing = build('thread-1', 'task-1', taskLimits(['browser']));
+  const browsing = build('thread-1', 'task-1', { network: true, paths: null });
   assert.equal(containerAction(undefined, quiet), 'create');
   assert.equal(containerAction(quiet, quiet), 'reuse');
   assert.equal(containerAction(quiet, browsing), 'recreate');
-  assert.notEqual(limitsKey(taskLimits([])), limitsKey(taskLimits(['browser'])));
+  assert.notEqual(limitsKey(taskLimits([])), limitsKey({ network: true, paths: null }));
+  // Two declared lists that both leave the box offline keep the same container.
+  assert.equal(limitsKey(taskLimits(['bash'])), limitsKey(taskLimits(['bash', 'browser'])));
 });
 
 test('container per task: the same task with the same limits reuses one container', async () => {
@@ -193,7 +209,7 @@ test('container per task: a task whose limits change gets a fresh container', as
   const second = await containers.ensure({
     threadId: 'thread-1',
     taskId: 'task-1',
-    limits: taskLimits(['browser']),
+    limits: { network: true, paths: null },
   });
   assert.equal(second.action, 'recreate');
   assert.deepEqual(docker.calls[1], ['rm', '-f', first.plan.name]);
@@ -337,11 +353,11 @@ test('container per task: the limits reach the container as environment flags', 
   assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_PATHS'), []);
   assert.deepEqual(flags(quiet.argv, 'MUTE_SANDBOX_SECONDS'), []);
 
-  const browsing = build(
-    'thread-1',
-    'task-1',
-    taskLimits(['browser'], { paths: ['drafts', 'outputs'], seconds: 30 }),
-  );
+  const browsing = build('thread-1', 'task-1', {
+    network: true,
+    paths: ['drafts', 'outputs'],
+    seconds: 30,
+  });
   assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_NETWORK'), ['MUTE_SANDBOX_NETWORK=1']);
   assert.deepEqual(flags(browsing.argv, 'MUTE_SANDBOX_PATHS'), [
     'MUTE_SANDBOX_PATHS=drafts:outputs',

@@ -71,12 +71,35 @@ test('container per task (docker): a quiet task has no network at all', { skip }
   });
 });
 
-test('container per task (docker): a browsing task reaches the network', { skip }, async () => {
-  await withTask(taskLimits(['browser']), async (name, workdir, user) => {
-    const resolve = inside(user, name, workdir, 'getent hosts example.com && echo DNS-OK');
-    assert.match(resolve.stdout, /DNS-OK/);
-  });
-});
+test(
+  'container per task (docker): a task that declared a tool reaching out from the server stays offline',
+  { skip },
+  async () => {
+    // The browser resolves names in the server, so the box has nothing that needs a route out.
+    await withTask(taskLimits(['bash', 'browser']), async (name, workdir, user) => {
+      const connect = inside(
+        user,
+        name,
+        workdir,
+        'timeout 5 sh -c "echo > /dev/tcp/1.1.1.1/443" || echo NET-BLOCKED',
+      );
+      assert.match(connect.stdout, /NET-BLOCKED/);
+      const resolve = inside(user, name, workdir, 'getent hosts example.com || echo DNS-BLOCKED');
+      assert.match(resolve.stdout, /DNS-BLOCKED/);
+    });
+  },
+);
+
+test(
+  'container per task (docker): a task whose limits attach the network reaches it',
+  { skip },
+  async () => {
+    await withTask({ network: true, paths: null }, async (name, workdir, user) => {
+      const resolve = inside(user, name, workdir, 'getent hosts example.com && echo DNS-OK');
+      assert.match(resolve.stdout, /DNS-OK/);
+    });
+  },
+);
 
 test(
   'container per task (docker): the task folder is the only writable workspace path',
