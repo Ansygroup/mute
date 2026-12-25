@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { mcpNamespaceNames } from '../shared/mcp-names.ts';
 import { bundledApps, appAccessPath, type BundledApp } from './app-catalog.ts';
 import { appRequestUrl, appRequestHeaders } from './app-requests.ts';
 import { appEnvironmentNameSchema, appDefinitionSchema } from '../shared/app-definitions.ts';
@@ -1576,6 +1577,32 @@ export async function createDiscoveredConnections(
     );
     return loaded.filter((server) => server !== undefined);
   }
+  /*
+   * The account an `mcp__<namespace>__<tool>` call runs against, or nothing.
+   *
+   * The namespace is a derived name, so this does not match it against a column. It builds the same
+   * names the runtime builds, from the same enumeration and in the same order: one entry per MCP
+   * path, because a single connection row with two MCP paths takes two namespaces. Anything other
+   * than exactly one match records nothing and the card says Unknown - a small cost, against the
+   * failure this exists to prevent, which is naming a wrong account.
+   */
+  async function mcpAccountFor(namespace: string) {
+    const rows = (
+      await pool.query<AccountRow>(
+        'SELECT * FROM discovered_connections WHERE owner_id=$1 AND NOT reconnect_required ORDER BY created_at',
+        [owner],
+      )
+    ).rows;
+    const paths = rows.flatMap((row) =>
+      row.paths.flatMap((path) => (path.kind === 'mcp' ? [{ row, path }] : [])),
+    );
+    const names = mcpNamespaceNames(paths.map(({ row }) => row.service));
+    const matches = paths.filter((_, index) => names[index] === namespace);
+    if (matches.length !== 1) return undefined;
+    const { row } = matches[0]!;
+    return { name: row.display_name ?? row.name, identity: row.account_name };
+  }
+
   async function selected(action: string, args: Record<string, unknown>, client?: PoolClient) {
     const connectionId = z.uuid().safeParse(args.connectionId);
     const pathId = z.uuid().safeParse(args.pathId);
@@ -1992,6 +2019,7 @@ export async function createDiscoveredConnections(
     apps,
     binding,
     approvalDetails,
+    mcpAccountFor,
     analyticsConnections,
     list,
     setupServices,
