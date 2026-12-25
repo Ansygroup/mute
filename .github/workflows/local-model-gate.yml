@@ -13,6 +13,11 @@ name: local-model-gate
 # This repository, and `tests/verify-release-tag.test.ts` pins that, so a measurement nobody dispatched
 # Cannot ride along with a release. Run it against the tag after publishing, with the tag as the
 # Input below, and the answer lands beside the release it belongs to.
+#
+# Two runners, because they answer different questions. Linux is the cheapest machine that can hold
+# the model: 16 GB of memory against the 5 GB the gate asks for, and a disk that fits 3.5 GB. Windows
+# is where the release goes and where the zip install path is otherwise unverified, so its run is
+# both the measurement and the first real run of that path.
 
 on:
   workflow_dispatch:
@@ -32,7 +37,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  measure:
+  measure-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: What this machine has
+        run: |
+          free -g
+          df -h /
+      # The table is the artifact, not the exit code: a red run has to keep the case that failed and
+      # The model's own words, so the gate's output is written to a file as well as the job log.
+      - name: Install the model and measure it
+        run: |
+          set -o pipefail
+          pnpm run gate:local-model 2>&1 | tee local-model-gate.log
+      - name: Keep the table even when it is red
+        if: always()
+        run: cp ~/.nod/local-model/server.log server.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-model-eval-linux
+          path: |
+            local-model-gate.log
+            server.log
+          retention-days: 5
+          if-no-files-found: ignore
+
+  measure-windows:
     # Windows is the platform the current release targets and the one the zip path is unverified on,
     # so the gate runs where that gap is: this job is both the measurement and the first real run of
     # the Windows install path.
@@ -56,13 +97,20 @@ jobs:
       # The gate prints the machine check's own sentence when there is not enough memory or disk, so
       # a runner below the requirement fails with a number rather than a stack trace.
       - name: Install the model and measure it
-        run: pnpm run gate:local-model
+        shell: pwsh
+        run: |
+          pnpm run gate:local-model 2>&1 | Tee-Object -FilePath local-model-gate.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Keep the table even when it is red
         if: always()
-        uses: actions/upload-artifact@v4
+        shell: pwsh
+        run: Copy-Item "$env:USERPROFILE\.nod\local-model\server.log" -Destination server.log -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: local-model-eval
+          name: local-model-eval-windows
           path: |
-            ~/.nod/local-model/server.log
+            local-model-gate.log
+            server.log
           retention-days: 5
           if-no-files-found: ignore
