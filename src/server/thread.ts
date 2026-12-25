@@ -86,7 +86,7 @@ import {
   type ModelFailure,
 } from '../ports/agent.ts';
 import { isMessageReaction, reactionEmoji } from '../shared/emoji.ts';
-import { deliversDroppedFinal } from '../shared/final-drop.ts';
+import { deliversDroppedFinal, recordsSilentRun } from '../shared/final-drop.ts';
 import { defaultPreferences, isQuietTime } from './preferences.ts';
 import { formattingLocale, timeZoneRegion } from '../shared/date-locale.ts';
 import { initiativeEnabled } from './initiative-slice.ts';
@@ -3904,6 +3904,26 @@ async function executeTurn(turn: any, dependencies: ThreadDependencies) {
             'Delivered the answer the run wrote without sending it.',
           );
         }
+        /*
+         * A background run that delivered nothing and declared nothing has no trace of its silence:
+         * the turn reads as a clean success, which the owner cannot tell from a run with nothing to
+         * report. The fact is recorded here rather than a message invented to fill it, because a
+         * silent run is allowed and a silent run that looks like a success is not.
+         */
+        else if (
+          recordsSilentRun({
+            background: turn.background,
+            declaredSilent: Boolean(result.silent),
+            delivered:
+              replies.length > 0 ||
+              shared.length > 0 ||
+              published.size > 0 ||
+              attachmentsStored > 0 ||
+              Boolean(opened),
+            dropped: Boolean(dropped),
+          })
+        )
+          await insertEvent(client, turnId, 'silent', 'The run finished without sending anything.');
         await cardInteractions.fulfillSession(client, turn.session_id);
         return finishTurn(client, turnId, 'succeeded', {
           ...(result.unverifiedClaim

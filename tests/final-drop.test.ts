@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deliversDroppedFinal } from '../src/shared/final-drop.ts';
+import { deliversDroppedFinal, recordsSilentRun } from '../src/shared/final-drop.ts';
 
 const answer = 'The three invoices this week came to 4,180 EGP; the largest was the host.';
 
@@ -63,4 +63,21 @@ test('an empty or blank answer is not a message', () => {
       }),
       undefined,
     );
+});
+
+test('a background run that delivered nothing and declared nothing is recorded', () => {
+  assert.equal(
+    recordsSilentRun({ background: true, declaredSilent: false, delivered: false, dropped: false }),
+    true,
+  );
+});
+
+test('a run that delivered, declared silence or delivered a dropped answer is not', () => {
+  for (const input of [
+    { background: true, declaredSilent: false, delivered: true, dropped: false },
+    { background: true, declaredSilent: true, delivered: false, dropped: false },
+    { background: true, declaredSilent: false, delivered: false, dropped: true },
+    { background: false, declaredSilent: false, delivered: false, dropped: false },
+  ])
+    assert.equal(recordsSilentRun(input), false);
 });
