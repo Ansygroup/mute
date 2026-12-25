@@ -203,11 +203,13 @@ export function createLocalModel(options: LocalModelOptions = {}): LocalModelCon
     );
     const binary = await unpackServerArchive(archive, join(directory, 'server'), build);
     await rm(archive, { force: true });
+    // The binary's own size and hash, not the archive's: a manifest that files the archive's
+    // Numbers under the exe's name looks like a check and checks nothing.
     const manifest: Manifest = {
       version: 1,
       installedAt: new Date().toISOString(),
       files: {
-        [build.binary]: { bytes: build.archive.bytes, sha256: build.archive.sha256 },
+        [build.binary]: { bytes: (await stat(binary)).size, sha256: await hashFile(binary) },
         [localModel.file]: { bytes: localModel.bytes, sha256: localModel.sha256 },
       },
     };
