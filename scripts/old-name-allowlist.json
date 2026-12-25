@@ -325,8 +325,8 @@
   },
   {
     "path": "desktop/runtime/index.mjs",
-    "count": 27,
-    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use"
+    "count": 28,
+    "reason": "copy: can be renamed; listed here so the ceiling can only fall (+12 other); the one added is the cleanup of the networks a pre-rename build created, which can go when those builds are out of use (+1, not branding: the Lima machine on disk is named nod, so the two added occurrences are the limactl delete argument `--force nod` and the comment that explains why the removal runs without the assets; renaming either would break the delete of the machine it names)"
   },
   {
     "path": "desktop/runtime/windows.mjs",
