@@ -75,6 +75,11 @@ export function voiceButtonMode(input: { modelReady: boolean }): 'record' | 'dic
 export function shouldPrepareOnDeviceInput(input: {
   mode: 'record' | 'dictate';
   localInput?: { state: string } | undefined;
+  /** Absent on an older server that has no switch; only an explicit off stops the fetch. */
+  voiceInputEnabled?: boolean | undefined;
 }): boolean {
+  // Voice input off is the owner's answer: nothing is fetched for a microphone
+  // he has not turned on, so the refusal never has to be explained as a failure.
+  if (input.voiceInputEnabled === false) return false;
   return input.mode === 'dictate' && input.localInput?.state === 'not_downloaded';
 }

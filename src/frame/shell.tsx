@@ -307,12 +307,28 @@ export function Voice({
       const state = await client.input();
       if (!live || state.state === 'ready') return;
       setPreparing({ progress: state.progress });
-      void client.prepare();
+      void client.prepare().then((outcome) => {
+        // Switched off between the status read and this request: the refusal is
+        // the owner's answer, so the bar goes quiet instead of reporting a machine that could not get the voice ready.
+        if (!live || outcome !== 'off') return;
+        if (timer) window.clearTimeout(timer);
+        setPreparing(null);
+        setError('');
+        // Settled, not re-asked: asking again while the two answers disagree
+        // would spin. The switch announcing itself, or a route change, asks.
+        settle('off');
+      });
       const started = Date.now();
       const tick = async () => {
         if (!live) return;
+        // The switch went off while this was preparing: stop reporting on a
+        // download nobody asked for any more, and never call it a failure.
+        if (statusRef.current !== 'yes') {
+          setPreparing(null);
+          return;
+        }
         const next = await client.input();
-        if (!live) return;
+        if (!live || statusRef.current !== 'yes') return;
         if (next.state === 'ready') {
           setPreparing(null);
           return;
@@ -343,6 +359,12 @@ export function Voice({
         if (answer === 'unreachable') continue;
         settle(answer);
         if (answer === 'yes') void prepare();
+        else {
+          // Off, setup, or a build that cannot hear: a prepare line left over
+          // from an earlier state is not this state's news.
+          setPreparing(null);
+          setError('');
+        }
         return;
       }
       if (live) settle('unreachable');
@@ -362,6 +384,8 @@ export function Voice({
     // The switch in voice settings announces itself, so turning voice input on
     // or off takes effect here at once, with no reload and no second question.
     const changed = () => {
+      setPreparing(null);
+      setError('');
       settle('unknown');
       void readStatus();
     };

@@ -91,6 +91,23 @@ test('the on-device model is fetched before the first press, and only once per s
     'with a model the recorder prepares its own audio, as it already did',
   );
   assert.equal(shouldPrepareOnDeviceInput({ mode: 'dictate' }), false);
+  assert.equal(
+    shouldPrepareOnDeviceInput({
+      mode: 'dictate',
+      localInput: { state: 'not_downloaded' },
+      voiceInputEnabled: false,
+    }),
+    false,
+    'voice input off fetches nothing for a microphone nobody turned on',
+  );
+  assert.equal(
+    shouldPrepareOnDeviceInput({
+      mode: 'dictate',
+      localInput: { state: 'not_downloaded' },
+      voiceInputEnabled: true,
+    }),
+    true,
+  );
 });
 
 test('the composer imports every voice helper it uses from the lib', () => {
@@ -151,7 +168,7 @@ test('the composer shows one voice control, and it is disabled for both halves o
   );
   assert.match(
     composer,
-    /shouldPrepareOnDeviceInput\(\{ mode: voiceMode, localInput: speech\?\.localInput \}\)/,
+    /shouldPrepareOnDeviceInput\(\{\s+mode: voiceMode,\s+localInput: speech\?\.localInput,\s+voiceInputEnabled: speech\?\.voiceInputEnabled,\s+\}\)/,
     'the on-device model is not fetched before the first press',
   );
   assert.match(
