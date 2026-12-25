@@ -62,13 +62,33 @@ export function liveTranscriptionEnabled(
   return env.MUTE_LIVE_TRANSCRIPTION === '1';
 }
 
+/**
+ * The one question the voice bar asks, answered by every build.
+ *
+ * It used to be registered only when the push-to-talk routes were, so a build that could
+ * not hear answered 404 and the bar had no way to tell "this build has no transcription"
+ * from "nothing answered" - and the frame read a missing answer as a build that cannot
+ * hear. The answer is the same either way; the difference is that now it is an answer.
+ */
+export function registerTranscriptionStatus(
+  app: FastifyInstance,
+  options: { speech?: LiveTranscriptionSpeech },
+) {
+  app.get('/api/transcription/status', async () => ({
+    enabled: options.speech?.transcriptionConfigured === true,
+  }));
+}
+
 export function mountLiveTranscription(
   app: FastifyInstance,
   options: Parameters<typeof registerLiveTranscription>[1],
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   const full = liveTranscriptionEnabled(env);
-  if (!full && !options.pushToTalk) return false;
+  if (!full && !options.pushToTalk) {
+    registerTranscriptionStatus(app, options);
+    return false;
+  }
   const live = registerLiveTranscription(app, { ...options, pushToTalkOnly: !full });
   app.addHook('preClose', async () => live.stopAll());
   return true;
@@ -192,9 +212,7 @@ export function registerLiveTranscription(
   };
 
   // The button reads this. With no provider behind it, a press fails on the first chunk.
-  app.get('/api/transcription/status', async () => ({
-    enabled: options.speech?.transcriptionConfigured === true,
-  }));
+  registerTranscriptionStatus(app, options);
 
   app.post('/api/transcription/sessions', async (request, reply) => {
     speech();

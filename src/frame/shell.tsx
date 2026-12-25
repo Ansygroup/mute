@@ -14,9 +14,24 @@ import {
 } from 'react';
 import { INDEX_ORDER, ROUTES, routeFor, type Route } from './routes';
 import { SeamContext, useServer, type EventsTransport } from './use-server';
-import { joinHeard, voiceHint, voiceHold, voiceSends, voiceUnsentLine } from './voice';
+import {
+  joinHeard,
+  voiceHint,
+  voiceHold,
+  voicePrepareFailedLine,
+  voiceSends,
+  voiceUnsentLine,
+} from './voice';
 import { turnInFlight } from './turn';
-import { createHear, hearError, type Hear } from './hear';
+import {
+  createHear,
+  hearError,
+  hearPrepareDeadlineMs,
+  hearPrepareEveryMs,
+  hearStatusAttempts,
+  hearStatusDelayMs,
+  type Hear,
+} from './hear';
 
 type LiveSlot = ReactNode | null;
 
@@ -255,31 +270,89 @@ export function Voice() {
   const seam = useContext(SeamContext);
   const hear = useRef<Hear | null>(null);
   const heard = useRef('');
-  const [checked, setChecked] = useState(false);
-  const [available, setAvailable] = useState(false);
+  const statusRef = useRef<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
+  const [status, setStatus] = useState<'unknown' | 'yes' | 'no' | 'unreachable'>('unknown');
+  const [preparing, setPreparing] = useState<{ progress?: number } | null>(null);
   const [recording, setRecording] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
+  const settle = (next: 'unknown' | 'yes' | 'no' | 'unreachable') => {
+    statusRef.current = next;
+    setStatus(next);
+  };
+
   useEffect(() => {
     const client = createHear();
     hear.current = client;
     let live = true;
-    void client
-      .status()
-      .then((yes) => {
+    let timer: number | undefined;
+
+    /* The recogniser is fetched the moment the build says it can hear, not when the first
+       person holds the circle: a first-use download discovered mid-sentence is the whole
+       feature failing at the one moment it was needed. */
+    const prepare = async () => {
+      const state = await client.input();
+      if (!live || state.state === 'ready') return;
+      setPreparing({ progress: state.progress });
+      void client.prepare();
+      const started = Date.now();
+      const tick = async () => {
         if (!live) return;
-        setAvailable(yes);
-        setChecked(true);
-      })
-      .catch(() => {
+        const next = await client.input();
         if (!live) return;
-        setAvailable(false);
-        setChecked(true);
-      });
+        if (next.state === 'ready') {
+          setPreparing(null);
+          return;
+        }
+        if (next.state === 'failed') {
+          setPreparing(null);
+          setError(voicePrepareFailedLine);
+          return;
+        }
+        setPreparing({ progress: next.progress });
+        // The server's own deadline for the download is twenty minutes; past it the bar
+        // stops reporting progress rather than promising something that has stopped.
+        if (Date.now() - started < hearPrepareDeadlineMs)
+          timer = window.setTimeout(tick, hearPrepareEveryMs);
+        else setPreparing(null);
+      };
+      timer = window.setTimeout(tick, hearPrepareEveryMs);
+    };
+
+    const readStatus = async () => {
+      for (let attempt = 0; attempt < hearStatusAttempts; attempt += 1) {
+        if (!live) return;
+        const wait = hearStatusDelayMs(attempt);
+        if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+        if (!live) return;
+        const answer = await client.status();
+        if (!live) return;
+        if (answer === 'unreachable') continue;
+        settle(answer);
+        if (answer === 'yes') void prepare();
+        return;
+      }
+      if (live) settle('unreachable');
+    };
+
+    void readStatus();
+    // A read that failed once is asked again when the person comes back to the window,
+    // instead of leaving the circle deaf for the rest of the session.
+    const recheck = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (statusRef.current !== 'unreachable') return;
+      settle('unknown');
+      void readStatus();
+    };
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('focus', recheck);
     return () => {
       live = false;
+      if (timer) window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', recheck);
+      window.removeEventListener('focus', recheck);
       void client.stop();
     };
   }, []);
@@ -288,8 +361,30 @@ export function Voice() {
   // one is: the same turns the page draws, not a second idea of what Mute is doing.
   const thread = seam !== null;
   const working = turnInFlight(seam?.state?.turns) !== null;
-  const action = voiceHold({ thread, checked, available, sending, working });
-  const hint = voiceHint({ thread, checked, available, recording, sending, working, error, text });
+  const checked = status !== 'unknown';
+  const available = status === 'yes';
+  const statusFailed = status === 'unreachable';
+  const action = voiceHold({
+    thread,
+    checked,
+    available,
+    statusFailed,
+    preparing: preparing ?? undefined,
+    sending,
+    working,
+  });
+  const hint = voiceHint({
+    thread,
+    checked,
+    available,
+    statusFailed,
+    preparing: preparing ?? undefined,
+    recording,
+    sending,
+    working,
+    error,
+    text,
+  });
 
   const hold = () => {
     const client = hear.current;
@@ -348,9 +443,13 @@ export function Voice() {
             ? 'Hold to stop'
             : action === 'hear'
               ? 'Hold to talk'
-              : thread
-                ? 'This build cannot hear'
-                : 'Nothing to talk to at this address'
+              : statusFailed
+                ? 'Mute did not answer, so this build cannot be asked whether it can hear'
+                : preparing
+                  ? 'Getting the voice ready'
+                  : thread
+                    ? 'This build cannot hear'
+                    : 'Nothing to talk to at this address'
         }
         aria-disabled={action === 'none'}
         onPointerDown={hold}
