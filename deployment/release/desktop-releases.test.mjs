@@ -354,10 +354,7 @@ test('N8ND-CONFIG: actual embedded request pipeline gates credentialed metadata 
     { all: () => [{ json: { statusCode: 200, body: release() } }] },
     () => ({ first: () => ({ json: request }) }),
   )[0].json;
-  assert.equal(
-    result.assetUrl,
-    'https://api.github.com/repos/Ansygroup/mute/releases/assets/102',
-  );
+  assert.equal(result.assetUrl, 'https://api.github.com/repos/Ansygroup/mute/releases/assets/102');
   for (const entry of nodes.filter((value) => value.credentials)) {
     assert.equal(entry.type, 'n8n-nodes-base.httpRequest');
     assert.equal(entry.parameters.options.redirect.redirect.followRedirects, false);

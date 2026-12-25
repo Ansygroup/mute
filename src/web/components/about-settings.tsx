@@ -30,8 +30,8 @@ export function AboutSettings() {
           <span className="field-hint">{version ?? 'Web'}</span>
         </div>
         <p className="field-hint">
-          Updates come only from Mute's own release channel. A new version asks before it
-          restarts, and you can return to the previous version if needed.
+          Updates come only from Mute's own release channel. A new version asks before it restarts,
+          and you can return to the previous version if needed.
         </p>
         <div className="account-preference-row">
           <span>Updates</span>

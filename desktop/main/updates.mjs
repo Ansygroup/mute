@@ -94,8 +94,7 @@ export function offlineUpdateCandidate(manifest, { currentVersion, platform, fil
   if (!manifest || typeof manifest !== 'object')
     throw new Error('The offline update package is invalid.');
   const version = parseMuteReleaseTag(manifest.tag ?? muteReleaseTag(manifest.version));
-  if (manifest.version !== version)
-    throw new Error('The offline update package is invalid.');
+  if (manifest.version !== version) throw new Error('The offline update package is invalid.');
   if (compareVersions(version, currentVersion) <= 0)
     throw new Error('The offline update is not newer than this app.');
   if (manifest.platform !== platform || !sourceHash.test(manifest.source || ''))
