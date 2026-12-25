@@ -1,5 +1,10 @@
 [
   {
+    "path": ".agents/skills/changing-mute/SKILL.md",
+    "count": 6,
+    "reason": "the data paths an install already depends on (~/.nod-desktop, .nod/outputs, .nod/runs, ~/.nod/models) and the path of docs/nod-name-boundary.md, which the skill tells a lane to read before renaming anything that travels between two processes; renaming them here would delete the warning rather than the name"
+  },
+  {
     "path": ".agents/skills/mute-tools/SKILL.md",
     "count": 1,
     "reason": "names the provider's declared tool id so the skill can warn that the registry name and the provider name differ (src/providers/pi/index.ts:1149); renaming it would delete the warning"
